@@ -1,40 +1,18 @@
 // API del Diario dell'avventuriero (/api/journal). Gli allegati li risolve il server: si mandano solo {kind, ref}.
-import type { DataLetta } from "./calendario";
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 
-export type JournalVisibility = "privato" | "gruppo";
-export type AttachKind = "roll" | "item" | "title" | "skill" | "talent" | "quest" | "png";
+export type JournalVisibility = Risposte["JournalVisibility"];
+export type AttachKind = Risposte["AttachKind"];
 export const ATTACH_LABELS: Record<AttachKind, string> = {
   roll: "Tiri", item: "Oggetti", title: "Titoli", skill: "Abilità", talent: "Talenti", quest: "Missioni", png: "Persone",
 };
 
-/** Allegato salvato: istantanea al momento dell'allegato (resta leggibile anche se l'elemento cambia). */
-export interface JournalAttachment { kind: AttachKind; ref: string; label: string; detail: string; rarity: string | null; at?: string }
-export interface JournalEntry {
-  id: number;
-  author_id: number;
-  author_name: string;
-  mine: boolean;
-  char_id: number | null;
-  char_name: string | null;
-  title: string;
-  /** Testo semplice: va mostrato come testo (mai come HTML). */
-  body: string;
-  tags: string[];
-  attachments: JournalAttachment[];
-  visibility: JournalVisibility;
-  pinned: boolean;
-  session: number;
-  /** D389: l'ora di gioco della pagina (null: una pagina di prima) e la sua data nei calendari */
-  ora_gioco: number | null;
-  data_gioco: DataLetta | null;
-  created_at: string;
-  updated_at: string;
-  version: number;
-}
-export interface JournalList { total: number; tags: string[]; items: JournalEntry[] }
-export interface AttachableItem { ref: string; label: string; detail: string; rarity?: string | null; at?: string }
-export type Attachables = Record<AttachKind, AttachableItem[]>;
+export type JournalAttachment = Risposte["JournalAttachment"];
+export type JournalEntry = Risposte["JournalEntry"];
+export type JournalList = Risposte["JournalList"];
+export type AttachableItem = Risposte["AttachableItem"];
+export type Attachables = Risposte["Attachables"];
 
 export interface EntryDraft {
   title: string;

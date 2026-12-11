@@ -23,6 +23,7 @@ from .. import gesto as G
 from .. import pg_abilita as PA
 from .. import png_nomi, status
 from .. import uso as USO
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -89,7 +90,7 @@ def _chiave(db: Session, c: Character, istanza_id: int) -> str:
     return USO.chiave(PA.nodo_di(db, r).id)  # D100: un percorso fuso si usa come il suo nodo
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.CharactersAbilitaEsito))
 def list_abilities(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Abilità usabili dal pannello: solo quelle del catalogo che il PG conosce e che hanno una meccanica (D59), con
     `istanza_id` (con cui la si usa), ricarica (D86: dell'abilità), `usi_per_ricarica`, `usi_fatti`,
@@ -104,7 +105,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
                                       for x in lista if x["tipo"] == "creatura"]}}
 
 
-@router.get("/{istanza_id}/usi")
+@router.get("/{istanza_id}/usi", responses=RISP.forma(RISP.StoricoUsiGiocatore))
 def usi(char_id: int, istanza_id: int, limite: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Lo storico d'uso di un'abilità del PG, dal più recente, per il suo giocatore. Di ogni uso solo ciò che lui sa:
     quando, con quali nodi e a che grado, se era overcast, e l'esito, che il nucleo scrive già come l'ha visto il PG
@@ -127,7 +128,8 @@ def _uso_del_giocatore(db: Session, u: dict, nomi: png_nomi.Nomi | None) -> dict
     return out
 
 
-@router.post("/{istanza_id}/riapprendi", status_code=201)
+@router.post("/{istanza_id}/riapprendi", status_code=201,
+             responses=RISP.forma(RISP.CharactersAbilitaRiapprendiNuovoEsito, 201))
 def riapprendi(char_id: int, istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Torna ai fondamentali** (D62): il giocatore (per il suo PG) o il Master fa nascere una **nuova istanza**
     della stessa abilità, al grado I, accanto a quella indicata. Quella di prima resta com'è, con ciò che ha
@@ -154,14 +156,14 @@ def anteprima_di(db: Session, g: G.Gesto, user: User) -> dict:
             "costo": s["costo"], "costo_valore": s["costo_valore"]}
 
 
-@router.post("/anteprima")
+@router.post("/anteprima", responses=RISP.forma(RISP.CharactersAbilitaAnteprimaNuovoEsito))
 def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
     return {**anteprima_di(db, g, user), "paradigma": USO.per_anteprima(g.par) if g.par else None}
 
 
-@router.post("")
+@router.post("", responses=RISP.forma(RISP.EsitoUsoPlancia))
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)

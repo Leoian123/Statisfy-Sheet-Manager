@@ -21,7 +21,7 @@ import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi, originario, propostaArchivio } from "../../lib/catalogo";
-import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { erroreBozze, righeDa, type BozzaModificatore } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa } from "../../lib/statisticheFonte";
 import { bonusDa, bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
 import { conferma } from "../../lib/conferma";
@@ -205,7 +205,7 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
     nome: dio?.nome ?? (modello ? nomeCopia(modello.nome, dati.dei.map((g) => g.nome)) : ""), dominio: dio?.dominio ?? "", genitore: genitoreDi(dati, src),
     epiteto: src?.epiteto ?? "", tono: src?.tono ?? "", ambito: src?.ambito ?? "",
     voti: (src?.voti ?? []).join("\n"), affini: src?.affini ?? [], alias: (dio?.alias ?? []).join(", "),
-    mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
+    mods: [] as BozzaModificatore[], bonusNome: "", bonusVinc: false,
     stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (dio ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));

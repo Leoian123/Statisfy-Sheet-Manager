@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { calendarioApi, type Calendario as Lettura, type GenereVoce, type VoceCalendario } from "../../api/calendario";
+import { calendarioApi, type LetturaCalendario as Lettura, type GenereVoce, type VoceCalendario } from "../../api/calendario";
 import { inneschiApi, type Innesco } from "../../api/inneschi";
 import { regniApi } from "../../api/regni";
 import { useAppData } from "../../auth/AppData";

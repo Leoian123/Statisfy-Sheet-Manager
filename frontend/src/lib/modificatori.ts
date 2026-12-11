@@ -9,7 +9,7 @@ import type {
 } from "../api/modificatori.ts";
 
 /** Una riga mentre la si scrive: il valore è testo (si scrive «−10» o «0,5»). */
-export interface Bozza {
+export interface BozzaModificatore {
   id: number | null; bersaglio_tipo: BersaglioMod;
   statistica_id: number | null; risorsa_id: number | null; derivata: string; parametro: string; abilita_id: number | null;
   /** solo per `intensita_status` (D112): lo status di cui cambia l'intensità */
@@ -30,7 +30,7 @@ export function numero(s: string): number | null {
   return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
-export function bozzaDa(m: Modificatore | RigaMod): Bozza {
+export function bozzaDa(m: Modificatore | RigaMod): BozzaModificatore {
   return {
     id: m.id ?? null, bersaglio_tipo: m.bersaglio_tipo, statistica_id: m.statistica_id ?? null, risorsa_id: m.risorsa_id ?? null,
     derivata: m.derivata ?? "", parametro: m.parametro ?? "", abilita_id: m.abilita_id ?? null, status_id: m.status_id ?? null,
@@ -41,7 +41,7 @@ export function bozzaDa(m: Modificatore | RigaMod): Bozza {
 }
 
 /** Una riga nuova: la prima statistica del catalogo, in percentuale. Uguale per ogni abilità (D112). */
-export function bozzaVuota(voc: VocabolarioMod | null): Bozza {
+export function bozzaVuota(voc: VocabolarioMod | null): BozzaModificatore {
   return { id: null, bersaglio_tipo: "statistica", statistica_id: voc?.statistiche.find((s) => !s.archiviata)?.id ?? null,
            risorsa_id: null, derivata: "", parametro: "", abilita_id: null, status_id: null, contro_etichetta_id: null, tipo: "aumenta",
            valore: "", istanza: false };
@@ -64,7 +64,7 @@ const CON_RISORSA: BersaglioMod[] = ["risorsa_max", "rigenerazione"];
 
 /** Cambiando il tipo di bersaglio si svuotano i riferimenti degli altri: una riga ha un solo bersaglio. Il costo
  *  dell'azione parte senza risorsa: vale per ogni costo (D112). */
-export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod | null): Bozza {
+export function conBersaglio(b: BozzaModificatore, tipo: BersaglioMod, voc: VocabolarioMod | null): BozzaModificatore {
   const stesso = b.bersaglio_tipo === tipo;
   return { ...b, bersaglio_tipo: tipo,
            statistica_id: CON_STATISTICA.includes(tipo) ? b.statistica_id ?? voc?.statistiche.find((s) => !s.archiviata)?.id ?? null : null,
@@ -85,7 +85,7 @@ export function parametriDi(voc: VocabolarioMod | null, derivata: string): { nom
 
 /** Che cosa manca alle righe per poterle mandare; "" se sono pronte. Nessuna regola su chi concede l'abilità: ciò
  *  che una riga può cambiare è uguale per tutte (D112). */
-export function erroreBozze(righe: Bozza[]): string {
+export function erroreBozze(righe: BozzaModificatore[]): string {
   const viste = new Set<string>();
   for (const [i, b] of righe.entries()) {
     const n = `Modificatore ${i + 1}`;
@@ -113,7 +113,7 @@ export function erroreBozze(righe: Bozza[]): string {
 }
 
 /** Le righe come si mandano al server: un solo bersaglio per riga, il valore come numero (null = dalla fonte). */
-export function righeDa(righe: Bozza[]): RigaMod[] {
+export function righeDa(righe: BozzaModificatore[]): RigaMod[] {
   return righe.map((b) => ({
     ...(b.id != null ? { id: b.id } : {}), bersaglio_tipo: b.bersaglio_tipo,
     ...(b.bersaglio_tipo === "statistica" ? { statistica_id: b.statistica_id } : {}),
@@ -129,7 +129,7 @@ export function righeDa(righe: Bozza[]): RigaMod[] {
 }
 
 /** Che cosa cambia la riga, senza il valore: «STR», «Costo dell'azione (MP)», «Intensità di «Veleno» applicato». */
-export function cosaBozza(b: Bozza, voc: VocabolarioMod | null): string {
+export function cosaBozza(b: BozzaModificatore, voc: VocabolarioMod | null): string {
   if (b.bersaglio_tipo === "statistica") return voc?.statistiche.find((s) => s.id === b.statistica_id)?.codice ?? "statistica";
   if (b.bersaglio_tipo === "contributo") {
     return `Contributo di ${voc?.statistiche.find((s) => s.id === b.statistica_id)?.codice ?? "una statistica"}${b.parametro ? `: ${b.parametro}` : ""}`;
@@ -155,7 +155,7 @@ export function cosaBozza(b: Bozza, voc: VocabolarioMod | null): string {
 
 /** «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Costo dell'azione (MP) −10»: la riga che si sta scrivendo,
  *  da leggere. È lo stesso testo che il server dà alle righe salvate. */
-export function testoBozza(b: Bozza, voc: VocabolarioMod | null): string {
+export function testoBozza(b: BozzaModificatore, voc: VocabolarioMod | null): string {
   const n = numero(b.valore);
   const ok = n != null && !Number.isNaN(n);
   // D395: senza valore, il numero scritto è il fattore dell'intensità («−valore», «2 × valore»)
@@ -172,7 +172,7 @@ export function testoBozza(b: Bozza, voc: VocabolarioMod | null): string {
 
 /** D112: quel bersaglio è fra i valori che un'azione legge per chi agisce? Lo dice il server (`in_azione`); se non
  *  lo dice, qui non si sa e non si avvisa. */
-export function lettoInAzione(b: Pick<Bozza, "bersaglio_tipo" | "derivata">, voc: VocabolarioMod | null): boolean {
+export function lettoInAzione(b: Pick<BozzaModificatore, "bersaglio_tipo" | "derivata">, voc: VocabolarioMod | null): boolean {
   const az = voc?.in_azione;
   if (!az) return true;
   return az.bersagli.includes(b.bersaglio_tipo) || (b.bersaglio_tipo === "derivata" && az.derivate.includes(b.derivata));
@@ -182,7 +182,7 @@ export function lettoInAzione(b: Pick<Bozza, "bersaglio_tipo" | "derivata">, voc
  *  su un valore che nessuna azione legge (PF massimi, iniziativa, Bonus Fortuna, una difesa) non avrebbe mai
  *  effetto: si può salvare, ma chi scrive lo deve sapere. `valeUsando` = il nome dell'abilità della condizione;
  *  vuoto = nessuna condizione, e nulla da dire. */
-export function avvisiCondizione(righe: Bozza[], voc: VocabolarioMod | null, valeUsando: string | null | undefined): string[] {
+export function avvisiCondizione(righe: BozzaModificatore[], voc: VocabolarioMod | null, valeUsando: string | null | undefined): string[] {
   if (!valeUsando) return [];
   return righe.flatMap((b, i) => (lettoInAzione(b, voc) ? []
     : [`Modificatore ${i + 1}: «${cosaBozza(b, voc)}» non è un valore che un'azione legge. Con «Vale usando ${valeUsando}» non avrebbe mai effetto: togli la condizione d'uso perché valga sempre, oppure cambia bersaglio.`]));
@@ -191,7 +191,7 @@ export function avvisiCondizione(righe: Bozza[], voc: VocabolarioMod | null, val
 /** D116: una riga che cambia un tetto del gioco (il parametro `tetto` di critico e blocco) è valida chiunque la porti
  *  e chiunque conceda l'abilità; chi la scrive lo deve sapere. Avviso, non errore. `chi` = che cosa porta le righe. */
 export const AVVISO_LIMITE = { abilita: "questa abilità supera un limite del gioco", status: "questo status supera un limite del gioco" } as const;
-export function avvisoLimite(righe: Pick<Bozza, "bersaglio_tipo" | "parametro">[], chi: keyof typeof AVVISO_LIMITE = "abilita"): string | null {
+export function avvisoLimite(righe: Pick<BozzaModificatore, "bersaglio_tipo" | "parametro">[], chi: keyof typeof AVVISO_LIMITE = "abilita"): string | null {
   return righe.some((b) => b.bersaglio_tipo === "derivata" && b.parametro === "tetto") ? AVVISO_LIMITE[chi] : null;
 }
 

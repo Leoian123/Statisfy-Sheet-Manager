@@ -1,76 +1,18 @@
 // API della mappa dei legami (/api/legami) e dei suoi segreti (/api/legami/segreti, solo Master).
 // Chi vede cosa lo decide il server: qui solo tipi e chiamate.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 
-/** D519: il tono di un tipo di legame (il colore della freccia). L'elenco chiuso lo manda il server (`Impostazioni.toni`). */
-export type Tono = string;
-/** D370: un legame lo vedono l'autore e il Master («nessuno») o, in più, i PG a cui il Master l'ha rivelato («alcuni»). */
-export type Visibilita = "nessuno" | "alcuni";
-/** D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame. */
-export type TipoNodo = "pg" | "png" | "persona" | "org" | "pos";
-
-/** D519: un tipo di legame è una voce del catalogo. `archiviata`: il Master l'ha nascosto, non si sceglie per i legami
- *  nuovi (quelli esistenti lo tengono). */
-export interface TipoLegame { id: number; nome: string; tono: Tono; archiviata: boolean }
-
-export interface Nodo {
-  key: string;            // "pg:3", "png:12", "per:5"
-  tipo: TipoNodo;
-  id: number;
-  nome: string;
-  sotto: string;
-  mio: boolean;           // il PG di chi guarda
-  morto: boolean;
-  scritta_da?: string;    // persona: chi l'ha scritta
-  char_id?: number | null;
-  npc_id?: number | null; // persona, vista del Master: PNG collegato
-  alias?: { id: number; nome: string; scritta_da: string }[]; // PNG, vista del Master: persone dei giocatori collegate
-  /** PNG con ritratto: versione del gettone (l'immagine si chiede a parte con legamiApi.gettoni). */
-  gettone?: string | null;
-  version?: number;
-}
-
-/** Verità dietro un legame. `rivelato_a` c'è solo per il Master. */
-export interface Segreto { id: number; legame_id: number; tipo_id: number | null; nota: string; rivelato_a?: number[]; version: number }
-
-export interface Legame {
-  id: number;
-  da: string;
-  a: string;
-  tipo_id: number;
-  nota: string;
-  reciproco: boolean;
-  char_id: number | null;   // null = del Master
-  autore: string;
-  mio: boolean;             // chi guarda può modificarlo
-  visibilita: Visibilita;
-  visibile_a: number[];     // solo per il Master
-  segreto: Segreto | null;
-  scoperto: boolean;        // segreto rivelato a chi guarda
-  version: number;
-  updated_at: string;
-}
-
-export interface Scelta { key: string; tipo: TipoNodo; nome: string; sotto: string }
-export type Posizioni = Record<string, { x: number; y: number }>;
-
-export interface Mappa {
-  vista: "master" | "giocatore";
-  pg: number | null;
-  anteprima: boolean;
-  tipi: TipoLegame[];
-  /** D519: i toni dei tipi di legame con il loro nome (vocabolario chiuso del motore). */
-  toni: { tono: Tono; nome: string }[];
-  nodi: Nodo[];
-  legami: Legame[];
-  scelte: Scelta[];
-  pg_tutti: { id: number; nome: string }[];
-  png_tutti: { id: number; nome: string }[];
-  da_collegare: Nodo[];
-  /** Vista per la disposizione salvata ("master", "come:3", "pg:3") e le posizioni dei nodi spostati a mano. */
-  chiave_disposizione: string;
-  disposizione: Posizioni;
-}
+export type Tono = Risposte["Tono"];
+export type Visibilita = Risposte["Visibilita"];
+export type TipoNodo = Risposte["TipoNodo"];
+export type TipoLegame = Risposte["TipoLegame"];
+export type Nodo = Risposte["Nodo"];
+export type Segreto = Risposte["Segreto"];
+export type Legame = Risposte["Legame"];
+export type Scelta = Risposte["Scelta"];
+export type Posizioni = Risposte["Posizioni"];
+export type Mappa = Risposte["Mappa"];
 
 export interface LegameIn {
   char_id?: number | null;
@@ -115,17 +57,8 @@ export const segretiApi = {
   elimina: (id: number) => request<void>("DELETE", `/legami/segreti/${id}`),
 };
 
-/** Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): i tipi di legame e un riepilogo. */
-export interface TipoGestito extends TipoLegame { usati: number; segreti: number }
-export interface Impostazioni {
-  tipi: TipoGestito[];
-  /** D519: i toni fra cui scegliere (vocabolario chiuso del motore), con il nome da mostrare. */
-  toni: Mappa["toni"];
-  riepilogo: {
-    legami: number; legami_giocatori: number; legami_giocatori_privati: number;
-    persone_da_collegare: number; segreti: number; segreti_rivelati: number;
-  };
-}
+export type TipoGestito = Risposte["TipoGestito"];
+export type Impostazioni = Risposte["Impostazioni"];
 
 const IMP = "/legami/impostazioni";
 export const gestioneApi = {

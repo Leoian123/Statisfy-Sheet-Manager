@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -27,9 +27,10 @@ from .. import inneschi as IN
 from .. import regni as RG
 from .. import reputazione as RP
 from .. import rotte
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..errors import validate
+from ..errors import inviati
 from ..models import User
 
 router = APIRouter(prefix="/api/inneschi", tags=["inneschi"], dependencies=[Depends(require_master)])
@@ -89,7 +90,7 @@ class NotaIn(BaseModel):
     nota: str = Field("", max_length=IN.TESTO_MAX)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.InneschiEsito))
 def elenco(azione: str | None = None, organizzazione_id: int | None = None, vassallaggio_id: int | None = None,
            pg_id: int | None = None, db: Session = Depends(get_db)):
     adesso = IN._adesso(db)
@@ -98,7 +99,7 @@ def elenco(azione: str | None = None, organizzazione_id: int | None = None, vass
             "avvisi": IN.avvisi(db, tutti, adesso)}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Innesco, 201))
 def crea(data: InnescoIn, db: Session = Depends(get_db)):
     campi = data.model_dump()
     campi["testo"] = campi["testo"] or ""
@@ -107,11 +108,9 @@ def crea(data: InnescoIn, db: Session = Depends(get_db)):
     return IN.api(db, i)
 
 
-@router.patch("/{iid}")
-def modifica(iid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    data = validate(InnescoModifica, body)
-    campi = {k: v for k, v in data.model_dump().items() if k in body}
-    i = _fai(db, IN.modifica, db, iid, **campi)
+@router.patch("/{iid}", responses=RISP.forma(RISP.Innesco))
+def modifica(iid: int, data: InnescoModifica, db: Session = Depends(get_db)):
+    i = _fai(db, IN.modifica, db, iid, **inviati(data))
     db.commit()
     return IN.api(db, i)
 
@@ -122,14 +121,14 @@ def elimina(iid: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.put("/{iid}/concessioni")
+@router.put("/{iid}/concessioni", responses=RISP.forma(RISP.InneschiConcessioniScrittoEsito))
 def concessioni(iid: int, data: EV.ConcessioniIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     note = _fai(db, EV.imposta_concessioni, db, iid, data, applicata_da=user.id)
     db.commit()
     return {"innesco": IN.api(db, IN.innesco(db, iid)), "note": note}
 
 
-@router.post("/{iid}/registra")
+@router.post("/{iid}/registra", responses=RISP.forma(RISP.EsitoRegistra))
 def registra(iid: int, data: NotaIn | None = None, db: Session = Depends(get_db)):
     out = _fai(db, IN.registra, db, iid, nota=data.nota if data else "")
     db.commit()

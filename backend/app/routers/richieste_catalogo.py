@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from .. import decisioni
 from .. import richieste_catalogo as RC
+from .. import risposte as RISP
 from ..auth import current_user
 from ..db import get_db
 from ..models import User
@@ -29,14 +30,14 @@ class VoceIn(RC.ContenutoVoceCatalogo):
     motivazione: str = Field("", max_length=2000)
 
 
-@router.get("/tipi")
+@router.get("/tipi", responses=RISP.forma(RISP.RichiesteCatalogoTipiEsito))
 def tipi(user: User = Depends(current_user)):
     """I tipi di voce che si possono proporre, con i loro pezzi: [{tipo, nome, si_da (si dà a un personaggio), madre,
     codice, livello}]."""
     return {"tipi": RC.tipi()}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def proponi(data: VoceIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Propone una voce del catalogo: una che c'è già per un personaggio (`voce_id`) o una nuova (`nome`)."""
     contenuto = data.model_dump(mode="json", exclude={"motivazione"})
@@ -53,7 +54,7 @@ def proponi(data: VoceIn, user: User = Depends(current_user), db: Session = Depe
         return _out(tk, _names(db), _chars(db), user)
 
 
-@router.get("/{ticket_id}/contesto")
+@router.get("/{ticket_id}/contesto", responses=RISP.forma(RISP.ContestoVoce))
 def contesto(ticket_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Ciò che serve per decidere, con i nomi accanto agli id (D13). Lo legge chi può leggere la richiesta."""
     tk = _get(db, user, ticket_id)

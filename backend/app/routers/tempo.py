@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from .. import portatore as PT
 from .. import gruppi, inneschi, presenti, risorse, rules, tempo
 from .. import status_istanze as SI
+from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
 from ..models import Character
@@ -109,7 +110,7 @@ def contesti_con_regole(db: Session) -> list[dict]:
     return out
 
 
-@router.get("/contesti")
+@router.get("/contesti", responses=RISP.forma(RISP.TempoContestiEsito))
 def contesti(db: Session = Depends(get_db)):
     """I contesti fra cui scegliere e la durata di un turno di scontro. Per ogni contesto, le regole di rigenerazione
     che vi valgono: [{risorsa, formula, ogni_secondi}] (solo da leggere).
@@ -172,7 +173,7 @@ def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: 
             "registro": list(e["durata_status"].get("registro") or [])}
 
 
-@router.post("/avanza")
+@router.post("/avanza", responses=RISP.forma(RISP.TempoAvanzaNuovoEsito))
 def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     """Fa passare `secondi` per i portatori scelti (PG, PNG, esemplari di creature), nel contesto scelto, e l'orologio
     della campagna avanza di altrettanto (D261: è il Master che fa passare il tempo del tavolo), a meno che il Master
@@ -208,7 +209,7 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
             "ora_gioco": ora, "inneschi": scattati, "fermi": fermi}
 
 
-@router.get("/orologio")
+@router.get("/orologio", responses=RISP.forma(RISP.Orologio))
 def orologio(db: Session = Depends(get_db)):
     """L'orologio della campagna (D261): {ora_gioco (secondi di gioco dall'apertura dell'MMO, D269), calendario
     (D380: {secondi, testo, date}, `tempo.calendario`)}."""
@@ -224,7 +225,7 @@ class OrologioIn(BaseModel):
     anteprima: bool = False
 
 
-@router.put("/orologio")
+@router.put("/orologio", responses=RISP.forma(RISP.TempoOrologioScrittoEsito))
 def regola_orologio(data: OrologioIn, db: Session = Depends(get_db)):
     """**Il Master regola l'orologio della campagna** (D269), avanti o indietro, senza far passare il tempo per
     nessuno (è una correzione dell'ora, non tempo vissuto: risorse, status e ricariche non si muovono).

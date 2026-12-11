@@ -1,11 +1,11 @@
 // Client HTTP: token da localStorage, 401 -> logout, errori `detail` leggibili.
+import type { Risposte } from "./generated/tipi";
 import type {
   Campaign, Character, CharacterSummary, CreateCharacterRequest, Issue, LoginResponse, LuogoPartenza, RegnoPartenza,
   CharRollRequest, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, User,
 } from "./types";
 
-/** D504, D516: la campagna come la manda `GET /api/table/campagna` */
-export interface Campagna { nome: string; mondo: string | null }
+export type Campagna = Risposte["Campagna"];
 
 export const TOKEN_KEY = "statisfy-token";
 

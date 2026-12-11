@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import presenti as PR
+from .. import risposte as RISP
 from ..accesso import per_id
 from ..auth import require_master
 from ..db import get_db
@@ -27,7 +28,7 @@ def _pg(db: Session, pg_id: int) -> Character:
     return c
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.QuadroPresenti))
 def quadro(_: User = Depends(require_master), db: Session = Depends(get_db)):
     """**La plancia dei presenti** (D470): {orologio {ora, calendario}, frontiera {ora, calendario} | null,
     scarto_massimo_s, presenti: [{id, nome, ora, calendario, scarto (dalla frontiera), in_conta, conta, fermo,
@@ -44,7 +45,7 @@ class ContaIn(BaseModel):
     in_conta: bool
 
 
-@router.put("/{pg_id}/conta")
+@router.put("/{pg_id}/conta", responses=RISP.forma(RISP.QuadroPresenti))
 def conta(pg_id: int, data: ContaIn, _: User = Depends(require_master), db: Session = Depends(get_db)):
     """D470: il Master toglie (`in_conta` falso) o rimette un PG nella conta della frontiera."""
     PR.imposta_conta(db, _pg(db, pg_id), data.in_conta)
@@ -58,7 +59,7 @@ class FermoIn(BaseModel):
     fermo: bool
 
 
-@router.put("/{pg_id}/fermo")
+@router.put("/{pg_id}/fermo", responses=RISP.forma(RISP.QuadroPresenti))
 def fermo(pg_id: int, data: FermoIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """D471: il Master ferma un PG nel tempo (concede «Fermo nel tempo») o lo sblocca (toglie ogni status che lo
     ferma)."""
@@ -75,7 +76,7 @@ def fermo(pg_id: int, data: FermoIn, user: User = Depends(require_master), db: S
     return out
 
 
-@router.get("/contatti")
+@router.get("/contatti", responses=RISP.forma(list[RISP.Contatto]))
 def contatti(tutti: bool = False, _: User = Depends(require_master), db: Session = Depends(get_db)):
     """D473: gli avvisi di contatto, da decidere (`tutti` = anche quelli decisi), i più recenti prima."""
     return [PR.contatto_api(db, c) for c in PR.contatti(db, tutti=tutti)]
@@ -88,7 +89,7 @@ class DecisioneIn(BaseModel):
     nota: str = Field("", max_length=PR.NOTA_MAX)
 
 
-@router.post("/contatti/{cid}/decisione")
+@router.post("/contatti/{cid}/decisione", responses=RISP.forma(RISP.Contatto))
 def decisione(cid: int, data: DecisioneIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """D473: il Master decide un contatto: `canone` (la contraddizione si accetta), `paradosso`, `backlash` (un
     backlash di Tempus della `fascia` scelta: lo status della fascia addosso a chi ha agito, D391)."""
@@ -108,13 +109,13 @@ class PartecipantiIn(BaseModel):
     pg_ids: list[int] = Field(default_factory=list, max_length=200)
 
 
-@router.get("/eventi/{innesco_id}/partecipanti")
+@router.get("/eventi/{innesco_id}/partecipanti", responses=RISP.forma(RISP.PresentiEventiPartecipantiEsito))
 def partecipanti(innesco_id: int, _: User = Depends(require_master), db: Session = Depends(get_db)):
     """D474: i PG che partecipano all'evento: {innesco_id, pg_ids}."""
     return {"innesco_id": innesco_id, "pg_ids": PR.partecipanti(db, innesco_id)}
 
 
-@router.put("/eventi/{innesco_id}/partecipanti")
+@router.put("/eventi/{innesco_id}/partecipanti", responses=RISP.forma(RISP.PresentiEventiPartecipantiEsito))
 def imposta_partecipanti(innesco_id: int, data: PartecipantiIn, _: User = Depends(require_master),
                          db: Session = Depends(get_db)):
     """D474: i PG che partecipano all'evento (un innesco «evento»), al posto di quelli di prima. Vuoto = nessuno

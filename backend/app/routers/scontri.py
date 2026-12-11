@@ -49,6 +49,7 @@ from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
+from .. import risposte as RISP
 from ..accesso import ids_suoi
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -696,7 +697,7 @@ def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str],
 
 # ---------- Endpoint ----------
 
-@router.get("/attivo")
+@router.get("/attivo", responses=RISP.forma(RISP.ScontriAttivoEsito))
 def active(come: str | None = Come, guarda_pg: int | None = None, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
     """`guarda_pg` (solo il Master, D354 passo 5): lo scontro come lo vede quel PG. D503: con le risorse e gli status
@@ -710,7 +711,7 @@ def active(come: str | None = Come, guarda_pg: int | None = None, user: User = D
         db.rollback()  # una lettura: nulla di ciò che il nucleo ha toccato rileggendo resta in sessione
 
 
-@router.post("")
+@router.post("", responses=RISP.forma(RISP.Battle))
 def start(data: StartIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     if _active(db):
         raise HTTPException(409, "C'è già uno scontro in corso: chiudilo prima di iniziarne un altro.")
@@ -801,7 +802,7 @@ def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi:
     return ab["id"], None, par, d
 
 
-@router.post("/{sid}/anteprima")
+@router.post("/{sid}/anteprima", responses=RISP.forma(RISP.BattlePreview))
 def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     s = _get(db, sid)
     state = copy.deepcopy(s.state)
@@ -828,7 +829,7 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     return {**p, "paradigma": USO.per_anteprima(par) if par else None, **({"avviso": avviso} if avviso else {})}
 
 
-@router.post("/{sid}/azione")
+@router.post("/{sid}/azione", responses=RISP.forma(RISP.Battle))
 def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     s = _get(db, sid)
     if not s.active:
@@ -918,7 +919,7 @@ def _result(res: dict) -> dict:
             "finestra": E.finestra_pubblica(res["finestra"]) if res.get("finestra") else None}
 
 
-@router.post("/{sid}/reazione")
+@router.post("/{sid}/reazione", responses=RISP.forma(RISP.Battle))
 def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     s = _get(db, sid)
     _check_version(s, data.version)
@@ -975,7 +976,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     return out(s, user, db, _result(res), come=data.attore)
 
 
-@router.post("/{sid}/mantenuto/stop")
+@router.post("/{sid}/mantenuto/stop", responses=RISP.forma(RISP.Battle))
 def stop_maintained(sid: int, data: StopIn, come: str | None = Come, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
     s = _get(db, sid)
@@ -989,7 +990,7 @@ def stop_maintained(sid: int, data: StopIn, come: str | None = Come, user: User 
     return out(s, user, db, come=come or data.attore)
 
 
-@router.post("/{sid}/fine-turno")
+@router.post("/{sid}/fine-turno", responses=RISP.forma(RISP.Battle))
 def end_turn(sid: int, data: VersionIn, come: str | None = Come, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     s = _get(db, sid)
@@ -1013,7 +1014,7 @@ def end_turn(sid: int, data: VersionIn, come: str | None = Come, user: User = De
     return out(s, user, db, _result(res), come=come)
 
 
-@router.post("/{sid}/combattenti/{cid}")
+@router.post("/{sid}/combattenti/{cid}", responses=RISP.forma(RISP.Battle))
 def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     s = _get(db, sid)
     _check_version(s, data.version)
@@ -1089,7 +1090,7 @@ class StatusScontroIn(R_STATUS.ApplicaIn):
     version: int
 
 
-@router.post("/{sid}/combattenti/{cid}/status")
+@router.post("/{sid}/combattenti/{cid}/status", responses=RISP.forma(RISP.Battle))
 def metti_status(sid: int, cid: str, data: StatusScontroIn, user: User = Depends(require_master),
                  db: Session = Depends(get_db)):
     """D502: il Master mette uno status a un combattente dal suo segnalino. Passa dalla stessa funzione di
@@ -1131,7 +1132,8 @@ class DiventaPngIn(VersionIn):
     nome: str | None = Field(None, max_length=100)  # D508: vuoto = il nome dell'esemplare
 
 
-@router.post("/{sid}/combattenti/{cid}/diventa-png")
+@router.post("/{sid}/combattenti/{cid}/diventa-png",
+             responses=RISP.forma(RISP.ScontriCombattentiDiventaPngNuovoEsito))
 def diventa_png(sid: int, cid: str, data: DiventaPngIn, user: User = Depends(require_master),
                 db: Session = Depends(get_db)):
     """**D508: l'esemplare diventa un PNG**, dal suo segnalino. Porta tutto ciò che ha (app/persone.py: nome, livello,
@@ -1173,7 +1175,7 @@ class AddIn(VersionIn):
     png: list[PngIn] = Field(default_factory=list, max_length=20)
 
 
-@router.post("/{sid}/aggiungi")
+@router.post("/{sid}/aggiungi", responses=RISP.forma(RISP.Battle))
 def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Il Master aggiunge creature (a mano o da un incontro della Forgia), PG o PNG a uno scontro in corso. Ognuno
     entra con tutto ciò che porta (il nucleo); le sue ricariche a turni restano (è lo stesso scontro)."""
@@ -1230,7 +1232,7 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
     return out(s, user, db)
 
 
-@router.post("/{sid}/annulla")
+@router.post("/{sid}/annulla", responses=RISP.forma(RISP.Battle))
 def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     s = _get(db, sid)
     _check_version(s, data.version)
@@ -1285,7 +1287,7 @@ class EsceIn(VersionIn):
     pass
 
 
-@router.post("/{sid}/combattenti/{cid}/esce")
+@router.post("/{sid}/combattenti/{cid}/esce", responses=RISP.forma(RISP.Battle))
 def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """**Il combattente esce dallo scontro** (D126: fuga o uscita), per decisione del Master. Non è più insieme agli
     altri combattenti: gli status che manteneva sugli altri finiscono, e perde quelli che gli altri mantenevano su di
@@ -1310,7 +1312,7 @@ class PetIn(VersionIn):
     oltre: bool = False  # solo il Master: oltre il numero di pet in campo (D30)
 
 
-@router.post("/{sid}/pet/chiama")
+@router.post("/{sid}/pet/chiama", responses=RISP.forma(RISP.Battle))
 def call_pet(sid: int, data: PetIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Il padrone chiama in campo un suo pet** (D348, D375): nel turno del suo PG, con l'azione bonus; entra dopo di
     lui e agisce dal suo turno. Al più quanti ne dice la derivata `pet_in_campo` del PG (di base 1), vivi; un pet
@@ -1364,7 +1366,7 @@ class RitiraIn(VersionIn):
     cid: str = Field(max_length=40)
 
 
-@router.post("/{sid}/pet/ritira")
+@router.post("/{sid}/pet/ritira", responses=RISP.forma(RISP.Battle))
 def withdraw_pet(sid: int, data: RitiraIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Il padrone ritira un suo pet dal campo** (D375): nel turno del suo PG, con l'azione bonus; il pet esce come chi
     lascia lo scontro, con ciò che ha, e si può richiamare. Il Master può sempre (fuori turno senza costo)."""
@@ -1391,7 +1393,7 @@ def withdraw_pet(sid: int, data: RitiraIn, user: User = Depends(current_user), d
     return out(s, user, db)
 
 
-@router.post("/{sid}/mantenuti/smetti")
+@router.post("/{sid}/mantenuti/smetti", responses=RISP.forma(RISP.Battle))
 def stop_keeping(sid: int, data: StopIn, come: str | None = Come, user: User = Depends(current_user),
                  db: Session = Depends(get_db)):
     """Il combattente smette volontariamente di mantenere gli status di una sua abilità (D124, `abilita` = la sua
@@ -1407,7 +1409,7 @@ def stop_keeping(sid: int, data: StopIn, come: str | None = Come, user: User = D
     return out(s, user, db, come=come or data.attore)
 
 
-@router.post("/{sid}/chiudi")
+@router.post("/{sid}/chiudi", responses=RISP.forma(RISP.Battle))
 def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     s = _get(db, sid)
     _check_version(s, data.version)
@@ -1478,7 +1480,7 @@ def _ricompense(fn, *a, **kw):
         raise HTTPException(422, str(e)) from None
 
 
-@router.get("/{sid}/ricompense")
+@router.get("/{sid}/ricompense", responses=RISP.forma(RISP.AnteprimaRicompense))
 def ricompense_anteprima(sid: int, modo: Literal["intera", "divisa"] = "intera", user: User = Depends(require_master),
                          db: Session = Depends(get_db)):
     """D408: ciò che la chiusura darebbe (EXP per PG con i nemici contati, il bottino nelle borse degli sconfitti, i
@@ -1487,7 +1489,7 @@ def ricompense_anteprima(sid: int, modo: Literal["intera", "divisa"] = "intera",
     return _ricompense(RC.anteprima, db, _get(db, sid), modo=modo)
 
 
-@router.post("/{sid}/ricompense")
+@router.post("/{sid}/ricompense", responses=RISP.forma(RISP.EsitoRicompense))
 def ricompense_assegna(sid: int, data: RicompenseIn, user: User = Depends(require_master),
                        db: Session = Depends(get_db)):
     """D408: lo scontro chiuso dà l'EXP (ai PG che hanno combattuto, o a `pg_ids`; per i nemici sconfitti, o per
@@ -1501,7 +1503,7 @@ def ricompense_assegna(sid: int, data: RicompenseIn, user: User = Depends(requir
     return out
 
 
-@router.get("/candidati")
+@router.get("/candidati", responses=RISP.forma(RISP.BattleCandidates))
 def candidates(user: User = Depends(require_master), db: Session = Depends(get_db)) -> dict[str, Any]:
     """Per avviare uno scontro: incontri aperti della Forgia e PG (con quante abilità meccaniche hanno).
     Di ogni PG anche gli status che ha già addosso, con la durata che resta (D52): è solo un'informazione per il

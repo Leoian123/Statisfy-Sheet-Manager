@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from .. import offerte as OF
 from .. import oggetti, png_nomi
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -43,7 +44,7 @@ def _png_visibili(db: Session, user: User, pg_id: int) -> set[int]:
     return {int(n["key"][4:]) for n in nodi if str(n.get("key", "")).startswith("png:")}
 
 
-@router.get("/destinatari")
+@router.get("/destinatari", responses=RISP.forma(RISP.DestinatariOfferta))
 def destinatari(pg_id: int | None = Query(None), user: User = Depends(current_user), db: Session = Depends(get_db)):
     pgs = list(db.scalars(select(Character).order_by(Character.id)))
     if user.role == "master" and pg_id is None:
@@ -71,7 +72,7 @@ def _per_giocatore(db: Session, user: User, o, pg_id: int | None = None) -> dict
     return png_nomi.Nomi(db, pg).maschera(x) if pg is not None else x
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Offerta, 201))
 def crea(data: OF.OffertaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.role != "master" and "creatura" in (data.da.tipo, data.a.tipo):  # un esemplare non si sceglie da qui
         raise HTTPException(403, "Per un esemplare offre e riceve il Master.")
@@ -90,7 +91,7 @@ def crea(data: OF.OffertaIn, user: User = Depends(current_user), db: Session = D
     return _per_giocatore(db, user, o)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(list[RISP.Offerta]))
 def elenco(pg_id: int | None = Query(None), stato: Literal["aperta", "accettata", "rifiutata", "ritirata"] | None = None,
            limit: int = Query(50, ge=1, le=200), user: User = Depends(current_user), db: Session = Depends(get_db)):
     if pg_id is not None:
@@ -103,7 +104,7 @@ class DecisioneIn(BaseModel):
     esito: Literal["accetta", "rifiuta", "ritira"]
 
 
-@router.post("/{oid}")
+@router.post("/{oid}", responses=RISP.forma(RISP.OfferteNuovoEsito))
 def decidi(oid: int, data: DecisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
         o = OF.offerta(db, oid)

@@ -15,16 +15,17 @@ Del Master:
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import avvisi_combinazione as AV
 from .. import rotte
+from .. import risposte as RISP
 from ..accesso import per_id
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..errors import validate
+from ..errors import inviati
 from ..models import Regno, User
 
 P = "/api/avvisi-combinazione"
@@ -50,7 +51,7 @@ class AvvisoModifica(BaseModel):
     testo: str | None = Field(None, min_length=1, max_length=AV.TESTO_MAX)
 
 
-@pubblico.get("/creazione")
+@pubblico.get("/creazione", responses=RISP.forma(list[RISP.AvvisoCombinazione]))
 def per_creazione(classe_id: int | None = None, regno_id: int | None = None, user: User = Depends(current_user),
                   db: Session = Depends(get_db)):
     if regno_id is not None and user.role != "master":
@@ -60,22 +61,21 @@ def per_creazione(classe_id: int | None = None, regno_id: int | None = None, use
     return AV.per_creazione(db, classe_id=classe_id, regno_id=regno_id)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.AvvisiMaster))
 def elenco(classe_id: int | None = None, regno_id: int | None = None, db: Session = Depends(get_db)):
     return {"avvisi": AV.elenco(db, classe_id=classe_id, regno_id=regno_id), **AV.opzioni(db)}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.AvvisoMaster, 201))
 def crea(data: AvvisoIn, db: Session = Depends(get_db)):
     a = _fai(AV.crea, db, testo=data.testo, classe_id=data.classe_id, regno_id=data.regno_id)
     db.commit()
     return AV.api(db, a)
 
 
-@router.patch("/{aid}")
-def modifica(aid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    data = validate(AvvisoModifica, body)
-    campi = {k: v for k, v in data.model_dump().items() if k in body}
+@router.patch("/{aid}", responses=RISP.forma(RISP.AvvisoMaster))
+def modifica(aid: int, data: AvvisoModifica, db: Session = Depends(get_db)):
+    campi = inviati(data)
     if "testo" in campi and campi["testo"] is None:
         campi["testo"] = ""  # il testo non si svuota: lo dice il servizio
     a = _fai(AV.modifica, db, aid, **campi)

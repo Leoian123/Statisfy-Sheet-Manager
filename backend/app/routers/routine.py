@@ -17,7 +17,7 @@ Una routine di un PG non suo è 404.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -27,7 +27,7 @@ from .. import inneschi as IN
 from .. import routine as RT
 from ..auth import current_user
 from ..db import get_db
-from ..errors import validate
+from ..errors import inviati
 from ..models import User
 from .journal import _clean_text
 from .tickets import _CREATE_LOCK, check_limits
@@ -116,9 +116,8 @@ def crea(data: RoutineIn, user: User = Depends(current_user), db: Session = Depe
 
 
 @router.patch("/{rid}")
-def modifica(rid: int, body: dict = Body(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
-    data = validate(RoutineDati, body)
-    campi = {k: v for k, v in data.model_dump().items() if k in body and k != "motivazione"}
+def modifica(rid: int, data: RoutineDati, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    campi = {k: v for k, v in inviati(data).items() if k != "motivazione"}
     with _CREATE_LOCK:
         if user.role != "master" and any(k in campi for k in ("contesto_id", "passi", "stop")):
             check_limits(db, user)

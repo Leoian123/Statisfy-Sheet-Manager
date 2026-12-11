@@ -1,3 +1,4 @@
+import type { Risposte } from "../api/generated/tipi";
 import { secondiGiorno } from "./vocabolari.ts";
 // I calendari sullo schermo (D380): la lettura dell'orologio della campagna, **gemella** di app/calendari.py
 // (`data`, `secondi`, `testo`). I casi di prova comuni (tests/calendario.casi.json) tengono identiche le due copie:
@@ -18,11 +19,7 @@ export interface Calendario {
   principale?: boolean;
 }
 
-export interface DataCalendario {
-  calendario_id: number; anno: number; mese: { id: number; nome: string; ordine: number };
-  giorno: number; giorno_anno: number; settimana: { id: number; nome: string } | null;
-  era: { id: number; nome: string } | null; ora: number; minuto: number; secondo: number; testo: string;
-}
+export type DataCalendario = Risposte["DataCalendario"];
 
 const div = (a: number, b: number): number => Math.floor(a / b);
 

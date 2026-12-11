@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import preset
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -50,13 +51,13 @@ def _errore(ex: Exception) -> HTTPException:
     return HTTPException(404 if str(ex) == "Preset non trovato." else 422, str(ex))
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.SezPreset))
 def catalogo(db: Session = Depends(get_db)):
     """I preset (archiviati compresi) e ciò fra cui l'editor sceglie."""
     return _sezione(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SezPreset, 201))
 def crea(data: PresetIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = {k: getattr(data, k) for k in data.model_fields_set}
     try:
@@ -69,7 +70,7 @@ def crea(data: PresetIn, user: User = Depends(current_user), db: Session = Depen
     return _sezione(db, id=p.voce_id, note=note)
 
 
-@router.patch("/{preset_id}")
+@router.patch("/{preset_id}", responses=RISP.forma(RISP.SezPreset))
 def modifica(preset_id: int, data: PresetModifica, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = {k: getattr(data, k) for k in data.model_fields_set}
     if "nome" in campi and campi["nome"] is None:
@@ -83,13 +84,13 @@ def modifica(preset_id: int, data: PresetModifica, user: User = Depends(current_
     return _sezione(db, id=preset_id, note=note)
 
 
-@router.post("/{preset_id}/archivia")
+@router.post("/{preset_id}/archivia", responses=RISP.forma(RISP.SezPreset))
 def archivia(preset_id: int, db: Session = Depends(get_db)):
     """Un preset archiviato non si applica più a chi nasce; chi ne è nato lo ricorda. Nulla si cancella."""
     return _stato(db, preset_id, True)
 
 
-@router.post("/{preset_id}/ripristina")
+@router.post("/{preset_id}/ripristina", responses=RISP.forma(RISP.SezPreset))
 def ripristina(preset_id: int, db: Session = Depends(get_db)):
     return _stato(db, preset_id, False)
 

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { missioniApi, type VoceEditor } from "../../api/missioni";
-import { regniApi, type Chi, type Entita, type Evento, type Pezzi, type Regno, type TipoChi } from "../../api/regni";
+import { regniApi, type Chi, type EntitaRegno, type Evento, type Pezzi, type Regno, type TipoChi } from "../../api/regni";
 import { chiave, daChiave } from "../../lib/missioni";
 import { NOMI_UNITA, erroreQuote, quando, secondiLunghi, testoEvento, unitaLunga } from "../../lib/regniMaster";
 import { SceltaRicerca } from "../SceltaRicerca";
@@ -119,7 +119,7 @@ export function SceltaChi({ dati, tipi, value, onChange, vuota, label, disabled,
   );
 }
 /** La chiave «tipo:id» di un'entità del server; vuota se non c'è. */
-export const chiaveChi = (e: Pick<Entita, "tipo" | "id"> | null | undefined): string => (e ? chiave(e.tipo, e.id) : "");
+export const chiaveChi = (e: Pick<EntitaRegno, "tipo" | "id"> | null | undefined): string => (e ? chiave(e.tipo, e.id) : "");
 /** {tipo, id} da mandare; null per il vuoto. */
 export function chiDa(k: string): Chi | null {
   if (!k) return null;

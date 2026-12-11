@@ -252,6 +252,8 @@ def test_services_do_not_import_routers_and_only_one_module_touches_forge_entrie
         assert not re.search(r"^\s*from \.routers\b|^\s*from \. import routers\b|^\s*import app\.routers\b", testo, re.M), \
             f"{f.name} importa una rotta"
     for f in APP.rglob("*.py"):
+        if f.parent.name == "risposte":  # i modelli delle risposte (D530): nessuna riga del DB
+            continue
         if f.name in ("libreria_forgia.py", "models.py"):
             continue
         testo = f.read_text(encoding="utf-8")

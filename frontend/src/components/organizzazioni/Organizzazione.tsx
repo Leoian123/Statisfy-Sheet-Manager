@@ -7,7 +7,7 @@ import { ConcessioniFonte } from "../ConcessioniFonte";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { organizzazioniApi, type Membro, type Organizzazione, type Rango } from "../../api/organizzazioni";
+import { organizzazioniApi, type MembroOrg, type Organizzazione, type Rango } from "../../api/organizzazioni";
 import { regniApi, type Seggio } from "../../api/regni";
 import { chiConTipo } from "../../lib/regniMaster";
 import {
@@ -193,11 +193,11 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
     const o = await run(() => organizzazioniApi.entra(org.id, { tipo: t as TipoPortatore, id: Number(n), rango_id: rango, forza }));
     if (o) { onFatto(o); setChi(""); setForza(false); toast("ORGANIZZAZIONI", ["Entrato.", ...o.note], { gold: o.note.length > 0 }); }
   }
-  async function cambiaRango(m: Membro, rid: number | null) {
+  async function cambiaRango(m: MembroOrg, rid: number | null) {
     const o = await run(() => organizzazioniApi.rango(org.id, { tipo: m.tipo, id: m.id, rango_id: rid }));
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome}: ${o.ranghi.find((x) => x.id === rid)?.nome ?? "senza rango"}.`, ...o.note], { gold: o.note.length > 0 }); }
   }
-  async function esce(m: Membro) {
+  async function esce(m: MembroOrg) {
     if (!await conferma(`${m.nome} esce da «${org.nome}»?`)) return;
     const o = await run(() => organizzazioniApi.esce(org.id, { tipo: m.tipo, id: m.id }));
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome} è uscito da «${org.nome}».`, ...o.note]); }

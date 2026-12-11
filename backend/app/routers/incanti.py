@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from .. import classi, decisioni, forge, libreria_forgia, rules, statistiche
 from .. import richieste_abilita as RA
+from .. import risposte as RISP
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
@@ -96,7 +97,7 @@ def _card(kind: str, draft: dict, ctx: dict) -> tuple[dict, list[str]]:
 
 
 # ---------- Giocatore ----------
-@router.get("/meta")
+@router.get("/meta", responses=RISP.forma(RISP.ForgeMeta))
 def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Opzioni dei wizard Incantesimo e Miracolo: costanti delle regole e i soli PG di chi chiede."""
     m = forge_router.meta(db)
@@ -107,10 +108,10 @@ def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
             "steps": {k: v for k, v in m["steps"].items() if k in ("spells", "miracles")},
             "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
                             "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
-            "library_skills": [], "known_titles": [], "races": [], "classes": [], "assignable": []}
+            "known_titles": [], "races": [], "classes": [], "assignable": []}
 
 
-@router.post("/preview")
+@router.post("/preview", responses=RISP.forma(RISP.ForgePreview))
 def preview(data: PreviewIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Validazione per passo e numeri della bozza, come nella Forgia, sui soli PG di chi chiede."""
     chars = pg_visibili(db, user)
@@ -184,7 +185,7 @@ def _richiedi_miracolo(db: Session, user: User, data: IncantoIn):
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def create(data: IncantoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Invia la bozza al Master come **richiesta di decisione** (D6, D13): un incantesimo di tipo `incantesimo`, un
     miracolo di tipo `miracolo` (D16). L'esito passa da `POST /api/tickets/{id}/decisione`, come per ogni richiesta."""

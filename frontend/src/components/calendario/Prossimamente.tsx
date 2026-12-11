@@ -4,7 +4,7 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { calendarioApi, type Calendario as Lettura } from "../../api/calendario";
+import { calendarioApi, type LetturaCalendario as Lettura } from "../../api/calendario";
 import { usePolling } from "../../lib/usePolling";
 import { NOMI_GENERE, fraQuanto, inVista } from "../../lib/vistaCalendario";
 import { InlineError, Loading } from "../Status";

@@ -4,7 +4,7 @@ import type { Contributo, Modificatore, Spiegazione, VocabolarioMod } from "../s
 import type { AbilitaConosciuta, Particolarita } from "../src/api/pgAbilita.ts";
 import {
   AVVISO_LIMITE, avvisoLimite, bozzaDa, bozzaVuota, conBersaglio, contributiCambiati, eModificato, erroreBozze, numero, parametriDi, righeDa,
-  righeSpiegazione, rigaTetto, testoBozza, testoContributo, testoModificatori, type Bozza,
+  righeSpiegazione, rigaTetto, testoBozza, testoContributo, testoModificatori, type BozzaModificatore,
 } from "../src/lib/modificatori.ts";
 import { rigaParticolarita, testoParticolarita, testoPotenza } from "../src/lib/pgAbilita.ts";
 
@@ -24,7 +24,7 @@ const riga = (p: Partial<Modificatore>): Modificatore => ({
   id: 1, bersaglio_tipo: "statistica", statistica_id: 1, statistica: "STR", risorsa_id: null, risorsa: null, derivata: null, parametro: null,
   abilita_id: null, abilita: null, tipo: "aumenta", effetto: "in_corso", valore: -10, testo: "STR −10%", ...p,
 });
-const bozza = (p: Partial<Bozza> = {}): Bozza => ({ ...bozzaVuota(VOC), valore: "5", ...p });
+const bozza = (p: Partial<BozzaModificatore> = {}): BozzaModificatore => ({ ...bozzaVuota(VOC), valore: "5", ...p });
 
 test("i numeri si scrivono all'italiana, anche con il meno tipografico", () => {
   assert.equal(numero("−10"), -10);

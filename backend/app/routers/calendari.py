@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import calendari as CAL
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -109,14 +110,14 @@ def _fai(db: Session, fn, *args):
         raise HTTPException(404 if "non trovat" in msg else 422, msg) from None
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(list[RISP.CalendarioApi]))
 def elenco(archiviati: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if archiviati and user.role != "master":
         raise HTTPException(403, "Solo il Master vede i calendari archiviati.")
     return [{**d, "apertura": CAL.data(d, 0)} for d in CAL.definizioni(db, archiviati=archiviati)]
 
 
-@router.get("/luna")
+@router.get("/luna", responses=RISP.forma(RISP.CalendariLunaEsito))
 def luna(ora: int | None = None, _user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D510: le lune di ogni calendario all'ora `ora` (vuota: l'orologio della campagna adesso)."""
     from .. import tempo
@@ -125,14 +126,14 @@ def luna(ora: int | None = None, _user: User = Depends(current_user), db: Sessio
     return {"ora": quando, "lune": CAL.lune(db, quando)}
 
 
-@router.post("", status_code=201, dependencies=master)
+@router.post("", status_code=201, dependencies=master, responses=RISP.forma(RISP.CalendarioApi, 201))
 def crea(data: CalendarioIn, db: Session = Depends(get_db)):
     c = _fai(db, CAL.crea, db, data.model_dump(exclude_none=True))
     db.commit()
     return CAL.api(db, c.voce_id)
 
 
-@router.patch("/{cid}", dependencies=master)
+@router.patch("/{cid}", dependencies=master, responses=RISP.forma(RISP.CalendarioApi))
 def modifica(cid: int, data: CalendarioModifica, db: Session = Depends(get_db)):
     c = _fai(db, CAL.modifica, db, cid, data.model_dump(exclude_unset=True))
     db.commit()

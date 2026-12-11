@@ -1,13 +1,10 @@
 // D360: l'elenco unico «Da completare» del Master (Mondo → Catalogo → Da completare). Funzioni pure: dove si apre
 // ogni riga (l'editor del suo tipo, con `?voce=<id>` dove l'editor sa aprire una voce dall'indirizzo) e il filtro.
 // Le righe le dà il server (GET /api/catalogo/da-completare, app/da_completare.py). Testate in tests/forgia_d357.test.ts.
+import type { Risposte } from "../api/generated/tipi";
 import { norm } from "./abilita.ts";
 
-export interface RigaDaCompletare {
-  tipo: string; tipo_nome: string; sottotipo: string | null; id: number; nome: string; motivo: string;
-  /** solo un esemplare: il PG a cui è legato (la sua scheda, tab Pet) */
-  pg_id: number | null;
-}
+export type RigaDaCompletare = Risposte["RigaDaCompletare"];
 
 /** La sezione del catalogo che apre ogni tipo di voce (Mondo → Catalogo → <sezione>). */
 const SEZIONE: Record<string, string> = {

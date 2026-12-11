@@ -209,7 +209,7 @@ function ElencoStatus({ chi, list, abilita, busy, master, smette, fai }: {
   function scegli(id: number | null, elenco: StatusDef[] | null = catalogo) {
     setScelto(id);
     const d = elenco?.find((s) => s.id === id);
-    if (d) setDurata(suggerita(d.durata_suggerita_s, d.durata_suggerita_origine));
+    if (d) setDurata(suggerita(d.durata_suggerita_s, d.durata_suggerita_origine ?? undefined));
   }
 
   /** D124: smette di mantenere; ciò che applica un'abilità passiva resta (D190: lo dice il server). */

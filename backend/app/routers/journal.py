@@ -33,6 +33,7 @@ from .. import titoli as TIT
 from ..models import Campaign, Character, JournalEntry, Roll, User
 from .. import missioni as MS
 from .. import rules
+from .. import risposte as RISP
 
 router = APIRouter(prefix="/api/journal", tags=["journal"])
 
@@ -292,7 +293,7 @@ def _get(db: Session, user: User, entry_id: int) -> JournalEntry:
     return e
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.JournalList))
 def list_entries(scope: Literal["tutto", "miei", "gruppo"] = "tutto", char_id: int | None = None,
                  tag: str | None = Query(None, max_length=TAG_MAX), q: str | None = Query(None, max_length=100),
                  limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0, le=100000),
@@ -327,7 +328,7 @@ def list_entries(scope: Literal["tutto", "miei", "gruppo"] = "tutto", char_id: i
     return {"total": total, "tags": all_tags, "items": [_entry_out(db, e, names, chars, user) for e in rows]}
 
 
-@router.get("/attachables")
+@router.get("/attachables", responses=RISP.forma(RISP.Attachables))
 def attachables(char_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Cosa si può allegare: tiri recenti del PG, oggetti, le missioni che il PG conosce, e i titoli, le abilità e
     i talenti del catalogo che il PG possiede (per id)."""
@@ -358,7 +359,7 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
     return out
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.JournalEntry, 201))
 def create_entry(data: EntryIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     with _CREATE_LOCK:
         return _create_entry(data, user, db)
@@ -386,13 +387,13 @@ def _create_entry(data: EntryIn, user: User, db: Session):
     return _entry_out(db, e, names, chars, user)
 
 
-@router.get("/{entry_id}")
+@router.get("/{entry_id}", responses=RISP.forma(RISP.JournalEntry))
 def get_entry(entry_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     names, chars = _maps(db)
     return _entry_out(db, _get(db, user, entry_id), names, chars, user)
 
 
-@router.patch("/{entry_id}")
+@router.patch("/{entry_id}", responses=RISP.forma(RISP.JournalEntry))
 def patch_entry(entry_id: int, data: EntryPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
     e = _get(db, user, entry_id)
     if e.author_id != user.id:

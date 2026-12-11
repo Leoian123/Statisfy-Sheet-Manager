@@ -26,6 +26,7 @@ from ..models import Character, Issue, Ticket, User
 import threading
 
 from .. import decisioni
+from .. import risposte as RISP
 from .journal import _clean_text, _like
 
 _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo worker, vedi docs/DEPLOY.md)
@@ -148,7 +149,7 @@ def _editable(t: Ticket) -> None:
         raise HTTPException(409, "La richiesta è in archivio: non si modifica più.")
 
 
-@router.get("/summary")
+@router.get("/summary", responses=RISP.forma(RISP.TicketsSummaryEsito))
 def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Contatori per il menu: Master = richieste nuove (aperte); giocatore = sue richieste con risposte non lette."""
     if user.role == "master":
@@ -162,7 +163,7 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return {"count": n or 0}
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.TicketList))
 def list_tickets(scope: Literal["attive", "archivio"] = "attive", status: Status | None = None, kind: AnyKind | None = None,
                  q: str | None = Query(None, max_length=100), limit: int = Query(50, ge=1, le=200),
                  offset: int = Query(0, ge=0, le=100000),
@@ -189,7 +190,7 @@ def list_tickets(scope: Literal["attive", "archivio"] = "attive", status: Status
             "items": [_out(t, names, chars, user) for t in rows]}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def create_ticket(data: TicketIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     with _CREATE_LOCK:
         return _create_ticket(data, user, db)
@@ -223,7 +224,7 @@ def _create_ticket(data: TicketIn, user: User, db: Session):
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.get("/{ticket_id}")
+@router.get("/{ticket_id}", responses=RISP.forma(RISP.Ticket))
 def get_ticket(ticket_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     t = _get(db, user, ticket_id)
     if t.recipient_id == user.id and not t.seen_by_recipient:
@@ -241,7 +242,7 @@ def get_ticket(ticket_id: int, user: User = Depends(current_user), db: Session =
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.post("/{ticket_id}/messages")
+@router.post("/{ticket_id}/messages", responses=RISP.forma(RISP.Ticket))
 def add_message(ticket_id: int, data: MessageIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     t = _get(db, user, ticket_id)
     _editable(t)
@@ -264,7 +265,7 @@ def add_message(ticket_id: int, data: MessageIn, user: User = Depends(current_us
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.patch("/{ticket_id}")
+@router.patch("/{ticket_id}", responses=RISP.forma(RISP.Ticket))
 def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
     t = _get(db, user, ticket_id)
     _editable(t)
@@ -330,7 +331,7 @@ def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.post("/{ticket_id}/decisione", dependencies=[Depends(require_master)])
+@router.post("/{ticket_id}/decisione", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Ticket))
 def decide(ticket_id: int, data: DecisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il decisore chiude una richiesta di decisione: è l'unica via per applicarne l'effetto (D13)."""
     t = _get(db, user, ticket_id)
@@ -351,7 +352,7 @@ def decide(ticket_id: int, data: DecisioneIn, user: User = Depends(current_user)
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.post("/{ticket_id}/archive", dependencies=[Depends(require_master)])
+@router.post("/{ticket_id}/archive", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Ticket))
 def archive_now(ticket_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Archivia subito una richiesta chiusa (senza aspettare i giorni di conservazione)."""
     t = _get(db, user, ticket_id)
@@ -363,7 +364,7 @@ def archive_now(ticket_id: int, user: User = Depends(current_user), db: Session 
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.post("/rotate", dependencies=[Depends(require_master)])
+@router.post("/rotate", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.TicketsRotateNuovoEsito))
 def rotate_now(db: Session = Depends(get_db)):
     return {"archived": rotate(db), "archive_days": config.TICKET_ARCHIVE_DAYS}
 

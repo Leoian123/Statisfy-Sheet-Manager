@@ -1,6 +1,6 @@
 // Catalogo delle abilità: funzioni pure dell'editor del Master (filtro, testi delle righe, modulo ↔ richiesta).
 // Nessuna regola di gioco qui: ciò che è valido lo decide il server.
-import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, Catalogo, Dati, EccezioneRiga, TipoAbilita } from "../api/abilita.ts";
+import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, CatalogoAbilita, Dati, EccezioneRiga, TipoAbilita } from "../api/abilita.ts";
 import type { Mech, MechEffect } from "../api/mech.ts";
 import type { RigaMod } from "../api/modificatori.ts";
 import { datiDi } from "./datiComportamento.ts";
@@ -234,7 +234,7 @@ export function corpoNuova(m: Modulo, modificatori: RigaMod[] = [], flags: strin
 }
 
 /** Le skill da cui `a` può derivare: tutte le skill non archiviate tranne lei e i suoi rami (niente giri). */
-export function possibiliMadri(cat: Catalogo, id: number | null): AbilitaDef[] {
+export function possibiliMadri(cat: CatalogoAbilita, id: number | null): AbilitaDef[] {
   const figli = new Set<number>();
   if (id != null) {
     figli.add(id);

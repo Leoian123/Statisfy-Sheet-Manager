@@ -28,6 +28,7 @@ from .. import fonti_mondo, modificatori, preset, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
 from . import crea_in_blocco as CB
 from .. import in_blocco as IB
+from .. import risposte as RISP
 from ..rotte import fai
 
 router = APIRouter(prefix="/api/png", tags=["png"], dependencies=[Depends(require_master)])
@@ -184,7 +185,7 @@ def _immagini(r: Any) -> dict:
     return {"descrizione": str(r.get("descrizione") or "")[:2000], "immagini": out}
 
 
-@router.get("/catalogo")
+@router.get("/catalogo", responses=RISP.forma(RISP.CatalogoPng))
 def catalogo(db: Session = Depends(get_db)):
     """Gli strati fra cui si sceglie, **per id** (D515, P-6): `id` = il preset (di una razza, la razza del catalogo;
     di un regno, l'organizzazione; di un tipo di luogo, il tipo di possedimento; di una zona, il possedimento), `nome` =
@@ -220,7 +221,7 @@ def _nome_tipo(cat: D.Catalogo, k: str) -> str:
     return p.nome if p is not None else k
 
 
-@router.post("/componi")
+@router.post("/componi", responses=RISP.forma(RISP.Composizione))
 def componi_preset(data: Strati, db: Session = Depends(get_db)):
     cat = _cat(db)
     d = _per_id(db, data, cat)
@@ -230,7 +231,7 @@ def componi_preset(data: Strati, db: Session = Depends(get_db)):
         raise _errore(x)
 
 
-@router.get("/confronta/{ruolo_id}")
+@router.get("/confronta/{ruolo_id}", responses=RISP.forma(RISP.ConfrontoPng))
 def confronta(ruolo_id: int, regno_id: int | None = None, insediamento_id: int | None = None,
               db: Session = Depends(get_db)):
     """Le varianti di razza di un ruolo (un preset, per id) rispetto all'umano adulto; il luogo per id, di partenza un
@@ -244,7 +245,7 @@ def confronta(ruolo_id: int, regno_id: int | None = None, insediamento_id: int |
         raise _errore(x)
 
 
-@router.post("/nuovo")
+@router.post("/nuovo", responses=RISP.forma(RISP.NuovoOut))
 def nuovo(data: NuovoIn, db: Session = Depends(get_db)):
     """Compone, pesca e propone una scheda. Con `salva` (in partita) la salva subito come bozza."""
     cat = _cat(db)
@@ -268,7 +269,7 @@ def nuovo(data: NuovoIn, db: Session = Depends(get_db)):
     return out
 
 
-@router.post("/comparse")
+@router.post("/comparse", responses=RISP.forma(RISP.PngComparseNuovoEsito))
 def comparse(data: ComparseIn, db: Session = Depends(get_db)):
     cat = _cat(db)
     d = _per_id(db, Strati(ruolo="-", **data.model_dump(include=set(Luogo.model_fields))), cat)
@@ -297,7 +298,7 @@ def comparse(data: ComparseIn, db: Session = Depends(get_db)):
     return out
 
 
-@router.get("/schede")
+@router.get("/schede", responses=RISP.forma(list[RISP.Npc]))
 def schede(luogo: str | None = None, db: Session = Depends(get_db)):
     q = select(Npc).where(Npc.scheda.is_not(None)).order_by(Npc.id)
     out = [npc_out(n) for n in db.scalars(q)]
@@ -368,7 +369,7 @@ class CreaInBloccoIn(BaseModel):
     prova: bool = False
 
 
-@router.get("/in-blocco/vocabolario")
+@router.get("/in-blocco/vocabolario", responses=RISP.forma(RISP.Vocabolario))
 def vocabolario(db: Session = Depends(get_db)):
     """D496: in una chiamata i valori che `POST /api/png/in-blocco` accetta, per chi scrive la richiesta (un assistente):
     gli strati del generatore (anche per id, D515), i tipi di legame, le organizzazioni con i ranghi, i possedimenti, i PG e i nodi già
@@ -398,7 +399,7 @@ def vocabolario(db: Session = Depends(get_db)):
     }
 
 
-@router.post("/in-blocco")
+@router.post("/in-blocco", responses=RISP.forma(RISP.CreaInBloccoEsito))
 def crea_in_blocco(data: CreaInBloccoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D496: PNG, persone segnaposto, legami e membri in una richiesta; tutto o niente (`app/crea_in_blocco.py`)."""
     from .legami import _SCRIVI   # le scritture della mappa una alla volta, come le rotte dei legami
@@ -413,7 +414,7 @@ def crea_in_blocco(data: CreaInBloccoIn, user: User = Depends(current_user), db:
     return out
 
 
-@router.patch("/schede/in-blocco")
+@router.patch("/schede/in-blocco", responses=RISP.forma(RISP.PngSchedeInBloccoModificaEsito))
 def png_in_blocco(data: PngInBlocco, db: Session = Depends(get_db)):
     """D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. → {cambiati, nomi, testo}."""
     out = fai(IB.InBloccoNonValido, IB.png, db, data.ids, data.campi)
@@ -421,7 +422,7 @@ def png_in_blocco(data: PngInBlocco, db: Session = Depends(get_db)):
     return out
 
 
-@router.patch("/schede/{npc_id}")
+@router.patch("/schede/{npc_id}", responses=RISP.forma(RISP.PngSchedeModificaEsito))
 def ritocca(npc_id: int, data: SchedaPatch, db: Session = Depends(get_db)):
     """Riscrive a mano i campi di una scheda (le rose pescate sono spunti). Mai i valori derivati."""
     n = _npc(db, npc_id)
@@ -521,7 +522,7 @@ def _valida_campi(campi: dict[str, Any], s: dict, cat: D.Catalogo) -> dict:
     return out
 
 
-@router.get("/schede/{npc_id}/combattimento")
+@router.get("/schede/{npc_id}/combattimento", responses=RISP.forma(RISP.Combattimento))
 def combattimento(npc_id: int, db: Session = Depends(get_db)):
     """Calcolato dai dati della scheda, non salvato."""
     npc = _npc(db, npc_id)
@@ -533,7 +534,7 @@ def combattimento(npc_id: int, db: Session = Depends(get_db)):
     return G.combattimento(scheda_di(npc), _cat(db), massimi=massimi)
 
 
-@router.post("/schede/{npc_id}/promuovi")
+@router.post("/schede/{npc_id}/promuovi", responses=RISP.forma(RISP.PngSchedePromuoviNuovoEsito))
 def promuovi(npc_id: int, db: Session = Depends(get_db)):
     n = _npc(db, npc_id)
     try:
@@ -549,7 +550,7 @@ def promuovi(npc_id: int, db: Session = Depends(get_db)):
     return {"npc": npc_out(n), "avvisi": out["avvisi"]}
 
 
-@router.post("/schede/{npc_id}/aggiorna")
+@router.post("/schede/{npc_id}/aggiorna", responses=RISP.forma(RISP.PngSchedePromuoviNuovoEsito))
 def aggiorna(npc_id: int, data: AggiornaIn, db: Session = Depends(get_db)):
     """Dopo una sessione: affinità, memoria, legami, stato. Non tocca mai i preset."""
     n = _npc(db, npc_id)
@@ -562,12 +563,12 @@ def aggiorna(npc_id: int, data: AggiornaIn, db: Session = Depends(get_db)):
     return {"npc": npc_out(n), "avvisi": out["avvisi"]}
 
 
-@router.get("/schede/{npc_id}/riga")
+@router.get("/schede/{npc_id}/riga", responses=RISP.forma(RISP.PngSchedeRigaEsito))
 def riga(npc_id: int, db: Session = Depends(get_db)):
     return G.riga_zona(scheda_di(_npc(db, npc_id)))
 
 
-@router.get("/controlla")
+@router.get("/controlla", responses=RISP.forma(RISP.Controllo))
 def controlla(db: Session = Depends(get_db)):
     schede = [scheda_di(n) for n in db.scalars(select(Npc).where(Npc.scheda.is_not(None)))]
     return K.controlla(schede, _cat(db))
@@ -588,7 +589,7 @@ class SiTrovaIn(BaseModel):
     possedimento_id: int | None = None  # null = in nessun luogo noto
 
 
-@router.put("/schede/{npc_id}/si-trova")
+@router.put("/schede/{npc_id}/si-trova", responses=RISP.forma(RISP.PngSchedeSiTrovaScrittoEsito))
 def si_trova(npc_id: int, data: SiTrovaIn, db: Session = Depends(get_db)):
     """D508: dove il PNG si trova adesso (in custodia, in arresto, fuggito…), un possedimento per id; separato da
     «Vive a» (D496). Vale per ogni PNG, anche senza scheda della sezione PNG."""
@@ -607,7 +608,7 @@ class AliasIn(BaseModel):
     nome: str = Field(min_length=1, max_length=100)
 
 
-@router.post("/schede/{npc_id}/alias", status_code=201)
+@router.post("/schede/{npc_id}/alias", status_code=201, responses=RISP.forma(RISP.PngSchedeAliasNuovoEsito, 201))
 def nuovo_alias(npc_id: int, data: AliasIn, db: Session = Depends(get_db)):
     """D508: un altro nome del PNG, nascosto a tutti finché il Master non lo rivela («Rivela a…», dato `alias`)."""
     from .. import png_nomi
@@ -620,7 +621,7 @@ def nuovo_alias(npc_id: int, data: AliasIn, db: Session = Depends(get_db)):
     return {"npc": npc_out(n), "alias": png_nomi.alias_api(a)}
 
 
-@router.delete("/alias/{alias_id}")
+@router.delete("/alias/{alias_id}", responses=RISP.forma(RISP.PngAliasToltoEsito))
 def togli_alias(alias_id: int, db: Session = Depends(get_db)):
     """D508: toglie un altro nome del PNG, con chi lo conosceva."""
     from .. import png_nomi
@@ -637,7 +638,8 @@ class DaEsemplareIn(BaseModel):
     nome: str | None = Field(None, max_length=100)
 
 
-@router.post("/da-esemplare/{esemplare_id}", status_code=201)
+@router.post("/da-esemplare/{esemplare_id}", status_code=201,
+             responses=RISP.forma(RISP.PngSchedeSiTrovaScrittoEsito, 201))
 def da_esemplare(esemplare_id: int, data: DaEsemplareIn | None = None, db: Session = Depends(get_db)):
     """D508: l'esemplare di una creatura diventa un PNG con tutto ciò che ha (app/persone.py). Fuori da uno scontro;
     dentro uno scontro in corso passa dalla plancia (`/api/scontri/{id}/combattenti/{cid}/diventa-png`)."""

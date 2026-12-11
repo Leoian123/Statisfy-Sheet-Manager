@@ -1,5 +1,5 @@
 // Sezione PNG: funzioni pure per l'interfaccia (etichette, strati, immagini). Le regole stanno nel backend (app/png).
-import type { Bozza, Catalogo, Immagine, Scheda, Strati, StratoScelta } from "../api/png";
+import type { BozzaPng, CatalogoPng, Immagine, Scheda, Strati, StratoScelta } from "../api/png";
 import { regola, voc } from "./vocabolari.ts";
 
 /** D528: gli atteggiamenti e i loro nomi li manda il server (`vocabolari.atteggiamenti`); qui solo il colore. */
@@ -50,7 +50,7 @@ export function tipoNota(nota: string): "proposta" | "fonte" | null {
   return null;
 }
 
-export function bozzaNuova(s: Partial<Strati> = {}, seme = nuovoSeme()): Bozza {
+export function bozzaNuova(s: Partial<Strati> = {}, seme = nuovoSeme()): BozzaPng {
   return { ruolo: "cittadino", eta: "adulto", razza: "umano", zona: "alba-chiara", regno: "", insediamento: "", ritocchi: [],
            ...s, seme, nome: "", livello: "", genere: "", campi: {} };
 }
@@ -63,13 +63,13 @@ export function idStrato(lista: StratoScelta[], id: number | null | undefined, c
 }
 
 type CampoStrato = "ruolo" | "eta" | "razza" | "regno" | "insediamento" | "zona";
-const LISTA: Record<CampoStrato, keyof Omit<Catalogo, "modello_numeri">> = {
+const LISTA: Record<CampoStrato, keyof Omit<CatalogoPng, "modello_numeri">> = {
   ruolo: "ruoli", eta: "eta", razza: "razze", regno: "regni", insediamento: "insediamenti", zona: "zone",
 };
 
 /** Lo strato `campo` scelto per id: scrive l'id e la chiave accanto (la legge chi conosce solo le chiavi, la Forgia).
  *  La zona porta regno e tipo di luogo: sceglierla li toglie; scegliere regno o tipo toglie la zona. Vuoto = nessuno. */
-export function conStrato(s: Strati, cat: Catalogo, campo: CampoStrato, id: number | null): Strati {
+export function conStrato(s: Strati, cat: CatalogoPng, campo: CampoStrato, id: number | null): Strati {
   const x = id == null ? undefined : (cat[LISTA[campo]] as StratoScelta[]).find((o) => o.id === id);
   const out: Strati = { ...s, [campo]: x?.chiave ?? "", [`${campo}_id`]: x?.id ?? null };
   if (campo === "zona" && x) Object.assign(out, { regno: "", regno_id: null, insediamento: "", insediamento_id: null });
@@ -111,7 +111,7 @@ export function togliImmagine(imm: Immagine[], id: string): Immagine[] {
   const out = imm.filter((i) => i.id !== id);
   return out.length && !out.some((i) => i.principale) ? out.map((i, k) => ({ ...i, principale: k === 0 })) : out;
 }
-export const ritrattoPrincipale = (s: Pick<Scheda, "ritratto"> | null | undefined) =>
+export const ritrattoPrincipale = (s: Partial<Pick<Scheda, "ritratto">> | null | undefined) =>
   s?.ritratto?.immagini?.find((i) => i.principale) ?? s?.ritratto?.immagini?.[0] ?? null;
 
 /** Iniziali per l'avatar provvisorio: «Mira Vacchetti» → «MV», «[nome da scegliere]» → «?» */

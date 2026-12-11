@@ -1,29 +1,20 @@
 // La reputazione per il Master (D333–D336, `/api/reputazione`): scale e fasce per tipo di bersaglio, le righe di un
 // PG con la rettifica, la rimozione e la storia. Gli inneschi di reputazione sono gli inneschi unici (api/inneschi.ts, D358). Il bersaglio è sempre
 // {tipo, id}: un PNG, un dio (l'id della sua voce) o un'organizzazione. La fascia la calcola il server dal valore.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 
 const enc = encodeURIComponent;
 const R = "/reputazione";
 
-export type TipoBersaglio = "npc" | "dio" | "organizzazione";
-export type BersaglioScala = "png" | "dio" | "organizzazione";
+export type TipoBersaglio = Risposte["TipoBersaglio"];
+export type BersaglioScala = Risposte["BersaglioScala"];
 export interface Bersaglio { tipo: TipoBersaglio; id: number }
-export interface BersaglioNome { tipo: TipoBersaglio | ""; id: number | null; nome: string }
-
-export interface Fascia { nome: string; da: number }
-export interface Scala {
-  id: number; nome: string | null; bersaglio: BersaglioScala;
-  tipo_organizzazione: { id: number; nome: string | null; flag: string[] } | null; portata: number; fasce: Fascia[];
-}
-export interface RigaReputazione {
-  /** l'id della riga (stringa, come la scheda di sempre) */
-  id: string; bersaglio: BersaglioNome; valore: number; portata: number; fascia: string;
-}
-export interface EventoReputazione {
-  id: number; bersaglio: BersaglioNome; delta: number; valore: number; motivo: string;
-  origine: "master" | "missione" | "innesco" | string; partecipazione_id: number | null; creato_at: string; ora: number | null;
-}
+export type BersaglioNome = Risposte["BersaglioNome"];
+export type Fascia = Risposte["Fascia"];
+export type Scala = Risposte["Scala"];
+export type RigaReputazione = Risposte["RigaReputazione"];
+export type EventoReputazione = Risposte["EventoReputazione"];
 
 export const reputazioneApi = {
   scale: () => request<Scala[]>("GET", `${R}/scale`),
@@ -33,8 +24,8 @@ export const reputazioneApi = {
   delPg: (pg: number) => request<RigaReputazione[]>("GET", `${R}/pg/${enc(pg)}`),
   /** D335: `delta` oppure `valore`, uno solo */
   rettifica: (pg: number, b: { bersaglio: Bersaglio; delta?: number; valore?: number; motivo: string }) =>
-    request<{ riga: RigaReputazione; reputazione: RigaReputazione[] }>("POST", `${R}/pg/${enc(pg)}`, b),
+    request<Risposte["ReputazionePgNuovoEsito"]>("POST", `${R}/pg/${enc(pg)}`, b),
   togli: (pg: number, rid: string, motivo: string) =>
-    request<{ reputazione: RigaReputazione[] }>("DELETE", `${R}/pg/${enc(pg)}/${enc(rid)}?motivo=${enc(motivo)}`),
+    request<Risposte["ReputazionePgToltoEsito"]>("DELETE", `${R}/pg/${enc(pg)}/${enc(rid)}?motivo=${enc(motivo)}`),
   storia: (pg: number) => request<EventoReputazione[]>("GET", `${R}/pg/${enc(pg)}/storia`),
 };

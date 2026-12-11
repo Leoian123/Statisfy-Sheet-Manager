@@ -20,6 +20,7 @@ from ..db import get_db
 from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
 from .. import png_nomi, preset
+from .. import risposte as RISP
 from ..serialize import bearer_input, maxes_of, npc_input, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
 
@@ -207,7 +208,7 @@ def concedibili_forgia(db: Session) -> dict:
             "lingua": lid}
 
 
-@router.get("/meta")
+@router.get("/meta", responses=RISP.forma(RISP.ForgeMeta))
 def meta(db: Session = Depends(get_db)):
     """Opzioni dei wizard: costanti della Forgia, PG, contenuti già creati, regni e classi base."""
     chars = _chars(db)
@@ -228,7 +229,7 @@ def meta(db: Session = Depends(get_db)):
         # D68: ciò che ogni specie del Bestiario propone a una riga di creature di un incontro
         "bestiario": creature.per_incontro(db),
         "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
-                      "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.rarity_scale()],
+                      "weapon_base": list(r["weapon_base"])} for r in rules.rarity_scale()],
         "roman": list(rules.ROMAN), "grades": list(rules.GRADES),
         "stat_codes": codes,
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
@@ -238,7 +239,6 @@ def meta(db: Session = Depends(get_db)):
         # D512: i PNG dell'archivio fra cui il wizard Incontro sceglie, per id; `nome` come lo vede il Master
         # («Merren (Merrow)», png_nomi), `alias` per la ricerca
         "png": _png_meta(db),
-        "library_skills": [{"name": x.get("name"), "type": x.get("type"), "mode": x.get("mode")} for x in lib["skills"]],
         "known_titles": forge.known_titles(ctx_like),
         "classes": classi.nomi(db),  # dal catalogo (passo 11): non più l'elenco del programma
         "races": razze.nomi(db),
@@ -280,18 +280,18 @@ def _modelli_per_id(tab, modelli: list[dict]) -> list[dict]:
                           if t.get("miracolo") else t.get("miracolo"))} for t in modelli]
 
 
-@router.get("/library")
+@router.get("/library", responses=RISP.forma(list[RISP.ForgeEntry]))
 def library(kind: Kind | None = None, db: Session = Depends(get_db)):
     return LF.esposte(db, LF.voci(db, kind))
 
 
-@router.post("/preview")
+@router.post("/preview", responses=RISP.forma(RISP.ForgePreview))
 def preview(data: DraftIn, db: Session = Depends(get_db)):
     """Validazione per passo e valori calcolati della bozza (non salva niente)."""
     return forge.preview(data.kind, data.draft, _ctx(db))
 
 
-@router.post("/entries", status_code=201)
+@router.post("/entries", status_code=201, responses=RISP.forma(RISP.ForgeEntriesNuovoEsito, 201))
 def create_entry(data: DraftIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Salva la bozza nella libreria; se il wizard assegna a un PG (skill, titolo, incantesimo, miracolo) lo modifica.
     Una skill, un incantesimo o un miracolo diventano anche una **definizione del catalogo delle abilità** (passo 7a,
@@ -398,7 +398,7 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
     return {"entry": entry_out(db, e), "messages": messages}
 
 
-@router.put("/entries/{entry_id}")
+@router.put("/entries/{entry_id}", responses=RISP.forma(RISP.ForgeEntriesNuovoEsito))
 def update_entry(entry_id: int, data: DraftIn, db: Session = Depends(get_db)):
     """D502: «Apri / Modifica» della libreria. Riscrive la voce con la bozza del wizard, validata e costruita come in
     `POST /entries` (`forge.build`); l'id resta, e resta la storia della voce (eventi e assegnazioni). Si riscrivono
@@ -439,7 +439,7 @@ def delete_entry(entry_id: int, db: Session = Depends(get_db)):
     return Response(status_code=204)
 
 
-@router.post("/drop-profile")
+@router.post("/drop-profile", responses=RISP.forma(RISP.DropProfile))
 def drop_profile(data: DropProfileIn):
     """Profilo di drop generato al momento (tabella d100) per le creature indicate."""
     cs = forge.valid_creatures({"creatures": data.creatures})
@@ -450,7 +450,7 @@ def drop_profile(data: DropProfileIn):
     return rules.make_drop_profile(cs, _rng(data.seed), data.kind)
 
 
-@router.post("/drop-roll")
+@router.post("/drop-roll", responses=RISP.forma(RISP.ForgeDropRollNuovoEsito))
 def drop_roll(data: DropRollIn):
     """«Tira il bottino»: tira i d100 del profilo e scrive il risultato, che il Master può correggere."""
     rows = data.profile.get("rows")
@@ -508,7 +508,7 @@ def _char(db: Session, char_id: int) -> Character:
     return c
 
 
-@router.get("/entries/{entry_id}/assign-preview")
+@router.get("/entries/{entry_id}/assign-preview", responses=RISP.forma(RISP.AssignPreview))
 def assign_preview(entry_id: int, char_id: int, db: Session = Depends(get_db)):
     """Cosa succede assegnando la voce al PG: errore bloccante, avvisi (servono `force`), variazioni dei titoli,
     requisiti degli oggetti non soddisfatti."""
@@ -533,7 +533,7 @@ def _anteprima(db: Session, e: ForgeEntry, c: Character) -> dict:
     return pv
 
 
-@router.post("/entries/{entry_id}/assign")
+@router.post("/entries/{entry_id}/assign", responses=RISP.forma(RISP.ForgeEntriesNuovoEsito))
 def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Assegna a un PG una voce già salvata (titolo, oggetto, skill, incantesimo, miracolo) con le regole del wizard:
     i bonus dei titoli vanno nella colonna «Titoli» e l'evoluzione sostituisce il precedente; l'oggetto va nella borsa.
@@ -569,7 +569,7 @@ def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_use
     return {"entry": entry_out(db, e), "messages": messages}
 
 
-@router.post("/party/rest")
+@router.post("/party/rest", responses=RISP.forma(RISP.RestEsito))
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
     """Riposo del gruppo (D56): **fa passare il tempo** per i portatori scelti (senza indicarli, i membri del gruppo,
     PG, PNG ed esemplari di creature: D15, D29, D125; tutti i PG se nessun gruppo ha membri; D406: se la sessione dice
@@ -638,7 +638,7 @@ def _esemplare_out(x) -> dict:
                          "max": rules.clean(rules.num(mx.get(r["code"])))} for r in ri.get("risorse") or []]}
 
 
-@router.post("/encounters/{entry_id}/live")
+@router.post("/encounters/{entry_id}/live", responses=RISP.forma(RISP.ForgeEncountersLiveNuovoEsito))
 def encounter_live(entry_id: int, data: LiveIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """L'incontro al tavolo (D234–D237): «Avvia» (uno alla volta; la prima volta nasce un esemplare per creatura),
     sospensione (gli esemplari lasciano il tavolo e tornano alla ripresa con le stesse ferite), «Turno successivo»
@@ -670,7 +670,7 @@ def encounter_live(entry_id: int, data: LiveIn, user: User = Depends(current_use
     return {"entry": entry_out(db, e), "message": text, "personaggi": personaggi}
 
 
-@router.get("/board")
+@router.get("/board", responses=RISP.forma(RISP.Board))
 def board(db: Session = Depends(get_db)):
     """Tutto ciò che serve alla plancia di comando del Master in una chiamata."""
     camp = db.scalar(select(Campaign).order_by(Campaign.id))
@@ -741,14 +741,14 @@ def _exp_rows(db: Session, e: ForgeEntry, mode: str) -> list[dict]:
     return rows
 
 
-@router.get("/encounters/{entry_id}/exp")
+@router.get("/encounters/{entry_id}/exp", responses=RISP.forma(RISP.ForgeEncountersExpEsito))
 def encounter_exp(entry_id: int, mode: Literal["intera", "divisa"] = "intera", db: Session = Depends(get_db)):
     """Anteprima della chiusura: EXP intera o divisa per ogni PG e chi sale di livello."""
     e = _encounter(db, entry_id)
     return {"mode": mode, "party": len((e.data or {}).get("party") or []), "rows": _exp_rows(db, e, mode)}
 
 
-@router.post("/encounters/{entry_id}/close")
+@router.post("/encounters/{entry_id}/close", responses=RISP.forma(RISP.ForgeEncountersCloseNuovoEsito))
 def close_encounter(entry_id: int, data: CloseIn, db: Session = Depends(get_db)):
     """Chiude l'incontro: assegna l'EXP (intera o divisa) e applica i level up (+1 automatico a ogni statistica
     per livello, come POST /characters/{id}/level-up)."""

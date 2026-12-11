@@ -8,7 +8,7 @@ import { errorText } from "../api/client";
 import { gestoApi, type ListaEntita, type RigaSimulatore } from "../api/gesto";
 import { Loading } from "../components/Status";
 import { Win } from "../components/Win";
-import { chiaveEntita, type BersaglioGesto, type Entita } from "../lib/gesto";
+import { chiaveEntita, type BersaglioGesto, type EntitaGesto } from "../lib/gesto";
 import "../styles/simulatore.css";
 
 type Modo = "entita" | "creatura" | "voce";
@@ -26,7 +26,7 @@ function entitaDi(l: Lato): BersaglioGesto | null {
 }
 
 function SidePicker({ label, side, set, elenco, lista, allowVoce }: {
-  label: string; side: Lato; set: (s: Lato) => void; elenco: Entita[]; lista: ListaEntita; allowVoce: boolean;
+  label: string; side: Lato; set: (s: Lato) => void; elenco: EntitaGesto[]; lista: ListaEntita; allowVoce: boolean;
 }) {
   const v = side.voce;
   const num = (k: keyof BersaglioGesto, x: string, max = 1e12) => set({ ...side, voce: { ...v, [k]: Math.max(0, Math.min(max, Number(x) || 0)) } });

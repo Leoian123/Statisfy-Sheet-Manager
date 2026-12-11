@@ -41,7 +41,7 @@ def test_player_meta_and_preview_see_only_own_characters(client, p1, p2):
     m = client.get(f"{I}/meta", headers=p1).json()
     assert [c["name"] for c in m["characters"]] == ["Kelvin"] and "cleric" not in m["characters"][0]  # nessun blocco per classe (D16)
     assert set(m["steps"]) == {"spells", "miracles"} and m["spell_origins"] and m["gods"] and m["mech"]
-    assert m["library_skills"] == [] and m["known_titles"] == []
+    assert "library_skills" not in m and m["known_titles"] == []
     pv = client.post(f"{I}/preview", json={"kind": "spells", "draft": spell(kid)}, headers=p1).json()
     assert pv["first_bad"] == -1 and pv["computed"]["char"]["name"] == "Kelvin" and pv["computed"]["cost"] == 20
     # un PG altrui non entra nel contesto: l'anteprima non ne rivela i dati

@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import regole, ricompense, rules
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import require_master
 from ..db import get_db
@@ -51,7 +52,7 @@ def _anteprima(db: Session, c: Character, quanta: float) -> dict:
             "livello_dopo": g["level"], "exp_pct_dopo": g["exp_pct"], "livelli_guadagnati": g["ups"]}
 
 
-@router.get("/{char_id}/exp")
+@router.get("/{char_id}/exp", responses=RISP.forma(RISP.AnteprimaExp))
 def anteprima_exp(char_id: int, quanta: float = Query(..., allow_inf_nan=False), user: User = Depends(require_master),
                   db: Session = Depends(get_db)):
     """D502: l'anteprima di «Dai EXP». Non cambia nulla."""
@@ -59,7 +60,7 @@ def anteprima_exp(char_id: int, quanta: float = Query(..., allow_inf_nan=False),
     return _anteprima(db, c, _quanta_valida(quanta))
 
 
-@router.post("/{char_id}/exp")
+@router.post("/{char_id}/exp", responses=RISP.forma(RISP.EsitoExp))
 def dai_exp(char_id: int, data: DaiExpIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """D502: il Master dà EXP al PG come alla chiusura di uno scontro (level up compreso), con la riga nel registro
     della plancia e la ricompensa per la lettura della sessione. Ritorna l'anteprima applicata, la riga e la scheda."""

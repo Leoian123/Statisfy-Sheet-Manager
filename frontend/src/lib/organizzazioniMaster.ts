@@ -1,8 +1,9 @@
 // Organizzazioni e reputazione sullo schermo del Master (D329–D336): come si dicono le cose al tavolo e come si
 // controllano i moduli prima di mandarli. Le regole (esclusiva, numeri, requisiti, scala, fascia) le applica il
 // server: qui si leggono i suoi campi e si fermano solo gli errori di battitura.
+import type { Risposte } from "../api/generated/tipi";
 import { nomePortatore } from "./portatori.ts";
-import type { FlagTipo, GenereRequisito, Membro, OrgBreve, Rango, TipoOrg } from "../api/organizzazioni";
+import type { FlagTipo, GenereRequisito, MembroOrg, OrgBreve, Rango, TipoOrg } from "../api/organizzazioni";
 import { voc } from "./vocabolari.ts";
 import type { EventoReputazione, Fascia, TipoBersaglio } from "../api/reputazione";
 
@@ -60,13 +61,13 @@ export const requisitiDa = (righe: BozzaRequisito[]) =>
   righe.map((r) => (r.genere === "livello" ? { genere: r.genere, livello: intero(r.livello) as number } : { genere: r.genere, voce_id: r.voce_id }));
 
 /** I membri per rango (dal rango di ordine più alto; senza rango in fondo), poi per nome. */
-export function ordinaMembri(membri: Membro[], ranghi: Pick<Rango, "id" | "ordine">[]): Membro[] {
+export function ordinaMembri(membri: MembroOrg[], ranghi: Pick<Rango, "id" | "ordine">[]): MembroOrg[] {
   const ord = new Map(ranghi.map((r) => [r.id, r.ordine]));
-  const peso = (m: Membro) => (m.rango ? (ord.get(m.rango.id) ?? 0) : -Infinity);
+  const peso = (m: MembroOrg) => (m.rango ? (ord.get(m.rango.id) ?? 0) : -Infinity);
   return [...membri].sort((a, b) => peso(b) - peso(a) || a.nome.localeCompare(b.nome, "it"));
 }
 /** «Aldric (PNG)». */
-export const membroConTipo = (m: Pick<Membro, "nome" | "tipo">): string => `${m.nome} (${nomePortatore(m.tipo)})`;
+export const membroConTipo = (m: Pick<MembroOrg, "nome" | "tipo">): string => `${m.nome} (${nomePortatore(m.tipo)})`;
 /** «3/10» o «3» senza limite. */
 export const testoPosti = (n: number, max: number | null | undefined): string => (max ? `${n}/${max}` : String(n));
 
@@ -132,7 +133,7 @@ export function bersaglioDa(k: string): { tipo: TipoBersaglio; id: number } | nu
 }
 
 /* ---------------- la reputazione come ricompensa di una missione (D335) ---------------- */
-export interface RepMissione { verso: "committente" | TipoBersaglio | "regno" | "gruppo" | ""; bersaglio?: { id: number | null; nome?: string } | null; valore: number }
+export type RepMissione = Risposte["RepMissione"];
 /** Come si scrive nel modulo: «committente» o una chiave di bersaglio; il valore con il segno. */
 export interface BozzaRepMissione { verso: string; valore: string }
 export const bozzaRepMissione = (r?: RepMissione): BozzaRepMissione => ({

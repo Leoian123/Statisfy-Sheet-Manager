@@ -22,6 +22,7 @@ from ..portatore import Portatore
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import talenti
+from .. import risposte as RISP
 from ..accesso import esemplare_esistente, pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -88,14 +89,14 @@ def _campi(data: BaseModel) -> dict:
     return campi
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.SezTalenti))
 def catalogo(db: Session = Depends(get_db)):
     """I talenti del catalogo (archiviati compresi) con bonus, concessioni e possessori; la scala delle rarità; le
     abilità e gli status che si possono concedere."""
     return _catalogo(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SezTalenti, 201))
 def crea(data: TalentoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _campi(data)
     try:
@@ -106,7 +107,7 @@ def crea(data: TalentoIn, user: User = Depends(current_user), db: Session = Depe
     return _catalogo(db, id=t.voce_id)
 
 
-@router.patch("/{talento_id}")
+@router.patch("/{talento_id}", responses=RISP.forma(RISP.SezTalenti))
 def modifica(talento_id: int, data: TalentoModifica, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     """Vale subito per chi lo possiede: i bonus nei suoi numeri, le abilità vincolate date o tolte, le non vincolate nuove consegnate (D6, D80)."""
@@ -118,13 +119,13 @@ def modifica(talento_id: int, data: TalentoModifica, user: User = Depends(curren
     return _catalogo(db, id=talento_id, note=note)
 
 
-@router.post("/{talento_id}/archivia")
+@router.post("/{talento_id}/archivia", responses=RISP.forma(RISP.SezTalenti))
 def archivia(talento_id: int, db: Session = Depends(get_db)):
     """Un talento archiviato non si dà più; chi lo possiede lo conserva. Nulla si cancella."""
     return _stato(db, talento_id, True)
 
 
-@router.post("/{talento_id}/ripristina")
+@router.post("/{talento_id}/ripristina", responses=RISP.forma(RISP.SezTalenti))
 def ripristina(talento_id: int, db: Session = Depends(get_db)):
     return _stato(db, talento_id, False)
 
@@ -155,13 +156,13 @@ def _scheda(db: Session, p: Portatore, note: list[str]) -> dict:
     return {"character": character_out(p, master=True), **out} if isinstance(p, Character) else out
 
 
-@router.get("/{tipo}/{pid}")
+@router.get("/{tipo}/{pid}", responses=RISP.forma(RISP.EsitoTalento))
 def di(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
     """I talenti che il personaggio possiede, con la rarità a cui li possiede."""
     return {"talenti": talenti.di(db, _portatore(db, tipo, pid)), "note": []}
 
 
-@router.post("/{tipo}/{pid}", status_code=201)
+@router.post("/{tipo}/{pid}", status_code=201, responses=RISP.forma(RISP.TalentiNuovoEsito, 201))
 def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà un talento del catalogo al personaggio: le concessioni non vincolate gli vengono consegnate, e restano;
     le vincolate valgono finché lo possiede (D80)."""
@@ -174,7 +175,7 @@ def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), d
     return _scheda(db, p, note)
 
 
-@router.patch("/{tipo}/{pid}/{talento_id}")
+@router.patch("/{tipo}/{pid}/{talento_id}", responses=RISP.forma(RISP.EsitoTalento))
 def cambia_rarita(tipo: Tipo, pid: int, talento_id: int, data: RaritaIn, db: Session = Depends(get_db)):
     """Cambia la rarità a cui il personaggio possiede il talento (D18). La definizione non cambia."""
     p = _portatore(db, tipo, pid)
@@ -185,7 +186,7 @@ def cambia_rarita(tipo: Tipo, pid: int, talento_id: int, data: RaritaIn, db: Ses
     return _scheda(db, p, [])
 
 
-@router.delete("/{tipo}/{pid}/{talento_id}")
+@router.delete("/{tipo}/{pid}/{talento_id}", responses=RISP.forma(RISP.EsitoTalento))
 def togli(tipo: Tipo, pid: int, talento_id: int, db: Session = Depends(get_db)):
     """Toglie il talento: smette di valere ciò che concedeva in modo vincolato. Ciò che aveva consegnato resta (D80)."""
     p = _portatore(db, tipo, pid)

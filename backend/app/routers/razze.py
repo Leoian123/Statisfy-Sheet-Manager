@@ -22,6 +22,7 @@ from ..accesso import per_id
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import razze
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Npc, User
@@ -84,19 +85,19 @@ def _errore(ex: Exception) -> HTTPException:
     return HTTPException(404 if str(ex) == "Razza non trovata." else 422, str(ex))
 
 
-@pubblico.get("/scelte")
+@pubblico.get("/scelte", responses=RISP.forma(list[RISP.RazzaScelta]))
 def scelte(db: Session = Depends(get_db)):
     """Le razze del catalogo fra cui si sceglie (non archiviate): [{id, nome, alias}]. Senza i tratti."""
     return razze.scelte(db)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.SezRazze))
 def catalogo(db: Session = Depends(get_db)):
     """Le razze del catalogo (archiviate comprese) con bonus, concessioni e chi le ha; ciò che si può concedere."""
     return _catalogo(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SezRazze, 201))
 def crea(data: RazzaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _campi(data)
     try:
@@ -107,7 +108,7 @@ def crea(data: RazzaIn, user: User = Depends(current_user), db: Session = Depend
     return _catalogo(db, id=r.voce_id)
 
 
-@router.patch("/{razza_id}")
+@router.patch("/{razza_id}", responses=RISP.forma(RISP.SezRazze))
 def modifica(razza_id: int, data: RazzaModifica, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     """Vale subito per chi è di quella razza: i bonus nei numeri, le abilità vincolate date o tolte, le non vincolate nuove consegnate (D6, D80)."""
@@ -119,13 +120,13 @@ def modifica(razza_id: int, data: RazzaModifica, user: User = Depends(current_us
     return _catalogo(db, id=razza_id, note=note)
 
 
-@router.post("/{razza_id}/archivia")
+@router.post("/{razza_id}/archivia", responses=RISP.forma(RISP.SezRazze))
 def archivia(razza_id: int, db: Session = Depends(get_db)):
     """Una razza archiviata non si dà più; chi la ha la conserva. Nulla si cancella."""
     return _stato(db, razza_id, True)
 
 
-@router.post("/{razza_id}/ripristina")
+@router.post("/{razza_id}/ripristina", responses=RISP.forma(RISP.SezRazze))
 def ripristina(razza_id: int, db: Session = Depends(get_db)):
     return _stato(db, razza_id, False)
 
@@ -153,7 +154,7 @@ def _assegna(db: Session, p, data: AssegnaIn, user: User) -> tuple[list[str], bo
         raise _errore(ex) from None
 
 
-@router.put("/pg/{char_id}")
+@router.put("/pg/{char_id}", responses=RISP.forma(RISP.EsitoScheda))
 def del_pg(char_id: int, data: AssegnaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà al personaggio una razza del catalogo (prende il posto di quella che aveva) o la toglie. Con
     `nome` la razza si crea al volo se non c'è (`creata` lo dice)."""
@@ -166,7 +167,7 @@ def del_pg(char_id: int, data: AssegnaIn, user: User = Depends(current_user), db
     return {"character": character_out(c, master=True), "note": note, "creata": creata}
 
 
-@router.put("/png/{npc_id}")
+@router.put("/png/{npc_id}", responses=RISP.forma(RISP.EsitoPng))
 def del_png(npc_id: int, data: AssegnaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Lo stesso per un PNG."""
     n = per_id(db, Npc, npc_id)
