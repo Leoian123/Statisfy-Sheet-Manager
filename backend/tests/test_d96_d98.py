@@ -17,7 +17,7 @@ from app import mech as MECH
 from app import modificatori as MOD
 from app import ricariche as RIC
 from app.db import SessionLocal, engine
-from app.mech_templates import E as EFF, F
+from app.mech_templates import E as EFF, F, M
 from app.models import Character, Modificatore, Particolarita, PgAbilita, Ricarica
 from migrations.runner import _config
 from test_d61_d73 import riapprendi, usa
@@ -27,6 +27,7 @@ from test_d81 import nuovo_status as status_che_concede
 from test_d81 import togli_status
 from test_d84_d86 import DUE_TURNI, dardo_arcano, fine_turno, lista, passiva, ricariche_di, usi_mod
 from test_engine import base_state
+from test_passo7a import cat, sfera
 from test_passo7b import dai, imposta, nuova, scheda
 from test_passo7c import azione, start
 from test_passo8 import specializza
@@ -107,6 +108,21 @@ def test_d96_two_uses_one_day_cast_at_midnight_and_at_2359_then_two_uses_at_midn
     usa(client, master, d1)
     assert "manca ancora" in usa(client, master, d1, atteso=422)["detail"]
     assert ricariche_di() == [(dardo, float(GIORNO), True, 2)]
+
+
+def test_d532_gli_usi_al_giorno_sono_una_ricarica_di_un_giorno(client, master):
+    """«2 usi al giorno»: anche fuori dagli scontri il terzo aspetta, e tornano 24 ore dopo il primo."""
+    mech = M(EFF("danno", F("fissa", tipo="Vis", min=10)), tiro_colpire=False, mp=0, usi={"n": 2, "per": "giorno"})
+    aid = nuova(client, master, "incantesimo", "Onda", sfere=[sfera(cat(client, master), "Vis")], mech=mech)
+    iid = dai(client, master, aid)["id"]
+    assert stato(client, master, iid) == (0, 0, 2, 0, 2)
+    usa(client, master, iid)
+    passa(client, master, GIORNO - MINUTO)
+    usa(client, master, iid)
+    assert ricariche_di() == [(aid, float(MINUTO), True, 2)]
+    assert "manca ancora" in usa(client, master, iid, atteso=422)["detail"]
+    passa(client, master, MINUTO)
+    assert stato(client, master, iid) == (0, 0, 2, 0, 2)
 
 
 def test_d96_with_one_use_nothing_chains(client, master):

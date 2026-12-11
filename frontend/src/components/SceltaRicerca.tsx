@@ -3,9 +3,9 @@
    «+ Crea "<testo>"»: la voce la crea il server (il chiamante la manda), poi diventa la scelta. Il menu sta nel flusso
    della pagina, sotto il campo (niente pannelli sovrapposti tagliati dagli elenchi che scorrono), e scorre dentro sé.
    Le funzioni pure sono in lib/scelta.ts. */
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { errorText } from "../api/client";
-import { filtraOpzioni, nomeDaCreare, passo, type Opzione } from "../lib/scelta";
+import { filtraOpzioni, nomeDaCreare, opzioneEsatta, passo, type Opzione } from "../lib/scelta";
 
 export type { Opzione };
 
@@ -44,7 +44,34 @@ export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "
   ];
 
   function chiudi() { setAperto(false); setTesto(""); setLuce(-1); }
-  function scegli(v: string) { onChange(v); chiudi(); input.current?.blur(); }
+  // il menu sta nel flusso: se sparisse mentre si preme un pulsante più sotto, il pulsante si sposterebbe sotto il dito
+  const premuto = useRef(false);
+  const scelto = useRef(false);  // il fuoco se ne va perché si è appena scelto
+  useEffect(() => {
+    if (!aperto) return;
+    const giu = () => { premuto.current = true; };
+    const su = () => { premuto.current = false; };
+    window.addEventListener("pointerdown", giu, true);
+    for (const e of ["pointerup", "pointercancel"]) window.addEventListener(e, su, true);
+    return () => {
+      premuto.current = false;
+      window.removeEventListener("pointerdown", giu, true);
+      for (const e of ["pointerup", "pointercancel"]) window.removeEventListener(e, su, true);
+    };
+  }, [aperto]);
+  /** Si esce dal campo senza scegliere: un nome scritto per intero vale come scelta, ogni altro testo lo si dice. */
+  function esci() {
+    const t = scelto.current ? "" : testo.trim();
+    if (t && !creando) {
+      const o = opzioneEsatta(opzioni, t);
+      if (o) { if (o.value !== value) onChange(o.value); }
+      else setErrore(`«${t}» non è stato scelto: scegli una riga dell'elenco.`);
+    }
+    if (!premuto.current) { chiudi(); return; }
+    const poi = () => window.setTimeout(() => { if (document.activeElement !== input.current) chiudi(); });
+    for (const e of ["pointerup", "pointercancel"]) window.addEventListener(e, poi, { once: true });
+  }
+  function scegli(v: string) { scelto.current = true; onChange(v); chiudi(); input.current?.blur(); scelto.current = false; }
   async function creaOra(nome: string, c: Crea) {
     setCreando(true); setErrore(null);
     try {
@@ -84,7 +111,7 @@ export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "
              aria-controls={lista} aria-autocomplete="list" autoComplete="off" disabled={disabled || creando}
              placeholder={scelta ? scelta.nome : vuota && !value ? vuota : placeholder} value={mostrato}
              onFocus={() => { setAperto(true); setErrore(null); }}
-             onBlur={() => chiudi()}
+             onBlur={esci}
              onChange={(e) => { setTesto(e.target.value); setAperto(true); setLuce(-1); }}
              onKeyDown={tasti} />
       {aperto && righe.length > 0 && (

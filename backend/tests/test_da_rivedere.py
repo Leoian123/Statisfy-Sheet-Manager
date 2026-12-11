@@ -9,6 +9,7 @@ from app.db import SessionLocal
 from conftest import login
 from test_d127_d130 import _ctx, _scontro_spine
 from test_d234_d237 import _incontro, _live
+from test_risposte_05_12 import _passiva_con_flag
 from test_scontri import start
 from test_status_istanze import addosso, chiudi, dai, fine_turno, scheda
 
@@ -101,7 +102,14 @@ def test_nello_scontro_il_turno_lo_passa_lo_scontro_e_la_morte_la_segna_il_maste
     _ok(client.post("/api/characters/1/combat/end-turn", headers=p1))
     start(client, master, (1,))
     assert client.post("/api/characters/1/combat/end-turn", headers=p1).status_code == 409
+    assert client.post("/api/characters/1/combat/reset", headers=p1).status_code == 409  # D532
+    _ok(client.post("/api/characters/1/combat/reset", headers=master))
     _ok(client.post("/api/characters/1/combat/end-turn", headers=master))
+    # D532: una capacità concessa (l'ubiquità) toglie il limite
+    _passiva_con_flag(client, master, "Ubiquità", "ubiquita")
+    assert scheda(client, p1)["ubiquita"] is True
+    _ok(client.post("/api/characters/1/combat/end-turn", headers=p1))
+    _ok(client.post("/api/characters/1/combat/reset", headers=p1))
     # chi nello scontro non c'è fa passare il suo turno come sempre
     _ok(client.post("/api/characters/2/combat/end-turn", headers=login(client, "giocatore2")))
 

@@ -698,6 +698,17 @@ def _cd(cd) -> tuple[int, str]:
     return int(cd.valore), cd.unita
 
 
+def usi_al_giorno(m: "Mech") -> int:
+    """D532: gli usi al giorno di un'abilità che non ha anche una ricarica; 0 = non ne ha. Con una ricarica scritta
+    gli usi si contano nello scontro, come quelli «per scontro»."""
+    return m.usi.n if m.usi and m.usi.per == "giorno" and not m.cooldown.valore else 0
+
+
+def ricarica_di(m: "Mech") -> "Cooldown":
+    """La ricarica che un uso fa partire: quella scritta, oppure un giorno per chi ha «N usi al giorno» (D532)."""
+    return Cooldown(valore=1, unita="giorni") if usi_al_giorno(m) else m.cooldown
+
+
 def cd_secondi(cd: "Cooldown | dict | None") -> int:
     """Quanto dura una ricarica in secondi di tempo di gioco (D15, D73); 0 = nessuna ricarica."""
     valore, unita = _cd(cd)

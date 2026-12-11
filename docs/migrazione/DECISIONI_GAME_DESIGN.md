@@ -5128,3 +5128,16 @@ L'autore (11/12), sulle domande rimaste da DA_RIVEDERE:
   scontro. Fuori dallo scontro resta com'è.
 - **La morte la segna solo il Master**, come per chi arriva a 0 HP fuori da uno scontro (D527).
 - **Le organizzazioni del proprio personaggio** hanno una pagina loro, nel menu del giocatore.
+
+---
+
+## D532 — Gli usi al giorno e «Nuovo scontro»
+
+L'autore (11/12):
+
+- **«N usi al giorno»**: gli usi tornano 24 ore di gioco dopo il primo, come una ricarica di un giorno con N usi (D96),
+  dentro e fuori dagli scontri.
+- **«Nuovo scontro» sulla plancia**: chi combatte nello scontro aperto non lo può premere, il Master sì (precisa D531).
+- **Sono limiti di base, e una concessione li toglie** (D112): un personaggio che può clonarsi o essere in più luoghi
+  (l'ubiquità) può stare in più scontri insieme, o avviare routine mentre il corpo principale o un clone fanno scene con
+  il Master. Vale anche per «Fine turno».

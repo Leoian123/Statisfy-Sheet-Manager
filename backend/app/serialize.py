@@ -170,6 +170,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         # D507: con il testo che il PG legge adesso; al Master anche le parti con le condizioni
         "oggetti": oggetto_parti.leggi(object_session(c), c, oggetti.di(object_session(c), c), master=master),
         "combat": combat, "death": c.death,
+        "ubiquita": pg_abilita.ha_flag(object_session(c), c, "ubiquita"),  # D532: agisce anche fuori dallo scontro
         "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
         "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),

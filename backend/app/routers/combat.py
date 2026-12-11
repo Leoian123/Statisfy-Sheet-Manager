@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import ricariche, risorse, rules, tempo
 from .. import status_istanze as SI
+from .. import pg_abilita as PA
 from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -65,10 +66,17 @@ def _righe_status(esito: dict) -> list[str]:
     return righe
 
 
+def _occupato(db: Session, user: User, c) -> bool:
+    """D531, D532: chi combatte nello scontro aperto non agisce dalla plancia, salvo il Master o chi ha una capacità
+    che lo fa essere in più luoghi (il flag `ubiquita` su un'abilità che possiede)."""
+    return (user.role != "master" and SI.in_scontro(SI.scontro_attivo(db), c) is not None
+            and not PA.ha_flag(db, c, "ubiquita"))
+
+
 @router.post("/combat/end-turn")
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
-    if user.role != "master" and SI.in_scontro(SI.scontro_attivo(db), c) is not None:  # D531
+    if _occupato(db, user, c):
         raise HTTPException(409, f"{c.name} è in uno scontro: il turno lo fa passare lo scontro.")
     # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro.
     # Risorse, status (durate, danni e cure a turno: D48) e ricariche reagiscono lì (app/tempo.py).
@@ -97,6 +105,8 @@ def combat_reset(char_id: int, user: User = Depends(current_user), db: Session =
     """«Nuovo scontro»: turno 1, ricariche a turni e registro svuotati. Gli status non si toccano (D50): vivono sul
     personaggio e scadono con il tempo. Nemmeno le ricariche lunghe (D73): le consuma solo il tempo di gioco."""
     c = pg_visibile(db, user, char_id)
+    if _occupato(db, user, c):
+        raise HTTPException(409, f"{c.name} è in uno scontro: le ricariche le consuma lo scontro.")
     combat, r = _state(c)
     combat.update({"turn": 1, "log": []})
     ricariche.azzera_turni(db, c)

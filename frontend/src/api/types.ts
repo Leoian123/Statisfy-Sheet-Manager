@@ -255,6 +255,8 @@ export interface Character {
   maledizioni: Maledizione[];
   reputation: Reputation[];
   combat: Combat;
+  /** D532: una capacità concessa lo fa agire fuori dallo scontro mentre vi combatte */
+  ubiquita?: boolean;
   death?: Death | null;
   derived: Derived[];
   totals: Record<string, number>;

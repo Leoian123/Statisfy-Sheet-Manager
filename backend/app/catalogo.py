@@ -127,6 +127,8 @@ FLAGS = {
     "frazionamento": "Chi la possiede sceglie il grado di lancio di un incantesimo, fino al proprio",
     "reazione_improvvisata": "Chi la possiede può improvvisare un incantesimo come reazione",
     # D446: fondere più fonti della regola `fusione_fonti_base`; il valore (un numero) dice quante, vuoto = quante vuole
+    # D532: di base chi combatte non fa altro; con questa capacità (cloni, ubiquità) agisce anche fuori dallo scontro
+    "ubiquita": "Chi la possiede agisce anche fuori dallo scontro mentre vi combatte (cloni, ubiquità)",
     "fusione_ampia": "Chi la possiede fonde più incantesimi della regola (il valore: quanti; vuoto: senza limite)",
     # D398: sta su una skill, il nucleo magico. Lo legge app/serialize.py (`magia_di`): il suo grado abbassa il divisore
     # del moltiplicatore magico (app/rules.py, `magic_divisor`)
@@ -439,7 +441,8 @@ FLAG_PER_TIPO = {
     "sfera": ("sfera_pura",),
     "misura": ("posti_pet",),  # D376 (app/famigli.py, le stalle)
     # sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112); `nucleo_magico` (D398) su una skill
-    "abilita": ("incantatore", "nucleo_magico", "frazionamento", "reazione_improvvisata", "fusione_ampia",
+    "abilita": ("incantatore", "nucleo_magico", "frazionamento", "reazione_improvvisata", "ubiquita",
+                "fusione_ampia",
                 *COMPORTAMENTI_ABILITA),
     "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)
     # D329–D332 (app/organizzazioni.py)

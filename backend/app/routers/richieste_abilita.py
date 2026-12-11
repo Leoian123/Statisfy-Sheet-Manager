@@ -47,6 +47,7 @@ class EvoluzioneIn(_In):
 class VarianteIn(_In):
     istanza_id: int
     mech: dict[str, Any]
+    nome: str | None = Field(None, max_length=120)
     contesto_dio: str | None = Field(None, max_length=2000)
 
 

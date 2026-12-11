@@ -41,7 +41,7 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScont
 
   // D531: nello scontro il turno di chi gioca lo fa passare lo scontro; la morte la segna il Master
   const master = user?.role === "master";
-  const fermoNelloScontro = !master && roundScontro != null;
+  const fermoNelloScontro = !master && !c.ubiquita && roundScontro != null;
 
   const r = c.resources;
   const res = resourcesFor(c);
@@ -106,8 +106,8 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScont
             title={fermoNelloScontro ? "Sei in uno scontro: il turno lo fa passare lo scontro" : undefined}>Fine turno</button>
           <span className="small muted">Turno {n(c.combat.turn)}</span>
           <span className="spacer" />
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => { setDeathMsg(null); apply(() => api.resetCombat(c.id)); }}
-            title="Turno 1, cooldown e registro del combattimento svuotati. Gli status addosso restano: scadono con il tempo">Nuovo scontro</button>
+          <button type="button" className="btn ghost" disabled={busy || fermoNelloScontro} onClick={() => { setDeathMsg(null); apply(() => api.resetCombat(c.id)); }}
+            title={fermoNelloScontro ? "Sei in uno scontro: le ricariche le consuma lo scontro" : "Turno 1, cooldown e registro del combattimento svuotati. Gli status addosso restano: scadono con il tempo"}>Nuovo scontro</button>
         </div>
 
         <div className="lu-sep" />

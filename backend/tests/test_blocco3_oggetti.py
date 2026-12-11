@@ -96,6 +96,9 @@ def test_d456_il_motore_colpisce_con_l_arma_dell_uso():
     s = base_state([colpo, {**colpo, "nome": "Colpo d'arma", "arma": [20, 20]}])  # Eric ha l'arma [50, 50]
     stima = lambda nome: E.preview(s, {"attore": "p1", "abilita": nome, "bersagli": ["n1"]})["stima"]["n1"]["danno"]
     assert stima("Colpo") == [50, 50] and stima("Colpo d'arma") == [20, 20]
+    # D354: la stima è il danno del colpo, anche oltre la vita che resta: altrimenti la direbbe a chi non la vede
+    s["combattenti"]["n1"]["hp"] = 7
+    assert stima("Colpo") == [50, 50]
 
 
 # ================================================================ D456, D457: dalla rarità, salvo scritto

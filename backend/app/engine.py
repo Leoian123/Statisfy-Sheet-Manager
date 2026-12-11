@@ -101,6 +101,7 @@ from . import applicazione as AP
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE
 from .mech import STAT_COMBATTIMENTO, STAT_DIFESE
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
+from .mech import ricarica_di, usi_al_giorno
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
 from .rules import DISTANZE, regola, soglia_colpire, tetti as rules_tetti
@@ -408,7 +409,7 @@ def disponibile(c: dict, ab: dict, s: dict | None = None) -> bool:
     if in_ricarica(c, ku) and usi_disponibili(s, c, ab) <= 0:
         return False
     m = mech_of(ab) if (ab.get("mech") or ab.get("_m")) else None
-    return not (m and m.usi and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n)
+    return not (m and m.usi and not usi_al_giorno(m) and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n)
 
 
 def come_status(c: dict, ab: dict, s: dict | None = None) -> dict | None:
@@ -865,7 +866,9 @@ def usi_per_ricarica(s: dict | None, c: dict, ab: dict) -> int:
     fissi = [m for m in (ab.get("usi_ricarica") or {}).get("mods") or []
              if calcolo.condizione_vera(m.get("condizione"), attivi)]
     vivi = calcolo.per_usi_ricarica(vivi_con(s, c, attivi), aid)  # si leggono usando quell'abilità (2331)
-    return calcolo.usi_per_ricarica([*fissi, *vivi])["usi"]
+    usi = calcolo.usi_per_ricarica([*fissi, *vivi])["usi"]
+    al_giorno = usi_al_giorno(mech_of(ab)) if (ab.get("mech") or ab.get("_m")) else 0  # D532: la base sono i suoi
+    return max(1, al_giorno + usi - calcolo.usi_per_ricarica_base()) if al_giorno else usi
 
 
 def in_ricarica(c: dict, ku: str) -> bool:
@@ -1546,7 +1549,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     taken = before - tgt["hp"]
     ctx.overkill = max(0.0, rest - before)
     ctx.last_damage = taken
-    ctx.tot(tgt["id"], "danno", taken)
+    ctx.tot(tgt["id"], "danno", rest)  # D354: il danno del colpo, non la vita tolta: la stima non dice quanta ne resta
     if rest > 0:
         ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}.", "danno", vita=tgt)
     if taken > 0 and colpo:
@@ -2666,7 +2669,7 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
             return f"{ab['nome']} è in ricarica ({cd} turni)."
         lunga = num((c.get("ricarica_lunga") or {}).get(ku))  # D73: tempo di gioco, non turni di questo scontro
         return f"{ab['nome']} è in ricarica: manca ancora {durata_circa(lunga)} di tempo di gioco."
-    if m.usi and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n:
+    if m.usi and not usi_al_giorno(m) and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n:
         return f"{ab['nome']}: usi esauriti ({m.usi.n} per {m.usi.per})."
     for need in m.fusione:
         if not any(cita(need, kid(x), voci_di(x), ()) for x in c.get("abilita") or []):
@@ -2695,7 +2698,8 @@ def segna_uso(ctx: Ctx, c: dict, ab: dict, m: Mech) -> None:
     È la parte di `pay` che non riguarda i costi; la usa anche `spendi`, quando un comportamento di una passiva si
     consuma (§13.1). Senza ricarica né usi scritti nella meccanica l'uso non fa partire nulla."""
     ku = chiave_uso(ab)  # D86: ciò che si conta sull'uso è dell'abilità, non dell'istanza
-    if m.cooldown.valore:
+    cd = ricarica_di(m)  # D532: «N usi al giorno» è una ricarica di un giorno
+    if cd.valore:
         # D96: la ricarica parte al primo uso fatto con tutti gli usi disponibili (1, senza un modificatore: D86);
         # gli altri usi non la toccano. Il conto vive con la ricarica: quando finisce, gli usi tornano tutti
         quanti = usi_per_ricarica(ctx.s, c, ab)
@@ -2706,16 +2710,16 @@ def segna_uso(ctx: Ctx, c: dict, ab: dict, m: Mech) -> None:
         else:
             (c.get("usi_max") or {}).pop(ku, None)
         if parte:
-            if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
-                c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)
+            if cd_lunga(cd):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
+                c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(cd)
             else:
                 # D229: il turno dell'uso conta. Scala a fine turno di chi lancia, anche di quello in cui l'ha usata:
                 # «ricarica 2 turni» usata al 1° turno è pronta al 3°, come i 12 s del nucleo (6 s a ogni fine turno)
-                c.setdefault("cooldown", {})[ku] = m.cooldown.valore
+                c.setdefault("cooldown", {})[ku] = cd.valore
         if quanti > 1:
             ctx.log(f"{ab['nome']}: uso {fatti} di {quanti}" + (", la ricarica parte." if parte else " in questa ricarica."),
                     "azione")
-    if m.usi:
+    if m.usi and not usi_al_giorno(m):
         c.setdefault("usi", {})[ku] = int((c.get("usi") or {}).get(ku, 0)) + 1
     c.setdefault("contatori", {})[ku] = int(c["contatori"].get(ku, 0)) + 1
 
@@ -3713,7 +3717,7 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
     # D96: quanti usi ha per ricarica ogni abilità che ne ha una, e quanti ne restano adesso. Si contano qui, sullo
     # stato intero (il catalogo degli status e anche quelli nascosti: agiscono), così il client non rifà il conto
     usi = {cid: {kid(ab): {"usi_per_ricarica": usi_per_ricarica(state, c, ab), "usi_disponibili": usi_disponibili(state, c, ab)}
-                 for ab in c.get("abilita") or [] if mech_of(ab).cooldown.valore and mech_of(ab).tipo != "passiva"}
+                 for ab in c.get("abilita") or [] if ricarica_di(mech_of(ab)).valore and mech_of(ab).tipo != "passiva"}
            for cid, c in state["combattenti"].items()}
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)

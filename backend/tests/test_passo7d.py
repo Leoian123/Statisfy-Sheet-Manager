@@ -194,7 +194,8 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
     did = dai(client, master, dardo, pid=kid, grado=3)["id"]
     # una variante che riscrive la base è rifiutata già alla proposta
     assert "non la riscrive" in chiedi(client, p1, "variante", 422, istanza_id=did, mech={**INSEGUE, "costi": []})["detail"]
-    t = chiedi(client, p1, "variante", istanza_id=did, mech=INSEGUE, motivazione="Lo lancio sempre dietro gli angoli")
+    # la schermata del giocatore manda anche il nome, vuoto se non l'ha scritto
+    t = chiedi(client, p1, "variante", istanza_id=did, mech=INSEGUE, nome=None, motivazione="Lo lancio sempre dietro gli angoli")
     # nel contenuto lo status è il suo id (voce:…), non il nome scritto dal giocatore
     assert t["contenuto"]["mech"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno")
     assert t["autore_tipo"] == "giocatore" and "Applica Veleno" in t["body"]
