@@ -179,7 +179,8 @@ def test_revision_0021_on_an_empty_db(tmp_path):
                          ("Guerriero", False), ("Ladro", False), ("Chierico", False),
                          ("Armatura di Cuoio Rinforzato", True), ("Vesti Sacre", True), ("Scudo di Legno", True),
                          ("Armatura di Cuoio Morbido", True), ("Daga Affilata", True), ("Bastone di Frassino", True),
-                         ("Vesti di Stoffa", True), ("Mazza Benedetta", True)]  # … e dalla 0109 (D476, D477)
+                         ("Vesti di Stoffa", True), ("Mazza Benedetta", True),  # … e dalla 0109 (D476, D477)
+                         ("Simbolo Sacro", True)]  # … e dalla 0130 (D521): «Focus divino»
     assert verifica(eng) == []
     eng.dispose()
 

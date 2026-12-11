@@ -450,11 +450,13 @@ ABILITA_PARTENZA = ("Attacco Possente", "Colpo Furtivo", "Cura Minore")
 # D455, D456 (revisione 0105): l'attacco delle armi e le passive dei bonus della dotazione iniziale
 ABILITA_OGGETTI = ("Colpo d'arma", "Armatura di Cuoio Rinforzato", "Vesti Sacre", "Scudo di Legno",
                    "Armatura di Cuoio Morbido", "Daga Affilata", "Bastone di Frassino",
-                   "Vesti di Stoffa", "Mazza Benedetta")  # D476, D477 (revisione 0109): +3 Regen Mana, contro i non-morti
+                   "Vesti di Stoffa", "Mazza Benedetta",  # D476, D477 (revisione 0109): +3 Regen Mana, contro i non-morti
+                   "Simbolo Sacro", "Notte alla locanda")  # D521 (revisione 0130): Focus divino, l'uso del buono
 # D515 (revisione 0126): la skill del mestiere del «Fabbro»
 ABILITA_PRESET = ("Forgia",)
 # D459 (revisione 0105): il kit comune che le quattro classi di partenza consegnano alla nascita, oltre alla dotazione
-KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria")
+KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria",
+              "Buono per una notte alla locanda")  # D521 (revisione 0130)
 BESTIARIO_SEED = ("Topo gigante", "Lupo di prateria", "Lupo capobranco", "Cinghiale", "Goblin esploratore",
                   "Custode d'ossa")
 OGGETTI_BESTIARIO = ("Pelle di topo", "Pelle di lupo", "Carne", "Zanna di cinghiale", "Mappa grezza")

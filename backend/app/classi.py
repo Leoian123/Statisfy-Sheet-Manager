@@ -708,6 +708,16 @@ def assicura_dotazione(db: Session) -> dict:
     return ids
 
 
+def assicura_risposte_10_12(db: Session) -> dict:
+    """D521: +2 Difesa magica delle Vesti di Stoffa, «Focus divino» del Simbolo Sacro (potenza dei miracoli), il buono
+    della locanda (× 3 nel kit delle classi di partenza) e il valore di un oggetto per rarità dove è vuoto, su un DB
+    che non li ha: lo stesso seme della revisione 0130. Nel seed dei DB nuovi viene per ultimo, come nei DB migrati."""
+    db.flush()
+    ids = _revisione("0130_risposte_10_dicembre.py").semina(db.connection())
+    memo.dimentica(db)
+    return ids
+
+
 def assicura_partenza(db: Session) -> dict:
     """D407: le abilità iniziali di Guerriero, Ladro e Chierico (concesse al grado I, non vincolate, come il Mago) e il
     bestiario della Valle con ciò che lascia, su un DB che non li ha: lo stesso seme della revisione 0100. Nel seed

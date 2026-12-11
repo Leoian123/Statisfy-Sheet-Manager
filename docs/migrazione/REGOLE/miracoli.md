@@ -105,6 +105,8 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 ## Dati di partenza
 
+- «Focus divino»: il Simbolo Sacro indossato (in mano secondaria) dà +10% alla potenza di ogni miracolo di chi lo tiene, con una riga sulla potenza della passiva «Simbolo Sacro»; il numero è un seme provvisorio che il Master cambia (D26, D521). — test: `test_risposte_10_12.py::test_d521_il_simbolo_sacro_da_potenza_ai_miracoli_di_chi_lo_tiene`
+
 - «Cura» è il miracolo di partenza: lo concede Luxor, e dal suo dominio viene il tipo di danno. Una cura pari al 100% della potenza, con `a = 50`, `b = 0,1`, `c = 1`, valori provvisori (D16, D26, D61, D67). — test: `test_d61_d73.py::test_cura_is_a_miracle_of_luxor`, `test_passo7d.py::test_cura_seed_is_created_the_moment_its_god_is_chosen`
 
 ## Non deciso

@@ -984,23 +984,23 @@ Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è s
 
 Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e da D460, dove restano. Fino al riordino esistevano solo lì: qui stanno perché si vedano.
 
-5422. **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
+5422. **Risposta: D521.** **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
 
 5430. **Interrompere**: `POST /api/scontri/{sid}/combattenti/{cid}` con `interrompi: true` chiama `interrompi_lancio`; 409 se non c'è un lancio in corso. L'interruzione non applica «Concentrazione spezzata» (domanda all'autore). *Rivista da D454: nessuno status, il Mana speso è perso (5505).*
 
-5431. Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
+5431. **Risposta: D521.** Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
 
-5462. **Il più favorevole** è un ordine scritto nel codice (domanda all'autore): l'azione che costa meno (libera, bonus,
+5462. **Risposta: D521.** **Il più favorevole** è un ordine scritto nel codice (domanda all'autore): l'azione che costa meno (libera, bonus,
   principale, reazione), colpire «colpisce sempre», la durata più lunga (istantaneo < turni o canalizzato < mantenuto,
   poi i turni), il bersaglio più ampio (forma singolo < catena < casuale < area < tutti, poi quanti, il raggio, la
   portata). Livello e rischio: il più alto.
 
-5540. **Domande all'autore** (D460): dove nasce la dotazione (punto 9, invariato); il valore di un oggetto per rarità;
+5540. **Risposta: D521.** **Domande all'autore** (D460): dove nasce la dotazione (punto 9, invariato); il valore di un oggetto per rarità;
   quante frecce nel kit e nei drop del goblin, quanto è raro il dente; le «3 notti alla locanda»; chi concede il kit
   (ora le quattro classi: o una fonte comune?); «+3 Regen Mana» (e Vesti di Stoffa contro «Difesa magica 2» delle
   regole di partenza), «+10% vs non-morti», «Focus divino».
 
-5772. **Punti aperti** (da chiedere all'autore, non inventati): (a) il PG il cui **regno di partenza** è nascosto (il
+5772. **Risposta: D521.** **Punti aperti** (da chiedere all'autore, non inventati): (a) il PG il cui **regno di partenza** è nascosto (il
   Master l'ha cambiato dopo, 5745) e che non ne è parte non lo conosce: la sua scheda dice «Partito da ????»; (b) una
   **reputazione** verso un regno nascosto non dà la conoscenza: il bersaglio è «????»; (c) un **titolo** o un testo
   che contengono il nome lo perdono («Re di ????») per chi non lo conosce; (d) una riga del Master che nega un regno
@@ -1008,8 +1008,23 @@ Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Sce
   regno nascosto (non si sceglie comunque).
 
 **D460 — Ciò che resta all'autore**
+> **Risposta: D521** (10/12), salvo il pezzo della fonte comune del kit, qui sotto.
+
 - Dove nasce la dotazione (indossata o nella borsa): invariato, domanda aperta (D455).
 - Il valore degli oggetti per rarità (D457), le frecce del kit e dei goblin, la probabilità del dente (D458, D459).
 - «+3 Regen Mana», «+10% vs non-morti», «Focus divino»: manca un pezzo, o restano testo (D455). Le Vesti di Stoffa
   dicono «+3 Regen Mana», le regole di partenza (`rules.CLASSES`) «Difesa magica 2»: quale vale?
 - *Elenco completo.* Scelte tecniche 5540–5549.
+
+#### Il kit comune come fonte sola: quale pezzo? (da D521)
+
+- **Che cosa non si riesce a dire:** «una "Dotazione comune" che ogni PG riceve alla nascita, qualunque sia la sua
+  classe» (D521). Nessuna fonte del programma è di ogni PG: classe, razza, titolo, talento, dio, organizzazione, rango,
+  luogo, attività, missione e status hanno ciascuno chi li detiene, ma nessuno li ha tutti per forza. Una regola non
+  può indicare una voce del catalogo.
+- **Intanto:** il kit resta nelle quattro classi di partenza (D459), con i 3 buoni della locanda (D521-T).
+- **I pezzi possibili:** (1) un tipo di fonte nuovo, «dotazione», detenuto da ogni PG dalla nascita, di cui il Master
+  scrive le concessioni come per una classe; (2) un campo della campagna che indica la voce della dotazione comune
+  (un id con la sua chiave esterna); (3) la dotazione come classe madre comune alle classi di partenza: nessun pezzo
+  nuovo, ma oggi una madre vincola soltanto (D80) e non consegna, e «classe» cambierebbe significato.
+- **Cosa cambia al tavolo:** il Master scrive il kit una volta sola, e vale anche per le classi nuove.

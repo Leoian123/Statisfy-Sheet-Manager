@@ -109,7 +109,11 @@ def test_d456_d457_danno_e_valore_dalla_rarita_salvo_scritti(client, master):
     o = leggi()
     from app import rules
     assert o["danno_base"] is None and o["effettivi"]["arma"] == rules.arma_della_rarita("raro")
-    assert o["dalla_regola"] == ["arma"] and o["effettivi"]["valore"] is None  # il seme non dà valori alle rarità
+    # D521: il seme dà un valore provvisorio alle rarità (revisione 0130)
+    with SessionLocal() as db:
+        from app.models import Rarita
+        seme = db.scalar(select(Rarita.valore_oggetto).where(Rarita.chiave == "raro"))
+    assert sorted(o["dalla_regola"]) == ["arma", "valore"] and o["effettivi"]["valore"] == seme
     _importa(client, master, _file(rarita=[{"chiave": "raro", "valore_oggetto": 50}]))
     o = leggi()
     assert o["effettivi"]["valore"] == 50 and sorted(o["dalla_regola"]) == ["arma", "valore"]
