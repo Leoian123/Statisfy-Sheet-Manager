@@ -21,11 +21,11 @@ import pytest
 from sqlalchemy import inspect, select
 
 from app import abilita as AB
-from app import config, regole, rules, serialize, tempo
+from app import config, rarita, regole, rules, serialize, tempo
 from app import portatore_motore as PM
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, Rarita, RegolaCambio, UsoAbilita
+from app.models import Abilita, Character, RegolaCambio, UsoAbilita
 from migrations.runner import _config, prepara, verifica
 from test_backlash import _dardo, _seme
 from test_backlash_fasce import _lancia
@@ -203,7 +203,8 @@ def test_d419_ogni_cambio_di_regola_lascia_la_traccia(client, master, p1):
 def test_d420_una_rarita_nuova_ha_la_sua_crescita(client, master):
     assert client.put("/api/catalogo/creature/crescita/arcano", json={"valore": 3}, headers=master).status_code == 404
     with SessionLocal() as db:
-        db.add(Rarita(chiave="arcano", nome="Arcano", ordine=9, arma_base_min=1, arma_base_max=2, molt_creatura=1))
+        rarita.imposta(db, "arcano", {"nome": "Arcano", "ordine": 9, "arma_base_min": 1, "arma_base_max": 2,
+                                      "molt_creatura": 1})
         db.commit()
     voce = next(r for r in _ok(client.get("/api/regole", headers=master))["regole"] if r["chiave"] == "crescita_arcano")
     assert voce["valore"] == regole.CRESCITA_NUOVA and voce["nome"].endswith("Arcano")

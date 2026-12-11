@@ -106,8 +106,8 @@ def test_in_blocco_per_id(client, master):
     nid = out["png"][0]["id"]
     with SessionLocal() as db:
         n = db.get(Npc, nid)
-        assert (n.scheda["ruolo"], n.scheda["eta"]["fase"], n.razza_id) == ("guardia", "anziano", razza)
-        assert n.scheda["luogo"] == "valeria/alba-chiara" and n.possedimento_id == pos["possedimento_id"]
+        assert (n.role, n.scheda["eta"]["fase"], n.razza_id) == ("guardia", "anziano", razza)
+        assert n.place == "valeria/alba-chiara" and n.possedimento_id == pos["possedimento_id"]
         assert db.scalar(select(func.count()).select_from(NpcPreset).where(NpcPreset.npc_id == nid)) >= 4
     r = client.post("/api/png/in-blocco", json={"png": [{"rif": "x", "ruolo_id": 999999}]}, headers=master)
     assert r.status_code == 422 and "ruolo_id" in r.text
