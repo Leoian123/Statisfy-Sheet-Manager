@@ -11,13 +11,13 @@ export function RigheInBlocco({ label, placeholder, aiuto, busy, maxLen = 300, a
   chiudi: () => void; extra?: ReactNode;
   /** come si chiamano le righe nel pulsante: «obiettivi», «ranghi» */
   cosa?: string;
-  /** che cosa vuol dire «×3» in fondo a una riga: «conteggio», «posti» */
-  nomeQuanti?: string;
+  /** che cosa vuol dire «×3» in fondo a una riga: «conteggio», «posti»; null = niente numero, resta nel testo */
+  nomeQuanti?: string | null;
 }) {
   const [testo, setTesto] = useState("");
   const [lavoro, setLavoro] = useState(false);
   const [esito, setEsito] = useState<string | null>(null);
-  const { righe, errori } = leggiRighe(testo, maxLen);
+  const { righe, errori } = leggiRighe(testo, maxLen, nomeQuanti != null);
   async function vai() {
     if (!righe.length || errori.length) return;
     setLavoro(true); setEsito(null);
@@ -38,7 +38,7 @@ export function RigheInBlocco({ label, placeholder, aiuto, busy, maxLen = 300, a
                 title={aiuto} value={testo} disabled={busy || lavoro} onChange={(e) => { setTesto(e.target.value); setEsito(null); }} />
       <div className="row">
         {extra}
-        <span className="xs muted spacer" title={aiuto}>{righe.length ? `${righe.length} ${righe.length === 1 ? "riga" : "righe"}` : "Una per riga"} · «×3» in fondo = {nomeQuanti}</span>
+        <span className="xs muted spacer" title={aiuto}>{righe.length ? `${righe.length} ${righe.length === 1 ? "riga" : "righe"}` : "Una per riga"}{nomeQuanti != null && ` · «×3» in fondo = ${nomeQuanti}`}</span>
         <button type="button" className="btn tv-mini" disabled={busy || lavoro || !righe.length || errori.length > 0} onClick={vai}>
           {lavoro ? "Aggiungo…" : `Aggiungi ${righe.length || ""} ${cosa}`.replace(/\s+/g, " ")}
         </button>

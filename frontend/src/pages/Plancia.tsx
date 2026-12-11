@@ -28,6 +28,7 @@ import { UNITA_RIPOSO, durataRiposo, righeRiposo, righeTurno, secondiRiposo } fr
 import { BattleBanner } from "../components/combat/BattleBanner";
 import { Gesto } from "../components/combat/Gesto";
 import { Rettifica } from "../components/Rettifica";
+import { StatusDiChiunque } from "../components/StatusAddosso";
 import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
 import { Promemoria } from "../components/missioni/Promemoria";
 import { AvvisiRegni } from "../components/regni/Avvisi";
@@ -144,10 +145,15 @@ export function Plancia() {
           <NpcPanel board={board} onChanged={refresh} />
           {/* D502: il tempo che passa, dalla plancia, senza andare in «Campagna» */}
           <div className="pl-sec" data-sec="altro"><TempoWin /></div>
-          {/* oggetti, pacchetto C (D168): dare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
+          {/* oggetti, pacchetto C (D168): dare, indossare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
           <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-ogg">
             <header className="win-h" id="pl-ogg">Oggetti</header>
             <div className="win-b"><OggettiDiChiunque onCambio={refreshChars} /></div>
+          </section>
+          {/* dare, togliere e nascondere uno status fuori dagli scontri, a un PG, a un PNG o a una creatura */}
+          <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-sta">
+            <header className="win-h" id="pl-sta">Status</header>
+            <div className="win-b"><StatusDiChiunque onCambio={refresh} /></div>
           </section>
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-log">
             <header className="win-h" id="pl-log">Registro della sessione</header>

@@ -1,29 +1,40 @@
 /* D513: la conferma nella pagina al posto di window.confirm (D503 l'aveva fatto solo nello scontro).
-   `conferma(testo)` apre la domanda e risolve vero con «Sì», falso con «No» o Esc; la mostra components/Conferme.tsx,
-   montato una volta in App. Una domanda nuova mentre un'altra è aperta chiude la prima con «No». */
+   `conferma(testo)` apre la domanda e risolve vero con «Sì», falso con «No» o Esc; `chiediTesto(testo, iniziale)` fa lo
+   stesso al posto di window.prompt: risolve il testo scritto con «Ok» o Invio, null con «Annulla» o Esc. La mostra
+   components/Conferme.tsx, montato una volta in App. Una domanda nuova mentre un'altra è aperta chiude la prima con
+   «No» (null per un testo). */
 
-export interface Domanda { id: number; testo: string }
+/** `iniziale` c'è solo se la domanda vuole un testo: è ciò che il campo mostra all'inizio. */
+export interface Domanda { id: number; testo: string; iniziale?: string }
 
-let aperta: { domanda: Domanda; risolvi: (ok: boolean) => void } | null = null;
+/** La risposta: vero o falso («Sì», «No»), oppure il testo scritto. */
+type Risposta = boolean | string;
+
+let aperta: { domanda: Domanda; risolvi: (r: Risposta) => void } | null = null;
 let prossimo = 1;
 const ascoltatori = new Set<() => void>();
 const avvisa = () => ascoltatori.forEach((f) => f());
 
-/** Chiede conferma nella pagina: vero se si risponde «Sì». */
-export function conferma(testo: string): Promise<boolean> {
+function apri(testo: string, risolvi: (r: Risposta) => void, iniziale?: string): void {
   if (aperta) aperta.risolvi(false);
-  return new Promise<boolean>((risolvi) => {
-    aperta = { domanda: { id: prossimo++, testo }, risolvi };
-    avvisa();
-  });
+  aperta = { domanda: { id: prossimo++, testo, ...(iniziale !== undefined ? { iniziale } : {}) }, risolvi };
+  avvisa();
 }
 
-/** Risponde alla domanda aperta (se c'è) e la chiude. */
-export function rispondi(ok: boolean): void {
+/** Chiede conferma nella pagina: vero se si risponde «Sì». */
+export const conferma = (testo: string): Promise<boolean> =>
+  new Promise((risolvi) => apri(testo, (r) => risolvi(r === true)));
+
+/** Chiede un testo nella pagina: quello scritto (anche vuoto), null se si annulla. */
+export const chiediTesto = (testo: string, iniziale = ""): Promise<string | null> =>
+  new Promise((risolvi) => apri(testo, (r) => risolvi(typeof r === "string" ? r : null), iniziale));
+
+/** Risponde alla domanda aperta (se c'è) e la chiude: vero o falso, oppure il testo scritto. */
+export function rispondi(r: Risposta): void {
   const a = aperta;
   if (!a) return;
   aperta = null;
-  a.risolvi(ok);
+  a.risolvi(r);
   avvisa();
 }
 

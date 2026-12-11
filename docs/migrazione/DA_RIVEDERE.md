@@ -7,14 +7,7 @@ della voce di prima. Chiusa una voce, si toglie da qui.
 
 ## Da correggere nel programma
 
-| | Che cosa | Dove | Voci |
-|---|---|---|---|
-| P4 | Mancano le schermate per: dare uno status (anche nascosto) a una creatura o a un PNG fuori dagli scontri; «smetti di mantenere» fuori dagli scontri; far indossare un oggetto a un PNG o a una creatura. Le rotte ci sono | `frontend/src/api/gruppi.ts:32`, `components/oggetti/` | 7.9, 35.14, 38.·2 |
-| P5 | Il giocatore non vede lo storico d'uso delle sue abilità | `frontend/src/components/AbilitaPersonaggio.tsx` | 11.18 |
-| P6 | Dando un nome proprio a una creatura nelle schermate si perde il legame con la specie; la riga della Forgia rifiuta una specie di livello 0 o oltre 999 | `frontend/src/forge/wizardsWorld.tsx` | 19.3, 19.4 |
-| P8 | I punti di un insight si correggono solo dalla rotta; l'editor lascia scrivere il limite di consegne su una concessione vincolata, dove non fa nulla; i genitori in più di un'abilità (D99) non si scrivono da nessuna schermata | `frontend/src/api/pgAbilita.ts`, `components/ConcessioniEditor.tsx:134`, `pages/Abilita.tsx` | 23.15, 27.9, 26.14 |
-| P9 | Gli inneschi di reputazione di un'organizzazione si fermano ma non si modificano (quelli dei regni sì); quattro schermate chiedono ancora un testo con la finestra del browser | `components/organizzazioni/Reputazione.tsx:67,162`, `components/regni/Avvisi.tsx:35`, `components/regni/Inneschi.tsx:27`, `components/ClassiRazzaPersonaggio.tsx:73` | 74.5, 56.3 |
-| P10 | Inserimento: il tipo di un'organizzazione o di un possedimento che esiste già si sceglie senza ricerca; nelle concessioni «+ Crea» copre solo le abilità del gruppo e gli oggetti; finali, seggi e compatibilità non si inseriscono in blocco | `components/organizzazioni/Organizzazione.tsx:147`, `components/ConcessioniEditor.tsx:57` | 76.·11–·13 |
+Niente, per ora.
 
 ## Da guardare a schermo
 
@@ -38,3 +31,7 @@ Su una copia del database. Ogni voce: pagina, passi, che cosa ci si aspetta.
 | V14 | Scheda → Pet e Inventario; Catalogo → Bestiario | Legare un pet oltre il controllo, dargli EXP, scioglierlo; «Duplica» una specie con statistiche; indossare e usare un oggetto | «Lega» è spento finché non si sceglie la specie; la copia ha statistiche e concessioni, non gli altri nomi; l'uso consuma |
 | V15 | Diario | Allegare un tiro e un talento a una pagina | Il dettaglio del tiro somma abilità, titoli e talenti |
 | V16 | Mondo → Catalogo | Scaricare il catalogo, cambiarlo a mano, ricaricarlo; «Da completare» (filtro, clic); «Salva e nuova», «Duplica», bozza dopo un ricaricamento; «+ Crea» nei menu; «Più righe» per ranghi e obiettivi; tutto anche a 375 px | Il confronto dice che cosa cambia prima di applicare; salvato un abbozzo, sparisce dall'elenco; nessuno scorrimento orizzontale |
+| V17 | Mondo → PNG, Plancia del Master («Status», «Oggetti»), scheda → Pet (aperto dal Master) | Dare uno status, anche nascosto; «Smetti di mantenere»; indossare e rimettere nella borsa un oggetto, anche con più slot | L'elenco si aggiorna; il messaggio dice che cosa è finito o arrivato; a 375 px i pulsanti stanno nella riga |
+| V18 | Scheda → Abilità, come giocatore | «Usata N volte» su un'abilità usata | Gli usi con l'esito, i nodi e il grado; niente da correggere, nessun backlash |
+| V19 | Forgia → Incontro; Scontro → «Scontro al volo» | Scegliere una specie e poi scrivere un nome proprio; «Stacca»; una specie di livello 0 | Accanto al nome si legge la specie; l'esemplare che nasce è di quella specie |
+| V20 | Mondo → Abilità; Organizzazioni → Reputazione; Regni → Seggi; Missioni | «Deriva anche da» su un ramo; modificare un innesco; le domande di testo al posto della finestra del browser; «Più righe» per seggi e finali; «+ Crea» di uno status in una concessione | Si salva e, riaperto, è come scritto; Esc annulla la domanda |

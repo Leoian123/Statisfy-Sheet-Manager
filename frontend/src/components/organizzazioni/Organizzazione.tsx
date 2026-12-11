@@ -145,7 +145,7 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
       <label className="field mi-largo"><span className="label">Nome</span>
         <input className="input" maxLength={120} value={nome} disabled={busy} onChange={(e) => setNome(e.target.value)} /></label>
       <label className="field"><span className="label" title={tipoOrg ? tipoOrg.flag.map((f) => nomeFlag(f).spiega).join("\n") : undefined}>Tipo</span>
-        <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato || t.id === org.tipo.id).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy} /></label>
+        <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato || t.id === org.tipo.id).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" ricerca disabled={busy} /></label>
       <label className="field"><span className="label" title="Vuoto = nessun limite. Forzare l'ingresso non lo supera">Massimo dei membri</span>
         <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
       <label className="field"><span className="label" title="Il possedimento dove ha sede (D508); facoltativa">Sede</span>

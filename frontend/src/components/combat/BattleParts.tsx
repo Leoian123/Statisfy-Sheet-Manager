@@ -4,7 +4,7 @@ import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type PngScontro, type Waiting } from "../../api/scontri";
 import { titoloAttesa } from "../../lib/lancio";
 import { durataStatus } from "../../api/status";
-import { conNome, propostaTesto, type SpecieProposta } from "../../lib/bestiario";
+import { conNome, propostaTesto, specieDiProprio, type SpecieProposta } from "../../lib/bestiario";
 import { Loading } from "../Status";
 import { ni, tiroIniziativa } from "./CombatantCard";
 
@@ -107,6 +107,14 @@ function ElencoSpecie({ id, specie }: { id: string; specie: SpecieProposta[] }) 
   return <datalist id={id}>{specie.map((s) => <option key={s.id} value={s.nome}>{propostaTesto(s)}</option>)}</datalist>;
 }
 
+/** La specie di una creatura con un nome proprio, che si può staccare se il nome è di un'altra creatura. */
+function DiSpecie({ c, specie, stacca }: { c: ManualCreature; specie: SpecieProposta[]; stacca: () => void }) {
+  const s = specieDiProprio(c, specie);
+  if (!s) return null;
+  return <span className="chip muted" title={`«${c.name}» è il nome proprio: la specie è «${s.nome}». ✕ se è un'altra creatura`}>{s.nome}
+    <button type="button" className="btn ghost icon" aria-label={`Stacca dalla specie ${s.nome}`} onClick={stacca}>✕</button></span>;
+}
+
 /** La scala delle rarità di una riga: la chiave si salva, il nome si mostra. */
 function Rarita({ scala, value }: { scala: BattleCandidates["rarita"]; value: string }) {
   return <>
@@ -194,6 +202,7 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
                   onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? { ...x, rarity: e.target.value } : x)))}>
                   <Rarita scala={cand.rarita} value={c.rarity} />
                 </select>
+                <DiSpecie c={c} specie={cand.bestiario} stacca={() => setCr((l) => l.map((x, j) => (j === i ? { ...x, creatura_id: null } : x)))} />
                 <button type="button" className="btn ghost" aria-label="Togli" disabled={cr.length === 1}
                   onClick={() => setCr((l) => l.filter((_, j) => j !== i))}>×</button>
               </div>
@@ -290,6 +299,7 @@ export function AddCombatants({ battle, busy, onAdd }: {
         <select className="input" aria-label="Rarità" value={c.rarity} style={{ flex: 1 }} onChange={(e) => setC({ ...c, rarity: e.target.value })}>
           <Rarita scala={cand?.rarita ?? []} value={c.rarity} />
         </select>
+        <DiSpecie c={c} specie={bestiario} stacca={() => setC({ ...c, creatura_id: null })} />
         <button type="button" className="btn" disabled={busy || !c.name.trim()}
           onClick={() => onAdd({ creature: [{ ...c, name: c.name.trim() }] }).then(() => setC({ ...EMPTY_CREATURE }))}>Aggiungi</button>
       </div>

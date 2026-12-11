@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chiaveRarita, conNome, propostaTesto, specieDiNome, type SpecieProposta } from "../src/lib/bestiario.ts";
+import { chiaveRarita, conNome, propostaTesto, specieDiNome, specieDiProprio, type SpecieProposta } from "../src/lib/bestiario.ts";
 
 const LUPO: SpecieProposta = { id: 7, nome: "Lupo delle nevi", alias: ["Lupo bianco"], livello_base: 3, rarita: "raro", rarita_nome: "Raro" };
 const OMBRA: SpecieProposta = { id: 8, nome: "Ombra", alias: [], livello_base: null, rarita: null, rarita_nome: "" };
@@ -33,9 +33,16 @@ test("D68: ciò che il Master cambia dopo resta, finché la specie è la stessa"
   assert.deepEqual(conNome(sua, "Orso", B), { ...sua, name: "Orso", level: 12, creatura_id: 9 });
 });
 
-test("un nome che non è di nessuna specie non indica una specie e non tocca livello e rarità", () => {
+test("un nome che non è di nessuna specie è il nome proprio: la specie resta, livello e rarità non si toccano", () => {
   const sua = { ...conNome(RIGA, "Lupo delle nevi", B), level: 10 };
-  assert.deepEqual(conNome(sua, "Lupo delle nev", B), { ...sua, name: "Lupo delle nev", creatura_id: null });
+  const fenrir = conNome(sua, "Fenrir", B);
+  assert.deepEqual(fenrir, { ...sua, name: "Fenrir", creatura_id: 7 });
+  assert.equal(specieDiProprio(fenrir, B)?.id, 7, "accanto al nome proprio si vede la specie");
+  assert.equal(specieDiProprio(sua, B), undefined, "il nome è già quello della specie");
+  assert.equal(specieDiProprio(conNome(sua, "Lupo bianco", B), B), undefined, "o un suo altro nome");
+  // staccata dalla specie, un nome che non è di nessuna resta senza
+  assert.deepEqual(conNome({ ...fenrir, creatura_id: null }, "Fenrir il grigio", B), { ...fenrir, name: "Fenrir il grigio", creatura_id: null });
+  assert.equal(specieDiProprio({ ...RIGA, name: "Bandito" }, B), undefined);
   assert.deepEqual(conNome(RIGA, "Bandito", B), { ...RIGA, name: "Bandito", creatura_id: null });
 });
 

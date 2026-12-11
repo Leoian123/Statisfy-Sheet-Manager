@@ -7,18 +7,28 @@
    D89: applicando uno status il Master può farne il **blocco** di un'abilità del personaggio: finché dura, l'abilità
    si usa al grado indicato, e il progresso dei rami che ne discendono può essere rallentato o fermato.
    D124: la durata può essere «finché l'origine lo mantiene»: il Master sceglie chi lo mantiene (il personaggio stesso
-   o un altro portatore insieme a lui, D126); il tempo non la fa scadere. */
+   o un altro portatore insieme a lui, D126); il tempo non la fa scadere.
+   `StatusAddosso` è quello del PG, sulla plancia: gli status arrivano con la sua scheda. `StatusPortatore` è la stessa
+   vista per un PNG o un esemplare (e per un PG scelto dal Master), che li legge da sé; `StatusDiChiunque` fa scegliere
+   di chi. «Smetti di mantenere» (D124) toglie ciò che il portatore mantiene con un'abilità attiva, su di sé e sugli
+   altri; nello scontro c'è il pulsante dello scontro. */
+import { useEffect, useId, useState } from "react";
 import { TIPI_PORTATORE, type Portatore, type TipoPortatore } from "../lib/portatori";
-import { useState } from "react";
 import { api, errorText } from "../api/client";
 import { gruppiApi } from "../api/gruppi";
 import { durataDi, durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
 import { origineStatus } from "../lib/status";
+import { altriPortatori, chiavePortatore } from "../lib/oggetti";
+import type { AbilitaConosciuta } from "../api/pgAbilita";
+import { pgAbilitaApi } from "../api/pgAbilita";
 import type { Character } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { conferma } from "../lib/conferma";
 import { n } from "../lib/format";
 import { romano } from "../lib/pgAbilita";
 import { secondiUnita, turnoSecondi } from "../lib/vocabolari";
-import { InlineError } from "./Status";
+import { ScegliPortatore, usePortatori } from "./oggetti/GestioneOggetti";
+import { InlineError, Loading } from "./Status";
 import { useToast } from "./Toast";
 
 /** Le unità del modulo: il turno è la regola `turno_secondi` (D461), le altre le unità del server (D524). */
@@ -88,9 +98,78 @@ interface Props {
   apply: (fn: () => Promise<Character>) => Promise<Character | undefined>;
 }
 
+export interface ChiPorta { tipo: TipoPortatore; id: number; nome: string }
+
+/** Gli status del PG sulla plancia: ogni gesto rilegge la sua scheda. */
 export function StatusAddosso({ c, busy, master, apply }: Props) {
+  const { user } = useAuth();
+  // ogni modifica passa dal server e poi rilegge la scheda: gli status mostrati sono sempre quelli salvati
+  return <ElencoStatus chi={{ tipo: "pg", id: c.id, nome: c.name }} list={c.status ?? []} abilita={c.abilita ?? []} busy={busy} master={master}
+    smette={master || c.owner_id === user?.id} fai={async (op) => !!(await apply(async () => { await op(); return api.character(c.id); }))} />;
+}
+
+/** Gli status di un portatore qualunque, per il Master (il PNG nell'archivio, l'esemplare nella scheda del pet, la
+ *  plancia): li legge da sé. `onCambio` = dopo ogni gesto, per chi mostra altro di quel portatore. */
+export function StatusPortatore({ chi, onCambio }: { chi: ChiPorta; onCambio?: () => void }) {
+  const { tipo, id } = chi;
+  const [list, setList] = useState<Riga[] | null>(null);
+  const [abilita, setAbilita] = useState<AbilitaConosciuta[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setList(null); setErr(null); setAbilita([]);
+    statusApi.addosso(tipo, id).then((r) => { if (vivo) setList(r.status); }).catch((e) => { if (vivo) setErr(errorText(e)); });
+    // le abilità servono solo a chi vuole limitarne una (D89): se non si leggono, il campo non c'è
+    if (tipo !== "creatura") pgAbilitaApi.di(tipo, id).then((r) => { if (vivo) setAbilita(r.abilita); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [tipo, id]);
+  async function fai(op: () => Promise<unknown>) {
+    setBusy(true); setErr(null);
+    try {
+      await op();
+      setList((await statusApi.addosso(tipo, id)).status);
+      onCambio?.();
+      return true;
+    } catch (e) { setErr(errorText(e)); return false; } finally { setBusy(false); }
+  }
+  return (
+    <>
+      {list ? <ElencoStatus chi={chi} list={list} abilita={abilita} busy={busy} master smette fai={fai} /> : !err && <Loading />}
+      {err && <InlineError message={err} />}
+    </>
+  );
+}
+
+/** Si sceglie il portatore (PG, PNG, esemplare), poi i suoi status: per la plancia del Master. */
+export function StatusDiChiunque({ onCambio }: { onCambio?: () => void }) {
+  const { tutti, err } = usePortatori();
+  const [chi, setChi] = useState("");
+  const idc = useId();
+  const scelte = tutti ? altriPortatori(tutti) : [];
+  const sel = scelte.find((p) => chiavePortatore(p) === chi);
+  return (
+    <div className="stack">
+      {err ? <InlineError message={err} /> : !tutti ? <Loading /> : (
+        <div className="field">
+          <label className="label" htmlFor={idc}>Di chi</label>
+          <ScegliPortatore id={idc} value={chi} onChange={setChi} scelte={scelte} vuoto="— scegli di chi —" />
+        </div>
+      )}
+      {sel ? <StatusPortatore key={chi} chi={sel} onCambio={onCambio} />
+        : <p className="small muted">Scegli un PG, un PNG o una creatura per vedere, dare o togliere i suoi status.</p>}
+    </div>
+  );
+}
+
+/** L'elenco e i gesti del Master. `fai` = esegue un gesto e rilegge gli status (vero se è riuscito); `smette` = mostra
+ *  «Smetti di mantenere» (il Master, o il giocatore per il suo PG). */
+function ElencoStatus({ chi, list, abilita, busy, master, smette, fai }: {
+  chi: ChiPorta; list: Riga[]; abilita: AbilitaConosciuta[]; busy: boolean; master: boolean; smette: boolean;
+  fai: (op: () => Promise<unknown>) => Promise<boolean>;
+}) {
   const toast = useToast();
-  const list = c.status ?? [];
+  const k = useId();  // più elenchi nella stessa pagina
   const [catalogo, setCatalogo] = useState<StatusDef[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -101,7 +180,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   // D89: il blocco di un'abilità. `abilita` = "" finché lo status non è un blocco
   const [blocco, setBlocco] = useState({ abilita: "", grado: "1", rami: "1" });
   /** le abilità che si possono limitare: quelle con i gradi, una riga per abilità */
-  const limitabili = [...new Map((c.abilita ?? []).filter((a) => a.tipo === "skill" || a.tipo === "incantesimo" || a.tipo === "miracolo")
+  const limitabili = [...new Map(abilita.filter((a) => a.tipo === "skill" || a.tipo === "incantesimo" || a.tipo === "miracolo")
     .map((a) => [a.abilita_id, a] as const)).values()].sort((a, b) => a.nome.localeCompare(b.nome, "it"));
   const bloccoGrado = Math.floor(Number(blocco.grado)), bloccoRami = Number(blocco.rami.replace(",", "."));
   const bloccoValido = !blocco.abilita || (bloccoGrado >= 1 && bloccoRami >= 0 && bloccoRami <= 1);
@@ -122,7 +201,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
       setCatalogo(scelte); scegli(scelte[0]?.id ?? null, scelte);
       const g = await gruppiApi.elenco();  // chi può mantenere uno status (D124): i portatori
       setPortatori(TIPI_PORTATORE.flatMap((t) => g.portatori[t].map((p) => ({ tipo: t, ...p })))
-        .filter((p) => !(p.tipo === "pg" && p.id === c.id)));
+        .filter((p) => !(p.tipo === chi.tipo && p.id === chi.id)));
     } catch (e) { setError(errorText(e)); }
   }
 
@@ -133,8 +212,14 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     if (d) setDurata(suggerita(d.durata_suggerita_s, d.durata_suggerita_origine));
   }
 
-  // ogni modifica passa dal server e poi rilegge la scheda: gli status mostrati sono sempre quelli salvati
-  const fai = (op: () => Promise<unknown>) => apply(async () => { await op(); return api.character(c.id); });
+  /** D124: smette di mantenere; ciò che applica un'abilità passiva resta (D190: lo dice il server). */
+  async function smetti() {
+    if (!await conferma(`${chi.nome} smette di mantenere gli status delle sue abilità attive? Finiscono su di sé e sugli altri.`)) return;
+    let tolti: Awaited<ReturnType<typeof gruppiApi.smetti>>["tolti"] = [];
+    if (!await fai(async () => { tolti = (await gruppiApi.smetti(chi.tipo, chi.id)).tolti; })) return;
+    toast("STATUS", tolti.length ? tolti.map((t) => `${t.nome ? `«${t.nome}»` : "Uno status"} finisce su ${t.portatore}.`)
+      : [`${chi.nome} non manteneva nulla con un'abilità attiva.`]);
+  }
 
   async function applica() {
     const s = secondi(durata);
@@ -142,10 +227,10 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
     const v = Number(valore);
     let esito: Awaited<ReturnType<typeof statusApi.applica>> | undefined;
     const out = await fai(async () => {
-      esito = await statusApi.applica("pg", c.id, {
+      esito = await statusApi.applica(chi.tipo, chi.id, {
         status: scelto,
         ...(durata.unita === "origine"
-          ? { origine: origine ? { tipo: origine.split(":")[0] as TipoPortatore, id: Number(origine.split(":")[1]) } : { tipo: "pg" as const, id: c.id } }
+          ? { origine: origine ? { tipo: origine.split(":")[0] as TipoPortatore, id: Number(origine.split(":")[1]) } : { tipo: chi.tipo, id: chi.id } }
           : s == null ? { perenne: true } : { durata_s: s }), ...(valore && Number.isFinite(v) ? { valore: v } : {}),
         ...(visibile ? {} : { visibile: false }),
         ...(blocco.abilita ? { blocco: { abilita_id: Number(blocco.abilita), grado: bloccoGrado, rami: bloccoRami } } : {}),
@@ -176,10 +261,12 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   const def = catalogo?.find((s) => s.id === scelto) ?? null;
 
   return (
-    <div className="stack" style={{ gap: 6 }} role="group" aria-labelledby="pg-st-h">
+    <div className="stack" style={{ gap: 6 }} role="group" aria-labelledby={`${k}-h`}>
       <div className="row">
-        <span className="label" id="pg-st-h" title="Gli status restano addosso anche fuori dagli scontri e scalano quando passa il tempo">Status addosso</span>
+        <span className="label" id={`${k}-h`} title="Gli status restano addosso anche fuori dagli scontri e scalano quando passa il tempo">Status addosso</span>
         <span className="spacer" />
+        {smette && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={smetti}
+          title="Smette di mantenere gli status «finché l'origine lo mantiene» delle sue abilità attive, su di sé e sugli altri. Ciò che applica un'abilità passiva resta">Smetti di mantenere</button>}
         {master && !addOpen && <button type="button" className="btn ghost tv-mini" onClick={apri}>+ Applica status</button>}
       </div>
       {list.length ? (
@@ -208,9 +295,9 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
             ); })()}
             {master && s.id != null && edit === s.id && (
               <div className="lu-form pg-st-form anim-in">
-                <DurataFields id={`pg-st-e${s.id}`} d={nuova} set={setNuova} origine={!!s.origine} />
-                <div className="field pg-st-num"><label className="label" htmlFor={`pg-st-e${s.id}-s`}>Stack</label>
-                  <input className="input num" id={`pg-st-e${s.id}-s`} type="number" min={1} max={99} inputMode="numeric" value={stack} onChange={(e) => setStack(e.target.value)} /></div>
+                <DurataFields id={`${k}-e${s.id}`} d={nuova} set={setNuova} origine={!!s.origine} />
+                <div className="field pg-st-num"><label className="label" htmlFor={`${k}-e${s.id}-s`}>Stack</label>
+                  <input className="input num" id={`${k}-e${s.id}-s`} type="number" min={1} max={99} inputMode="numeric" value={stack} onChange={(e) => setStack(e.target.value)} /></div>
                 <div className="row">
                   <button type="button" className="btn primary" disabled={busy || secondi(nuova) === undefined} onClick={() => salva(s)}>Salva</button>
                   <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Annulla</button>
@@ -224,33 +311,33 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
       {master && addOpen && !error && (
         !catalogo ? <p className="small muted">Caricamento del catalogo…</p> : (
           <div className="lu-form pg-st-form anim-in">
-            <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-def">Status del catalogo</label>
-              <select className="input" id="pg-st-def" value={scelto ?? ""} title={def?.descrizione ?? undefined}
+            <div className="field pg-st-chi"><label className="label" htmlFor={`${k}-def`}>Status del catalogo</label>
+              <select className="input" id={`${k}-def`} value={scelto ?? ""} title={def?.descrizione ?? undefined}
                 onChange={(e) => scegli(Number(e.target.value))}>
                 {catalogo.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.polarita === "buono" ? " (+)" : " (−)"}</option>)}
               </select></div>
-            <DurataFields id="pg-st-a" d={durata} set={setDurata} origine />
-            {durata.unita === "origine" && <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-o" title="Chi mantiene lo status: deve essere insieme al personaggio, nello stesso gruppo o nello stesso scontro">Chi lo mantiene</label>
-              <select className="input" id="pg-st-o" value={origine} onChange={(e) => setOrigine(e.target.value)}>
-                <option value="">{c.name}</option>
+            <DurataFields id={`${k}-a`} d={durata} set={setDurata} origine />
+            {durata.unita === "origine" && <div className="field pg-st-chi"><label className="label" htmlFor={`${k}-o`} title="Chi mantiene lo status: deve essere insieme al personaggio, nello stesso gruppo o nello stesso scontro">Chi lo mantiene</label>
+              <select className="input" id={`${k}-o`} value={origine} onChange={(e) => setOrigine(e.target.value)}>
+                <option value="">{chi.nome}</option>
                 {portatori.map((p) => <option key={`${p.tipo}:${p.id}`} value={`${p.tipo}:${p.id}`}>{p.nome}{p.tipo === "pg" ? "" : p.tipo === "npc" ? " (PNG)" : " (creatura)"}</option>)}
               </select></div>}
-            <div className="field pg-st-num"><label className="label" htmlFor="pg-st-v" title="Quanto è forte: danni a turno, percentuale, danni assorbiti… secondo lo status">Intensità</label>
-              <input className="input num" id="pg-st-v" type="number" inputMode="decimal" placeholder="0" value={valore} onChange={(e) => setValore(e.target.value)} /></div>
-            <label className="lu-check small pg-st-vis" htmlFor="pg-st-vis" title="Se lo togli, il giocatore non vede lo status: agisce comunque, e nei registri che lui legge non viene nominato">
-              <input type="checkbox" id="pg-st-vis" checked={visibile} onChange={(e) => setVisibile(e.target.checked)} /> Visibile al giocatore
+            <div className="field pg-st-num"><label className="label" htmlFor={`${k}-v`} title="Quanto è forte: danni a turno, percentuale, danni assorbiti… secondo lo status">Intensità</label>
+              <input className="input num" id={`${k}-v`} type="number" inputMode="decimal" placeholder="0" value={valore} onChange={(e) => setValore(e.target.value)} /></div>
+            <label className="lu-check small pg-st-vis" htmlFor={`${k}-vis`} title="Se lo togli, il giocatore non vede lo status: agisce comunque, e nei registri che lui legge non viene nominato">
+              <input type="checkbox" id={`${k}-vis`} checked={visibile} onChange={(e) => setVisibile(e.target.checked)} /> Visibile al giocatore
             </label>
             {limitabili.length > 0 && <>
-              <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-b" title="Lo status limita un'abilità del personaggio a un grado più basso del suo, finché dura. L'abilità non perde nulla: grado, percentuale e passive restano i suoi. Il progresso che riceve intanto vale meno.">Limita un'abilità</label>
-                <select className="input" id="pg-st-b" value={blocco.abilita} onChange={(e) => setBlocco({ ...blocco, abilita: e.target.value })}>
+              <div className="field pg-st-chi"><label className="label" htmlFor={`${k}-b`} title="Lo status limita un'abilità del personaggio a un grado più basso del suo, finché dura. L'abilità non perde nulla: grado, percentuale e passive restano i suoi. Il progresso che riceve intanto vale meno.">Limita un'abilità</label>
+                <select className="input" id={`${k}-b`} value={blocco.abilita} onChange={(e) => setBlocco({ ...blocco, abilita: e.target.value })}>
                   <option value="">nessuna</option>
                   {limitabili.map((a) => <option key={a.abilita_id} value={a.abilita_id}>{a.nome} ({romano(a.grado_proprio ?? a.grado)})</option>)}
                 </select></div>
               {blocco.abilita && <>
-                <div className="field pg-st-num"><label className="label" htmlFor="pg-st-bg">Grado usabile</label>
-                  <input className="input num" id="pg-st-bg" type="number" min={1} inputMode="numeric" value={blocco.grado} onChange={(e) => setBlocco({ ...blocco, grado: e.target.value })} /></div>
-                <div className="field pg-st-num"><label className="label" htmlFor="pg-st-br" title="Il progresso dei rami che discendono dall'abilità: 1 = nessun effetto, 0,5 = vale la metà, 0 = fermi">Rami ×</label>
-                  <input className="input num" id="pg-st-br" type="number" min={0} max={1} step="any" inputMode="decimal" value={blocco.rami} onChange={(e) => setBlocco({ ...blocco, rami: e.target.value })} /></div>
+                <div className="field pg-st-num"><label className="label" htmlFor={`${k}-bg`}>Grado usabile</label>
+                  <input className="input num" id={`${k}-bg`} type="number" min={1} inputMode="numeric" value={blocco.grado} onChange={(e) => setBlocco({ ...blocco, grado: e.target.value })} /></div>
+                <div className="field pg-st-num"><label className="label" htmlFor={`${k}-br`} title="Il progresso dei rami che discendono dall'abilità: 1 = nessun effetto, 0,5 = vale la metà, 0 = fermi">Rami ×</label>
+                  <input className="input num" id={`${k}-br`} type="number" min={0} max={1} step="any" inputMode="decimal" value={blocco.rami} onChange={(e) => setBlocco({ ...blocco, rami: e.target.value })} /></div>
               </>}
             </>}
             <div className="row">

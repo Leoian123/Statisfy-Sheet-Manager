@@ -46,6 +46,8 @@ export interface AbilitaDef {
   tipi_danno: string[];
   sfera_id: number | null; sfera: string | null; sfera_radice_id: number | null;
   deriva_da_id: number | null; deriva_da: string | null; rami: number;
+  /** D99: tutte le skill da cui deriva, il primo genitore (`deriva_da_id`) per primo */
+  genitori_ids?: number[];
   categoria_id: number | null; categoria: string | null;
   /** Solo incantesimi: sotto questo grado nella sfera il lancio conta come overcast. null = non stimato. */
   livello_lancio: number | null;
@@ -100,6 +102,8 @@ export interface Catalogo {
 export interface AbilitaCorpo {
   nome?: string; descrizione?: string | null; mech?: Mech | null; dio_id?: number | null;
   potenza_a?: number | null; potenza_b?: number | null; potenza_c?: number | null; sfere?: number[]; sfera_id?: number | null;
+  /** D99: i genitori in più di una skill che è un ramo (il primo è `deriva_da_id`); solo il catalogo li scrive */
+  genitori_ids?: number[];
   deriva_da_id?: number | null; categoria_id?: number | null; x_ciclo?: number | null; alias?: string[];
   livello_lancio?: number | null; efficacia?: number | null;
   /** solo per una passiva: le righe di modificatore diventano esattamente queste */

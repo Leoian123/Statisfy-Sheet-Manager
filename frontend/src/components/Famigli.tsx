@@ -4,7 +4,8 @@
    Il giocatore legge e cambia solo il nome dei suoi pet (D366). Il Master lega un esemplare nuovo di una specie del bestiario (oltre il controllo solo
    scegliendo «oltre il limite»), apre un pet per correggerlo (D347: nome, livello, esperienza), dargli esperienza,
    dargli o togliergli abilità sue (D346) e scioglie il legame. Statistiche, crescita e abilità della specie si
-   scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni».
+   scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni»; i suoi status
+   e i suoi oggetti le viste dei PNG (components/StatusAddosso.tsx, components/oggetti/GestioneOggetti.tsx).
    Le stalle (D376): il giocatore (e il Master) affida un pet a una stalla con posto e lo reclama se il controllo ha
    posto (il Master anche oltre); l'affidato resta legato ma non conta nel controllo e non entra in campo.
    Il legame (D377): una risorsa 0–100 che nemmeno il padrone vede; il Master la legge e la corregge, il giocatore la
@@ -18,7 +19,9 @@ import { famigliApi, type Stalla } from "../api/famigli";
 import type { Character, Esemplare } from "../api/types";
 import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
 import { MaledizioniPortatore } from "./Maledizioni";
+import { OggettiPortatore } from "./oggetti/GestioneOggetti";
 import { SceltaRicerca } from "./SceltaRicerca";
+import { StatusPortatore } from "./StatusAddosso";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { conferma } from "../lib/conferma";
@@ -258,6 +261,13 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
       <div className="pg-st-chi stack" style={{ gap: 4 }}>
         <span className="label">Maledizioni</span>
         <MaledizioniPortatore chi={{ tipo: "creatura", id: e.id }} lista={e.maledizioni} master onReload={onReload} />
+      </div>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <StatusPortatore chi={{ tipo: "creatura", id: e.id, nome: e.nome }} onCambio={onReload} />
+      </div>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <span className="label">Oggetti</span>
+        <OggettiPortatore chi={{ tipo: "creatura", id: e.id, nome: e.nome }} onCambio={onReload} max="220px" />
       </div>
     </div>
   );

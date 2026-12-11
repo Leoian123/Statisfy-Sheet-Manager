@@ -11,11 +11,11 @@ import { SchedaOggetto } from "./SchedaOggetto";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { oggettiApi, type DefinizioneOggetto, type IstanzeDi, type SezOggetti } from "../../api/oggetti";
-import type { Character, IstanzaOggetto } from "../../api/types";
+import type { Character, IstanzaOggetto, SlotDef } from "../../api/types";
 import { cerca } from "../../lib/catalogo";
 import {
   altriPortatori, chiavePortatore, daChiave, dettaglioIstanza, dettaglioOggetto, inCategoria,
-  opzioniCategorie, quantita, requisitiTesto,
+  opzioniCategorie, quantita, requisitiTesto, slotTesto, tolteIndossando,
 } from "../../lib/oggetti";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
@@ -51,7 +51,7 @@ function Finestra({ titolo, chiudi, children, piede }: { titolo: string; chiudi:
 }
 
 /** I portatori fra cui scegliere (PG, PNG, esemplari vivi): quelli di /api/gruppi, già per id. */
-function usePortatori() {
+export function usePortatori() {
   const [tutti, setTutti] = useState<Record<TipoPortatore, { id: number; nome: string }[]> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -74,7 +74,7 @@ function useCatalogo() {
 }
 
 /** Tendina dei portatori, raggruppati per tipo. */
-function ScegliPortatore({ id, value, onChange, scelte, vuoto = "— scegli chi lo riceve —" }: {
+export function ScegliPortatore({ id, value, onChange, scelte, vuoto = "— scegli chi lo riceve —" }: {
   id: string; value: string; onChange: (v: string) => void; scelte: Portatore[]; vuoto?: string;
 }) {
   const tipi = TIPI_PORTATORE.filter((t) => scelte.some((p) => p.tipo === t));
@@ -407,8 +407,44 @@ export function BottoneDaiOggetto({ a, oggetto, onFatto, label = "Dai oggetto", 
   );
 }
 
-/** Le copie che un portatore ha, con dare, spostare e togliere: per l'archivio dei PNG, la plancia, la scheda.
+/** Le copie che un portatore ha, con dare, indossare, spostare e togliere: per l'archivio dei PNG, la plancia, la scheda.
  *  Righe compatte, il dettaglio passando sopra, l'elenco scorre nel suo riquadro. */
+/** Indossa o rimetti nella borsa una copia di qualunque portatore (D163), dal Master. Niente se l'oggetto non si
+ *  indossa; con più alternative di slot si sceglie dove. Ciò che occupava quegli slot torna nella borsa. */
+function Indossa({ x, lista, slot, chi, onFatto, onErrore }: {
+  x: IstanzaOggetto; lista: IstanzaOggetto[]; slot: SlotDef[]; chi: PortatoreRif; onFatto: DopoGesto; onErrore: (e: string | null) => void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const alt = x.slot ?? [];
+  if (!alt.length && !x.indossata.length) return null;
+  async function fai(op: () => Promise<{ a: IstanzeDi; note: string[] }>, fatto: string) {
+    setBusy(true); onErrore(null);
+    try {
+      const r = await op();
+      toast("OGGETTI", [`${chi.nome ?? "Il portatore"}: ${fatto}.`, ...r.note]);
+      onFatto([r.a]);
+    } catch (e) { onErrore(errorText(e)); } finally { setBusy(false); }
+  }
+  const avviso = (n: number) => {
+    const via = tolteIndossando(x, n, lista), dove = slotTesto([alt[n - 1] ?? []], slot);
+    return via.length ? `Occupa ${dove}: torna nella borsa ${via.map((o) => o.nome).join(", ")}` : `Occupa ${dove}`;
+  };
+  const indossa = (n: number) => fai(() => oggettiApi.indossaIstanza(x.id, n), `indossa «${x.nome}»`);
+  if (x.indossata.length > 0) {
+    return <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Metti ${x.nome} nella borsa`} title="Torna nella borsa"
+      onClick={() => fai(() => oggettiApi.toglidiDossoIstanza(x.id), `«${x.nome}» nella borsa`)}>Nella borsa</button>;
+  }
+  if (alt.length === 1) return <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Indossa ${x.nome}`} title={avviso(1)} onClick={() => indossa(1)}>Indossa</button>;
+  return (
+    <select className="input tv-mini ogg-dove" value="" disabled={busy} aria-label={`Indossa ${x.nome}: dove`} title="Scegli dove indossarlo: occupa tutti gli slot dell'alternativa"
+      onChange={(e) => { if (e.target.value) void indossa(Number(e.target.value)); }}>
+      <option value="">Indossa…</option>
+      {alt.map((a, i) => <option key={i} value={i + 1} title={avviso(i + 1)}>{slotTesto([a], slot)}</option>)}
+    </select>
+  );
+}
+
 export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { chi: PortatoreRif; onCambio?: () => void; max?: string }) {
   const [lista, setLista] = useState<IstanzaOggetto[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -424,6 +460,16 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
     onCambio?.();
   };
   const peso = (lista ?? []).reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
+  // i nomi degli slot, quando c'è qualcosa da indossare
+  const [slot, setSlot] = useState<SlotDef[]>([]);
+  const indossabili = (lista ?? []).some((x) => (x.slot?.length ?? 0) > 0);
+  useEffect(() => {
+    if (!indossabili) return;
+    let vivo = true;
+    oggettiApi.sezione().then((r) => { if (vivo) setSlot(r.slot); }).catch(() => undefined);  // senza, si leggono le chiavi
+    return () => { vivo = false; };
+  }, [indossabili]);
+  const [errInd, setErrInd] = useState<string | null>(null);
   const [scheda, setScheda] = useState<number | null>(null);
   const inScheda = scheda != null ? (lista ?? []).find((x) => x.id === scheda) ?? null : null;
   return (
@@ -441,13 +487,15 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
             {lista.map((x) => (
               <li key={x.id} className="ogg-riga" title={dettaglioIstanza(x)}>
                 <span className="ogg-nome"><button type="button" className="ogg-nome-b" onClick={() => setScheda(x.id)}
-                  aria-label={`Apri la scheda di ${x.nome}`}>{x.nome}</button>{x.indossata.length > 0 && <span className="chip ab-chip" title={x.indossata.join(", ")}> indossato</span>}</span>
+                  aria-label={`Apri la scheda di ${x.nome}`}>{x.nome}</button>{x.indossata.length > 0 && <span className="chip ab-chip" title={slotTesto([x.indossata], slot)}> indossato</span>}</span>
                 <span className="ogg-q small muted num">{x.quantita > 1 ? `×${x.quantita.toLocaleString("it-IT")}` : ""}</span>
+                <Indossa x={x} lista={lista} slot={slot} chi={chi} onFatto={dopo} onErrore={setErrInd} />
                 <AzioniIstanza istanza={x} da={chi} onFatto={dopo} />
               </li>
             ))}
           </ul>
         )}
+      <InlineError message={errInd} />
     </div>
   );
 }

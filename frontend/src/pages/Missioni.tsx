@@ -13,7 +13,7 @@ import type { Concedibili, Concessione, RigaConcessione } from "../api/titoli";
 import { Elenco as ElencoVoci, Scheda } from "../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../components/ConcessioniEditor";
 import {
-  EsitiChiusure, FinaleForm, FinaleRiga, NuovoObiettivo, ObiettivoRiga, PartecipazioneVista, SceltaPersona, SceltaRarita,
+  EsitiChiusure, FinaleForm, FinaleRiga, FinaliInBlocco, NuovoObiettivo, ObiettivoRiga, PartecipazioneVista, SceltaPersona, SceltaRarita,
   SceltaTitolare, chiaveDi, useAzione, useMondo, type EsitoChiuso, type Mondo,
 } from "../components/missioni/Pezzi";
 import { RarityChip } from "../components/RarityChip";
@@ -106,7 +106,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
 }) {
   const toast = useToast();
   const { busy, run } = useAzione();
-  const [finale, setFinale] = useState<number | "nuovo" | null>(null);
+  const [finale, setFinale] = useState<number | "nuovo" | "blocco" | null>(null);
   const altre = missioni.filter((x) => x.id !== m.id);
   const aggiorna = async (fn: () => Promise<Missione>) => { const r = await run(fn); if (r) onMissione(r); return !!r; };
 
@@ -151,7 +151,10 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
           {finale === "nuovo"
             ? <FinaleForm mondo={mondo} missioni={altre} obiettivi={m.obiettivi} proprietario={{ missione_id: m.id }}
                 onSalvato={(x) => { onMissione(x); setFinale(null); }} onAnnulla={() => setFinale(null)} />
-            : <div><button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => setFinale("nuovo")}>+ Finale</button></div>}
+            : finale === "blocco"
+              ? <FinaliInBlocco proprietario={{ missione_id: m.id }} busy={busy} run={run} onMissione={onMissione} chiudi={() => setFinale(null)} />
+              : <div className="row"><button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => setFinale("nuovo")}>+ Finale</button>
+                <button type="button" className="btn ghost tv-mini" disabled={busy} title="Più finali insieme: uno per riga" onClick={() => setFinale("blocco")}>Più righe</button></div>}
         </div>
       </Win>
 
