@@ -2739,6 +2739,9 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
     `OffertaPng`. Accetta o rifiuta il giocatore del PG (o il Master); ritira solo il Master (404 agli altri). «Accetta» è
     `POST /api/missioni/{id}/prendi` (D280: per il gruppo decide il capogruppo, i limiti della missione, 409) e
     l'offerta ricorda `partecipazione_id`; 409 se è già decisa.
+    D525: dopo «rifiuta» il PG conosce ancora la missione, ferma al rifiuto: per il giocatore la missione ha `ferma_al`
+    (l'ora vera del rifiuto; obiettivi, finali e `chiusure` come erano allora; null se la conosce per un'altra via), e
+    `POST /api/missioni/{id}/prendi` risponde 409 finché il Master non la offre di nuovo.
 - `GET /api/missioni/offerte` → `{offerte: Offerta[]}` (il Master tutte, il giocatore quelle dei suoi PG e quelle fatte
   al gruppo di un suo PG).
 - `POST /api/missioni/offerte/{oid}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta`: accetta o rifiuta il giocatore
@@ -3310,5 +3313,5 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   `computed.png` = un elemento per PNG con `{id, lato, name, level, hp, dmg, base, molt, att, weapon, precisione,
   evasione}` (`rules.potenza_png`), oppure `{id, lato, manca: true}` se l'id non è di un PNG (il passo 3 lo ferma, e
   `POST /api/forge/entries` risponde 422). `computed.difficulty` conta i PNG: gli alleati con il gruppo, i nemici con
-  le creature; c'è anche con i soli PNG nemici. L'EXP stimata conta solo le creature. Il `summary` della voce dice
+  le creature; c'è anche con i soli PNG nemici. L'EXP stimata conta anche i PNG nemici, ognuno come una creatura del suo livello di rarità quella del livello (D525), e così la chiusura dell'incontro (`GET /api/forge/encounters/{id}/exp`) e quella dello scontro. Il `summary` della voce dice
   «· N PNG» dopo le creature.

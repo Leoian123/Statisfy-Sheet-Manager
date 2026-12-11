@@ -722,7 +722,11 @@ def _encounter(db: Session, entry_id: int) -> ForgeEntry:
 
 def _exp_rows(db: Session, e: ForgeEntry, mode: str) -> list[dict]:
     """EXP di ogni PG che partecipa, ricalcolata sul suo livello attuale (Progressione, Sezione 2, × grado³)."""
-    creatures = (e.data or {}).get("creatures") or []
+    creatures = list((e.data or {}).get("creatures") or [])
+    # D525: un PNG nemico dà EXP come una creatura del suo livello, di rarità quella del livello
+    leggi = _png_potenza(db)
+    nemici = [p for p in (leggi(x["id"]) for x in forge.png_incontro(e.data or {}) if x["lato"] == "nemici") if p]
+    creatures += forge.righe_exp_png(nemici)
     pcs = [c for c in (db.get(Character, int(i)) for i in (e.data or {}).get("party") or []) if c is not None]
     full = {c.id: rules.exp_for(c.level, creatures, regole.exp(db))["pct"] for c in pcs}
     share = rules.exp_share(full, mode)

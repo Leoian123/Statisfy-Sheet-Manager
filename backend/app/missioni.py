@@ -589,14 +589,17 @@ def titolari_aperti(db: Session, m: Missione) -> list:
     return out
 
 
-def _chiusure_riuscite(db: Session, m: Missione, tranne: int | None = None) -> int:
-    """Quante partecipazioni sono chiuse con un finale che non è un fallimento (il limite `max_chiusure`)."""
+def _chiusure_riuscite(db: Session, m: Missione, tranne: int | None = None, fino_a: str | None = None) -> int:
+    """Quante partecipazioni sono chiuse con un finale che non è un fallimento (il limite `max_chiusure`); `fino_a` =
+    solo quelle chiuse entro quell'ora vera (D525: la missione ferma al rifiuto)."""
     q = (select(func.count()).select_from(MissionePartecipazione)
          .join(MissioneFinale, MissioneFinale.partecipazione_id == MissionePartecipazione.id)
          .where(MissionePartecipazione.missione_id == m.id, MissionePartecipazione.stato == CHIUSA,
                 MissioneFinale.raggiunto_at.is_not(None), MissioneFinale.fallimento.is_(False)))
     if tranne is not None:
         q = q.where(MissionePartecipazione.id != tranne)
+    if fino_a is not None:
+        q = q.where(MissionePartecipazione.chiusa_at <= fino_a)
     return db.scalar(q) or 0
 
 
@@ -627,6 +630,15 @@ class _Lettore:
             for mid, pid in db.execute(select(MissioneOffertaPng.missione_id, MissioneOffertaPng.a_pg_id).where(
                     MissioneOffertaPng.a_pg_id.in_(ids), MissioneOffertaPng.stato == "aperta")).all():
                 self.offerte_png.setdefault(pid, set()).add(mid)
+        # D525: le missioni offerte da un PNG e rifiutate: chi l'ha rifiutata la conosce, ferma a com'era all'ultimo
+        # rifiuto (`fermo`). {pg_id: {missione: decisa_at}}
+        self.rifiutate: dict[int, dict[int, str]] = {}
+        if ids:
+            for mid, pid, at in db.execute(select(
+                    MissioneOffertaPng.missione_id, MissioneOffertaPng.a_pg_id, MissioneOffertaPng.decisa_at).where(
+                    MissioneOffertaPng.a_pg_id.in_(ids), MissioneOffertaPng.stato == "rifiutata")).all():
+                vista = self.rifiutate.setdefault(pid, {})
+                vista[mid] = max(vista.get(mid) or "", at or "")
         # D274: il PG committente di un finale ha accesso a ciò che giudica: la missione (un finale del modello o di
         # una partecipazione) e la partecipazione di cui è committente. {pg_id: {missioni}}, {pg_id: {partecipazioni}}
         self.committente_m: dict[int, set[int]] = {}
@@ -664,7 +676,9 @@ class _Lettore:
         cittadino (D310, D332)."""
         return p.pg_id == pg.id or (p.regno_id is not None and p.regno_id in self.org.get(pg.id, ()))
 
-    def conosce_missione(self, pg: Character, m: Missione) -> bool:
+    def _dal_vivo(self, pg: Character, m: Missione) -> bool | None:
+        """Il PG conosce la missione com'è adesso (True), il Master gliela nega (False), oppure nessuna via lo dice
+        (None: resta il rifiuto, D525)."""
         if m.id in self.offerte_png.get(pg.id, ()):  # D509: un'offerta aperta la fa conoscere
             return True
         r = self.riga("missione_id", m.id, pg)
@@ -672,7 +686,34 @@ class _Lettore:
             return r
         if m.pubblica or m.origine_pg_id == pg.id or m.id in self.committente_m.get(pg.id, ()):
             return True
-        return any(self.tiene(pg, p) for p in partecipazioni(self.db, m))
+        return True if any(self.tiene(pg, p) for p in partecipazioni(self.db, m)) else None
+
+    def conosce_missione(self, pg: Character, m: Missione) -> bool:
+        v = self._dal_vivo(pg, m)
+        if v is not None:
+            return v
+        return m.id in self.rifiutate.get(pg.id, {})  # D525: chi l'ha rifiutata la conosce ancora
+
+    def fermo(self, m: Missione) -> str | None:
+        """**D525: la missione è conosciuta solo per un rifiuto**: l'ora vera dell'ultimo rifiuto, a cui chi guarda la
+        vede ferma (nessun PG che guarda la conosce per un'altra via); None = la vede com'è adesso."""
+        quando = []
+        for pg in self.pgs:
+            v = self._dal_vivo(pg, m)
+            if v:
+                return None
+            if v is None and m.id in self.rifiutate.get(pg.id, {}):
+                quando.append(self.rifiutate[pg.id][m.id])
+        return max(quando) if quando else None
+
+    def noto_al(self, chiave: str, el, fermo: str | None) -> bool:
+        """D525: un obiettivo o un finale com'era al rifiuto (`fermo`): non c'è se è nato dopo (`creato_at`, dove la
+        tabella lo scrive), resta segreto se è stato rivelato dopo. Una riga del Master per chi guarda vince."""
+        if fermo is None or any(self.riga(chiave, el.id, pg) is not None for pg in self.pgs):
+            return True
+        if (getattr(el, "creato_at", "") or "") > fermo:
+            return False
+        return not (el.segreto and (el.rivelato_at or "") > fermo)
 
     def per_riga(self, pg: Character, chiave: str, el) -> bool | None:
         """Un obiettivo o un finale (D250): la riga di chi conosce vince; senza riga, uno segreto non rivelato non lo
@@ -1006,11 +1047,15 @@ def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[
     if note_ids is None:
         note_ids = {x.id for x in tutte(db) if let.qualcuno(let.conosce_missione, x)}
     filtro = (let, m, note_ids)
-    return {**_base_api(db, m),
+    fermo = let.fermo(m)  # D525: conosciuta solo per un rifiuto, ferma a com'era allora
+    base = _base_api(db, m)
+    if fermo is not None:
+        base["chiusure"] = _chiusure_riuscite(db, m, fino_a=fermo)
+    return {**base, "ferma_al": fermo,
             "obiettivi": [_obiettivo_api(o) for o in obiettivi_di(db, missione_id=m.id)
-                          if let.qualcuno(let.conosce_obiettivo, o, m)],
+                          if let.qualcuno(let.conosce_obiettivo, o, m) and let.noto_al("obiettivo_id", o, fermo)],
             "finali": [_finale_api(db, f, note_ids) for f in finali_di(db, missione_id=m.id)
-                       if let.qualcuno(let.conosce_finale, f, m)],
+                       if let.qualcuno(let.conosce_finale, f, m) and let.noto_al("finale_id", f, fermo)],
             "partecipazioni": [_partecipazione_api(db, p, filtro, pgs=pgs) for p in partecipazioni(db, m)
                                if any(let.accede(pg, p) for pg in pgs)]}
 
@@ -2647,8 +2692,11 @@ def prendi(db: Session, user: User, m: Missione, dati: PresaIn) -> MissioneParte
     partecipazioni dello stesso titolare) e il titolare non deve averne già una aperta. Il Master la vede nel
     promemoria come ogni partecipazione aperta."""
     pg = pg_di(db, user, dati.pg_id)
-    if not _Lettore(db, [pg]).conosce_missione(pg, m):
+    let = _Lettore(db, [pg])
+    if not let.conosce_missione(pg, m):
         raise MissioneNonTrovata("Missione non trovata.")  # di ciò che non conosce non sa nemmeno che esiste
+    if let.fermo(m) is not None:  # D525: la conosce ferma al rifiuto; prenderla di nuovo passa da un'offerta nuova
+        raise MissioneInConflitto(f"{pg.name} ha rifiutato «{m.titolo}»: il Master può offrirgliela di nuovo.")
     if dati.per_gruppo:
         g = gruppi.gruppo_di(db, pg)
         if g is None:

@@ -9,7 +9,7 @@ titoli, classi e razze. La concessione indica la sua fonte in modo generico (tip
 |---|---|---|---|
 | `regno` (un'organizzazione: regno, gilda, casato…) | `fonte_id` (la voce) | esserne membro (`appartenenza`) | resta (dotazione) |
 | `rango` | `rango_id` | tenere quel rango | vale finché lo tiene (vincolata) |
-| `possedimento` | `possedimento_id` | viverci (`npcs.possedimento_id`) o trovarcisi (`npcs.si_trova_id`, D508): lo dice la concessione (`vale_se`: `vive` o `si_trova`) | resta |
+| `possedimento` | `possedimento_id` | viverci (`npcs.possedimento_id`, o in un luogo che vi sta dentro: D525, `catena`) o trovarcisi (`npcs.si_trova_id`, D508): lo dice la concessione (`vale_se`: `vive` o `si_trova`) | resta |
 | `tipo_possedimento` | `fonte_id` (la voce) | vivere o trovarsi in un possedimento di quel tipo (come sopra) | resta |
 | `contesto` (un'attività, D510) | `fonte_id` (la voce) | essere in quell'attività **adesso**: mentre il tempo passa in quel contesto (`tempo.avanza_tempo`, `in_attivita`), calcolato in lettura | vale mentre lo fa (vincolata) |
 
@@ -118,33 +118,63 @@ def _rango_detentori(db: Session, rid: int) -> list:
 
 # ---------------------------------------------------------------- possedimento e tipo di possedimento
 
-def _luoghi(p: Any) -> dict[str, int]:
-    """{stato: id del possedimento} di un portatore: dove vive e dove si trova. Oggi solo un PNG li ha."""
+def catena(db: Session, pid: int | None) -> list[int]:
+    """**Il luogo e ogni luogo che lo contiene** (D525): [pid, il suo contenitore, il contenitore di quello, …], senza
+    ripetere un luogo se i dati avessero un ciclo (il programma non ne scrive: `regni._contenitore`)."""
+    out: list[int] = []
+    while pid is not None and pid not in out:
+        out.append(pid)
+        pid = db.scalar(select(Possedimento.contenitore_id).where(Possedimento.id == pid))
+    return out
+
+
+def contenuti(db: Session, pids: Iterable[int]) -> set[int]:
+    """I luoghi indicati e ogni luogo che vi sta dentro, a ogni profondità (D525), senza cicli."""
+    visti: set[int] = set()
+    fronte = {i for i in pids if i is not None}
+    while fronte:
+        visti |= fronte
+        fronte = set(db.scalars(select(Possedimento.id).where(Possedimento.contenitore_id.in_(fronte)))) - visti
+    return visti
+
+
+def _luoghi(db: Session, p: Any) -> dict[str, list[int]]:
+    """{stato: [id dei possedimenti]} di un portatore. **Chi vive in un luogo vive anche in ogni luogo che lo contiene**
+    (D525: il quartiere e la città, `catena`); dove si trova è il luogo scritto. Oggi solo un PNG li ha."""
     if not isinstance(p, Npc):
         return {}
-    return {s: getattr(p, c) for s, c in _COLONNA_LUOGO.items() if getattr(p, c) is not None}
+    out: dict[str, list[int]] = {}
+    if p.possedimento_id is not None:
+        out[VIVE] = catena(db, p.possedimento_id)
+    if p.si_trova_id is not None:
+        out[SI_TROVA] = [p.si_trova_id]
+    return out
 
 
 def _pos_detenute(db: Session, p: Any) -> list[dict]:
-    luoghi = _luoghi(p)
+    luoghi = _luoghi(db, p)
     ids = CN.esterne_che_concedono(db, POSSEDIMENTO) if luoghi else None
     if not ids:
         return []
     per: dict[int, list[str]] = {}
-    for s, pid in luoghi.items():
-        if pid in ids:
-            per.setdefault(pid, []).append(s)
+    for s, pids in luoghi.items():
+        for pid in pids:
+            if pid in ids:
+                per.setdefault(pid, []).append(s)
     nomi = dict(db.execute(select(Possedimento.id, Possedimento.nome).where(Possedimento.id.in_(per))).tuples().all()) if per else {}
     return [{"voce_id": None, "esterna": ("possedimento_id", pid), "tipo": POSSEDIMENTO, "nome": nomi.get(pid, ""),
              "acquisito_at": "", "stati": stati} for pid, stati in per.items()]
 
 
 def _pos_detentori_in(db: Session, pid: int, stato: str) -> list:
-    return list(db.scalars(select(Npc).where(getattr(Npc, _COLONNA_LUOGO[stato]) == pid).order_by(Npc.id)))
+    """Chi vive nel possedimento (anche in un luogo che vi sta dentro, D525) o vi si trova."""
+    if stato == VIVE:
+        return list(db.scalars(select(Npc).where(Npc.possedimento_id.in_(contenuti(db, [pid]))).order_by(Npc.id)))
+    return list(db.scalars(select(Npc).where(Npc.si_trova_id == pid).order_by(Npc.id)))
 
 
 def _pos_detentori(db: Session, pid: int) -> list:
-    return list(db.scalars(select(Npc).where(or_(Npc.possedimento_id == pid, Npc.si_trova_id == pid))
+    return list(db.scalars(select(Npc).where(or_(Npc.possedimento_id.in_(contenuti(db, [pid])), Npc.si_trova_id == pid))
                            .order_by(Npc.id)))
 
 
@@ -154,25 +184,28 @@ def _nome_possedimento(db: Session, pid: int) -> str:
 
 
 def _tipo_detenute(db: Session, p: Any) -> list[dict]:
-    luoghi = _luoghi(p)
+    luoghi = _luoghi(db, p)
     ids = _voci_che_concedono(db, TIPO_POSSEDIMENTO) if luoghi else None
     if not ids:
         return []
+    tutti = {pid for pids in luoghi.values() for pid in pids}
     tipi = dict(db.execute(select(Possedimento.id, Possedimento.tipo_id)
-                          .where(Possedimento.id.in_(list(luoghi.values())))).tuples().all())
+                          .where(Possedimento.id.in_(tutti))).tuples().all())
     per: dict[int, list[str]] = {}
-    for s, pid in luoghi.items():
-        if tipi.get(pid) in ids:
-            per.setdefault(tipi[pid], []).append(s)
+    for s, pids in luoghi.items():
+        for pid in pids:
+            if tipi.get(pid) in ids and s not in per.get(tipi[pid], []):
+                per.setdefault(tipi[pid], []).append(s)
     nomi = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(per))).tuples().all()) if per else {}
     return [{"voce_id": tid, "tipo": TIPO_POSSEDIMENTO, "nome": nomi.get(tid, ""), "acquisito_at": "",
              "stati": stati} for tid, stati in per.items()]
 
 
 def _tipo_detentori_in(db: Session, tid: int, stato: str) -> list:
-    col = getattr(Npc, _COLONNA_LUOGO[stato])
-    return list(db.scalars(select(Npc).join(Possedimento, Possedimento.id == col)
-                           .where(Possedimento.tipo_id == tid).order_by(Npc.id)))
+    luoghi = list(db.scalars(select(Possedimento.id).where(Possedimento.tipo_id == tid)))
+    if stato == VIVE:  # D525: anche chi vive in un luogo dentro un possedimento di quel tipo
+        return list(db.scalars(select(Npc).where(Npc.possedimento_id.in_(contenuti(db, luoghi))).order_by(Npc.id)))
+    return list(db.scalars(select(Npc).where(Npc.si_trova_id.in_(luoghi)).order_by(Npc.id)))
 
 
 def _tipo_detentori(db: Session, tid: int) -> list:
@@ -270,7 +303,8 @@ def note_raccolte(db: Session) -> list[str]:
 
 
 def abitanti(db: Session, possedimento_id: int) -> list:
-    """Chi vive o si trova nel possedimento (oggi i PNG)."""
+    """Chi vive o si trova nel possedimento (oggi i PNG); chi vive in un luogo che vi sta dentro ci vive anche lui
+    (D525)."""
     return _pos_detentori(db, possedimento_id)
 
 
