@@ -27,7 +27,7 @@ from app import config
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, PgAbilita, Ricarica, UsoAbilita
-from conftest import id_classe, id_regno
+from conftest import semina_revisioni, id_classe, id_regno
 from migrations.runner import _config, prepara, verifica
 from test_d112_b import chiudi
 from test_d344_d350 import _ok, lega, specie
@@ -133,11 +133,11 @@ def test_d397_il_mago_nasce_con_vis_e_il_dardo_arcano_e_lo_lancia_subito(client,
     assert s["combattenti"]["n1"]["hp"] < 1000 and s["combattenti"]["p1"]["mp"] == mp - 20
 
 
-def test_d397_il_seme_dell_app_e_quello_della_revisione_0098(client):
-    """Il seme di un DB nuovo è quello della revisione 0098: richiamato, non cambia nulla (idempotente)."""
+def test_d397_il_seme_della_revisione_0098_e_idempotente(client):
+    """Il seme della revisione 0098, richiamato su un DB che lo ha già, non cambia nulla."""
     with SessionLocal() as db:
-        prima = classi.assicura_mago(db)
-        assert classi.assicura_mago(db) == prima
+        prima = semina_revisioni(db, "0098")
+        assert semina_revisioni(db, "0098") == prima
         dardo = AB.per_id(db, prima["dardo"])
         assert dardo.voce.nome == "Dardo arcano" and dardo.livello_lancio == 1
         assert dardo.mech["tiro_colpire"] is False and dardo.mech["cooldown"] == {"valore": 1, "unita": "turni"}
@@ -147,7 +147,7 @@ def test_d397_il_seme_dell_app_e_quello_della_revisione_0098(client):
         # prima resta un altro nome; nulla nasce due volte
         dardo.voce.nome, dardo.voce.nome_norm = "Dardo Magico", "dardo magico"
         db.flush()
-        assert classi.assicura_mago(db) == prima
+        assert semina_revisioni(db, "0098") == prima
         db.expire_all()
         assert AB.per_id(db, prima["dardo"]).voce.nome == "Dardo arcano"
         assert catalogo.trova(db, "abilita", "Dardo Magico", "incantesimo").id == prima["dardo"]
@@ -245,7 +245,7 @@ def test_revisione_0098_avanti_e_indietro(client, master, caplog):
     with SessionLocal() as db:
         ricariche.imposta(db, db.get(CreaturaIstanza, eid), morso, 12)
         db.commit()
-        prima = classi.assicura_mago(db)
+        prima = semina_revisioni(db, "0098")
         db.commit()
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
@@ -262,7 +262,7 @@ def test_revisione_0098_avanti_e_indietro(client, master, caplog):
     assert verifica(engine) == []
     with SessionLocal() as db:
         assert serialize.magia_di(db, db.get(Character, ERIC)) == {"nucleo": 3}
-        assert classi.assicura_mago(db) == prima
+        assert semina_revisioni(db, "0098") == prima
         e = db.get(CreaturaIstanza, eid)
         assert [x.abilita_id for x in PA._righe(db, e)] == [morso]
 

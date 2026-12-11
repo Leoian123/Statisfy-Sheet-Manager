@@ -108,7 +108,7 @@ def test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_defau
     assert cat["turno_secondi"] == 6
     # «All In» (passo 9) ha la sua durata, 10 turni: si prova in tests/test_passo9.py
     durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI}
-    assert {k: v for k, v in durate.items() if v is not None} == status.SEED_DURATE == revisione().DURATE
+    assert {k: v for k, v in durate.items() if v is not None} == revisione().DURATE
     assert [k for k, v in durate.items() if v is None] == ["Neutrale", "Salvavita", "Forma"]
     assert (durate["Stordito"], durate["Veleno"], durate["Scudo"], durate["Silenzio"]) == (6, 18, 18, 12)
     assert (durate["Debolezza post-mortem"], durate["Slancio di rinascita"]) == (3600, 1800)

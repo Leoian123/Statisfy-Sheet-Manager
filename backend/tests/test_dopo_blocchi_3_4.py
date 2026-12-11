@@ -385,8 +385,8 @@ def test_revisione_0109_avanti_e_indietro(client, master):
         assert gnome in g.dominio_rif.voce.nome
         assert db.scalar(select(Voce.id).where(Voce.tipo == "etichetta", Voce.nome == "Non-morto")) == nm
     with engine.begin() as conn:  # idempotente: la semina di nuovo ritrova le stesse voci
-        from app.etichette import _revisione_0109
-        r = _revisione_0109()
+        from conftest import revisione
+        r = revisione("0109")
         primo = r.semina(conn)
         assert primo["non_morto"] == nm and r.semina(conn) == primo
 

@@ -3,7 +3,6 @@
 Il solo modulo che scrive `preset`, `preset_pezzo`, `preset_ambito`, `npc_preset` e `npc_spunto` (l'import JSON del
 catalogo li scrive come ogni altra voce, `app/catalogo_json.py`).
 
-- `assicura_seed`: i preset di partenza (`app/seme/preset.json`) su un DB nuovo, con la revisione 0126.
 - `per_motore`: **l'adattatore** (P-3): il catalogo del motore dei PNG (`app/png/dati.Catalogo`) letto dal database,
   nella stessa forma che il motore conosceva dai file YAML, con gli id. Le regole sono le `png_…` del catalogo
   (risposta 5), rimesse nella forma di prima (`dati.regole_dal_catalogo`).
@@ -11,9 +10,6 @@ catalogo li scrive come ogni altra voce, `app/catalogo_json.py`).
   (il mestiere «Forgia» al suo grado).
 """
 from __future__ import annotations
-
-import importlib.util
-from pathlib import Path
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -24,23 +20,6 @@ from .models import (Npc, NpcPreset, NpcSpunto, Possedimento, Preset, PresetAmbi
 from .png import dati as D
 
 FLAG_BASE = "preset_base"
-
-
-def _revisione_0126():
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0126_preset.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0126", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """I preset di partenza, con le etichette, gli spunti, «Metropoli», «Forgia» e le righe d'ambito del mondo, su un
-    DB che non li ha (revisione 0126). Un preset che c'è già per nome resta com'è."""
-    db.flush()
-    out = _revisione_0126().semina(db.connection(), dal_seed=True)
-    memo.dimentica(db)
-    return out
 
 
 # ---------------------------------------------------------------- l'adattatore (P-3)

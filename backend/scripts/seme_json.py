@@ -1,14 +1,15 @@
-"""Riscrive `app/seme/catalogo.json` (D414): il catalogo di partenza di un DB nuovo, nel formato dell'import JSON (D355).
+"""Riscrive in ordine `app/seme/catalogo.json` (D414, D529): il catalogo di partenza di un DB nuovo, nel formato
+dell'import JSON (D355). **Il file è la fonte**: si modifica a mano (una voce nuova senza `id` riceve il primo libero;
+una regola nuova in `app/regole.py` si aggiunge da sé con il suo valore di partenza), poi, dalla cartella backend:
 
-Le sezioni `regole`, `rarita`, `derivate` e `tabelle` del file sono la fonte: il seed e le revisioni 0101 e 0106 le
-leggono da lì, e qui si tengono come sono. Le sezioni `voci` e `combinazioni_status` invece le scrive il seed del codice
-(`app.seed.seed`): questo comando lo fa girare su un DB nuovo in una cartella temporanea, esporta il catalogo e le
-riscrive. Dopo una modifica al seed del codice, dalla cartella backend:
+    .venv\\Scripts\\python -m scripts.seme_json [esportazione.json]
 
-    .venv\\Scripts\\python -m scripts.seme_json
+Il comando importa il file in un DB nuovo in una cartella temporanea, lo riesporta e lo riscrive: un file sbagliato si
+ferma qui, con gli errori dell'import, e il file resta com'è. Con `esportazione.json` (il file scaricato da Mondo →
+Catalogo) aggiunge prima ciò che il Master ha creato o cambiato dall'interfaccia.
 
 Non apre mai un DB che esiste già: imposta da sé `STATISFY_DB_URL` su un file temporaneo prima di caricare l'app.
-Un test (tests/test_d410_d415.py) fallisce se il file non coincide con il seed di oggi.
+Un test (tests/test_d410_d415.py) fallisce se il file non coincide con il catalogo di un DB nuovo.
 """
 from __future__ import annotations
 
@@ -19,46 +20,43 @@ import sys
 import tempfile
 from pathlib import Path
 
-NOTA = ("Il catalogo di partenza di un DB nuovo (D414): voci, combinazioni fra status, regole, rarità, derivate e tabelle "
-        "di nomi, nel formato dell'import JSON (D355). Regole, rarità, derivate e tabelle di nomi sono la fonte del seed "
-        "e delle revisioni 0101 e 0106; voci e combinazioni fra status le riscrive `python -m scripts.seme_json` dal "
-        "seed del codice, e un test controlla che coincidano.")
+NOTA = ("Il catalogo di partenza di un DB nuovo (D414, D529): voci, combinazioni fra status, regole, rarità, derivate e "
+        "tabelle di nomi, nel formato dell'import JSON (D355). È la fonte: si modifica qui, poi "
+        "`python -m scripts.seme_json` lo controlla e lo rimette in ordine.")
 
 
-def scrivi(file: Path, esportato: dict, attuale: dict) -> None:
-    """Il file del seme: le sezioni di fonte come sono, voci e combinazioni dall'export."""
-    out = {"formato": esportato["formato"], "versione": esportato["versione"], "nota": NOTA,
-           "regole": attuale["regole"], "rarita": attuale["rarita"], "derivate": attuale["derivate"],
-           "tabelle": attuale["tabelle"],
-           "voci": esportato["voci"], "combinazioni_status": esportato["combinazioni_status"]}
-    file.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-
-
-def main() -> int:
+def main(argv: list[str]) -> int:
     cartella = Path(tempfile.mkdtemp(prefix="statisfy-seme-"))
     os.environ["STATISFY_DB_URL"] = f"sqlite:///{(cartella / 'seme.db').as_posix()}"
     os.environ.setdefault("STATISFY_SECRET_FILE", str(cartella / "secret_key"))
     try:
-        from app import catalogo_json, quadro
-        from app.db import SessionLocal, engine
-        from app.seed import seed
-        from migrations.runner import prepara
-        prepara(os.environ["STATISFY_DB_URL"], copia=False)
-        with SessionLocal() as db:
-            seed(db, dal_codice=True)  # D467: il seed dal file legge proprio questo file
-            esportato = catalogo_json.esporta(db)
-        engine.dispose()
+        from app import catalogo_json, quadro, seed
+        from app.db import Base, SessionLocal, engine
+        try:
+            Base.metadata.create_all(engine)  # solo le tabelle: ciò che c'è viene dal file, non dai semi delle revisioni
+            with SessionLocal() as db:
+                seed.semina_catalogo(db)
+                for altro in argv:
+                    esito = catalogo_json.importa(db, json.loads(Path(altro).read_text(encoding="utf-8")), applica=True)
+                    if not esito.get("applicato"):
+                        raise RuntimeError(f"{altro} non si importa: {esito.get('errori')}")
+                esportato = catalogo_json.esporta(db)
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
+        finally:
+            engine.dispose()
         attuale = quadro.file_del_seme()
-        for k in ("regole", "rarita", "derivate", "tabelle"):
-            if esportato[k] != attuale[k]:
-                print(f"La sezione «{k}» del DB seminato non è quella del file: controlla il seed.", file=sys.stderr)
-                return 1
-        scrivi(quadro.SEME, esportato, attuale)
-        print(f"Scritto {quadro.SEME} ({len(esportato['voci'])} voci).")
+        out = {"formato": esportato["formato"], "versione": esportato["versione"], "nota": NOTA,
+               # una sezione che non cambia resta scritta com'è (1 e non 1.0)
+               **{k: attuale[k] if esportato[k] == attuale.get(k) else esportato[k]
+                  for k in ("regole", "rarita", "derivate", "tabelle", "voci", "combinazioni_status")}}
+        quadro.SEME.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"Scritto {quadro.SEME} ({len(out['voci'])} voci).")
         return 0
     finally:
         shutil.rmtree(cartella, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

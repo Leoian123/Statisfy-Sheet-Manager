@@ -14,7 +14,7 @@ from sqlalchemy import select
 def test_il_bonus_exp_moltiplica_l_exp(client, master):
     with SessionLocal() as db:
         c = db.get(Character, 1)
-        d = next(x for x in rules.derived(serialize.rules_input(c)) if x["key"] == modificatori.SEED_DERIVATA_EXP)
+        d = next(x for x in rules.derived(serialize.rules_input(c)) if x["key"] == modificatori.DERIVATA_EXP)
         assert d["value"] > 0
         assert ricompense.con_bonus(c, 10) == pytest.approx(10 * (1 + d["value"] / 100))
         assert ricompense.con_bonus(c, 0) == 0

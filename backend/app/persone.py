@@ -1,7 +1,7 @@
 """**Le persone dopo il tavolo** (D508, revisione 0125): la sorte di un PNG, dove si trova, l'esemplare che diventa PNG.
 
 - **La sorte** (in custodia, in arresto, fuggito) è uno status del catalogo dato al PNG come ogni altro status
-  (`/api/status/portatori/npc/{id}`): il programma semina i tre status senza effetti (gli effetti sono quelli che lo
+  (`/api/status/portatori/npc/{id}`): il seme ha i tre status senza effetti (gli effetti sono quelli che lo
   status dichiara, e il Master li aggiunge nel catalogo: D112, D113). Il luogo è **«Si trova a»** (`si_trova_id`, un
   possedimento per id, facoltativo), separato da «Vive a» (`possedimento_id`, D496).
 - **La promozione** (`promuovi`): il Master fa di un esemplare di creatura un PNG, con tutto ciò che ha. Nome e
@@ -16,9 +16,7 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-import importlib.util
 from datetime import datetime, timezone
-from pathlib import Path
 
 from sqlalchemy import UniqueConstraint, delete, select, update
 from sqlalchemy.orm import Session
@@ -33,33 +31,6 @@ class PromozioneNonValida(ValueError):
 
 def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _revisione_0125():
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0125_persone_dopo_tavolo.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0125", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """I tre status della sorte di una persona (revisione 0125) su un DB che non li ha."""
-    db.flush()
-    out = _revisione_0125().semina(db.connection(), dal_seed=True)
-    memo.dimentica(db)
-    return out
-
-
-def status_della_sorte(db: Session) -> list[int]:
-    """Gli id dei tre status seminati, se ci sono (per i test e per chi li propone)."""
-    from . import catalogo
-    out = []
-    for nome, _ in _revisione_0125().STATUS_SORTE:
-        v = catalogo.trova(db, "status", nome)
-        if v is not None:
-            out.append(v.id)
-    return out
 
 
 # ---------------------------------------------------------------- «Si trova a»

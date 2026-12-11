@@ -32,45 +32,6 @@ from .models import Dio, Dominio
 
 CHIAVE_MAX = 40
 
-# Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0007
-# scrive nei DB esistenti, con i domini di D152 (revisione 0047). È l'elenco che fino al passo 4 stava in rules.py
-# (GODS), copiato com'era.
-SEED_DEI = [
-    {"key": "luxor", "name": "Luxor", "domain": "Luce", "epithet": "Il Padre Luminoso", "sphere": "Ordine e giustizia; i suoi templi sono di cristallo puro",
-     "tone": "Solenne, inflessibile, giudica secondo la legge", "affine": ["protezione", "castigo", "rivelazione", "benedizione"],
-     "vows": ["Non mentire sotto giuramento", "Non negare giustizia a chi la chiede", "Rispettare l'ordine legittimo"]},
-    {"key": "solaria", "name": "Solaria", "domain": "Sole", "epithet": "La Madre Solare", "sphere": "Protezione dei giusti e dei valorosi; a Qadesh è figlia di Luxor, meno pura del padre",
-     "tone": "Calda e marziale, premia il coraggio", "affine": ["protezione", "guarigione", "benedizione"],
-     "vows": ["Non abbandonare un compagno in battaglia", "Proteggere chi non può difendersi", "Non colpire chi si arrende"]},
-    {"key": "verdania", "name": "Verdania", "domain": "Natura", "epithet": "La Nutrice Verde", "sphere": "Tutte le cose che crescono e fioriscono",
-     "tone": "Materna e paziente", "affine": ["guarigione", "benedizione", "purificazione"],
-     "vows": ["Non distruggere ciò che cresce senza necessità", "Restituire alla terra ciò che si prende"]},
-    {"key": "ferrum", "name": "Ferrum", "domain": "Forgia", "epithet": "Il Fabbro Divino", "sphere": "Forgiò le prime armi e insegnò l'arte agli umani",
-     "tone": "Pratico e burbero, rispetta il lavoro ben fatto", "affine": ["benedizione", "protezione"],
-     "vows": ["Non rompere l'opera di un altro per invidia", "Onorare ogni dono con il lavoro"]},
-    {"key": "umbranis", "name": "Umbranis", "domain": "Ombra", "epithet": "L'Imperatrice del Vuoto (detta anche Umbris)", "sphere": "Tessitrice del destino e del caos",
-     "tone": "Enigmatica e capricciosa", "affine": ["rivelazione", "castigo", "intercessione"],
-     "vows": ["Non opporsi al destino rivelato", "Lasciare sempre una scelta al caso"]},
-    {"key": "morteus", "name": "Morteus", "domain": "Morte", "epithet": "Il Giudice Finale", "sphere": "Pesa le anime e decide il loro destino ultraterreno",
-     "tone": "Impassibile e giudicante", "affine": ["castigo", "rivelazione", "intercessione"],
-     "vows": ["Non profanare i morti", "Non sfuggire alla propria morte con l'inganno", "Rispettare il giudizio pronunciato"]},
-    {"key": "tempestus", "name": "Tempestus", "domain": "Tempesta", "epithet": "Il Distruttore", "sphere": "Signore delle tempeste e della furia della natura",
-     "tone": "Furioso e impulsivo", "affine": ["castigo", "benedizione"],
-     "vows": ["Non cercare riparo dalla tempesta", "Non trattenere la furia davanti a un affronto"]},
-    {"key": "venenum", "name": "Venenum", "domain": "Sussurro", "epithet": "Il Sussurratore", "sphere": "Maestro dell'inganno e dei veleni sottili",
-     "tone": "Sussurrato e ambiguo", "affine": ["castigo", "rivelazione", "purificazione"],
-     "vows": ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]},
-]
-
-# Altri nomi con cui un dio si trova nella ricerca (D6): oggi solo quello che l'epiteto di Umbranis già dichiara.
-SEED_ALIAS = {"umbranis": ["Umbris"]}
-
-# D152: da quale dominio deriva quello di ogni dio di partenza, per chiave del dio (il dominio di Solaria, «Sole»,
-# deriva da quello di Luxor, «Luce»). Gli altri dei di partenza hanno un dominio che non deriva da nessuno. È lo stesso
-# albero che la revisione 0047 scrive nei DB esistenti.
-SEED_GENITORI = {"solaria": "luxor", "verdania": "luxor", "ferrum": "luxor",
-                 "morteus": "umbranis", "tempestus": "umbranis", "venenum": "umbranis"}
-
 # D152, D157: un dio nuovo nasce con un dominio suo, derivato dal dominio di questo dio («Luce», il dominio di Luxor)
 # se c'è e non è archiviato; altrimenti da un altro dominio radice non archiviato (`dominio_di_partenza`). Il dio si
 # trova per chiave, che non cambia mai: il Master può rinominare Luxor e «Luce» (scelta 3031).
@@ -449,22 +410,3 @@ def archivia_dominio(db: Session, dominio_id: int, archiviata: bool = True) -> D
     d = _dominio(db, dominio_id)
     catalogo.imposta_stato(db, d.voce, archiviata)
     return d
-
-
-def assicura_seed(db: Session) -> None:
-    """Gli dei di partenza, creati se il catalogo non ne ha (DB di sviluppo o di test appena svuotato), ognuno con il
-    suo dominio (D152). I domini nascono prima degli dei, prima quelli che non derivano da nessuno: è l'ordine che la
-    revisione 0047 dà ai DB esistenti (Luce e Ombra c'erano già, i derivati nascono dopo)."""
-    if _tutti(db):
-        return
-    nati: dict[str, int] = {}
-    for g in sorted(SEED_DEI, key=lambda g: g["key"] in SEED_GENITORI):  # stabile: per il resto, l'ordine di SEED_DEI
-        padre = SEED_GENITORI.get(g["key"])
-        nati[g["key"]] = _nuovo_dominio(db, g["domain"], nati[padre] if padre else None).voce_id
-    for g in SEED_DEI:
-        padre = SEED_GENITORI.get(g["key"])
-        d = crea(db, g["key"], g["name"], dominio=g["domain"], dominio_genitore_id=nati[padre] if padre else None,
-                 epiteto=g["epithet"], tono=g["tone"], ambito=g["sphere"],
-                 voti=g["vows"], affini=g["affine"])
-        for alias in SEED_ALIAS.get(g["key"], ()):
-            catalogo.aggiungi_alias(db, d.voce, alias)

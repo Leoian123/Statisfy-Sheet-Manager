@@ -20,14 +20,14 @@ from test_sfere_dei import preview, sfere_di
 from test_forge import kelvin_id
 from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo
-from conftest import sfere_seed
+from conftest import semina_revisioni, sfere_seed
 
 SENZA_RICARICA = {"valore": 0, "unita": "turni"}  # D465: «nessuna ricarica» è uno 0 scritto
 
 
 def _seme() -> dict:
     with SessionLocal() as db:
-        ids = BL.assicura_seed(db)  # idempotente: ritorna gli id di ciò che c'è già
+        ids = semina_revisioni(db, "0095", "0096")  # idempotente: ritorna gli id di ciò che c'è già
         db.commit()
     return ids
 

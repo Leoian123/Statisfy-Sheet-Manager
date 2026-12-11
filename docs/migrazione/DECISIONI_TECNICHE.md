@@ -893,7 +893,7 @@ L'autore (05/12) — «seme letto dal JSON (import che conserva gli id)»; rived
   le prove e i dati di esempio che nominano un id lo ritrovano.
 - I passi del seed che non sono catalogo restano quelli di prima: utenti, PG e PNG di esempio, gruppo, campagna,
   missioni, il mondo dei regni.
-- Il file si rigenera dai passi del codice (`python -m scripts.seme_json`), e un test controlla che le due vie diano lo
+- *Superato da D529: il file è la fonte e i passi del codice non ci sono più.* Il file si rigenera dai passi del codice (`python -m scripts.seme_json`), e un test controlla che le due vie diano lo
   stesso DB.
 - *Come è fatto.* Scelte tecniche 5587–5595.
 
@@ -2202,6 +2202,35 @@ codice, come seme provvisorio (D26).
   le scelte di interfaccia (colori, gradi dell'anteprima di un miracolo).
 - Le voci che il codice elenca ancora come contenuti (categorie del bottino, ambienti, relazioni, modi di acquisire
   una skill) non sono numeri: diventano catalogo con l'entità che le riguarda, non qui.
+
+---
+
+## D529 — Il catalogo di un DB nuovo ha una fonte sola
+
+Completa D414 e D467: il file del seme non è più lo specchio del codice, è la fonte. Il contenuto di un DB nuovo non
+cambia.
+
+- **Il catalogo** viene solo da `app/seme/catalogo.json`: `seed.semina_catalogo` lo importa con i suoi id. Le costanti
+  del seme e le funzioni `assicura_*` che lo ricopiavano nel codice non ci sono più, e l'app non carica più i moduli
+  delle revisioni.
+- **Il mondo** (ciò che l'import del catalogo non porta, `catalogo_json.FUORI`) viene da `app/seme/mondo.json`, scritto
+  da `app/mondo.py`: i regni con popoli, culti, mercato, cambi, relazioni e seggi, i possedimenti con le misure, gli
+  ambiti dei preset che indicano un regno o un possedimento, le fasce della vita, i mezzi di viaggio. Le voci si
+  indicano per tipo e nome, come nel file del catalogo.
+- **Nel seed del codice** (`app/seed.py`) restano solo i dati di esempio: utenti, PG, PNG, gruppo, campagna, sessioni,
+  gilde e reputazioni, missioni, problemi. I PG di esempio contano come già serviti dalla dotazione (D527).
+- **Restano in `app/regole.py`** i valori di partenza delle regole (`REGOLE`, `CRESCITA_SEED`, `VISIONE_SEED`): sono la
+  definizione della regola (nome, minimo, massimo) e ciò che vale finché non ha una riga (D528). Un test controlla che
+  il file dica gli stessi numeri.
+- **Restano le revisioni** con il loro seme: un DB nuovo le percorre tutte, fino alla revisione base unica (D415).
+  Fino ad allora una voce che una revisione semina non si toglie né si rinomina solo nel file: su un DB creato da zero
+  la riscrive la revisione. `app/seme/preset.json` resta perché lo legge la revisione 0126.
+- **`python -m scripts.seme_json`** non genera più il file: lo importa in un DB temporaneo, senza le revisioni, e lo
+  riscrive in ordine (una voce nuova senza id riceve il primo libero). Con il percorso di un file esportato da Mondo →
+  Catalogo, aggiunge anche quello.
+- **Restano fuori**: `rules.RACE_TEMPLATES` (i modelli di razza della Forgia portano origine e relazioni, che la tabella
+  delle razze non ha, e il wizard rifiuta i nomi già nel catalogo) e `rules.SKILL_TYPES` (chiavi chiuse che le regole
+  del grado I leggono, salvate nelle bozze). Portarli nel catalogo cambia il modello o il comportamento: si chiede.
 
 ---
 
@@ -4690,7 +4719,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5323. **I nomi di prima** («Non Comune» con la C maiuscola nei testi che li usavano) vengono da `rules._NOMI_DI_PRIMA`. Il nome nuovo si legge dal catalogo.
 5324. **La discesa** della 0101 rimette i CHECK delle otto chiavi di prima. Una rarità aggiunta diventa vuota, o «comune» dove la colonna è obbligatoria (`missione`), con un avviso nel log.
 5330. **Il file del seme** (`app/seme/catalogo.json`) ha le sezioni dell'import JSON. `regole`, `rarita` e `derivate` sono la fonte: il seed e la 0101 le leggono, e il quadro fuori da una richiesta le usa. Le regole del file devono coincidere con i semi di `regole.REGOLE`, perché nome, minimo e massimo stanno nel codice; un test lo controlla.
-5331. **Le voci e le combinazioni fra status del file sono uno specchio del seed del codice**: `python -m scripts.seme_json` le riscrive da un DB nuovo in una cartella temporanea (non apre mai un DB che c'è già). Un test (`catalogo_json.uguali`) fallisce se il file e il seed di oggi divergono.
+5331. *Superata da D529: il file è la fonte.* **Le voci e le combinazioni fra status del file sono uno specchio del seed del codice**: `python -m scripts.seme_json` le riscrive da un DB nuovo in una cartella temporanea (non apre mai un DB che c'è già). Un test (`catalogo_json.uguali`) fallisce se il file e il seed di oggi divergono.
 5332. *Rivista da D467 (scelte 5587–5592): il seed importa le voci dal file, con i loro id.* **Il seed non importa ancora le voci dal file.** L'import crea le voci in un ordine suo (per tipo), quindi gli id cambierebbero, e le prove e i dati di esempio nominano gli id. In più il seed alterna voci del catalogo e dati di esempio (le abilità di partenza dopo i PG, le monete dopo la campagna). Rovesciare la fonte vuol dire o un import che conserva gli id, o prove senza id fissi. Domanda per l'autore.
 5333. **L'import e l'export JSON** (D355) portano anche `rarita` e `derivate`, per chiave come le regole: le rarità per prime, perché le voci le indicano. Il formato resta alla versione 1, perché le sezioni nuove sono facoltative.
 5334. **Il file intero si importa su un DB seminato senza cambiare nulla**: un test lo controlla.
@@ -5073,14 +5102,14 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5586. I test sono in `backend/tests/test_blocco3_catalogo.py`. Aggiornati: `test_creazione_semplice`, `test_editor_catalogo`,
   `test_status`, `test_status_istanze`, `test_d152`, `test_d153_d158`, `test_sfere_dei`, `test_d355`, `test_d80_d82`,
   `test_d410_d415`, `test_missioni_3`, `test_passo9`, `test_passo10`, `test_passo11`.
-5587. **Il seed** (`app.seed.seed`): dopo utenti e sezioni del file (regole, rarità, derivate, tabelle di nomi, che i
+5587. *Superata da D529.* **Il seed** (`app.seed.seed`): dopo utenti e sezioni del file (regole, rarità, derivate, tabelle di nomi, che i
   passi di prima leggono già da lì), `catalogo_json.importa(…, con_id=True)` porta voci e combinazioni del file. Poi i
   passi di sempre: ogni `assicura_*` trova il catalogo e aggiunge solo ciò che non è catalogo. Rivede la scelta 5332.
 5588. **`con_id`**: le voci che nascono prendono l'id del file (`_Importa.nasce(vid=…)`); solo per il seed. Le voci che le
   revisioni hanno già seminato si abbinano per nome, come sempre, e hanno lo stesso id.
-5589. **`seed(db, dal_codice=True)`**: il catalogo lo scrivono i passi del codice, come prima. Lo usano
+5589. *Superata da D529: non c'è più.* **`seed(db, dal_codice=True)`**: il catalogo lo scrivono i passi del codice, come prima. Lo usano
   `scripts/seme_json` (che rigenera il file) e il test che confronta le due vie.
-5590. **Il confronto** (`test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db`): stesso catalogo esportato,
+5590. *Superata da D529.* **Il confronto** (`test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db`): stesso catalogo esportato,
   stessi id delle voci, stesse righe in ogni tabella (senza gli id surrogati e gli istanti). Cambiano solo gli id dei
   regni (nascono dopo il catalogo, non sono nel file) e ciò che li indica, la versione delle schede di esempio e il
   sale delle password.

@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app import catalogo, dei, forge, regole, rules, sfere, status, tipi_danno as TD
 from app.db import SessionLocal
 from app.models import Sfera, SferaCompatibilita, Voce
-from conftest import dei_seed, sfere_seed
+from conftest import dei_forgia, dei_seed, sfere_forgia, sfere_seed
 from test_api import kelvin_id
 from test_forge import preview, save
 
@@ -28,18 +28,13 @@ def senza_radice(dei_: list[dict]) -> list[dict]:
     """Gli dei della Forgia senza `domain_root` (D152, aggiunto): il resto è ciò che la Forgia ha sempre ricevuto."""
     return [{k: v for k, v in g.items() if k != "domain_root"} for g in dei_]
 
-# Come il programma giudicava una coppia prima del passo 5 (rules._judge su COMPAT_RAW): serve a provare che la
-# tabella dei giudizi dà gli stessi risultati.
-def giudizio_di_prima(a: str, b: str) -> str:
-    r = sfere.SEED_COMPAT.get(a, {})
-    strong = b in r.get("strong", [])
-    if b in r.get("dangerous", []) or (r.get("dangerous_all") and not strong):
-        return "D"
-    if b in r.get("weak", []):
-        return "W"
-    if strong or r.get("strong_all"):
-        return "S"
-    return "N"
+
+# Il giudizio di una sfera su un'altra come lo scrive il file del seme.
+def giudizio_del_seme(a: str, b: str) -> str:
+    tutte = {s["key"]: s for s in sfere_seed()}
+    if a not in tutte:
+        return "N"
+    return tutte[a]["giudizi"].get(tutte.get(b, {}).get("id"), tutte[a]["compat"])
 
 
 def meta(client, master):
@@ -77,28 +72,28 @@ def sfere_di(*codici, **extra):
 
 def test_forge_receives_the_lists_it_always_received(client, master):
     m = meta(client, master)
-    # gli elenchi di partenza sono quelli che stavano in rules.py, copiati come erano
-    assert m["spheres"] == sfere.SEED_SFERE and senza_radice(m["gods"]) == dei.SEED_DEI and m["sphere_meta"] == sfere.SEED_METAMAGIE
+    # gli elenchi di partenza sono quelli del file del seme
+    assert m["spheres"] == sfere_forgia() and senza_radice(m["gods"]) == dei_forgia() and m["sphere_meta"] == {s["key"]: s["meta"] for s in sfere_seed() if s["meta"]}
     # D152: e da quale dominio deriva per primo quello di ogni dio, per raggrupparli
     assert [g["domain_root"] for g in m["gods"]] == ["Luce"] * 4 + ["Ombra"] * 4
-    assert m["compat_notes"] == {k: v["note"] for k, v in sfere.SEED_COMPAT.items() if v.get("note")}
+    assert m["compat_notes"] == {s["key"]: s["nota"] for s in sfere_seed() if s["nota"]}
     assert m["spheres"][8] == {"key": "Spatium", "it": "Spazio", "field": "Distanza, portali, teletrasporto · sfera pura", "pure": True}
     assert list(m["spheres"][0]) == ["key", "it", "field"] and "pure" not in m["spheres"][0]
     assert list(m["gods"][0]) == ["key", "name", "domain", "domain_root", "epithet", "sphere", "tone", "affine", "vows"]
-    assert [g["domain"] for g in m["gods"]] == [g["domain"] for g in dei.SEED_DEI]
+    assert [g["domain"] for g in m["gods"]] == [g["domain"] for g in dei_forgia()]
     assert m["sphere_meta"]["Vis"] == {"name": "Sovraccarica", "text": "Potenza molto aumentata"} and m["sphere_meta_lv"] == 2
     # nel programma non resta nessun elenco di sfere o di dei
     assert not any(hasattr(rules, k) for k in ("SPHERES", "SPHERE_KEYS", "COMPAT_RAW", "SPHERE_META", "GODS"))
 
 
-def test_every_pair_is_judged_as_before(client):
+def test_every_pair_is_judged_as_the_seed_says(client):
     with SessionLocal() as db:
         defs = sfere.definizioni(db)
     codici = [d["key"] for d in defs] + ["Gravità", None]  # anche un codice che non è nel catalogo
     rank = {k: v["rank"] for k, v in rules.COMPAT_LEVELS.items()}
     for a in codici:
         for b in codici:
-            x, y = giudizio_di_prima(a, b), giudizio_di_prima(b, a)
+            x, y = giudizio_del_seme(a, b), giudizio_del_seme(b, a)
             p = rules.pair_compat(a, b, defs)
             assert p["level"] == max(x, y, key=rank.get) and p["disagree"] == (x != y), (a, b)
             assert p["views"] == [f"{a} → {b}: {rules.COMPAT_LEVELS[x]['name']}", f"{b} → {a}: {rules.COMPAT_LEVELS[y]['name']}"]
@@ -133,21 +128,21 @@ def test_service_shapes(client):
                               "note_gradi", "archiviata"}
         assert sf[0]["giudizi"] == {ids["Terra"]: "S", ids["Ventus"]: "S", ids["Aqua"]: "W"} and sf[0]["compat"] == "N"
         assert [d["key"] for d in sf if "sfera_pura" in d["flags"]] == ["Spatium", "Tempus"]
-        assert sfere.pubbliche(sf) == sfere.SEED_SFERE and sfere.per_forgia(db)["spheres"] == sfere.SEED_SFERE
+        assert sfere.pubbliche(sf) == sfere_forgia() and sfere.per_forgia(db)["spheres"] == sfere_forgia()
         assert all(db.get(Voce, d["id"]).tipo == "sfera" for d in sf)
         # il codice di una bozza diventa una definizione (e un id) in un punto solo
         assert rules.sphere_of(sf, "Vis")["id"] == ids["Vis"] and rules.sphere_of(sf, "Gravità") is None
-        assert rules.sphere_of(sf, None) is None and rules.sphere_keys(sf) == [s["key"] for s in sfere.SEED_SFERE]
+        assert rules.sphere_of(sf, None) is None and rules.sphere_keys(sf) == [s["key"] for s in sfere_forgia()]
         # ogni sfera è un tipo di danno, per id (D41): l'elenco dei tipi è quello che le meccaniche accettavano
         tipi = status.tipi_danno(db)
-        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], *DOMINI, "Maleficium", "Veleno"]  # D340: il dominio senza dio
-        assert [TD.risolvi(tipi, s["key"]) for s in sfere.SEED_SFERE] == [TD.rif_voce(d["id"]) for d in sf]
+        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere_forgia()], *DOMINI, "Maleficium", "Veleno"]  # D340: il dominio senza dio
+        assert [TD.risolvi(tipi, s["key"]) for s in sfere_forgia()] == [TD.rif_voce(d["id"]) for d in sf]
 
         assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "domain_root", "epithet",
                               "sphere", "tone", "affine", "vows", "archiviata"}
         assert db.get(Voce, dd[0]["domain_id"]).nome == dd[0]["domain"] == "Luce"
         assert (dd[1]["domain"], dd[1]["domain_root"]) == ("Sole", "Luce")  # D152
-        assert senza_radice(dei.pubblici(dd)) == dei.SEED_DEI and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
+        assert senza_radice(dei.pubblici(dd)) == dei_forgia() and all(db.get(Voce, d["id"]).tipo == "dio" for d in dd)
         # la chiave di una bozza diventa una definizione in `rules.god_of`; il nome scritto in una voce di prima
         # diventa un id solo in `dei.per_nome` (forma di confronto del catalogo)
         luxor = rules.god_of(dd, key="luxor")
@@ -285,7 +280,7 @@ def test_a_new_god_works_in_the_wizard_and_is_found_by_key_and_by_name(client, m
 
 def test_player_wizard_uses_the_catalog_too(client, p1, master):
     m = client.get("/api/tickets/incanti/meta", headers=p1).json()
-    assert m["spheres"] == sfere.SEED_SFERE and senza_radice(m["gods"]) == dei.SEED_DEI
+    assert m["spheres"] == sfere_forgia() and senza_radice(m["gods"]) == dei_forgia()
     kid = kelvin_id(client, master)
     r = client.post("/api/tickets/incanti/preview", json={"kind": "spells", "draft": sfere_di("Tempus", "Ignis", charId=kid)}, headers=p1)
     assert r.status_code == 200, r.text

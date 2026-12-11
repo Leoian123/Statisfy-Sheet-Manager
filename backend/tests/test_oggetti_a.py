@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import rules
 from app import oggetti as OG
+from conftest import voci_seme
 from app.db import SessionLocal
 from app.models import _SLOT, Character, CreaturaIstanza, OggettoIstanza
 from migrations.runner import _config
@@ -77,14 +78,14 @@ def test_seed_taxonomy_is_the_authors_tree(client, master):
     dati = sezione(client, master)
     per_id = {c["id"]: c for c in dati["categorie"]}
     radici = sorted(c["nome"] for c in dati["categorie"] if not c["genitori"])
-    assert radici == sorted(m for m, _ in OG.TASSONOMIA)
+    assert radici == ["Arredi", "Consumabili", "Equipaggiamento", "Libri", "Materiali", "Pet Items", "Reagenti", "Reliquie",
+                      "Strumenti", "Valori"]
     assert "Libri" in radici  # D169: macro categoria Libri
     sotto = lambda nome: sorted(per_id[g]["nome"] for g in next(c for c in dati["categorie"] if c["nome"] == nome)["genitori"])
     assert sotto("Munizioni") == ["Equipaggiamento"]  # D169
     assert sotto("Armi magiche") == ["Armi"] and sotto("Armi") == ["Equipaggiamento"]
     assert sotto("Monete") == ["Valori"]
-    attese = sum(1 + len(f) for _, f in OG.TASSONOMIA) + sum(len(f) for _, f in OG.SOTTO)
-    assert len(dati["categorie"]) == attese
+    assert len(dati["categorie"]) == len(voci_seme("categoria_oggetto"))
 
 
 def test_a_category_can_have_more_parents_and_no_cycles(client, master):

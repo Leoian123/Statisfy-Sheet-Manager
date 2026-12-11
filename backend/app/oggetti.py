@@ -39,10 +39,8 @@ Il valore non si legge mai per calcolare nulla (D161); peso e durabilità si mos
 """
 from __future__ import annotations
 
-import importlib.util
 import math
 from datetime import datetime, timezone
-from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -79,37 +77,8 @@ VALORE_USO_MAX = 1e9  # D506: il numero fisso dell'effetto di un oggetto
 RICARICA_MAX_S = 1000 * 365 * 86400  # una ricarica di mille anni di gioco è già molto (D73: senza un tetto di regola)
 CON_ATTACCO = "attacco"  # il tipo di meccanica di un attacco: un oggetto indossato con un uso così è un'arma (D165)
 
-# ---------------------------------------------------------------- seed (D159, D169, D161)
-
-# La tassonomia dell'autore (D159, completata da D169): macro categoria → sotto categorie. Valori di partenza: il Master
-# li rinomina, li sposta e ne aggiunge. La revisione 0049 scrive lo stesso elenco sui DB esistenti.
-TASSONOMIA = (
-    ("Equipaggiamento", ("Armi", "Armature", "Scudi", "Accessori", "Munizioni")),
-    ("Consumabili", ("Pozioni", "Cibo e bevande", "Pergamene magiche", "Consumabili utilitari", "Tinture alchemiche")),
-    ("Materiali", ("Risorse grezze", "Materiali raffinati", "Componenti di creature", "Componenti arcane")),
-    ("Reagenti", ("Catalizzatori", "Polveri arcane", "Essenze elementali", "Incensi rituali", "Sigilli magici")),
-    ("Strumenti", ("Strumenti di raccolta", "Strumenti di lavorazione")),
-    ("Reliquie", ("Chiavi", "Sigilli", "Mappe", "Artefatti antichi")),
-    ("Valori", ("Monete", "Lingotti monetari", "Voucher", "Contratti", "Licenze")),
-    ("Arredi", ("Mobili", "Decorazioni", "Trofei", "Illuminazione", "Tappeti", "Librerie")),
-    ("Pet Items", ("Uova", "Sigilli di evocazione", "Equipaggiamento per pet", "Cibo per pet", "Armature per mount")),
-    ("Libri", ("Libri abilità", "Grimori", "Tomi", "Diari")),
-)
-# Il terzo livello di D159: (genitore, figli)
-SOTTO = (
-    ("Armi", ("Armi a una mano", "Armi a due mani", "Armi ad asta", "Armi da tiro", "Armi da lancio", "Armi magiche")),
-    ("Armature", ("Armature leggere", "Armature medie", "Armature pesanti")),
-    ("Accessori", ("Anelli", "Collane", "Amuleti", "Bracciali", "Cinture", "Orecchini", "Talismani", "Mantelli",
-                   "Spille")),
-)
-# Le monete (D161): oggetti del catalogo con una quantità, sotto Valori → Monete. Una Corona vale 1 corona (l'unità di
-# conto); lo Scellino 1/20 di corona, **seed provvisorio** (D26): è la frazione che il tiro del bottino usava (0–19
-# scellini accanto alle corone, rules.make_drop_profile). Il Master la corregge.
-MONETE = (("Corona", 1.0, "La moneta d'oro dei regni: l'unità di conto del valore (D161)."),
-          ("Scellino", 0.05, "La moneta minore."))
-CATEGORIA_MONETE = "Monete"
 # D325: una valuta è un oggetto di Valori o di una sua sotto categoria; è la categoria di partenza della campagna
-# (`campaigns.categoria_monete_id`), che il Master può restringere. Le monete del seme restano sotto «Monete».
+# (`campaigns.categoria_monete_id`), che il Master può restringere. Le monete del seme stanno sotto «Monete».
 CATEGORIA_VALUTE = "Valori"
 
 
@@ -1336,52 +1305,7 @@ def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> b
     return True
 
 
-# ---------------------------------------------------------------- l'equipaggiamento iniziale di prima (D170)
-
-# Come si leggono gli oggetti di `classe.equip_iniziale` (il JSON di prima, revisione 0050): il tipo di
-# equipaggiamento dice gli slot (le stesse regole di `rules.EQUIP_TYPES` di prima: «due mani» è un'alternativa con
-# due slot), il tipo dice la categoria del catalogo (solo per classificare, D159). La revisione 0050 ha la sua copia.
-SLOT_DI_PRIMA = {
-    "elmo": [["testa"]], "amuleto": [["collo"]], "spallacci": [["spalle"]], "mantello": [["mantello"]],
-    "corazza": [["torso"]], "bracciali": [["polsi"]], "guanti": [["mani"]], "cintura": [["cintura"]],
-    "gambali": [["gambe"]], "stivali": [["piedi"]], "anello": [["anello1"], ["anello2"]],
-    "ninnolo": [["ninnolo1"], ["ninnolo2"]], "unaMano": [["manoPrincipale"], ["manoSecondaria"]],
-    "manoPrincipale": [["manoPrincipale"]], "dueMani": [["manoPrincipale", "manoSecondaria"]],
-    "scudo": [["manoSecondaria"]], "tenuto": [["manoSecondaria"]]}
-CATEGORIA_DI_PRIMA = {"Arma": {"unaMano": "Armi a una mano", "dueMani": "Armi a due mani", None: "Armi"},
-                      "Armatura": {None: "Armature"}, "Scudo": {None: "Scudi"}, "Accessorio": {None: "Accessori"},
-                      "Libro": {None: "Libri"}, "Strumento": {None: "Strumenti"}}
-
-
-def da_equip_di_prima(db: Session, x: dict, *, creata_da: int | None = None) -> tuple[Oggetto, list[str]]:
-    """Un oggetto di `classe.equip_iniziale` come definizione del catalogo (D170): quella con lo stesso nome se c'è
-    già, altrimenti una nuova con nome, descrizione (il testo di prima), slot, categoria, requisiti (per codice → id)
-    e peso. Bonus e danno base di prima non diventano nulla: sono un'abilità che il Master scrive (D82, D165). Ritorna
-    la definizione e le note su ciò che non si porta."""
-    from . import statistiche  # import locale: il solo punto che legge un codice di statistica
-    nome = str(x.get("name") or "").strip()[:120]
-    if not nome:
-        raise OggettoNonValido("Un oggetto senza nome.")
-    gia = per_nome(db, nome)
-    if gia is not None:
-        return gia, []
-    tipo, et = x.get("type"), x.get("equip_type")
-    cat_nome = (CATEGORIA_DI_PRIMA.get(tipo) or {}).get(et) or (CATEGORIA_DI_PRIMA.get(tipo) or {}).get(None)
-    cat = categoria_per_nome(db, cat_nome) if cat_nome else None
-    req, note = [], []
-    for codice, v in (x.get("req") or {}).items():
-        st = statistiche.per_codice(db, str(codice))
-        if st is not None and isinstance(v, (int, float)) and v > 0:
-            req.append({"statistica_id": st.voce_id, "valore": v})
-    perso = [k for k in ("bonus", "weapon_base", "stats") if x.get(k)]
-    if perso:
-        note.append(f"«{nome}»: {', '.join(perso)} di prima non diventano nulla (sono un'abilità da scrivere).")
-    peso = x.get("weight")
-    o = crea(db, nome, descrizione=str(x.get("stats_text") or "").strip() or None,
-             categorie=[cat.voce_id] if cat else [], slot=SLOT_DI_PRIMA.get(et or "", []), requisiti=req,
-             peso=float(peso) if isinstance(peso, (int, float)) and peso >= 0 else None, creata_da=creata_da)
-    return o, note
-
+# ---------------------------------------------------------------- la fonte
 
 # Gli oggetti sono fonti di concessioni (D164), come titoli e talenti: chi ne ha una copia riceve ciò che concedono,
 # nello stato in cui la ha (posseduta, indossata). D172: le sue concessioni di abilità e status nascono vincolate, se
@@ -1485,36 +1409,3 @@ def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> l
     c.moneta_conto_id, c.categoria_monete_id = nuova.voce_id, cat_id
     db.flush()
     return note
-
-
-def assicura_moneta_di_conto(db: Session) -> None:
-    """Il seme della moneta di conto (D323) sulla campagna appena nata: la Corona e la categoria «Monete», con lo
-    stesso caricatore della revisione 0069 (un dato e un caricatore soli, come per i regni)."""
-    percorso = (Path(__file__).resolve().parent.parent / "migrations" / "versions"
-                / "0069_facolta_e_moneta_di_conto.py")
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0069_oggetti", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    db.flush()
-    modulo.semina_moneta_di_conto(db.connection())
-
-
-# ---------------------------------------------------------------- seed
-
-def assicura_seed(db: Session) -> None:
-    """La tassonomia di partenza (D159, D169) e le monete (D161), se il catalogo degli oggetti è vuoto. DB di sviluppo
-    o di test appena svuotato; la revisione 0049 fa lo stesso sui DB esistenti."""
-    if db.scalar(select(func.count()).select_from(CategoriaOggetto)) == 0:
-        ids: dict[str, int] = {}
-        for macro, figli in TASSONOMIA:
-            ids[macro] = crea_categoria(db, macro).voce_id
-            for f in figli:
-                ids[f] = crea_categoria(db, f, genitori=[ids[macro]]).voce_id
-        for padre, figli in SOTTO:
-            for f in figli:
-                ids[f] = crea_categoria(db, f, genitori=[ids[padre]]).voce_id
-    if db.scalar(select(func.count()).select_from(Oggetto)) == 0:
-        monete = categoria_per_nome(db, CATEGORIA_MONETE)
-        for nome, valore, descr in MONETE:
-            crea(db, nome, descrizione=descr, categorie=[monete.voce_id] if monete else [], valore=valore, peso=None,
-                 impilabile=True)

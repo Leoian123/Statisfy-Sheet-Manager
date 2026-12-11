@@ -591,24 +591,3 @@ def quadro(db: Session) -> dict:
             "frontiera": {"ora": f, "calendario": tempo.calendario(db, f)["testo"]} if f is not None else None,
             "scarto_massimo_s": scarto_massimo(db), "presenti": out_pg, "gruppi": out_g, "eventi": eventi,
             "avvisi_eventi": avvisi_eventi(db, el), "contatti": [contatto_api(db, c) for c in contatti(db)]}
-
-
-# ---------------------------------------------------------------- il seme
-
-def _revisione_0108():
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0108_presenti.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0108", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> int | None:
-    """Lo status «Fermo nel tempo» e la regola dello scarto massimo (revisione 0108) su un DB che non li ha. Ritorna
-    l'id dello status."""
-    db.flush()
-    sid = _revisione_0108().semina(db.connection())
-    memo.dimentica(db)
-    return sid

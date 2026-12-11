@@ -405,8 +405,8 @@ def test_revisione_0108_avanti_e_indietro(client, master):
         assert not presenti.fermi(db)
     # idempotente: la semina di nuovo non scrive nulla
     with engine.begin() as conn:
-        from app.presenti import _revisione_0108
-        r = _revisione_0108()
+        from conftest import revisione
+        r = revisione("0108")
         sid = r.fermo(conn)
         assert r.semina(conn) == sid and r.presenti(conn) == 0
 

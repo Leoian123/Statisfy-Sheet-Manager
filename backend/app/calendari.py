@@ -467,24 +467,3 @@ def api(db: Session, cid: int) -> dict:
     """La definizione di un calendario per le rotte, con la data dell'apertura dell'MMO già letta."""
     d = next(x for x in definizioni(db, archiviati=True) if x["id"] == cid)
     return {**d, "apertura": data(d, 0)}
-
-
-# ---------------------------------------------------------------- il seme
-
-def _revisione_0086():
-    """La revisione 0086, che porta i calendari di partenza: un dato solo per i DB nuovi e quelli migrati."""
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0086_calendari.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0086", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> int:
-    """I calendari di partenza (D380) su un DB che non li ha: quelli della revisione 0086."""
-    db.flush()
-    fatti = _revisione_0086().semina_calendari(db.connection())
-    memo.dimentica(db)
-    return fatti

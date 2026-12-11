@@ -187,44 +187,6 @@ def favor_scale() -> list[dict]:
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"]
 DISTANZE = POSITIONS[:3]
 
-# Le quattro classi di partenza. Dal passo 11 sono i **dati iniziali** del catalogo delle classi (D6), non più
-# l'autorità su cosa esiste: da qui li prende il seed (app/classi.py `SEED`: nome, equipaggiamento iniziale e, nella
-# descrizione, l'abilità iniziale); creazione, Forgia e ogni altra parte del programma leggono il catalogo.
-CLASSES = [
-    {"id": "guerriero", "name": "Guerriero", "skill": "Attacco Possente", "skill_text": "+50% danno fisico",
-     "cost": "15 SP", "cooldown": 3,
-     "equip": [{"name": "Spada di Ferro", "type": "Arma", "equip_type": "unaMano", "weapon_base": 20, "req": {"STR": 15},
-                "weight": 3, "stats_text": "Una mano · Base 20"},
-               {"name": "Armatura di Cuoio Rinforzato", "type": "Armatura", "equip_type": "corazza",
-                "bonus": {"difesa": 5}, "weight": 5, "stats_text": ""},
-               {"name": "Scudo di Legno", "type": "Scudo", "equip_type": "scudo", "bonus": {"blocco": 20},
-                "weight": 4, "stats_text": "Blocco 20%"}]},
-    {"id": "mago", "name": "Mago", "skill": "Dardo arcano", "skill_text": "Colpisce sempre",
-     "cost": "20 MP", "cooldown": 1,
-     "equip": [{"name": "Bastone di Frassino", "type": "Arma", "equip_type": "dueMani", "weapon_base": 18,
-                "req": {"INT": 15}, "weight": 3, "stats_text": "Due mani · Base 18 · +10% Mana"},
-               {"name": "Vesti di Stoffa", "type": "Armatura", "equip_type": "corazza", "bonus": {"difesaMagica": 2},
-                "weight": 2, "stats_text": "+3 Regen Mana"},
-               {"name": "Grimorio Basilare", "type": "Libro", "equip_type": None, "weight": 1,
-                "stats_text": "Dardo arcano + 2 slot liberi"}]},
-    {"id": "ladro", "name": "Ladro", "skill": "Colpo Furtivo", "skill_text": "+100% critico se non visto",
-     "cost": "10 SP", "cooldown": 2,
-     "equip": [{"name": "Daga Affilata", "type": "Arma", "equip_type": "unaMano", "weapon_base": 15,
-                "bonus": {"critico": 5}, "req": {"DEX": 15}, "weight": 1, "stats_text": "Una mano · Base 15 · +5% Critico"},
-               {"name": "Armatura di Cuoio Morbido", "type": "Armatura", "equip_type": "corazza",
-                "bonus": {"evasione": 10}, "weight": 4, "stats_text": "+10% Evasione"},
-               {"name": "Kit da Scasso", "type": "Strumento", "equip_type": None, "weight": 1,
-                "stats_text": "Grimaldelli e lime"}]},
-    {"id": "chierico", "name": "Chierico", "skill": "Cura Minore", "skill_text": "Ripristina 40–60 HP",
-     "cost": "25 MP", "cooldown": 1,
-     "equip": [{"name": "Mazza Benedetta", "type": "Arma", "equip_type": "unaMano", "weapon_base": 20,
-                "req": {"STR": 12}, "weight": 3, "stats_text": "Una mano · Base 20 · +10% vs non-morti"},
-               {"name": "Vesti Sacre", "type": "Armatura", "equip_type": "corazza", "bonus": {"difesaMagica": 5},
-                "weight": 2, "stats_text": ""},
-               {"name": "Simbolo Sacro", "type": "Accessorio", "equip_type": "tenuto", "weight": 0.5,
-                "stats_text": "Tenuto in mano secondaria · Focus divino"}]},
-]
-
 # D289, D291 (revisione 0067): i regni non sono più un elenco del programma: sono entità del catalogo (app/regni.py).
 
 
