@@ -47,7 +47,6 @@ export interface Vocabolari {
   };
   /** le origini dei punti di una statistica, in ordine (i nomi in `RulesConfig.sources`) */
   fonti_punti: string[];
-  slot: string[];
   diario: { title: number; body: number; tags: number; tag: number; attachments: number };
   /** per ogni grado di maestria da 0 a 10, la chiave della rarità del suo colore */
   rarita_del_grado: string[];
@@ -59,7 +58,7 @@ const VUOTI: Vocabolari = {
   tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [], fiducia: [],
   organizzazioni: { flag: [], generi_requisito: [] },
   comportamenti: { dati_richiesti: {}, un_solo: [], ogni_tipo: { rif: "*", per: [] }, flag_danno: [], si_consumano: [] },
-  fonti_punti: [], slot: [], diario: { title: 0, body: 0, tags: 0, tag: 0, attachments: 0 }, rarita_del_grado: [],
+  fonti_punti: [], diario: { title: 0, body: 0, tags: 0, tag: 0, attachments: 0 }, rarita_del_grado: [],
 };
 
 let attuali: Vocabolari = VUOTI;

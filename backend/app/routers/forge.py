@@ -139,7 +139,7 @@ def oggetti_ctx(db: Session) -> dict:
     defs = oggetti.definizioni(db)
     return {"categorie": {c["id"]: c["archiviata"] for c in oggetti.categorie(db)},
             "statistiche": {s["id"]: s["codice"] for s in statistiche.definizioni(db) if not s["archiviata"]},
-            "slot": list(oggetti.SLOT), "presi": sorted({catalogo.norm(n) for d in defs for n in (d["nome"], *d["alias"])}),
+            "slot": [s["key"] for s in rules.slots()], "presi": sorted({catalogo.norm(n) for d in defs for n in (d["nome"], *d["alias"])}),
             "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX}
 
 
@@ -250,7 +250,7 @@ def meta(db: Session = Depends(get_db)):
         "concedibili": concedibili_forgia(db),
         # il wizard Oggetto (pacchetto C): categorie, slot e statistiche fra cui sceglie, per id
         "oggetti": {"categorie": [{k: c[k] for k in ("id", "nome", "genitori", "archiviata")} for c in oggetti.categorie(db)],
-                    "slot": [dict(x) for x in rules.SLOTS],
+                    "slot": rules.slots(),
                     "statistiche": [{"id": x["id"], "codice": x["codice"], "nome": x["nome"]}
                                     for x in statistiche.definizioni(db) if not x["archiviata"]],
                     "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX},

@@ -31,7 +31,7 @@ NOMI_TIPI_VOCE = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": 
                   "misura": "Misura", "piano": "Piano", "tipo_organizzazione": "Tipo di organizzazione",
                   "scala_reputazione": "Scala di reputazione", "etichetta": "Etichetta", "calendario": "Calendario",
                   "preset": "Preset dei PNG", "spunto": "Spunto", "tipo_legame": "Tipo di legame",
-                  "dotazione": "Dotazione"}
+                  "dotazione": "Dotazione", "rarita": "Rarità", "slot": "Slot"}
 SOTTOTIPI = {"abilita": _TIPI_ABILITA}
 STATI = _STATI_VOCE
 

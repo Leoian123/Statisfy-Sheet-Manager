@@ -23,14 +23,13 @@ regole del Master. Mai PG, PNG, istanze, scontri, missioni: un test controlla ch
                "dati"?: {colonna: valore}, "righe"?: {tabella: [{colonna: valore}]}}],
      "combinazioni_status": [{"status_a_id": rif, "status_b_id": rif, "risultato_id": rif | null}],
      "regole": {chiave: numero},
-     "rarita": [{"chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",
-                 "valore_oggetto"?}],
      "derivate": [{"chiave", "nome", "formato", "formula", "parametri", "tetto", …}],
      "tabelle": [{"chiave", "nome", "righe": [{…}]}]}
 
-La scala delle rarità (D413), le derivate (D412) e le tabelle di nomi (D462: gradi di potere, profili del bottino,
-zone magiche, linee di potere, metamagie, scala del favore) viaggiano per chiave, come le regole: l'import le crea o
-le aggiorna (le rarità per prime, perché le voci le indicano), mai le toglie.
+Le derivate (D412) e le tabelle di nomi (D462: gradi di potere, profili del bottino, zone magiche, linee di potere,
+metamagie, scala del favore) viaggiano per chiave, come le regole: l'import le crea o le aggiorna, mai le toglie. Le
+rarità e gli slot sono voci (D534); un file di prima, con la sezione `rarita` e le rarità indicate per chiave, si
+importa ancora.
 
 Le colonne hanno i nomi del DB; una colonna che indica una voce vale un riferimento, una formula vale la formula
 intera (`{"base", "fonte", "termini": [...]}`). Dentro i campi JSON (la meccanica di un'abilità) un `voce:<id>` e
@@ -72,7 +71,7 @@ TIPI_FUORI = ("regno",)
 # tipo di organizzazione.
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
-          "scala_reputazione", "calendario", "preset", "tipo_legame")
+          "scala_reputazione", "calendario", "preset", "tipo_legame", "rarita", "slot")
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -120,7 +119,7 @@ DERIVAZIONI = {
 }
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.
-ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola", "rarita", "derivata",
+ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola", "derivata",
          "tabella_nomi")
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
@@ -295,10 +294,6 @@ class _Esporta:
             return self.formule.get(v)
         if _e_voce(dest):
             return self.ix.rif(v)
-        if dest == "rarita":  # D464: nel DB per id, nel file per chiave (come la sezione `rarita`)
-            if getattr(self, "_rarita", None) is None:
-                self._rarita = _chiavi_rarita(self.db)
-            return self._rarita.get(v, v)
         if isinstance(col.type, JSON):
             return self.json(v)
         return v
@@ -394,14 +389,14 @@ def esporta(db: Session) -> dict:
     """Tutto il catalogo, nel formato del modulo."""
     e = _Esporta(db)
     return {"formato": FORMATO, "versione": VERSIONE, "esportato_at": _ora(), "voci": e.voci(),
-            "combinazioni_status": e.combinazioni(), "regole": e.regole(), "rarita": RA.esporta(db),
+            "combinazioni_status": e.combinazioni(), "regole": e.regole(),
             "derivate": e.derivate(), "tabelle": TN.esporta(db)}
 
 
 def uguali(a: dict, b: dict) -> bool:
     """Due export dicono lo stesso catalogo (salvo gli id e la data)."""
     return all(_senza_id(a.get(k)) == _senza_id(b.get(k))
-               for k in ("voci", "combinazioni_status", "regole", "rarita", "derivate", "tabelle"))
+               for k in ("voci", "combinazioni_status", "regole", "derivate", "tabelle"))
 
 
 # ---------------------------------------------------------------- import
@@ -513,14 +508,15 @@ class _Importa:
         dest = _fk(col)
         if dest == "formula":
             return self.formula(x, formula_di)
-        if _e_voce(dest):
-            return self.risolvi(x, dest)
-        if dest == "rarita":  # D464: la chiave del file diventa l'id della rarità di questo DB
+        if dest in ("rarita", "slot"):  # D464, D534: per riferimento o (i file di prima) per chiave; non nascono abbozzi
             from . import riferimenti
+            nome = x.get("nome") if isinstance(x, dict) else x
             try:
-                return riferimenti.rarita(self.db, x, col.name)
+                return riferimenti.rarita(self.db, nome, col.name) if dest == "rarita" else riferimenti.slot(self.db, nome)
             except riferimenti.RiferimentoNonValido as ex:
                 raise _Errore(str(ex)) from None
+        if _e_voce(dest):
+            return self.risolvi(x, dest)
         if isinstance(col.type, JSON):
             return self.json(x)
         return _scalare(col, x)
@@ -565,6 +561,8 @@ class _Importa:
         cols = {c.name: c for c in _colonne(t, salta=salta)}
         if "rarita" in r and "rarita" not in cols and "rarita_id" in cols:  # D464: il nome di prima della 0107
             r = {("rarita_id" if k == "rarita" else k): v for k, v in r.items()}
+        if "slot" in r and "slot" not in cols and "slot_id" in cols:  # D534: il nome di prima della 0134
+            r = {("slot_id" if k == "slot" else k): v for k, v in r.items()}
         fuori = sorted(k for k in r if k not in cols)
         if fuori:
             raise _Errore(f"{t.name}: colonna sconosciuta ({', '.join(fuori)}).")
@@ -630,6 +628,10 @@ class _Importa:
                     return vid
             return self.nasce("dominio", "", nome if not self.ix.trova("dominio", "", nome) else f"Dominio di {nome}",
                               stato="abbozzo", dati={})
+        if tipo == "rarita" and col.name == "ordine":
+            return (self.db.scalar(select(func.max(col))) or 0) + 1
+        if tipo in ("rarita", "slot") and col.name == "chiave":
+            return RA.chiave_da_nome(nome)
         if isinstance(col.type, String) and col.name in ("codice", "chiave"):
             return self.codice_libero(_t(tipo), col, nome)
         raise _Errore(f"{tipo} «{nome}»: serve «{col.name}» (non nasce come abbozzo senza).")
@@ -685,6 +687,8 @@ class _Importa:
                     _, errs = mech.parse(valori["mech"])
                     if errs:
                         raise _Errore("Meccanica non valida: " + "; ".join(errs[:3]))
+                if tipo in ("rarita", "slot") and "chiave" in valori and not RA.CHIAVE_RE.match(valori["chiave"].lower()):
+                    raise _Errore(f"Chiave non valida: «{valori['chiave']}».")
                 diversi = {k: x for k, x in valori.items() if attuale.get(k) != x}
                 if diversi:
                     self.db.execute(update(t).where(t.c.voce_id == vid).values(**diversi))
@@ -828,6 +832,8 @@ class _Importa:
     def esegui(self) -> None:
         self.voce_in_corso = "scala delle rarità"
         self._per_chiave("rarita", RA.imposta, (RA.RaritaNonValida,), self.rarita_out, "Rarità")
+        if self.rarita_out:  # un file di prima della 0134: le rarità che ha creato sono voci
+            self.ix = _Indice(self.db)
         voci = self.file.get("voci") or []
         viste: dict[tuple, int] = {}
         piano: list[tuple[dict, dict, int | None]] = []  # (voce del file, riga del rapporto, id se c'è)
@@ -1052,12 +1058,6 @@ class _Importa:
             "regole": self.regole_out, "rarita": self.rarita_out, "derivate": self.derivate_out,
             "tabelle": self.tabelle_out, "solo_nel_db": self.solo_nel_db, "errori": errori,
         }
-
-
-def _chiavi_rarita(db: Session) -> dict[int, str]:
-    """{id: chiave} delle rarità (D464), per scrivere nel file la chiave di una colonna `rarita_id`."""
-    r = _t("rarita")
-    return dict(db.execute(select(r.c.id, r.c.chiave)).all())
 
 
 def _scalare(col, x: Any) -> Any:

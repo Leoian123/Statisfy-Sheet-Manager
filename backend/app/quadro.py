@@ -37,18 +37,23 @@ def file_del_seme() -> dict:
 
 
 def sezione(nome: str) -> Any:
-    """Una sezione del seme (`rarita`, `derivate`, `regole`, `voci`…): una copia, che chi chiama può modificare."""
+    """Una sezione del seme (`derivate`, `regole`, `voci`…): una copia, che chi chiama può modificare."""
     return json.loads(json.dumps(file_del_seme().get(nome)))
+
+
+def _voci_del_seme(tipo: str) -> list[dict]:
+    """Le voci di quel tipo nel file del seme: {id, nome, …i dati del tipo}."""
+    return [{"id": v["id"], "nome": v["nome"], **v["dati"]} for v in file_del_seme()["voci"] if v["tipo"] == tipo]
 
 
 @lru_cache(maxsize=1)
 def seme() -> dict:
-    """Il quadro di un database appena seminato: le regole al loro valore di partenza, le rarità e le derivate del
-    seme."""
+    """Il quadro di un database appena seminato: le regole al loro valore di partenza, le rarità, gli slot e le
+    derivate del seme."""
     from . import regole  # import locale: regole legge i modelli
     return {"regole": {k: float(d["seed"]) for k, d in regole.REGOLE.items()},
-            # D464: le rarità del seme hanno l'id che il seed dà loro, nell'ordine del file (1, 2, …)
-            "rarita": _rarita_righe([{"id": i + 1, **r} for i, r in enumerate(file_del_seme()["rarita"])]),
+            "rarita": _rarita_righe(_voci_del_seme("rarita")),
+            "slot": _slot_righe(_voci_del_seme("slot")),
             "derivate": _derivate_righe(file_del_seme()["derivate"]),
             "tabelle": _tabelle_righe(file_del_seme().get("tabelle") or [])}
 
@@ -86,6 +91,12 @@ def _rarita_righe(righe: list[dict]) -> list[dict]:
     return [dict(r) for r in sorted(righe, key=lambda r: r["ordine"])]
 
 
+def _slot_righe(righe: list[dict]) -> list[dict]:
+    """Gli slot come li ricevono le funzioni pure e il client: {id, key, label, side}."""
+    return [{"id": r["id"], "key": r["chiave"], "label": r["nome"], "side": r["lato"]}
+            for r in sorted(righe, key=lambda r: (r["ordine"], r["id"]))]
+
+
 def _derivate_righe(righe: list[dict]) -> list[dict]:
     return [dict(r) for r in sorted(righe, key=lambda r: r["ordine"])]
 
@@ -100,15 +111,19 @@ def carica(db) -> dict:
 def _leggi(db) -> dict:
     from sqlalchemy import inspect, select
 
-    from .models import Derivata, Rarita, Regola, TabellaNomi
+    from .models import Derivata, Rarita, Regola, Slot, TabellaNomi
     s = seme()
     tabelle = set(inspect(db.connection()).get_table_names())
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all()) if "regola" in tabelle else {}
     regole_q = {k: float(scritte.get(k, v)) for k, v in s["regole"].items()}
     rar = s["rarita"]
     if "rarita" in tabelle:
-        righe = [{c: getattr(r, c) for c in _COLONNE_RARITA} for r in db.scalars(select(Rarita).order_by(Rarita.ordine))]
+        righe = [{c: getattr(r, c) for c in _COLONNE_RARITA} for r in db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.voce_id))]
         rar = righe or rar
+    slo = s["slot"]
+    if "slot" in tabelle:
+        slo = _slot_righe([{"id": x.voce_id, "chiave": x.chiave, "nome": x.voce.nome, "lato": x.lato, "ordine": x.ordine}
+                           for x in db.scalars(select(Slot))]) or slo
     der = s["derivate"]
     if "derivata" in tabelle:
         righe = [{c: getattr(r, c) for c in _COLONNE_DERIVATA}
@@ -118,7 +133,7 @@ def _leggi(db) -> dict:
     if "tabella_nomi" in tabelle:
         scritte_t = _tabelle_righe([{"chiave": t.chiave, "righe": t.righe} for t in db.scalars(select(TabellaNomi))])
         tab = {**tab, **scritte_t}
-    return {"regole": regole_q, "rarita": rar, "derivate": der, "tabelle": tab}
+    return {"regole": regole_q, "rarita": rar, "slot": slo, "derivate": der, "tabelle": tab}
 
 
 _COLONNE_RARITA = ("id", "chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",

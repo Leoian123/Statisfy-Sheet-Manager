@@ -55,7 +55,7 @@ from typing import Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import _GRADI_VISIONE, Rarita, Regola, RegolaCambio
+from .models import _GRADI_VISIONE, Rarita, Regola, RegolaCambio, Voce
 from .png.dati import ATTEGGIAMENTI, COMPARSE_ETA, CONTA  # D528: i vocabolari dei PNG hanno una fonte sola
 
 RAPPORTO_GRADI = "rapporto_gradi"
@@ -534,7 +534,8 @@ CRESCITA_NUOVA = 1.0
 
 def _rarita(db: Session) -> dict[str, str]:
     """{chiave: nome} delle rarità del catalogo (D413), nell'ordine della scala."""
-    return dict(db.execute(select(Rarita.chiave, Rarita.nome).order_by(Rarita.ordine, Rarita.id)).all())
+    return dict(db.execute(select(Rarita.chiave, Voce.nome).join(Voce, Voce.id == Rarita.voce_id)
+                           .order_by(Rarita.ordine, Rarita.voce_id)).all())
 
 
 def _crescita_def(chiave: str, nome: str) -> dict:

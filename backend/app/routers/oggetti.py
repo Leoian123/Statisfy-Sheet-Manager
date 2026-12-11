@@ -45,7 +45,7 @@ Testo = Field(None, max_length=4000)
 Alias = Field(None, max_length=20)
 Ids = Field(None, max_length=50)
 Tipo = Literal["pg", "npc", "creatura"]
-Slot = Literal[oggetti.SLOT]  # type: ignore[valid-type]
+Slot = str | int  # uno slot del catalogo: la chiave, il nome o l'id (D534)
 
 
 class Corpo(BaseModel):
@@ -72,7 +72,7 @@ def _sezione(db: Session, **extra) -> dict:
     `statistiche_catalogo` come negli editor delle altre fonti, `usi` (le abilità attive che possono essere l'uso di
     un oggetto, D166), `stati` (quando vale ciò che un oggetto dà, il primo è quello proposto, D164)."""
     return {**extra, "categorie": oggetti.categorie(db), "oggetti": oggetti.definizioni(db),
-            "slot": [dict(s) for s in rules.SLOTS],
+            "slot": rules.slots(),
             "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"]}
                             for s in statistiche.definizioni(db) if not s["archiviata"]],
             "concedibili": CONC.per_editor(db), "statistiche_catalogo": SF.per_editor(db),
@@ -164,7 +164,7 @@ Numero = Field(None, ge=0, le=oggetti.NUMERO_MAX)
 
 class OggettoIn(Corpo):
     """La definizione (D163). Bastano id e nome (D6): un campo vuoto = non definito. `slot` = le alternative, ciascuna
-    l'insieme di slot che l'oggetto occupa tutti insieme (scelta 3010): `[["anello1"], ["anello2"]]` per un anello,
+    l'insieme di slot (la chiave, il nome o l'id) che l'oggetto occupa tutti insieme (scelta 3010): `[["anello1"], ["anello2"]]` per un anello,
     `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani. `valore` in corone: contratto (D161)."""
     nome: str = Nome
     descrizione: str | None = Testo

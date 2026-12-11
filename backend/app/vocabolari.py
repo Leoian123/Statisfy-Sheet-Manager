@@ -79,7 +79,6 @@ def statici() -> dict:
             "si_consumano": list(SI_CONSUMANO),
         },
         "fonti_punti": [s["key"] for s in rules.SOURCES],
-        "slot": [s["key"] for s in rules.SLOTS],
         "diario": dict(LIMITI_DIARIO),
     }
 

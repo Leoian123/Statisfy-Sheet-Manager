@@ -1,0 +1,298 @@
+"""Un concetto, un posto: rarità e slot nel catalogo, doppioni e doppi modelli (D523, D526, D534; mappa A001, temi T5 e
+T6 e «Difetti di design per eccezioni»; 2026-12-11).
+
+Revisione 0134 (precedente: 0132; la 0133 si scrive in parallelo e il rimando si sistema all'unione).
+- **Le rarità sono voci** (`voce.tipo` = `rarita`): `rarita.id` e `rarita.nome` lasciano il posto a `rarita.voce_id`;
+  ogni colonna `rarita_id` indica la voce. **Gli slot sono voci** (`slot`): `oggetto_slot.slot` (una parola di un
+  elenco chiuso) diventa `oggetto_slot.slot_id`. Su un DB senza utenti le scrive il seed, con gli id del file.
+
+Idempotente: ogni passo solo se serve. I dati si convertono; tornando indietro ciò che lo schema di prima non sa
+scrivere si toglie, con un avviso nel registro.
+
+Regole (D5, D23): le tabelle si definiscono qui, mai importando i modelli dell'app; nessun SQL testuale.
+"""
+import importlib.util
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+
+from alembic import op
+import sqlalchemy as sa
+
+
+revision = '0134'
+down_revision = '0132'
+branch_labels = None
+depends_on = None
+
+log = logging.getLogger("alembic.runtime.migration")
+
+
+def _revisione(file: str):
+    percorso = Path(__file__).resolve().parent / file
+    spec = importlib.util.spec_from_file_location(f"statisfy_revisione_{file[:4]}_da_0134", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+R67 = _revisione("0067_regni.py")
+R70 = _revisione("0070_organizzazioni.py")
+R107 = _revisione("0107_blocco3_catalogo.py")
+_Ricostruita, _tabelle, _colonne, norm = R107._Ricostruita, R107._tabelle, R107._colonne, R107.norm
+
+md = sa.MetaData()
+voce = sa.Table("voce", md, sa.Column("id", sa.Integer, primary_key=True), sa.Column("tipo", sa.String),
+                sa.Column("sottotipo", sa.String), sa.Column("nome", sa.String), sa.Column("nome_norm", sa.String),
+                sa.Column("descrizione", sa.Text), sa.Column("stato", sa.String), sa.Column("created_at", sa.String),
+                sa.Column("updated_at", sa.String), sa.Column("version", sa.Integer))
+users = sa.Table("users", md, sa.Column("id", sa.Integer, primary_key=True))
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _leggera(tabella: str, *colonne: str):
+    return sa.table(tabella, *(sa.column(c) for c in dict.fromkeys(colonne)))
+
+
+def _conta(conn, tabella: str) -> int:
+    return conn.scalar(sa.select(sa.func.count()).select_from(sa.table(tabella))) or 0
+
+
+def _usato(conn) -> bool:
+    """Un DB che qualcuno usa già: su uno nuovo il catalogo lo scrive il seed, dal file (D529)."""
+    return _conta(conn, "users") > 0
+
+
+def _voce(conn, tipo: str, nome: str) -> int:
+    """Una voce nuova e definita; se il nome è già di un'altra dello stesso tipo, con un numero in coda."""
+    prova, n = nome, 2
+    while conn.scalar(sa.select(voce.c.id).where(voce.c.tipo == tipo, voce.c.nome_norm == norm(prova))) is not None:
+        prova, n = f"{nome} ({n})", n + 1
+    ora = _ora()
+    return conn.execute(sa.insert(voce).values(tipo=tipo, sottotipo="", nome=prova, nome_norm=norm(prova),
+                                               stato="definita", created_at=ora, updated_at=ora, version=1)
+                        ).inserted_primary_key[0]
+
+
+def _ammetti(conn, *tipi: str) -> None:
+    ora = R70._tipi_voce_ora(conn)
+    if ora and any(t not in ora for t in tipi):
+        R67._tipi_voce(conn, ora + [t for t in tipi if t not in ora])
+
+
+def _vieta(conn, *tipi: str) -> None:
+    ora = R70._tipi_voce_ora(conn)
+    if any(t in ora for t in tipi):
+        R67._tipi_voce(conn, [t for t in ora if t not in tipi])
+
+
+# le tabelle in cui una riga senza la sua voce non ha senso, anche se la colonna può essere vuota
+_SENZA_VOCE_VIA = ("concessione", "missione_allegato", "preset_pezzo", "visione")
+
+
+def _togli_voci(conn, tipo: str) -> None:
+    """Tornando indietro: le voci di quel tipo se ne vanno con ciò che le indica."""
+    ids = list(conn.scalars(sa.select(voce.c.id).where(voce.c.tipo == tipo)))
+    if not ids:
+        return
+    insp = sa.inspect(conn)
+    for nome in insp.get_table_names():
+        vuote = {c["name"]: c["nullable"] for c in insp.get_columns(nome)}
+        for f in insp.get_foreign_keys(nome):
+            if f["referred_table"] != "voce" or len(f["constrained_columns"]) != 1:
+                continue
+            col = f["constrained_columns"][0]
+            t = _leggera(nome, col)
+            if vuote[col] and nome not in _SENZA_VOCE_VIA:
+                conn.execute(sa.update(t).where(t.c[col].in_(ids)).values({col: None}))
+            else:
+                conn.execute(sa.delete(t).where(t.c[col].in_(ids)))
+    conn.execute(sa.delete(voce).where(voce.c.id.in_(ids)))
+
+
+# ================================================================ le rarità e gli slot come voci
+
+CON_RARITA = R107.CON_RARITA  # {tabella: (obbligatoria, AUTOINCREMENT)}
+_NUMERI = ("arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello", "valore_oggetto")
+
+
+def _colonne_rarita() -> list:
+    return [sa.Column("chiave", sa.String(length=20), nullable=False),
+            sa.Column("ordine", sa.Integer(), nullable=False),
+            sa.Column("arma_base_min", sa.Float(), server_default="0", nullable=False),
+            sa.Column("arma_base_max", sa.Float(), nullable=True),
+            sa.Column("molt_creatura", sa.Float(), server_default="1", nullable=False),
+            sa.Column("fino_al_livello", sa.Integer(), nullable=True),
+            sa.Column("valore_oggetto", sa.Float(), nullable=True),
+            sa.CheckConstraint("ordine >= 1", name=op.f("ck_rarita_ordine")),
+            sa.CheckConstraint("arma_base_min >= 0", name=op.f("ck_rarita_arma_base_min")),
+            sa.CheckConstraint("arma_base_max IS NULL OR arma_base_max >= arma_base_min",
+                               name=op.f("ck_rarita_arma_base_max")),
+            sa.CheckConstraint("molt_creatura >= 0", name=op.f("ck_rarita_molt_creatura")),
+            sa.CheckConstraint("fino_al_livello IS NULL OR fino_al_livello >= 0",
+                               name=op.f("ck_rarita_fino_al_livello")),
+            sa.CheckConstraint("valore_oggetto IS NULL OR valore_oggetto >= 0", name=op.f("ck_rarita_valore_oggetto")),
+            sa.UniqueConstraint("chiave", name=op.f("uq_rarita_chiave"))]
+
+
+def _rarita_righe(conn, *colonne: str):
+    return _leggera("rarita", "chiave", "ordine", *_NUMERI, *colonne)
+
+
+def _rimanda(conn, ids: dict[int, int], verso: str, tabelle: set[str]) -> None:
+    """Ogni `rarita_id` passa dal vecchio id al nuovo, e la sua chiave esterna punta a `rarita.<verso>`."""
+    for tab, (_, auto) in CON_RARITA.items():
+        if tab not in tabelle:
+            continue
+        t = _leggera(tab, "rarita_id")
+        if ids:
+            conn.execute(sa.update(t).where(t.c.rarita_id.in_(list(ids)))
+                         .values(rarita_id=sa.case(ids, value=t.c.rarita_id)))
+        with _Ricostruita(conn, tab, autoincrement=auto) as b:
+            b.drop_constraint(b.f(f"fk_{tab}_rarita_id_rarita"), type_="foreignkey")
+            b.create_foreign_key(b.f(f"fk_{tab}_rarita_id_rarita"), "rarita", ["rarita_id"], [verso])
+
+
+def _rarita_avanti(conn) -> None:
+    t = _tabelle(conn)
+    if "rarita" not in t or "voce_id" in _colonne(conn, "rarita"):
+        return
+    _ammetti(conn, "rarita", "slot")
+    vecchia = _rarita_righe(conn, "id", "nome")
+    righe = [dict(r) for r in conn.execute(sa.select(vecchia).order_by(vecchia.c.ordine, vecchia.c.id)).mappings()]
+    if not _usato(conn):  # un DB nuovo: le scrive il seed, con gli id del file, e riempie chi le indica
+        for tab, (obbligatoria, _) in CON_RARITA.items():
+            if tab in t and not obbligatoria:
+                conn.execute(sa.update(_leggera(tab, "rarita_id")).values(rarita_id=None))
+        righe = []
+    ids = {r["id"]: _voce(conn, "rarita", r["nome"]) for r in righe}
+    op.add_column("rarita", sa.Column("voce_id", sa.Integer(), nullable=True))
+    _rimanda(conn, ids, "voce_id", t)
+    op.drop_table("rarita")
+    op.create_table("rarita", sa.Column("voce_id", sa.Integer(), nullable=False), *_colonne_rarita(),
+                    sa.ForeignKeyConstraint(["voce_id"], ["voce.id"], name=op.f("fk_rarita_voce_id_voce")),
+                    sa.PrimaryKeyConstraint("voce_id", name=op.f("pk_rarita")))
+    if righe:
+        conn.execute(sa.insert(_rarita_righe(conn, "voce_id")),
+                     [{"voce_id": ids[r["id"]], **{k: r[k] for k in ("chiave", "ordine", *_NUMERI)}} for r in righe])
+        log.info("Revisione 0134: %d rarità nel catalogo.", len(righe))
+
+
+def _rarita_indietro(conn) -> None:
+    t = _tabelle(conn)
+    if "rarita" not in t or "voce_id" not in _colonne(conn, "rarita"):
+        return
+    nuova = _rarita_righe(conn, "voce_id")
+    righe = [dict(r) for r in conn.execute(sa.select(nuova, voce.c.nome).join(voce, voce.c.id == nuova.c.voce_id)
+                                           .order_by(nuova.c.ordine, nuova.c.voce_id)).mappings()]
+    ids = {r["voce_id"]: i for i, r in enumerate(righe, 1)}
+    op.add_column("rarita", sa.Column("id", sa.Integer(), nullable=True))
+    _rimanda(conn, ids, "id", t)
+    op.drop_table("rarita")
+    op.create_table("rarita", sa.Column("id", sa.Integer(), nullable=False),
+                    sa.Column("nome", sa.String(length=60), nullable=False), *_colonne_rarita(),
+                    sa.PrimaryKeyConstraint("id", name=op.f("pk_rarita")), sqlite_autoincrement=True)
+    if righe:
+        conn.execute(sa.insert(_rarita_righe(conn, "id", "nome")),
+                     [{"id": ids[r["voce_id"]], "nome": r["nome"][:60],
+                       **{k: r[k] for k in ("chiave", "ordine", *_NUMERI)}} for r in righe])
+    _togli_voci(conn, "rarita")
+
+
+# gli slot di partenza: (chiave, nome, lato del manichino). Erano `rules.SLOTS`; due avevano lo stesso nome («Anello»,
+# «Ninnolo»), ora distinto: nel catalogo il nome è unico per tipo
+SLOT = (("testa", "Testa", "left"), ("collo", "Collo", "left"), ("spalle", "Spalle", "left"),
+        ("mantello", "Mantello", "left"), ("torso", "Torso", "left"), ("polsi", "Polsi", "left"),
+        ("mani", "Mani", "right"), ("cintura", "Cintura", "right"), ("gambe", "Gambe", "right"),
+        ("piedi", "Piedi", "right"), ("anello1", "Anello 1", "right"), ("anello2", "Anello 2", "right"),
+        ("ninnolo1", "Ninnolo 1", "bottom"), ("ninnolo2", "Ninnolo 2", "bottom"),
+        ("manoPrincipale", "Mano principale", "bottom"), ("manoSecondaria", "Mano secondaria", "bottom"))
+slot = sa.table("slot", sa.column("voce_id"), sa.column("chiave"), sa.column("lato"), sa.column("ordine"))
+
+
+def _crea_oggetto_slot(nome_tabella: str, colonna: sa.Column, *vincoli) -> None:
+    op.create_table(nome_tabella, sa.Column("oggetto_id", sa.Integer(), nullable=False),
+                    sa.Column("alternativa", sa.Integer(), nullable=False), colonna,
+                    sa.CheckConstraint("alternativa >= 1", name=op.f("ck_oggetto_slot_alternativa")), *vincoli,
+                    sa.ForeignKeyConstraint(["oggetto_id"], ["oggetto.voce_id"],
+                                            name=op.f("fk_oggetto_slot_oggetto_id_oggetto"), ondelete="CASCADE"),
+                    sa.PrimaryKeyConstraint("oggetto_id", "alternativa", colonna.name, name=op.f("pk_oggetto_slot")))
+
+
+def _slot_avanti(conn) -> None:
+    t = _tabelle(conn)
+    if "oggetto_slot" not in t or "slot_id" in _colonne(conn, "oggetto_slot"):
+        return
+    _ammetti(conn, "rarita", "slot")
+    righe = [tuple(r) for r in conn.execute(sa.select(_leggera("oggetto_slot", "oggetto_id", "alternativa", "slot")))]
+    op.create_table("slot", sa.Column("voce_id", sa.Integer(), nullable=False),
+                    sa.Column("chiave", sa.String(length=20), nullable=False),
+                    sa.Column("lato", sa.String(length=10), server_default="bottom", nullable=False),
+                    sa.Column("ordine", sa.Integer(), server_default="0", nullable=False),
+                    sa.CheckConstraint("lato IN ('left', 'right', 'bottom')", name=op.f("ck_slot_lato")),
+                    sa.ForeignKeyConstraint(["voce_id"], ["voce.id"], name=op.f("fk_slot_voce_id_voce")),
+                    sa.PrimaryKeyConstraint("voce_id", name=op.f("pk_slot")),
+                    sa.UniqueConstraint("chiave", name=op.f("uq_slot_chiave")))
+    ids = {}
+    if not _usato(conn):  # un DB nuovo: le scrive il seed, con gli slot degli oggetti
+        righe = []
+    else:
+        for i, (chiave, nome, lato) in enumerate(SLOT, 1):
+            ids[chiave] = _voce(conn, "slot", nome)
+            conn.execute(sa.insert(slot).values(voce_id=ids[chiave], chiave=chiave, lato=lato, ordine=i))
+    op.drop_table("oggetto_slot")
+    _crea_oggetto_slot("oggetto_slot", sa.Column("slot_id", sa.Integer(), nullable=False),
+                       sa.ForeignKeyConstraint(["slot_id"], ["slot.voce_id"],
+                                               name=op.f("fk_oggetto_slot_slot_id_slot")))
+    if righe:
+        conn.execute(sa.insert(_leggera("oggetto_slot", "oggetto_id", "alternativa", "slot_id")),
+                     [{"oggetto_id": o, "alternativa": a, "slot_id": ids[s]} for o, a, s in righe])
+
+
+def _slot_indietro(conn) -> None:
+    t = _tabelle(conn)
+    if "slot" not in t:
+        return
+    os_ = _leggera("oggetto_slot", "oggetto_id", "alternativa", "slot_id")
+    righe = [tuple(r) for r in conn.execute(sa.select(os_.c.oggetto_id, os_.c.alternativa, slot.c.chiave)
+                                            .join(slot, slot.c.voce_id == os_.c.slot_id))]
+    di_prima = [k for k, _, _ in SLOT]
+    tolte = [r for r in righe if r[2] not in di_prima]
+    if tolte:
+        log.warning("Revisione 0134, all'indietro: %d righe di «oggetto_slot» con uno slot aggiunto dal Master si "
+                    "tolgono.", len(tolte))
+    op.drop_table("oggetto_slot")
+    op.drop_table("slot")
+    _crea_oggetto_slot("oggetto_slot", sa.Column("slot", sa.String(length=20), nullable=False),
+                       sa.CheckConstraint("slot IN (" + ", ".join(f"'{k}'" for k in di_prima) + ")",
+                                          name=op.f("ck_oggetto_slot_slot")))
+    buone = [r for r in righe if r[2] in di_prima]
+    if buone:
+        conn.execute(sa.insert(_leggera("oggetto_slot", "oggetto_id", "alternativa", "slot")),
+                     [{"oggetto_id": o, "alternativa": a, "slot": s} for o, a, s in buone])
+    _togli_voci(conn, "slot")
+
+
+# ================================================================ avanti e indietro
+
+PASSI = [(_rarita_avanti, _rarita_indietro), (_slot_avanti, _slot_indietro)]
+
+
+def upgrade() -> None:
+    conn = op.get_bind()
+    if "voce" not in _tabelle(conn):
+        return
+    for avanti, _ in PASSI:
+        avanti(conn)
+
+
+def downgrade() -> None:
+    conn = op.get_bind()
+    if "voce" not in _tabelle(conn):
+        return
+    for _, indietro in reversed(PASSI):
+        indietro(conn)
+    _vieta(conn, "rarita", "slot")

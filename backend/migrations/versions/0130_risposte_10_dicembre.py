@@ -112,7 +112,9 @@ def _colonne(conn, tabella: str) -> set[str]:
 def seme_rarita() -> dict[str, float]:
     """{chiave: valore_oggetto} delle rarità del file del seme dell'app (D414, D457): le vuote non ci sono."""
     dati = json.loads(SEME.read_text(encoding="utf-8"))
-    return {r["chiave"]: float(r["valore_oggetto"]) for r in dati.get("rarita", [])
+    # dalla revisione 0134 le rarità stanno fra le voci del file
+    righe = dati.get("rarita") or [v["dati"] for v in dati["voci"] if v["tipo"] == "rarita"]
+    return {r["chiave"]: float(r["valore_oggetto"]) for r in righe
             if r.get("valore_oggetto") is not None}
 
 

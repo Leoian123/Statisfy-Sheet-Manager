@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-NOTA = ("Il catalogo di partenza di un DB nuovo (D414, D529): voci, combinazioni fra status, regole, rarità, derivate e "
+NOTA = ("Il catalogo di partenza di un DB nuovo (D414, D529): voci, combinazioni fra status, regole, derivate e "
         "tabelle di nomi, nel formato dell'import JSON (D355). È la fonte: si modifica qui, poi "
         "`python -m scripts.seme_json` lo controlla e lo rimette in ordine.")
 
@@ -50,7 +50,7 @@ def main(argv: list[str]) -> int:
         out = {"formato": esportato["formato"], "versione": esportato["versione"], "nota": NOTA,
                # una sezione che non cambia resta scritta com'è (1 e non 1.0)
                **{k: attuale[k] if esportato[k] == attuale.get(k) else esportato[k]
-                  for k in ("regole", "rarita", "derivate", "tabelle", "voci", "combinazioni_status")}}
+                  for k in ("regole", "derivate", "tabelle", "voci", "combinazioni_status")}}
         quadro.SEME.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"Scritto {quadro.SEME} ({len(out['voci'])} voci).")
         return 0

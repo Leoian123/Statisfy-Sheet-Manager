@@ -43,7 +43,7 @@ CAMPI: dict[str, tuple[str, ...] | None] = {
 }
 
 
-# I campi che indicano una rarità (D464): non una voce, una riga di `rarita`, per id (o chiave o nome alla soglia)
+# I campi che indicano una rarità (D464): per id, alla soglia anche per chiave o per nome
 CAMPI_RARITA = ("rarita", "rarita_id")
 
 
@@ -127,3 +127,18 @@ def rarita(db: Session, valore: Any, campo: str = "rarita") -> int | None:
         return trovate[0].id
     elenco = ", ".join(f"{r.nome} ({r.chiave}, id {r.id})" for r in scala)
     raise RiferimentoNonValido(f"{campo}: «{valore}» non è una rarità. Valgono: {elenco}.")
+
+
+def slot(db: Session, valore: Any) -> int:
+    """**L'id di uno slot** (D163, D534): alla soglia vale anche la chiave («manoPrincipale») o il nome («Mano
+    principale»). Uno slot che non c'è è un errore che elenca quelli del catalogo."""
+    from .models import Slot  # import locale: come gli altri riferimenti, solo dentro la funzione
+    tutti = list(db.scalars(select(Slot).order_by(Slot.ordine, Slot.voce_id)))
+    if isinstance(valore, int) and not isinstance(valore, bool):
+        trovati = [s for s in tutti if s.voce_id == valore]
+    else:
+        testo = str(valore).strip()
+        trovati = [s for s in tutti if s.chiave == testo] or [s for s in tutti if s.voce.nome_norm == catalogo.norm(testo)]
+    if len(trovati) == 1:
+        return trovati[0].voce_id
+    raise RiferimentoNonValido(f"Slot sconosciuto: {valore}. Valgono: {', '.join(s.chiave for s in tutti)}.")

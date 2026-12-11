@@ -1060,30 +1060,14 @@ def rarity_key(r: str | None) -> str:
     return re.sub(r"\s+", "", str(r or "").lower()).strip()
 
 
-# ---------- Slot (D6, D9: vocabolario chiuso del motore; D163) ----------
-# Dove si indossa un oggetto. Le chiavi sono quelle del vincolo del database (`models._SLOT`, un test le confronta);
-# qui stanno il nome mostrato e il lato del manichino. Quali slot occupa un oggetto lo dice la sua definizione
-# (`oggetto_slot`, app/oggetti.py): un elenco di alternative, ciascuna un insieme di slot (scelta 3010).
-SLOTS = [
-    {"key": "testa", "label": "Testa", "side": "left"},
-    {"key": "collo", "label": "Collo", "side": "left"},
-    {"key": "spalle", "label": "Spalle", "side": "left"},
-    {"key": "mantello", "label": "Mantello", "side": "left"},
-    {"key": "torso", "label": "Torso", "side": "left"},
-    {"key": "polsi", "label": "Polsi", "side": "left"},
-    {"key": "mani", "label": "Mani", "side": "right"},
-    {"key": "cintura", "label": "Cintura", "side": "right"},
-    {"key": "gambe", "label": "Gambe", "side": "right"},
-    {"key": "piedi", "label": "Piedi", "side": "right"},
-    {"key": "anello1", "label": "Anello", "side": "right"},
-    {"key": "anello2", "label": "Anello", "side": "right"},
-    {"key": "ninnolo1", "label": "Ninnolo", "side": "bottom"},
-    {"key": "ninnolo2", "label": "Ninnolo", "side": "bottom"},
-    {"key": "manoPrincipale", "label": "Mano principale", "side": "bottom"},
-    {"key": "manoSecondaria", "label": "Mano secondaria", "side": "bottom"},
-]
-SLOT_KEYS = [s["key"] for s in SLOTS]
-SLOT_LABELS = {s["key"]: s["label"] for s in SLOTS}
+# ---------- Slot (D163; voci del catalogo, D534) ----------
+def slots() -> list[dict]:
+    """Dove si indossa un oggetto: [{id, key, label, side}] in ordine, le voci `slot` del catalogo lette dal quadro
+    della richiesta. Quali slot occupa un oggetto lo dice la sua definizione (`oggetto_slot`, app/oggetti.py): un elenco
+    di alternative, ciascuna un insieme di slot (scelta 3010)."""
+    return [dict(s) for s in quadro.attuale()["slot"]]
+
+
 # Le tre chiavi dei valori «equip» delle formule di prima (Difesa, Difesa magica, Blocco), che il pacchetto B degli
 # oggetti ha tolto dalle formule (scelta 3140; D171 le ha sostituite con i parametri `armatura` e `scudo`): restano
 # chiavi riservate per i codici delle risorse (app/risorse.py).
@@ -1106,7 +1090,7 @@ def rules_config() -> dict:
         "rarita": rarita_vocabolario(),
         "positions": list(POSITIONS),
         "power_ranks": power_ranks(),
-        "slots": [dict(s) for s in SLOTS],
+        "slots": slots(),
     }
 
 

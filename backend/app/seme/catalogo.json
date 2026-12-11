@@ -1,7 +1,7 @@
 {
  "formato": "statisfy-catalogo",
  "versione": 1,
- "nota": "Il catalogo di partenza di un DB nuovo (D414, D529): voci, combinazioni fra status, regole, rarità, derivate e tabelle di nomi, nel formato dell'import JSON (D355). È la fonte: si modifica qui, poi `python -m scripts.seme_json` lo controlla e lo rimette in ordine.",
+ "nota": "Il catalogo di partenza di un DB nuovo (D414, D529): voci, combinazioni fra status, regole, derivate e tabelle di nomi, nel formato dell'import JSON (D355). È la fonte: si modifica qui, poi `python -m scripts.seme_json` lo controlla e lo rimette in ordine.",
  "regole": {
   "abilita_usi_per_ricarica": 1.0,
   "abilita_x_predefinito": 10.0,
@@ -192,88 +192,6 @@
   "visione_partenza_status": 3.0,
   "visione_partenza_vita": 2.0
  },
- "rarita": [
-  {
-   "chiave": "comune",
-   "nome": "Comune",
-   "ordine": 1,
-   "arma_base_min": 15,
-   "arma_base_max": 30,
-   "molt_creatura": 1,
-   "fino_al_livello": 24,
-   "valore_oggetto": 10
-  },
-  {
-   "chiave": "non_comune",
-   "nome": "Non comune",
-   "ordine": 2,
-   "arma_base_min": 30,
-   "arma_base_max": 60,
-   "molt_creatura": 8,
-   "fino_al_livello": 59,
-   "valore_oggetto": 50
-  },
-  {
-   "chiave": "raro",
-   "nome": "Raro",
-   "ordine": 3,
-   "arma_base_min": 60,
-   "arma_base_max": 120,
-   "molt_creatura": 27,
-   "fino_al_livello": 119,
-   "valore_oggetto": 250
-  },
-  {
-   "chiave": "epico",
-   "nome": "Epico",
-   "ordine": 4,
-   "arma_base_min": 120,
-   "arma_base_max": 250,
-   "molt_creatura": 64,
-   "fino_al_livello": 199,
-   "valore_oggetto": 1250
-  },
-  {
-   "chiave": "unico",
-   "nome": "Unico",
-   "ordine": 5,
-   "arma_base_min": 250,
-   "arma_base_max": 500,
-   "molt_creatura": 125,
-   "fino_al_livello": 299,
-   "valore_oggetto": 6250
-  },
-  {
-   "chiave": "leggendario",
-   "nome": "Leggendario",
-   "ordine": 6,
-   "arma_base_min": 500,
-   "arma_base_max": 1000,
-   "molt_creatura": 216,
-   "fino_al_livello": 399,
-   "valore_oggetto": 31250
-  },
-  {
-   "chiave": "mitico",
-   "nome": "Mitico",
-   "ordine": 7,
-   "arma_base_min": 1000,
-   "arma_base_max": 2000,
-   "molt_creatura": 343,
-   "fino_al_livello": 499,
-   "valore_oggetto": 156250
-  },
-  {
-   "chiave": "divino",
-   "nome": "Divino",
-   "ordine": 8,
-   "arma_base_min": 2000,
-   "arma_base_max": null,
-   "molt_creatura": 512,
-   "fino_al_livello": null,
-   "valore_oggetto": 781250
-  }
- ],
  "derivate": [
   {
    "chiave": "carico",
@@ -7321,7 +7239,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -7398,7 +7320,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -7485,7 +7411,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -7548,7 +7478,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -7595,7 +7529,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -7642,7 +7580,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "unico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Unico",
+     "id": 821
+    },
     "unico": false
    },
    "righe": {
@@ -7728,7 +7670,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -7815,7 +7761,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -7842,7 +7792,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -7869,7 +7823,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "unico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Unico",
+     "id": 821
+    },
     "unico": false
    },
    "righe": {
@@ -7916,7 +7874,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -7966,7 +7928,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "unico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Unico",
+     "id": 821
+    },
     "unico": false
    },
    "righe": {
@@ -8023,7 +7989,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -8076,7 +8046,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8133,7 +8107,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -8160,7 +8138,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -8187,7 +8169,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -8214,7 +8200,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8241,7 +8231,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8288,7 +8282,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -8365,7 +8363,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8412,7 +8414,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -8499,7 +8505,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8526,7 +8536,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -8603,7 +8617,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8650,7 +8668,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8697,7 +8719,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "raro",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro",
+     "id": 819
+    },
     "unico": false
    },
    "righe": {
@@ -8815,7 +8841,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -8865,7 +8895,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "unico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Unico",
+     "id": 821
+    },
     "unico": false
    },
    "righe": {
@@ -8915,7 +8949,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "leggendario",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Leggendario",
+     "id": 822
+    },
     "unico": false
    },
    "righe": {
@@ -8992,7 +9030,11 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "unico": false
    },
    "righe": {
@@ -9020,7 +9062,11 @@
    "alias": [],
    "dati": {
     "livello_base": 5,
-    "rarita_id": "comune",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "cavalcabile": false,
     "taglia": "Robusta"
    },
@@ -9067,7 +9113,11 @@
    "alias": [],
    "dati": {
     "livello_base": 10,
-    "rarita_id": "comune",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "cavalcabile": false,
     "taglia": "Normale"
    },
@@ -9093,7 +9143,11 @@
    "alias": [],
    "dati": {
     "livello_base": 4,
-    "rarita_id": "comune",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "cavalcabile": false,
     "taglia": "Fragile"
    },
@@ -9156,7 +9210,11 @@
    "alias": [],
    "dati": {
     "livello_base": 5,
-    "rarita_id": "comune",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "cavalcabile": false,
     "taglia": "Robusta"
    },
@@ -9203,7 +9261,11 @@
    "alias": [],
    "dati": {
     "livello_base": 3,
-    "rarita_id": "comune",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "cavalcabile": false,
     "taglia": "Normale"
    },
@@ -9250,7 +9312,11 @@
    "alias": [],
    "dati": {
     "livello_base": 1,
-    "rarita_id": "comune",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "cavalcabile": false,
     "taglia": "Fragile"
    },
@@ -10936,7 +11002,11 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "torso"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Torso",
+       "id": 829
+      }
      }
     ]
    }
@@ -10995,7 +11065,11 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "torso"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Torso",
+       "id": 829
+      }
      }
     ]
    }
@@ -11107,11 +11181,19 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "manoPrincipale"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale",
+       "id": 839
+      }
      },
      {
       "alternativa": 1,
-      "slot": "manoSecondaria"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
+      }
      }
     ]
    }
@@ -11380,11 +11462,19 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "manoPrincipale"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale",
+       "id": 839
+      }
      },
      {
       "alternativa": 2,
-      "slot": "manoSecondaria"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
+      }
      }
     ]
    }
@@ -11486,7 +11576,11 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": 2,
-    "rarita_id": "epico",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico",
+     "id": 820
+    },
     "danno_base": null,
     "uso_valore": null,
     "uso_costo": false
@@ -11648,11 +11742,19 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "manoPrincipale"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale",
+       "id": 839
+      }
      },
      {
       "alternativa": 2,
-      "slot": "manoSecondaria"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
+      }
      }
     ]
    }
@@ -11901,7 +12003,11 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "manoSecondaria"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
+      }
      }
     ]
    }
@@ -11960,7 +12066,11 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "manoSecondaria"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
+      }
      }
     ]
    }
@@ -12057,11 +12167,19 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "manoPrincipale"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale",
+       "id": 839
+      }
      },
      {
       "alternativa": 2,
-      "slot": "manoSecondaria"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
+      }
      }
     ]
    }
@@ -12158,7 +12276,11 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "torso"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Torso",
+       "id": 829
+      }
      }
     ]
    }
@@ -12217,7 +12339,11 @@
     "oggetto_slot": [
      {
       "alternativa": 1,
-      "slot": "torso"
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Torso",
+       "id": 829
+      }
      }
     ]
    }
@@ -25502,6 +25628,374 @@
       "vale_se": null
      }
     ]
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Comune",
+   "id": 817,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "comune",
+    "ordine": 1,
+    "arma_base_min": 15.0,
+    "arma_base_max": 30.0,
+    "molt_creatura": 1.0,
+    "fino_al_livello": 24,
+    "valore_oggetto": 10.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Divino",
+   "id": 824,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "divino",
+    "ordine": 8,
+    "arma_base_min": 2000.0,
+    "arma_base_max": null,
+    "molt_creatura": 512.0,
+    "fino_al_livello": null,
+    "valore_oggetto": 781250.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Epico",
+   "id": 820,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "epico",
+    "ordine": 4,
+    "arma_base_min": 120.0,
+    "arma_base_max": 250.0,
+    "molt_creatura": 64.0,
+    "fino_al_livello": 199,
+    "valore_oggetto": 1250.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Leggendario",
+   "id": 822,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "leggendario",
+    "ordine": 6,
+    "arma_base_min": 500.0,
+    "arma_base_max": 1000.0,
+    "molt_creatura": 216.0,
+    "fino_al_livello": 399,
+    "valore_oggetto": 31250.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Mitico",
+   "id": 823,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "mitico",
+    "ordine": 7,
+    "arma_base_min": 1000.0,
+    "arma_base_max": 2000.0,
+    "molt_creatura": 343.0,
+    "fino_al_livello": 499,
+    "valore_oggetto": 156250.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Non comune",
+   "id": 818,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "non_comune",
+    "ordine": 2,
+    "arma_base_min": 30.0,
+    "arma_base_max": 60.0,
+    "molt_creatura": 8.0,
+    "fino_al_livello": 59,
+    "valore_oggetto": 50.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Raro",
+   "id": 819,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "raro",
+    "ordine": 3,
+    "arma_base_min": 60.0,
+    "arma_base_max": 120.0,
+    "molt_creatura": 27.0,
+    "fino_al_livello": 119,
+    "valore_oggetto": 250.0
+   }
+  },
+  {
+   "tipo": "rarita",
+   "nome": "Unico",
+   "id": 821,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "unico",
+    "ordine": 5,
+    "arma_base_min": 250.0,
+    "arma_base_max": 500.0,
+    "molt_creatura": 125.0,
+    "fino_al_livello": 299,
+    "valore_oggetto": 6250.0
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Anello 1",
+   "id": 835,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "anello1",
+    "lato": "right",
+    "ordine": 11
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Anello 2",
+   "id": 836,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "anello2",
+    "lato": "right",
+    "ordine": 12
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Cintura",
+   "id": 832,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "cintura",
+    "lato": "right",
+    "ordine": 8
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Collo",
+   "id": 826,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "collo",
+    "lato": "left",
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Gambe",
+   "id": 833,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "gambe",
+    "lato": "right",
+    "ordine": 9
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Mani",
+   "id": 831,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "mani",
+    "lato": "right",
+    "ordine": 7
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Mano principale",
+   "id": 839,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "manoPrincipale",
+    "lato": "bottom",
+    "ordine": 15
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Mano secondaria",
+   "id": 840,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "manoSecondaria",
+    "lato": "bottom",
+    "ordine": 16
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Mantello",
+   "id": 828,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "mantello",
+    "lato": "left",
+    "ordine": 4
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Ninnolo 1",
+   "id": 837,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "ninnolo1",
+    "lato": "bottom",
+    "ordine": 13
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Ninnolo 2",
+   "id": 838,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "ninnolo2",
+    "lato": "bottom",
+    "ordine": 14
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Piedi",
+   "id": 834,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "piedi",
+    "lato": "right",
+    "ordine": 10
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Polsi",
+   "id": 830,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "polsi",
+    "lato": "left",
+    "ordine": 6
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Spalle",
+   "id": 827,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "spalle",
+    "lato": "left",
+    "ordine": 3
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Testa",
+   "id": 825,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "testa",
+    "lato": "left",
+    "ordine": 1
+   }
+  },
+  {
+   "tipo": "slot",
+   "nome": "Torso",
+   "id": 829,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "chiave": "torso",
+    "lato": "left",
+    "ordine": 5
    }
   }
  ],

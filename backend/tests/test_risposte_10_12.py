@@ -16,7 +16,7 @@ import random
 
 import pytest
 from alembic import command
-from sqlalchemy import select
+from sqlalchemy import MetaData, Table, select
 
 from app import calcolo, config
 from app import engine as E
@@ -55,7 +55,8 @@ def _seme_rarita() -> dict:
     from pathlib import Path
     import app
     file = Path(app.__file__).resolve().parent / "seme" / "catalogo.json"
-    return {r["chiave"]: r["valore_oggetto"] for r in json.loads(file.read_text(encoding="utf-8"))["rarita"]}
+    return {v["dati"]["chiave"]: v["dati"]["valore_oggetto"]
+            for v in json.loads(file.read_text(encoding="utf-8"))["voci"] if v["tipo"] == "rarita"}
 
 
 # ================================================================ i regni a cui un PG è legato
@@ -214,10 +215,10 @@ def test_revisione_0130_avanti_indietro_avanti(client, master):
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0129")
-    with SessionLocal() as db:
-        assert all(r.valore_oggetto is None for r in db.scalars(select(Rarita)))
-        db.get(Rarita, db.scalar(select(Rarita.id).where(Rarita.chiave == "raro"))).valore_oggetto = 7
-        db.commit()
+    with engine.begin() as conn:  # alla 0129 una rarità non è ancora una voce (D534)
+        t = Table("rarita", MetaData(), autoload_with=conn)
+        assert all(v is None for v in conn.scalars(select(t.c.valore_oggetto)))
+        conn.execute(t.update().where(t.c.chiave == "raro").values(valore_oggetto=7))
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0129"
     assert verifica(engine) == []

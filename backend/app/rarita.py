@@ -1,8 +1,8 @@
 """**La scala delle rarità come catalogo** (D413, revisione 0101; scelte tecniche 5320–5325).
 
-Una rarità è una riga di `rarita` (app/models.py `Rarita`): chiave stabile, nome, ordine nella scala e i numeri che
-porta (danno base delle armi, moltiplicatore delle creature, ultimo livello per cui è la rarità tipica dell'arma). Le
-colonne `rarita` delle altre tabelle la indicano per chiave (foreign key). Il Master la cambia scrivendo il catalogo
+Una rarità è una voce del catalogo (D534, revisione 0134) con la sua riga di `rarita` (app/models.py `Rarita`): chiave
+stabile, nome (quello della voce), ordine nella scala e i numeri che porta (danno base delle armi, moltiplicatore delle
+creature, ultimo livello per cui è la rarità tipica dell'arma). Le colonne `rarita_id` la indicano per id. Il Master la cambia scrivendo il catalogo
 (l'import JSON, D355); il programma la legge dal quadro della richiesta (app/quadro.py, `rules.scala_rarita`).
 **È il solo modulo che scrive `rarita`.** La crescita delle specie per rarità resta una regola (`crescita_<chiave>`,
 D345): una rarità nuova senza la sua regola cresce come scritto nel bestiario (1).
@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import catalogo
 from .models import Rarita
 
 COLONNE = ("nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello", "valore_oggetto")
@@ -61,11 +62,19 @@ def imposta(db: Session, chiave: str, dati: dict) -> str:
     r = db.scalar(select(Rarita).where(Rarita.chiave == chiave))
     pieni = {**({k: getattr(r, k) for k in COLONNE} if r is not None else {}), **dati}
     riga = riga_valida(chiave, pieni)
-    if r is None:
-        db.add(Rarita(chiave=chiave, **riga))
-        db.flush()
-        return "crea"
-    if all(getattr(r, k) == v for k, v in riga.items()):
+    nome = riga.pop("nome")
+    try:
+        if r is None:
+            voce = catalogo.crea(db, "rarita", nome, stato="definita")
+            db.add(Rarita(voce_id=voce.id, chiave=chiave, voce=voce, **riga))
+            db.flush()
+            return "crea"
+        rinominata = r.nome != nome
+        if rinominata:
+            catalogo.rinomina(db, r.voce, nome)
+    except catalogo.VoceNonValida as ex:
+        raise RaritaNonValida(f"Rarità «{chiave}»: {ex}") from None
+    if not rinominata and all(getattr(r, k) == v for k, v in riga.items()):
         return "uguale"
     for k, v in riga.items():
         setattr(r, k, v)
@@ -77,8 +86,7 @@ def chiave_da_nome(nome: str, lunghezza: int = 20) -> str:
     """Una chiave stabile proposta dal nome («Mitico Antico» → «mitico_antico»): minuscole senza accenti, cifre e _.
     La usano le voci del catalogo che hanno una chiave al posto di un id (rarità, derivate) quando il Master non la
     scrive (D426)."""
-    from .catalogo import norm  # import locale: questo modulo non dipende dal catalogo per il resto
-    k = re.sub(r"[^a-z0-9]+", "_", norm(nome)).strip("_")
+    k = re.sub(r"[^a-z0-9]+", "_", catalogo.norm(nome)).strip("_")
     if not k or not k[0].isalpha():
         k = "r_" + k
     return k[:lunghezza].rstrip("_")
@@ -137,7 +145,7 @@ def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
 
 
 def esporta(db: Session) -> list[dict]:
-    return [{"chiave": r.chiave, **{k: getattr(r, k) for k in COLONNE}}
+    return [{"id": r.voce_id, "chiave": r.chiave, **{k: getattr(r, k) for k in COLONNE}}
             for r in db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.chiave))]
 
 

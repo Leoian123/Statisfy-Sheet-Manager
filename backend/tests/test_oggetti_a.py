@@ -16,7 +16,7 @@ from app import rules
 from app import oggetti as OG
 from conftest import voci_seme
 from app.db import SessionLocal
-from app.models import _SLOT, Character, CreaturaIstanza, OggettoIstanza
+from app.models import Character, CreaturaIstanza, OggettoIstanza
 from migrations.runner import _config
 from test_passo7b import npc_id
 from test_passo8 import pg_id
@@ -181,8 +181,18 @@ def test_changing_slots_takes_a_worn_copy_off(client, master):
     assert next(x for x in istanze(client, master, "pg", pid) if x["id"] == iid)["alternativa"] is None
 
 
-def test_slot_keys_match_the_database_vocabulary():
-    assert tuple(rules.SLOT_KEYS) == _SLOT == OG.SLOT
+def test_slots_are_catalog_entries(client, master):
+    """D534: gli slot sono voci del catalogo; il client li riceve con le regole, e uno nuovo vale subito."""
+    chiavi = [s["key"] for s in client.get("/api/rules").json()["slots"]]
+    assert chiavi == [s["key"] for s in rules.slots()] and len(chiavi) == 16
+    r = client.post("/api/catalogo/voci", json={"tipo": "slot", "nome": "Coda", "lato": "right"}, headers=master)
+    assert r.status_code == 201, r.text
+    assert client.get("/api/rules").json()["slots"][-1]["label"] == "Coda"
+    r = client.post("/api/catalogo/voci", json={"tipo": "oggetto", "nome": "Anello di coda", "slot": [["coda"], ["Anello 1"]]},
+                    headers=master)
+    assert r.status_code == 201 and r.json()["voce"]["slot"] == [["coda"], ["anello1"]], r.text
+    r = client.post("/api/catalogo/voci", json={"tipo": "oggetto", "nome": "Nulla", "slot": [["ala"]]}, headers=master)
+    assert r.status_code == 422 and "Slot sconosciuto" in r.text
 
 
 def test_an_item_definition_is_a_catalog_entry_that_can_be_a_source(client, master):
