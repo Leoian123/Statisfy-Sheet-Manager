@@ -83,7 +83,7 @@ def passa(client, master, secondi, ids=(1,), contesto="fuori"):
 
 # ---------------------------------------------------------------- portatori e vincoli
 
-def test_exactly_one_bearer_is_enforced_by_the_database(client):
+def test_a_bearer_is_enforced_by_the_database(client):
     veleno = sid("Veleno")
     with SessionLocal() as db:
         npc = Npc(name="Oste", level=3)
@@ -92,14 +92,12 @@ def test_exactly_one_bearer_is_enforced_by_the_database(client):
         lupo = creature.nuovo_esemplare(db, specie, nome="Lupo A", livello=4)
         db.commit()
         npc_id, lupo_id, hp = npc.id, lupo.id, risorse.codici(db)["HP"]
-    for portatori in ({}, {"pg_id": 1, "npc_id": npc_id}, {"pg_id": 1, "creatura_id": lupo_id},
-                      {"pg_id": 1, "npc_id": npc_id, "creatura_id": lupo_id}):
-        with SessionLocal() as db, pytest.raises(IntegrityError):
-            db.add(StatusIstanza(status_id=veleno, **portatori))
-            db.commit()
-        with SessionLocal() as db, pytest.raises(IntegrityError):
-            db.add(PgRisorsa(risorsa_id=hp, attuale=1, **{"pg_id": None, **portatori}))
-            db.commit()
+    with SessionLocal() as db, pytest.raises(IntegrityError):  # D522: un portatore ci vuole
+        db.add(StatusIstanza(status_id=veleno))
+        db.commit()
+    with SessionLocal() as db, pytest.raises(IntegrityError):
+        db.add(PgRisorsa(risorsa_id=hp, attuale=1))
+        db.commit()
     for portatori in ({"pg_id": 1}, {"npc_id": npc_id}, {"creatura_id": lupo_id}):
         with SessionLocal() as db:
             db.add(StatusIstanza(status_id=veleno, **portatori))

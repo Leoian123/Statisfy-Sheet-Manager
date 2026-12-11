@@ -1,6 +1,7 @@
 // Editor del catalogo (Mondo → Catalogo, solo Master): statistiche, risorse con formule e rigenerazioni, contesti,
 // sfere, domini divini, dei, status e bestiario. Tutto si indica per id: nessun nome sta al posto di una voce.
 // Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
+import type { TipoPossessore } from "../lib/portatori";
 import type { RigaDaCompletare } from "../lib/daCompletare";
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
@@ -94,7 +95,7 @@ export interface DioDef extends Voce {
   voti: string[]; affini: string[];
   /** D137: il dio è una fonte, come una classe. Ciò che dà (le statistiche e le concessioni, vincolate o no) e chi gli
    *  è devoto. */
-  statistiche: StatisticaFonte[]; concessioni: Concessione[]; devoti: { tipo: "pg" | "png"; id: number; nome: string }[];
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; devoti: { tipo: TipoPossessore; id: number; nome: string }[];
 }
 export interface SezMagia {
   id?: number;

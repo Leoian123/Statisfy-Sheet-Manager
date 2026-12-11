@@ -217,7 +217,7 @@ def scheda(db: Session, e: CreaturaIstanza) -> dict:
     """I dati per le regole di un esemplare la cui specie ha statistiche (D345): le statistiche del suo livello, le
     risorse di sistema e quelle di cui ha la riga, con le formule di tutti, e i modificatori che ha (gli status
     addosso, le passive sue)."""
-    stats = statistiche_esemplare(db, e)
+    stats = statistiche.del_portatore(db, e)
     ris = rules.owned_resources(risorse.definizioni(db), stats, risorse.leggi_esemplare(db, e), sistema=True)
     return rules.con_modificatori({"stats": stats, "risorse": ris}, MOD.del_portatore(db, e))
 

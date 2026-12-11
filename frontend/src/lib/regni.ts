@@ -1,5 +1,6 @@
 // I regni sullo schermo del giocatore (passo 2): solo come si dicono le cose. Che cosa il giocatore sa di un regno, del
 // suo dominio e dei suoi vassalli lo decide il server (D308, scelta 4120).
+import { nomePortatore } from "./portatori.ts";
 import type {
   ChiPubblico, Posizione, PossedimentoPg, Quota, RegnoPubblico, RelazionePubblica, VassalloPg,
 } from "../api/regniPubblici";
@@ -23,10 +24,10 @@ export function testoMoneta(r: Pick<RegnoPubblico, "moneta" | "baratto" | "monet
 /** «Umano 60 · Elfo 40»: popoli o culti con la loro quota su cento. */
 export const testoQuote = (list: Quota[]): string => (list.length ? list.map((x) => `${x.nome} ${x.quota}`).join(" · ") : "—");
 
-const TIPI: Record<ChiPubblico["tipo"], string> = { pg: "PG", npc: "PNG", regno: "Regno", seggio: "Seggio" };
+const TIPI: Partial<Record<ChiPubblico["tipo"], string>> = { regno: "Regno", seggio: "Seggio" };
 
 /** «Eric (PG)», «Re di Valeria (Seggio)»; «—» se non c'è nessuno. */
-export const testoChi = (c: ChiPubblico | null | undefined): string => (c ? `${c.nome} (${TIPI[c.tipo]})` : "—");
+export const testoChi = (c: ChiPubblico | null | undefined): string => (c ? `${c.nome} (${TIPI[c.tipo] ?? nomePortatore(c.tipo)})` : "—");
 
 /** «Continente occidentale · 4, 7», o «Senza posizione». */
 export function testoPosizione(p: Posizione | null | undefined): string {

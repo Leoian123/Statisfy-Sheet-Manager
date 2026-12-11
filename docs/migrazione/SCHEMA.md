@@ -346,7 +346,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 ### 3.7c `consegna` (D90, D95)
 **Per una concessione vincolata (D95)** la riga dice che la concessione è già valsa per quel portatore: nasce la prima volta che vale per lui, e da lì l'insight di quella concessione non arriva più, nemmeno se smette di valere e riprende (scelta 1817).
 
-`(id, concessione_id FK concessione ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE NULL, npc_id FK npcs ON DELETE CASCADE NULL, quante INTEGER ≥ 1, ultima_at)`. Una riga per concessione e portatore: quante volte l'ha ricevuta. `UNIQUE(concessione_id, pg_id)`, `UNIQUE(concessione_id, npc_id)`, esattamente un portatore (CHECK). Solo `app/consegne.py` la legge e la scrive (scelte 1424, 1425).
+`(id, concessione_id FK concessione ON DELETE CASCADE, portatore_id FK portatore ON DELETE CASCADE, quante INTEGER ≥ 1, ultima_at)`. Una riga per concessione e portatore: quante volte l'ha ricevuta. `UNIQUE(concessione_id, portatore_id)`. Solo `app/consegne.py` la legge e la scrive (scelte 1424, 1425).
 
 ### 3.7d `regola` (D26, D88, D89)
 `(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401. Dalla revisione `0074` (D345) anche `crescita_<rarità>`, una per gradino della scala: quanto la rarità della specie moltiplica la crescita per livello delle sue statistiche (partenza: comune 1, poi +0,25 per gradino, divino 2,75). Scelta 4322.
@@ -371,7 +371,7 @@ Scelta 5375.
 
 ### 3.7e `fonte_statistica` e `dono_statistica` (D113 §3, revisione `0038`)
 - **`fonte_statistica`**: `(id, fonte_id FK voce, statistica_id FK statistica, valore REAL, vincolata BOOL)`, CHECK `valore <> 0`, `UNIQUE(fonte_id, statistica_id)`. Le statistiche che un titolo, una classe, una razza o un talento dà: una riga per statistica, un bonus fisso senza condizioni. `vincolata` come per le concessioni (D80): vera = vale finché il portatore ha la fonte (per le classi: l'attuale e le sue madri), calcolata in lettura; falsa (predefinito) = consegnata come dono. Uno status non ha righe qui: agisce con i suoi modificatori. Tutto ciò che ha una condizione, un innesco o cambia altro resta un'abilità passiva concessa.
-- **`dono_statistica`**: `(id, pg_id FK characters NULL, npc_id FK npcs NULL, statistica_id FK statistica, valore REAL, fonte_statistica_id FK fonte_statistica NULL ON DELETE SET NULL, fonte_id FK voce, at)`, esattamente un portatore (CHECK), CASCADE dal portatore. Un bonus non vincolato consegnato: resta suo anche se perde la fonte, o se la riga viene tolta dalla fonte. Ogni acquisizione della fonte consegna di nuovo.
+- **`dono_statistica`**: `(id, portatore_id FK portatore ON DELETE CASCADE, statistica_id FK statistica, valore REAL, fonte_statistica_id FK fonte_statistica NULL ON DELETE SET NULL, fonte_id FK voce, at)`, CASCADE dal portatore. Un bonus non vincolato consegnato: resta suo anche se perde la fonte, o se la riga viene tolta dalla fonte. Ogni acquisizione della fonte consegna di nuovo.
 - La `0038` converte in righe le passive che erano **soltanto** bonus fissi a statistiche, concesse solo da titoli, classi, razze o talenti; nel dubbio la passiva resta. Sui dati veri non c'era nulla da convertire. Poi la `0039` dà al titolo «Re dei Giochi» la riga Fortuna +10, vincolata.
 - Nel calcolo ogni riga e ogni dono è un `somma` permanente sulla statistica; la colonna «Titoli» conta quelli dei titoli posseduti (non il dono di un titolo perso). Solo `app/statistiche_fonte.py` legge e scrive le due tabelle. Dettagli in [D113_C.md](archivio/D113_C.md).
 
@@ -457,10 +457,13 @@ I bonus dei titoli di oggi (`{STR: 5, VIT: 10}`) diventano modificatori `somma` 
 
 ## 4. Tabelle del personaggio (istanze)
 
-Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sulle creature (D19). Le tabelle di istanza hanno quindi un **portatore**: `pg_id FK characters NULL`, `npc_id FK npcs NULL`, `creatura_id FK creatura_istanza NULL`, con un CHECK "esattamente uno dei tre". Nelle tabelle sotto, "portatore" indica queste tre colonne.
+Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sulle creature (D19). Le tabelle di istanza hanno quindi un **portatore**: una colonna `portatore_id` verso `portatore` (D522, revisione `0132`).
+
+#### `portatore`
+`(id AUTOINCREMENT, tipo)`, `tipo` ∈ {`pg`, `npc`, `creatura`} (CHECK). Come `voce` per il catalogo: una riga per ogni PG, PNG ed esemplare, che la indica con `characters.portatore_id`, `npcs.portatore_id`, `creatura_istanza.portatore_id` (NOT NULL, UNIQUE). Gli id di PG, PNG ed esemplari restano quelli loro. La riga nasce con l'entità e se ne va con lei (`app/attori.py`), e con la riga tutto ciò che la indica. Nei modelli `pg_id`, `npc_id` e `creatura_id` esistono ancora come proprietà ricavate dal portatore (`attori.attore`): nel DB non ci sono più. Tipi, classi ed etichette: `app/portatore.py`.
 
 ### 4.1 `pg_statistica`
-`(id, pg_id/npc_id, statistica_id FK, iniziale, creazione, investiti, levelup, altro, note)`, `UNIQUE(portatore, statistica_id)`.
+`(id, portatore_id FK, statistica_id FK, iniziale, creazione, investiti, levelup, altro, note)`, `UNIQUE(portatore, statistica_id)`.
 - Sono le colonne di oggi meno `titoli`, che diventa calcolata. La colonna `titoli` è rimasta nel database fino alla revisione `0035`, con il numero scritto a mano prima del passo 9: tolta per D107 (scelte 2225–2228).
 - Le quattro di sistema esistono sempre (invariante con test).
 
@@ -475,9 +478,9 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | Colonna | Note |
 |---|---|
 | id | È l'id che usano cooldown, usi, cariche, trigger e diario. |
-| portatore | `pg_id` / `npc_id` / `creatura_id`: esattamente uno dei tre (CHECK `portatore`). `creatura_id` (FK creatura_istanza, ON DELETE CASCADE; **D346**, revisione `0074`, supera la scelta 213): le abilità sue di un esemplare, che crescono come quelle di un PG; quelle della specie restano concessioni (§3.7b). Le FK composte di `parent_id` e `fuso_in_id` ci sono anche per `creatura_id`, con `UNIQUE(id, creatura_id)`. |
+| portatore | `portatore_id` FK portatore, ON DELETE CASCADE. Le abilità sue di un esemplare (**D346**, revisione `0074`, supera la scelta 213) crescono come quelle di un PG; quelle della specie restano concessioni (§3.7b). |
 | abilita_id | FK abilita, NOT NULL. **Nessuna unicità su portatore e abilità** (D62, revisione `0022`): chiuso un ciclo l'istanza resta a X e si riapprende con un'istanza nuova, quindi un personaggio può averne più d'una. |
-| parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2). Due FK composte, `(parent_id, pg_id)` e `(parent_id, npc_id)`, con `UNIQUE(id, pg_id)` e `UNIQUE(id, npc_id)`: il database garantisce che ramo e madre siano dello stesso portatore (scelta tecnica 214). Vuoto se e solo se la definizione non deriva da nulla; la definizione di un ramo deriva da quella della madre: lo garantisce il servizio. |
+| parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2). Una FK composta, `(parent_id, portatore_id)`, con `UNIQUE(id, portatore_id)`: il database garantisce che ramo e madre siano dello stesso portatore (scelta tecnica 214). Vuoto se e solo se la definizione non deriva da nulla; la definizione di un ramo deriva da quella della madre: lo garantisce il servizio. |
 | grado | INTEGER, da 1 al grado X della definizione. È il grado di **questa** istanza e non scende mai per effetto di un ciclo (D62). Il grado con cui l'abilità si usa è quello di §4.7b. |
 | pct | REAL, da 0 a 100 |
 | cicli_chiusi | INTEGER DEFAULT 0. Un'istanza chiude un ciclo solo (D62): per le istanze nuove vale 0 o 1 (scelte 1106, 1107). |
@@ -485,7 +488,7 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | acquisita_at | |
 | concessione_id | FK concessione NULL, ON DELETE CASCADE (passo 9). Con un valore l'istanza è il **livello concesso** da una fonte in modo vincolato (D80, D81): vive finché la concessione vale, il grado è quello della concessione, non conta usi. |
 | provvisoria | BOOL, predefinito falso (D81, revisione `0023`). Istanza del personaggio nata dal prestito di un'abilità concessa: al grado I e allo 0% se ne va con la concessione; con un qualsiasi progresso dato dal Master resta e torna falso (D89, scelta 1414). |
-| fuso_in_id | FK pg_abilita NULL (D100, revisione `0027`): il nodo padroneggiato con cui questa istanza, arrivata a X, si è fusa. Due FK composte, `(fuso_in_id, pg_id)` e `(fuso_in_id, npc_id)`, ON DELETE CASCADE: stesso portatore del nodo. CHECK: mai sé stessa, mai su un livello concesso. Vuoto = è un nodo o un'istanza in apprendimento. |
+| fuso_in_id | FK pg_abilita NULL (D100, revisione `0027`): il nodo padroneggiato con cui questa istanza, arrivata a X, si è fusa. Una FK composta, `(fuso_in_id, portatore_id)`, ON DELETE CASCADE: stesso portatore del nodo. CHECK: mai sé stessa, mai su un livello concesso. Vuoto = è un nodo o un'istanza in apprendimento. |
 | particolarita_id | FK particolarita NULL, ON DELETE CASCADE, con indice (D112, revisione `0032`). Con un valore l'istanza esiste **perché quella specializzazione concede l'abilità**: è come `concessione_id` per le altre fonti. CHECK `una_fonte`: mai insieme a `concessione_id`. D396: un **nodo dell'albero** concesso dalla specializzazione (una skill che deriva dall'abilità del ciclo, la teoria di una sfera) non ha `particolarita_id`: nasce come istanza del personaggio sotto l'istanza che chiude il ciclo, al grado I, e resta se la specializzazione si toglie. |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
@@ -513,7 +516,7 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 - Scelte 2315, 2322–2325.
 
 ### 4.3b `ricarica` (D73, D86, D96, D97, D400)
-`(id, pg_id FK characters NULL, npc_id FK npcs NULL, creatura_id FK creatura_istanza NULL, abilita_id FK abilita, secondi REAL ≥ 0, lunga BOOLEAN, usi INTEGER ≥ 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore (D400, revisione `0098`: anche un esemplare di creatura, che usa le abilità della sua specie); `secondi > 0 OR usi > 0`. UNIQUE su `(pg_id, abilita_id)`, `(npc_id, abilita_id)` e `(creatura_id, abilita_id)`.
+`(id, portatore_id FK portatore ON DELETE CASCADE, abilita_id FK abilita, secondi REAL ≥ 0, lunga BOOLEAN, usi INTEGER ≥ 0)`, tutte le FK con ON DELETE CASCADE. CHECK: `secondi > 0 OR usi > 0`. UNIQUE su `(portatore_id, abilita_id)`.
 
 **La ricarica è dell'abilità, non dell'istanza (D86)**: una riga per portatore e abilità. Tutte le istanze della stessa abilità la condividono.
 - `secondi`: il tempo di gioco che manca (D15). Una riga esiste solo finché la ricarica scorre.
@@ -525,12 +528,12 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518, 1900–1914).
 
 ### 4.3b-bis `passiva_spesa` (D215, revisione `0056`; D400, revisione `0098`)
-`(id, pg_id FK characters NULL, npc_id FK npcs NULL, creatura_id FK creatura_istanza NULL, abilita_id FK abilita, scudo REAL > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore (anche un esemplare); `scudo > 0`. UNIQUE su `(pg_id, abilita_id)`, `(npc_id, abilita_id)` e `(creatura_id, abilita_id)`.
+`(id, portatore_id FK portatore ON DELETE CASCADE, abilita_id FK abilita, scudo REAL > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: `scudo > 0`. UNIQUE su `(portatore_id, abilita_id)`.
 
 Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri e non ancora tornato (D215). Come la ricarica è dell'abilità, non dell'istanza (D86). La riga si toglie quando lo scudo si esaurisce (è un uso: parte la ricarica) o quando la ricarica di quell'abilità finisce; resta se il portatore perde l'abilità (D97). Solo `app/ricariche.py` la scrive (scelte 3554–3557). Uno scontro la legge quando un PG entra e prima di ogni azione, e la riscrive dopo ogni azione: lo scudo è uno solo (D219, scelta 3600).
 
 ### 4.3b-ter `tratto_scatto` (pacchetto F, revisione `0057`)
-`(id, pg_id FK characters NULL, npc_id FK npcs NULL, status_id FK status, scatto_s INTEGER > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `scatto_s > 0`. UNIQUE su `(pg_id, status_id)` e su `(npc_id, status_id)`.
+`(id, portatore_id FK portatore ON DELETE CASCADE, status_id FK status, scatto_s INTEGER > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: `scatto_s > 0`. UNIQUE su `(portatore_id, status_id)`.
 
 I secondi dall'ultimo scatto di uno status che il portatore ha come tratto, con un danno o una cura a turno (D48, D198, D202): il tratto non ha una riga di `status_istanza`, e fuori dagli scontri scatta ogni 6 secondi finché si ha la fonte; i secondi che avanzano si contano fra un passaggio di tempo e l'altro, come `status_istanza.scatto_s`. 0 = nessuna riga. Solo `app/status_istanze.py` la scrive (scelta 3630).
 
@@ -538,7 +541,7 @@ I secondi dall'ultimo scatto di uno status che il portatore ha come tratto, con 
 | Colonna | Note |
 |---|---|
 | id | |
-| portatore | `pg_id` / `npc_id`: esattamente uno (CHECK), ON DELETE CASCADE |
+| portatore | `portatore_id` FK portatore, ON DELETE CASCADE |
 | istanza_id | FK pg_abilita, ON DELETE CASCADE: l'istanza personale che è avanzata |
 | abilita_id | FK abilita |
 | concessione_id | FK concessione NULL, ON DELETE SET NULL: da dove viene |
@@ -591,27 +594,27 @@ Invarianti verificati nel servizio che scrive la tabella, ciascuno con un test:
 - Scelte 2320–2329, 2339. Dettagli in [D112_B.md](archivio/D112_B.md).
 
 ### 4.5 `pg_titolo`
-`(id, pg_id FK, titolo_id FK, acquisito_at, unico_blocco INTEGER NULL)`, `UNIQUE(pg_id, titolo_id)`, `UNIQUE(unico_blocco)`.
+`(id, portatore_id FK, titolo_id FK, acquisito_at, unico_blocco INTEGER NULL)`, `UNIQUE(portatore_id, titolo_id)`, `UNIQUE(unico_blocco)`.
 
 `unico_blocco` vale `titolo_id` quando il titolo è unico e NULL altrimenti. In questo modo il DB stesso rifiuta un secondo possessore. Il servizio lo imposta, e un test verifica il rifiuto.
 
-Fatto al passo 9, con in più un vincolo CHECK (`unico_blocco` è NULL oppure uguale a `titolo_id`) e `ON DELETE CASCADE` su `pg_id`.
+Fatto al passo 9, con in più un vincolo CHECK (`unico_blocco` è NULL oppure uguale a `titolo_id`) e `ON DELETE CASCADE` sul portatore.
 
 ### 4.5b `pg_talento` e `pg_classe` (D18)
 - **`pg_talento`**: `(id, portatore, talento_id FK talento, rarita, acquisito_at)`, `UNIQUE(portatore, talento_id)`. `rarita` è quella a cui il personaggio lo possiede, già pronta per l'evoluzione futura.
-- **`pg_classe`**: `(id, pg_id FK, classe_id FK classe, livello_ottenuta INTEGER, acquisita_at)`. È l'elenco delle classi acquisite; la classe attuale è l'ultima. Sostituisce la stringa `characters.classe`.
+- **`pg_classe`**: `(id, portatore_id FK, classe_id FK classe, livello_ottenuta INTEGER, acquisita_at)`. È l'elenco delle classi acquisite; la classe attuale è l'ultima. Sostituisce la stringa `characters.classe`.
 
-Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHECK «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, talento_id)` e `UNIQUE(npc_id, talento_id)`, `rarita` chiave o NULL (CHECK). La rarità parte da quella della definizione (scelta tecnica 804). **D76**: quella della definizione è la minima; la rarità posseduta non è mai vuota né sotto (scelta 1013).
+Fatto al passo 10 per `pg_talento`: il portatore è `portatore_id` (`ON DELETE CASCADE`), `UNIQUE(portatore_id, talento_id)`, `rarita` chiave o NULL (CHECK). La rarità parte da quella della definizione (scelta tecnica 804). **D76**: quella della definizione è la minima; la rarità posseduta non è mai vuota né sotto (scelta 1013).
 
 ### 4.5c `devozione` (D137, revisione `0046`)
-`(id, pg_id FK characters NULL, npc_id FK npcs NULL, dio_id FK dio, acquisito_at)`. Il portatore è un PG oppure un PNG (CHECK `ck_devozione_portatore`, «esattamente uno», `ON DELETE CASCADE`), `UNIQUE(pg_id, dio_id)` e `UNIQUE(npc_id, dio_id)`: un personaggio può essere devoto di più dei, di ognuno una volta. La scrive solo `app/devozione.py`, che registra il dio come fonte in `app/concessioni.py` come fanno titoli e talenti: finché la riga c'è valgono le concessioni vincolate del dio; le non vincolate si consegnano quando la riga nasce. Dettagli in [D137.md](archivio/D137.md).
+`(id, portatore_id FK portatore ON DELETE CASCADE, dio_id FK dio, acquisito_at)`. `UNIQUE(portatore_id, dio_id)`: un personaggio può essere devoto di più dei, di ognuno una volta. La scrive solo `app/devozione.py`, che registra il dio come fonte in `app/concessioni.py` come fanno titoli e talenti: finché la riga c'è valgono le concessioni vincolate del dio; le non vincolate si consegnano quando la riga nasce. Dettagli in [D137.md](archivio/D137.md).
 
 ### 4.6 `status_istanza` (D4)
 | Colonna | Note |
 |---|---|
 | id | |
 | status_id | FK status |
-| portatore | `pg_id` / `npc_id` |
+| portatore | `portatore_id` FK portatore, ON DELETE CASCADE |
 | durata_s | INTEGER NULL, secondi rimanenti (D15). NULL = perenne (o «finché l'origine lo mantiene», con `finche_origine`). In combattimento si mostra in turni (÷ 6). |
 | finche_origine | BOOL, parte da falso (D124, revisione `0043`): il terzo tipo di durata, «finché l'origine lo mantiene». Con lui `durata_s` è NULL (CHECK `ck_status_istanza_finche_origine`) e il tempo non lo fa scadere. Si toglie da solo, con `rimuovi`, quando l'origine (`usata_da_*`, con l'abilità `origine_pg_abilita_id`/`origine_voce_id`) muore, perde l'abilità, smette di mantenerlo o non è più insieme al portatore (D126). Lo decide `status_istanze.controlla_mantenuti`. |
 | stack | INTEGER |
@@ -621,8 +624,7 @@ Fatto al passo 10 per `pg_talento`: il portatore è `pg_id` oppure `npc_id` (CHE
 | origine_voce_id | FK voce NULL: la voce che l'ha causato (abilità, status, e gli oggetti quando diventeranno voci). Non si richiede mai (D4). Oggi lo riempie solo lo status che nasce da una soglia. **Vuoto non vuol dire più «applicato dal Master»** (scelta tecnica 175): lo dice `veicolo`. |
 | veicolo | TEXT NULL, CHECK (D55): come è arrivato. `mano` = dato dal Master a mano; `abilita` = da un'abilità usata; `sistema` = dal programma per una sua regola (morte, combinazione accettata, soglia). NULL = non registrato (righe nate prima del passo 6c-3). |
 | origine_pg_abilita_id | FK pg_abilita NULL, ON DELETE SET NULL (D55, passo 7c): l'istanza dell'abilità che l'ha causato. Ha preso il posto del nome (`origine_abilita`, tolta). La definizione dell'abilità va in `origine_voce_id`; se lo status nasce per soglia da un altro status, lì resta quello status (scelta tecnica 262). |
-| usata_da_pg_id | FK characters NULL, ON DELETE SET NULL (D55): il PG che ha usato l'abilità. Vuoto per un PNG o una creatura. |
-| usata_da_npc_id, usata_da_creatura_id | FK npcs / creatura_istanza NULL, ON DELETE SET NULL (D124, revisione `0043`): chi l'ha causato quando non è un PG. Al più uno dei tre `usata_da_*` è pieno. Con `finche_origine` è chi lo mantiene (anche indicato dal Master a mano). |
+| usata_da_portatore_id | FK portatore NULL, ON DELETE SET NULL (D55, D124): chi ha usato l'abilità, o chi l'ha causato. Con `finche_origine` è chi lo mantiene (anche indicato dal Master a mano). |
 | applicata_da | FK users NULL: l'utente che ha fatto la richiesta (il Master, o il giocatore che ha usato l'abilità). |
 | applicata_at | Il momento di attivazione: decide quale `imposta` attivo vince (D17). |
 | visibile_al_giocatore | BOOL, parte da vero (D53). Lo decide il Master quando applica. Uno status nascosto agisce, ma nessuna risposta lo dà a chi non è il Master. |
@@ -678,7 +680,7 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 - **`oggetto_categoria`** `(oggetto_id, categoria_id)`: le categorie dell'oggetto, una o più (D160).
 - **`oggetto_slot`** `(oggetto_id, alternativa ≥ 1, slot)`, PK sulle tre, CHECK `ck_oggetto_slot_slot` sul vocabolario chiuso degli slot (§11): **dove si indossa**, come elenco di alternative, ciascuna un insieme di slot occupati insieme (scelta 3010). Un anello: `{anello1}` oppure `{anello2}`; un'arma a due mani: `{manoPrincipale, manoSecondaria}`. Nessuna riga = non si indossa.
 - **`oggetto_requisito`** `(oggetto_id, statistica_id FK statistica, valore > 0)`: i requisiti per id (D6). Il livello è `oggetto.livello_richiesto`. Si calcolano e si mostrano, non vietano (D10, D30: pacchetto B).
-- **`oggetto_istanza`** `(id AUTOINCREMENT, oggetto_id FK oggetto, pg_id | npc_id | creatura_id, quantita ≥ 1, durabilita NULL, alternativa NULL, created_at)`: la copia di un portatore (D163), esattamente uno (CHECK `ck_oggetto_istanza_portatore`, come `status_istanza`). `alternativa` = l'alternativa di slot in cui è indossata, vuota = nella borsa (scelta 3021). Tolto il portatore, le istanze se ne vanno con lui.
+- **`oggetto_istanza`** `(id AUTOINCREMENT, oggetto_id FK oggetto, portatore_id FK portatore, quantita ≥ 1, durabilita NULL, alternativa NULL, created_at)`: la copia di un portatore (D163). `alternativa` = l'alternativa di slot in cui è indossata, vuota = nella borsa (scelta 3021). Tolto il portatore, le istanze se ne vanno con lui.
 - **Dare e spostare** (D168, `/api/oggetti`): solo il Master. Un oggetto impilabile si unisce alla pila dello stesso portatore (stessa durabilità, nella borsa); uno che non si impila dà un'istanza per copia. Spostare (tutta o parte della pila) mette nella borsa del nuovo portatore.
 - **Seed** (revisione e `oggetti.assicura_seed`): la tassonomia di D159 e D169 (Munizioni sotto Equipaggiamento; Libri), le monete «Corona» (valore 1) e «Scellino» (1/20, seed provvisorio D26) sotto Valori → Monete.
 
@@ -720,7 +722,7 @@ Oggi ogni combattente (PG, PNG, creatura, evocazione) vive nello stato dello sco
 ### 4.7 `uso_abilita`: lo storico d'uso (D2) e il paradigma (D10)
 `(id, istanza_id FK pg_abilita, scontro_id FK scontri NULL, turno, bersagli JSON, insieme_a JSON, esito TEXT, at)`. Si scrive quando il motore registra un uso. Parte vuota dalla migrazione (D22).
 
-**L'uso improvvisato** (**D401**, revisione `0099`): `istanza_id` è NULL e l'uso porta la `definizione` (JSON: nome, descrizione, sfere per id, livello richiesto, meccanica, fonti e visti citati) e il portatore (`pg_id` | `npc_id` | `creatura_id`, FK ON DELETE CASCADE, con indice). CHECK `improvvisato`: `(istanza_id IS NULL) = (definizione IS NOT NULL)`; CHECK `portatore`: con l'istanza nessun portatore serve, senza esattamente uno. Nessuna abilità nasce: consolidarlo (D404) crea l'incantesimo e lo dà.
+**L'uso improvvisato** (**D401**, revisione `0099`): `istanza_id` è NULL e l'uso porta la `definizione` (JSON: nome, descrizione, sfere per id, livello richiesto, meccanica, fonti e visti citati) e il portatore (`portatore_id`, FK ON DELETE CASCADE, con indice). CHECK `improvvisato`: `(istanza_id IS NULL) = (definizione IS NOT NULL)`; CHECK `portatore`: con l'istanza il portatore non serve, senza sì. Nessuna abilità nasce: consolidarlo (D404) crea l'incantesimo e lo dà.
 
 Passo 7c, cinque colonne in più (scelta tecnica 254): `grado` (quello usato), `livello_lancio`, `overcast` (ciò che vale, dopo l'eventuale correzione del Master), `overcast_calcolato` (ciò che il programma ha calcolato al lancio), `usata_da` FK users NULL. `turno` è il round dello scontro. D391 (revisione `0095`): `backlash` JSON NULL, il backlash dell'uso (probabilità, gravità, la fascia come id dello status, il d100, `avvenuto` correggibile dal Master, `calcolato`, gli ingressi del calcolo; scelte 5110–5121). Togliendo l'istanza le sue righe spariscono (CASCADE); chiudendo o cancellando lo scontro restano (SET NULL).
 
@@ -748,8 +750,8 @@ Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Qu
 - **`scontri.state`** (JSON) ha da D450 la chiave `cadute`: `[{r, ev: a_terra|rialzato, chi, da}]` (al più 500), che legge solo il racconto della sessione. Nessuna colonna nuova.
 
 ### 4.7d Il tempo asincrono, il primo passo (D468–D474, revisione `0108`)
-- **`tempo_vissuto`** (0092, il tempo pigro di PNG ed esemplari) **si estende ai PG**: `pg_id FK characters NULL ON DELETE CASCADE UNIQUE`, `in_conta BOOLEAN NOT NULL DEFAULT 1`. CHECK `portatore`: esattamente uno fra `npc_id`, `creatura_id`, `pg_id`. La riga di un PG è **il suo presente** (D468): l'ora dell'orologio fino a cui ha vissuto; nasce all'ora di adesso. `in_conta` (D470): il PG conta per la frontiera. Solo `app/presenti.py` (e `app/tempo.py` per PNG ed esemplari) la scrive.
-- **`tocco_tempo`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, su_pg_id FK characters NULL, su_npc_id FK npcs NULL, su_creatura_id FK creatura_istanza NULL, su_oggetto_id FK oggetto_istanza NULL, su_regno_id FK regno NULL, su_possedimento_id FK possedimento NULL, ora, modo)`, tutte ON DELETE CASCADE; CHECK `entita`: esattamente una entità; `ora ≥ 0`. Che cosa un PG ha toccato e al più avanti di quale suo presente (D473). Revisione `0109` (D481): il luogo (`su_possedimento_id`, indice) e `modo` ∈ {`tocco`, `lettura`} (CHECK `modo`, predefinito `tocco`): è anche il registro minimo delle osservazioni.
+- **`tempo_vissuto`** (0092, il tempo pigro di PNG ed esemplari) **si estende ai PG**: `portatore_id FK portatore ON DELETE CASCADE UNIQUE`, `in_conta BOOLEAN NOT NULL DEFAULT 1`. La riga di un PG è **il suo presente** (D468): l'ora dell'orologio fino a cui ha vissuto; nasce all'ora di adesso. `in_conta` (D470): il PG conta per la frontiera. Solo `app/presenti.py` (e `app/tempo.py` per PNG ed esemplari) la scrive.
+- **`tocco_tempo`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, su_portatore_id FK portatore NULL, su_oggetto_id FK oggetto_istanza NULL, su_regno_id FK regno NULL, su_possedimento_id FK possedimento NULL, ora, modo)`, tutte ON DELETE CASCADE; CHECK `entita`: esattamente una entità; `ora ≥ 0`. Che cosa un PG ha toccato e al più avanti di quale suo presente (D473). Revisione `0109` (D481): il luogo (`su_possedimento_id`, indice) e `modo` ∈ {`tocco`, `lettura`} (CHECK `modo`, predefinito `tocco`): è anche il registro minimo delle osservazioni.
 - **`contatto_tempo`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, presente, altro_pg_id FK characters ON DELETE CASCADE, presente_altro, su_* come sopra, sessione NULL, at, scelta NULL, fascia NULL, status_istanza_id FK status_istanza NULL SET NULL, nota, decisa_at NULL, decisa_da FK users NULL SET NULL, modo)`: un avviso di contatto (D473; revisione `0109`, D481: anche su un luogo, e `modo` «lettura» se chi è indietro ha solo guardato). CHECK `scelta` ∈ {canone, paradosso, backlash}; `fascia` c'è se e solo se la scelta è `backlash`.
 - **`evento_partecipante`** `(id AUTOINCREMENT, innesco_id FK innesco ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE)`, `UNIQUE(innesco_id, pg_id)`: chi partecipa a un evento (D474).
 - **Dati**: la regola `tempo_scarto_massimo_giorni` (D471, seme 0 = solo il Master ferma) e lo status «Fermo nel tempo» (flag `fermo_nel_tempo`, `non_dissolvibile`; neutro, perenne).

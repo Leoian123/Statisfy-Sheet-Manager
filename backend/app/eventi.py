@@ -129,6 +129,12 @@ def _pet(db: Session, pg) -> list:
     return [e for e in famigli.con_padrone(db, pg) if e.viva]
 
 
+def _con_pet(db: Session, chi: list) -> list:
+    """Loro e i pet a cui i PG fra loro estendono gli eventi, una volta sola (un pet può essere membro in proprio)."""
+    pet = [e for x in chi if isinstance(x, Character) for e in _pet(db, x)]
+    return list(dict.fromkeys([*chi, *pet]))
+
+
 def _tocca(db: Session, i: Innesco, p) -> bool:
     """L'evento tocca il portatore? Del mondo tutti (anche gli esemplari vivi, D386); di un'organizzazione i suoi
     membri; di un PG lui. Un pet vivo e con il padrone è toccato da ciò che tocca il padrone, se il padrone ha la
@@ -171,13 +177,13 @@ def toccati(db: Session, i: Innesco) -> list:
     elif i.regno_id is not None:
         from . import organizzazioni as OR  # import locale: le organizzazioni usano molti moduli
         r = db.get(Regno, i.regno_id)
-        base = [x for x in OR.membri(db, r) if isinstance(x, (Character, Npc))] if r is not None else []
+        base = OR.membri(db, r) if r is not None else []
     else:
         return (list(db.scalars(select(Character).order_by(Character.id)))
                 + list(db.scalars(select(Npc).order_by(Npc.id)))
                 + list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True))
                                   .order_by(CreaturaIstanza.id))))
-    return base + [e for x in base for e in _pet(db, x)]
+    return _con_pet(db, base)
 
 
 def detentori(db: Session, iid: int) -> list:
@@ -239,8 +245,7 @@ def membri_cambiati(db: Session, chi: list) -> None:
     """Questi portatori sono entrati in un'organizzazione o ne sono usciti: ciò che gli eventi delle organizzazioni
     concedono comincia o smette di valere per loro (e per i loro pet, se lo estendono: D386)."""
     if chi and any(i.regno_id is not None for i in _eventi_che_concedono(db)):
-        loro = [x for x in chi if isinstance(x, (Character, Npc))]
-        IN._riallinea(db, loro + [e for x in loro for e in _pet(db, x)])
+        IN._riallinea(db, _con_pet(db, chi))
 
 
 def esemplare_cambiato(db: Session, e) -> None:

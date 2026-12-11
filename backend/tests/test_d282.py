@@ -79,7 +79,7 @@ def test_d282_un_titolo_unico_resta_unico_fra_pg_e_png(client, master):
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
-        db.add(PgTitolo(pg_id=KELVIN, npc_id=nid, titolo_id=tid))  # un portatore solo
+        db.add(PgTitolo(titolo_id=tid))  # senza portatore non entra (D522)
         with pytest.raises(IntegrityError):
             db.flush()
 

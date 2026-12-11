@@ -1,6 +1,7 @@
 // Organizzazioni e reputazione sullo schermo del Master (D329–D336): come si dicono le cose al tavolo e come si
 // controllano i moduli prima di mandarli. Le regole (esclusiva, numeri, requisiti, scala, fascia) le applica il
 // server: qui si leggono i suoi campi e si fermano solo gli errori di battitura.
+import { nomePortatore } from "./portatori.ts";
 import type { FlagTipo, GenereRequisito, Membro, OrgBreve, Rango, TipoOrg } from "../api/organizzazioni";
 import { voc } from "./vocabolari.ts";
 import type { EventoReputazione, Fascia, TipoBersaglio } from "../api/reputazione";
@@ -65,8 +66,7 @@ export function ordinaMembri(membri: Membro[], ranghi: Pick<Rango, "id" | "ordin
   return [...membri].sort((a, b) => peso(b) - peso(a) || a.nome.localeCompare(b.nome, "it"));
 }
 /** «Aldric (PNG)». */
-const NOMI_MEMBRO: Record<string, string> = { pg: "PG", npc: "PNG", creatura: "creatura" };
-export const membroConTipo = (m: Pick<Membro, "nome" | "tipo">): string => `${m.nome} (${NOMI_MEMBRO[m.tipo] ?? m.tipo})`;
+export const membroConTipo = (m: Pick<Membro, "nome" | "tipo">): string => `${m.nome} (${nomePortatore(m.tipo)})`;
 /** «3/10» o «3» senza limite. */
 export const testoPosti = (n: number, max: number | null | undefined): string => (max ? `${n}/${max}` : String(n));
 

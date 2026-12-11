@@ -8,6 +8,7 @@
 - la revisione 0131 avanti, indietro e di nuovo avanti.
 """
 import pytest
+import sqlalchemy as sa
 from alembic import command
 from sqlalchemy import select
 
@@ -217,11 +218,12 @@ def test_revisione_0131_avanti_indietro_avanti(client, master, p2):
     with SessionLocal() as db:
         assert db.scalar(select(Voce.id).where(Voce.tipo == "dotazione")) is None and db.get(Voce, mia) is None
         assert not db.scalar(select(Concessione.vincolata).where(Concessione.oggetto_id == inc))
-        assert {r.concessione_id for r in db.scalars(select(PgAbilita).where(PgAbilita.abilita_id == inc))} == {None}
+        pa = sa.table("pg_abilita", sa.column("abilita_id"), sa.column("concessione_id"))  # lo schema di allora (D522)
+        assert set(db.scalars(sa.select(pa.c.concessione_id).where(pa.c.abilita_id == inc))) == {None}
         guerriero = id_classe("Guerriero")
         # la classe attuale di Kelvin non è più del ramo del Mago: la sua passiva resta com'è
-        from app.models import PgClasse
-        db.add(PgClasse(pg_id=kel, classe_id=guerriero, livello_ottenuta=2))
+        pc = sa.table("pg_classe", *(sa.column(c) for c in ("pg_id", "classe_id", "livello_ottenuta", "acquisita_at")))
+        db.execute(pc.insert().values(pg_id=kel, classe_id=guerriero, livello_ottenuta=2, acquisita_at=""))
         db.commit()
     for nome in QUATTRO:
         assert set(KIT_COMUNE) <= set(_kit(id_classe(nome))), nome

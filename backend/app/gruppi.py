@@ -31,6 +31,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import memo
 from . import engine as E
 from . import organizzazioni as OR
@@ -39,7 +40,7 @@ from . import status as ST
 from . import status_istanze as SI
 from . import uso as USO
 from .accesso import per_id
-from .models import Appartenenza, Character, CreaturaIstanza, Npc, Regno, Voce
+from .models import Appartenenza, Character, CreaturaIstanza, Regno, Voce
 
 NOME_MAX = 80
 MEMBRI_MAX = 60
@@ -184,8 +185,7 @@ def risolvi_membri(db: Session, righe) -> list:
     out, visti = [], set()
     for r in righe or []:
         tipo, pid = (r.get("tipo"), r.get("id")) if isinstance(r, dict) else (getattr(r, "tipo", None), getattr(r, "id", None))
-        modello = SI.TIPI.get(tipo)
-        p = db.get(modello, pid) if modello is not None and isinstance(pid, int) else None
+        p = PT.prendi(db, tipo, pid)
         if p is None:
             raise GruppoNonValido(f"Membro non trovato: {tipo} {pid}.")
         if (tipo, pid) not in visti:
@@ -225,17 +225,16 @@ def imposta_membri(db: Session, g: Regno, chi: list, *, avvisi_tempo: list | Non
     fermano (D331, forzato). D480: un PG che entra indietro rispetto al presente del gruppo lo raggiunge; uno avanti
     resta dov'è, e l'avviso per il Master si aggiunge a `avvisi_tempo` (`presenti.allinea_al_gruppo`). Ritorna
     [{nome, da}] di chi è passato da un altro gruppo."""
-    voluti = {(SI.COLONNA[type(p)], p.id): p for p in chi}
+    voluti = {p.portatore_id: p for p in chi}
     spostati = []
     usciti = []
     restano: list = []
     for a in OR.righe(db, g):
-        k = next((c, getattr(a, c)) for c in SI.MODELLO if getattr(a, c) is not None)
-        if k not in voluti:
+        if a.portatore_id not in voluti:
             usciti.append(OR.portatore_di(db, a))
             db.delete(a)
         else:
-            restano.append(voluti.pop(k))
+            restano.append(voluti.pop(a.portatore_id))
     db.flush()
     esclusivo = OR.ha(db, g, OR.ESCLUSIVA)
     for p in voluti.values():
@@ -333,7 +332,7 @@ def allinea(db: Session, g: Regno) -> list[dict]:
     tab = ST.per_scontro(db)
     cbs = []
     for i, p in enumerate(chi):
-        ab = USO.per_motore(db, p) if isinstance(p, (Character, Npc)) else []
+        ab = USO.per_motore(db, p)
         cb = E.combatant(f"g{i}", SI.nome_di(p), "alleati", 1, abilita=ab)
         cb["portatore"] = SI.chiave_di(p)
         cb["status"] = [SI._per_motore(tab, r) for r in SI._righe(db, p)]

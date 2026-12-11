@@ -35,9 +35,10 @@ from datetime import datetime, timezone
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import memo, regole, rules
 from .mech import CD_SECONDI
-from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, CreaturaIstanza, EventoPartecipante, Innesco, Npc, OggettoIstanza,
+from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, OggettoIstanza,
                      Possedimento, Regno, TempoVissuto, ToccoTempo)
 
 FLAG_FERMO = "fermo_nel_tempo"
@@ -45,9 +46,9 @@ GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
 NOTA_MAX = 500
 SCELTE = _SCELTE_CONTATTO
 # l'entità condivisa che un PG tocca, per tipo: la colonna di `tocco_tempo` e di `contatto_tempo`, e il nome nell'API
-COLONNA = {Character: "su_pg_id", Npc: "su_npc_id", CreaturaIstanza: "su_creatura_id",
+COLONNA = {**{m: f"su_{PT.CAMPO[t]}" for t, m in PT.MODELLI.items()},
            OggettoIstanza: "su_oggetto_id", Regno: "su_regno_id", Possedimento: "su_possedimento_id"}
-TIPO = {"su_pg_id": "pg", "su_npc_id": "npc", "su_creatura_id": "creatura", "su_oggetto_id": "oggetto",
+TIPO = {**{f"su_{c}": t for c, t in PT.TIPO_DI_CAMPO.items()}, "su_oggetto_id": "oggetto",
         "su_regno_id": "regno", "su_possedimento_id": "luogo"}  # D481: un luogo è un possedimento
 TOCCO, LETTURA = "tocco", "lettura"
 
@@ -486,8 +487,8 @@ def _entita_di(c) -> tuple[str, int] | tuple[None, None]:
 
 def _nome_entita(db: Session, tipo: str | None, eid: int | None) -> str:
     from . import status_istanze as SI
-    if tipo in ("pg", "npc", "creatura"):
-        p = db.get(SI.TIPI[tipo], eid)
+    if tipo in PT.TIPI:
+        p = PT.prendi(db, tipo, eid)
         return SI.nome_di(p) if p is not None else ""
     if tipo == "oggetto":
         o = db.get(OggettoIstanza, eid)

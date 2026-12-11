@@ -2,6 +2,7 @@
 // personaggio conosce quella definizione del catalogo»: indica la definizione per id e non ne copia né il nome né la
 // meccanica. Ciò che arriva qui è l'abilità effettiva, calcolata dal server a ogni lettura: la definizione più le
 // particolarità dell'istanza. Le abilità di un PG arrivano anche con la sua scheda (`Character.abilita`).
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import type { AbilitaNuova, TipoAbilita } from "./abilita";
 import type { Mech, MechEffect } from "./mech";
@@ -101,7 +102,6 @@ export interface AbilitaConosciuta {
   mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
   varianti: Particolarita[]; specializzazioni: Particolarita[];
 }
-export type TipoPortatore = "pg" | "npc";
 export interface Conosciute {
   portatore: { nome: string; pg_id?: number; npc_id?: number };
   abilita: AbilitaConosciuta[];

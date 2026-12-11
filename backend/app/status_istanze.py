@@ -87,6 +87,8 @@ from datetime import datetime, timezone
 from sqlalchemy import event, inspect, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import avvisi, creature, memo, rules
 from .applicazione import MAX_SECONDI, STACK_MAX  # i limiti di un'istanza (D4: la forma dell'applicazione)
 from . import engine as E
@@ -98,10 +100,6 @@ from .models import (_VEICOLI_STATUS, Appartenenza, Character, CreaturaIstanza, 
 
 log = logging.getLogger("statisfy.status")
 
-Portatore = Character | Npc | CreaturaIstanza
-COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
-MODELLO = {v: k for k, v in COLONNA.items()}
-TIPI = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}  # come le rotte indicano il tipo di portatore
 VEICOLI = _VEICOLI_STATUS  # come uno status arriva addosso a qualcuno (D55): mano, abilita, sistema
 _STESSO = object()  # «non cambiare questo campo»
 _SOLO = "x"  # id del portatore nello stato di lavoro usato fuori dagli scontri
@@ -119,15 +117,12 @@ def _ora() -> str:
 
 def chiave_di(p: Portatore) -> dict:
     """{"pg_id": 3}: il portatore come colonna e id, la forma usata nei contenuti delle richieste e nello stato."""
-    return {COLONNA[type(p)]: p.id}
+    return PT.campi(p)
 
 
 def portatore(db: Session, chiave: dict) -> Portatore | None:
     """Il portatore indicato da {"pg_id": 3} (o npc_id, creatura_id); None se non esiste più."""
-    for col, pid in (chiave or {}).items():
-        if col in MODELLO and isinstance(pid, int) and not isinstance(pid, bool):
-            return db.get(MODELLO[col], pid)
-    return None
+    return PT.da_campi(db, chiave)
 
 
 def nome_di(p: Portatore) -> str:
@@ -137,14 +132,13 @@ def nome_di(p: Portatore) -> str:
 def _righe(db: Session, p: Portatore) -> list[StatusIstanza]:
     """Le istanze addosso al portatore, per id: lette una volta per sessione finché nessuno scrive (app/memo.py,
     scelta 4453; la scheda le chiede quattro volte). Gli oggetti sono quelli della sessione, l'elenco è una copia."""
-    col = getattr(StatusIstanza, COLONNA[type(p)])
     if p.id is None:
         return []
     if not isinstance(p, Character):  # D388: il tempo pigro, prima di leggere ciò che ha addosso
         from . import tempo  # import locale: tempo usa questo modulo
         tempo.vivi(db, p)
     return list(memo.di_sessione(db, ("status_istanze.righe", type(p).__name__, p.id), lambda: list(db.scalars(
-        select(StatusIstanza).where(col == p.id).order_by(StatusIstanza.id))), copia=False))
+        select(StatusIstanza).where(StatusIstanza.portatore_id == p.portatore_id).order_by(StatusIstanza.id))), copia=False))
 
 
 # ---------------------------------------------------------------- le tre operazioni (le sole che scrivono)
@@ -231,7 +225,7 @@ def abilita_immuni(db: Session, p: Portatore) -> list[dict]:
     motore (`immune`: il blocco) e chi toglie lo status a chi è diventato immune (`togli_per_immunita`, D203); lo
     stato di lavoro fuori dagli scontri porta tutte le passive (`passive_di`, D202). Si leggono solo se il portatore
     ne possiede una (`ha_flag`)."""
-    if not isinstance(p, (Character, Npc)) or p.id is None or not PA.ha_flag(db, p, E.IMMUNITA):
+    if not e_portatore(p) or not PA.ha_flag(db, p, E.IMMUNITA):
         return []
     from . import uso as USO  # import locale: uso usa questo modulo
     return [a for a in USO.per_motore(db, p) if E.IMMUNITA in ((a.get("comportamenti") or {}).get("flags") or ())]
@@ -300,8 +294,6 @@ def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami:
     Non è una concessione: una concessione non abbassa mai un'abilità (D88). Non passa dalle regole degli stack:
     ogni blocco è un'istanza a sé, anche dello stesso status, perché riguarda un'abilità precisa.
     Il portatore deve conoscere l'abilità, che deve essere di un tipo con i gradi (incantesimo, miracolo, skill)."""
-    if not isinstance(p, (Character, Npc)):
-        raise IstanzaNonValida("Solo un PG o un PNG ha abilità del catalogo da limitare.")
     sid = ST.risolvi(ST.per_scontro(db), rif)
     if sid is None:
         raise IstanzaNonValida(f"«{rif}» non è uno status del catalogo.")
@@ -329,11 +321,11 @@ def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami:
 def blocchi_di(db: Session, p) -> list[dict]:
     """I blocchi che il portatore ha addosso adesso (D89), nell'ordine in cui sono arrivati:
     [{istanza_id, status_id, nome (dello status), abilita_id, grado, rami, visibile, durata_s}]. Nessuna riga, nessun
-    blocco: costa una lettura. Solo PG e PNG."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    blocco: costa una lettura."""
+    if not e_portatore(p):
         return []
-    col = getattr(StatusIstanza, COLONNA[type(p)])
-    righe = list(db.scalars(select(StatusIstanza).where(col == p.id, StatusIstanza.blocco_abilita_id.is_not(None))
+    righe = list(db.scalars(select(StatusIstanza).where(StatusIstanza.portatore_id == p.portatore_id,
+                                                        StatusIstanza.blocco_abilita_id.is_not(None))
                             .order_by(StatusIstanza.id)))
     return [{"istanza_id": r.id, "status_id": r.status_id, "nome": r.etichetta or db.get(Status, r.status_id).voce.nome,
              "abilita_id": r.blocco_abilita_id, "grado": int(r.blocco_grado),
@@ -354,8 +346,8 @@ def _fonti_ids(db: Session, p: Portatore, *, solo_visibili: bool = False) -> set
 
 def fonti_addosso(db: Session, p) -> list[dict]:
     """Gli status che il portatore ha addosso, come **fonti di concessioni**: [{voce_id, tipo, nome, acquisito_at}],
-    uno per status (da quando ne ha la prima istanza), con gli status da cui derivano. Solo PG e PNG."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    uno per status (da quando ne ha la prima istanza), con gli status da cui derivano."""
+    if not e_portatore(p):
         return []
     righe = _righe(db, p)
     if not righe:
@@ -371,22 +363,18 @@ def fonti_addosso(db: Session, p) -> list[dict]:
 
 
 def portatori_con(db: Session, status_id: int) -> list:
-    """I PG e i PNG che hanno addosso quello status, o uno che ne deriva."""
+    """I portatori che hanno addosso quello status, o uno che ne deriva."""
     genitori = ST.genitori(db)
     ids = [i for i in genitori if status_id in ST.catena_di(genitori, i)]
     if not ids:
         return []
-    out: list = []
-    for modello, col in ((Character, StatusIstanza.pg_id), (Npc, StatusIstanza.npc_id)):
-        out += list(db.scalars(select(modello).where(modello.id.in_(
-            select(col).where(StatusIstanza.status_id.in_(ids), col.is_not(None)))).order_by(modello.id)).unique())
-    return out
+    return PT.detentori(db, StatusIstanza, StatusIstanza.status_id.in_(ids))
 
 
 def fonti_nascoste(db: Session, p) -> set[int]:
     """Gli status che il portatore ha addosso **solo** con istanze nascoste al giocatore (D53), con ciò da cui
     derivano: come fonti di una concessione il giocatore non ne legge il nome."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return set()
     return _fonti_ids(db, p) - _fonti_ids(db, p, solo_visibili=True)
 
@@ -394,7 +382,7 @@ def fonti_nascoste(db: Session, p) -> set[int]:
 def _fonti_prima(db: Session, p) -> set[int] | None:
     """Gli status-fonte che il portatore ha prima di una scrittura; None se non c'è nulla da seguire (non è un PG o
     un PNG, oppure nessuno status del catalogo concede qualcosa: il caso di sempre, che costa una lettura)."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return None
     from . import concessioni  # import locale: concessioni usa questo modulo
     return _fonti_ids(db, p) if concessioni.ci_sono_fonti(db, "status") else None
@@ -473,14 +461,13 @@ def origine_di(db: Session, r: StatusIstanza) -> Portatore | None:
 
 def _mantenute_da(db: Session, p: Portatore) -> list[StatusIstanza]:
     """Le istanze «finché l'origine lo mantiene» di cui `p` è l'origine, su chiunque siano."""
-    col = {Character: StatusIstanza.usata_da_pg_id, Npc: StatusIstanza.usata_da_npc_id,
-           CreaturaIstanza: StatusIstanza.usata_da_creatura_id}[type(p)]
-    return list(db.scalars(select(StatusIstanza).where(StatusIstanza.finche_origine.is_(True), col == p.id)
+    return list(db.scalars(select(StatusIstanza).where(StatusIstanza.finche_origine.is_(True),
+                                                         StatusIstanza.usata_da_portatore_id == p.portatore_id)
                            .order_by(StatusIstanza.id)))
 
 
 def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
-    return portatore(db, {c: getattr(r, c) for c in MODELLO if getattr(r, c) is not None})
+    return PT.entita(db, r.portatore_id)
 
 
 # ---------------------------------------------------------------- lettura
@@ -561,8 +548,7 @@ def _origine_out(db: Session, r: StatusIstanza) -> dict | None:
     p = portatore(db, chi) if chi else None
     if p is None:
         return None
-    tipo = next(t for t, m in TIPI.items() if isinstance(p, m))
-    return {"tipo": tipo, "id": p.id, "nome": nome_di(p)}
+    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": nome_di(p)}
 
 
 def _tratti(db: Session, p: Portatore) -> list[dict]:
@@ -883,9 +869,9 @@ def passive_di(db: Session, p: Portatore) -> list[dict]:
     """**Le abilità passive del portatore, nella forma del motore** (D202): le stesse che un combattente porta in uno
     scontro (`uso.per_motore`, con la condizione d'uso, il dato dei comportamenti e l'intensità della fonte). Fuori
     da uno scontro lo stato di lavoro le porta tutte, così agiscono come in scontro: immunità, resistenze,
-    vulnerabilità, scudi, invulnerabilità, anti-cura, salvavita e ogni altro comportamento. Solo PG e PNG: l'esemplare
-    di una creatura non ha abilità del catalogo."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    vulnerabilità, scudi, invulnerabilità, anti-cura, salvavita e ogni altro comportamento. Di ogni
+    portatore (D522)."""
+    if not e_portatore(p):
         return []
     from . import uso as USO  # import locale: uso usa questo modulo
     return [a for a in USO.per_motore(db, p) if a.get("tipo_abilita") == "passiva"]
@@ -895,7 +881,7 @@ def spese_su(db: Session, p: Portatore, cb: dict) -> None:
     """**Lo scudo che le passive del portatore hanno già speso entra nello stato** (`passive_spese`, come il motore lo
     tiene): fuori dagli scontri (D215) e quando il portatore entra in uno scontro (D219: lo scudo è uno solo, e uno
     scontro comincia con quello che resta). Si legge da app/ricariche.py, il solo modulo che lo scrive."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return
     from . import ricariche, uso as USO  # import locale: si leggono solo qui
     cb["passive_spese"] = {USO.chiave_uso(a): {"scudo": q} for a, q in ricariche.spese(db, p).items()}
@@ -906,7 +892,7 @@ def scrivi_spese_da(db: Session, p: Portatore, cb: dict) -> None:
     ricariche (`ricariche.scrivi_spese`): per ogni abilità passiva del combattente, lo scudo assorbito in parte che lo
     stato ricorda; 0 = intero (esaurito è stato un uso, o la sua ricarica è finita). Solo se lo stato lo ha letto
     (`spese_su`): un combattente che non lo conosce non lo riscrive."""
-    if "passive_spese" not in cb or not isinstance(p, (Character, Npc)) or p.id is None:
+    if "passive_spese" not in cb or not e_portatore(p):
         return
     from . import ricariche, uso as USO  # import locale: si legge solo qui
     spese = {aid: 0.0 for aid in (ab.get("abilita_id") for ab in cb.get("abilita") or []
@@ -959,19 +945,19 @@ def _metti_valori(cb: dict, valori: dict) -> None:
 
 def _scatti_dei_tratti(db: Session, p: Portatore) -> dict[int, int]:
     """{status: secondi dall'ultimo scatto} degli status che il portatore ha come tratto (`tratto_scatto`)."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return {}
-    col = getattr(TrattoScatto, COLONNA[type(p)])
-    return {r.status_id: int(r.scatto_s) for r in db.scalars(select(TrattoScatto).where(col == p.id))}
+    return {r.status_id: int(r.scatto_s) for r in db.scalars(select(TrattoScatto)
+                                                             .where(TrattoScatto.portatore_id == p.portatore_id))}
 
 
 def _scrivi_scatti_dei_tratti(db: Session, p: Portatore, scatti: dict[int, int]) -> None:
     """I secondi dall'ultimo scatto dei tratti a scatti del portatore (D48): {status: secondi}; 0 = nessuna riga. Gli
     status che `scatti` non nomina non si toccano."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return
-    col = getattr(TrattoScatto, COLONNA[type(p)])
-    righe = {r.status_id: r for r in db.scalars(select(TrattoScatto).where(col == p.id))}
+    righe = {r.status_id: r for r in db.scalars(select(TrattoScatto)
+                                                .where(TrattoScatto.portatore_id == p.portatore_id))}
     for sid, s in scatti.items():
         s = int(s or 0) % rules.turno_secondi()
         r = righe.get(sid)
@@ -979,7 +965,7 @@ def _scrivi_scatti_dei_tratti(db: Session, p: Portatore, scatti: dict[int, int])
             if r is not None:
                 db.delete(r)
         elif r is None:
-            db.add(TrattoScatto(**chiave_di(p), status_id=sid, scatto_s=s))
+            db.add(TrattoScatto(portatore_id=p.portatore_id, status_id=sid, scatto_s=s))
         elif r.scatto_s != s:
             r.scatto_s = s
     db.flush()
@@ -1191,7 +1177,7 @@ TICK = ("tick_danno", "tick_cura")
 
 
 def _con_passive_a_turno(db: Session, p: Portatore) -> bool:
-    return isinstance(p, (Character, Npc)) and p.id is not None and any(PA.ha_flag(db, p, f) for f in TICK)
+    return e_portatore(p) and any(PA.ha_flag(db, p, f) for f in TICK)
 
 
 def passive_a_turno(db: Session, p: Portatore, abilita: list[dict] | None = None) -> list[dict]:
@@ -1486,7 +1472,7 @@ def raggiunto_da(db: Session, p: Portatore | None, abilita_id: int | None) -> bo
     «Invoca» comprende le sue specializzazioni). La porta il bersaglio, da qualunque fonte (D112). Una passiva con una
     condizione d'uso vale solo durante un'azione (D112): fuori da lì non dà portata."""
     from . import abilita as AB, catalogo, dati_comportamento as DC  # import locale: si leggono solo qui
-    if abilita_id is None or not isinstance(p, (Character, Npc)) or p.id is None:
+    if abilita_id is None or not e_portatore(p):
         return False
     righe = PA._righe(db, p)
     flags = catalogo.flag_di(db, {r.abilita_id for r in righe})
@@ -1516,7 +1502,7 @@ def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | N
     cb = in_scontro(stato, origine)
     if cb is not None and not cb.get("vivo", True):
         return f"{nome} è a terra"
-    if r.veicolo == "abilita" and isinstance(origine, (Character, Npc)) and r.origine_pg_abilita_id is None \
+    if r.veicolo == "abilita" and e_portatore(origine) and r.origine_pg_abilita_id is None \
             and r.origine_voce_id is not None:
         voce = db.get(Voce, r.origine_voce_id)
         if voce is not None and voce.tipo == "abilita" and PA.conosce(db, origine, voce.id) is None:
@@ -1623,15 +1609,8 @@ def _immuni_da_controllare(db: Session) -> list:
     hanno uno status addosso."""
     segnati = db.info.pop(CHIAVE_IMMUNI, None) or set()
     if TUTTI in segnati:
-        righe = db.execute(select(StatusIstanza.pg_id, StatusIstanza.npc_id, StatusIstanza.creatura_id).distinct()).all()
-        segnati = {(col, i) for r in righe for col, i in zip(("pg_id", "npc_id", "creatura_id"), r) if i is not None}
-    out = []
-    modello = {col: m for m, col in COLONNA.items()}
-    for col, pid in sorted(segnati, key=str):
-        p = db.get(modello[col], pid)
-        if p is not None:
-            out.append(p)
-    return out
+        segnati = set(db.scalars(select(StatusIstanza.portatore_id).distinct()))
+    return [p for p in (PT.entita(db, pid) for pid in sorted(segnati)) if p is not None]
 
 
 def _segna_immuni(session: Session) -> None:
@@ -1644,8 +1623,7 @@ def _segna_immuni(session: Session) -> None:
     segnati = session.info.setdefault(CHIAVE_IMMUNI, set())
     for o in session.new:
         if isinstance(o, PgAbilita):  # D346: anche l'esemplare di una creatura conosce abilità sue
-            segnati.add(next(((c, getattr(o, c)) for c in ("pg_id", "npc_id", "creatura_id")
-                              if getattr(o, c) is not None), ("pg_id", None)))
+            segnati.add(o.portatore_id)
     if DC.toccano([*session.new, *session.dirty, *session.deleted], E.IMMUNITA) \
             or any(isinstance(o, Abilita) for o in session.dirty):
         segnati.add(TUTTI)
@@ -1664,15 +1642,15 @@ def _segna_aure(session: Session) -> None:
     in un gruppo. Chi perde l'aura o se ne va lo vede `controlla_mantenuti`."""
     segnati = session.info.setdefault(CHIAVE_AURE, set())
     for o in session.new:
-        if isinstance(o, PgAbilita) and o.creatura_id is None and _da_passiva(session, o.abilita_id):
-            segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
-        elif isinstance(o, Appartenenza) and (o.pg_id is not None or o.npc_id is not None):
-            segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+        if isinstance(o, PgAbilita) and _da_passiva(session, o.abilita_id):
+            segnati.add(o.portatore_id)
+        elif isinstance(o, Appartenenza):
+            segnati.add(o.portatore_id)
     for o in session.dirty:
-        if isinstance(o, PgRisorsa) and o.creatura_id is None:
+        if isinstance(o, PgRisorsa):
             h = inspect(o).attrs.attuale.history
             if h.deleted and h.deleted[0] is not None and h.deleted[0] <= 0 and (o.attuale is None or o.attuale > 0):
-                segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+                segnati.add(o.portatore_id)
         elif isinstance(o, Scontro) and inspect(o).attrs.active.history.has_changes() and not o.active:
             segnati.add(TUTTI)
     if not segnati:
@@ -1686,11 +1664,10 @@ def _riapplica_aure(db: Session) -> None:
     if not segnati:
         return
     from . import gruppi  # import locale: gruppi usa questo modulo
-    modello = {"pg_id": Character, "npc_id": Npc}
     if TUTTI in segnati:
         scelti = gruppi.tutti(db)
     else:
-        portatori = [p for p in (db.get(modello[c], i) for c, i in sorted(segnati)) if p is not None]
+        portatori = [p for p in (PT.entita(db, pid) for pid in sorted(segnati)) if p is not None]
         scelti = list({g.voce_id: g for g in (gruppi.gruppo_di(db, p) for p in portatori) if g is not None}.values())
     stato = scontro_attivo(db)
     for g in scelti:

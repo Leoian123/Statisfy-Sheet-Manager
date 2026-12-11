@@ -2,6 +2,7 @@
 // seggi e successione, avvisi, dominio e storia (gli inneschi: api/inneschi.ts, D358). Più la moneta di conto della campagna (D323–D326), che sta
 // fra le rotte del catalogo degli oggetti (`/api/catalogo/moneta-di-conto`). Tutto per id; le regole le applica solo
 // il server. Le viste del giocatore (`/regni/pubblici`) hanno il loro client, non questo.
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import type { CartaRegno } from "./types";
 import type { AccessoRegno } from "../lib/regniPartenza";
@@ -10,7 +11,7 @@ const enc = encodeURIComponent;
 const R = "/regni";
 
 export interface Breve { id: number; nome: string }
-export type TipoTitolare = "pg" | "npc" | "regno";
+export type TipoTitolare = TipoPortatore | "regno";
 export type TipoChi = TipoTitolare | "seggio";
 /** Un titolare, un amministratore, un occupante, un vassallo o un signore, come lo rende il server. */
 export interface Entita { tipo: TipoChi; id: number; nome: string }
@@ -95,8 +96,8 @@ export interface RegnoDettaglio extends Regno {
 }
 export interface Successione {
   seggio_id: number; seggio: string; legge: Breve | null;
-  elettori: { tipo: "pg" | "npc"; id: number; nome: string; via: string }[];
-  candidati: { tipo: "pg" | "npc"; id: number; nome: string; via: string }[];
+  elettori: { tipo: TipoPortatore; id: number; nome: string; via: string }[];
+  candidati: { tipo: TipoPortatore; id: number; nome: string; via: string }[];
   decide: "elettori" | "master"; giocatori_fra_elettori: boolean; testo: string;
 }
 export interface AvvisoRegno {

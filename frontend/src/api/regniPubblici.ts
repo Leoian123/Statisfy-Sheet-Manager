@@ -1,12 +1,13 @@
 // I regni per ogni utente (passo 2 dei regni, D289–D326): ciò che un giocatore sa dei regni (`/api/regni/pubblici`,
 // D308) e il suo PG con i regni (`/api/regni/pg/{id}`: cittadinanza, possedimenti, dominio). Chi vede cosa lo decide
 // il server; le rotte del Master sono in api/regni.ts.
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import type { RegnoBreve } from "./types";
 
 export interface Breve { id: number; nome: string }
 /** Chi siede, chi tiene, chi amministra: di un PNG solo il nome (il server non manda l'id). */
-export interface ChiPubblico { tipo: "pg" | "npc" | "regno" | "seggio"; id?: number | null; nome: string; nascosto?: boolean }
+export interface ChiPubblico { tipo: TipoPortatore | "regno" | "seggio"; id?: number | null; nome: string; nascosto?: boolean }
 export interface Quota { nome: string; quota: number }
 
 export interface RelazionePubblica {

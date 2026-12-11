@@ -4,6 +4,7 @@
 // D80). Un titolo non ha modificatori suoi: un bonus è un'abilità passiva che lo porta, concessa dal titolo (D82);
 // `bonus` nel corpo la crea e la concede in un solo gesto. D113 §3: una fonte ha anche la sua lista di **statistiche che
 // dà** (bonus fissi, per id, vincolati o no come ogni concessione). I numeri li calcola solo il server.
+import type { TipoPossessore } from "../lib/portatori";
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
 import type { Character, Npc } from "./types";
@@ -50,7 +51,7 @@ export interface TitoloDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string; unico: boolean;
   alias: string[]; stato: string; archiviata: boolean;
   /** D282: anche un PNG (`tipo` «png»); un titolo unico resta unico fra PG e PNG */
-  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: { id: number; nome: string; tipo?: "pg" | "png" }[];
+  statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: { id: number; nome: string; tipo?: TipoPossessore }[];
 }
 export interface Concedibili {
   abilita: { id: number; nome: string; tipo: string; x: number; archiviata: boolean }[];

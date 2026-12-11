@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CONC
 from .. import oggetti, oggetto_parti, rules, statistiche
 from .. import statistiche_fonte as SF
+from .. import portatore as PT
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -313,7 +314,7 @@ def _portatore(db: Session, p: PortatoreIn):
 
 
 def _istanze(db: Session, chi) -> dict:
-    return {"tipo": next(k for k, m in oggetti.TIPI_PORTATORE.items() if isinstance(chi, m)), "id": chi.id,
+    return {"tipo": PT.tipo_di(chi), "id": chi.id,
             "istanze": oggetto_parti.leggi(db, chi, oggetti.di(db, chi), master=True)}  # D507
 
 

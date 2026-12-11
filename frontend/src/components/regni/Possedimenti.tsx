@@ -48,7 +48,7 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
       <div className="ab-lato">
         <Win title="Possedimenti" className="ab-elenco" right={<button type="button" className="btn primary" onClick={() => onApri("nuovo")}>Nuovo possedimento</button>}>
           <div className="ab-filtri">
-            <SceltaChi dati={dati} tipi={["regno", "pg", "npc"]} value={tit} onChange={onTit} vuota="Tutti i titolari" label="Titolare" />
+            <SceltaChi dati={dati} tipi={["regno", "pg", "npc", "creatura"]} value={tit} onChange={onTit} vuota="Tutti i titolari" label="Titolare" />
           </div>
           <InlineError message={err} />
           {visibili.length > 0 && <CasellaTutti s={s} ids={visibili.map((p) => p.id)} />}
@@ -194,7 +194,7 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
         <SceltaId opzioni={tutti.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, nome: x.nome }))} value={contenitore} onChange={setContenitore} vuota="Nessun contenitore" label="Contenitore" />
       </Campo>
       <Campo label="Amministratore" title="Il re tiene la città, il governatore la amministra">
-        <SceltaChi dati={dati} tipi={["npc", "pg", "seggio"]} value={amm} onChange={setAmm} vuota="Nessuno" label="Amministratore" />
+        <SceltaChi dati={dati} tipi={["npc", "pg", "creatura", "seggio"]} value={amm} onChange={setAmm} vuota="Nessuno" label="Amministratore" />
       </Campo>
       <Campo label="Portata" title={`Vuota = quella del tipo${p.portata_propria == null && p.portata != null ? ` (${p.portata})` : ""}`}>
         <input className="input num" inputMode="decimal" value={portata} placeholder={p.portata_propria == null && p.portata != null ? String(p.portata) : "del tipo"} onChange={(e) => setPortata(e.target.value)} />
@@ -232,7 +232,7 @@ function Passaggio({ p, dati, busy, onPassa }: { p: Possedimento; dati: Dati; bu
   const uguale = chi === chiaveChi(p.titolare);
   return (
     <div className="mi-veloce">
-      <SceltaChi dati={dati} tipi={["regno", "pg", "npc"]} value={chi} onChange={setChi} vuota="Nessuno (terra di nessuno)" label="Nuovo titolare" disabled={busy} />
+      <SceltaChi dati={dati} tipi={["regno", "pg", "npc", "creatura"]} value={chi} onChange={setChi} vuota="Nessuno (terra di nessuno)" label="Nuovo titolare" disabled={busy} />
       <input className="input" placeholder="motivo (conquista, eredità, dote…)" aria-label="Motivo" maxLength={500} value={motivo} disabled={busy} onChange={(e) => setMotivo(e.target.value)} />
       <button type="button" className="btn primary rg-mini" disabled={busy || uguale} title={uguale ? "Scegli un titolare diverso" : "Adesso sull'orologio, con la storia"}
         onClick={async () => { if (await onPassa(chi, motivo.trim())) setMotivo(""); }}>Passa di mano</button>
@@ -288,7 +288,7 @@ function NuovoPossedimento({ dati, tutti, tit, onCreato, onPezzi }: {
       <Campo label="Nome"><input className="input" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></Campo>
       <Campo label="Tipo"><SceltaId opzioni={pezziDi(dati, "tipo_possedimento")} value={tipo} onChange={setTipo} label="Tipo di possedimento"
         crea={{ cosa: "il tipo di possedimento", fai: async (n) => { const p = await regniApi.creaPezzo("tipo_possedimento", n); onPezzi?.(); return p.id; } }} /></Campo>
-      <Campo label="Titolare"><SceltaChi dati={dati} tipi={["regno", "pg", "npc"]} value={titolare} onChange={setTitolare} vuota="Nessuno (terra di nessuno)" label="Titolare" /></Campo>
+      <Campo label="Titolare"><SceltaChi dati={dati} tipi={["regno", "pg", "npc", "creatura"]} value={titolare} onChange={setTitolare} vuota="Nessuno (terra di nessuno)" label="Titolare" /></Campo>
       <Campo label="Dentro"><SceltaId opzioni={tutti.map((x) => ({ id: x.id, nome: x.nome }))} value={contenitore} onChange={setContenitore} vuota="Nessun contenitore" label="Contenitore" /></Campo>
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
       <p className="hint ab-largo">Numeri, amministratore, capitale, portata e posizione si danno nella scheda, dopo.</p>

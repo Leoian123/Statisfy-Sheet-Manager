@@ -464,10 +464,9 @@ def test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_forei
     with engine.connect() as conn:
         insp = inspect(conn)
         fk = {f["name"]: (f["referred_table"], f["options"].get("ondelete")) for f in insp.get_foreign_keys("ricarica")}
-        assert fk == {"fk_ricarica_pg_id_characters": ("characters", "CASCADE"), "fk_ricarica_npc_id_npcs": ("npcs", "CASCADE"),
-                      "fk_ricarica_abilita_id_abilita": ("abilita", "CASCADE"),
-                      "fk_ricarica_creatura_id_creatura_istanza": ("creatura_istanza", "CASCADE")}  # D400
-        assert {u["name"] for u in insp.get_unique_constraints("ricarica")} == {"uq_ricarica_pg_id_abilita_id", "uq_ricarica_npc_id_abilita_id", "uq_ricarica_creatura_id_abilita_id"}
+        assert fk == {"fk_ricarica_portatore_id_portatore": ("portatore", "CASCADE"),  # D522
+                      "fk_ricarica_abilita_id_abilita": ("abilita", "CASCADE")}
+        assert {u["name"] for u in insp.get_unique_constraints("ricarica")} == {"uq_ricarica_portatore_id_abilita_id"}
         assert "istanza_id" not in {c["name"] for c in insp.get_columns("ricarica")}
 
 

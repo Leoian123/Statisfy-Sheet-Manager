@@ -294,6 +294,23 @@
   "miracolo",
   "incantesimo"
  ],
+ "portatori": [
+  {
+   "v": "pg",
+   "nome": "PG",
+   "plurale": "PG"
+  },
+  {
+   "v": "npc",
+   "nome": "PNG",
+   "plurale": "PNG"
+  },
+  {
+   "v": "creatura",
+   "nome": "Esemplare",
+   "plurale": "Esemplari"
+  }
+ ],
  "atteggiamenti": [
   {
    "v": "ostile",

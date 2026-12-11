@@ -290,7 +290,6 @@ def storia(db: Session, pg: Character) -> list[dict]:
     return out
 
 
-
 # ---------------------------------------------------------------- nel tempo (D382)
 
 def nome_evento(db: Session, e: ReputazioneEvento) -> str:

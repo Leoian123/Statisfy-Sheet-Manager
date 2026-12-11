@@ -30,7 +30,7 @@ def magia_di(db, p) -> dict:
 def npc_input(n: Npc) -> dict:
     """Dati per le regole di un PNG portatore di risorse (D29): le sue righe di statistica e le risorse che ha."""
     db = object_session(n)
-    stats = statistiche.righe_png(db, n.id)
+    stats = statistiche.del_portatore(db, n)
     # D233: un PNG senza statistiche (scritto a mano) ha i numeri di una creatura della scala del suo livello
     ris = risorse.possedute(n, stats) if stats else risorse.della_scala(db, n)
     return rules.con_modificatori({"stats": stats, "risorse": ris, **({} if stats else {"scala": True})},
@@ -46,7 +46,8 @@ def creature_input(e: CreaturaIstanza) -> dict:
     if famigli.ha_statistiche(db, e):
         return famigli.scheda(db, e)
     # D233/D238: senza statistiche, precisione, evasione e danno della scala del suo livello (la vita resta la sua)
-    return rules.con_modificatori({"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True},
+    return rules.con_modificatori({"stats": statistiche.del_portatore(db, e), "risorse": risorse.dell_esemplare(db, e),
+                                   "scala": True},
                                   modificatori.del_portatore(db, e))
 
 

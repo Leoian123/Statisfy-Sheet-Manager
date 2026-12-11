@@ -1,6 +1,7 @@
 // Status addosso ai portatori (/api/status, solo Master): il Master dà, toglie e modifica uno status su un PG, un PNG
 // o l'esemplare di una creatura, in qualunque momento. Lo status si sceglie dal catalogo; le regole (stack, soglia,
 // combinazioni) le applica solo il server. Gli status di un PG arrivano anche con la sua scheda (`Character.status`).
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import type { Maledizione, StatusAddosso } from "./types";
 import { turnoSecondi } from "../lib/vocabolari.ts";
@@ -15,7 +16,6 @@ export interface StatusDef {
   /** i flag, propri ed ereditati: `maledizione` = è una maledizione (D341) */
   flags?: string[];
 }
-export type TipoPortatore = "pg" | "npc" | "creatura";
 export interface Addosso {
   portatore: { nome: string; pg_id?: number; npc_id?: number; creatura_id?: number };
   status: StatusAddosso[];

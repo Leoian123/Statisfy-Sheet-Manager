@@ -59,8 +59,8 @@ Rispondi in ordine; la prima risposta «sì» decide.
    ramo: si scrive con i pezzi (una condizione dell'abilità, una concessione, un parametro). Se i pezzi non bastano,
    **manca un pezzo**: chiedi quale, non «che cosa deve succedere in questo caso» (D112, D119).
 4. **È grammatica del motore?** → se esiste già, importala da dove sta; se è nuova, chiedi prima di scriverla.
-5. **Si lega a un portatore** (PG, PNG, esemplare)? → segui la forma che c'è e dichiara quali portatori ammette.
-   Un'entità `portatore` unica è un punto aperto: non introdurla da solo.
+5. **Si lega a un portatore** (PG, PNG, esemplare)? → una colonna `portatore_id` verso `portatore` (D522, D522-T), che
+   ammette ogni portatore. Tipi, classi ed etichette stanno in `backend/app/portatore.py`.
 6. **È un tipo TypeScript?** → rispecchia ciò che il server manda; non ridefinire tipi, etichette o elenchi che il
    server già fornisce.
 7. **Nessuna delle precedenti** → è un dettaglio tecnico: vedi l'albero qui sotto.

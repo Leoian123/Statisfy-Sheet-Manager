@@ -34,6 +34,7 @@ import re
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session, object_session
 
+from .portatore import Portatore
 from . import catalogo, memo, rules
 from .models import (_ASPETTI_RISORSA, Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa,
                      Risorsa, RisorsaRigenerazione, Statistica, VoceFlag)
@@ -598,8 +599,8 @@ def _sessione(p) -> Session:
 def _righe(db: Session, p) -> list[PgRisorsa]:
     if isinstance(p, Character):
         return list(p.righe_risorsa)
-    col = PgRisorsa.creatura_id if isinstance(p, CreaturaIstanza) else PgRisorsa.npc_id
-    return list(db.scalars(select(PgRisorsa).where(col == p.id).order_by(PgRisorsa.risorsa_id)))
+    return list(db.scalars(select(PgRisorsa).where(PgRisorsa.portatore_id == p.portatore_id)
+                           .order_by(PgRisorsa.risorsa_id)))
 
 
 def leggi_esemplare(db: Session, e: CreaturaIstanza) -> dict[int, float | None]:
@@ -622,7 +623,7 @@ def scrivi_esemplare(db: Session, e: CreaturaIstanza, valori: dict[int, float],
         mx = float(rules.clean(max(0.0, rules.num(mx)))) if mx is not None else None
         riga = attuali.get(rid)
         if riga is None:
-            db.add(PgRisorsa(creatura_id=e.id, risorsa_id=rid, attuale=v, massimo=mx))
+            db.add(PgRisorsa(portatore_id=e.portatore_id, risorsa_id=rid, attuale=v, massimo=mx))
             cambiato = True
             continue
         if riga.attuale != v:
@@ -729,7 +730,7 @@ def della_scala(db: Session, p: Npc) -> list[dict]:
     return [vita, *([mana] if mana is not None else []), *altre]
 
 
-def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
+def possedute(p: Portatore, stats: list[dict]) -> list[dict]:
     """Le risorse che il portatore possiede (definizione più valore `attuale`), date le sue righe di statistica.
     Un PG ha sempre quelle di sistema; un PNG solo quelle di cui ha la riga."""
     db = _sessione(p)
@@ -750,7 +751,7 @@ def _tocca(p) -> None:
         p.version = (p.version or 0) + 1
 
 
-def piene(p: Character | Npc | CreaturaIstanza) -> None:
+def piene(p: Portatore) -> None:
     """**Le risorse piene al massimo di adesso** (D431, il level up): un valore mai toccato vale il massimo, così il
     massimo nuovo (le statistiche salite) è già quello letto, senza calcolarlo qui."""
     db = _sessione(p)
@@ -763,7 +764,7 @@ def piene(p: Character | Npc | CreaturaIstanza) -> None:
         _tocca(p)
 
 
-def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
+def scrivi(p: Portatore, valori: dict, ri: dict) -> bool:
     """Porta i valori attuali del portatore a `valori` ({chiave API: valore}); le risorse non indicate restano come
     sono. `ri` = dati della scheda per le regole (serialize.rules_input): dice quali risorse possiede ora.
     Crea le righe che mancano e toglie quelle delle risorse che non possiede più (statistica rimossa).
@@ -779,7 +780,7 @@ def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
             if isinstance(p, Character):
                 p.righe_risorsa.append(riga)
             else:
-                setattr(riga, "creatura_id" if isinstance(p, CreaturaIstanza) else "npc_id", p.id)
+                riga.portatore_id = p.portatore_id
                 db.add(riga)
             cambiato = True
         if valori.get(d["code"]) is not None:
@@ -815,7 +816,7 @@ def _segue(db: Session, risorsa_id: int) -> list[int]:
     return next((list(d["segue"]) for d in definizioni(db) if d["id"] == risorsa_id), [])
 
 
-def allinea(p: Character | Npc) -> bool:
+def allinea(p: Portatore) -> bool:
     """Porta le righe di risorsa del portatore a ciò che le sue statistiche dicono (D37): una risorsa che segue una
     statistica c'è per chi ha quella statistica e non c'è per chi non la ha. Le altre righe non si toccano.
     È il punto unico della regola «statistica e risorsa vanno insieme»: app/statistiche.py lo chiama ogni volta che
@@ -834,7 +835,7 @@ def allinea(p: Character | Npc) -> bool:
             if isinstance(p, Character):
                 p.righe_risorsa.append(riga)
             else:
-                riga.npc_id = p.id
+                riga.portatore_id = p.portatore_id
                 db.add(riga)
             cambiato = True
         elif not sua and riga is not None:
@@ -850,7 +851,7 @@ def allinea(p: Character | Npc) -> bool:
     return cambiato
 
 
-def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | None = None) -> PgRisorsa:
+def assegna(db: Session, p: Portatore, risorsa_id: int, attuale: float | None = None) -> PgRisorsa:
     """Dà al portatore una risorsa del catalogo (D9: «la possiede solo se gli è stata assegnata»). Senza `attuale`
     parte dal massimo. Se la risorsa segue una statistica, il portatore riceve anche quella (D37), con valori a zero:
     l'una senza l'altra non ha senso."""
@@ -865,7 +866,7 @@ def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | N
         if isinstance(p, Character):
             p.righe_risorsa.append(riga)
         else:
-            riga.npc_id = p.id
+            riga.portatore_id = p.portatore_id
             db.add(riga)
     riga.attuale = None if attuale is None else float(rules.clean(max(0.0, rules.num(attuale))))
     _tocca(p)
@@ -873,7 +874,7 @@ def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | N
     return riga
 
 
-def togli(db: Session, p: Character | Npc, risorsa_id: int) -> None:
+def togli(db: Session, p: Portatore, risorsa_id: int) -> None:
     """Toglie al portatore una risorsa del catalogo. Quelle di sistema non si tolgono a un PG. Se la risorsa segue
     una statistica, si toglie anche quella (D37)."""
     r = db.get(Risorsa, risorsa_id)
@@ -934,7 +935,7 @@ def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
     return out
 
 
-def rigenera(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
+def rigenera(p: Portatore, ri: dict, secondi: int, contesto_id: int) -> dict:
     """Reazione al tempo «rigenerazione» (D15, D29, D38): ogni risorsa che il portatore possiede e che ha una regola
     nel contesto cambia di quanto dice la regola per il tempo trascorso, mai oltre il massimo né sotto zero. Il valore
     si salva esatto. Vale per ogni portatore, non solo per i PG. Ritorna {chiave API: {gain, value, label}}."""

@@ -1,5 +1,6 @@
 // Le organizzazioni e la reputazione del PG per il giocatore (passo 2): solo ordine e testi di ciò che manda il server
 // (fascia, portata, fascia successiva, rango). Nessuna regola qui: le fasce emergono dal valore sul server (D334).
+import { nomePortatore } from "./portatori.ts";
 import type { MembroOrganizzazione, OrganizzazionePg, ReputazionePg, TipoBersaglio } from "../api/organizzazioniGiocatore";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -72,11 +73,9 @@ export function ordinaOrganizzazioni(list: OrganizzazionePg[]): OrganizzazionePg
   return [...list].sort((a, b) => peso(a) - peso(b) || perNome(a.tipo?.nome ?? "", b.tipo?.nome ?? "") || perNome(a.nome, b.nome) || a.id - b.id);
 }
 
-const ETICHETTA_MEMBRO: Record<string, string> = { npc: "PNG", creatura: "creatura" };
-
 /** Un membro in una riga: «Marta (Arcialchimista, PNG)»; un PG senza rango è solo il nome. */
 export function testoMembro(m: MembroOrganizzazione): string {
-  const dentro = [m.rango?.nome, ETICHETTA_MEMBRO[m.tipo]].filter(Boolean).join(", ");
+  const dentro = [m.rango?.nome, m.tipo === "pg" ? "" : nomePortatore(m.tipo)].filter(Boolean).join(", ");
   return dentro ? `${m.nome} (${dentro})` : m.nome;
 }
 

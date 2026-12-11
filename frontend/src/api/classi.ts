@@ -4,13 +4,14 @@
 // (D80). Una razza ha le concessioni. Nessuna delle due ha modificatori suoi (D82: un bonus è una passiva concessa)
 // né flag di comportamento (D83: «Incantatore» è una passiva che la classe concede). Tutto si indica per id; un nome scritto (creazione al volo, proposta) diventa una voce
 // sul server, in un punto solo. I numeri li calcola solo il server.
+import type { TipoPossessore } from "../lib/portatori";
 import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
 import type { Ticket } from "./tickets";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatistica, StatisticaFonte, StatisticaScelta } from "./titoli";
 import type { Character, Npc } from "./types";
 
-export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
+export interface Possessore { id: number; nome: string; tipo?: TipoPossessore }
 /** D486: come una classe si presenta a chi la sceglie. Vuoti = non ancora scritti. `icona` = una chiave di `icone`. */
 export interface AspettoClasse { ruolo: string; atmosfera: string; adatto_a: string; colore: string; icona: string }
 export interface ClasseDef extends AspettoClasse {

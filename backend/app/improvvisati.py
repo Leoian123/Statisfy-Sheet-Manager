@@ -43,6 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import abilita as AB
 from . import forge, rules, visione
 from .errors import testo
@@ -482,7 +483,7 @@ def registra_lancio(db: Session, state: Mapping, attore: str, ab: Mapping, osser
         sfere = list(ab.get("sfere_ids") or [])  # un improvvisato (D401): le sfere della sua definizione
     chi = {"nome": cb.get("nome") or ""}
     if caster is not None:
-        chi.update(tipo={Character: "pg", Npc: "npc", CreaturaIstanza: "creatura"}[type(caster)], id=caster.id)
+        chi.update(tipo=PT.tipo_di(caster), id=caster.id)
     tab = AB.tabella(db)
     out = []
     for cid in dict.fromkeys(osservatori):
@@ -585,7 +586,7 @@ def scelte_di(db: Session, p: Character) -> dict:
               "studiata": bool(_sfere_riconosciute(db, p, [d["id"]]))}
              for d in SF.definizioni(db) if not d["archiviata"]]
     noti = {}
-    for r in db.scalars(select(PgAbilita).where(getattr(PgAbilita, PA.COLONNE_ISTANZA[type(p)]) == p.id)):
+    for r in db.scalars(select(PgAbilita).where(PgAbilita.portatore_id == p.portatore_id)):
         a = AB.per_id(db, r.abilita_id)
         if a is not None and a.sottotipo == "incantesimo" and a.voce_id not in noti:
             noti[a.voce_id] = {"id": a.voce_id, "nome": a.voce.nome, "livello_lancio": a.livello_lancio}
@@ -596,10 +597,10 @@ def grimori_di(db: Session, p) -> list[dict]:
     """Le copie che il portatore ha di un oggetto con slot per gli incantesimi: [{oggetto_istanza_id, oggetto_id,
     nome, slot, liberi, in_attesa, scritti [{abilita_id, nome, uso_id, scritto_at}]}]. `liberi` non conta gli slot
     tenuti dalle richieste in attesa (D447)."""
-    col = getattr(OggettoIstanza, PA.COLONNE_ISTANZA[type(p)])
     out = []
     for ist in db.scalars(select(OggettoIstanza).join(Oggetto, Oggetto.voce_id == OggettoIstanza.oggetto_id)
-                          .where(col == p.id, Oggetto.slot_incantesimi.is_not(None)).order_by(OggettoIstanza.id)):
+                          .where(OggettoIstanza.portatore_id == p.portatore_id,
+                                 Oggetto.slot_incantesimi.is_not(None)).order_by(OggettoIstanza.id)):
         scritti = list(db.scalars(select(SlotGrimorio).where(SlotGrimorio.oggetto_istanza_id == ist.id)
                                   .order_by(SlotGrimorio.id)))
         n = _slot_di(ist.oggetto)

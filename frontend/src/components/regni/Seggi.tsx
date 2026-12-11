@@ -105,7 +105,7 @@ function PropostaSuccessione({ s, dati, busy, onInsedia }: {
         </div>
       ) : <div><button type="button" className="btn ghost rg-mini" disabled={busy} onClick={proponi}>Proponi la successione</button></div>}
       <div className="mi-veloce">
-        <SceltaChi dati={dati} tipi={["pg", "npc"]} value={chi} onChange={setChi} label="Chi siede" vuota="Chi siede…" disabled={busy} />
+        <SceltaChi dati={dati} tipi={["pg", "npc", "creatura"]} value={chi} onChange={setChi} label="Chi siede" vuota="Chi siede…" disabled={busy} />
         <input className="input" placeholder="motivo (successione, elezione, usurpazione…)" aria-label="Motivo" maxLength={500} value={motivo} disabled={busy} onChange={(e) => setMotivo(e.target.value)} />
         <div className="row">
           <button type="button" className="btn primary rg-mini" disabled={busy || !chi} title={chi === chiaveChi(s.occupante) ? "Chi siede già: gli rinnovi il mandato" : "Siede adesso, riceve il titolo del seggio"}

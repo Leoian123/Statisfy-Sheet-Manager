@@ -4,17 +4,18 @@
    Nessuno di loro sa che cosa è un oggetto «di una categoria»: tutto per id, le regole le applica il server
    (app/oggetti.py). L'inventario del PG (components/Inventory.tsx) li può montare per riga con <AzioniIstanza>.
    D180: il giocatore passa ad altri PG e butta le copie del suo PG con <AzioniGiocatore> (rotte della scheda). */
+import { TIPI_PORTATORE, nomePortatore, type Portatore, type TipoPortatore } from "../../lib/portatori";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SchedaOggetto } from "./SchedaOggetto";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
-import { oggettiApi, type DefinizioneOggetto, type IstanzeDi, type SezOggetti, type TipoPortatore } from "../../api/oggetti";
+import { oggettiApi, type DefinizioneOggetto, type IstanzeDi, type SezOggetti } from "../../api/oggetti";
 import type { Character, IstanzaOggetto } from "../../api/types";
 import { cerca } from "../../lib/catalogo";
 import {
-  TIPO_PORTATORE, altriPortatori, chiavePortatore, daChiave, dettaglioIstanza, dettaglioOggetto, inCategoria,
-  opzioniCategorie, quantita, requisitiTesto, type Portatore,
+  altriPortatori, chiavePortatore, daChiave, dettaglioIstanza, dettaglioOggetto, inCategoria,
+  opzioniCategorie, quantita, requisitiTesto,
 } from "../../lib/oggetti";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
@@ -76,12 +77,12 @@ function useCatalogo() {
 function ScegliPortatore({ id, value, onChange, scelte, vuoto = "— scegli chi lo riceve —" }: {
   id: string; value: string; onChange: (v: string) => void; scelte: Portatore[]; vuoto?: string;
 }) {
-  const tipi = (Object.keys(TIPO_PORTATORE) as TipoPortatore[]).filter((t) => scelte.some((p) => p.tipo === t));
+  const tipi = TIPI_PORTATORE.filter((t) => scelte.some((p) => p.tipo === t));
   return (
     <select className="input" id={id} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{vuoto}</option>
       {tipi.map((t) => (
-        <optgroup key={t} label={TIPO_PORTATORE[t]}>
+        <optgroup key={t} label={nomePortatore(t, true)}>
           {scelte.filter((p) => p.tipo === t).map((p) => <option key={chiavePortatore(p)} value={chiavePortatore(p)}>{p.nome}</option>)}
         </optgroup>
       ))}

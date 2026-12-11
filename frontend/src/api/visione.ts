@@ -1,13 +1,14 @@
 // La visione (D354, D371–D373, `/api/visione`, solo il Master): chi vede che cosa, con che grado, perché. Il lettore è
 // il server (app/visione.py); qui solo le rotte per la pagina «Visione» e la finestra «Rivela a…» (passo 5).
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import { voc } from "../lib/vocabolari";
 
 const V = "/visione";
 const enc = encodeURIComponent;
 
-export type TipoOss = "pg" | "npc" | "creatura" | "organizzazione";
-export type TipoDato = "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione"
+export type TipoOss = TipoPortatore | "organizzazione";
+export type TipoDato = TipoPortatore | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione"
   // D382: i fatti nel tempo che il calendario mostra
   | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione"
   // D489 (revisione 0114): il regno in sé, per i regni nascosti
@@ -37,7 +38,7 @@ export interface Visione {
   grado: number;
   nome_grado: string;
   fonte: "master" | "altri";
-  da: { tipo: "pg" | "npc"; id: number; nome: string } | null;
+  da: { tipo: TipoPortatore; id: number; nome: string } | null;
   nota: string;
   at: string;
 }

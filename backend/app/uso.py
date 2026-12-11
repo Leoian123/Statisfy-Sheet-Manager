@@ -56,6 +56,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import Portatore
 from . import abilita as AB
 from . import backlash as BL
 from . import calcolo, catalogo, concessioni, rules
@@ -69,7 +70,6 @@ from . import status as ST
 from . import tipi_danno as TD
 from .models import PgAbilita, Roll, RollNodo, StatusIstanza, UsoAbilita, UsoNodo, Voce
 
-Portatore = PA.Portatore
 PREFISSO = "ist:"       # la chiave nel motore di un'abilità del catalogo: "ist:<id dell'istanza>"
 MAX_ESITO = 2000
 MAX_NODI = 12
@@ -642,10 +642,10 @@ def insieme_a(db: Session, r: PgAbilita, scontro_id: int | None, turno: int | No
     stesso scontro, in ordine. [{uso_id, istanza_id, abilita_id}]. Fuori dagli scontri: niente."""
     if scontro_id is None or turno is None:
         return []
-    col, chi = PA.colonna_di(r)
     righe = db.execute(select(UsoAbilita.id, UsoAbilita.istanza_id, PgAbilita.abilita_id)
                        .join(PgAbilita, PgAbilita.id == UsoAbilita.istanza_id)
-                       .where(UsoAbilita.scontro_id == scontro_id, UsoAbilita.turno == turno, col == chi)
+                       .where(UsoAbilita.scontro_id == scontro_id, UsoAbilita.turno == turno,
+                              PgAbilita.portatore_id == r.portatore_id)
                        .order_by(UsoAbilita.id)).all()
     return [{"uso_id": u, "istanza_id": i, "abilita_id": a} for u, i, a in righe]
 
@@ -727,9 +727,9 @@ def ricarica_improvvisata(db: Session, p: Portatore, d: Mapping) -> tuple[str, i
     durata = MECH.cd_secondi(cd)
     if durata <= 0 or p is None or getattr(p, "id", None) is None:
         return chiave, 0, False
-    col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
     adesso = tempo.ora_di_gioco(db)
-    for u in db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None),
+    for u in db.scalars(select(UsoAbilita).where(UsoAbilita.portatore_id == p.portatore_id,
+                                                 UsoAbilita.istanza_id.is_(None),
                                                  UsoAbilita.ora_gioco.is_not(None))
                         .order_by(UsoAbilita.id.desc()).limit(200)):
         if not e_improvvisato(u) or chiave_idea(u.definizione or {}) != chiave:
@@ -761,10 +761,10 @@ def passa_idee(db: Session, p: Portatore, secondi: int) -> list[str]:
     from . import tempo  # import locale: il tempo chiama questo modulo
     if secondi <= 0 or p is None or getattr(p, "id", None) is None:
         return []
-    col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
     adesso = tempo.ora_di_gioco(db)
     pronte = []
-    for u in db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None),
+    for u in db.scalars(select(UsoAbilita).where(UsoAbilita.portatore_id == p.portatore_id,
+                                                 UsoAbilita.istanza_id.is_(None),
                                                  UsoAbilita.ora_gioco.is_not(None))
                         .order_by(UsoAbilita.id.desc()).limit(200)):
         if not e_improvvisato(u):
@@ -1282,8 +1282,8 @@ def uso_out(db: Session, u: UsoAbilita) -> dict:
 
 def improvvisati_di(db: Session, p: Portatore, limite: int = 50) -> list[dict]:
     """Gli usi improvvisati del portatore (D401), dal più recente: ciò che si può consolidare (D404)."""
-    col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
-    righe = list(db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None))
+    righe = list(db.scalars(select(UsoAbilita).where(UsoAbilita.portatore_id == p.portatore_id,
+                                                     UsoAbilita.istanza_id.is_(None))
                             .order_by(UsoAbilita.id.desc()).limit(max(1, min(200, limite)) * 2)))
     return [uso_out(db, u) for u in righe if e_improvvisato(u)][:max(1, min(200, limite))]
 

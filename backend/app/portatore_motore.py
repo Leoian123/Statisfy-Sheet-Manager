@@ -32,15 +32,14 @@ from typing import Literal
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import engine as E
 from . import creature, etichette, oggetti, ricariche, risorse, rules, serialize, status
 from . import pg_abilita as PA
 from . import status_istanze as SI
 from . import uso as USO
 from .models import Character, CreaturaIstanza, Npc
-
-Portatore = Character | Npc | CreaturaIstanza
-TIPO = {Character: "pg", Npc: "npc", CreaturaIstanza: "creatura"}  # come le rotte indicano il tipo di portatore
 
 
 @dataclass(frozen=True)
@@ -69,7 +68,7 @@ class Caricato:
 # ---------------------------------------------------------------- lettura
 
 def tipo_di(p: Portatore) -> str:
-    return TIPO[type(p)]
+    return PT.tipo_di(p)
 
 
 def chiave_di(p: Portatore) -> dict:
@@ -81,15 +80,15 @@ def nome_di(p: Portatore) -> str:
 
 
 def _ha_scheda(p: Portatore) -> bool:
-    """Il portatore ha una scheda con le statistiche (PG e PNG; un esemplare non ne ha, D205: le sue sono quelle
-    della scala del suo livello)."""
-    return type(p) in PA.COLONNA and p.id is not None
+    """Il portatore ha una scheda con le statistiche: PG e PNG. In uno scontro i numeri di un esemplare sono quelli
+    della scala del suo livello (D205, D233)."""
+    return isinstance(p, (Character, Npc)) and p.id is not None
 
 
 def _ha_abilita(p: Portatore) -> bool:
     """Il portatore ha abilità del catalogo, con le loro ricariche e il loro storico d'uso: un PG, un PNG o (D400) un
     esemplare di creatura, che usa quelle della sua specie (le sue istanze vincolate, `famigli`) e le sue."""
-    return type(p) in PA.COLONNE_ISTANZA and p.id is not None
+    return e_portatore(p)
 
 
 def _e_pet(db: Session, e: CreaturaIstanza) -> bool:
@@ -121,7 +120,7 @@ def _segna_morto(p: Portatore, cb: dict, ri: dict | None = None) -> None:
 
 
 def livello_di(p: Portatore) -> int:
-    return int((p.livello if isinstance(p, CreaturaIstanza) else p.level) or 0)
+    return PT.livello_di(p)
 
 
 def posizione_di(p: Portatore) -> str:

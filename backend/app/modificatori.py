@@ -70,12 +70,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
+from .portatore import e_portatore, Portatore
 from . import calcolo, catalogo, memo, rules
 from . import statistiche_fonte as SF
-from .models import (Abilita, Character, CreaturaIstanza, Modificatore, Npc, PgAbilita, Risorsa,
+from .models import (Abilita, Modificatore, PgAbilita, Risorsa,
                      Statistica, Status, StatusIstanza, Voce)
 
-Portatore = Character | Npc | CreaturaIstanza
 
 TIPI = calcolo.TIPI
 BERSAGLI = calcolo.BERSAGLI
@@ -95,8 +95,6 @@ PARAMETRO_TETTO = rules.PARAMETRO_TETTO
 SENZA_INTENSITA = ("manca l'intensità: la riga non ha un valore suo e chi concede l'abilità non ne indica una "
                    "(il parametro «valore» della concessione)")
 ABILITA_CON_MODIFICATORI = "passiva"  # il solo tipo di abilità che porta righe di `modificatore` sulla definizione
-COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
-COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche le passive di un esemplare
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 USI_RICARICA = calcolo.USI_RICARICA
 COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO
@@ -628,8 +626,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     **Una riga senza valore** vale l'intensità con cui la fonte concede l'abilità (`concessioni.intensita_di`:
     `parametri.valore` della concessione, oppure l'intensità dell'istanza dello status che la concede); senza, non dà
     nulla: resta nell'elenco con `tace` e la spiegazione del numero ne dice il motivo."""
-    col = COLONNA_ABILITA.get(type(p))
-    if col is None:
+    if not e_portatore(p):
         return []
     usata = aliased(Voce)  # l'abilità della condizione d'uso, per il suo nome
     q = (select(Modificatore, PgAbilita, Voce.nome, Abilita.vale_usando_id, usata.nome)
@@ -637,7 +634,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
          .join(Abilita, Abilita.voce_id == PgAbilita.abilita_id)
          .join(Voce, Voce.id == PgAbilita.abilita_id)
          .outerjoin(usata, usata.id == Abilita.vale_usando_id)
-         .where(getattr(PgAbilita, col) == p.id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI)
+         .where(PgAbilita.portatore_id == p.portatore_id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI)
          .order_by(PgAbilita.id, Modificatore.id))
     righe = db.execute(q).all()
     if not righe:
@@ -684,8 +681,7 @@ def _statistica_modificata(db: Session, p: Portatore) -> list[dict]:
     la fonte la concede (`concessioni.intensita_di`; senza, la regola `intensita_partenza`, D443, D453), in percentuale come lo status «Modifica»
     (`calcolo.da_modifica`). È un effetto permanente, con la condizione d'uso dell'abilità. Senza il dato non dà
     nulla (D121: al posto della scelta provvisoria 2413)."""
-    col = COLONNA_ABILITA.get(type(p))
-    if col is None:
+    if not e_portatore(p):
         return []
     from .models import VoceFlag  # import locale: solo qui
     usata = aliased(Voce)
@@ -694,7 +690,7 @@ def _statistica_modificata(db: Session, p: Portatore) -> list[dict]:
                        .join(Voce, Voce.id == PgAbilita.abilita_id)
                        .join(VoceFlag, (VoceFlag.voce_id == PgAbilita.abilita_id) & (VoceFlag.flag == FLAG_MODIFICA))
                        .outerjoin(usata, usata.id == Abilita.vale_usando_id)
-                       .where(getattr(PgAbilita, col) == p.id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI)
+                       .where(PgAbilita.portatore_id == p.portatore_id, Abilita.sottotipo == ABILITA_CON_MODIFICATORI)
                        .order_by(PgAbilita.id)).all()
     if not righe:
         return []
@@ -734,10 +730,9 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
     attivato quando lo status è stato applicato (D17). Lo status «Modifica» si riconosce dal flag `stat_mod` della
     definizione: bersaglio e valore sono dell'istanza (`calcolo.da_modifica`). Ciò che lo status **concede** è del
     personaggio e lo conta `_da_abilita`."""
-    col = COLONNA_STATUS.get(type(p))
-    if col is None:
+    if not e_portatore(p):
         return []
-    istanze = list(db.scalars(select(StatusIstanza).where(getattr(StatusIstanza, col) == p.id)
+    istanze = list(db.scalars(select(StatusIstanza).where(StatusIstanza.portatore_id == p.portatore_id)
                               .order_by(StatusIstanza.applicata_at, StatusIstanza.id)))
     from . import concessioni  # import locale: concessioni usa i servizi che usano questo modulo
     tratti = concessioni.status_vincolati(db, p)  # status che ha finché ha la fonte: nessuna riga, si leggono

@@ -40,13 +40,13 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import abilita as AB
 from . import catalogo, concessioni, memo, possesso, rules
 from . import statistiche_fonte as SF
-from .models import Character, Classe, Npc, PgClasse, Voce
+from .models import Character, Classe, PgClasse, Voce
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}  # D282: anche un PNG ha classi
 
 _MANCA = object()  # in `modifica`: campo non indicato
 
@@ -70,18 +70,6 @@ def _voce(fn, *args, **kw):
 
 def _id(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
-
-
-def _colonna(p: Any):
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
-        raise ClasseNonValida("Solo un personaggio o un PNG ha classi.")
-    return getattr(PgClasse, col)
-
-
-def _chiave(r: PgClasse) -> tuple[type, int]:
-    """Il portatore di una riga, come (modello, id)."""
-    return (Character, r.pg_id) if r.pg_id is not None else (Npc, r.npc_id)
 
 
 def per_id(db: Session, classe_id) -> Classe | None:
@@ -181,14 +169,12 @@ def _creazione(v) -> bool:
 
 
 def _possessori(db: Session) -> dict[int, list[dict]]:
-    """{classe_id: [{tipo: "pg" | "png", id, nome}]}, dal primo che l'ha avuta (D282: anche i PNG)."""
-    righe = []
-    for modello, col, tipo in ((Character, PgClasse.pg_id, "pg"), (Npc, PgClasse.npc_id, "png")):
-        righe += [(rid, kid, tipo, pid, nome) for rid, kid, pid, nome in db.execute(
-            select(PgClasse.id, PgClasse.classe_id, modello.id, modello.name).join(modello, modello.id == col))]
+    """{classe_id: [{tipo: "pg" | "png" | "creatura", id, nome}]}, dal primo che l'ha avuta (D282: anche i PNG)."""
+    righe = db.execute(select(PgClasse.classe_id, PgClasse.portatore_id).order_by(PgClasse.id)).all()
+    chi = PT.nomi(db, {pid for _, pid in righe})
     out: dict[int, list[dict]] = {}
-    for _, kid, tipo, pid, nome in sorted(righe):
-        out.setdefault(kid, []).append({"tipo": tipo, "id": pid, "nome": nome})
+    for kid, pid in righe:
+        out.setdefault(kid, []).append(dict(chi[pid]))
     return out
 
 
@@ -417,16 +403,17 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
 # ---------------------------------------------------------------- le classi di un personaggio
 
 def _righe(db: Session, p: Portatore) -> list[PgClasse]:
-    return list(db.scalars(select(PgClasse).where(_colonna(p) == p.id).order_by(PgClasse.id)))
+    return list(db.scalars(select(PgClasse).where(PgClasse.portatore_id == p.portatore_id).order_by(PgClasse.id)))
 
 
 def possiede(db: Session, c: Portatore, classe_id: int) -> PgClasse | None:
-    return db.scalar(select(PgClasse).where(_colonna(c) == c.id, PgClasse.classe_id == classe_id))
+    return db.scalar(select(PgClasse).where(PgClasse.portatore_id == c.portatore_id, PgClasse.classe_id == classe_id))
 
 
 def attuale(db: Session, c: Portatore) -> Classe | None:
     """La classe attuale del portatore: l'ultima acquisita (D18). None se non ne ha."""
-    kid = db.scalar(select(PgClasse.classe_id).where(_colonna(c) == c.id).order_by(PgClasse.id.desc()).limit(1))
+    kid = db.scalar(select(PgClasse.classe_id).where(PgClasse.portatore_id == c.portatore_id)
+                    .order_by(PgClasse.id.desc()).limit(1))
     return db.get(Classe, kid) if kid is not None else None
 
 
@@ -495,14 +482,13 @@ def dai(db: Session, c: Portatore, classe_id: int, *, livello: int | None = None
     smettono di valere quelle vincolate dell'albero che ha lasciato (D80). Ritorna l'acquisizione e le note."""
     k = _esiste(db, classe_id)
     nome = k.voce.nome
-    col = _colonna(c)
 
     def riga() -> PgClasse:
-        liv = (c.level or 1) if livello is None else livello
+        liv = (PT.livello_di(c) or 1) if livello is None else livello
         if not _id(liv) or not 1 <= liv <= 1_000_000:
             raise ClasseNonValida("Il livello a cui la classe è stata ottenuta è un numero intero, da 1 in su.")
-        return PgClasse(classe_id=k.voce_id, livello_ottenuta=liv, acquisita_at=_ora(), **{col.key: c.id})
-    # due richieste insieme: la seconda la ferma `UNIQUE(pg_id, classe_id)` (app/possesso.py)
+        return PgClasse(classe_id=k.voce_id, livello_ottenuta=liv, acquisita_at=_ora(), portatore_id=c.portatore_id)
+    # due richieste insieme: la seconda la ferma `UNIQUE(portatore_id, classe_id)` (app/possesso.py)
     return possesso.dai(db, c, k.voce, gia_posseduta=lambda: possiede(db, c, k.voce_id), nuova_riga=riga,
                         errore=ClasseNonValida, applicata_da=applicata_da,
                         archiviata=f"«{nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.",
@@ -520,9 +506,9 @@ def indossa_la_dotazione(db: Session, c: Portatore, classe_id: int) -> list[str]
     ids = [c["oggetto_id"] for c in concessioni.di_fonti(db, [classe_id]).get(classe_id, [])
            if c["oggetto_tipo"] == "oggetto" and not c["vincolata"]]
     note: list[str] = []
-    col = OG._colonna(c)
     for oid in dict.fromkeys(ids):
-        for ist in db.scalars(select(OggettoIstanza).where(col == c.id, OggettoIstanza.oggetto_id == oid,
+        for ist in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == c.portatore_id,
+                                                           OggettoIstanza.oggetto_id == oid,
                                                            OggettoIstanza.alternativa.is_(None))
                               .order_by(OggettoIstanza.id)):
             OG.indossa_se_libero(db, ist, note=note)
@@ -557,20 +543,18 @@ def _fonti(db: Session, quando: dict[int, str]) -> list[dict]:
 def _detenute(db: Session, p: Any) -> list[dict]:
     """Le classi che un portatore ha **acquisito** (D79), come fonti: [{voce_id, tipo, nome, acquisito_at}]. Senza
     le madri: una classe consegna solo ciò che lei concede (D80). Un PG o un PNG (D282)."""
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
     return _fonti(db, dict(db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at)
-                                      .where(getattr(PgClasse, col) == p.id).order_by(PgClasse.id)).all()))
+                                      .where(PgClasse.portatore_id == p.portatore_id).order_by(PgClasse.id)).all()))
 
 
 def _vincolanti(db: Session, p: Any) -> list[dict]:
     """Le classi le cui concessioni **vincolate** valgono adesso (D80): la classe attuale e le sue madri. Una classe
     acquisita di un altro albero non vincola più; se il personaggio ci torna, vincola di nuovo."""
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
-    ultima = db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at).where(getattr(PgClasse, col) == p.id)
+    ultima = db.execute(select(PgClasse.classe_id, PgClasse.acquisita_at).where(PgClasse.portatore_id == p.portatore_id)
                         .order_by(PgClasse.id.desc()).limit(1)).first()
     if ultima is None:
         return []
@@ -579,11 +563,7 @@ def _vincolanti(db: Session, p: Any) -> list[dict]:
 
 def _detentori(db: Session, classe_id: int) -> list[Portatore]:
     """Chi ha acquisito proprio quella classe: a loro si consegnano le sue concessioni non vincolate (PG e PNG)."""
-    pg = list(db.scalars(select(Character).join(PgClasse, PgClasse.pg_id == Character.id)
-                         .where(PgClasse.classe_id == classe_id).order_by(Character.id)).unique())
-    png = list(db.scalars(select(Npc).join(PgClasse, PgClasse.npc_id == Npc.id)
-                          .where(PgClasse.classe_id == classe_id).order_by(Npc.id)).unique())
-    return pg + png
+    return PT.detentori(db, PgClasse, PgClasse.classe_id == classe_id)
 
 
 def _vincolati(db: Session, classe_id: int) -> list[Portatore]:
@@ -591,11 +571,11 @@ def _vincolati(db: Session, classe_id: int) -> list[Portatore]:
     ids = set(discendenti(db, classe_id))
     if not ids:
         return []
-    ultime: dict[tuple[type, int], int] = {}
-    for r in db.scalars(select(PgClasse).order_by(PgClasse.id)):
-        ultime[_chiave(r)] = r.classe_id  # l'ultima vince
-    chi = sorted((k for k, kid in ultime.items() if kid in ids), key=lambda k: (k[0] is Npc, k[1]))
-    return [c for c in (db.get(m, i) for m, i in chi) if c is not None]
+    ultime: dict[int, int] = {}
+    for pid, kid in db.execute(select(PgClasse.portatore_id, PgClasse.classe_id).order_by(PgClasse.id)):
+        ultime[pid] = kid  # l'ultima vince
+    chi = [pid for pid, kid in ultime.items() if kid in ids]
+    return [p for m in PT.CLASSI for p in db.scalars(select(m).where(m.portatore_id.in_(chi)).order_by(m.id)).unique()]
 
 
 # Le classi sono fonti di concessioni, come i titoli (app/concessioni.py). Il solo caso in cui «detenere» e

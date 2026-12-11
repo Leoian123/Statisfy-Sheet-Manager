@@ -8,7 +8,7 @@ from typing import Any, Callable, TypeVar
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from .models import Character, Npc
+from .models import Character, CreaturaIstanza, Npc
 from .serialize import character_out, npc_out
 
 T = TypeVar("T")
@@ -47,3 +47,14 @@ def png(db: Session, n: Npc, note: list[str], **extra: Any) -> dict:
     db.commit()
     db.refresh(n)
     return {"npc": npc_out(n), "note": note, **extra}
+
+
+def esemplare(db: Session, e: CreaturaIstanza, note: list[str], **extra: Any) -> dict:
+    """Lo stesso per un esemplare di creatura (D522): `creatura` = {id, nome, livello} con ciò che possiede (`classi`,
+    `titoli`, `talenti`, `devozioni`) e le note."""
+    from . import classi, devozione, talenti, titoli  # import locali: solo qui
+    db.commit()
+    db.refresh(e)
+    return {"creatura": {"id": e.id, "nome": e.name, "livello": e.livello, "classi": classi.di(db, e),
+                         "titoli": titoli.di(db, e), "talenti": talenti.di(db, e), "devozioni": devozione.di(db, e)},
+            "note": note, **extra}

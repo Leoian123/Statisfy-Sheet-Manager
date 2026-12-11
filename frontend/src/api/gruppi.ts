@@ -2,7 +2,7 @@
 // proprio gruppo, e due portatori dello stesso gruppo sono «insieme» (D126): uno status «finché l'origine lo mantiene»
 // (D124) resta finché chi lo mantiene e chi lo porta sono insieme. Le regole le applica solo il server.
 import { request } from "./client";
-import type { TipoPortatore } from "./status";
+import type { TipoPortatore } from "../lib/portatori";
 
 export interface Membro { tipo: TipoPortatore; id: number; nome: string }
 /** `capogruppo` (D251): il membro che riceve le ricompense «una sola» di una missione e poi le divide */

@@ -28,12 +28,12 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import catalogo, concessioni, possesso, rules
 from . import statistiche_fonte as SF
-from .models import Character, Npc, PgTalento, Rarita, Roll, RollTalento, Talento, Voce
+from .models import Character, PgTalento, Rarita, Roll, RollTalento, Talento, Voce
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}
 _MANCA = object()  # campo non indicato
 
 
@@ -91,29 +91,20 @@ def _rarita_posseduta(db: Session, t: Talento, rarita: Any) -> int:
     return r
 
 
-def _colonna(p: Any):
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
-        raise TalentoNonValido("Solo un personaggio o un PNG possiede talenti.")
-    return getattr(PgTalento, col)
-
-
 # ---------------------------------------------------------------- il catalogo
 
 def _possessori(db: Session, ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
-    """{talento_id: [{tipo: "pg" | "png", id, nome, rarita, rarita_nome}]}, dal primo che lo ha avuto."""
+    """{talento_id: [{tipo: "pg" | "png" | "creatura", id, nome, rarita, rarita_nome}]}, dal primo che lo ha avuto."""
+    q = (select(PgTalento.talento_id, PgTalento.portatore_id, PgTalento.rarita_id)
+         .order_by(PgTalento.acquisito_at, PgTalento.id))
+    if ids is not None:
+        q = q.where(PgTalento.talento_id.in_(list(ids)))
+    righe = db.execute(q).all()
+    chi = PT.nomi(db, {pid for _, pid, _ in righe})
     out: dict[int, list[dict]] = {}
-    righe = []
-    for modello, col, tipo in ((Character, PgTalento.pg_id, "pg"), (Npc, PgTalento.npc_id, "png")):
-        q = select(PgTalento.talento_id, modello.id, modello.name, PgTalento.rarita_id, PgTalento.acquisito_at, PgTalento.id) \
-            .join(modello, modello.id == col)
-        if ids is not None:
-            q = q.where(PgTalento.talento_id.in_(list(ids)))
-        righe += [(quando, rid, tid, tipo, pid, nome, rar) for tid, pid, nome, rar, quando, rid in db.execute(q)]
-    for _, _, tid, tipo, pid, nome, rar in sorted(righe, key=lambda r: (r[0], r[1])):
+    for tid, pid, rar in righe:
         k = _chiave(db, rar)
-        out.setdefault(tid, []).append({"tipo": tipo, "id": pid, "nome": nome, "rarita": k, "rarita_id": rar,
-                                        "rarita_nome": rules.rarita_nome(k)})
+        out.setdefault(tid, []).append({**chi[pid], "rarita": k, "rarita_id": rar, "rarita_nome": rules.rarita_nome(k)})
     return out
 
 
@@ -231,11 +222,13 @@ def per_editor(db: Session) -> dict:
 # ---------------------------------------------------------------- i talenti di un portatore
 
 def _righe(db: Session, p: Portatore) -> list[PgTalento]:
-    return list(db.scalars(select(PgTalento).where(_colonna(p) == p.id).order_by(PgTalento.acquisito_at, PgTalento.id)))
+    return list(db.scalars(select(PgTalento).where(PgTalento.portatore_id == p.portatore_id)
+                           .order_by(PgTalento.acquisito_at, PgTalento.id)))
 
 
 def possiede(db: Session, p: Portatore, talento_id: int) -> PgTalento | None:
-    return db.scalar(select(PgTalento).where(_colonna(p) == p.id, PgTalento.talento_id == talento_id))
+    return db.scalar(select(PgTalento).where(PgTalento.portatore_id == p.portatore_id,
+                                             PgTalento.talento_id == talento_id))
 
 
 def di(db: Session, p: Portatore) -> list[dict]:
@@ -266,11 +259,10 @@ def dai(db: Session, p: Portatore, talento_id: int, *, rarita: Any = _MANCA,
     ha una va indicata. Le concessioni non vincolate del talento gli vengono consegnate adesso, le vincolate valgono
     finché lo possiede (D80). Ritorna il possesso e le note."""
     t = _esiste(db, talento_id)
-    col = _colonna(p)
     nome = t.voce.nome
     return possesso.dai(db, p, t.voce, gia_posseduta=lambda: possiede(db, p, t.voce_id),
                         nuova_riga=lambda: PgTalento(talento_id=t.voce_id, rarita_id=_rarita_posseduta(db, t, rarita),
-                                                     acquisito_at=_ora(), **{col.key: p.id}),
+                                                     acquisito_at=_ora(), portatore_id=p.portatore_id),
                         errore=TalentoNonValido, applicata_da=applicata_da,
                         archiviata=f"«{nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.",
                         gia=f"{p.name} ha già il talento «{nome}».")
@@ -298,21 +290,16 @@ def togli(db: Session, p: Portatore, talento_id: int) -> list[str]:
 
 def _posseduti(db: Session, p: Any) -> list[dict]:
     """I talenti che un portatore possiede, come fonti di tratti: [{voce_id, tipo, nome, acquisito_at}]."""
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
     return [{"voce_id": vid, "tipo": "talento", "nome": nome, "acquisito_at": quando}
             for vid, nome, quando in db.execute(
                 select(PgTalento.talento_id, Voce.nome, PgTalento.acquisito_at).join(Voce, Voce.id == PgTalento.talento_id)
-                .where(getattr(PgTalento, col) == p.id).order_by(PgTalento.acquisito_at, PgTalento.id))]
+                .where(PgTalento.portatore_id == p.portatore_id).order_by(PgTalento.acquisito_at, PgTalento.id))]
 
 
 def _chi_possiede(db: Session, talento_id: int) -> list[Portatore]:
-    pg = list(db.scalars(select(Character).join(PgTalento, PgTalento.pg_id == Character.id)
-                         .where(PgTalento.talento_id == talento_id).order_by(Character.id)).unique())
-    png = list(db.scalars(select(Npc).join(PgTalento, PgTalento.npc_id == Npc.id)
-                          .where(PgTalento.talento_id == talento_id).order_by(Npc.id)).unique())
-    return pg + png
+    return PT.detentori(db, PgTalento, PgTalento.talento_id == talento_id)
 
 
 # I talenti posseduti sono fonti di concessioni, come i titoli (app/concessioni.py): è tutto ciò che un talento dà (D82).

@@ -535,7 +535,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D519 | I tipi di legame della mappa sono voci del catalogo | [tecniche](DECISIONI_TECNICHE.md) |
 | D520 | Le prove storiche delle migrazioni si ritirano | [tecniche](DECISIONI_TECNICHE.md) |
 | D521 | Le risposte del 10 dicembre | [game design](DECISIONI_GAME_DESIGN.md) + D521-T ([tecniche](DECISIONI_TECNICHE.md)) |
-| D522 | Ogni portatore può avere tutto | [game design](DECISIONI_GAME_DESIGN.md) + D522-T, da scrivere con il portatore unico |
+| D522 | Ogni portatore può avere tutto | [game design](DECISIONI_GAME_DESIGN.md) + D522-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D523 | Come si chiudono i temi della mappa A001 e il backlog | [tecniche](DECISIONI_TECNICHE.md) |
 | D524 | Un vocabolario, una fonte: il tema T2 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
 | D525 | Le conferme del 10 dicembre | [game design](DECISIONI_GAME_DESIGN.md) |

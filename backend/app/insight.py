@@ -41,14 +41,13 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import Portatore
 from . import avvisi
 from . import pg_abilita as PA
 from . import progresso as PR
 from . import regole
 from .models import _STATI_INSIGHT, _VERSI_INSIGHT, Character, Insight, CreaturaIstanza, Npc
 
-Portatore = Character | Npc | CreaturaIstanza
-COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche un esemplare
 PUNTI_MAX = 1000.0
 STATI = _STATI_INSIGHT
 VERSI = _VERSI_INSIGHT  # D88: il grado ricevuto diventa avanzamento; D91: sale, e il suo percorso diventa avanzamento
@@ -118,7 +117,7 @@ def ricevuta(db: Session, p: Portatore, *, concessione_id: int | None, abilita_i
         punti = regole.valore(db, "insight_punti")
         es = PA.insight_su(db, r, g, punti)
         verso, maturati_a = "ricevuto", g
-    ins = Insight(**{COLONNA[type(p)]: p.id}, istanza_id=r.id, abilita_id=abilita_id, concessione_id=concessione_id,
+    ins = Insight(portatore_id=p.portatore_id, istanza_id=r.id, abilita_id=abilita_id, concessione_id=concessione_id,
                   grado_concesso=g, punti=punti, grado_prima=prima[0], pct_prima=prima[1],
                   grado_dopo=es.grado, pct_dopo=es.pct, stato="applicato", verso=verso, istanza_nata=nata,
                   creato_at=_ora())
@@ -315,8 +314,7 @@ def di(db: Session, p: Portatore, *, master: bool = False, limite: int = 20) -> 
     grado_prima, pct_prima, grado_dopo, pct_dopo, stato, verso (`ricevuto` | `percorso`: D88 | D91), istanza_nata
     (D92: l'istanza è nata per questo insight), nuova_istanza_id, ticket_id, creato_at, modificabile
     (l'istanza è rimasta come l'insight l'ha lasciata: si può ancora cambiare, annullare o convertire)}]."""
-    col = getattr(Insight, COLONNA[type(p)])
-    righe = list(db.scalars(select(Insight).where(col == p.id, Insight.stato == "applicato")
+    righe = list(db.scalars(select(Insight).where(Insight.portatore_id == p.portatore_id, Insight.stato == "applicato")
                             .order_by(Insight.id.desc()).limit(limite)))
     return _out(db, righe, master=master)
 

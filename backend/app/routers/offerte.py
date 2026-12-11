@@ -73,6 +73,8 @@ def _per_giocatore(db: Session, user: User, o, pg_id: int | None = None) -> dict
 
 @router.post("", status_code=201)
 def crea(data: OF.OffertaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.role != "master" and "creatura" in (data.da.tipo, data.a.tipo):  # un esemplare non si sceglie da qui
+        raise HTTPException(403, "Per un esemplare offre e riceve il Master.")
     if user.role != "master" and data.a.tipo == "npc":
         if data.da.tipo != "pg":
             raise HTTPException(403, "Offri solo a nome dei tuoi personaggi.")

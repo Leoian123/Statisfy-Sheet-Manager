@@ -340,7 +340,6 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     db.commit()
 
 
-
 def seed_if_empty(db: Session) -> bool:
     """Dati iniziali su un DB vuoto, migrazione dei dati JSON su uno esistente. Lo schema lo prepara prima
     `migrations.runner.prepara` (passo 1: niente più create_all all'avvio)."""

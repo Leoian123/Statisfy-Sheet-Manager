@@ -57,6 +57,8 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore
+from . import portatore as PT
 from . import famigli, fasce_vita, gruppi, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
@@ -79,9 +81,9 @@ CAMPI_DEI_COMPAGNI = ("vita", "risorse")
 CAMPI_SOLO_PERCEPITI = ("legame",)
 
 # come le rotte indicano chi guarda e che cosa: tipo -> (modello, colonna dell'osservatore, colonna del dato)
-OSSERVATORI = {"pg": (Character, "pg_id"), "npc": (Npc, "npc_id"), "creatura": (CreaturaIstanza, "creatura_id"),
+OSSERVATORI = {**{t: (m, PT.CAMPO[t]) for t, m in PT.MODELLI.items()},
                "organizzazione": (Regno, "regno_id")}
-DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (CreaturaIstanza, "di_creatura_id"),
+DATI = {**{t: (m, f"di_{PT.CAMPO[t]}") for t, m in PT.MODELLI.items()},
         "status": (StatusIstanza, "di_status_id"),
         # il narrativo (D373): sì/no, senza campo
         "legame": (Legame, "di_legame_id"), "segreto": (SegretoLegame, "di_segreto_id"),
@@ -99,14 +101,14 @@ DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (C
         # D508 (revisione 0125): un altro nome di un PNG, sì/no
         "alias": (PngAlias, "di_alias_id")}
 # D524: come il Master legge i tipi di chi guarda e dei dati (prima nel frontend, api/visione.ts)
-NOMI_OSSERVATORI = {"pg": "PG", "npc": "PNG", "creatura": "Esemplare", "organizzazione": "Organizzazione"}
-NOMI_DATI = {"pg": "PG", "npc": "PNG", "creatura": "Esemplare", "status": "Status", "legame": "Legame",
+NOMI_OSSERVATORI = {**PT.NOMI, "organizzazione": "Organizzazione"}
+NOMI_DATI = {**PT.NOMI, "status": "Status", "legame": "Legame",
              "segreto": "Segreto di un legame", "missione": "Missione", "obiettivo": "Obiettivo", "finale": "Finale",
              "relazione": "Relazione fra regni", "innesco": "Innesco", "seggio": "Mandato di un seggio",
              "vassallaggio": "Vassallaggio", "evento_regno": "Storia dei regni",
              "evento_reputazione": "Cambio di reputazione", "posizione": "Posizione di un possedimento",
              "regno": "Regno nascosto", "parte": "Parte del testo di un oggetto", "alias": "Altro nome di un PNG"}
-PORTATORI = ("pg", "npc", "creatura")  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
+PORTATORI = PT.TIPI  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
              OggettoParte, PngAlias)
@@ -542,8 +544,8 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, fonte: str = MASTER, da
         raise VisioneNonValida(f"Il grado va da {NULLA} ({GRADI[NULLA]}) a {INTERO} ({GRADI[INTERO]}).")
     if isinstance(dat, NARRATIVO) and g not in (NULLA, ESATTO):
         raise VisioneNonValida("Il narrativo è sì/no: grado 0 (nulla) o 3 (esatto).")
-    if da is not None and (fonte != ALTRI or not isinstance(da, (Character, Npc))):
-        raise VisioneNonValida("Chi l'ha detto si indica solo per «saperlo da un altro», ed è un PG o un PNG.")
+    if da is not None and (fonte != ALTRI or not e_portatore(da)):
+        raise VisioneNonValida("Chi l'ha detto si indica solo per «saperlo da un altro», ed è un portatore.")
     nota = str(nota or "").strip()
     if len(nota) > NOTA_MAX:
         raise VisioneNonValida(f"La nota è lunga al massimo {NOTA_MAX} caratteri.")
@@ -553,8 +555,7 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, fonte: str = MASTER, da
         v = Visione(chiave=k, campo=campo, fonte=fonte, **{_COL_OSS[type(oss)]: _id(oss), _COL_DATO[type(dat)]: _id(dat)})
         db.add(v)
     v.grado, v.nota, v.at = g, nota, _ora()
-    v.da_pg_id = da.id if isinstance(da, Character) else None
-    v.da_npc_id = da.id if isinstance(da, Npc) else None
+    v.da_portatore_id = da.portatore_id if da is not None else None
     db.flush()
     return v
 
@@ -569,7 +570,7 @@ def togli(db: Session, vid) -> None:
 
 def _da(db: Session, v: Visione) -> Any:
     """Chi l'ha detto (fonte `altri`): il PG o il PNG, se c'è ancora."""
-    return db.get(Character, v.da_pg_id) if v.da_pg_id else db.get(Npc, v.da_npc_id) if v.da_npc_id else None
+    return PT.entita(db, v.da_portatore_id)
 
 
 def _portatore_di(db: Session, v: Visione, colonne: dict) -> Any:
@@ -584,7 +585,7 @@ def per_api(db: Session, v: Visione) -> dict:
     da = _da(db, v)
     return {"id": v.id, "osservatore": chiave_api(db, oss), "dato": chiave_api(db, dat, dato_=True), "campo": v.campo,
             "grado": v.grado, "nome_grado": nome_grado(v.grado), "fonte": v.fonte,
-            "da": {"tipo": "pg" if isinstance(da, Character) else "npc", "id": da.id, "nome": _nome(db, da)} if da else None,
+            "da": {"tipo": PT.tipo_di(da), "id": da.id, "nome": _nome(db, da)} if da else None,
             "nota": v.nota, "at": v.at}
 
 

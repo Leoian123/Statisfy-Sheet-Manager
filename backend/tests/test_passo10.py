@@ -197,13 +197,11 @@ def test_the_database_guards_the_holder_and_the_pair(client, master):
     tid = talento(client, master, "Memoria Eidetica", rarita="unico")["id"]
     dai(client, master, 1, tid)
     with SessionLocal() as db:
-        nid = db.scalar(select(Npc.id).order_by(Npc.id))
-        casi = [PgTalento(pg_id=1, talento_id=tid),                       # lo ha già: UNIQUE(pg_id, talento_id)
+        casi = [PgTalento(pg_id=1, talento_id=tid),                       # lo ha già: UNIQUE(portatore_id, talento_id)
                 PgTalento(talento_id=tid),                                # nessun portatore
-                PgTalento(pg_id=2, npc_id=nid, talento_id=tid),           # due portatori
                 PgTalento(pg_id=2, talento_id=tid, rarita_id=999),        # una rarità è un id del catalogo
                 PgTalento(pg_id=2, talento_id=999999),                    # un talento che non esiste
-                PgTalento(pg_id=999999, talento_id=tid)]                  # un personaggio che non esiste
+                PgTalento(portatore_id=999999, talento_id=tid)]           # un portatore che non esiste
         for r in casi:
             db.add(r)
             with pytest.raises(IntegrityError):
@@ -214,8 +212,9 @@ def test_the_database_guards_the_holder_and_the_pair(client, master):
             talenti.dai(db, db.get(Character, 1), tid)
         with pytest.raises(talenti.TalentoNonValido, match="non trovato"):
             talenti.dai(db, db.get(Character, 1), True)
-        with pytest.raises(talenti.TalentoNonValido, match="Solo un personaggio o un PNG"):
-            talenti.dai(db, object(), tid)
+        with pytest.raises(LookupError):  # D522: un id senza il suo portatore
+            db.add(PgTalento(pg_id=999999, talento_id=tid))
+            db.flush()
 
 
 def test_an_npc_holds_talents_too_and_rows_go_with_the_holder(client, master):

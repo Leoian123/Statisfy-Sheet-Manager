@@ -33,17 +33,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
 from . import calcolo, memo, rules
-from .models import Character, DonoStatistica, FonteStatistica, Npc, Statistica, Voce
+from .models import DonoStatistica, FonteStatistica, Statistica, Voce
 
-Portatore = Character | Npc
 # Le fonti che hanno una lista di statistiche (D113 §3, D137). Uno status agisce in proprio con i suoi modificatori (D113 §1)
 # D137: il dio è una fonte come una classe; oggetti pacchetto B (D164): un oggetto anche, con le righe che valgono
 # mentre è indossato o mentre è posseduto
 TIPI_FONTE = ("titolo", "talento", "classe", "razza", "dio", "oggetto")
 MAX_RIGHE = 50
 VALORE_MAX = 1e9
-COLONNA = {Character: "pg_id", Npc: "npc_id"}
 EFFETTO = "permanente"  # D113 §2: una riga della lista di una fonte è un effetto permanente
 AIUTO_BONUS = "Per un bonus fisso a una statistica usa «statistiche»: è una riga della fonte, non un'abilità."
 
@@ -279,7 +278,7 @@ def assicura_righe(db: Session, p: Any) -> list[str]:
     restare scritto e non contare (la Fede che un dio dà al devoto: «si sblocca quando crede», D16). Vale per ogni
     fonte e per ogni riga che vale adesso, vincolata o donata (`del_portatore`); la riga resta anche se la fonte si
     perde, a zero come chi non l'ha mai avuta. Ritorna le note."""
-    if COLONNA.get(type(p)) is None or getattr(p, "id", None) is None:
+    if not e_portatore(p):
         return []
     from . import statistiche  # import locale: statistiche usa i modificatori, che usano questo modulo
     date = list(dict.fromkeys(m["statistica_id"] for m in del_portatore(db, p)))
@@ -295,21 +294,21 @@ def assicura_righe(db: Session, p: Any) -> list[str]:
 
 
 def _dona(db: Session, p: Portatore, v: Voce, righe: Iterable[FonteStatistica]) -> list[str]:
-    col = COLONNA.get(type(p))
     righe = list(righe)
-    if col is None or p.id is None or not righe:
+    if not e_portatore(p) or not righe:
         return []
     from . import concessioni  # import locale: concessioni usa questo modulo
     if concessioni.una_consegna(v.tipo):  # D173: una volta sola per personaggio (un oggetto), con qualunque copia
         gia = set(db.scalars(select(DonoStatistica.fonte_statistica_id).where(
-            getattr(DonoStatistica, col) == p.id, DonoStatistica.fonte_statistica_id.in_([r.id for r in righe]))))
+            DonoStatistica.portatore_id == p.portatore_id, DonoStatistica.fonte_statistica_id.in_([r.id for r in righe]))))
         righe = [r for r in righe if r.id not in gia]
         if not righe:
             return []
     nomi = _nomi_statistiche(db, {r.statistica_id for r in righe})
     ora = _ora()
     for r in righe:
-        db.add(DonoStatistica(**{col: p.id}, statistica_id=r.statistica_id, valore=r.valore, fonte_statistica_id=r.id,
+        db.add(DonoStatistica(portatore_id=p.portatore_id, statistica_id=r.statistica_id, valore=r.valore,
+                              fonte_statistica_id=r.id,
                               fonte_id=v.id, at=ora))
     db.flush()
     testi = ", ".join(f"{nomi.get(r.statistica_id, ('statistica', ''))[0]} {_n(r.valore)}" for r in righe)
@@ -353,13 +352,12 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
     tipo (`fonte_tipo`) solo finché il portatore detiene quella fonte: come una passiva consegnata
     (`concessioni.provenienza`), persa la fonte il bonus è solo suo, e la colonna «Titoli» (D21: i titoli
     posseduti) non lo conta più. Solo un PG o un PNG ha fonti."""
-    col = COLONNA.get(type(p))
-    if col is None or getattr(p, "id", None) is None:
+    if not e_portatore(p):
         return []
     from . import concessioni  # import locale: concessioni usa questo modulo
     out: list[dict] = []
     fonti = [f for f in concessioni.vincolanti(db, p) if f.get("tipo") in TIPI_FONTE]
-    doni = list(db.scalars(select(DonoStatistica).where(getattr(DonoStatistica, col) == p.id)
+    doni = list(db.scalars(select(DonoStatistica).where(DonoStatistica.portatore_id == p.portatore_id)
                            .order_by(DonoStatistica.at, DonoStatistica.id)))
     if not fonti and not doni:
         return []

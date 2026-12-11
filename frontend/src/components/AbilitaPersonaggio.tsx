@@ -20,12 +20,13 @@
    prestito o un blocco la riga mostra il grado a cui agisce e non la barra personale. Varianti e specializzazioni
    nascono solo sull'istanza personale. Gli insight applicati stanno in cima: il giocatore può preferire riapprendere
    l'abilità da zero, il Master li annulla. */
+import type { TipoPortatore } from "../lib/portatori";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
-import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type BacklashUso, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
+import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type BacklashUso, type Conosciute, type Insight, type Particolarita, type Specializza, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, tipoBreve, TIPO_CHIP, corpoNuova, dettaglio, filtra, moduloDaChiusura, problema, sotto, type Filtro, type Modulo } from "../lib/abilita";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, eDaSpecializzazione, gradoNodo, haSpecializzazioni, haVarianti,

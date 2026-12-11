@@ -35,6 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import portatore as PT
 from .. import applicazione as AP
 from .. import catalogo as voci
 from .. import concessioni as CONC
@@ -331,7 +332,7 @@ class ModificaIn(BaseModel):
 
 
 def _portatore(db: Session, tipo: str, pid: int):
-    p = db.get(SI.TIPI[tipo], pid)
+    p = PT.prendi(db, tipo, pid)
     if p is None:
         raise HTTPException(404, "Portatore non trovato.")
     return p

@@ -1,4 +1,5 @@
 // I presenti dei PG, la frontiera, il fermo e i contatti (D468–D474, `/api/presenti`, solo il Master).
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 
 export interface PresentePg {
@@ -17,7 +18,7 @@ export interface PresentePg {
 export interface Contatto {
   id: number; pg: { id: number; nome: string }; presente: number;
   altro: { id: number; nome: string }; presente_altro: number; scarto: number;
-  entita: { tipo: "pg" | "npc" | "creatura" | "oggetto" | "regno" | "luogo" | null; id: number | null; nome: string };
+  entita: { tipo: TipoPortatore | "oggetto" | "regno" | "luogo" | null; id: number | null; nome: string };
   /** D481: «lettura» se chi è indietro ha solo guardato */
   modo?: "tocco" | "lettura";
   sessione: number | null; at: string;
