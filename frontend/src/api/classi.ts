@@ -25,6 +25,7 @@ export type ClassePosseduta = Risposte["ClassePosseduta"];
 export type RazzaDef = Risposte["RazzaDef"];
 export type SezRazze = Risposte["SezRazze"];
 export interface RazzaCorpo {
+  di_partenza?: boolean;
   nome?: string; descrizione?: string | null; alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[];
   statistiche?: RigaStatistica[];
 }

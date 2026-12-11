@@ -1,5 +1,5 @@
 """La richiesta di decisione `voce_catalogo` (passo 11, pacchetto B; D6, D13): un giocatore sceglie per un suo personaggio
-una voce del catalogo (una classe, una razza, un titolo, un talento, una statistica, un oggetto…), o ne propone una
+una voce del catalogo (una classe, un titolo, un talento, una statistica, un oggetto…), o ne propone una
 nuova; il Master approva, collega a una voce esistente o rifiuta. Ogni tipo di voce passa per lo stesso flusso
 (app/richieste_catalogo.py, `TIPI_VOCE`).
 Qui si **propone** e si legge il contesto; l'esito passa dall'unica rotta che applica una decisione,
@@ -32,9 +32,9 @@ class VoceIn(RC.ContenutoVoceCatalogo):
 
 @router.get("/tipi", responses=RISP.forma(RISP.RichiesteCatalogoTipiEsito))
 def tipi(user: User = Depends(current_user)):
-    """I tipi di voce che si possono proporre, con i loro pezzi: [{tipo, nome, si_da (si dà a un personaggio), madre,
+    """I tipi di voce che chi chiede può proporre, con i loro pezzi: [{tipo, nome, si_da (si dà a un personaggio), madre,
     codice, livello}]."""
-    return {"tipi": RC.tipi()}
+    return {"tipi": RC.tipi(user)}
 
 
 @router.post("", status_code=201, responses=RISP.forma(RISP.Ticket, 201))

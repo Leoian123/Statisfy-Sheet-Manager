@@ -7219,23 +7219,17 @@
   },
   {
    "tipo": "razza",
-   "nome": "Dragonborn dei Vulcani",
-   "id": 843,
-   "descrizione": "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano l'elemento del loro lignaggio.\nOrigine: Regioni vulcaniche",
-   "stato": "abbozzo",
-   "x_ciclo": null,
-   "alias": []
-  },
-  {
-   "tipo": "razza",
    "nome": "Dragonide",
    "id": 103,
-   "descrizione": null,
+   "descrizione": "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano l'elemento del loro lignaggio.\nOrigine: Regioni vulcaniche",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [
     "Dragonborn"
-   ]
+   ],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
@@ -7244,7 +7238,10 @@
    "descrizione": "Elfi corrotti dall'oscurità, esiliati nelle caverne: una società crudele e raffinata.\nOrigine: Profondità",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
@@ -7253,43 +7250,34 @@
    "descrizione": "Nani grigi con poteri psionici, forgiano metalli impossibili alla luce dei funghi.\nOrigine: Profondità",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
    "nome": "Elementale minore",
    "id": 108,
-   "descrizione": null,
+   "descrizione": "Origine: Qadesh",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
-  },
-  {
-   "tipo": "razza",
-   "nome": "Elementali minori",
-   "id": 844,
-   "descrizione": "Origine: Qadesh",
-   "stato": "abbozzo",
-   "x_ciclo": null,
-   "alias": []
-  },
-  {
-   "tipo": "razza",
-   "nome": "Elfi di Eldermoor",
-   "id": 841,
-   "descrizione": "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle faccende dei mortali.\nOrigine: Eldermoor",
-   "stato": "abbozzo",
-   "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
    "nome": "Elfo",
    "id": 101,
-   "descrizione": null,
+   "descrizione": "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle faccende dei mortali.\nOrigine: Eldermoor",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
@@ -7298,7 +7286,10 @@
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
@@ -7307,25 +7298,22 @@
    "descrizione": "Origine: Eldermoor",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
-  },
-  {
-   "tipo": "razza",
-   "nome": "Nani delle Montagne",
-   "id": 842,
-   "descrizione": "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati sull'onore.\nOrigine: Montagne\nRapporti: Umani (Alleati)",
-   "stato": "abbozzo",
-   "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
    "nome": "Nano",
    "id": 102,
-   "descrizione": null,
+   "descrizione": "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati sull'onore.\nOrigine: Montagne\nRapporti: Umani (Alleati)",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
@@ -7334,7 +7322,10 @@
    "descrizione": "Gnomi delle profondità, minatori che comunicano con vibrazioni nella roccia.\nOrigine: Profondità",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "di_partenza": false
+   }
   },
   {
    "tipo": "razza",
@@ -7346,7 +7337,10 @@
    "alias": [
     "Umana",
     "Umani"
-   ]
+   ],
+   "dati": {
+    "di_partenza": true
+   }
   },
   {
    "tipo": "titolo",

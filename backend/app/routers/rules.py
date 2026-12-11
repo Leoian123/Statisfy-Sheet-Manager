@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
-from .. import classi, fonti_mondo, regole, risorse, rules, statistiche, vocabolari
+from .. import classi, fonti_mondo, razze, regole, risorse, rules, statistiche, vocabolari
 from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -49,6 +49,7 @@ def _alla_nascita(db: Session, data: PreviewIn, user: User) -> dict:
         db.add(c)
         statistiche.salva(db, c, [r.model_dump() for r in data.stats])
         db.flush()
+        razze.alla_nascita(db, c, applicata_da=user.id)  # D538
         classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
         classi.indossa_la_dotazione(db, c, classe.voce_id)
         fonti_mondo.alla_nascita(db, c, applicata_da=user.id)  # D527

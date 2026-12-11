@@ -1868,8 +1868,8 @@ creatura non ha talenti.
 
 **Le razze** (Mondo → Catalogo → Razze; solo master).
 
-- `GET /api/razze` → `{razze: Razza[], concedibili, statistiche_catalogo}`; `Razza = {id, nome, descrizione, alias[], stato, abbozzo, archiviata, statistiche: StatisticaFonte[], concessioni, possessori: [{id, nome, tipo: "pg"|"png"}]}`.
-- `POST /api/razze` `{nome, descrizione?, alias?, statistiche?, bonus?, concessioni?}` (`modificatori` non vuoto → 422) · `PATCH /api/razze/{id}` · `POST /api/razze/{id}/archivia` · `/ripristina`.
+- `GET /api/razze` → `{razze: Razza[], concedibili, statistiche_catalogo}`; `Razza = {id, nome, descrizione, alias[], stato, abbozzo, archiviata, di_partenza, statistiche: StatisticaFonte[], concessioni, possessori: [{id, nome, tipo: "pg"|"png"}]}`. `di_partenza` (D538) = la razza con cui nasce ogni PG, al più una: `true` in `POST` o `PATCH` la toglie alle altre; 422 su una archiviata.
+- `POST /api/razze` `{nome, descrizione?, alias?, statistiche?, bonus?, concessioni?, di_partenza?}` (`modificatori` non vuoto → 422) · `PATCH /api/razze/{id}` · `POST /api/razze/{id}/archivia` · `/ripristina`.
 - Per ogni account: `GET /api/razze/scelte` → `[{id, nome, alias}]`.
 - `PUT /api/razze/pg/{char_id}` `{razza_id | nome}` oppure `{}` → `{character, note, creata}`. Una sola razza: la nuova prende il posto di quella di prima; `{}` la toglie. Con `nome` come per le classi.
 - `PUT /api/razze/png/{npc_id}` → `{npc, note, creata}`.
@@ -1878,7 +1878,8 @@ creatura non ha talenti.
 
 - `GET /api/richieste-catalogo/tipi` → `{tipi: [{tipo, nome, si_da, madre, codice, livello}]}`: i tipi di voce che si
   propongono, con i loro pezzi (pacchetto B, D6): classe, razza, titolo, talento, statistica, risorsa, status, oggetto,
-  creatura, sfera, contesto, categoria di skill, categoria di oggetti. Non le abilità (hanno le loro richieste), il dio
+  creatura, sfera, contesto, categoria di skill, categoria di oggetti. La razza solo al Master (D538): un giocatore non
+  la vede qui e `POST` risponde 422. Non le abilità (hanno le loro richieste), il dio
   (D158) né il dominio (D152).
 - `POST /api/richieste-catalogo` `{tipo, voce_id? | nome?, descrizione?, codice?, parent_id?, pg_id?, livello?, motivazione?}` → 201 `Ticket`.
   - `voce_id` = una voce che il catalogo ha già (serve `pg_id`); `nome` = una voce da creare. `parent_id` solo per un

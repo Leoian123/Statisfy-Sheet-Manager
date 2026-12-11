@@ -32,6 +32,7 @@ export function Razze() {
               riga={(r) => ({
                 sotto: [r.alias.length ? `anche ${r.alias.join(", ")}` : "", r.possessori.length ? `${r.possessori.length} fra PG e PNG` : "nessuno"].filter(Boolean).join(" · "),
                 chips: <>
+                  {r.di_partenza && <span className="chip good ab-chip" title="Ogni personaggio nasce di questa razza">di partenza</span>}
                   {r.abbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare">abbozzo</span>}
                   {r.statistiche.length > 0 && (
                     <span className="chip violet ab-chip" title={`Statistiche che dà: ${testiStatistiche(r.statistiche).join(" · ")}`}>{testiStatistiche(r.statistiche)[0]}{r.statistiche.length > 1 ? " …" : ""}</span>
@@ -69,6 +70,7 @@ function Modulo({ dati, razza, modello, busy, errore, fai, chiudi, creata, nuova
   const toast = useToast();
   const src = razza ?? modello;
   const [m, setM] = useState(() => ({
+    partenza: razza?.di_partenza ?? false,
     nome: razza?.nome ?? (modello ? nomeCopia(modello.nome, dati.razze.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", alias: (razza?.alias ?? []).join(", "),
     mods: [] as BozzaModificatore[], bonusNome: "", bonusVinc: false, stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (razza ? b : senzaId(b))), dati.concedibili),
   }));
@@ -82,6 +84,7 @@ function Modulo({ dati, razza, modello, busy, errore, fai, chiudi, creata, nuova
     if (guasto) return;
     const poi = vuoleNuova(e);
     const corpo = {
+      ...(m.partenza !== (razza?.di_partenza ?? false) ? { di_partenza: m.partenza } : {}),
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, alias: elencoAlias(m.alias),
       bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
     };
@@ -107,6 +110,9 @@ function Modulo({ dati, razza, modello, busy, errore, fai, chiudi, creata, nuova
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
+        <label className="ab-largo small" title="Ogni personaggio nuovo nasce di questa razza. Ce n'è una sola: segnandola qui, quella di prima non lo è più. Chi ha già una razza la conserva">
+          <input type="checkbox" checked={m.partenza} disabled={busy || !!razza?.archiviata} onChange={(e) => set({ partenza: e.target.checked })} /> Razza di partenza: ogni personaggio nasce così
+        </label>
         <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni: la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
           <legend className="label">Statistiche che dà</legend>
           <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la razza" disabled={busy} />

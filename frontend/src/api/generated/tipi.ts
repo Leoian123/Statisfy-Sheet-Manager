@@ -5780,6 +5780,8 @@ export interface components {
             stato: string;
             abbozzo: boolean;
             archiviata: boolean;
+            /** @description D538: la razza con cui nasce ogni personaggio (al più una) */
+            di_partenza: boolean;
             statistiche: components["schemas"]["StatisticaFonte"][];
             concessioni: components["schemas"]["Concessione"][];
             possessori: components["schemas"]["Possessore"][];

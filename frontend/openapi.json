@@ -34646,6 +34646,10 @@
      "archiviata": {
       "type": "boolean"
      },
+     "di_partenza": {
+      "type": "boolean",
+      "description": "D538: la razza con cui nasce ogni personaggio (al più una)"
+     },
      "statistiche": {
       "items": {
        "$ref": "#/components/schemas/StatisticaFonte"
@@ -34674,6 +34678,7 @@
      "stato",
      "abbozzo",
      "archiviata",
+     "di_partenza",
      "statistiche",
      "concessioni",
      "possessori"

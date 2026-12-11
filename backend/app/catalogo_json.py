@@ -702,6 +702,8 @@ class _Importa:
                     if errs:
                         raise _Errore("Meccanica non valida: " + "; ".join(errs[:3]))
                 diversi = {k: x for k, x in valori.items() if attuale.get(k) != x}
+                if tipo == "razza" and diversi.get("di_partenza"):  # D538: una sola; quella del file prende il posto
+                    self.db.execute(update(t).where(t.c.di_partenza).values(di_partenza=False))
                 if diversi:
                     self.db.execute(update(t).where(t.c.voce_id == vid).values(**diversi))
         righe = d.get("righe")

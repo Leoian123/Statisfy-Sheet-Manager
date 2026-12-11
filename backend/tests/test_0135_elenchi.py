@@ -136,9 +136,10 @@ def test_il_grado_i_di_una_categoria_e_un_testo_del_master(client, master):
 
 def test_le_razze_dell_ambientazione_sono_nel_catalogo(client, master):
     razze = {r["nome"]: r for r in _ok(client.get("/api/razze", headers=master))["razze"]}
-    for nome, descr in revisione("0135").RAZZE:
-        assert razze[nome]["descrizione"] == descr
-    assert razze["Elfi di Eldermoor"]["abbozzo"] and not razze["Drow"]["abbozzo"]
+    m = revisione("0135")
+    for nome, descr in (*m.RAZZE, *m.DESCRIZIONI.items()):
+        assert razze[nome]["descrizione"] == descr and not razze[nome]["abbozzo"]
+    assert "Elfi di Eldermoor" not in razze  # D538: niente doppioni
 
 
 def test_le_parole_dell_affinita_sono_fasce(client, master):
@@ -185,6 +186,8 @@ def test_revisione_0135_avanti_indietro_avanti(client, master):
                                                version=1)).inserted_primary_key[0]
         conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Halfling")
                      .values(nome="Mezzuomo", nome_norm="mezzuomo"))
+        conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Elfo").values(descrizione=None))
+        conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Nano").values(descrizione="Del Master"))
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0133"
     assert verifica(engine) == []
@@ -194,7 +197,11 @@ def test_revisione_0135_avanti_indietro_avanti(client, master):
         assert db.get(Voce, db.get(ForgeEntry, sk).data["metodo_id"]).nome == "Level up"
         assert db.get(Voce, db.get(ForgeEntry, ra).data["relations"][0]["rapporto_id"]).nome == "Ostili"
         assert db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "affinita")).portata == 10
-        h = db.scalar(select(Voce).where(Voce.tipo == "razza", Voce.nome == "Halfling"))
+        def razza(nome):
+            return db.scalar(select(Voce).where(Voce.tipo == "razza", Voce.nome == nome))
+        assert razza("Elfo").descrizione == revisione("0135").DESCRIZIONI["Elfo"]
+        assert razza("Nano").descrizione == "Del Master" and razza("Nani delle Montagne") is None
+        h = razza("Halfling")
         assert h.created_at.endswith("+00:00")
         assert h.stato == "abbozzo" and h.descrizione == "Origine: Eldermoor"
         # idempotente

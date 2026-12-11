@@ -7,7 +7,8 @@ Revisione 0135 (precedente: 0133).
 - **`scala_reputazione.bersaglio` ammette `affinita`**: le parole dell'affinità di un PNG.
 - **Il seme**, solo su un DB con utenti (un DB nuovo prende tutto dal file del seme, D467): le voci degli elenchi e la
   scala «Affinità dei PNG» che mancano, il testo del Grado I delle categorie che il codice conosceva (dove è vuoto), e
-  come abbozzo le razze dell'ambientazione che nessuna voce ha già come nome o altro nome.
+  come abbozzo le razze dell'ambientazione che nessuna voce ha già come nome o altro nome. Alle razze che il catalogo
+  ha già (`DESCRIZIONI`) va la descrizione dell'ambientazione, dove la loro è vuota (D538).
 - **La libreria della Forgia** (`forge_entries.data`): l'ambiente di un incontro, il modo di acquisizione di una skill e
   i rapporti di una razza diventano id; un testo che non è nessuna voce resta com'è.
 
@@ -43,13 +44,16 @@ ELENCHI = {
 }
 _MESTIERE = "Dopo un lavoro completo fatto sotto la guida di un PNG che pratica il mestiere."
 PRIMO_GRADO = {"Combat": "Al primo uso vero in combattimento.", "Craft": _MESTIERE, "Gathering": _MESTIERE}
+DESCRIZIONI = {
+    "Elfo": "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle faccende dei "
+            "mortali.\nOrigine: Eldermoor",
+    "Nano": "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati sull'onore."
+            "\nOrigine: Montagne\nRapporti: Umani (Alleati)",
+    "Dragonide": "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano l'elemento del "
+                 "loro lignaggio.\nOrigine: Regioni vulcaniche",
+    "Elementale minore": "Origine: Qadesh",
+}
 RAZZE = [
-    ("Elfi di Eldermoor", "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle "
-                          "faccende dei mortali.\nOrigine: Eldermoor"),
-    ("Nani delle Montagne", "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati "
-                            "sull'onore.\nOrigine: Montagne\nRapporti: Umani (Alleati)"),
-    ("Dragonborn dei Vulcani", "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano "
-                               "l'elemento del loro lignaggio.\nOrigine: Regioni vulcaniche"),
     ("Drow", "Elfi corrotti dall'oscurità, esiliati nelle caverne: una società crudele e raffinata."
              "\nOrigine: Profondità"),
     ("Svirfneblin", "Gnomi delle profondità, minatori che comunicano con vibrazioni nella roccia."
@@ -57,7 +61,6 @@ RAZZE = [
     ("Duergar", "Nani grigi con poteri psionici, forgiano metalli impossibili alla luce dei funghi."
                 "\nOrigine: Profondità"),
     ("Halfling", "Origine: Eldermoor"),
-    ("Elementali minori", "Origine: Qadesh"),
 ]
 AFFINITA = "affinita"
 SCALA, PORTATA = "Affinità dei PNG", 10
@@ -142,7 +145,7 @@ def _trova(conn, tipo: str, nome: str) -> int | None:
 def semina(conn) -> dict[str, int]:
     """Ciò che manca a un DB che c'era già (idempotente): {che cosa: quante righe nuove}."""
     ora = _ora()
-    nate = {"voci": 0, "razze": 0, "primo_grado": 0, "scala": 0}
+    nate = {"voci": 0, "razze": 0, "descrizioni": 0, "primo_grado": 0, "scala": 0}
     for tipo, valori in ELENCHI.items():
         t = elenco[tipo]
         ultimo = conn.scalar(sa.select(sa.func.max(t.c.ordine)))
@@ -165,6 +168,10 @@ def semina(conn) -> dict[str, int]:
             vid = _voce(conn, "razza", nome, descr, ora, "abbozzo")
             conn.execute(razza.insert().values(voce_id=vid))
             nate["razze"] += 1
+    for nome, descr in DESCRIZIONI.items():
+        nate["descrizioni"] += conn.execute(voce.update().where(
+            voce.c.id == _trova(conn, "razza", nome), sa.func.coalesce(voce.c.descrizione, "") == "")
+            .values(descrizione=descr)).rowcount
     if (conn.scalar(sa.select(scala.c.voce_id).where(scala.c.bersaglio == AFFINITA)) is None
             and _trova(conn, "scala_reputazione", SCALA) is None):
         vid = _voce(conn, "scala_reputazione", SCALA, None, ora)

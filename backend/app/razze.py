@@ -2,8 +2,8 @@
 
 È **il solo modulo che legge e scrive `razza`, `characters.razza_id` e `npcs.razza_id`**.
 
-- **La razza del catalogo** (`razza`): nessuna colonna oltre alla voce (nome, descrizione, altri nomi: «Umano»,
-  «Umana», «Umani» sono una razza sola, con un solo id). Ciò che fa sono le sue righe di `concessione`: abilità e
+- **La razza del catalogo** (`razza`): la voce (nome, descrizione, altri nomi: «Umano», «Umana», «Umani» sono una
+  razza sola, con un solo id) e `di_partenza` (D538): la razza con cui nasce ogni PG, al più una. Ciò che fa sono le sue righe di `concessione`: abilità e
   status, **vincolati** (natura del corpo: cambiando razza si perdono) oppure no (bagaglio: restano; D80, D81). Una
   razza non ha modificatori suoi (D82): un bonus è una passiva concessa.
 - **La razza di un personaggio o di un PNG**: una sola, indicata per id (`razza_id`). `assegna` è la sola scrittura:
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .portatore import Portatore
@@ -74,7 +74,7 @@ def _possessori(db: Session) -> dict[int, list[dict]]:
 
 def definizioni(db: Session) -> list[dict]:
     """Le razze del catalogo in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, alias, stato,
-    abbozzo, archiviata, statistiche (le statistiche che dà, D113 §3), concessioni, possessori [{id, nome, tipo:
+    abbozzo, archiviata, di_partenza (D538), statistiche (le statistiche che dà, D113 §3), concessioni, possessori [{id, nome, tipo:
     pg|png}]}]."""
     tutte = sorted(db.scalars(select(Razza)), key=lambda r: r.voce.nome_norm)
     ids = [r.voce_id for r in tutte]
@@ -82,7 +82,8 @@ def definizioni(db: Session) -> list[dict]:
     stat = SF.di_fonti(db, ids)
     return [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
              "alias": alias.get(r.voce_id, []), "stato": r.voce.stato, "abbozzo": r.voce.stato == "abbozzo",
-             "archiviata": r.voce.stato == "archiviata", "statistiche": stat.get(r.voce_id, []),
+             "archiviata": r.voce.stato == "archiviata", "di_partenza": _e_di_partenza(r),
+             "statistiche": stat.get(r.voce_id, []),
              "concessioni": conc.get(r.voce_id, []), "possessori": chi.get(r.voce_id, [])} for r in tutte]
 
 
@@ -120,8 +121,8 @@ def _tratti(db: Session, r: Razza, concessioni_, bonus, creata_da: int | None = 
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Iterable[str] = (),
-         concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA, creata_da: int | None = None,
-         stato: str = "definita") -> Razza:
+         concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA, di_partenza: Any = _MANCA,
+         creata_da: int | None = None, stato: str = "definita") -> Razza:
     """Nuova razza del catalogo (voce + razza). Bastano id e nome (D6)."""
     voce = _voce(catalogo.crea, db, "razza", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato=stato)
@@ -130,6 +131,8 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, alias: Itera
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
     _tratti(db, r, concessioni, bonus, creata_da, statistiche)
+    if di_partenza is not _MANCA:
+        _imposta_di_partenza(db, r, bool(di_partenza))
     return r
 
 
@@ -143,7 +146,7 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tup
 
 
 def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,
-             concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
+             concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA, di_partenza: Any = _MANCA,
              creata_da: int | None = None) -> tuple[Razza, list[str]]:
     """Cambia una razza: chi la ha la indica per id e la segue subito (D6). Cambiano solo i campi indicati."""
     r = _esiste(db, razza_id)
@@ -153,6 +156,8 @@ def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, ali
         catalogo.descrivi(db, r.voce, descrizione)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, r.voce, alias or ())
+    if di_partenza is not _MANCA:
+        _imposta_di_partenza(db, r, bool(di_partenza))
     note = _tratti(db, r, concessioni, bonus, creata_da, statistiche)
     catalogo.definisci(db, r.voce)
     db.flush()
@@ -160,10 +165,38 @@ def modifica(db: Session, razza_id: int, *, nome=_MANCA, descrizione=_MANCA, ali
 
 
 def archivia(db: Session, razza_id: int, archiviata: bool = True) -> Razza:
-    """Una razza archiviata non si propone più; chi la ha la conserva, con i suoi tratti."""
+    """Una razza archiviata non si propone più, né è la razza di partenza; chi la ha la conserva, con i suoi tratti."""
     r = _esiste(db, razza_id)
+    if archiviata:
+        _imposta_di_partenza(db, r, False)
     catalogo.imposta_stato(db, r.voce, archiviata)
     return r
+
+
+def _e_di_partenza(r: Razza) -> bool:
+    return bool(r.di_partenza) and r.voce.stato != "archiviata"
+
+
+def _imposta_di_partenza(db: Session, r: Razza, vale: bool) -> None:
+    """D538: `r` diventa la razza di partenza, e nessun'altra lo è più; con `vale` falso smette di esserlo."""
+    if vale and r.voce.stato == "archiviata":
+        raise RazzaNonValida(f"«{r.voce.nome}» è archiviata: non può essere la razza di partenza.")
+    if vale:
+        db.execute(update(Razza).where(Razza.di_partenza, Razza.voce_id != r.voce_id).values(di_partenza=False))
+    r.di_partenza = vale
+    db.flush()
+
+
+def di_partenza(db: Session) -> int | None:
+    """L'id della razza con cui nasce ogni PG (D538); None = si nasce senza razza."""
+    r = db.scalar(select(Razza).where(Razza.di_partenza))
+    return r.voce_id if r is not None and _e_di_partenza(r) else None
+
+
+def alla_nascita(db: Session, p: Portatore, *, applicata_da: int | None = None) -> list[str]:
+    """Il PG nasce con la razza di partenza, se ce n'è una (D538). Ritorna le note."""
+    rid = di_partenza(db)
+    return assegna(db, p, rid, applicata_da=applicata_da) if rid is not None else []
 
 
 def per_editor(db: Session) -> dict:

@@ -114,6 +114,7 @@ class RazzaDef(Forma):
     stato: str
     abbozzo: bool
     archiviata: bool
+    di_partenza: bool = campo("D538: la razza con cui nasce ogni personaggio (al più una)")
     statistiche: list[StatisticaFonte]
     concessioni: list[Concessione]
     possessori: list[Possessore]

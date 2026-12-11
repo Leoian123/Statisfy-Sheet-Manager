@@ -548,3 +548,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D532 | Gli usi al giorno e «Nuovo scontro» | [game design](DECISIONI_GAME_DESIGN.md) |
 | D533 | I riferimenti tipati e il tempo: i temi T3 e T7 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
 | D535 | Gli elenchi del mondo escono dal codice | [tecniche](DECISIONI_TECNICHE.md) |
+| D538 | Si nasce umani, e la razza si cambia in gioco | [game design](DECISIONI_GAME_DESIGN.md) + D538-T ([tecniche](DECISIONI_TECNICHE.md)) |

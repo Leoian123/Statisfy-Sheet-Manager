@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, object_session, relationship
 
 from . import estremi
@@ -2439,11 +2439,16 @@ class Classe(ConRarita, Base):
 
 
 class Razza(Base):
-    """Una razza del catalogo (D6): nessuna colonna oltre alla voce (nome, descrizione, altri nomi). Ciò che fa sono
-    i suoi tratti: righe di `modificatore` e di `concessione`. Solo app/razze.py la legge e la scrive."""
+    """Una razza del catalogo (D6). Ciò che fa sono i suoi tratti: righe di `concessione`. `di_partenza` (D538,
+    revisione 0136) = la razza con cui nasce ogni PG: al più una, lo impone l'indice. Solo app/razze.py la legge e la
+    scrive."""
     __tablename__ = "razza"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    di_partenza: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+Index("uq_razza_di_partenza", Razza.di_partenza, unique=True, sqlite_where=Razza.di_partenza.is_(True))
 
 
 class PgClasse(Base):

@@ -172,6 +172,8 @@ Lo status **non** è l'etichetta `#Vis`: le etichette derivano dalle sfere, gli 
 
 > Divisa nel riordino del 10/12/2026: **D6-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
 
+> **Precisata da D538.** Un giocatore non sceglie né propone una razza: si nasce umani e la razza si cambia in gioco.
+
 **Il mondo si scopre, non si progetta. Lo decide sempre il Master.**
 
 **Esistenza delle voci**
@@ -5141,3 +5143,16 @@ L'autore (11/12):
 - **Sono limiti di base, e una concessione li toglie** (D112): un personaggio che può clonarsi o essere in più luoghi
   (l'ubiquità) può stare in più scontri insieme, o avviare routine mentre il corpo principale o un clone fanno scene con
   il Master. Vale anche per «Fine turno».
+
+---
+
+## D538 — Si nasce umani, e la razza si cambia in gioco
+
+L'autore (11/12): «I giocatori iniziano sempre umani, per cambiare razza possono farlo solo in gioco tramite missioni
+di cambio razza».
+
+- **I PG senza razza diventano umani.** I PNG no.
+- **Il giocatore non chiede più una razza** (precisa D6). Il Master può sempre darla o toglierla.
+- **Le razze doppie**: restano Elfo, Nano, Dragonide ed Elementale minore; «Elfi di Eldermoor», «Nani delle Montagne»,
+  «Dragonborn dei Vulcani» ed «Elementali minori» non entrano nel catalogo. La loro descrizione va alla razza che resta,
+  se la sua è vuota.

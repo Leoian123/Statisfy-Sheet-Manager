@@ -1776,6 +1776,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `di_partenza` | BOOLEAN | no | 0 |  |
+
+- UNIQUE INDEX `uq_razza_di_partenza`: `di_partenza`
 
 ## `regno`
 

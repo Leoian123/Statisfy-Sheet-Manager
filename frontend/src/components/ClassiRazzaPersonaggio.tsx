@@ -1,7 +1,8 @@
 /* Le classi e la razza di un personaggio (passo 11; D6, D18, D59). Sopra, le classi del catalogo che ha acquisito, dalla
    prima: l'ultima è la sua classe attuale. Poi la razza del catalogo. Passando sopra si legge che cosa cambiano ai
    numeri e che cosa concedono (già nel calcolo). Il Master dà una classe o sceglie la razza **dal catalogo, oppure
-   creandola al volo** scrivendone il nome; il giocatore le propone, e la proposta arriva al Master fra le richieste.
+   creandola al volo** scrivendone il nome; il giocatore propone una classe, e la proposta arriva al Master fra le
+   richieste. La razza non si chiede: si cambia solo in gioco (D538).
    Sotto, in grigio, classe e razza scritte sulla scheda prima del catalogo: dato di prima, solo da leggere. */
 import { useId, useState } from "react";
 import { classiApi, razzeApi, richiesteCatalogoApi, type ClassePosseduta, type Quale, type TipoVoce } from "../api/classi";
@@ -126,10 +127,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
               <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("razza", "razza")}>{c.razza ? "Cambia razza" : "Scegli razza"}</button>
               {c.razza && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={togliRazza}>Togli razza</button>}
             </>}
-            {!master && <>
-              <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("proponi", "classe")}>Proponi una classe</button>
-              <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("proponi", "razza")}>Proponi una razza</button>
-            </>}
+            {!master && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("proponi", "classe")}>Proponi una classe</button>}
           </div>
         )}
         {aperto && (
@@ -163,7 +161,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
           </div>
         )}
         <InlineError message={error} />
-        <p className="footnote">L'ultima classe acquisita è la classe attuale; una specializzazione porta con sé ciò che la classe madre concede in modo vincolato. Ciò che una classe concede in modo vincolato vale solo finché è l'attuale (o la madre dell'attuale); il resto è stato consegnato e resta. I bonus sono già nel calcolo.{master ? " I cataloghi sono in Mondo → Catalogo → Classi e Razze." : " Classe e razza le assegna il Master: puoi proporle."}</p>
+        <p className="footnote">L'ultima classe acquisita è la classe attuale; una specializzazione porta con sé ciò che la classe madre concede in modo vincolato. Ciò che una classe concede in modo vincolato vale solo finché è l'attuale (o la madre dell'attuale); il resto è stato consegnato e resta. I bonus sono già nel calcolo.{master ? " I cataloghi sono in Mondo → Catalogo → Classi e Razze." : " La classe la assegna il Master: puoi proporla. La razza si cambia solo in gioco, con una missione."}</p>
       </Win>
       {tip && tipK && (
         <TipLayer id={tipId} anchor={tip.el} border={tipK.rarita_nome ? `var(--r-${rarityKey(tipK.rarita_nome)})` : undefined}>

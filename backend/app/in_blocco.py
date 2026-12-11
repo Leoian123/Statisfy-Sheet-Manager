@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 from sqlalchemy.orm import Session
 
-from . import calendari, catalogo, risorse, statistiche
+from . import calendari, catalogo, razze, risorse, statistiche
 from .rules import TRUST_LEVELS
 from .accesso import per_id
 from .models import Calendario, Npc, Possedimento, RegnoEvento, Voce
@@ -72,6 +72,8 @@ def _archivia_voce(db: Session, archiviata: bool) -> Callable[[int], str]:
             if archiviata and c is not None and c.principale:
                 raise calendari.CalendarioNonValido("Il calendario principale non si archivia: fai principale un altro.")
             catalogo.imposta_stato(db, v, archiviata)
+        elif v.tipo == "razza":  # D538: archiviata, non è più la razza di partenza
+            razze.archivia(db, v.id, archiviata)
         elif v.tipo == "dotazione":  # D527: ogni PG la perde o la riprende
             from . import dotazioni
             dotazioni.archivia(db, v.id, archiviata)

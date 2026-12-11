@@ -114,7 +114,7 @@ def test_every_catalog_entry_type_is_proposed_with_the_same_request(client, mast
     statistica con il suo codice, un oggetto per il proprio PG; una specie per il solo catalogo. Le abilità e il dio
     hanno la loro via."""
     tipi = {t["tipo"]: t for t in client.get(f"{RC}/tipi", headers=p1).json()["tipi"]}
-    assert {"classe", "razza", "titolo", "talento", "statistica", "oggetto", "status", "creatura"} <= set(tipi)
+    assert {"classe", "titolo", "talento", "statistica", "oggetto", "status", "creatura"} <= set(tipi)
     assert "abilita" not in tipi and "dio" not in tipi and tipi["statistica"]["codice"] and not tipi["creatura"]["si_da"]
 
     def proponi(**corpo):

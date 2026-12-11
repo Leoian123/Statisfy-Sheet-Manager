@@ -192,8 +192,8 @@ def test_creating_on_the_fly_searches_first_then_makes_a_draft(client, master):
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Classe)) == prima + 1 and classi.per_nome(db, "Alchimista") is None
     # lo stesso per la razza, anche con un altro nome
-    out = assegna(client, master, did, nome="umana")
-    assert out["creata"] is False and out["character"]["razza"]["id"] == id_razza("Umano")
+    out = assegna(client, master, did, nome="dragonborn")
+    assert out["creata"] is False and out["character"]["razza"]["id"] == id_razza("Dragonide")
     out = assegna(client, master, did, nome="Mezzodrago")
     assert out["creata"] is True and out["character"]["razza"]["nome"] == "Mezzodrago"
 
@@ -322,7 +322,7 @@ def test_race_is_one_per_bearer_and_its_traits_count(client, master, p1):
     assert r.status_code == 200, r.text
     assert client.patch(f"{R}/{nano}", json={"modificatori": [somma_stat(s_vit, 1)]}, headers=master).status_code == 422  # D82
     prima = scheda(client, master, did)
-    assert prima["razza"] is None
+    assert prima["razza"]["nome"] == "Umano"  # D538: la razza di partenza
     c = assegna(client, master, did, razza_id=nano)["character"]
     assert c["razza"]["nome"] == "Nano" and c["totals"]["VIT"] == prima["totals"]["VIT"] + 30
     assert "modificatori" not in c["razza"] and [x["oggetto"] for x in c["razza"]["concessioni"]] == ["Scurovisione", "Lingua nanica", "Tempra dei nani"]
@@ -381,6 +381,7 @@ def test_without_catalog_class_and_race_the_sheet_has_none(client, master, p1):
         c = db.get(Character, 1)
         for kid in list(db.scalars(select(PgClasse.classe_id).where(PgClasse.pg_id == 1))):
             classi.togli(db, c, kid)
+        razze.assegna(db, c, None)
         db.commit()
     c = scheda(client, master)
     assert (c["classe"], c["classi"], c["razza"]) == ("", [], None)
@@ -420,7 +421,7 @@ def test_a_player_proposes_and_only_the_outcome_applies(client, master, p1, p2):
     # chi propone: solo per i propri PG, sempre per un PG; un nome già nel catalogo si sceglie, non si crea
     assert proponi(client, p1, tipo="classe", nome="X", pg_id=2, atteso=404)
     assert proponi(client, p1, tipo="classe", nome="X", atteso=422)
-    assert "va scelta" in client.post(RC, json={"tipo": "razza", "nome": "umana", "pg_id": 1}, headers=p1).json()["detail"]
+    assert "va scelta" in client.post(RC, json={"tipo": "razza", "nome": "umana", "pg_id": 1}, headers=master).json()["detail"]
     for corpo in ({"tipo": "classe", "pg_id": 1}, {"tipo": "classe", "voce_id": 1, "nome": "X", "pg_id": 1}, {"tipo": "dio", "nome": "X", "pg_id": 1},
                   {"tipo": "abilita", "nome": "X", "pg_id": 1}, {"tipo": "creatura", "nome": "X", "pg_id": 1},
                   {"tipo": "razza", "nome": "X", "parent_id": 1, "pg_id": 1}, {"tipo": "razza", "voce_id": id_razza("Elfo")},
@@ -441,8 +442,8 @@ def test_a_player_proposes_and_only_the_outcome_applies(client, master, p1, p2):
 
 
 def test_the_master_links_a_proposal_to_an_existing_entry_or_refuses(client, master, p1):
-    # il giocatore propone «Uomo-drago» come razza nuova: il Master la collega a «Dragonide», che c'è già (D6)
-    t = proponi(client, p1, tipo="razza", nome="Uomo-drago", pg_id=1)
+    # una razza nuova proposta, «Uomo-drago» (dal Master: D538): si collega a «Dragonide», che c'è già (D6)
+    t = proponi(client, master, tipo="razza", nome="Uomo-drago", pg_id=1)
     dragonide = id_razza("Dragonide")
     fatto = decidi(client, master, t["id"], "accettata_modificata", contenuto={"tipo": "razza", "voce_id": dragonide, "pg_id": 1})
     assert fatto["esito"]["risultato"]["creata"] is False and fatto["esito"]["contenuto"]["voce_id"] == dragonide
