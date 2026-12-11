@@ -1,5 +1,6 @@
 // Solo formattazione di valori ricevuti dal server: nessuna regola di gioco qui.
 import type { DerivedFmt, RulesConfig } from "../api/types";
+import { turnoSecondi, voc } from "./vocabolari.ts";
 
 export function n(v: number | null | undefined): string {
   return Math.round(Number(v) || 0).toLocaleString("it-IT");
@@ -21,15 +22,14 @@ export function nDelta(v: number | null | undefined): string {
 }
 
 /** Quanto manca a una ricarica, con l'unità più grande che ci sta e per eccesso: «1 giorno», «3 mesi», «2 turni»
- *  (D73, D315: un mese = 30 giorni, un anno = 360, come sul server). Sotto il minuto si contano i turni di scontro (6 s). */
+ *  (D73, D315: le unità del server, D524). Sotto il minuto si contano i turni di scontro (la regola `turno_secondi`). */
 export function durataCirca(secondi: number | null | undefined): string {
   const s = Math.max(0, Number(secondi) || 0);
-  const unita: [number, string, string][] = [[360 * 86400, "anno", "anni"], [30 * 86400, "mese", "mesi"], [86400, "giorno", "giorni"],
-                                             [3600, "ora", "ore"], [60, "minuto", "minuti"]];
-  for (const [quanto, uno, tanti] of unita) {
-    if (s >= quanto) { const q = Math.ceil(s / quanto); return `${n(q)} ${q === 1 ? uno : tanti}`; }
+  for (const u of ["anni", "mesi", "giorni", "ore", "minuti"]) {
+    const x = voc().unita_tempo.find((y) => y.chiave === u);
+    if (x && s >= x.secondi) { const q = Math.ceil(s / x.secondi); return `${n(q)} ${q === 1 ? x.uno : x.tanti}`; }
   }
-  const t = Math.ceil(s / 6);
+  const t = Math.ceil(s / Math.max(1, turnoSecondi()));
   return `${n(t)} ${t === 1 ? "turno" : "turni"}`;
 }
 
@@ -58,17 +58,6 @@ export function fmtDiff(diff: number, kind: DerivedFmt | "int"): string {
   const v = Math.abs(diff).toLocaleString("it-IT", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
   const unit = kind === "pct" ? "%" : kind === "kg" ? " kg" : "";
   return `${diff > 0 ? "+" : "−"}${v}${unit}`;
-}
-
-export const ROMAN = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-/** Numero romano qualsiasi (XX, XXX, XL…): nomi delle passive di evoluzione. */
-export function romanN(v: number): string {
-  let x = Math.max(0, Math.floor(v));
-  let out = "";
-  for (const [k, s] of [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]] as [number, string][]) {
-    while (x >= k) { out += s; x -= k; }
-  }
-  return out || "—";
 }
 
 export function rarityKey(r: string | null | undefined): string {

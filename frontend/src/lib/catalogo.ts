@@ -1,5 +1,6 @@
 // Editor del catalogo: funzioni pure (filtri, testi delle righe, moduli ↔ richieste). Nessuna regola di gioco qui:
 // ciò che è valido lo decide il server. Ogni riferimento a una voce è il suo id.
+import { secondiUnita, turnoSecondi } from "./vocabolari.ts";
 import type {
   Applicazione, ContestoDef, CreaturaDef, DioDef, ScalaSpecie, DominioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
   SezStatus, TermineCorpo,
@@ -25,28 +26,28 @@ export const testoNumero = (n: number | null | undefined) => (n == null ? "" : n
 // ---------------------------------------------------------------- durate
 
 export type Unita = "turni" | "secondi" | "minuti" | "ore" | "giorni";
-const SECONDI: Record<Exclude<Unita, "turni">, number> = { secondi: 1, minuti: 60, ore: 3600, giorni: 86400 };
+const SECONDI = (u: Exclude<Unita, "turni">): number => (u === "secondi" ? 1 : secondiUnita(u));
 export const UNITA: Unita[] = ["turni", "secondi", "minuti", "ore", "giorni"];
 
 /** Quanti secondi sono «3 turni», «2 ore»… null se il valore non è un intero positivo di secondi. */
-export function secondiDi(valore: number | null, unita: Unita, turno = 6): number | null {
+export function secondiDi(valore: number | null, unita: Unita, turno = turnoSecondi()): number | null {
   if (valore == null || !Number.isFinite(valore) || valore <= 0) return null;
-  const s = valore * (unita === "turni" ? turno : SECONDI[unita]);
+  const s = valore * (unita === "turni" ? turno : SECONDI(unita));
   return Number.isInteger(s) ? s : null;
 }
 
 /** L'unità più grande che divide esattamente la durata: 18 s → 3 turni, 3600 s → 1 ora. `conTurni` falso per le
     durate che non si contano in turni (rigenerazioni, riposo). */
-export function durataParti(secondi: number | null, turno = 6, conTurni = true): { valore: string; unita: Unita } {
+export function durataParti(secondi: number | null, turno = turnoSecondi(), conTurni = true): { valore: string; unita: Unita } {
   if (secondi == null) return { valore: "", unita: conTurni ? "turni" : "secondi" };
   for (const u of ["giorni", "ore", "minuti"] as const) {
-    if (secondi % SECONDI[u] === 0) return { valore: String(secondi / SECONDI[u]), unita: u };
+    if (secondi % SECONDI(u) === 0) return { valore: String(secondi / SECONDI(u)), unita: u };
   }
-  if (conTurni && secondi % turno === 0) return { valore: String(secondi / turno), unita: "turni" };
+  if (conTurni && turno > 0 && secondi % turno === 0) return { valore: String(secondi / turno), unita: "turni" };
   return { valore: String(secondi), unita: "secondi" };
 }
 
-export function durataTesto(secondi: number | null, turno = 6, conTurni = true): string {
+export function durataTesto(secondi: number | null, turno = turnoSecondi(), conTurni = true): string {
   if (secondi == null) return "finché non viene rimosso";
   const { valore, unita } = durataParti(secondi, turno, conTurni);
   const uno: Record<Unita, string> = { turni: "turno", secondi: "secondo", minuti: "minuto", ore: "ora", giorni: "giorno" };
@@ -70,7 +71,7 @@ export interface BozzaApplicazione {
 }
 
 /** Un'applicazione salvata (o nessuna) come bozza del modulo. */
-export function bozzaApplicazione(a: Applicazione | null | undefined, turno = 6): BozzaApplicazione {
+export function bozzaApplicazione(a: Applicazione | null | undefined, turno = turnoSecondi()): BozzaApplicazione {
   const p = durataParti(a?.durata_s ?? null, turno);
   const tipo: TipoDurata = !a ? "tempo" : a.finche_origine ? "origine" : a.perenne ? "perenne" : a.durata_s == null ? "suggerita" : "tempo";
   return {
@@ -82,7 +83,7 @@ export function bozzaApplicazione(a: Applicazione | null | undefined, turno = 6)
 /** **D131: l'applicazione di uno status** dal modulo, la stessa forma di ogni veicolo (D4): lo status per id, la
     durata dei tre tipi (o la suggerita), stack, intensità, probabilità. I campi vuoti valgono come in ogni
     applicazione: uno stack, intensità 0, probabilità 100%. Nessuno status = null (niente, o ereditato dal genitore). */
-export function applicazioneDa(b: BozzaApplicazione, turno = 6, cosa = "Alla scadenza applica"):
+export function applicazioneDa(b: BozzaApplicazione, turno = turnoSecondi(), cosa = "Alla scadenza applica"):
   { valore: Applicazione | null; errore: string | null } {
   if (b.status_id == null) return { valore: null, errore: null };
   const secondi = b.tipo === "tempo" ? secondiDi(numero(b.durata), b.unita, turno) : null;
@@ -103,7 +104,7 @@ export function applicazioneDa(b: BozzaApplicazione, turno = 6, cosa = "Alla sca
 }
 
 /** Un'applicazione detta a parole: «Sfortuna per 1 giorno», «Debolezza ×2 per 1 ora, intensità 20, 50% di probabilità». */
-export function testoApplicazione(a: Applicazione & { nome?: string | null }, turno = 6): string {
+export function testoApplicazione(a: Applicazione & { nome?: string | null }, turno = turnoSecondi()): string {
   const durata = a.finche_origine ? "finché l'origine lo mantiene" : a.perenne ? "perenne"
     : a.durata_s == null ? "per la sua durata suggerita" : `per ${durataTesto(a.durata_s, turno)}`;
   return [`${a.nome ?? "?"}${a.stack > 1 ? ` ×${a.stack}` : ""} ${durata}`, a.valore ? `intensità ${testoNumero(a.valore)}` : "",
@@ -177,7 +178,7 @@ export function dettaglioStatistica(s: StatisticaDef, flag: Record<string, strin
   );
 }
 
-export function dettaglioRisorsa(r: RisorsaDef, contesti: ContestoDef[], turno = 6): string {
+export function dettaglioRisorsa(r: RisorsaDef, contesti: ContestoDef[], turno = turnoSecondi()): string {
   const nome = (id: number) => contesti.find((c) => c.id === id)?.nome ?? "contesto";
   return righe(
     `${r.codice} — ${r.nome}${archiviata(r)}`, r.descrizione, `Massimo: ${r.max.testo}`,
@@ -188,7 +189,7 @@ export function dettaglioRisorsa(r: RisorsaDef, contesti: ContestoDef[], turno =
   );
 }
 
-export function sottoContesto(c: ContestoDef, turno = 6): string {
+export function sottoContesto(c: ContestoDef, turno = turnoSecondi()): string {
   return [c.turno_scontro && "turno di scontro", c.riposo && `riposo (${durataTesto(c.riposo_secondi, turno, false)})`,
           `${c.regole} ${c.regole === 1 ? "regola" : "regole"}`].filter(Boolean).join(" · ");
 }

@@ -124,13 +124,11 @@ _PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "dur
 CASO = random.Random()
 NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
 # D164: come si legge lo stato in cui una concessione vale, per una fonte che ne ha (un oggetto)
-NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto",
-              # D515 (P-5): un luogo si detiene vivendoci o trovandocisi (app/fonti_mondo.py)
-              "vive": "a chi ci vive", "si_trova": "a chi ci si trova"}
+NOMI_STATO = SF.NOMI_STATO  # D524: una fonte, app/statistiche_fonte.py
 # D164: «posseduto» è una scelta esplicita, e l'editor avvisa che vale anche dalla borsa
 AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo."
 # Nessuna fonte di concessioni ha modificatori propri (D82). Uno status sì: agisce anche in proprio (D113).
-SENZA_MODIFICATORI = ("Una fonte (titolo, talento, classe, razza, dio, oggetto) non porta modificatori diretti: un bonus è un'abilità "
+SENZA_MODIFICATORI = (f"Una fonte ({', '.join(SF.TIPI_FONTE)}) non porta modificatori diretti: un bonus è un'abilità "
                       "passiva concessa. Scrivilo in «bonus»: nasce la passiva e la concessione che la dà.")
 
 

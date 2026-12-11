@@ -1,22 +1,23 @@
 // I regni sullo schermo del Master (D289–D326): solo come si dicono le cose al tavolo e come si controllano i moduli
 // prima di mandarli. Le regole (quote, successione, dovuto, dominio) le applica il server; qui si leggono i suoi campi.
 import type { AvvisoRegno, Entita, Evento, Modificatore } from "../api/regni";
-import { GIORNO, testoOrologio } from "./missioni.ts";
+import { testoOrologio } from "./missioni.ts";
+import { secondiAnno, secondiGiorno, secondiUnita } from "./vocabolari.ts";
 
-/** D315: l'anno di gioco ha 360 giorni. */
-export const ANNO = 360 * GIORNO;
-const UNITA: Record<string, number> = { h: 3600, g: GIORNO, a: ANNO };
+/** D315: l'anno di gioco ha 360 giorni (dal server, D524). */
+const UNITA = (): Record<string, number> => ({ h: secondiUnita("ore"), g: secondiGiorno(), a: secondiAnno() });
 export const NOMI_UNITA: { k: string; nome: string }[] = [{ k: "h", nome: "ore" }, { k: "g", nome: "giorni" }, { k: "a", nome: "anni" }];
 
 /** In quale unità dire una durata lunga (un mandato, una ricorrenza): la più grande che la dice intera. */
 export function unitaLunga(secondi: number): { quanto: string; unita: string } {
-  for (const u of ["a", "g", "h"]) if (secondi >= UNITA[u] && secondi % UNITA[u] === 0) return { quanto: String(secondi / UNITA[u]), unita: u };
+  const U = UNITA();
+  for (const u of ["a", "g", "h"]) if (secondi >= U[u] && secondi % U[u] === 0) return { quanto: String(secondi / U[u]), unita: u };
   return { quanto: String(Math.round((secondi / 3600) * 100) / 100), unita: "h" };
 }
 /** I secondi di quanto e unità; null se vuoto, undefined se non valido (deve essere più di zero). */
 export function secondiLunghi(quanto: string, unita: string): number | null | undefined {
   if (!quanto.trim()) return null;
-  const s = Math.round(Number(quanto.replace(",", ".")) * (UNITA[unita] ?? NaN));
+  const s = Math.round(Number(quanto.replace(",", ".")) * (UNITA()[unita] ?? NaN));
   return Number.isFinite(s) && s > 0 ? s : undefined;
 }
 /** «7 anni», «30 giorni», «a vita» (senza mandato). */

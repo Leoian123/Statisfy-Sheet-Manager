@@ -307,21 +307,3 @@ def templates(flag_di: Callable[[Any], Iterable[str]] | None = None) -> list[dic
     ({mech, potenza_a, potenza_b}; None se non ha valori da convertire). Lo usa l'editor quando si scrive un miracolo.
     `flag_di`: vedi `per_miracolo`."""
     return [{**t, "miracolo": per_miracolo(t["mech"], flag_di)} for t in TEMPLATES]
-
-
-# Skill iniziali delle classi (rules.CLASSES): meccanica di default quando la scheda non ne ha una
-_INVIS = {"soggetto": "se", "test": "ha_status", "status": "Invisibile"}
-_VIS = {"soggetto": "se", "test": "non_ha_status", "status": "Invisibile"}
-CLASS_MECH: dict[str, dict] = {
-    "dardo arcano": M(E("danno", F(tipo="Vis")), mp=20, tiro_colpire=False, cooldown={"valore": 1, "unita": "turni"},
-                      etichette=["Vis", "Proiettile"]),
-    "attacco possente": M(E("danno", F("arma", tipo="fisico"), scaling=[{"da": "grado", "passo": 50, "max": 50}]),
-                          tipo="skill", mp=15, cooldown={"valore": 3, "unita": "turni"}),
-    "colpo furtivo": M(E("danno", F("arma", tipo="fisico"), condizioni=[_VIS]),
-                       E("danno", F("arma", tipo="fisico"), critico=100, condizioni=[_INVIS]),
-                       tipo="skill", mp=10, cooldown={"valore": 2, "unita": "turni"}),
-    # abilità vecchia delle schede (D59): senza definizione nel catalogo non ha la potenza `a + b × Fede`, quindi
-    # resta un valore fisso. La Fede non la moltiplica più (D16, D27)
-    "cura minore": M(E("cura", F("intervallo", min=40, max=60, tipo="Vita"), lato="alleato"), tipo="miracolo", mp=0,
-                     costi=[{"risorsa": "MP", "valore": 25, "per": "lancio"}], cooldown={"valore": 1, "unita": "turni"}),
-}

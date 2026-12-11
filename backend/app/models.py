@@ -72,6 +72,10 @@ def _in(col: str, valori: tuple[str, ...]) -> str:
 # D354: i campi di un portatore che la visione gradua ("" = il portatore in sé); li usano `visione` e `abilita_dato`
 # D377 (revisione 0085): `legame`, il legame di un pet con il padrone (lo coprono solo percepire, il Master, gli altri)
 _CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame")
+# D354: la scala della visione, dal grado 0; i CHECK `grado` e `grado_visione` ne prendono il massimo (D524: una fonte
+# sola per app/visione.py, app/engine.py, app/dati_comportamento.py, app/regole.py e il client)
+_GRADI_VISIONE = ("nulla", "esiste", "minimo", "esatto", "intero")
+_GRADO_VISIONE_MAX = len(_GRADI_VISIONE) - 1
 
 
 # Il portatore di un'istanza (SCHEMA.md §4): esattamente uno fra PG, PNG ed esemplare di creatura.
@@ -1487,7 +1491,7 @@ class AbilitaDato(Base):
                         "+ (abilita_indicata_id IS NOT NULL) + (campo_visione IS NOT NULL) = 1", name="un_dato"),
         CheckConstraint("campo_visione IS NULL OR " + _in("campo_visione", _CAMPI_VISIONE), name="campo_visione"),
         CheckConstraint("(campo_visione IS NULL) = (grado_visione IS NULL)", name="visione_con_grado"),
-        CheckConstraint("grado_visione IS NULL OR grado_visione BETWEEN 0 AND 4", name="grado_visione"),
+        CheckConstraint(f"grado_visione IS NULL OR grado_visione BETWEEN 0 AND {_GRADO_VISIONE_MAX}", name="grado_visione"),
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("ogni_tipo = 0 OR comportamento = 'resistenza'", name="ogni_tipo"),
@@ -3422,7 +3426,7 @@ class Visione(Base):
                         "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
-        CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
+        CheckConstraint(f"grado >= 0 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

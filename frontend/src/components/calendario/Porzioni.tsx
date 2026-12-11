@@ -6,6 +6,7 @@
    D389 (passo 8): una porzione può essere una sessione del tavolo, o «l'ultima»; sotto le porzioni, le sessioni con
    l'ora di gioco a cui sono cominciate, che il Master scrive o corregge (anche per le passate). */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { secondiGiorno } from "../../lib/vocabolari";
 import { errorText } from "../../api/client";
 import {
   calendarioApi, type Confronto, type EntitaVoce, type GenereVoce, type LetturaPorzione, type Porzione, type PorzioneCorpo,
@@ -21,7 +22,6 @@ import { useToast } from "../Toast";
 import "../../styles/calendario.css";
 import { conferma } from "../../lib/conferma";
 
-const GIORNO = 86400;
 const GENERI = Object.keys(NOMI_GENERE) as GenereVoce[];
 const chiave = (e: { tipo: string; id: number }) => `${e.tipo}:${e.id}`;
 
@@ -149,8 +149,8 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
   const [sessioni, setSessioni] = useState<SessioneTavolo[]>([]);
   const [da, setDa] = useState<number | null>(porzione?.da ?? null);
   const [a, setA] = useState<number | null>(porzione?.a ?? null);
-  const [prima, setPrima] = useState(String(porzione?.prima_s != null ? porzione.prima_s / GIORNO : 30));
-  const [dopo, setDopo] = useState(String(porzione?.dopo_s != null ? porzione.dopo_s / GIORNO : 0));
+  const [prima, setPrima] = useState(String(porzione?.prima_s != null ? porzione.prima_s / secondiGiorno() : 30));
+  const [dopo, setDopo] = useState(String(porzione?.dopo_s != null ? porzione.dopo_s / secondiGiorno() : 0));
   const [generi, setGeneri] = useState<GenereVoce[]>(porzione?.generi ?? []);
   const [entita, setEntita] = useState<EntitaVoce[]>(porzione?.entita ?? []);
   const [pgId, setPgId] = useState<number | null>(porzione?.pg?.id ?? null);
@@ -161,7 +161,7 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
   // le date di partenza: l'adesso (una porzione fissa nuova va da un mese fa ad adesso)
   useEffect(() => {
     if (da != null && a != null) return;
-    calendarioApi.leggi({ da: 0, a: 0 }).then((l) => { setDa(Math.max(0, l.adesso.secondi - 30 * GIORNO)); setA(l.adesso.secondi); }).catch((e) => setErr(errorText(e)));
+    calendarioApi.leggi({ da: 0, a: 0 }).then((l) => { setDa(Math.max(0, l.adesso.secondi - 30 * secondiGiorno())); setA(l.adesso.secondi); }).catch((e) => setErr(errorText(e)));
   }, [da, a]);
   useEffect(() => { calendarioApi.sessioni().then(setSessioni).catch(() => setSessioni([])); }, []);
   // le entità che si possono scegliere: quelle che compaiono nelle voci della finestra (o dell'ultimo anno)
@@ -190,7 +190,7 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
     } else {
       const p = Number(prima.replace(",", ".")), d = Number(dopo.replace(",", "."));
       if (!(p >= 0) || !(d >= 0)) { setErr("Quanti giorni prima e dopo l'adesso: 0 o più."); return; }
-      corpo.prima_s = Math.round(p * GIORNO); corpo.dopo_s = Math.round(d * GIORNO);
+      corpo.prima_s = Math.round(p * secondiGiorno()); corpo.dopo_s = Math.round(d * secondiGiorno());
     }
     setBusy(true);
     try {

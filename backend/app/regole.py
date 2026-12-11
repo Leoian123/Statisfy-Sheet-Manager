@@ -53,7 +53,7 @@ from typing import Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Rarita, Regola, RegolaCambio
+from .models import _GRADI_VISIONE, Rarita, Regola, RegolaCambio
 
 RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
@@ -65,7 +65,7 @@ INTENSITA_PARTENZA = "intensita_partenza"  # D443: l'intensità di una concessio
 FUSIONE_FONTI_BASE = "fusione_fonti_base"  # D446: quante fonti fonde chi non ha una capacità che ne conceda di più
 TEMPO_SCARTO_MASSIMO = "tempo_scarto_massimo_giorni"  # D471: oltre quanti giorni davanti alla frontiera un PG si ferma
 LEGAME_SOGLIA = "legame_soglia"
-GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
+GRADI_VISIONE = tuple(g.capitalize() for g in _GRADI_VISIONE)  # i nomi della scala (models._GRADI_VISIONE)
 # D391: il backlash. Le chiavi delle fasce sono quelle di rules.BACKLASH_FASCE (l'ultima non ha soglia)
 PREFISSO_BACKLASH = "backlash_"
 BACKLASH_PESI = {"scarto": 1.0, "sfera_pura": 2.0, "coppia_pericolosa": 2.0, "coppia_debole": 1.0}

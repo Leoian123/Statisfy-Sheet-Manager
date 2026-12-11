@@ -56,8 +56,6 @@ const qs = (o: Record<string, unknown>) => {
   return s ? `?${s}` : "";
 };
 
-/** Limiti del server (validati anche lì). */
-export const JOURNAL_LIMITS = { title: 120, body: 20000, tags: 8, tag: 24, attachments: 12 };
 
 export const journalApi = {
   list: (q: JournalQuery = {}) => request<JournalList>("GET", `/journal${qs({ ...q })}`),

@@ -16,21 +16,23 @@ import { origineStatus } from "../lib/status";
 import type { Character } from "../api/types";
 import { n } from "../lib/format";
 import { romano } from "../lib/pgAbilita";
+import { secondiUnita, turnoSecondi } from "../lib/vocabolari";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 
-const UNITA: { key: string; label: string; secondi: number }[] = [
-  { key: "t", label: "turni", secondi: 6 },
-  { key: "min", label: "minuti", secondi: 60 },
-  { key: "h", label: "ore", secondi: 3600 },
-  { key: "g", label: "giorni", secondi: 86400 },
+/** Le unità del modulo: il turno è la regola `turno_secondi` (D461), le altre le unità del server (D524). */
+const UNITA = (): { key: string; label: string; secondi: number }[] => [
+  { key: "t", label: "turni", secondi: turnoSecondi() },
+  { key: "min", label: "minuti", secondi: secondiUnita("minuti") },
+  { key: "h", label: "ore", secondi: secondiUnita("ore") },
+  { key: "g", label: "giorni", secondi: secondiUnita("giorni") },
 ];
 type Durata = { quanto: string; unita: string };
 
 /** Secondi scelti nel modulo; null = perenne o «finché l'origine lo mantiene» (`unita` = "origine"); undefined = non valido. */
 function secondi(d: Durata): number | null | undefined {
   if (d.unita === "perenne" || d.unita === "origine") return null;
-  const s = Math.round(Number(d.quanto) * (UNITA.find((u) => u.key === d.unita)?.secondi ?? 0));
+  const s = Math.round(Number(d.quanto) * (UNITA().find((u) => u.key === d.unita)?.secondi ?? 0));
   return Number.isFinite(s) && s > 0 ? s : undefined;
 }
 
@@ -38,8 +40,9 @@ function secondi(d: Durata): number | null | undefined {
 function suggerita(s: number | null | undefined, origine = false): Durata {
   if (origine) return { quanto: "3", unita: "origine" };
   if (s == null) return { quanto: "3", unita: "perenne" };
-  for (const u of [UNITA[3], UNITA[2], UNITA[1]]) if (s >= u.secondi && s % u.secondi === 0) return { quanto: String(s / u.secondi), unita: u.key };
-  return { quanto: String(Math.ceil(s / 6)), unita: "t" };
+  const U = UNITA();
+  for (const u of [U[3], U[2], U[1]]) if (s >= u.secondi && s % u.secondi === 0) return { quanto: String(s / u.secondi), unita: u.key };
+  return { quanto: String(Math.ceil(s / Math.max(1, turnoSecondi()))), unita: "t" };
 }
 
 /** D503: ciò che lo status fa, in numeri («DEX −5»), dai modificatori del catalogo (il server lo manda con la riga). */
@@ -69,7 +72,7 @@ function DurataFields({ id, d, set, origine }: { id: string; d: Durata; set: (d:
           disabled={senzaNumero} onChange={(e) => set({ ...d, quanto: e.target.value })} /></div>
       <div className="field pg-st-num"><label className="label" htmlFor={`${id}-u`}>Unità</label>
         <select className="input" id={`${id}-u`} value={d.unita} onChange={(e) => set({ ...d, unita: e.target.value })}>
-          {UNITA.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+          {UNITA().map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
           <option value="perenne">perenne</option>
           {origine && <option value="origine">finché lo mantiene</option>}
         </select></div>

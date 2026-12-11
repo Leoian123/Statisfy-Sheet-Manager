@@ -1,4 +1,4 @@
-import { ROMAN } from "../lib/format";
+import { romano } from "../lib/vocabolari";
 import { useAppData } from "../auth/AppData";
 
 export function Grade({ lvl }: { lvl: number }) {
@@ -6,7 +6,7 @@ export function Grade({ lvl }: { lvl: number }) {
   const l = Number(lvl) || 0;
   return (
     <span style={{ whiteSpace: "nowrap" }}>
-      <span className="num">{ROMAN[l] ?? String(l)}</span>{" "}
+      <span className="num">{romano(l)}</span>{" "}
       <span className="muted xs">{rules?.grades[l - 1] ?? ""}</span>
     </span>
   );

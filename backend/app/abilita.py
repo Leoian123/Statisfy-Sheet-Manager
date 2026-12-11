@@ -55,11 +55,15 @@ from . import calcolo, catalogo, creature, dei, derivabili, etichette, mech as M
 from . import dati_comportamento as DC
 from . import passive_status as PS
 from . import tipi_danno as TD
+from .forge import CATALOGO_TIPO
 from .models import _TIPI_ABILITA, Abilita, AbilitaGenitore, CategoriaSkill, IncantesimoSfera, Voce
 
 TIPI = _TIPI_ABILITA
-NOMI_TIPI = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "passiva": "Passiva (di un titolo)",
-             "attiva": "Attiva (di un titolo)"}
+# D524: i nomi dei tipi di abilità, una fonte per server e client (prima anche in 4 file del frontend). Una passiva o
+# un'attiva la concede qualunque fonte (D113, D121): non più «(di un titolo)».
+NOMI_TIPI = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "passiva": "Passiva", "attiva": "Attiva"}
+NOMI_TIPI_PLURALE = {"incantesimo": "Incantesimi", "miracolo": "Miracoli", "skill": "Skill", "passiva": "Passive",
+                     "attiva": "Attive"}
 MECH_VERSIONE = 1  # la versione dello schema `Mech` con cui si salva oggi (app/mech.py, campo `v`)
 
 
@@ -559,7 +563,7 @@ def descrivi(tab: Mapping, m: dict | None) -> str:
 
 # ---------------------------------------------------------------- miracoli: tipo di danno e potenza (D16, D27, D41)
 
-_OP_DANNO = ("danno", "danno_e_cura")
+_OP_DANNO = MECH.OP_DANNO  # D524: una fonte, app/mech.py
 
 
 def mech_di_miracolo(m: dict | None, dominio_id: int | None) -> dict | None:
@@ -1402,7 +1406,7 @@ def archivia(db: Session, abilita_id: int, archiviata: bool = True) -> Abilita:
 
 # ---------------------------------------------------------------- dalla Forgia
 
-TIPO_FORGIA = {"skills": "skill", "spells": "incantesimo", "miracles": "miracolo"}
+TIPO_FORGIA = CATALOGO_TIPO  # D524: una fonte, app/forge.py
 
 
 def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None = None) -> Abilita:

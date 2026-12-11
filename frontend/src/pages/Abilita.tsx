@@ -11,7 +11,7 @@ import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
 import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
 import { DatiComportamento, EffettiSuStatus } from "../components/DatiComportamento";
-import { DATI_RICHIESTI, UN_SOLO, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
+import { datiRichiesti, unSolo, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
 import { MechField } from "../components/mech/MechField";
 import { ModificatoriEditor } from "../components/ModificatoriEditor";
 import { bozzaDa, erroreBozze, righeDa } from "../lib/modificatori";
@@ -20,7 +20,7 @@ import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
-  FILTRO_VUOTO, POTENZA_C, TIPO_BREVE, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
+  FILTRO_VUOTO, POTENZA_C, tipoBreve, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
   moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, type Modulo,
 } from "../lib/abilita";
 import { voceDaRicerca } from "../lib/daCompletare";
@@ -69,7 +69,7 @@ export function Abilita() {
           <select className="input" value={filtro.tipo} aria-label="Tipo di abilità"
                   onChange={(e) => set({ tipo: e.target.value as TipoAbilita | "" })}>
             <option value="">Tutti i tipi</option>
-            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{TIPO_BREVE[t.key]} ({n[t.key]})</option>)}
+            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{tipoBreve(t.key)} ({n[t.key]})</option>)}
           </select>
           <select className="input" value={String(filtro.categoria)} aria-label="Categoria delle skill"
                   onChange={(e) => set({ categoria: e.target.value === "" || e.target.value === "senza" ? e.target.value : Number(e.target.value) })}>
@@ -95,7 +95,7 @@ export function Abilita() {
                     {!a.mech && (a.tipo === "incantesimo" || a.tipo === "miracolo") && (
                       <span className="chip warn ab-chip" title="La meccanica non è ancora definita">senza meccanica</span>
                     )}
-                    <span className={`chip ${TIPO_CHIP[a.tipo]} ab-chip`}>{TIPO_BREVE[a.tipo]}</span>
+                    <span className={`chip ${TIPO_CHIP[a.tipo]} ab-chip`}>{tipoBreve(a.tipo)}</span>
                   </button>
                 </li>
               ))}
@@ -136,7 +136,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
   const [flags, setFlags] = useState<string[]>(() => da?.flags ?? []);
   const nomiFlag = Object.fromEntries((cat.flag ?? []).map((f) => [f.v, f.nome]));
   const guasto = problema(m) || (m.tipo === "passiva"
-    ? erroreBozze(mods) || erroreDati(flags, m.dati, cat.dati_richiesti ?? DATI_RICHIESTI, nomiFlag, cat.un_solo ?? UN_SOLO) || erroreSuStatus(m.aggiunte, m.eccezioni)
+    ? erroreBozze(mods) || erroreDati(flags, m.dati, cat.dati_richiesti ?? datiRichiesti(), nomiFlag, cat.un_solo ?? unSolo()) || erroreSuStatus(m.aggiunte, m.eccezioni)
     : "");
   const usando = m.tipo === "passiva" ? nomeCondizione(cat.abilita, m.vale_usando_id) : null;
   const madri = possibiliMadri(cat, abilita?.id ?? null);

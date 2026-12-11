@@ -4,10 +4,10 @@ import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, Catalogo, Da
 import type { Mech, MechEffect } from "../api/mech.ts";
 import type { RigaMod } from "../api/modificatori.ts";
 import { datiDi } from "./datiComportamento.ts";
+import { nomeTipoAbilita, voc } from "./vocabolari.ts";
 
-export const TIPO_BREVE: Record<TipoAbilita, string> = {
-  incantesimo: "Incantesimo", miracolo: "Miracolo", skill: "Skill", passiva: "Passiva", attiva: "Attiva",
-};
+/** Il nome di un tipo di abilità, dal server (D524). */
+export const tipoBreve = (t: string): string => nomeTipoAbilita(t);
 export const TIPO_CHIP: Record<TipoAbilita, string> = {
   incantesimo: "violet", miracolo: "gold", skill: "good", passiva: "muted", attiva: "muted",
 };
@@ -53,7 +53,7 @@ export function testoCondizione(a: Pick<AbilitaDef, "vale_usando">): string {
  *  che si legge scegliendo l'abilità che una specializzazione concede, e nella richiesta che la propone (D112). */
 export function testoAbilita(a: AbilitaDef): string {
   const cosa = [a.mech_testo, (a.modificatori ?? []).map((m) => m.testo).join(" · "), testoCondizione(a)].filter(Boolean).join(" · ");
-  return `${a.nome} (${TIPO_BREVE[a.tipo].toLowerCase()})${cosa ? `: ${cosa}` : a.descrizione ? `: ${a.descrizione}` : ""}`;
+  return `${a.nome} (${tipoBreve(a.tipo).toLowerCase()})${cosa ? `: ${cosa}` : a.descrizione ? `: ${a.descrizione}` : ""}`;
 }
 
 const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
@@ -75,7 +75,7 @@ export function anteprimaPotenzaGradi(a: number | null, b: number | null, c: num
 
 /** Il dettaglio che compare passando sopra a una riga dell'elenco. */
 export function dettaglio(a: AbilitaDef, xPredefinito = 10, nomiFlag: Record<string, string> = {}): string {
-  const righe = [`${a.nome} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata)" : ""}`];
+  const righe = [`${a.nome} — ${tipoBreve(a.tipo)}${a.archiviata ? " (archiviata)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   if (a.flags.length) righe.push(a.flags.map((f) => nomiFlag[f] ?? f).join(" · "));
   if (a.tipo === "passiva" && a.vale_usando !== undefined) righe.push(testoCondizione(a) || "Vale sempre");
@@ -153,15 +153,14 @@ export function avvisoAlLancio(mech: Mech | null, valeUsando: string | null | un
   return (mech?.effetti ?? []).some((e) => (e.trigger?.evento ?? "al_lancio") === "al_lancio") ? AVVISO_AL_LANCIO : "";
 }
 
-/** D119 (piano di D113 §13.1): i comportamenti che un uso **consuma** (lo scudo quando si esaurisce, il salvavita
- *  quando salva). Sono parole del motore, le stesse di `engine.SI_CONSUMANO`: consumarne uno è un uso della passiva,
- *  che si ricarica come dice la sua meccanica. */
-export const COMPORTAMENTI_CHE_SI_CONSUMANO = ["scudo", "salvavita"];
+/* D119 (piano di D113 §13.1): i comportamenti che un uso **consuma** (lo scudo quando si esaurisce, il salvavita
+   quando salva) sono parole del motore, `engine.SI_CONSUMANO`, che il server manda (D524, `comportamenti.si_consumano`):
+   consumarne uno è un uso della passiva, che si ricarica come dice la sua meccanica. */
 export const AVVISO_SENZA_RICARICA = "Senza una ricarica questo comportamento torna intero subito dopo ogni uso.";
 
 /** §13.1: una passiva con uno scudo o un salvavita e senza una ricarica nella meccanica. Avviso, non blocco. */
 export function avvisoSenzaRicarica(mech: Mech | null, flags: readonly string[] | null | undefined): string {
-  const consuma = (flags ?? []).some((f) => COMPORTAMENTI_CHE_SI_CONSUMANO.includes(f));
+  const consuma = (flags ?? []).some((f) => voc().comportamenti.si_consumano.includes(f));
   return consuma && !((mech?.cooldown?.valore ?? 0) > 0) ? AVVISO_SENZA_RICARICA : "";
 }
 

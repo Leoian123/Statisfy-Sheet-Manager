@@ -13,11 +13,12 @@ from typing import Any, Callable
 from sqlalchemy.orm import Session
 
 from . import calendari, catalogo, risorse, statistiche
+from .rules import TRUST_LEVELS
 from .accesso import per_id
 from .models import Calendario, Npc, Possedimento, RegnoEvento, Voce
 
 MAX = 200
-FIDUCIA = ("Scarso", "Neutrale", "Buono", "Eccellente")
+FIDUCIA = tuple(TRUST_LEVELS)
 
 
 class InBloccoNonValido(ValueError):

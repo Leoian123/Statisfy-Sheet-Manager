@@ -18,7 +18,7 @@ import { pgAbilitaApi } from "../api/pgAbilita";
 import { richiesteAbilitaApi, type ContenutoSpecializzazione, type ContestoRichiesta, type TipoRichiestaAbilita } from "../api/richiesteAbilita";
 import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
 import { contenutoVoceFinale, erroreModuloVoce, haMadre, moduloVoceDa, nomeTipo, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
-import { TIPO_BREVE, testoAbilita } from "../lib/abilita";
+import { tipoBreve, testoAbilita } from "../lib/abilita";
 import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
 import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { MechEditor } from "./mech/MechEditor";
@@ -153,7 +153,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const testoProposta = !spec ? "" : ctx?.abilita_proposta
     ? `${ctx.abilita_proposta.nome}${ctx.abilita_proposta.tipo ? ` (${ctx.abilita_proposta.tipo})` : ""}${ctx.abilita_proposta.testo ? `: ${ctx.abilita_proposta.testo}` : ""}`
     : scelta ? testoAbilita(scelta)
-      : proposta?.nuova ? `${proposta.nuova.nome} (${TIPO_BREVE[proposta.nuova.tipo].toLowerCase()}, da creare nel catalogo)` : "";
+      : proposta?.nuova ? `${proposta.nuova.nome} (${tipoBreve(proposta.nuova.tipo).toLowerCase()}, da creare nel catalogo)` : "";
   return (
     <div className="stack rq-dec" role="group" aria-label="Decisione">
       <div className="sysmsg gold">

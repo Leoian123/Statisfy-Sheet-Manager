@@ -537,6 +537,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D521 | Le risposte del 10 dicembre | [game design](DECISIONI_GAME_DESIGN.md) + D521-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D522 | Ogni portatore può avere tutto | [game design](DECISIONI_GAME_DESIGN.md) + D522-T, da scrivere con il portatore unico |
 | D523 | Come si chiudono i temi della mappa A001 e il backlog | [tecniche](DECISIONI_TECNICHE.md) |
+| D524 | Un vocabolario, una fonte: il tema T2 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
 | D525 | Le conferme del 10 dicembre | [game design](DECISIONI_GAME_DESIGN.md) |
 | D526 | Le precisazioni di D523 | [tecniche](DECISIONI_TECNICHE.md) |
 | D527 | Le risposte alle ipotesi di DA_RIVEDERE | [game design](DECISIONI_GAME_DESIGN.md) |

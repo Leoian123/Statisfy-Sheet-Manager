@@ -71,6 +71,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from . import calcolo, catalogo, memo, rules
+from . import statistiche_fonte as SF
 from .models import (Abilita, Character, CreaturaIstanza, Modificatore, Npc, PgAbilita, Risorsa,
                      Statistica, Status, StatusIstanza, Voce)
 
@@ -86,7 +87,7 @@ VALORE_MAX = 1e9
 CON_MODIFICATORI = ("abilita", "status")
 # Le fonti di concessioni: non portano modificatori diretti (D82). Servono solo a dire perché, in un messaggio.
 # D137: anche il dio concede soltanto; oggetti pacchetto B (D164): anche un oggetto
-SENZA_MODIFICATORI = ("titolo", "talento", "classe", "razza", "dio", "oggetto")
+SENZA_MODIFICATORI = SF.TIPI_FONTE  # D524: le stesse fonti che hanno una lista di statistiche (app/statistiche_fonte.py)
 PARAMETRO_TETTO = rules.PARAMETRO_TETTO
 # D112: una riga di un'abilità passiva può lasciare vuoto il valore. Vale **l'intensità di chi concede l'abilità**:
 # l'istanza dello status che la concede, oppure `parametri.valore` della concessione di un'altra fonte. Senza

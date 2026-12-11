@@ -10,9 +10,10 @@ import { corpoNuova, moduloDaChiusura, problema, type Modulo as ModuloAbilita } 
 import { bozzaDa, erroreBozze, righeDa, type Bozza } from "./modificatori.ts";
 import { erroreDati, erroreSuStatus } from "./datiComportamento.ts";
 import { aggiungeQualcosa, soloAggiunta } from "./pgAbilita.ts";
+import { voc } from "./vocabolari.ts";
 
-export const TIPI_ABILITA: readonly string[] = ["evoluzione", "variante", "specializzazione", "miracolo", "incantesimo"];
-export const eRichiestaAbilita = (tipo: string | null | undefined): tipo is TipoRichiestaAbilita => !!tipo && TIPI_ABILITA.includes(tipo);
+/** I tipi delle richieste di abilità vengono dal server (`richieste_abilita.TIPI`, D524). */
+export const eRichiestaAbilita = (tipo: string | null | undefined): tipo is TipoRichiestaAbilita => !!tipo && voc().tipi_richiesta_abilita.includes(tipo);
 
 /** Lo stato del modulo con cui il Master ritocca una richiesta prima di accettarla. */
 export interface Modulo {

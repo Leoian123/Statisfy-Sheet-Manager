@@ -1,9 +1,8 @@
 /* Le porzioni del calendario (D387; studio del calendario, passo 6): i testi del riepilogo per entità e del
    confronto. Funzioni pure: i conti li fa il server (app/porzioni.py), qui solo come si dicono. */
 import type { ContoGenere, EntitaVoce, GenereVoce, Misura, Porzione, RigaRiepilogo, VoceCalendario } from "../api/calendario";
+import { secondiGiorno } from "./vocabolari.ts";
 import { NOMI_GENERE } from "./vistaCalendario.ts";
-
-const GIORNO = 86400;
 
 /** +3, −2, 0 */
 export const segno = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
@@ -38,7 +37,7 @@ export function testoFinestra(p: Porzione): string {
   }
   if (!p.data_da || !p.data_a) return "";
   if (p.modo === "fissa") return `dal ${p.data_da.testo} al ${p.data_a.testo}`;
-  const giorni = (s: number) => { const g = Math.round(s / GIORNO * 10) / 10; return `${g} ${g === 1 ? "giorno" : "giorni"}`; };
+  const giorni = (s: number) => { const g = Math.round(s / secondiGiorno() * 10) / 10; return `${g} ${g === 1 ? "giorno" : "giorni"}`; };
   const parti = [p.prima_s ? `gli ultimi ${giorni(p.prima_s)}` : "", p.dopo_s ? `i prossimi ${giorni(p.dopo_s)}` : ""].filter(Boolean);
   return parti.length ? `${parti.join(" e ")} (adesso: ${p.data_da.testo} → ${p.data_a.testo})` : "solo l'adesso";
 }

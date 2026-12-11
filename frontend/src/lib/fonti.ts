@@ -1,5 +1,6 @@
 // D515 (blocco 2): le funzioni pure dell'editor delle concessioni di una fonte del mondo e di «Proponi un ramo».
 import type { ContenutoRamo, VocabolarioRami } from "../api/fonti";
+import { romano } from "./vocabolari.ts";
 import type { Concedibili } from "../api/titoli";
 
 /** Le skill da cui un ramo può derivare (D20), in ordine di nome; senza le archiviate. */
@@ -19,8 +20,6 @@ export function erroreRamo(r: ContenutoRamo): string {
   return "";
 }
 
-const GRADI_ROMANI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-
 /** Una richiesta `ramo` (D515, blocco 3) come si legge in Richieste: la skill madre, il nome, la descrizione, la
  *  categoria, la fonte e la concessione, con i nomi accanto agli id (dal vocabolario dei rami). */
 export function righeRamo(c: ContenutoRamo, voc: VocabolarioRami | null): [string, string][] {
@@ -31,7 +30,7 @@ export function righeRamo(c: ContenutoRamo, voc: VocabolarioRami | null): [strin
   const k = c.concessione ?? { vincolata: null, grado: null, vale_se: null, limite_consegne: null };
   const vincolata = k.vincolata ?? tipo?.vincolata_proposta ?? null;
   const stato = k.vale_se ? tipo?.stati.find((x) => x.vale_se === k.vale_se)?.nome ?? k.vale_se : tipo?.stati[0]?.nome;
-  const grado = k.grado ? GRADI_ROMANI[k.grado - 1] ?? String(k.grado) : "I";
+  const grado = romano(k.grado || 1);
   return [
     ["Skill madre", madre ? madre.nome : `abilità ${c.deriva_da_id}`],
     ["Ramo", c.nome],

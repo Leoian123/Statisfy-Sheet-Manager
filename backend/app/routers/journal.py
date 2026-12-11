@@ -21,6 +21,7 @@ from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from .. import calendari, config, presenti, tempo
+from ..vocabolari import LIMITI_DIARIO
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -37,9 +38,9 @@ router = APIRouter(prefix="/api/journal", tags=["journal"])
 
 Visibility = Literal["privato", "gruppo"]
 AttachKind = Literal["roll", "item", "title", "skill", "talent", "quest", "png"]
-MAX_ATTACH = 12
-MAX_TAGS = 8
-TAG_MAX = 24
+# D524: i limiti del diario stanno in app/vocabolari.py, che li manda anche al client (`GET /api/rules`)
+MAX_ATTACH, MAX_TAGS, TAG_MAX = LIMITI_DIARIO["attachments"], LIMITI_DIARIO["tags"], LIMITI_DIARIO["tag"]
+TITOLO_MAX, CORPO_MAX = LIMITI_DIARIO["title"], LIMITI_DIARIO["body"]
 
 
 def _now() -> str:
@@ -73,8 +74,8 @@ class AttachIn(BaseModel):
 
 class EntryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    title: str = Field(min_length=1, max_length=120)
-    body: str = Field("", max_length=20000)
+    title: str = Field(min_length=1, max_length=TITOLO_MAX)
+    body: str = Field("", max_length=CORPO_MAX)
     tags: list[str] = Field(default_factory=list, max_length=MAX_TAGS)
     char_id: int | None = None
     visibility: Visibility = "privato"
@@ -96,8 +97,8 @@ class EntryIn(BaseModel):
 class EntryPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int | None = None  # versione letta: se nel frattempo è cambiata → 409
-    title: str | None = Field(None, min_length=1, max_length=120)
-    body: str | None = Field(None, max_length=20000)
+    title: str | None = Field(None, min_length=1, max_length=TITOLO_MAX)
+    body: str | None = Field(None, max_length=CORPO_MAX)
     tags: list[str] | None = Field(None, max_length=MAX_TAGS)
     char_id: int | None = None
     visibility: Visibility | None = None
@@ -134,7 +135,7 @@ def _id(ref: str) -> int | None:
 
 def _abilita_detail(v: dict) -> str:
     """Il dettaglio dell'istantanea di un'abilità: che cos'è, a che grado la usa, la sua descrizione."""
-    return " · ".join(x for x in (AB.NOMI_TIPI.get(v["tipo"], "").split(" (")[0], f"Grado {v['grado_abilita']}",
+    return " · ".join(x for x in (AB.NOMI_TIPI.get(v["tipo"], ""), f"Grado {v['grado_abilita']}",
                                   v["descrizione"]) if x)
 
 

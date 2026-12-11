@@ -11,9 +11,7 @@ const enc = encodeURIComponent;
 const O = "/organizzazioni";
 
 export type FlagTipo = "esclusiva" | "viaggiano_insieme" | "cittadinanza" | "incassa_chi_chiude";
-export const FLAG_TIPO: FlagTipo[] = ["esclusiva", "viaggiano_insieme", "cittadinanza", "incassa_chi_chiude"];
 export type GenereRequisito = "cittadinanza" | "razza" | "livello" | "titolo" | "classe";
-export const GENERI_REQUISITO: GenereRequisito[] = ["cittadinanza", "razza", "livello", "titolo", "classe"];
 export type TipoMembro = "pg" | "npc" | "creatura";
 
 export interface Requisito {

@@ -4,6 +4,7 @@
    Pensata per una partita in corso: la bozza sopravvive al cambio di pagina, i campi dell'archivio si salvano da soli
    quando si esce dal campo, niente finestre del browser. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { voc } from "../lib/vocabolari";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorText } from "../api/client";
 import {
@@ -370,7 +371,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
           { chiave: "luogo", etichetta: "luogo", testo: { segnaposto: "Alba Chiara, Il Gallo Storto" },
             valori: [...new Set((npcs ?? []).map((x) => x.place).filter(Boolean))].sort().map((p) => ({ valore: p, etichetta: p, corpo: p })) },
           ...(posti.length ? [{ chiave: "possedimento_id", etichetta: "vive a", valori: [{ valore: "nessuno", etichetta: "— nessun possedimento", corpo: null }, ...posti.map((x) => ({ valore: String(x.id), etichetta: x.nome, corpo: x.id }))] }] : []),
-          { chiave: "fiducia", etichetta: "fiducia", valori: ["Scarso", "Neutrale", "Buono", "Eccellente"].map((f) => ({ valore: f, etichetta: f, corpo: f })) },
+          { chiave: "fiducia", etichetta: "fiducia", valori: voc().fiducia.map((f) => ({ valore: f, etichetta: f, corpo: f })) },
         ]} />
       </Win>
       {n && s ? (

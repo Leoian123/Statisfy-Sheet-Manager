@@ -3,17 +3,12 @@
 import type { AbilitaDef } from "../api/abilita.ts";
 import type { Mech } from "../api/mech.ts";
 import type { AbilitaConosciuta, Aggiunta, Avanzamento, Insight, Particolarita } from "../api/pgAbilita.ts";
-import { TIPO_BREVE, norm } from "./abilita.ts";
+import { tipoBreve, norm } from "./abilita.ts";
 import { righeSpiegazione, testoModificatori } from "./modificatori.ts";
+import { romano } from "./vocabolari.ts";
 
-const ROMANI: [number, string][] = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
-                                     [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
-/** Numero romano (i gradi vanno da I a X, ma X può valere fino a 99). */
-export function romano(n: number): string {
-  let resto = Math.max(0, Math.floor(n || 0)), out = "";
-  for (const [v, s] of ROMANI) while (resto >= v) { out += s; resto -= v; }
-  return out || "—";
-}
+/** Numero romano (i gradi vanno da I a X, ma X può valere fino a 99): dal server (D524). */
+export { romano };
 
 const pct = (p: number) => p.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
 
@@ -207,7 +202,7 @@ export function abilitaConcessa(p: Particolarita, lista: AbilitaConosciuta[] = [
   const tipo = dal?.tipo ?? sua?.tipo;
   const testo = dal?.testo || dal?.mech_testo
     || (sua ? [sua.mech_testo, testoModificatori(sua.modificatori), sua.vale_usando ? testoQuandoVale(sua) : ""].filter(Boolean).join(" · ") : "");
-  return { id, nome: nome || "un'abilità del catalogo", tipo: tipo ? TIPO_BREVE[tipo].toLowerCase() : "", testo };
+  return { id, nome: nome || "un'abilità del catalogo", tipo: tipo ? tipoBreve(tipo).toLowerCase() : "", testo };
 }
 
 /** Ciò che una particolarità fa, in una riga. Una variante: ciò che aggiunge alla meccanica. Una specializzazione
@@ -245,7 +240,7 @@ export function rigaParticolarita(p: Particolarita, lista: AbilitaConosciuta[] =
 /** Il dettaglio che compare passando sopra a una riga. `lista` = le abilità del personaggio: serve a dire da quale
  *  specializzazione viene un'abilità e quale abilità concede una specializzazione (D112). */
 export function dettaglioConosciuta(a: AbilitaConosciuta, lista: AbilitaConosciuta[] = []): string {
-  const righe = [`${nomeIstanza(a)} — ${TIPO_BREVE[a.tipo]}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
+  const righe = [`${nomeIstanza(a)} — ${tipoBreve(a.tipo)}${a.archiviata ? " (archiviata nel catalogo)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   righe.push(`${progresso(a)} · il ciclo si chiude al grado ${romano(a.x)}`);
   const letture = lettureGrado(a);

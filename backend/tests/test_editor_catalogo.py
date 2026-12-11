@@ -593,12 +593,12 @@ def test_combinations_by_id(client, master):
 # ---------------------------------------------------------------- niente status liberi negli editor (D4)
 
 def test_every_forge_template_uses_catalog_statuses(client, master):
-    """I modelli della Forgia e le meccaniche di partenza delle classi nominano solo status del catalogo: scelti
-    dall'editor passano il controllo «niente status liberi»."""
+    """I modelli della Forgia nominano solo status del catalogo: scelti dall'editor passano il controllo «niente status
+    liberi»."""
     with SessionLocal() as db:
         tab = status.per_scontro(db)
         noto = lambda nome: status.risolvi(tab, nome) is not None  # noqa: E731
-        modelli = [(t["nome"], t["mech"]) for t in mech_templates.templates()] + list(mech_templates.CLASS_MECH.items())
+        modelli = [(t["nome"], t["mech"]) for t in mech_templates.templates()]
         assert len(modelli) > 70
         for nome, grezza in modelli:
             m, errori = mech.parse(grezza)

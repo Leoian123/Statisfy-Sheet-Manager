@@ -1,0 +1,434 @@
+{
+ "romani": [
+  "—",
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X"
+ ],
+ "posizioni": [
+  "Mischia",
+  "Media distanza",
+  "Lunga distanza",
+  "Elevato",
+  "Coperto"
+ ],
+ "distanze": [
+  "Mischia",
+  "Media distanza",
+  "Lunga distanza"
+ ],
+ "unita_tempo": [
+  {
+   "chiave": "minuti",
+   "uno": "minuto",
+   "tanti": "minuti",
+   "secondi": 60
+  },
+  {
+   "chiave": "ore",
+   "uno": "ora",
+   "tanti": "ore",
+   "secondi": 3600
+  },
+  {
+   "chiave": "giorni",
+   "uno": "giorno",
+   "tanti": "giorni",
+   "secondi": 86400
+  },
+  {
+   "chiave": "settimana",
+   "uno": "settimana",
+   "tanti": "settimane",
+   "secondi": 604800
+  },
+  {
+   "chiave": "mesi",
+   "uno": "mese",
+   "tanti": "mesi",
+   "secondi": 2592000
+  },
+  {
+   "chiave": "anni",
+   "uno": "anno",
+   "tanti": "anni",
+   "secondi": 31104000
+  }
+ ],
+ "visione": {
+  "gradi": [
+   "nulla",
+   "esiste",
+   "minimo",
+   "esatto",
+   "intero"
+  ],
+  "campi": [
+   {
+    "v": "",
+    "nome": "tutto"
+   },
+   {
+    "v": "vita",
+    "nome": "vita"
+   },
+   {
+    "v": "risorse",
+    "nome": "risorse"
+   },
+   {
+    "v": "statistiche",
+    "nome": "statistiche"
+   },
+   {
+    "v": "livello",
+    "nome": "livello"
+   },
+   {
+    "v": "difese",
+    "nome": "difese"
+   },
+   {
+    "v": "status",
+    "nome": "status"
+   },
+   {
+    "v": "abilita",
+    "nome": "abilità"
+   },
+   {
+    "v": "legame",
+    "nome": "legame del pet"
+   }
+  ],
+  "osservatori": [
+   {
+    "v": "pg",
+    "nome": "PG"
+   },
+   {
+    "v": "npc",
+    "nome": "PNG"
+   },
+   {
+    "v": "creatura",
+    "nome": "Esemplare"
+   },
+   {
+    "v": "organizzazione",
+    "nome": "Organizzazione"
+   }
+  ],
+  "dati": [
+   {
+    "v": "pg",
+    "nome": "PG"
+   },
+   {
+    "v": "npc",
+    "nome": "PNG"
+   },
+   {
+    "v": "creatura",
+    "nome": "Esemplare"
+   },
+   {
+    "v": "status",
+    "nome": "Status"
+   },
+   {
+    "v": "legame",
+    "nome": "Legame"
+   },
+   {
+    "v": "segreto",
+    "nome": "Segreto di un legame"
+   },
+   {
+    "v": "missione",
+    "nome": "Missione"
+   },
+   {
+    "v": "obiettivo",
+    "nome": "Obiettivo"
+   },
+   {
+    "v": "finale",
+    "nome": "Finale"
+   },
+   {
+    "v": "relazione",
+    "nome": "Relazione fra regni"
+   },
+   {
+    "v": "innesco",
+    "nome": "Innesco"
+   },
+   {
+    "v": "seggio",
+    "nome": "Mandato di un seggio"
+   },
+   {
+    "v": "vassallaggio",
+    "nome": "Vassallaggio"
+   },
+   {
+    "v": "evento_regno",
+    "nome": "Storia dei regni"
+   },
+   {
+    "v": "evento_reputazione",
+    "nome": "Cambio di reputazione"
+   },
+   {
+    "v": "posizione",
+    "nome": "Posizione di un possedimento"
+   },
+   {
+    "v": "regno",
+    "nome": "Regno nascosto"
+   },
+   {
+    "v": "parte",
+    "nome": "Parte del testo di un oggetto"
+   },
+   {
+    "v": "alias",
+    "nome": "Altro nome di un PNG"
+   }
+  ],
+  "narrativo": [
+   "legame",
+   "segreto",
+   "missione",
+   "obiettivo",
+   "finale",
+   "relazione",
+   "innesco",
+   "seggio",
+   "vassallaggio",
+   "evento_regno",
+   "evento_reputazione",
+   "posizione",
+   "regno",
+   "parte",
+   "alias"
+  ],
+  "portatori": [
+   "pg",
+   "npc",
+   "creatura"
+  ]
+ },
+ "tipi_voce": {
+  "statistica": "Statistica",
+  "risorsa": "Risorsa",
+  "contesto": "Contesto",
+  "sfera": "Sfera",
+  "dio": "Dio",
+  "abilita": "Abilità",
+  "status": "Status",
+  "talento": "Talento",
+  "classe": "Classe",
+  "razza": "Razza",
+  "titolo": "Titolo",
+  "creatura": "Specie",
+  "dominio": "Dominio",
+  "categoria_skill": "Categoria di skill",
+  "categoria_oggetto": "Categoria di oggetti",
+  "oggetto": "Oggetto",
+  "regno": "Organizzazione",
+  "forma_governo": "Forma di governo",
+  "tipo_possedimento": "Tipo di possedimento",
+  "tipo_relazione": "Tipo di relazione",
+  "legge_successione": "Legge di successione",
+  "misura": "Misura",
+  "piano": "Piano",
+  "tipo_organizzazione": "Tipo di organizzazione",
+  "scala_reputazione": "Scala di reputazione",
+  "etichetta": "Etichetta",
+  "calendario": "Calendario",
+  "preset": "Preset dei PNG",
+  "spunto": "Spunto",
+  "tipo_legame": "Tipo di legame"
+ },
+ "tipi_abilita": [
+  {
+   "v": "incantesimo",
+   "nome": "Incantesimo",
+   "plurale": "Incantesimi"
+  },
+  {
+   "v": "miracolo",
+   "nome": "Miracolo",
+   "plurale": "Miracoli"
+  },
+  {
+   "v": "skill",
+   "nome": "Skill",
+   "plurale": "Skill"
+  },
+  {
+   "v": "passiva",
+   "nome": "Passiva",
+   "plurale": "Passive"
+  },
+  {
+   "v": "attiva",
+   "nome": "Attiva",
+   "plurale": "Attive"
+  }
+ ],
+ "tipi_richiesta_abilita": [
+  "evoluzione",
+  "variante",
+  "specializzazione",
+  "miracolo",
+  "incantesimo"
+ ],
+ "fiducia": [
+  "Scarso",
+  "Neutrale",
+  "Buono",
+  "Eccellente"
+ ],
+ "organizzazioni": {
+  "flag": [
+   {
+    "v": "esclusiva",
+    "nome": "esclusiva",
+    "spiega": "Si sta in una sola organizzazione di questo tipo"
+   },
+   {
+    "v": "viaggiano_insieme",
+    "nome": "viaggiano insieme",
+    "spiega": "Fuori dagli scontri i membri sono «alleati» e «insieme», come un party"
+   },
+   {
+    "v": "cittadinanza",
+    "nome": "cittadinanza",
+    "spiega": "Dà la cittadinanza: è un regno, si gestisce anche in Campagna → Regni"
+   },
+   {
+    "v": "incassa_chi_chiude",
+    "nome": "incassa chi chiude",
+    "spiega": "La missione di cui è titolare la incassa chi la chiude"
+   }
+  ],
+  "generi_requisito": [
+   {
+    "v": "cittadinanza",
+    "nome": "Cittadinanza",
+    "tipo_voce": "regno"
+   },
+   {
+    "v": "razza",
+    "nome": "Razza",
+    "tipo_voce": "razza"
+   },
+   {
+    "v": "livello",
+    "nome": "Livello minimo",
+    "tipo_voce": null
+   },
+   {
+    "v": "titolo",
+    "nome": "Titolo",
+    "tipo_voce": "titolo"
+   },
+   {
+    "v": "classe",
+    "nome": "Classe",
+    "tipo_voce": "classe"
+   }
+  ]
+ },
+ "comportamenti": {
+  "dati_richiesti": {
+   "resistenza": "tipo_danno",
+   "vulnerabilita": "tipo_danno",
+   "stat_mod": "statistica",
+   "tick_danno": "tipo_danno",
+   "riflesso": "tipo_danno",
+   "immunita": "status",
+   "portata": "abilita",
+   "percepire": "visione",
+   "celare": "visione",
+   "provocazione": null,
+   "legame": null
+  },
+  "un_solo": [
+   "tick_danno",
+   "riflesso"
+  ],
+  "ogni_tipo": {
+   "rif": "*",
+   "per": [
+    "resistenza"
+   ]
+  },
+  "flag_danno": [
+   "tick_danno",
+   "riflesso"
+  ],
+  "si_consumano": [
+   "scudo",
+   "salvavita"
+  ]
+ },
+ "fonti_punti": [
+  "iniziale",
+  "creazione",
+  "investiti",
+  "levelup",
+  "altro",
+  "titoli",
+  "oggetti"
+ ],
+ "slot": [
+  "testa",
+  "collo",
+  "spalle",
+  "mantello",
+  "torso",
+  "polsi",
+  "mani",
+  "cintura",
+  "gambe",
+  "piedi",
+  "anello1",
+  "anello2",
+  "ninnolo1",
+  "ninnolo2",
+  "manoPrincipale",
+  "manoSecondaria"
+ ],
+ "diario": {
+  "title": 120,
+  "body": 20000,
+  "tags": 8,
+  "tag": 24,
+  "attachments": 12
+ },
+ "turno_secondi": 6,
+ "rarita_del_grado": [
+  "comune",
+  "comune",
+  "comune",
+  "noncomune",
+  "noncomune",
+  "raro",
+  "raro",
+  "epico",
+  "epico",
+  "leggendario",
+  "mitico"
+ ]
+}

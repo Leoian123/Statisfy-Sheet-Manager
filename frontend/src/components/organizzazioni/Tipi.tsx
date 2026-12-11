@@ -1,8 +1,8 @@
 /* I tipi di organizzazione (D329): pezzi del catalogo con i loro flag (esclusiva, viaggiano insieme, cittadinanza,
    incassa chi chiude) e i requisiti d'ingresso che valgono per tutte le organizzazioni del tipo (D331). */
 import { useState } from "react";
-import { FLAG_TIPO, organizzazioniApi, type FlagTipo, type TipoOrg } from "../../api/organizzazioni";
-import { NOMI_FLAG, testoFlag } from "../../lib/organizzazioniMaster";
+import { organizzazioniApi, type FlagTipo, type TipoOrg } from "../../api/organizzazioni";
+import { flagTipo, nomeFlag, testoFlag } from "../../lib/organizzazioniMaster";
 import { Riga } from "../regni/Comuni";
 import { InlineError } from "../Status";
 import { Win } from "../Win";
@@ -23,7 +23,7 @@ export function TipiVista({ dati, onCambiato }: { dati: DatiOrg; onCambiato: () 
             <ul className="rg-righe">
               <Riga titolo={t.nome} className={t.archiviato ? "rg-finita" : undefined}
                 sotto={`${testoFlag(t.flag)} · ${t.organizzazioni} ${t.organizzazioni === 1 ? "organizzazione" : "organizzazioni"}`}
-                dettaglio={[t.nome, t.descrizione ?? "", ...t.flag.map((f) => `${NOMI_FLAG[f].nome}: ${NOMI_FLAG[f].spiega}`),
+                dettaglio={[t.nome, t.descrizione ?? "", ...t.flag.map((f) => `${nomeFlag(f).nome}: ${nomeFlag(f).spiega}`),
                   t.requisiti.length ? `Requisiti: ${t.requisiti.map((q) => q.testo).join(", ")}` : "Nessun requisito d'ingresso"].filter(Boolean).join("\n")}
                 chips={t.requisiti.length > 0 ? <span className="chip muted" title={t.requisiti.map((q) => q.testo).join("\n")}>{t.requisiti.length} req.</span> : undefined}>
                 <button type="button" className="btn ghost rg-mini" aria-expanded={aperto === t.id} onClick={() => setAperto(aperto === t.id ? null : t.id)}>Modifica</button>
@@ -66,9 +66,9 @@ function TipoForm({ t, dati, onFatto, onAnnulla }: { t?: TipoOrg; dati: DatiOrg;
         <fieldset className="mi-largo mi-fs">
           <legend className="label">Flag</legend>
           <div className="mi-chips">
-            {FLAG_TIPO.map((f) => (
-              <label key={f} className={`chip ${flag.includes(f) ? "violet" : "muted"} mi-check`} title={NOMI_FLAG[f].spiega}>
-                <input type="checkbox" checked={flag.includes(f)} disabled={busy} onChange={(e) => setFlag(e.target.checked ? [...flag, f] : flag.filter((x) => x !== f))} /> {NOMI_FLAG[f].nome}
+            {flagTipo().map((f) => (
+              <label key={f} className={`chip ${flag.includes(f) ? "violet" : "muted"} mi-check`} title={nomeFlag(f).spiega}>
+                <input type="checkbox" checked={flag.includes(f)} disabled={busy} onChange={(e) => setFlag(e.target.checked ? [...flag, f] : flag.filter((x) => x !== f))} /> {nomeFlag(f).nome}
               </label>
             ))}
           </div>

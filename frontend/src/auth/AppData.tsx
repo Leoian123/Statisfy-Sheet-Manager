@@ -5,6 +5,7 @@ import { api, errorText } from "../api/client";
 import type { CharacterSummary, RulesConfig } from "../api/types";
 import { calendariApi } from "../api/calendari";
 import { impostaCalendari } from "../lib/calendario";
+import { impostaVocabolari } from "../lib/vocabolari";
 
 interface AppData {
   rules: RulesConfig | null;
@@ -43,7 +44,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     api.campagna().then((r) => { if (alive) { setCampagna(r.nome); setMondo(r.mondo ?? ""); } }).catch(() => { /* resta vuoto */ });
     Promise.all([api.rules(), api.characters(), calendariApi.elenco().catch(() => [])])
       .then(([r, c, cal]) => {
-        if (alive) { impostaCalendari(cal); setVersioneCalendari((v) => v + 1); setRules(r); setChars(c); }
+        if (alive) { impostaCalendari(cal); impostaVocabolari(r.vocabolari); setVersioneCalendari((v) => v + 1); setRules(r); setChars(c); }
       })
       .catch((e) => { if (alive) setError(errorText(e)); });
     return () => { alive = false; };

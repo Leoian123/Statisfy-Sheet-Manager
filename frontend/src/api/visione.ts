@@ -1,6 +1,7 @@
 // La visione (D354, D371–D373, `/api/visione`, solo il Master): chi vede che cosa, con che grado, perché. Il lettore è
 // il server (app/visione.py); qui solo le rotte per la pagina «Visione» e la finestra «Rivela a…» (passo 5).
 import { request } from "./client";
+import { voc } from "../lib/vocabolari";
 
 const V = "/visione";
 const enc = encodeURIComponent;
@@ -17,24 +18,16 @@ export type TipoDato = "pg" | "npc" | "creatura" | "status" | "legame" | "segret
   | "alias";
 export interface Rif<T extends string = string> { tipo: T; id: number; nome?: string }
 
-/** Il narrativo è sì/no: grado 0 (non lo sa) o 3 (lo sa), senza campo (D373). */
-export const NARRATIVO: TipoDato[] = ["legame", "segreto", "missione", "obiettivo", "finale", "relazione",
-  "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno", "parte", "alias"];
-export const PORTATORI: TipoDato[] = ["pg", "npc", "creatura"];
-
-export const NOMI_TIPO_OSS: Record<TipoOss, string> = { pg: "PG", npc: "PNG", creatura: "Esemplare", organizzazione: "Organizzazione" };
-export const NOMI_TIPO_DATO: Record<TipoDato, string> = {
-  pg: "PG", npc: "PNG", creatura: "Esemplare", status: "Status", legame: "Legame", segreto: "Segreto di un legame",
-  missione: "Missione", obiettivo: "Obiettivo", finale: "Finale", relazione: "Relazione fra regni",
-  innesco: "Innesco", seggio: "Mandato di un seggio", vassallaggio: "Vassallaggio", evento_regno: "Storia dei regni",
-  evento_reputazione: "Cambio di reputazione", posizione: "Posizione di un possedimento",
-  regno: "Regno nascosto", parte: "Parte del testo di un oggetto",
-  alias: "Altro nome di un PNG",
-};
-export const NOMI_CAMPI: Record<string, string> = {
-  "": "tutto", vita: "vita", risorse: "risorse", statistiche: "statistiche", livello: "livello", difese: "difese",
-  status: "status", abilita: "abilità", legame: "legame del pet",
-};
+// D524: quali dati sono narrativi o portatori, i nomi dei tipi e dei campi e la scala dei gradi arrivano dal server
+// (`GET /api/rules`, `vocabolari.visione`): si leggono con le funzioni qui sotto.
+const nomeIn = (l: { v: string; nome: string }[], v: string): string => l.find((x) => x.v === v)?.nome ?? v;
+export const eNarrativo = (t: TipoDato): boolean => voc().visione.narrativo.includes(t);
+export const ePortatore = (t: TipoDato): boolean => voc().visione.portatori.includes(t);
+export const nomeTipoOss = (t: TipoOss): string => nomeIn(voc().visione.osservatori, t);
+export const nomeTipoDato = (t: TipoDato): string => nomeIn(voc().visione.dati, t);
+export const nomeCampo = (c: string): string => nomeIn(voc().visione.campi, c);
+export const campiVisione = () => voc().visione.campi;
+export const gradiVisione = (): string[] => voc().visione.gradi;
 
 export interface Visione {
   id: number;

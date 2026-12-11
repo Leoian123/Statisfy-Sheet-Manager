@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ..models import _TAGLIE
+from ..rules import ROMAN
 
 DOCUMENTI = Path(__file__).resolve().parents[3] / "statisfy"
 
@@ -45,7 +46,7 @@ SCALE = {
 STATISTICHE = ["STR", "DEX", "VIT", "INT"]
 ATTEGGIAMENTI = ["ostile", "diffidente", "indifferente", "interessato", "ben_disposto"]
 INSEDIAMENTI = ["villaggio", "citta", "metropoli"]
-GRADI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+GRADI = ROMAN[1:]  # D524: i numeri romani stanno in app/rules.py
 
 STRATO = {"rose", *ELENCHI, *TESTI, "corporatura", "addestramento", "profilo", "mestiere", "ricchezza", "conta",
           "atteggiamento", "canone"}

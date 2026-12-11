@@ -9,11 +9,11 @@
    Nessuna regola qui: decide il server. */
 import { useState } from "react";
 import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDato } from "../api/abilita";
-import { CON_OGNI_TIPO, DATI_RICHIESTI, OGNI_TIPO, UN_SOLO, aggiungiDato, avvisiAggiunte, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
+import { conOgniTipo, datiRichiesti, ogniTipo, unSolo as unSoloDelServer, aggiungiDato, avvisiAggiunte, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
 
 /** Il nome da mostrare di un elemento del dato. */
 function nomeDato(cat: Catalogo, e: ElementoDato): string {
-  if (e.tipo_danno != null) return e.tipo_danno === OGNI_TIPO ? "ogni tipo di danno" : cat.tipi_danno?.find((t) => t.rif === e.tipo_danno)?.nome ?? e.nome ?? e.tipo_danno;
+  if (e.tipo_danno != null) return e.tipo_danno === ogniTipo() ? "ogni tipo di danno" : cat.tipi_danno?.find((t) => t.rif === e.tipo_danno)?.nome ?? e.nome ?? e.tipo_danno;
   if (e.statistica_id != null) return cat.statistiche?.find((s) => s.id === e.statistica_id)?.nome ?? e.nome ?? `statistica ${e.statistica_id}`;
   if (e.status_id != null) return cat.status?.find((s) => s.id === e.status_id)?.nome ?? e.nome ?? `status ${e.status_id}`;
   if (e.abilita_id != null) return cat.abilita?.find((a) => a.id === e.abilita_id)?.nome ?? e.nome ?? `abilità ${e.abilita_id}`;
@@ -25,8 +25,8 @@ function nomeDato(cat: Catalogo, e: ElementoDato): string {
 export function DatiComportamento({ cat, flags, dati, onChange, disabled, id = "dc" }: {
   cat: Catalogo; flags: string[]; dati: Dati; onChange: (d: Dati) => void; disabled?: boolean; id?: string;
 }) {
-  const richiesti = cat.dati_richiesti ?? DATI_RICHIESTI;
-  const unSolo = cat.un_solo ?? UN_SOLO;
+  const richiesti = cat.dati_richiesti ?? datiRichiesti();
+  const unSolo = cat.un_solo ?? unSoloDelServer();
   const nomi = Object.fromEntries((cat.flag ?? []).map((f) => [f.v, f.nome]));
   const voci = conDato(flags, richiesti);
   if (!voci.length) return null;
@@ -52,7 +52,7 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
     return <p className="hint bad">«{nome}» chiede chi ha applicato l'effetto: lo sa solo uno status applicato da un'azione. Un'abilità passiva non lo può dire: descrivilo con uno status.</p>;
   }
   const opzioni: { v: string; nome: string; e: ElementoDato }[] = tipo === "tipo_danno"
-    ? [...(CON_OGNI_TIPO.includes(f) && !solo ? [{ v: `t:${OGNI_TIPO}`, nome: "Ogni tipo di danno (anche quelli futuri)", e: { tipo_danno: OGNI_TIPO } }] : []),
+    ? [...(conOgniTipo().includes(f) && !solo ? [{ v: `t:${ogniTipo()}`, nome: "Ogni tipo di danno (anche quelli futuri)", e: { tipo_danno: ogniTipo() } }] : []),
        ...(cat.tipi_danno ?? []).filter((t) => !t.archiviata).map((t) => ({ v: `t:${t.rif}`, nome: `${t.nome} · ${t.origine}`, e: { tipo_danno: t.rif } }))]
     : tipo === "status"  // D4, D41: l'immunità, agli status scelti e ai loro derivati
     ? (cat.status ?? []).filter((s) => !s.archiviata).map((s) => ({ v: `st:${s.id}`, nome: s.nome, e: { status_id: s.id } as ElementoDato }))

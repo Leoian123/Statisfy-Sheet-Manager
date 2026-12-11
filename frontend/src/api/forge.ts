@@ -40,7 +40,6 @@ export interface ForgeMeta {
   race_templates: { name: string; origin: string; desc: string; rel?: { race: string; rel: string }[] }[];
   race_origins_extra: string[];
   relations: string[];
-  races_known: string[];
   title_acq: Record<string, string>;
   title_examples: Record<string, string>;
   title_effects: string[];

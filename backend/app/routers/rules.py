@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
-from .. import classi, regole, risorse, rules, statistiche
+from .. import classi, regole, risorse, rules, statistiche, vocabolari
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..models import Character, User
@@ -14,7 +14,8 @@ router = APIRouter(prefix="/api/rules", tags=["rules"])
 
 @router.get("")
 def get_rules():
-    return rules.rules_config()
+    # D524: i vocabolari chiusi del motore con i loro nomi, una fonte sola (app/vocabolari.py)
+    return {**rules.rules_config(), "vocabolari": vocabolari.per_client()}
 
 
 @router.post("/preview")  # calcolo non banale: solo utenti autenticati

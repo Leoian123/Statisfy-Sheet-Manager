@@ -6,7 +6,7 @@ import {
   type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { ROMAN } from "../lib/format";
+import { romano, voc } from "../lib/vocabolari";
 import { Ornament } from "./Win";
 
 export { Ornament };
@@ -34,13 +34,13 @@ export function initials(name: string): string {
   return (w.length ? w : [String(name || "?")]).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
 }
 
-/** Colore del Grado di maestria (I–X) sulla scala delle rarità: I–II Comune … IX Leggendario, X Mitico. */
-const GRADE_RARITY = ["comune", "comune", "comune", "noncomune", "noncomune", "raro", "raro", "epico", "epico", "leggendario", "mitico"];
+/** Colore del Grado di maestria (I–X) sulla scala delle rarità: dal server (D524, `rarita_del_grado`). */
 export function gradeRarity(lvl: number): string {
-  const l = Math.max(0, Math.min(10, Math.round(Number(lvl) || 0)));
-  return GRADE_RARITY[l];
+  const r = voc().rarita_del_grado;
+  const l = Math.max(0, Math.min(r.length - 1, Math.round(Number(lvl) || 0)));
+  return r[l] ?? "";
 }
-export const roman = (lvl: number) => ROMAN[Number(lvl) || 0] ?? String(lvl);
+export const roman = (lvl: number) => romano(lvl);
 
 /** Maestria: barra sottile e percentuale (MAX in oro). */
 export function Mastery({ pct }: { pct: number | "MAX" }) {

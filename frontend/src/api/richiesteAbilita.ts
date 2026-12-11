@@ -9,7 +9,6 @@ import type { Aggiunta } from "./pgAbilita";
 import type { Ticket } from "./tickets";
 
 export type TipoRichiestaAbilita = "evoluzione" | "variante" | "specializzazione" | "miracolo" | "incantesimo";
-export const TIPI_RICHIESTA_ABILITA: TipoRichiestaAbilita[] = ["evoluzione", "variante", "specializzazione", "miracolo", "incantesimo"];
 
 export interface Ramo { id: number; nome: string; descrizione: string }
 /** Che cosa chi chiede può proporre per un'abilità di un personaggio, e perché no. */
