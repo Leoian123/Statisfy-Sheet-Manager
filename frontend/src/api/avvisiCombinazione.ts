@@ -2,20 +2,19 @@
 // modifica, toglie: lo stesso contratto del modello linguistico che verrà), la creazione guidata legge quelli che
 // valgono per la classe e il regno scelti. Le regole le applica solo il server (app/avvisi_combinazione.py).
 import { request } from "./client";
-import type { AccessoRegno, AvvisoCombinazione } from "../lib/regniPartenza";
+import type { AvvisoCombinazione } from "../lib/regniPartenza";
 
 const P = "/avvisi-combinazione";
 
 export interface AvvisoMaster extends AvvisoCombinazione {
-  classe: { id: number; nome: string; archiviato: boolean } | null;
-  regno: { id: number; nome: string; archiviato: boolean } | null;
+  voci: { id: number; nome: string; tipo: string; archiviato: boolean }[];
 }
 export interface AvvisiMaster {
   avvisi: AvvisoMaster[];
-  classi: { id: number; nome: string; scelta_creazione: boolean }[];
-  regni: { id: number; nome: string; accesso: AccessoRegno }[];
+  /** le voci fra cui il Master sceglie (D526: qualsiasi voce del catalogo non archiviata) */
+  voci: { id: number; nome: string; tipo: string; tipo_nome: string }[];
 }
-export interface AvvisoCorpo { classe_id?: number | null; regno_id?: number | null; testo?: string }
+export interface AvvisoCorpo { voci?: number[]; testo?: string }
 
 export const avvisiApi = {
   /** Gli avvisi che valgono per le scelte fatte creando un PG (una voce non scelta: non indicarla). */

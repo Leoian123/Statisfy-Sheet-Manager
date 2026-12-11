@@ -40,15 +40,16 @@ test("D489: una scelta salvata che il Master ha poi chiuso si perde", () => {
 });
 
 test("D490: a che cosa si riferisce un avviso", () => {
-  const chierico = { id: 1, nome: "Chierico" }, valheim = { id: 9, nome: "Valheim" };
-  assert.equal(combinazione({ classe: chierico, regno: valheim }), "Chierico a Valheim");
-  assert.equal(combinazione({ classe: chierico, regno: null }), "Chierico, in ogni regno");
-  assert.equal(combinazione({ classe: null, regno: valheim }), "Ogni classe a Valheim");
+  const chierico = { id: 1, nome: "Chierico", tipo: "classe" }, valheim = { id: 9, nome: "Valheim", tipo: "regno" };
+  assert.equal(combinazione({ voci: [chierico, valheim] }), "Chierico a Valheim");
+  assert.equal(combinazione({ voci: [chierico] }), "Chierico, in ogni regno");
+  assert.equal(combinazione({ voci: [valheim] }), "Ogni classe a Valheim");
+  assert.equal(combinazione({ voci: [chierico, { id: 3, nome: "Elfo", tipo: "razza" }] }), "Chierico e Elfo");
 });
 
 test("D490: il modulo dell'avviso chiede almeno una voce e un testo", () => {
-  assert.equal(erroreAvviso({ classe: "", regno: "", testo: "x" }), "Indica almeno una classe o un regno.");
-  assert.equal(erroreAvviso({ classe: "1", regno: "", testo: "   " }), "Scrivi il testo dell'avviso.");
-  assert.match(erroreAvviso({ classe: "1", regno: "", testo: "x".repeat(1001) }) ?? "", /al massimo 1000/);
-  assert.equal(erroreAvviso({ classe: "", regno: "9", testo: "Le chiese sono altrove." }), null);
+  assert.equal(erroreAvviso({ voce: "", altra: "", testo: "x" }), "Indica almeno una voce.");
+  assert.equal(erroreAvviso({ voce: "1", altra: "", testo: "   " }), "Scrivi il testo dell'avviso.");
+  assert.match(erroreAvviso({ voce: "1", altra: "", testo: "x".repeat(1001) }) ?? "", /al massimo 1000/);
+  assert.equal(erroreAvviso({ voce: "", altra: "9", testo: "Le chiese sono altrove." }), null);
 });

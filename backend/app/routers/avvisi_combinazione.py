@@ -2,20 +2,20 @@
 il contratto per il modello linguistico che verrà (D14, D490): tutto ciò che il Master fa qui si fa con queste rotte.
 
 Per tutti:
-- `GET /api/avvisi-combinazione/creazione?classe_id=&regno_id=`: gli avvisi che valgono per le scelte fatte creando
+- `GET /api/avvisi-combinazione/creazione?classe_id=&regno_id=&voci=`: gli avvisi che valgono per le scelte fatte creando
   un PG (`[{id, testo, classe, regno}]`). Non vietano nulla. Un id che non c'è non coincide con nessun avviso (nessun
   errore); al giocatore un regno nascosto (D489) vale come non scelto, così la risposta non dice che esiste.
 
 Del Master:
-- `GET /api/avvisi-combinazione?classe_id=&regno_id=`: {avvisi, classi, regni}: gli avvisi (filtrabili per la voce
+- `GET /api/avvisi-combinazione?classe_id=&regno_id=`: {avvisi, voci, classi, regni}: gli avvisi (filtrabili per la voce
   che indicano) e le classi e i regni fra cui scegliere;
-- `POST /api/avvisi-combinazione` {classe_id?, regno_id?, testo} (almeno uno dei due id): 201 con l'avviso;
+- `POST /api/avvisi-combinazione` {voci: [uno o due id] oppure classe_id e regno_id, testo} (D526): 201 con l'avviso;
 - `PATCH /api/avvisi-combinazione/{id}` (i campi inviati; un id null = qualunque): l'avviso;
 - `DELETE /api/avvisi-combinazione/{id}`: 204.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, Response
+from fastapi import APIRouter, Body, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,7 @@ def _fai(fn, *args, **kw):
 
 class AvvisoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    voci: list[int] | None = Field(None, max_length=2)
     classe_id: int | None = None
     regno_id: int | None = None
     testo: str = Field(min_length=1, max_length=AV.TESTO_MAX)
@@ -45,19 +46,20 @@ class AvvisoIn(BaseModel):
 
 class AvvisoModifica(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    voci: list[int] | None = Field(None, max_length=2)
     classe_id: int | None = None
     regno_id: int | None = None
     testo: str | None = Field(None, min_length=1, max_length=AV.TESTO_MAX)
 
 
 @pubblico.get("/creazione")
-def per_creazione(classe_id: int | None = None, regno_id: int | None = None, user: User = Depends(current_user),
+def per_creazione(classe_id: int | None = None, regno_id: int | None = None, voci: list[int] = Query(default=[]), user: User = Depends(current_user),
                   db: Session = Depends(get_db)):
-    if regno_id is not None and user.role != "master":
-        r = per_id(db, Regno, regno_id)
-        if r is None or r.accesso == "nascosto":
-            regno_id = None
-    return AV.per_creazione(db, classe_id=classe_id, regno_id=regno_id)
+    scelte = [classe_id, regno_id, *voci]
+    if user.role != "master":
+        scelte = [i for i in scelte if i is not None
+                  and ((r := per_id(db, Regno, i)) is None or r.accesso != "nascosto")]
+    return AV.per_creazione(db, scelte)
 
 
 @router.get("")
@@ -67,7 +69,7 @@ def elenco(classe_id: int | None = None, regno_id: int | None = None, db: Sessio
 
 @router.post("", status_code=201)
 def crea(data: AvvisoIn, db: Session = Depends(get_db)):
-    a = _fai(AV.crea, db, testo=data.testo, classe_id=data.classe_id, regno_id=data.regno_id)
+    a = _fai(AV.crea, db, testo=data.testo, voci=data.voci, classe_id=data.classe_id, regno_id=data.regno_id)
     db.commit()
     return AV.api(db, a)
 

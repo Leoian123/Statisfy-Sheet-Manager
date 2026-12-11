@@ -191,25 +191,39 @@ export function problema(m: Modulo): string {
   const x = numero(m.x_ciclo);
   if (x != null && (!Number.isInteger(x) || x < 1 || x > 99)) return "Il grado X va da 1 a 99, oppure vuoto.";
   const l = numero(m.livello_lancio);
-  if (m.tipo === "incantesimo" && l != null && (!Number.isInteger(l) || l < 1 || l > regola("magia_livello_massimo"))) return `Il livello di lancio va da 1 a ${regola("magia_livello_massimo")}, oppure vuoto.`;
+  if (l != null && (!Number.isInteger(l) || l < 1 || l > regola("magia_livello_massimo"))) return `Il livello di lancio va da 1 a ${regola("magia_livello_massimo")}, oppure vuoto.`;
   const e = numero(m.efficacia);
   if (e != null && (!Number.isInteger(e) || e < 1 || e > 999)) return "L'efficacia è un numero intero da 1 in su, oppure vuota.";
   return "";
 }
 
-/** La richiesta al server: solo i campi che hanno senso per quel tipo di abilità. */
-export function corpo(m: Modulo): AbilitaCorpo {
+/** I gruppi di campi della scheda di un'abilità che il suo tipo mostra da sé. Gli altri valgono lo stesso (D526): si
+ *  aprono con «Tutti i campi», o si vedono se hanno già un valore. */
+export type GruppoCampi = "potenza" | "livello" | "sfere" | "categoria" | "condizione";
+const DI_TIPO: Record<GruppoCampi, TipoAbilita> = { potenza: "miracolo", livello: "incantesimo", sfere: "incantesimo", categoria: "skill", condizione: "passiva" };
+export const GRUPPI_CAMPI = Object.keys(DI_TIPO) as GruppoCampi[];
+export function mostra(m: Modulo, g: GruppoCampi): boolean {
+  return m.tipo === DI_TIPO[g] || (g === "potenza" ? !!(m.potenza_a || m.potenza_b || m.potenza_c) : g === "livello" ? !!m.livello_lancio
+    : g === "sfere" ? m.sfere.length > 0 : g === "categoria" ? m.categoria_id != null || m.sfera_id != null : m.vale_usando_id != null);
+}
+
+/** La richiesta al server. I campi valgono per ogni tipo (D526); il dio è di un miracolo, la derivazione di una skill.
+ *  `tutti` = la scheda mostra ogni campo, e uno svuotato si toglie. */
+export function corpo(m: Modulo, tutti = false): AbilitaCorpo {
   const c: AbilitaCorpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, mech: m.mech,
                             x_ciclo: numero(m.x_ciclo), alias: elencoAlias(m.alias), efficacia: numero(m.efficacia) };
-  if (m.tipo === "miracolo") {
+  if (tutti || mostra(m, "potenza")) {
     // `c` vuoto con la potenza definita = ciò che l'editor propone (D67); senza potenza resta vuoto
     const a = numero(m.potenza_a), b = numero(m.potenza_b);
-    Object.assign(c, { dio_id: m.dio_id, potenza_a: a, potenza_b: b, potenza_c: numero(m.potenza_c) ?? (a != null || b != null ? potenzaC() : null) });
+    Object.assign(c, { potenza_a: a, potenza_b: b, potenza_c: numero(m.potenza_c) ?? (a != null || b != null ? potenzaC() : null) });
   }
-  if (m.tipo === "incantesimo") Object.assign(c, { sfere: m.sfere, livello_lancio: numero(m.livello_lancio) });
-  if (m.tipo === "skill") Object.assign(c, { sfera_id: m.sfera_id, deriva_da_id: m.sfera_id != null ? null : m.deriva_da_id, categoria_id: m.categoria_id });
-  // D112: la condizione d'uso è solo di una passiva; `null` la toglie (vale sempre)
-  if (m.tipo === "passiva") c.vale_usando_id = m.vale_usando_id;
+  if (m.tipo === "miracolo") c.dio_id = m.dio_id;
+  if (tutti || mostra(m, "livello")) c.livello_lancio = numero(m.livello_lancio);
+  if (tutti || mostra(m, "sfere")) c.sfere = m.sfere;
+  if (tutti || mostra(m, "categoria")) Object.assign(c, { sfera_id: m.sfera_id, categoria_id: m.categoria_id });
+  if (m.tipo === "skill") c.deriva_da_id = m.sfera_id != null ? null : m.deriva_da_id;
+  // D112: la condizione d'uso; `null` la toglie (vale sempre)
+  if (tutti || mostra(m, "condizione")) c.vale_usando_id = m.vale_usando_id;
   return c;
 }
 
@@ -221,7 +235,8 @@ export function corpoPassiva(m: Modulo, flags: string[]): Pick<AbilitaCorpo, "da
 
 /** Il corpo di un'abilità da creare: quello di `POST /abilita`. Solo una passiva porta righe di modificatore e flag. */
 export function corpoNuova(m: Modulo, modificatori: RigaMod[] = [], flags: string[] = []): AbilitaNuova {
-  return { ...corpo(m), ...(m.tipo === "passiva" ? { modificatori, flags, ...corpoPassiva(m, flags) } : {}),
+  // il modulo compatto mostra la condizione d'uso solo a una passiva
+  return { ...corpo(m.tipo === "passiva" ? m : { ...m, vale_usando_id: null }), ...(m.tipo === "passiva" ? { modificatori, flags, ...corpoPassiva(m, flags) } : {}),
            tipo: m.tipo, nome: m.nome.trim() };
 }
 

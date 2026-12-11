@@ -17,7 +17,7 @@ from app import abilita, catalogo, status
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Dio, IncantesimoSfera, Sfera
+from app.models import Abilita, CategoriaSkill, Dio, IncantesimoSfera, Sfera
 from conftest import ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO, ABILITA_PARTENZA, ABILITA_OGGETTI, ABILITA_PRESET, voci_seme
 from migrations.runner import _config
 from test_forge import SKILL, save
@@ -217,14 +217,15 @@ def test_a_miracle_always_has_its_god_and_only_it_has_power(client, master):
     assert "ha sempre il dio" in crea(client, master, 422, tipo="miracolo", nome="Senza dio")["detail"]
     assert "non è nel catalogo" in crea(client, master, 422, tipo="miracolo", nome="Dio finto", dio_id=999999)["detail"]
     assert "Solo un miracolo ha un dio" in crea(client, master, 422, tipo="skill", nome="Preghiera", dio_id=luxor)["detail"]
-    assert "Solo un miracolo ha la potenza" in crea(client, master, 422, tipo="incantesimo", nome="Lampo", potenza_a=5)["detail"]
+    # D526: la potenza e le sfere valgono per ogni sottotipo
+    assert una(crea(client, master, tipo="incantesimo", nome="Lampo", potenza_a=5))["potenza_a"] == 5
     m = una(crea(client, master, tipo="miracolo", nome="Luce che Risana", dio_id=luxor))
     assert (m["potenza_a"], m["potenza_b"]) == (None, None)  # nessun valore predefinito (D16)
     m = una(modifica(client, master, m["id"], potenza_a=50, potenza_b=0.1))
     assert (m["potenza_a"], m["potenza_b"]) == (50, 0.1)
     assert una(modifica(client, master, m["id"], potenza_b=None))["potenza_b"] is None
     assert "ha sempre il dio" in modifica(client, master, m["id"], 422, dio_id=None)["detail"]
-    assert "Solo un incantesimo" in modifica(client, master, m["id"], 422, sfere=[sfera(c, "Vis")])["detail"]
+    assert [s["codice"] for s in una(modifica(client, master, m["id"], sfere=[sfera(c, "Vis")]))["sfere"]] == ["Vis"]
     assert client.patch(f"{API}/{m['id']}", json={"tipo": "skill"}, headers=master).status_code == 422  # il tipo non cambia
     assert client.patch(f"{API}/{m['id']}", json={"potenza_a": "tanta"}, headers=master).status_code == 422
 
@@ -244,13 +245,17 @@ def test_database_enforces_the_rules_of_each_kind(client, master):
             return False
     with SessionLocal() as db:
         luxor, vis = db.scalar(select(Dio.voce_id)), db.scalar(select(Sfera.voce_id))
+        cat_id, usata = db.scalar(select(CategoriaSkill.voce_id)), db.scalar(select(Abilita.voce_id))
     assert not rifiutata()
     assert rifiutata(voce="incantesimo")                                  # il tipo scritto accanto non è quello della voce
     assert rifiutata(voce="miracolo", sottotipo="miracolo")              # miracolo senza dio
     assert not rifiutata(voce="miracolo", sottotipo="miracolo", dio_id=luxor, potenza_a=1.0)
     assert rifiutata(dio_id=luxor)                                        # dio su una skill
-    assert rifiutata(potenza_b=0.5)                                       # potenza su una skill
-    assert rifiutata(voce="incantesimo", sottotipo="incantesimo", categoria_id=1)
+    # D526: potenza, categoria, livello di lancio e «vale usando» valgono per ogni sottotipo
+    assert not rifiutata(potenza_b=0.5, livello_lancio=3)
+    assert not rifiutata(voce="incantesimo", sottotipo="incantesimo", categoria_id=cat_id)
+    assert not rifiutata(voce="attiva", sottotipo="attiva", vale_usando_id=usata)
+    assert rifiutata(livello_lancio=0)
     assert rifiutata(voce="incantesimo", sottotipo="incantesimo", deriva_da_id=1)
     assert rifiutata(sfera_id=vis)                                        # la conoscenza di quella sfera c'è già
     assert rifiutata(voce="passiva", sottotipo="strana")
@@ -274,7 +279,8 @@ def test_skill_category_sphere_and_branches(client, master):
     assert "derivare da se stessa" in modifica(client, master, spada["id"], 422, deriva_da_id=fulmine["id"])["detail"]
     incanto = una(crea(client, master, tipo="incantesimo", nome="Lama di Vento"))
     assert "deriva da una skill" in modifica(client, master, iaido["id"], 422, deriva_da_id=incanto["id"])["detail"]
-    assert "solo delle skill" in modifica(client, master, incanto["id"], 422, categoria_id=combattimento)["detail"]
+    assert una(modifica(client, master, incanto["id"], categoria_id=combattimento))["categoria"] == "Combattimento"  # D526
+    assert "ed è una skill" in modifica(client, master, incanto["id"], 422, deriva_da_id=iaido["id"])["detail"]
     assert modifica(client, master, iaido["id"], 422, categoria_id=999999)["detail"] == "La categoria indicata non è nel catalogo."
     # D3: una conoscenza per sfera; un ramo eredita la sfera della radice
     aqua = next(a for a in c["abilita"] if a["sfera"] == "Aqua")

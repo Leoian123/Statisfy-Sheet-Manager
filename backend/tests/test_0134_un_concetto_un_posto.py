@@ -5,7 +5,8 @@ from sqlalchemy import MetaData, Table, inspect, select
 
 from app import config, rarita, riferimenti
 from app.db import SessionLocal, engine
-from app.models import Creatura, Rarita, Slot, Voce
+from app import abilita as AB
+from app.models import Creatura, Rarita, Slot, Statistica, Voce
 from migrations.runner import _config, prepara, verifica
 
 PRIMA = "0132"
@@ -71,3 +72,66 @@ def test_rarita_e_slot_avanti_indietro_avanti(client, master, caplog):
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []
     o = next(x for x in client.get("/api/catalogo/oggetti", headers=master).json()["oggetti"] if x["id"] == oid)
     assert o["slot"] == [["manoPrincipale", "manoSecondaria"], ["manoPrincipale"]] and o["rarita"] == "arcano"
+
+
+# ================================================================ D526: abilità, flag, avvisi
+
+@pytest.mark.revisione
+def test_campi_abilita_flag_e_avvisi_avanti_indietro_avanti(client, master, caplog):
+    skill = client.post("/api/abilita", headers=master, json={"tipo": "skill", "nome": "Colpo di coda", "potenza_a": 5,
+                                                              "livello_lancio": 3}).json()["id"]
+    viverna = client.post("/api/catalogo/creature", headers=master, json={"nome": "Viverna grigia", "cavalcabile": True})
+    assert viverna.status_code == 201, viverna.text
+    vid = viverna.json()["id"]
+    opz = client.get("/api/avvisi-combinazione", headers=master).json()
+    classe, regno = opz["classi"][0]["id"], opz["regni"][0]["id"]
+    razza = next(v["id"] for v in opz["voci"] if v["tipo"] == "razza")
+    A = "/api/avvisi-combinazione"
+    coppia = client.post(A, headers=master, json={"classe_id": classe, "regno_id": regno, "testo": "coppia"}).json()["id"]
+    solo = client.post(A, headers=master, json={"regno_id": regno, "testo": "solo il regno"}).json()["id"]
+    client.post(A, headers=master, json={"voci": [classe, razza], "testo": "una razza"})
+    sistema = {tab: sorted(r["codice"] for r in righe(tab)) for tab in ("statistica", "risorsa")}
+    with caplog.at_level("WARNING", logger="alembic.runtime.migration"):
+        indietro()
+    assert "potenza_a" in caplog.text and "livello_lancio" in caplog.text and "1 avvisi" in caplog.text
+    a = next(r for r in righe("abilita") if r["voce_id"] == skill)
+    assert (a["potenza_a"], a["livello_lancio"]) == (None, None)
+    assert {r["codice"] for r in righe("statistica") if r["di_sistema"]} == {"STR", "DEX", "VIT", "INT"}
+    assert {r["codice"] for r in righe("risorsa") if r["di_sistema"]} == {"HP", "MP", "SP"}
+    assert [r["voce_id"] for r in righe("creatura") if r["cavalcabile"]] == [vid]
+    assert not [r for r in righe("voce_flag") if r["flag"] in ("di_sistema", "cavalcabile")]
+    assert [(r["id"], r["classe_id"], r["regno_id"]) for r in righe("avviso_combinazione")] == \
+        [(coppia, classe, regno), (solo, None, regno)]
+    avanti()
+    assert {tab: sorted(r["codice"] for r in righe(tab)) for tab in sistema} == sistema
+    assert len([r for r in righe("voce_flag") if r["flag"] == "di_sistema"]) == 7
+    assert [(r["voce_id"], r["altra_id"]) for r in righe("avviso_combinazione")] == [(classe, regno), (regno, None)]
+    nuovo = client.post(A, headers=master, json={"classe_id": classe, "testo": "nuovo"}).json()["id"]
+    assert nuovo == solo + 2  # gli id già usati non tornano
+    c = next(x for x in client.get("/api/catalogo/creature", headers=master).json()["creature"] if x["id"] == vid)
+    assert c["cavalcabile"] is True
+    with SessionLocal() as db:
+        assert set(db.scalars(select(Statistica.codice).where(Statistica.di_sistema))) == {"STR", "DEX", "VIT", "INT"}
+
+
+def test_cio_che_usa_il_motore_resta_protetto(client, master):
+    """D526: il flag «usata dal motore» non si tocca dall'editor e protegge dall'archiviazione."""
+    stat = next(s for s in client.get("/api/catalogo/statistiche", headers=master).json()["statistiche"] if s["codice"] == "STR")
+    assert stat["di_sistema"] is True and "di_sistema" not in stat["flags"]
+    r = client.post(f"/api/catalogo/statistiche/{stat['id']}/archivia", headers=master)
+    assert r.status_code == 422 and "non si archivia" in r.text
+
+
+def test_i_campi_di_un_abilita_valgono_per_ogni_sottotipo(client, master):
+    """D526: un'attiva con una sfera, un livello di lancio e la potenza della Fede."""
+    cat = client.get("/api/abilita", headers=master).json()
+    vis = next(s["id"] for s in cat["sfere"] if s["codice"] == "Vis")
+    r = client.post("/api/abilita", headers=master, json={
+        "tipo": "attiva", "nome": "Onda runica", "sfere": [vis], "livello_lancio": 2, "potenza_a": 10, "potenza_b": 1,
+        "mech": None})
+    assert r.status_code == 201, r.text
+    d = next(x for x in r.json()["abilita"] if x["nome"] == "Onda runica")
+    assert [s["codice"] for s in d["sfere"]] == ["Vis"] and len(d["tipi_danno"]) == 1
+    with SessionLocal() as db:
+        a = AB.per_id(db, d["id"])
+        assert AB.potenza(a, 5)["valore"] == 15

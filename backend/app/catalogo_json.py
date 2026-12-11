@@ -676,6 +676,12 @@ class _Importa:
         if dati is not None:
             if not isinstance(dati, dict):
                 raise _Errore("«dati» è un oggetto.")
+            for flag in [k for k in ("di_sistema", "cavalcabile") if k in dati]:  # i file di prima di D526
+                dati = {k: x for k, x in dati.items() if k != flag}
+                if d.get("dati")[flag]:
+                    righe = d.get("righe") or {}
+                    d = {**d, "righe": {**righe, "voce_flag": [*(righe.get("voce_flag") or []),
+                                                               {"flag": flag, "valore": None}]}}
             if tipo not in TIPATE:
                 if dati:
                     raise _Errore(f"Una voce di tipo {tipo} non ha «dati».")

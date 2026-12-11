@@ -1,7 +1,7 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, exists
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship, synonym
 
 from .attori import attore, registra
 from .db import Base
@@ -584,6 +584,13 @@ class VoceFlag(Base):
     flag: Mapped[str] = mapped_column(String(40), primary_key=True)
     valore: Mapped[Any] = mapped_column(JSON, nullable=True, default=None)
 
+
+def _con_flag(flag: str, voce_id) -> Any:
+    """Un flag del catalogo letto come una colonna (vero o falso) della tabella propria della voce."""
+    return column_property(exists().where(VoceFlag.voce_id == voce_id, VoceFlag.flag == flag)
+                           .correlate_except(VoceFlag))
+
+
 # ---------- Statistiche (passo 3, SCHEMA.md §3.1 e §4.1) ----------
 
 class Statistica(Base):
@@ -592,7 +599,7 @@ class Statistica(Base):
     __tablename__ = "statistica"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     codice: Mapped[str] = mapped_column(String(10), unique=True)
-    di_sistema: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    di_sistema: Mapped[bool] = _con_flag("di_sistema", voce_id)  # D526: il flag «usata dal motore», solo lettura
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -754,7 +761,7 @@ class Risorsa(Base):
     __table_args__ = (CheckConstraint(_in("aspetto", _ASPETTI_RISORSA), name="aspetto"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     codice: Mapped[str] = mapped_column(String(10), unique=True)
-    di_sistema: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    di_sistema: Mapped[bool] = _con_flag("di_sistema", voce_id)  # D526: il flag «usata dal motore», solo lettura
     colore: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     formula_max_id: Mapped[int] = mapped_column(ForeignKey("formula.id"))
     aspetto: Mapped[str] = mapped_column(String(8), nullable=False, default="barra", server_default="barra")
@@ -1022,8 +1029,8 @@ class Creatura(ConRarita, Base):
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None)  # D464
-    # D344 (revisione 0074): un esemplare di questa specie si può cavalcare. Un pezzo della specie, non un tipo
-    cavalcabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # D344: un esemplare di questa specie si può cavalcare. Dalla revisione 0134 (D526) è un flag della voce
+    cavalcabile: Mapped[bool] = _con_flag("cavalcabile", voce_id)
     # D407 (revisione 0100): la taglia che la specie propone a una riga di creature, come livello e rarità (D68);
     # vuota = non definita (la riga resta «Normale»)
     taglia: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
@@ -1416,36 +1423,32 @@ class CategoriaSkill(Base):
 class Abilita(Base):
     """Definizione di base di un'abilità (D1): una sola per tutti, voce del catalogo (nome, descrizione, grado X).
     Il tipo è `voce.sottotipo`; `sottotipo` qui ne è la copia garantita dal database (foreign key composta verso
-    `voce`), e serve ai vincoli: il dio è obbligatorio per i miracoli e vietato agli altri (D16), la potenza
-    `(1 + c × (grado − 1)) × (a + b × Fede)` (D67) è solo dei miracoli, sfera, categoria e derivazione sono solo delle skill.
+    `voce`), e serve ai vincoli: il dio è obbligatorio per i miracoli e vietato agli altri (D16), la derivazione è solo
+    delle skill. La potenza `(1 + c × (grado − 1)) × (a + b × Fede)` (D67), la sfera, la categoria, il livello di lancio e
+    «vale usando» valgono per ogni sottotipo: vuoti = non definiti, e il motore li usa dove ci sono (D526).
     `mech` è la meccanica validata da `app.mech.Mech`; vuota = non ancora definita. Al suo interno tipi di danno e
-    status sono riferimenti (`fisico`, `voce:<id>`), mai nomi (D41). `sfera_id` è valorizzato solo sulla skill
+    status sono riferimenti (`fisico`, `voce:<id>`), mai nomi (D41). `sfera_id` è valorizzato solo sull'abilità
     «conoscenza della sfera», una per sfera (D3). `deriva_da_id`: la skill nasce come ramo di un'altra («Spada:
     Iaido» deriva da «Spada»), una sola definizione per ramo (D20).
     `vale_usando_id` (D112) è la **condizione d'uso** di un'abilità passiva: «usando quell'abilità o un suo
     discendente». Vuota = nessuna condizione d'uso. Vale per tutta l'abilità: ogni suo effetto e ogni sua riga di
-    modificatore. Solo su un'abilità passiva, mai verso sé stessa (CHECK). Solo app/abilita.py la legge e la scrive."""
+    modificatore. Mai verso sé stessa (CHECK). Solo app/abilita.py la legge e la scrive."""
     __tablename__ = "abilita"
     __table_args__ = (
         ForeignKeyConstraint(["voce_id", "sottotipo"], ["voce.id", "voce.sottotipo"]),
         UniqueConstraint("sfera_id"),
         CheckConstraint(_in("sottotipo", _TIPI_ABILITA), name="sottotipo"),
         CheckConstraint("(sottotipo = 'miracolo') = (dio_id IS NOT NULL)", name="dio"),
-        CheckConstraint("sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL AND potenza_c IS NULL)",
-                        name="potenza"),
         CheckConstraint("potenza_c IS NULL OR potenza_c >= 0", name="potenza_c"),
-        CheckConstraint("sottotipo = 'skill' OR (sfera_id IS NULL AND categoria_id IS NULL AND deriva_da_id IS NULL)",
-                        name="solo_skill"),
+        CheckConstraint("sottotipo = 'skill' OR deriva_da_id IS NULL", name="solo_skill"),  # i rami sono delle skill (D20)
         CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"),
         CheckConstraint("mech_versione >= 1", name="mech_versione"),
-        # passo 7c: il livello di lancio è solo degli incantesimi (serve all'overcast, calcolato al lancio: D30)
+        # D526 (revisione 0134): potenza, sfera, categoria, livello di lancio e «vale usando» valgono per ogni sottotipo
         # D417 (revisione 0102): nessun tetto nel database; il livello massimo è la regola `magia_livello_massimo`
-        CheckConstraint("livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1)",
-                        name="livello_lancio"),
+        CheckConstraint("livello_lancio IS NULL OR livello_lancio >= 1", name="livello_lancio"),
         CheckConstraint("efficacia IS NULL OR efficacia >= 1", name="efficacia"),
-        # D112: la condizione d'uso è solo di un'abilità passiva, e non indica mai l'abilità stessa
-        CheckConstraint("vale_usando_id IS NULL OR (sottotipo = 'passiva' AND vale_usando_id <> voce_id)",
-                        name="vale_usando"),
+        # D112: la condizione d'uso non indica mai l'abilità stessa
+        CheckConstraint("vale_usando_id IS NULL OR vale_usando_id <> voce_id", name="vale_usando"),
         # D405 (revisione 0099): una variante collegata è solo di un incantesimo, e non indica mai sé stessa
         CheckConstraint("variante_di_id IS NULL OR (sottotipo = 'incantesimo' AND variante_di_id <> voce_id)",
                         name="variante_di"),
@@ -2856,18 +2859,17 @@ class Regno(Base):
 
 
 class AvvisoCombinazione(Base):
-    """**Un avviso per una combinazione poco adatta** (D490, revisione 0113): il Master lega una classe e un regno
-    (per id; ciascuno dei due può mancare = qualunque, ma non entrambi) a un testo che chi crea un PG legge prima di
-    confermare. Un avviso non vieta. Eliminata la classe o il regno, l'avviso sparisce con lui (CASCADE: un avviso
-    che diventasse «qualunque» direbbe una cosa che il Master non ha scritto). Solo app/avvisi_combinazione.py la
-    legge e la scrive."""
+    """**Un avviso per una combinazione poco adatta** (D490, revisione 0113; D526, revisione 0134): il Master lega una o
+    due voci qualsiasi del catalogo (una classe e un regno, per esempio) a un testo che chi crea un PG legge prima di
+    confermare. Un avviso non vieta. Eliminata una delle voci, l'avviso sparisce con lei (CASCADE: un avviso che
+    valesse per più scelte direbbe una cosa che il Master non ha scritto). Solo app/avvisi_combinazione.py la legge
+    e la scrive."""
     __tablename__ = "avviso_combinazione"
-    __table_args__ = (CheckConstraint("classe_id IS NOT NULL OR regno_id IS NOT NULL", name="combinazione"),
+    __table_args__ = (CheckConstraint("altra_id IS NULL OR altra_id <> voce_id", name="combinazione"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    classe_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id", ondelete="CASCADE"), nullable=True,
-                                                  default=None, index=True)
-    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), index=True)
+    altra_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), nullable=True,
                                                  default=None, index=True)
     testo: Mapped[str] = mapped_column(Text, nullable=False)
 

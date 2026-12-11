@@ -81,7 +81,6 @@ TIPO_CON_FLAG = "passiva"
 # suo grado conta (app/serialize.py, `magia_di`). Sta solo sul tipo indicato; ogni altro flag solo su una passiva
 FLAG_NUCLEO_MAGICO = "nucleo_magico"
 FLAG_DI_TIPO = {FLAG_NUCLEO_MAGICO: "skill"}
-TIPO_CON_CONDIZIONE = "passiva"  # D112: il solo tipo di abilità che ha una condizione d'uso (`vale_usando_id`)
 # Il tipo scritto dentro la meccanica (app/mech.KINDS) che ogni tipo di abilità ammette; il primo è il predefinito.
 _MECH_TIPI = {"incantesimo": ("incantesimo", "passiva"), "miracolo": ("miracolo", "passiva"),
               "skill": ("skill", "attacco", "passiva"), "passiva": ("passiva",), "attiva": ("skill", "attacco")}
@@ -710,8 +709,8 @@ def _dominio_di(db: Session, dio_id: int | None) -> int | None:
 
 def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | None = None, *,
             grado: int = 1, master: bool = True) -> dict | None:
-    """La potenza di un miracolo per una certa Fede e un certo grado (D16, D67):
-    {a, b, c, fede, grado, valore, modificatori?}; None se non è un miracolo o se i numeri non sono definiti. `a` è
+    """La potenza di un miracolo per una certa Fede e un certo grado (D16, D67), o di
+    ogni abilità che ne ha i numeri (D526): {a, b, c, fede, grado, valore, modificatori?}; None se non sono definiti. `a` è
     l'abilità del catalogo, oppure il dict di `definizioni` (`potenza_a`, `potenza_b`, `potenza_c`). `grado` = quello
     con cui il miracolo viene usato (la somma delle istanze padroneggiate, D62); `c` vuoto vale 1. `mods` = i
     modificatori sulla potenza di questo miracolo (già scelti con `calcolo.per_potenza`): il valore passa dalla
@@ -1114,30 +1113,24 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
         if MECH.usa_potenza(a.mech) and (a.potenza_a is None or a.potenza_b is None):
             raise AbilitaNonValida("La meccanica usa la potenza del miracolo: indica i due numeri, quanto fa senza Fede "
                                    "(a) e quanto aggiunge ogni punto di Fede (b). Non hanno un valore predefinito (D16).")
-        if a.potenza_c is not None and a.potenza_c < 0:
-            raise AbilitaNonValida("Quanto il grado moltiplica la potenza (c) non può essere negativo: 0 = il grado non conta.")
-    else:
-        if a.dio_id is not None:
-            raise AbilitaNonValida("Solo un miracolo ha un dio.")
-        if a.potenza_a is not None or a.potenza_b is not None or a.potenza_c is not None:
-            raise AbilitaNonValida("Solo un miracolo ha la potenza che dipende dalla Fede.")
+    elif a.dio_id is not None:
+        raise AbilitaNonValida("Solo un miracolo ha un dio.")
+    if a.potenza_c is not None and a.potenza_c < 0:
+        raise AbilitaNonValida("Quanto il grado moltiplica la potenza (c) non può essere negativo: 0 = il grado non conta.")
     citate = MECH.sfere_citate(a.mech)
     if citate:  # D63: la formula dice di quale sfera legge il grado, per id, e la sfera è una di quelle dell'incantesimo
         sue = list(sfere_ids) if sfere_ids is not None else [r.sfera_id for r in a.sfere]
-        if tipo != "incantesimo" or not sue:
-            raise AbilitaNonValida("La meccanica usa il grado nella sfera: vale solo per un incantesimo che ha le sue sfere.")
+        if not sue:
+            raise AbilitaNonValida("La meccanica usa il grado nella sfera: vale solo per un'abilità che ha le sue sfere.")
         for rif in citate:
             if not rif and len(set(sue)) > 1:
-                raise AbilitaNonValida("La meccanica usa il grado nella sfera, e l'incantesimo ha più sfere: indica in "
+                raise AbilitaNonValida("La meccanica usa il grado nella sfera, e l'abilità ha più sfere: indica in "
                                        "ogni formula a quale sfera si riferisce.")
             if rif and TD.voce_di(rif) not in sue:
-                raise AbilitaNonValida("La meccanica legge il grado in una sfera che l'incantesimo non ha.")
-    if tipo != "incantesimo" and a.livello_lancio is not None:
-        raise AbilitaNonValida("Solo un incantesimo ha un livello di lancio.")
-    if tipo != "skill" and (a.sfera_id is not None or a.categoria_id is not None or a.deriva_da_id is not None):
-        raise AbilitaNonValida("Categoria, conoscenza di una sfera e derivazione sono solo delle skill.")
-    if tipo != "incantesimo" and sfere_ids:
-        raise AbilitaNonValida("Solo un incantesimo ha le sue sfere.")
+                raise AbilitaNonValida("La meccanica legge il grado in una sfera che l'abilità non ha.")
+    # D526: potenza, sfera, categoria, livello di lancio e «vale usando» valgono per ogni sottotipo
+    if tipo != "skill" and a.deriva_da_id is not None:
+        raise AbilitaNonValida("Un ramo deriva da una skill, ed è una skill: un'abilità di un altro tipo non ne ha.")
     if a.sfera_id is not None:
         if sfere.per_id(db, a.sfera_id) is None:
             raise AbilitaNonValida("La sfera indicata non è nel catalogo.")
@@ -1164,15 +1157,12 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
         if sfere.per_id(db, sid) is None:
             raise AbilitaNonValida("Una delle sfere indicate non è nel catalogo.")
     if a.vale_usando_id is not None:  # D112: la condizione d'uso
-        if tipo != TIPO_CON_CONDIZIONE:
-            raise AbilitaNonValida("«Vale usando» è la condizione d'uso di un'abilità passiva: un'abilità che si usa "
-                                   "non ne ha.")
         if a.vale_usando_id == a.voce_id:
             raise AbilitaNonValida("«Vale usando»: un'abilità non può indicare sé stessa.")
         usata = db.get(Abilita, a.vale_usando_id)
         if usata is None:
             raise AbilitaNonValida("«Vale usando»: l'abilità indicata non è nel catalogo.")
-        if usata.sottotipo == TIPO_CON_CONDIZIONE:
+        if usata.sottotipo == "passiva":
             raise AbilitaNonValida(f"«Vale usando»: «{usata.voce.nome}» è un'abilità passiva e non si usa: la "
                                    "condizione non sarebbe mai vera. Indica un'abilità che si usa.")
 

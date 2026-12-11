@@ -1175,12 +1175,12 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         # sue sfere, qualunque sia quello di chi lo usa (anche senza la sfera). Le etichette comprendono le sfere,
         # per riferimento, come per l'incantesimo conosciuto (app/uso.py `per_motore`, D3)
         grado = int(o.uso_grado or 1)
-        sfere = [s.sfera_id for s in a.sfere] if a.sottotipo == "incantesimo" else []
+        sfere = [s.sfera_id for s in a.sfere]
         if sfere:
             grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
                                                       *(TD.rif_voce(s) for s in sfere)]))[:12]
         potenza = None
-        if a.sottotipo == "miracolo":
+        if a.sottotipo == "miracolo" or a.potenza_a is not None or a.potenza_b is not None:
             # D182: la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza, per la
             # stessa via del miracolo conosciuto (pg_abilita.potenza_per_motore); il grado è quello dell'oggetto (D174)
             if a.dio_id is not None:
@@ -1219,7 +1219,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     # ogni abilità (`uso.usi_ricarica_per_motore`), con le righe delle passive di chi usa l'oggetto
                     "antenati": list(catena[1:]), **USO.usi_ricarica_per_motore(fissi, a.voce_id, catena),
                     "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
-                    **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
+                    **({"livello_lancio": a.livello_lancio} if a.livello_lancio is not None else {}),
                     **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
                     **({"potenza": potenza} if potenza is not None else {}),
                     # D456: l'attacco di un'arma colpisce con il suo danno base (scritto, o dalla sua rarità); senza,

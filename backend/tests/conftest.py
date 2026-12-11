@@ -336,7 +336,7 @@ def definizioni_seed() -> list[dict]:
         rid, mx = ris[d["codice"]], formula(d["formula_max_id"])
         per = {r["contesto_id"]["nome"]: r for r in righe}
         out.append({"id": rid, "code": d["codice"].lower(), "codice": d["codice"], "name": v["nome"],
-                    "colore": d["colore"], "di_sistema": d["di_sistema"], "note": v["descrizione"], "aspetto": d["aspetto"],
+                    "colore": d["colore"], "di_sistema": "di_sistema" in flag_seme(v), "note": v["descrizione"], "aspetto": d["aspetto"],
                     "archiviata": False,
                     "segue": [t["stat_id"] for t in mx["termini"]] if "segue_statistica" in flag_seme(v) else [],
                     "max": mx,

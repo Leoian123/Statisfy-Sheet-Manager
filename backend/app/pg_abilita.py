@@ -657,7 +657,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                             "testo": d["mech_testo"], "modificatori": mods_concesse.get(d["id"], [])},
                 "istanza_id": ist.id if ist is not None else None,
                 "tiene": ist is not None and ist.particolarita_id == part.id}
-    miracoli = any(d["tipo"] == "miracolo" for d in defs.values())
+    miracoli = any(d["potenza_a"] is not None or d["potenza_b"] is not None for d in defs.values())  # D526
     mods = MOD.del_portatore(db, p) if miracoli else []
     fede = fede_di(db, p, mods) if miracoli else 0.0
     from . import concessioni  # import locale: concessioni usa questo modulo
@@ -755,6 +755,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
             pot = None
             if d["tipo"] == "miracolo":  # anche ciò che una variante aggiunge fa danno del dominio del dio (D41)
                 mech = AB.mech_di_miracolo(mech, d["dominio_id"])
+            if d["potenza_a"] is not None or d["potenza_b"] is not None:
                 pot = AB.potenza(d, fede, _mods_potenza(mods, r.abilita_id, d["deriva_catena"]),
                                  grado=grado_ab[r.abilita_id], master=nascosti)
             mio = r.concessione_id is None
@@ -870,11 +871,11 @@ def _mods_potenza(mods: Iterable[Mapping] | None, abilita_id: int, in_uso: Itera
 
 
 def potenza_di(db: Session, r: PgAbilita) -> dict | None:
-    """La potenza del miracolo di quell'istanza, con la Fede di chi lo conosce, il grado dell'abilità (D62, D67) e i
-    suoi modificatori sulla potenza: {a, b, c, fede, grado, valore, modificatori?}. None se non è un miracolo o se
-    la definizione non ha i numeri."""
+    """La potenza dell'abilità di quell'istanza, con la Fede di chi lo conosce, il grado dell'abilità (D62, D67) e i
+    suoi modificatori sulla potenza: {a, b, c, fede, grado, valore, modificatori?}. None se la
+    definizione non ha i numeri."""
     a = AB.per_id(db, r.abilita_id)
-    if a is None or a.sottotipo != "miracolo":
+    if a is None or (a.potenza_a is None and a.potenza_b is None):
         return None
     p = portatore_di(db, r)
     mods = MOD.del_portatore(db, p)

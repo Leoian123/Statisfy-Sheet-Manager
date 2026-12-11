@@ -5,6 +5,9 @@ Revisione 0134 (precedente: 0132; la 0133 si scrive in parallelo e il rimando si
 - **Le rarità sono voci** (`voce.tipo` = `rarita`): `rarita.id` e `rarita.nome` lasciano il posto a `rarita.voce_id`;
   ogni colonna `rarita_id` indica la voce. **Gli slot sono voci** (`slot`): `oggetto_slot.slot` (una parola di un
   elenco chiuso) diventa `oggetto_slot.slot_id`. Su un DB senza utenti le scrive il seed, con gli id del file.
+- **D526**: potenza, sfera, categoria, livello di lancio e «vale usando» valgono per ogni sottotipo di abilità (via i
+  CHECK per sottotipo); `statistica.di_sistema`, `risorsa.di_sistema` e `creatura.cavalcabile` diventano flag della
+  voce; un avviso di combinazione lega una o due voci qualsiasi.
 
 Idempotente: ogni passo solo se serve. I dati si convertono; tornando indietro ciò che lo schema di prima non sa
 scrivere si toglie, con un avviso nel registro.
@@ -276,9 +279,155 @@ def _slot_indietro(conn) -> None:
     _togli_voci(conn, "slot")
 
 
+# ================================================================ D526: i campi dell'abilità, i flag, gli avvisi
+
+# i campi dell'abilità valgono per ogni sottotipo: {vincolo: (prima, ora; None = non c'è più)}
+CK_ABILITA = {
+    "potenza": ("sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL AND potenza_c IS NULL)", None),
+    "solo_skill": ("sottotipo = 'skill' OR (sfera_id IS NULL AND categoria_id IS NULL AND deriva_da_id IS NULL)",
+                   "sottotipo = 'skill' OR deriva_da_id IS NULL"),
+    "livello_lancio": ("livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1)",
+                       "livello_lancio IS NULL OR livello_lancio >= 1"),
+    "vale_usando": ("vale_usando_id IS NULL OR (sottotipo = 'passiva' AND vale_usando_id <> voce_id)",
+                    "vale_usando_id IS NULL OR vale_usando_id <> voce_id"),
+}
+# il solo sottotipo che aveva quei campi: tornando indietro gli altri li perdono
+SOLO_DI = {"miracolo": ("potenza_a", "potenza_b", "potenza_c"), "skill": ("sfera_id", "categoria_id"),
+           "incantesimo": ("livello_lancio",), "passiva": ("vale_usando_id",)}
+
+
+def _vincoli_abilita(conn, ora: bool) -> None:
+    with _Ricostruita(conn, "abilita", autoincrement=False) as b:
+        for nome, (prima, dopo) in CK_ABILITA.items():
+            c_e, voluto = (prima, dopo) if ora else (dopo, prima)
+            if c_e:
+                b.drop_constraint(b.f(f"ck_abilita_{nome}"), type_="check")
+            if voluto:
+                b.create_check_constraint(b.f(f"ck_abilita_{nome}"), voluto)
+
+
+def _abilita_avanti(conn) -> None:
+    if "abilita" in _tabelle(conn) and _ha_vincolo(conn, "abilita", "ck_abilita_potenza"):
+        _vincoli_abilita(conn, True)
+
+
+def _abilita_indietro(conn) -> None:
+    if "abilita" not in _tabelle(conn) or _ha_vincolo(conn, "abilita", "ck_abilita_potenza"):
+        return
+    for sottotipo, campi in SOLO_DI.items():
+        t = _leggera("abilita", "sottotipo", *campi)
+        n = conn.execute(sa.update(t).where(t.c.sottotipo != sottotipo, sa.or_(*(t.c[k].is_not(None) for k in campi)))
+                         .values({k: None for k in campi})).rowcount
+        if n:
+            log.warning("Revisione 0134, all'indietro: %d abilità perdono %s, che prima aveva solo un'abilità di tipo "
+                        "%s.", n, ", ".join(campi), sottotipo)
+    _vincoli_abilita(conn, False)
+
+
+def _ha_vincolo(conn, tabella: str, nome: str) -> bool:
+    return any(c["name"] == nome for c in sa.inspect(conn).get_check_constraints(tabella))
+
+
+voce_flag = sa.table("voce_flag", sa.column("voce_id"), sa.column("flag"))
+COL_FLAG = (("statistica", "di_sistema"), ("risorsa", "di_sistema"), ("creatura", "cavalcabile"))
+
+
+def _flag_avanti(conn) -> None:
+    """Le colonne «sì o no» diventano flag della voce."""
+    for tab, col in COL_FLAG:
+        if tab not in _tabelle(conn) or col not in _colonne(conn, tab):
+            continue
+        t = _leggera(tab, "voce_id", col)
+        gia = set(conn.scalars(sa.select(voce_flag.c.voce_id).where(voce_flag.c.flag == col)))
+        nuovi = [i for i in conn.scalars(sa.select(t.c.voce_id).where(t.c[col].is_(sa.true()))) if i not in gia]
+        if nuovi:
+            conn.execute(sa.insert(voce_flag), [{"voce_id": i, "flag": col} for i in nuovi])
+        op.drop_column(tab, col)
+
+
+def _flag_indietro(conn) -> None:
+    for tab, col in COL_FLAG:
+        if tab not in _tabelle(conn) or col in _colonne(conn, tab):
+            continue
+        op.add_column(tab, sa.Column(col, sa.Boolean(), server_default="0", nullable=False))
+        t = _leggera(tab, "voce_id", col)
+        conn.execute(sa.update(t).where(t.c.voce_id.in_(sa.select(voce_flag.c.voce_id).where(voce_flag.c.flag == col)))
+                     .values({col: True}))
+        conn.execute(sa.delete(voce_flag).where(voce_flag.c.flag == col,
+                                                voce_flag.c.voce_id.in_(sa.select(t.c.voce_id))))
+
+
+def _crea_avvisi(*colonne) -> None:
+    op.create_table("avviso_combinazione", sa.Column("id", sa.Integer(), nullable=False),
+                    sa.Column("testo", sa.Text(), nullable=False), *colonne,
+                    sa.PrimaryKeyConstraint("id", name=op.f("pk_avviso_combinazione")), sqlite_autoincrement=True)
+
+
+def _avvisi_avanti(conn) -> None:
+    """Un avviso lega due voci qualsiasi, non solo una classe e un regno."""
+    tab = "avviso_combinazione"
+    if tab not in _tabelle(conn) or "voce_id" in _colonne(conn, tab):
+        return
+    righe = list(conn.execute(sa.select(_leggera(tab, "id", "testo", "classe_id", "regno_id"))).mappings())
+    ultimo = R107._ultimo_id(conn, tab)
+    op.drop_table(tab)
+    _crea_avvisi(sa.Column("voce_id", sa.Integer(), nullable=False), sa.Column("altra_id", sa.Integer(), nullable=True),
+                 sa.CheckConstraint("altra_id IS NULL OR altra_id <> voce_id", name=op.f("ck_avviso_combinazione_combinazione")),
+                 *(sa.ForeignKeyConstraint([c], ["voce.id"], name=op.f(f"fk_{tab}_{c}_voce"), ondelete="CASCADE")
+                   for c in ("voce_id", "altra_id")))
+    for c in ("voce_id", "altra_id"):
+        op.create_index(op.f(f"ix_{tab}_{c}"), tab, [c])
+    if righe:
+        conn.execute(sa.insert(_leggera(tab, "id", "testo", "voce_id", "altra_id")),
+                     [{"id": r["id"], "testo": r["testo"], "voce_id": r["classe_id"] or r["regno_id"],
+                       "altra_id": r["regno_id"] if r["classe_id"] else None} for r in righe])
+    _contatore(conn, tab, ultimo)
+
+
+def _avvisi_indietro(conn) -> None:
+    tab = "avviso_combinazione"
+    if tab not in _tabelle(conn) or "voce_id" not in _colonne(conn, tab):
+        return
+    tipi = {i: t for i, t in conn.execute(sa.select(voce.c.id, voce.c.tipo).where(voce.c.tipo.in_(("classe", "regno"))))}
+    buone, tolte = [], 0
+    for r in conn.execute(sa.select(_leggera(tab, "id", "testo", "voce_id", "altra_id"))).mappings():
+        di_tipo = {tipi.get(i): i for i in (r["voce_id"], r["altra_id"]) if i is not None}
+        if None in di_tipo or len(di_tipo) != (1 if r["altra_id"] is None else 2):
+            tolte += 1
+            continue
+        buone.append({"id": r["id"], "testo": r["testo"], "classe_id": di_tipo.get("classe"),
+                      "regno_id": di_tipo.get("regno")})
+    if tolte:
+        log.warning("Revisione 0134, all'indietro: %d avvisi fra voci che non sono una classe e un regno si tolgono.", tolte)
+    ultimo = R107._ultimo_id(conn, tab)
+    op.drop_table(tab)
+    _crea_avvisi(sa.Column("classe_id", sa.Integer(), nullable=True), sa.Column("regno_id", sa.Integer(), nullable=True),
+                 sa.CheckConstraint("classe_id IS NOT NULL OR regno_id IS NOT NULL",
+                                    name=op.f("ck_avviso_combinazione_combinazione")),
+                 *(sa.ForeignKeyConstraint([f"{t}_id"], [f"{t}.voce_id"], name=op.f(f"fk_{tab}_{t}_id_{t}"),
+                                           ondelete="CASCADE") for t in ("classe", "regno")))
+    for c in ("classe_id", "regno_id"):
+        op.create_index(op.f(f"ix_{tab}_{c}"), tab, [c])
+    if buone:
+        conn.execute(sa.insert(_leggera(tab, "id", "testo", "classe_id", "regno_id")), buone)
+    _contatore(conn, tab, ultimo)
+
+
+def _contatore(conn, tab: str, ultimo: int | None) -> None:
+    """Dopo aver rifatto una tabella con AUTOINCREMENT: gli id già usati non tornano."""
+    if not ultimo:
+        return
+    s = R107.sqlite_sequence
+    if conn.scalar(sa.select(s.c.seq).where(s.c.name == tab)) is None:
+        conn.execute(sa.insert(s).values(name=tab, seq=ultimo))
+    else:
+        conn.execute(sa.update(s).where(s.c.name == tab).values(seq=ultimo))
+
+
 # ================================================================ avanti e indietro
 
-PASSI = [(_rarita_avanti, _rarita_indietro), (_slot_avanti, _slot_indietro)]
+PASSI = [(_rarita_avanti, _rarita_indietro), (_slot_avanti, _slot_indietro), (_abilita_avanti, _abilita_indietro),
+         (_flag_avanti, _flag_indietro), (_avvisi_avanti, _avvisi_indietro)]
 
 
 def upgrade() -> None:

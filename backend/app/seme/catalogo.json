@@ -1055,8 +1055,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "AUT",
-    "di_sistema": false
+    "codice": "AUT"
    },
    "righe": {
     "voce_flag": [
@@ -1076,8 +1075,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "CHA",
-    "di_sistema": false
+    "codice": "CHA"
    }
   },
   {
@@ -1089,8 +1087,15 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "DEX",
-    "di_sistema": true
+    "codice": "DEX"
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
+     }
+    ]
    }
   },
   {
@@ -1102,8 +1107,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "FIN",
-    "di_sistema": false
+    "codice": "FIN"
    }
   },
   {
@@ -1115,8 +1119,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "LCK",
-    "di_sistema": false
+    "codice": "LCK"
    },
    "righe": {
     "voce_flag": [
@@ -1136,8 +1139,15 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "STR",
-    "di_sistema": true
+    "codice": "STR"
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
+     }
+    ]
    }
   },
   {
@@ -1149,8 +1159,15 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "INT",
-    "di_sistema": true
+    "codice": "INT"
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
+     }
+    ]
    }
   },
   {
@@ -1162,8 +1179,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "KI",
-    "di_sistema": false
+    "codice": "KI"
    }
   },
   {
@@ -1175,8 +1191,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "WIS",
-    "di_sistema": false
+    "codice": "WIS"
    }
   },
   {
@@ -1188,8 +1203,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "SHA",
-    "di_sistema": false
+    "codice": "SHA"
    }
   },
   {
@@ -1201,8 +1215,15 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "codice": "VIT",
-    "di_sistema": true
+    "codice": "VIT"
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
+     }
+    ]
    }
   },
   {
@@ -1215,7 +1236,6 @@
    "alias": [],
    "dati": {
     "codice": "KI",
-    "di_sistema": false,
     "colore": "var(--ki)",
     "formula_max_id": {
      "base": 100.0,
@@ -1418,7 +1438,6 @@
    "alias": [],
    "dati": {
     "codice": "LEG",
-    "di_sistema": false,
     "colore": "#c9a24a",
     "formula_max_id": {
      "base": 100.0,
@@ -1446,7 +1465,6 @@
    "alias": [],
    "dati": {
     "codice": "MP",
-    "di_sistema": true,
     "colore": "var(--mp)",
     "formula_max_id": {
      "base": 50.0,
@@ -1522,6 +1540,12 @@
       "etichetta": null,
       "unita": ""
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
+     }
     ]
    }
   },
@@ -1535,7 +1559,6 @@
    "alias": [],
    "dati": {
     "codice": "SP",
-    "di_sistema": true,
     "colore": "var(--sp)",
     "formula_max_id": {
      "base": 50.0,
@@ -1621,6 +1644,12 @@
       "etichetta": null,
       "unita": ""
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
+     }
     ]
    }
   },
@@ -1634,7 +1663,6 @@
    "alias": [],
    "dati": {
     "codice": "HP",
-    "di_sistema": true,
     "colore": "var(--hp)",
     "formula_max_id": {
      "base": 100.0,
@@ -1763,6 +1791,12 @@
       "chiave": null,
       "etichetta": null,
       "unita": "HP/min"
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "di_sistema",
+      "valore": null
      }
     ]
    }
@@ -9067,7 +9101,6 @@
      "nome": "Comune",
      "id": 817
     },
-    "cavalcabile": false,
     "taglia": "Robusta"
    },
    "righe": {
@@ -9118,7 +9151,6 @@
      "nome": "Comune",
      "id": 817
     },
-    "cavalcabile": false,
     "taglia": "Normale"
    },
    "righe": {
@@ -9148,7 +9180,6 @@
      "nome": "Comune",
      "id": 817
     },
-    "cavalcabile": false,
     "taglia": "Fragile"
    },
    "righe": {
@@ -9215,7 +9246,6 @@
      "nome": "Comune",
      "id": 817
     },
-    "cavalcabile": false,
     "taglia": "Robusta"
    },
    "righe": {
@@ -9266,7 +9296,6 @@
      "nome": "Comune",
      "id": 817
     },
-    "cavalcabile": false,
     "taglia": "Normale"
    },
    "righe": {
@@ -9317,7 +9346,6 @@
      "nome": "Comune",
      "id": 817
     },
-    "cavalcabile": false,
     "taglia": "Fragile"
    },
    "righe": {

@@ -31,13 +31,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_abilita_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
 - CHECK `ck_abilita_dio`: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`
 - CHECK `ck_abilita_efficacia`: `efficacia IS NULL OR efficacia >= 1`
-- CHECK `ck_abilita_livello_lancio`: `livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1)`
+- CHECK `ck_abilita_livello_lancio`: `livello_lancio IS NULL OR livello_lancio >= 1`
 - CHECK `ck_abilita_mech_versione`: `mech_versione >= 1`
-- CHECK `ck_abilita_potenza`: `sottotipo = 'miracolo' OR (potenza_a IS NULL AND potenza_b IS NULL AND potenza_c IS NULL)`
 - CHECK `ck_abilita_potenza_c`: `potenza_c IS NULL OR potenza_c >= 0`
-- CHECK `ck_abilita_solo_skill`: `sottotipo = 'skill' OR (sfera_id IS NULL AND categoria_id IS NULL AND deriva_da_id IS NULL)`
+- CHECK `ck_abilita_solo_skill`: `sottotipo = 'skill' OR deriva_da_id IS NULL`
 - CHECK `ck_abilita_sottotipo`: `sottotipo IN ('incantesimo', 'miracolo', 'skill', 'passiva', 'attiva')`
-- CHECK `ck_abilita_vale_usando`: `vale_usando_id IS NULL OR (sottotipo = 'passiva' AND vale_usando_id <> voce_id)`
+- CHECK `ck_abilita_vale_usando`: `vale_usando_id IS NULL OR vale_usando_id <> voce_id`
 - CHECK `ck_abilita_variante_di`: `variante_di_id IS NULL OR (sottotipo = 'incantesimo' AND variante_di_id <> voce_id)`
 - UNIQUE `uq_abilita_sfera_id`: `sfera_id`
 - INDEX `ix_abilita_categoria_id`: `categoria_id`
@@ -130,13 +129,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `classe_id` | INTEGER | sì |  | → `classe.voce_id` ON DELETE CASCADE |
-| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `voce_id` | INTEGER | no |  | → `voce.id` ON DELETE CASCADE |
+| `altra_id` | INTEGER | sì |  | → `voce.id` ON DELETE CASCADE |
 | `testo` | TEXT | no |  |  |
 
-- CHECK `ck_avviso_combinazione_combinazione`: `classe_id IS NOT NULL OR regno_id IS NOT NULL`
-- INDEX `ix_avviso_combinazione_classe_id`: `classe_id`
-- INDEX `ix_avviso_combinazione_regno_id`: `regno_id`
+- CHECK `ck_avviso_combinazione_combinazione`: `altra_id IS NULL OR altra_id <> voce_id`
+- INDEX `ix_avviso_combinazione_altra_id`: `altra_id`
+- INDEX `ix_avviso_combinazione_voce_id`: `voce_id`
 
 ## `calendario`
 
@@ -385,7 +384,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `livello_base` | INTEGER | sì |  |  |
 | `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
-| `cavalcabile` | BOOLEAN | no | 0 |  |
 | `taglia` | VARCHAR(20) | sì |  |  |
 
 - CHECK `ck_creatura_livello_base`: `livello_base IS NULL OR livello_base >= 0`
@@ -2003,7 +2001,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `codice` | VARCHAR(10) | no |  |  |
-| `di_sistema` | BOOLEAN | no | 0 |  |
 | `colore` | VARCHAR(20) | no |  |  |
 | `formula_max_id` | INTEGER | no |  | → `formula.id` |
 | `aspetto` | VARCHAR(8) | no | barra |  |
@@ -2360,7 +2357,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `codice` | VARCHAR(10) | no |  |  |
-| `di_sistema` | BOOLEAN | no | 0 |  |
 
 - UNIQUE `uq_statistica_codice`: `codice`
 

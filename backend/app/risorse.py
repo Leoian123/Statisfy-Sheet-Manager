@@ -256,10 +256,12 @@ def crea(db: Session, codice: str, nome: str, *, base: float = 0, termini: list[
     except catalogo.VoceNonValida as e:
         raise RisorsaNonValida(f"{codice}: {e}") from None
     f = _nuova_formula(db, base, nuovi, fonte)
-    r = Risorsa(voce_id=voce.id, codice=codice, di_sistema=di_sistema, colore=colore, formula_max_id=f.id,
+    r = Risorsa(voce_id=voce.id, codice=codice, colore=colore, formula_max_id=f.id,
                 aspetto=aspetto, voce=voce, formula_max=f)
     db.add(r)
     db.flush()
+    if di_sistema:
+        catalogo.imposta_flag(db, voce, "di_sistema")
     if segue_statistica:
         catalogo.imposta_flag(db, voce, "segue_statistica")
     return r

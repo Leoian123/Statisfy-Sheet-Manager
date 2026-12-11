@@ -86,7 +86,7 @@ test("creando un'abilità dalla chiusura del ciclo di «Dardo Arcano» la bozza 
   const senza = corpoNuova({ ...m, vale_usando_id: null });
   assert.equal("vale_usando_id" in senza, true);
   assert.equal(senza.vale_usando_id, null);
-  // un'abilità attiva si usa: non ha una condizione d'uso, e il campo non si manda
+  // un'abilità attiva si usa: il modulo compatto non mostra la condizione d'uso, e il campo non si manda
   assert.equal("vale_usando_id" in corpoNuova({ ...m, tipo: "attiva" }), false);
   // modificatori e comportamenti sono di una passiva
   const riga = righeDa([bozza({ bersaglio_tipo: "costo", statistica_id: null, risorsa_id: 22, tipo: "somma", valore: "-10" })]);

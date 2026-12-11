@@ -67,7 +67,7 @@ import math
 from typing import Any, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, aliased
 
 from .portatore import e_portatore, Portatore
@@ -189,7 +189,8 @@ def per_editor(db: Session) -> dict:
             "miracoli": [{"id": vid, "nome": nome, "archiviata": stato == "archiviata"}
                          for vid, nome, stato in db.execute(
                              select(Voce.id, Voce.nome, Voce.stato).join(Abilita, Abilita.voce_id == Voce.id)
-                             .where(Abilita.sottotipo == "miracolo").order_by(Voce.nome))],
+                             .where(or_(Abilita.sottotipo == "miracolo", Abilita.potenza_a.is_not(None),
+                                        Abilita.potenza_b.is_not(None))).order_by(Voce.nome))],
             "abilita": [{"id": vid, "nome": nome, "tipo": tipo, "archiviata": stato == "archiviata",
                          "antenati": [a for a in status.catena_di(madri, vid) if a != vid]}
                         for vid, nome, tipo, stato in db.execute(
@@ -304,8 +305,9 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
     else:  # potenza
         if g.get("abilita_id") is not None:
             a = db.get(Abilita, _id(g["abilita_id"], "il miracolo"))
-            if a is None or a.sottotipo != "miracolo":
-                raise ModificatoreNonValido("Modificatore: la potenza è quella di un miracolo del catalogo.")
+            if a is None or (a.sottotipo != "miracolo" and a.potenza_a is None and a.potenza_b is None):
+                raise ModificatoreNonValido("Modificatore: la potenza è quella di un miracolo del catalogo, o di "
+                                            "un'abilità che ne ha i numeri.")
             out["abilita_id"] = a.voce_id
     return out
 
