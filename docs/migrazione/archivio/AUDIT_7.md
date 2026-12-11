@@ -2,7 +2,7 @@
 
 L'audit ha riletto ciò che è stato scritto dai passi 7a, 7b, 7d e dagli editor del catalogo cercando i punti in cui un'entità del gioco era indicata con un nome invece che con un id. Ha trovato dieci cose (A1–A10) e una facoltativa (B). Qui c'è, per ognuna, che cos'era e che cosa è stato fatto.
 
-Le scelte di costruzione sono le righe 500–516 di «Scelte tecniche» in [DECISIONI.md](../DECISIONI.md). Ciò che resta da guardare è in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Correzioni dopo l'audit». Nessuna domanda nuova sulle regole del gioco.
+Le scelte di costruzione sono le righe 500–516 di «Scelte tecniche» in [DECISIONI.md](../DECISIONI.md). Ciò che resta da guardare è in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Correzioni dopo l'audit». Nessuna domanda nuova sulle regole del gioco.
 
 ## In breve
 

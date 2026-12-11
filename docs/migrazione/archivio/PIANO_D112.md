@@ -21,7 +21,7 @@ Scritto all'unione. Il piano qui sotto resta com'era: dove il lavoro se ne è al
 - **Ordine.** A da solo; poi B, C e D in parallelo dal commit di A; uniti nell'ordine D, C, B. E è nato dopo (§10): parte da B e C.
 - **Catena delle revisioni:** `0031` (D107) → `0032` → `0033` → `0034` → `0035`. La `0034` era nata dopo la `0032` ed è stata ricucita dopo la `0033` all'unione.
 - **Documenti.** Le scelte dei pacchetti sono in [DECISIONI.md](../DECISIONI.md), «Scelte tecniche», blocco D112, con le scelte superate segnate una per una. Aggiornati [SCHEMA.md](../SCHEMA.md) (§3.4, §3.6, §3.7b, §3.8, §4.3, §4.4, §4.6a, §4.10) e `docs/API.md`.
-- **Domande.** La 3 di §11 è stata tolta. Le altre quattro, più quelle nate nei pacchetti, sono in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md), «Dopo D107–D112»: dieci, aperte. I punti da rileggere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), «D112».
+- **Domande.** La 3 di §11 è stata tolta. Le altre quattro, più quelle nate nei pacchetti, sono in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md), «Dopo D107–D112»: dieci, aperte. I punti da rileggere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), «D112».
 - **In più, all'unione.** Il test sulle parole per il backend (`tests/test_d112_parole.py`). La revisione `0035`, che toglie `pg_statistica.titoli` per il principio di D107 (scelte 2225–2228).
 - **E** unito nella notte: il motore legge i comportamenti da ogni fonte ([D112_E.md](D112_E.md)).
 - **Non fatto.** Le schermate non sono state aperte in un browser.

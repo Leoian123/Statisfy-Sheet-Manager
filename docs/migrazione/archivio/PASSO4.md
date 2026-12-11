@@ -69,4 +69,4 @@ Valori, massimi, etichette, formule, spiegazioni e ordine delle derivate sono id
 
 - **Contrarre** la colonna `characters.resources`, quando lo confermi.
 - **Editor del catalogo**: creare risorse e contesti, cambiare formule e rigenerazioni, assegnare una risorsa a un personaggio. Finché non c'è valgono i valori di partenza.
-- **Tre domande sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 4».
+- **Tre domande sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 4».

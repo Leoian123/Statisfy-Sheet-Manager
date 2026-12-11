@@ -86,4 +86,4 @@ Fatta su copie di `backend/statisfy.db`, aperto in sola lettura. Il DB reale non
 - **Passo 6b**: `status_istanza`, durate in secondi, creature come esemplari.
 - **Editor del catalogo degli status** e schermata delle regole di combinazione; togliere il testo libero dall'editor delle meccaniche.
 - **Aggiornare SCHEMA.md §3.6 e §11** con il campo e le due etichette in più, se li approvi.
-- **Quattro domande** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 6a».
+- **Quattro domande** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 6a».

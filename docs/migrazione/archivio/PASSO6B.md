@@ -107,4 +107,4 @@ Stessi copioni del passo 6a, con i tiri del server a seme fisso:
 - **Editor del bestiario** e scelta della voce dalla Forgia degli incontri (oggi la voce nasce dal nome all'avvio dello scontro).
 - **Schermata per gli status di PNG e creature**: le rotte ci sono, la schermata è solo sulla plancia dei PG.
 - **Aggiornare SCHEMA.md §4.6** con i tre campi in più, se li approvi.
-- **Sei domande** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 6b».
+- **Sei domande** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 6b».

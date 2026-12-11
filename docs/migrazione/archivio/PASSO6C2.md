@@ -130,4 +130,4 @@ Le immagini della pagina non erano disponibili in questa sessione: i controlli s
 - **Tre domande sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md), sezione «Passo 6c-2»: se un giocatore può darsi uno status, se il riposo toglie gli status, cosa succede al malus di chi muore due volte.
 - **I due status della morte non cambiano i numeri** fino ai modificatori (passo 8).
 - **Schermata per gli status di PNG e creature**, e l'editor del catalogo degli status (durate suggerite, etichette).
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 6c-2».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 6c-2».

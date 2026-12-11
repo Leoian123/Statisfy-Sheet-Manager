@@ -108,4 +108,4 @@ Non provati nel browser: gli allegati ai tiri, la Forgia senza blocchi, i due ca
 - **Un evocato non è ancora un esemplare salvato**: porta l'id della sua specie, ma vive nello stato dello scontro, con i punti vita scritti nell'effetto (passo 9).
 - **Modificare una statistica del catalogo** («+10% STR») si salva con il suo riferimento, ma sui numeri agirà con i modificatori (passo 8). Oggi agiscono le modifiche alle statistiche di combattimento.
 - **La contrazione delle colonne vecchie** (`skills`, `active_skills`) si propone a fine passo, con conferma (D5).
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 7c».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 7c».

@@ -111,4 +111,4 @@ Non provati nel browser: varianti, correggere grado e percentuale, togliere, il 
 - **Le richieste** di evoluzione, variante, specializzazione e miracolo (passo 7d). Useranno le funzioni di questo passo; oggi il Master fa tutto direttamente.
 - **Le specializzazioni non agiscono ancora sui numeri**: arrivano con i modificatori (passo 8).
 - **L'abilità di classe di un PG appena creato** è ancora scritta sulla scheda alla vecchia maniera.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 7b».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 7b».
