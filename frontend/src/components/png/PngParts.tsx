@@ -2,7 +2,7 @@
    Ogni valore composto porta lo strato che l'ha deciso; file, riga e FONTE/PROPOSTA stanno nel tooltip. */
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { errorText } from "../../api/client";
-import { pngApi, type Campo, type Catalogo, type Combattimento, type Composizione, type Immagine, type Ritratto, type Scheda, type Strati, type StratoScelta } from "../../api/png";
+import { pngApi, type Campo, type CatalogoPng, type Combattimento, type Composizione, type Immagine, type Ritratto, type Scheda, type Strati, type StratoScelta } from "../../api/png";
 import {
   ATT_TONE, RITRATTO_LATO, RITRATTO_MAX, RITRATTO_QUALITA, SETTE, SETTE_HELP, SETTE_LABEL, aggiungiImmagine, atteggiamenti, attLabel, scalaAffinita,
   conStrato, idStrato, iniziali, maiuscola, misureRidotte, nomeStrato, parola, principale, ritrattoPrincipale, togliImmagine, tipoNota, tonoStrato,
@@ -11,9 +11,9 @@ import { TipRow } from "../TipRow";
 import "../../styles/png.css";
 
 /* ---------------- catalogo (una lettura per sessione) ---------------- */
-let catalogoCache: Promise<Catalogo> | null = null;
-export function useCatalogo(): { cat: Catalogo | null; err: string | null } {
-  const [cat, setCat] = useState<Catalogo | null>(null);
+let catalogoCache: Promise<CatalogoPng> | null = null;
+export function useCatalogo(): { cat: CatalogoPng | null; err: string | null } {
+  const [cat, setCat] = useState<CatalogoPng | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -58,7 +58,7 @@ export function RigaCampo({ label, campo, children }: { label: string; campo: Ca
 }
 
 /* ---------------- strati ---------------- */
-interface StratiProps { value: Strati; onChange: (s: Strati) => void; cat: Catalogo; idp?: string }
+interface StratiProps { value: Strati; onChange: (s: Strati) => void; cat: CatalogoPng; idp?: string }
 
 /** Ruolo, età, razza, luogo (zona, oppure regno e insediamento) e ritocchi liberi. D515 (P-6): ogni scelta è per id
  *  (`conStrato`); la chiave accanto resta per chi legge solo quella (la Forgia). */
@@ -180,7 +180,7 @@ export function Avvisi({ errori = [], avvisi = [] }: { errori?: string[]; avvisi
 }
 
 /* ---------------- avatar ---------------- */
-export function Avatar({ nome, scheda, size = 40 }: { nome: string; scheda?: Pick<Scheda, "ritratto"> | null; size?: number }) {
+export function Avatar({ nome, scheda, size = 40 }: { nome: string; scheda?: Partial<Pick<Scheda, "ritratto">> | null; size?: number }) {
   const img = ritrattoPrincipale(scheda);
   return (
     <span className="png-avatar" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">

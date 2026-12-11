@@ -1081,7 +1081,7 @@ def rules_config() -> dict:
         "sources": [dict(s) for s in SOURCES],
         "grades": list(GRADES),
         "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
-                      "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in rarity_scale()],
+                      "weapon_base": list(r["weapon_base"])} for r in rarity_scale()],
         "rarita": rarita_vocabolario(),
         "positions": list(POSITIONS),
         "power_ranks": power_ranks(),
@@ -1200,7 +1200,6 @@ def expand_title_bonus(rows: list[dict]) -> dict:
 
 
 # PNG (Sistema PNG)
-TRUST_LEVELS = ["Scarso", "Neutrale", "Buono", "Eccellente"]
 
 # Creature (Combat, "Creature" e "Taglia"): Danno = (base + L×passo) × rarità; Vita = (base + L×passo) × rarità ×
 # taglia. I numeri sono regole (D410: `creatura_*`, `taglia_*`); le taglie sono il vocabolario chiuso del database
@@ -2051,7 +2050,7 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "race_templates": copy.deepcopy(RACE_TEMPLATES), "race_origins_extra": list(RACE_ORIGINS_EXTRA),
         "relations": list(RELATIONS),
         "title_acq": dict(TITLE_ACQ), "title_examples": dict(TITLE_EX), "title_effects": list(TITLE_EFFECTS),
-        "trust": list(TRUST_LEVELS), "sizes": sizes(), "environments": list(ENVIRONMENTS),
+        "sizes": sizes(), "environments": list(ENVIRONMENTS),
         "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in difficulty_bands()],
         "drop_kinds": drop_kinds(), "exp_modes": list(EXP_MODES),
         "spheres": copy.deepcopy(magia["spheres"]), "spell_roles": list(SPELL_ROLES),

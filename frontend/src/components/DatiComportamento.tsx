@@ -8,11 +8,11 @@
    - D122, l'eccezione «si unisce comunque» che la passiva dà agli status applicati da chi la possiede.
    Nessuna regola qui: decide il server. */
 import { useState } from "react";
-import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDato } from "../api/abilita";
+import type { AggiuntaRiga, CatalogoAbilita, Dati, ElementoDato, EccezioneRiga, TipoDatoAbilita } from "../api/abilita";
 import { conOgniTipo, datiRichiesti, ogniTipo, unSolo as unSoloDelServer, aggiungiDato, avvisiAggiunte, chiaveDato, conDato, togliDato } from "../lib/datiComportamento";
 
 /** Il nome da mostrare di un elemento del dato. */
-function nomeDato(cat: Catalogo, e: ElementoDato): string {
+function nomeDato(cat: CatalogoAbilita, e: ElementoDato): string {
   if (e.tipo_danno != null) return e.tipo_danno === ogniTipo() ? "ogni tipo di danno" : cat.tipi_danno?.find((t) => t.rif === e.tipo_danno)?.nome ?? e.nome ?? e.tipo_danno;
   if (e.statistica_id != null) return cat.statistiche?.find((s) => s.id === e.statistica_id)?.nome ?? e.nome ?? `statistica ${e.statistica_id}`;
   if (e.status_id != null) return cat.status?.find((s) => s.id === e.status_id)?.nome ?? e.nome ?? `status ${e.status_id}`;
@@ -23,7 +23,7 @@ function nomeDato(cat: Catalogo, e: ElementoDato): string {
 
 /** D121: per ogni comportamento scelto che chiede un dato, la lista del suo dato. */
 export function DatiComportamento({ cat, flags, dati, onChange, disabled, id = "dc" }: {
-  cat: Catalogo; flags: string[]; dati: Dati; onChange: (d: Dati) => void; disabled?: boolean; id?: string;
+  cat: CatalogoAbilita; flags: string[]; dati: Dati; onChange: (d: Dati) => void; disabled?: boolean; id?: string;
 }) {
   const richiesti = cat.dati_richiesti ?? datiRichiesti();
   const unSolo = cat.un_solo ?? unSoloDelServer();
@@ -43,7 +43,7 @@ export function DatiComportamento({ cat, flags, dati, onChange, disabled, id = "
 }
 
 function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, id }: {
-  cat: Catalogo; f: string; nome: string; tipo: TipoDato | null; lista: ElementoDato[]; solo?: boolean;
+  cat: CatalogoAbilita; f: string; nome: string; tipo: TipoDatoAbilita | null; lista: ElementoDato[]; solo?: boolean;
   aggiungi: (e: ElementoDato) => void; togli: (e: ElementoDato) => void;
   disabled?: boolean; id: string;
 }) {
@@ -86,7 +86,7 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
 
 /** D120, D122: ciò che la passiva dà agli status che applica chi la possiede. */
 export function EffettiSuStatus({ cat, aggiunte, eccezioni, onAggiunte, onEccezioni, disabled }: {
-  cat: Catalogo; aggiunte: AggiuntaRiga[]; eccezioni: EccezioneRiga[]; onAggiunte: (r: AggiuntaRiga[]) => void;
+  cat: CatalogoAbilita; aggiunte: AggiuntaRiga[]; eccezioni: EccezioneRiga[]; onAggiunte: (r: AggiuntaRiga[]) => void;
   onEccezioni: (r: EccezioneRiga[]) => void; disabled?: boolean;
 }) {
   const scelte = (cat.status ?? []).filter((s) => !s.archiviata);

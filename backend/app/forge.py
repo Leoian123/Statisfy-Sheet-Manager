@@ -676,7 +676,7 @@ def npc_compute(d: dict, ctx: dict) -> dict:
 
 def npc_build(d: dict, ctx: dict) -> dict:
     s = _npc(d, ctx)["scheda"]
-    return {"name": s["nome"], "npc": {**s, "knows": txt(d.get("knows")), "debts": txt(d.get("debts")) or "—",
+    return {"name": s["nome"], "npc": {**s, "note": txt(d.get("note")),
                                        "secret": txt((d.get("storia") or {}).get("segreto")) or "—"},
             "summary": f"Lv {s['livello']} · {s['ruolo'].replace('_', ' ')} · {s['razza'].replace('_', ' ')} · {s['luogo']}"}
 
@@ -693,13 +693,19 @@ def _creatures(d: dict, ctx: dict | None = None) -> list[dict]:
     return [completa(c) for c in righe] if completa else righe
 
 
+def livello_creatura(c: dict) -> int | None:
+    """Il livello di una riga di creature, None se non vale: gli estremi sono quelli di uno scontro
+    (`routers/scontri.CreatureIn`), così una specie di livello 0 o sopra 999 entra anche da qui."""
+    return as_int(c.get("level"), 0, 9999)
+
+
 def valid_creatures(d: dict, ctx: dict | None = None) -> list[dict]:
     """Le righe valide, come si salvano: la rarità è la chiave della scala e, con il contesto, `creatura_id` è la
     specie del Bestiario (assente se il nome non è ancora di nessuna specie)."""
     out = []
     for c in _creatures(d, ctx):
-        lv, n = as_int(c.get("level"), 1, 999), as_int(c.get("count"), 1, 99)
-        if filled(c.get("name")) and lv and n:
+        lv, n = livello_creatura(c), as_int(c.get("count"), 1, 99)
+        if filled(c.get("name")) and lv is not None and n:
             out.append({"name": txt(c.get("name")), "level": lv, "count": n,
                         "rarity": R.rarita_chiave(c.get("rarity")) or R.rarita_chiavi()[0],
                         "size": c.get("size") if c.get("size") in [s["v"] for s in R.sizes()] else "Normale",
@@ -767,8 +773,8 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
     for i, c in enumerate(cs):
         if not filled(c.get("name")):
             s2 = f"la creatura {i + 1} non ha un nome."
-        elif as_int(c.get("level"), 1, 999) is None:
-            s2 = f"livello della creatura {i + 1}: da 1 a 999."
+        elif livello_creatura(c) is None:
+            s2 = f"livello della creatura {i + 1}: da 0 a 9999."
         elif as_int(c.get("count"), 1, 99) is None:
             s2 = f"numero della creatura {i + 1}: da 1 a 99."
         elif R.rarita_chiave(c.get("rarity")) is None:

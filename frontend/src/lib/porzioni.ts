@@ -1,6 +1,6 @@
 /* Le porzioni del calendario (D387; studio del calendario, passo 6): i testi del riepilogo per entità e del
    confronto. Funzioni pure: i conti li fa il server (app/porzioni.py), qui solo come si dicono. */
-import type { ContoGenere, EntitaVoce, GenereVoce, Misura, Porzione, RigaRiepilogo, VoceCalendario } from "../api/calendario";
+import type { ContoGenere, EntitaVoce, GenereVoce, MisuraCalendario, Porzione, RigaRiepilogo, VoceCalendario } from "../api/calendario";
 import { secondiGiorno } from "./vocabolari.ts";
 import { NOMI_GENERE } from "./vistaCalendario.ts";
 
@@ -8,7 +8,7 @@ import { NOMI_GENERE } from "./vistaCalendario.ts";
 export const segno = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 /** «Reputazione verso Valeria», «Possedimenti: La Rocca» */
-export function testoMisura(m: Pick<Misura, "misura" | "verso">): string {
+export function testoMisura(m: Pick<MisuraCalendario, "misura" | "verso">): string {
   const nome = m.verso?.nome ?? "";
   return m.misura === "reputazione" ? `Reputazione${nome ? ` verso ${nome}` : ""}` : `Possedimenti${nome ? `: ${nome}` : ""}`;
 }
@@ -42,9 +42,14 @@ export function testoFinestra(p: Porzione): string {
   return parti.length ? `${parti.join(" e ")} (adesso: ${p.data_da.testo} → ${p.data_a.testo})` : "solo l'adesso";
 }
 
+/** Un'entità che si può scegliere come filtro: ha un id (chi è nascosto a chi guarda non ce l'ha) e un nome. */
+export type EntitaScelta = EntitaVoce & { id: number; nome: string };
+export const sceglibili = (xs: EntitaVoce[]): EntitaScelta[] =>
+  xs.flatMap((e) => (e.id == null ? [] : [{ ...e, id: e.id, nome: e.nome ?? "" }]));
+
 /** Le entità che compaiono nelle voci (per scegliere il filtro di una porzione), una volta, per nome. */
-export function entitaDelleVoci(voci: VoceCalendario[]): EntitaVoce[] {
-  const viste = new Map<string, EntitaVoce>();
-  for (const v of voci) for (const e of v.entita) viste.set(`${e.tipo}:${e.id}`, e);
+export function entitaDelleVoci(voci: VoceCalendario[]): EntitaScelta[] {
+  const viste = new Map<string, EntitaScelta>();
+  for (const v of voci) for (const e of sceglibili(v.entita)) viste.set(`${e.tipo}:${e.id}`, e);
   return [...viste.values()].sort((a, b) => a.nome.localeCompare(b.nome));
 }

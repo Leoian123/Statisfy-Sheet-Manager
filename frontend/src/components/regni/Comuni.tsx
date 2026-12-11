@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { missioniApi, type VoceEditor } from "../../api/missioni";
-import { regniApi, type Chi, type Entita, type Evento, type Pezzi, type Regno, type TipoChi } from "../../api/regni";
+import { regniApi, type Chi, type EntitaRegno, type Evento, type Pezzi, type Regno, type TipoChi } from "../../api/regni";
 import { chiave, daChiave } from "../../lib/missioni";
 import { NOMI_UNITA, erroreQuote, quando, secondiLunghi, testoEvento, unitaLunga } from "../../lib/regniMaster";
 import { SceltaRicerca } from "../SceltaRicerca";
@@ -74,18 +74,20 @@ export function useAzione() {
 }
 
 /* ---------------- scelte per id ---------------- */
-export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, className = "input", crea }: {
+export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, className = "input", crea, ricerca }: {
   opzioni: Opz[]; value: number | null; onChange: (id: number | null) => void; vuota?: string; label: string; disabled?: boolean; className?: string;
   /** studio sull'inserimento (A): si cerca scrivendo e un nome nuovo crea la voce sul server (`fai` risponde con il suo
    *  id); `cosa` dice che cosa nasce: «il tipo». Solo dove il server crea la voce con il solo nome. */
   crea?: { cosa: string; fai: (nome: string) => Promise<number | undefined> };
+  /** si cerca scrivendo, senza creare (con `crea` si cerca sempre) */
+  ricerca?: boolean;
 }) {
-  if (crea) {
+  if (crea || ricerca) {
     return (
       <SceltaRicerca className={className === "input" ? "" : className.replace(/\binput\b/, "").trim()} label={label} disabled={disabled}
         value={value == null ? "" : String(value)} onChange={(v) => onChange(v ? Number(v) : null)} vuota={vuota} placeholder={`${label}…`}
         opzioni={opzioni.map((o) => ({ value: String(o.id), nome: o.nome }))}
-        crea={{ etichetta: (t) => `+ Crea ${crea.cosa} «${t}»`, fai: async (nome) => { const id = await crea.fai(nome); return id == null ? undefined : String(id); } }} />
+        crea={crea && { etichetta: (t) => `+ Crea ${crea.cosa} «${t}»`, fai: async (nome) => { const id = await crea.fai(nome); return id == null ? undefined : String(id); } }} />
     );
   }
   return (
@@ -117,7 +119,7 @@ export function SceltaChi({ dati, tipi, value, onChange, vuota, label, disabled,
   );
 }
 /** La chiave «tipo:id» di un'entità del server; vuota se non c'è. */
-export const chiaveChi = (e: Pick<Entita, "tipo" | "id"> | null | undefined): string => (e ? chiave(e.tipo, e.id) : "");
+export const chiaveChi = (e: Pick<EntitaRegno, "tipo" | "id"> | null | undefined): string => (e ? chiave(e.tipo, e.id) : "");
 /** {tipo, id} da mandare; null per il vuoto. */
 export function chiDa(k: string): Chi | null {
   if (!k) return null;

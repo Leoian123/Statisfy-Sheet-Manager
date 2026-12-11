@@ -50,7 +50,6 @@ D30, D59).
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import select
@@ -59,7 +58,7 @@ from sqlalchemy.orm import Session
 from .portatore import Portatore
 from . import abilita as AB
 from . import backlash as BL
-from . import calcolo, catalogo, concessioni, rules
+from . import calcolo, catalogo, concessioni, rules, sessioni
 from . import dati_comportamento as DC
 from . import mech as MECH
 from . import passive_status as PS
@@ -77,10 +76,6 @@ MAX_NODI = 12
 
 class UsoNonValido(ValueError):
     pass
-
-
-def _ora() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def chiave(istanza_id: int) -> str:
@@ -651,12 +646,6 @@ def insieme_a(db: Session, r: PgAbilita, scontro_id: int | None, turno: int | No
     return [{"uso_id": u, "istanza_id": i, "abilita_id": a} for u, i, a in righe]
 
 
-def _quando(db: Session) -> dict:
-    """D409: la sessione del tavolo e l'ora di gioco dell'uso, per la lettura della sessione (app/racconto.py)."""
-    from . import sessioni, tempo  # import locale: le sessioni leggono la campagna
-    return {"sessione": sessioni.corrente(db), "ora_gioco": tempo.ora_di_gioco(db)}
-
-
 def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None = None, turno: int | None = None,
              bersagli: Iterable[Mapping] = (), esito: str | None = None, usata_da: int | None = None,
              backlash: Mapping | None = None) -> UsoAbilita:
@@ -677,9 +666,9 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
     nodi = list(dict.fromkeys(_personale(db, n) for n in par["nodi"]))
     u = UsoAbilita(istanza_id=r.id, scontro_id=scontro_id, turno=turno, bersagli=[dict(b) for b in bersagli][:40],
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
-                   at=_ora(), grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
+                   grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
-                   backlash=_da_registrare(backlash), **_quando(db))
+                   backlash=_da_registrare(backlash), **sessioni.quando(db))
     db.add(u)
     db.flush()
     for n in nodi:
@@ -821,10 +810,10 @@ def registra_improvvisato(db: Session, p: Portatore, d: Mapping, par: Mapping, *
     nodi = list(dict.fromkeys(_personale(db, n) for n in par["nodi"]))
     u = UsoAbilita(istanza_id=None, **PA.chiave_di(p), definizione=dict(d), scontro_id=scontro_id, turno=turno,
                    bersagli=[dict(b) for b in bersagli][:40], insieme_a=[],
-                   esito=(str(esito)[:MAX_ESITO] or None) if esito else None, at=_ora(),
+                   esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
-                   backlash=_da_registrare(backlash), **_quando(db))
+                   backlash=_da_registrare(backlash), **sessioni.quando(db))
     db.add(u)
     db.flush()
     for n in nodi:
@@ -857,8 +846,8 @@ def registra_gesto(db: Session, p: Portatore, ab: Mapping, *, bersagli: Iterable
     d = {GESTO: "oggetto" if oid is not None else "attacco", "nome": str(ab.get("nome") or "Attacco")[:120],
          **({"oggetto_istanza_id": oid} if oid is not None else {})}
     u = UsoAbilita(istanza_id=None, **PA.chiave_di(p), definizione=d, bersagli=[dict(b) for b in bersagli][:40],
-                   insieme_a=[], esito=(str(esito)[:MAX_ESITO] or None) if esito else None, at=_ora(), grado=0,
-                   usata_da=usata_da, **_quando(db))
+                   insieme_a=[], esito=(str(esito)[:MAX_ESITO] or None) if esito else None, grado=0,
+                   usata_da=usata_da, **sessioni.quando(db))
     db.add(u)
     db.flush()
     return u

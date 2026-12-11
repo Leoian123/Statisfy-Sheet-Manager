@@ -234,6 +234,9 @@ def test_revisione_0132_avanti_indietro_avanti(client, master):
         db.commit()
     talento(client, master, "Fiuto")
     assert _prepara_righe() > 60
+    engine.dispose()
+    with engine.connect() as conn:  # le righe com'erano alla 0132
+        command.downgrade(_config(conn), "0132")
     prima = _righe()
     # ciò che lo schema di prima non sa scrivere: ogni colonna che l'esemplare (o il PNG) non aveva
     def resta(nome, riga):
@@ -259,8 +262,12 @@ def test_revisione_0132_avanti_indietro_avanti(client, master):
             assert len(indietro[nome]) == len(attese), nome
     persi = {n for n in TABELLE if len(indietro[n]) < len(prima[n])}
     assert persi >= {"pg_classe", "pg_titolo", "pg_talento", "devozione", "pg_statistica", "offerta"}
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0131"
+    engine.dispose()
+    with engine.connect() as conn:
+        command.upgrade(_config(conn), "0132")
     assert _righe() == indietro
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0132"
     assert verifica(engine) == []
     with SessionLocal() as db:  # gli id restano quelli, ognuno ha il suo portatore
         assert db.get(CreaturaIstanza, eid).portatore_id and db.get(Character, KELVIN).portatore_id

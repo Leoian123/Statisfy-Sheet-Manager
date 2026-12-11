@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
 import { modificatoriApi, type BersaglioMod, type Modificatore, type ParametroContributo, type TipoMod, type VocabolarioMod } from "../api/modificatori";
 import {
-  AIUTO_CONTRIBUTO, AVVISO_LIMITE, PARAMETRI_CONTRIBUTO, avvisiCondizione, avvisoLimite, bozzaVuota, conBersaglio, parametriDi, testoBozza, type Bozza,
+  AIUTO_CONTRIBUTO, AVVISO_LIMITE, PARAMETRI_CONTRIBUTO, avvisiCondizione, avvisoLimite, bozzaVuota, conBersaglio, parametriDi, testoBozza, type BozzaModificatore,
 } from "../lib/modificatori";
 
 /** Il vocabolario dell'editor: letto una volta, condiviso da tutti gli editor della pagina. */
@@ -34,7 +34,7 @@ const TIPO_AIUTO: Record<TipoMod, string> = {
 const DALLA_FONTE = "Il valore non è scritto qui: è l'intensità di ciò che concede l'abilità. Per uno status è l'intensità scelta da chi lo applica («Potenziato al 20%»); per un titolo o un'altra fonte è il valore scritto nella concessione. Senza un'intensità la riga non dà nulla. Il numero accanto, se lo scrivi, moltiplica l'intensità: −1 la toglie invece di aggiungerla (D395)";
 
 export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando, chi = "abilita" }: {
-  righe: Bozza[]; onChange: (righe: Bozza[]) => void;
+  righe: BozzaModificatore[]; onChange: (righe: BozzaModificatore[]) => void;
   /** righe che l'abilità riceve da altrove e che qui si leggono soltanto */
   ereditati?: Modificatore[]; disabled?: boolean; id?: string;
   /** D112: il nome dell'abilità della condizione d'uso («Vale usando»), se c'è: serve solo per l'avviso */
@@ -45,7 +45,7 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
   const { voc, errore } = useVocabolarioMod();
   if (errore) return <p className="hint bad" role="alert">Elenco dei bersagli non disponibile: {errore}</p>;
   if (!voc) return <p className="small muted">Caricamento…</p>;
-  const cambia = (i: number, p: Partial<Bozza>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
+  const cambia = (i: number, p: Partial<BozzaModificatore>) => onChange(righe.map((r, k) => (k === i ? { ...r, ...p } : r)));
   const voci = <T extends { id: number; archiviata: boolean }>(lista: T[], scelto: number | null) =>
     lista.filter((v) => !v.archiviata || v.id === scelto);
   const limite = avvisoLimite(righe, chi);

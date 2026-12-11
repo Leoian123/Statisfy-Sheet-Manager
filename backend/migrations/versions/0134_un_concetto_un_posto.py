@@ -1,7 +1,7 @@
 """Un concetto, un posto: rarità e slot nel catalogo, doppioni e doppi modelli (D523, D526, D534; mappa A001, temi T5 e
 T6 e «Difetti di design per eccezioni»; 2026-12-11).
 
-Revisione 0134 (precedente: 0132; la 0133 si scrive in parallelo e il rimando si sistema all'unione).
+Revisione 0134 (precedente: 0133).
 - **Le rarità sono voci** (`voce.tipo` = `rarita`): `rarita.id` e `rarita.nome` lasciano il posto a `rarita.voce_id`;
   ogni colonna `rarita_id` indica la voce. **Gli slot sono voci** (`slot`): `oggetto_slot.slot` (una parola di un
   elenco chiuso) diventa `oggetto_slot.slot_id`. Su un DB senza utenti le scrive il seed, con gli id del file.
@@ -12,6 +12,7 @@ Revisione 0134 (precedente: 0132; la 0133 si scrive in parallelo e il rimando si
   e l'abilità (sono dell'istanza); il ruolo e il luogo di un PNG restano nelle colonne e non nella scheda; il
   riepilogo di una voce della Forgia che sta nel catalogo non si salva.
 - **T6, un modello per concetto**: via la tabella di nomi `scala_del_favore` (è la reputazione verso gli dei).
+- **D536**: la fiducia, «cosa sa» e i debiti di un PNG diventano righe delle sue note (`npcs.note`).
 
 Idempotente: ogni passo solo se serve. I dati si convertono; tornando indietro ciò che lo schema di prima non sa
 scrivere si toglie, con un avviso nel registro.
@@ -28,7 +29,7 @@ import sqlalchemy as sa
 
 
 revision = '0134'
-down_revision = '0132'
+down_revision = '0133'
 branch_labels = None
 depends_on = None
 
@@ -547,12 +548,42 @@ def _favore_indietro(conn) -> None:
         righe=[{"v": v, "name": n} for v, n in enumerate(FAVORE, -3)]))
 
 
+TESTI_PNG = {"trust": sa.String(length=20), "knows": sa.Text(), "debts": sa.Text()}
+FIDUCIA = "Neutrale"  # il valore di partenza: scritto da solo, non dice nulla
+
+
+def _note_avanti(conn) -> None:
+    """D536: la fiducia, «cosa sa» e i debiti di un PNG diventano righe delle sue note, che vede solo il Master."""
+    if "npcs" not in _tabelle(conn) or "trust" not in _colonne(conn, "npcs"):
+        return
+    if "note" not in _colonne(conn, "npcs"):  # dopo un passo indietro c'è già, con i testi di allora
+        op.add_column("npcs", sa.Column("note", sa.Text(), server_default="", nullable=False))
+    t = _leggera("npcs", "id", "note", *TESTI_PNG)
+    for r in conn.execute(sa.select(t)).mappings().all():
+        sa_, debiti = ((r[k] or "").strip() for k in ("knows", "debts"))
+        nuove = [f"Fiducia: {r['trust']}"] if r["trust"] and r["trust"] != FIDUCIA else []
+        nuove += [f"Sa: {sa_}"] if sa_ not in ("", "—") else []
+        nuove += [f"Debiti: {debiti}"] if debiti not in ("", "—") else []
+        if nuove:
+            conn.execute(sa.update(t).where(t.c.id == r["id"]).values(note="\n".join(x for x in (r["note"], *nuove) if x)))
+    for c in TESTI_PNG:
+        op.drop_column("npcs", c)
+
+
+def _note_indietro(conn) -> None:
+    """Le colonne di prima tornano vuote: il testo resta nelle note, che lo schema di prima non legge ma tiene."""
+    if "npcs" not in _tabelle(conn) or "trust" in _colonne(conn, "npcs"):
+        return
+    for c, tipo in TESTI_PNG.items():
+        op.add_column("npcs", sa.Column(c, tipo, server_default=FIDUCIA if c == "trust" else "", nullable=False))
+
+
 # ================================================================ avanti e indietro
 
 PASSI = [(_rarita_avanti, _rarita_indietro), (_slot_avanti, _slot_indietro), (_abilita_avanti, _abilita_indietro),
          (_flag_avanti, _flag_indietro), (_avvisi_avanti, _avvisi_indietro), (_dio_avanti, _dio_indietro),
          (_insight_avanti, _insight_indietro), (_png_avanti, _png_indietro), (_forgia_avanti, lambda conn: None),
-         (_favore_avanti, _favore_indietro)]
+         (_favore_avanti, _favore_indietro), (_note_avanti, _note_indietro)]
 
 
 def upgrade() -> None:

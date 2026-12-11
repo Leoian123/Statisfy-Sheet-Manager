@@ -33,6 +33,7 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Regno, User
 from .. import in_blocco as IB
+from .. import risposte as RISP
 from ..rotte import errore
 
 router = APIRouter(prefix="/api/organizzazioni", tags=["organizzazioni"])
@@ -135,12 +136,12 @@ def _elenco(db: Session) -> dict:
 
 # ---------------------------------------------------------------- i tipi
 
-@router.get("/tipi", dependencies=master)
+@router.get("/tipi", dependencies=master, responses=RISP.forma(list[RISP.TipoOrg]))
 def tipi(db: Session = Depends(get_db)):
     return [OR.tipo_api(db, v) for v in OR.tipi(db)]
 
 
-@router.post("/tipi", status_code=201, dependencies=master)
+@router.post("/tipi", status_code=201, dependencies=master, responses=RISP.forma(RISP.TipoOrg, 201))
 def crea_tipo(data: TipoIn, db: Session = Depends(get_db)):
     v = _fai(db, OR.crea_tipo, db, data.nome, descrizione=data.descrizione, flag=data.flag)
     db.commit()
@@ -148,7 +149,7 @@ def crea_tipo(data: TipoIn, db: Session = Depends(get_db)):
     return OR.tipo_api(db, v)
 
 
-@router.patch("/tipi/{tid}", dependencies=master)
+@router.patch("/tipi/{tid}", dependencies=master, responses=RISP.forma(RISP.TipoOrg))
 def modifica_tipo(tid: int, data: TipoModifica, db: Session = Depends(get_db)):
     v = _fai(db, OR.modifica_tipo, db, tid, **data.model_dump(exclude_unset=True))
     db.commit()
@@ -156,7 +157,7 @@ def modifica_tipo(tid: int, data: TipoModifica, db: Session = Depends(get_db)):
     return OR.tipo_api(db, v)
 
 
-@router.put("/tipi/{tid}/requisiti", dependencies=master)
+@router.put("/tipi/{tid}/requisiti", dependencies=master, responses=RISP.forma(list[RISP.Requisito]))
 def requisiti_tipo(tid: int, data: list[RequisitoIn], db: Session = Depends(get_db)):
     _fai(db, OR.imposta_requisiti, db, [r.model_dump() for r in data], tipo_id=tid)
     db.commit()
@@ -165,12 +166,12 @@ def requisiti_tipo(tid: int, data: list[RequisitoIn], db: Session = Depends(get_
 
 # ---------------------------------------------------------------- le organizzazioni
 
-@router.get("", dependencies=master)
+@router.get("", dependencies=master, responses=RISP.forma(RISP.OrganizzazioniEsito))
 def elenco(db: Session = Depends(get_db)):
     return _elenco(db)
 
 
-@router.post("", status_code=201, dependencies=master)
+@router.post("", status_code=201, dependencies=master, responses=RISP.forma(RISP.Organizzazione, 201))
 def crea(data: OrgIn, db: Session = Depends(get_db)):
     r = _fai(db, OR.crea, db, data.nome, data.tipo_id, descrizione=data.descrizione, max_membri=data.max_membri,
              esclusiva=data.esclusiva)
@@ -178,7 +179,7 @@ def crea(data: OrgIn, db: Session = Depends(get_db)):
     return OR.per_api(db, r)
 
 
-@router.get("/pg/{char_id}")
+@router.get("/pg/{char_id}", responses=RISP.forma(list[RISP.OrganizzazionePg]))
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo, rango, descrizione, capo e membri.
     D489: un regno nascosto che il PG non conosce (il Master gliel'ha negato) è «????»; il Master vede tutto."""
@@ -190,19 +191,19 @@ def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depen
     return out if master else png_nomi.Nomi(db, pg).maschera(out)
 
 
-@router.get("/{oid}", dependencies=master)
+@router.get("/{oid}", dependencies=master, responses=RISP.forma(RISP.Organizzazione))
 def leggi(oid: int, db: Session = Depends(get_db)):
     return OR.per_api(db, _org(db, oid))
 
 
-@router.patch("/{oid}", dependencies=master)
+@router.patch("/{oid}", dependencies=master, responses=RISP.forma(RISP.Organizzazione))
 def modifica(oid: int, data: OrgModifica, db: Session = Depends(get_db)):
     r = _fai(db, OR.modifica, db, oid, **data.model_dump(exclude_unset=True))
     db.commit()
     return OR.per_api(db, r)
 
 
-@router.put("/{oid}/requisiti", dependencies=master)
+@router.put("/{oid}/requisiti", dependencies=master, responses=RISP.forma(RISP.Organizzazione))
 def requisiti(oid: int, data: list[RequisitoIn], db: Session = Depends(get_db)):
     _fai(db, OR.imposta_requisiti, db, [r.model_dump() for r in data], regno_id=oid)
     db.commit()
@@ -222,7 +223,7 @@ def _dopo(db: Session, r: Regno, chi) -> None:
     eventi.membri_cambiati(db, [chi])  # D385: gli eventi dell'organizzazione che durano
 
 
-@router.post("/{oid}/membri", dependencies=master)
+@router.post("/{oid}/membri", dependencies=master, responses=RISP.forma(RISP.OrganizzazioniMembriNuovoEsito))
 def entra(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     r = _org(db, oid)
     p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
@@ -232,7 +233,7 @@ def entra(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     return {**OR.per_api(db, r), "note": fonti_mondo.note_raccolte(db)}  # D515: ciò che è stato consegnato
 
 
-@router.patch("/{oid}/membri", dependencies=master)
+@router.patch("/{oid}/membri", dependencies=master, responses=RISP.forma(RISP.OrganizzazioniMembriModificaEsito))
 def rango_del_membro(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     r = _org(db, oid)
     p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
@@ -254,15 +255,14 @@ class MembriInBlocco(BaseModel):
     rango_id: int | None = None
 
 
-@router.patch("/{oid}/membri/in-blocco", dependencies=master)
+@router.patch("/{oid}/membri/in-blocco", dependencies=master,
+              responses=RISP.forma(RISP.OrganizzazioniMembriInBloccoModificaEsito))
 def membri_in_blocco(oid: int, data: MembriInBlocco, db: Session = Depends(get_db)):
     """D495: lo stesso rango a più membri; tutto o niente, un evento solo nella storia dell'organizzazione.
     → l'organizzazione, con `in_blocco = {cambiati, nomi, testo, evento_id}`."""
-    from .. import regni as RG
     r = _org(db, oid)
     try:
-        esito = IB.membri(db, oid, [m.model_dump() for m in data.membri], data.rango_id,
-                          ora=RG._adesso(db), creato_at=RG._ora())
+        esito = IB.membri(db, oid, [m.model_dump() for m in data.membri], data.rango_id)
     except IB.InBloccoNonValido as ex:
         db.rollback()
         raise errore(ex) from None
@@ -270,7 +270,7 @@ def membri_in_blocco(oid: int, data: MembriInBlocco, db: Session = Depends(get_d
     return {**OR.per_api(db, r), "in_blocco": esito}
 
 
-@router.post("/{oid}/membri/esce", dependencies=master)
+@router.post("/{oid}/membri/esce", dependencies=master, responses=RISP.forma(RISP.OrganizzazioniMembriEsceNuovoEsito))
 def esce(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     r = _org(db, oid)
     p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
@@ -283,7 +283,7 @@ def esce(oid: int, data: MembroIn, db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- i ranghi
 
-@router.post("/{oid}/ranghi", status_code=201, dependencies=master)
+@router.post("/{oid}/ranghi", status_code=201, dependencies=master, responses=RISP.forma(RISP.Organizzazione, 201))
 def crea_rango(oid: int, data: RangoIn, db: Session = Depends(get_db)):
     _fai(db, OR.crea_rango, db, oid, data.nome, ordine=data.ordine, max_membri=data.max_membri, capo=data.capo,
          seggio_id=data.seggio_id, guida=data.guida)
@@ -291,7 +291,7 @@ def crea_rango(oid: int, data: RangoIn, db: Session = Depends(get_db)):
     return OR.per_api(db, _org(db, oid))
 
 
-@router.patch("/ranghi/{rid}", dependencies=master)
+@router.patch("/ranghi/{rid}", dependencies=master, responses=RISP.forma(RISP.Organizzazione))
 def modifica_rango(rid: int, data: RangoModifica, db: Session = Depends(get_db)):
     x = _fai(db, OR.modifica_rango, db, rid, **data.model_dump(exclude_unset=True))
     oid = x.regno_id
@@ -299,7 +299,7 @@ def modifica_rango(rid: int, data: RangoModifica, db: Session = Depends(get_db))
     return OR.per_api(db, _org(db, oid))
 
 
-@router.delete("/ranghi/{rid}", dependencies=master)
+@router.delete("/ranghi/{rid}", dependencies=master, responses=RISP.forma(RISP.Organizzazione))
 def elimina_rango(rid: int, db: Session = Depends(get_db)):
     from ..models import Rango
     x = db.get(Rango, rid)

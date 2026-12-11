@@ -2,7 +2,7 @@
 // incassa, cosa si consegna, chi conosce che cosa) le decide il server; qui si leggono i suoi campi.
 import { secondiGiorno, secondiUnita } from "./vocabolari.ts";
 import type {
-  Avviso, CambioReputazione, Elenco, EntitaM, Finale, Membro, Missione, Obiettivo, Offerta, Partecipazione, Ricompensa,
+  Avviso, CambioReputazione, ElencoMissioni, EntitaM, Finale, MembroMissione, Missione, Obiettivo, OffertaMissione, Partecipazione, Ricompensa,
   RicompensaIn,
 } from "../api/missioni";
 import { testoData } from "./calendario.ts";
@@ -207,7 +207,7 @@ export function moduloMissioneDa(c: Record<string, unknown> | null | undefined):
 }
 
 /** D251, D271: il party è cambiato dall'apertura? Contano solo gli immortali (i PG): un PNG che entra o esce no. */
-export function partyCambiato(apertura: Pick<Membro, "tipo" | "id">[], adesso: { tipo: string; id: number }[]): boolean {
+export function partyCambiato(apertura: Pick<MembroMissione, "tipo" | "id">[], adesso: { tipo: string; id: number }[]): boolean {
   const chiavi = (xs: { tipo: string; id: number | null }[]) => new Set(xs.filter((x) => x.tipo === "pg" && x.id != null).map((x) => x.id));
   const a = chiavi(apertura), b = chiavi(adesso);
   return a.size !== b.size || [...a].some((x) => !b.has(x));
@@ -238,7 +238,7 @@ export interface VistaPg {
   inCorso: RigaPg[]; giudica: RigaPg[]; conosciute: Missione[];
   storia: { m: Missione | null; p: Partecipazione }[];
 }
-export function vistaPg(e: Pick<Elenco, "missioni" | "storico" | "offerte_png">, pgId: number): VistaPg {
+export function vistaPg(e: Pick<ElencoMissioni, "missioni" | "storico" | "offerte_png">, pgId: number): VistaPg {
   const v: VistaPg = { inCorso: [], giudica: [], conosciute: [], storia: [] };
   // D509: una missione offerta da un PNG sta fra le Offerte, non fra le «Conosciute»
   const offerte = new Set((e.offerte_png ?? []).filter((o) => o.a.id === pgId && o.stato === "aperta").map((o) => o.missione.id));
@@ -276,20 +276,20 @@ export function committentiPg(finali: Pick<Finale, "committente">[], pgId: numbe
 }
 
 /** D278: questo PG decide l'offerta? Per un gruppo con capogruppo la decide solo lui; altrimenti chi la riceve. */
-export function decideIo(o: Pick<Offerta, "decide">, pgId: number): boolean {
+export function decideIo(o: Pick<OffertaMissione, "decide">, pgId: number): boolean {
   return !o.decide || o.decide.id === pgId;
 }
 
 /** Le offerte di condivisione di un PG (D267, D274): da decidere, quelle che arrivano a lui o al suo gruppo; da
  *  ritirare, quelle aperte che ha fatto lui. Le decise restano fuori. */
-export function offerteDi(offerte: Offerta[], pgId: number): { arrivo: Offerta[]; fatte: Offerta[] } {
+export function offerteDi(offerte: OffertaMissione[], pgId: number): { arrivo: OffertaMissione[]; fatte: OffertaMissione[] } {
   const aperte = offerte.filter((o) => o.stato === "aperta");
-  const sue = (o: Offerta) => o.da.tipo === "pg" && o.da.id === pgId;
+  const sue = (o: OffertaMissione) => o.da.tipo === "pg" && o.da.id === pgId;
   return { arrivo: aperte.filter((o) => !sue(o)), fatte: aperte.filter(sue) };
 }
 
 /** Un'offerta in una riga: «Eric offre «Qadesh» da capo», «al gruppo I Lupi», ««Qadesh» offerta a Corax». */
-export function testoOfferta(o: Pick<Offerta, "missione" | "da" | "a" | "con_progresso">, arrivo: boolean): string {
+export function testoOfferta(o: Pick<OffertaMissione, "missione" | "da" | "a" | "con_progresso">, arrivo: boolean): string {
   const titolo = o.missione ? `«${o.missione.titolo}»` : "una missione che non c'è più";
   const prog = o.con_progresso ? " con il suo progresso" : " da capo";
   return arrivo

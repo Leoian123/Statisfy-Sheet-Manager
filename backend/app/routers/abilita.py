@@ -32,6 +32,7 @@ from .. import catalogo as catalogo_voci
 from .. import dati_comportamento as DC
 from .. import modificatori as MOD
 from .. import passive_status as PS
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -104,6 +105,13 @@ class AbilitaModifica(BaseModel):
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
     eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
+    # solo una skill che è un ramo (D99): i genitori in più, oltre a `deriva_da_id`; diventano quelli indicati
+    genitori_ids: list[int] | None = Field(None, max_length=20)
+
+
+class NuovaIn(AbilitaIn):
+    """La creazione dal catalogo: in più, i genitori di una skill oltre al primo (D99)."""
+    genitori_ids: list[int] | None = Field(None, max_length=20)
 
 
 class CategoriaIn(BaseModel):
@@ -161,8 +169,9 @@ def _catalogo(db: Session, **extra) -> dict:
 
 
 def _campi(data: BaseModel) -> dict:
-    """Solo i campi presenti nella richiesta (i modificatori a parte: li scrive app/modificatori.py)."""
-    campi = {k: getattr(data, k) for k in data.model_fields_set if k != "modificatori"}
+    """Solo i campi presenti nella richiesta (a parte i modificatori, che scrive app/modificatori.py, e i genitori in
+    più, `abilita.imposta_genitori`)."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set if k not in ("modificatori", "genitori_ids")}
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "Il nome non può essere vuoto.")
     return campi
@@ -178,19 +187,21 @@ def _modificatori(db: Session, abilita_id: int, data: BaseModel) -> None:
         MOD.imposta_di_voce(db, abilita_id, MOD.righe_di(data.modificatori) or [])
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.CatalogoAbilita))
 def catalogo(db: Session = Depends(get_db)):
     """Tutte le abilità del catalogo (archiviate comprese), le categorie delle skill e ciò che serve all'editor:
     i tipi di abilità, le sfere e gli dei fra cui scegliere."""
     return _catalogo(db)
 
 
-@router.post("", status_code=201)
-def crea(data: AbilitaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+@router.post("", status_code=201, responses=RISP.forma(RISP.CatalogoAbilita, 201))
+def crea(data: NuovaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
         a = abilita.crea(db, data.tipo, data.nome, creata_da=user.id,
                          **{k: v for k, v in _campi(data).items() if k not in ("tipo", "nome") and v is not None})
         _modificatori(db, a.voce_id, data)
+        if data.genitori_ids:
+            abilita.imposta_genitori(db, a.voce_id, data.genitori_ids)
     except (abilita.AbilitaNonValida, MOD.ModificatoreNonValido) as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
@@ -199,7 +210,7 @@ def crea(data: AbilitaIn, user: User = Depends(current_user), db: Session = Depe
 
 # Le categorie stanno prima di `/{abilita_id}`: un percorso fisso non deve essere letto come un id.
 
-@router.post("/categorie", status_code=201)
+@router.post("/categorie", status_code=201, responses=RISP.forma(RISP.CatalogoAbilita, 201))
 def crea_categoria(data: CategoriaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
         c = abilita.crea_categoria(db, data.nome, descrizione=data.descrizione, alias=data.alias or (), creata_da=user.id)
@@ -209,7 +220,7 @@ def crea_categoria(data: CategoriaIn, user: User = Depends(current_user), db: Se
     return _catalogo(db, id=c.voce_id)
 
 
-@router.patch("/categorie/{categoria_id}")
+@router.patch("/categorie/{categoria_id}", responses=RISP.forma(RISP.CatalogoAbilita))
 def modifica_categoria(categoria_id: int, data: CategoriaModifica, db: Session = Depends(get_db)):
     try:
         abilita.modifica_categoria(db, categoria_id, **_campi(data))
@@ -219,13 +230,13 @@ def modifica_categoria(categoria_id: int, data: CategoriaModifica, db: Session =
     return _catalogo(db, id=categoria_id)
 
 
-@router.post("/categorie/{categoria_id}/archivia")
+@router.post("/categorie/{categoria_id}/archivia", responses=RISP.forma(RISP.CatalogoAbilita))
 def archivia_categoria(categoria_id: int, db: Session = Depends(get_db)):
     """Una categoria archiviata non si propone più; le skill che la usano la conservano."""
     return _stato_categoria(db, categoria_id, True)
 
 
-@router.post("/categorie/{categoria_id}/ripristina")
+@router.post("/categorie/{categoria_id}/ripristina", responses=RISP.forma(RISP.CatalogoAbilita))
 def ripristina_categoria(categoria_id: int, db: Session = Depends(get_db)):
     return _stato_categoria(db, categoria_id, False)
 
@@ -239,11 +250,16 @@ def _stato_categoria(db: Session, categoria_id: int, archiviata: bool) -> dict:
     return _catalogo(db, id=categoria_id)
 
 
-@router.patch("/{abilita_id}")
+@router.patch("/{abilita_id}", responses=RISP.forma(RISP.CatalogoAbilita))
 def modifica(abilita_id: int, data: AbilitaModifica, db: Session = Depends(get_db)):
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1)."""
     try:
+        genitori = data.genitori_ids if "genitori_ids" in data.model_fields_set else None
+        if genitori is not None:  # si tolgono prima: il primo genitore nuovo può essere uno di quelli in più di adesso
+            abilita.imposta_genitori(db, abilita_id, [])
         abilita.modifica(db, abilita_id, **_campi(data))
+        if genitori:
+            abilita.imposta_genitori(db, abilita_id, genitori)
         _modificatori(db, abilita_id, data)
     except abilita.AbilitaNonValida as ex:
         raise _errore(ex) from None
@@ -253,13 +269,13 @@ def modifica(abilita_id: int, data: AbilitaModifica, db: Session = Depends(get_d
     return _catalogo(db, id=abilita_id)
 
 
-@router.post("/{abilita_id}/archivia")
+@router.post("/{abilita_id}/archivia", responses=RISP.forma(RISP.CatalogoAbilita))
 def archivia(abilita_id: int, db: Session = Depends(get_db)):
     """Un'abilità archiviata non si propone più; chi la conosce la conserva. Nulla si cancella."""
     return _stato(db, abilita_id, True)
 
 
-@router.post("/{abilita_id}/ripristina")
+@router.post("/{abilita_id}/ripristina", responses=RISP.forma(RISP.CatalogoAbilita))
 def ripristina(abilita_id: int, db: Session = Depends(get_db)):
     return _stato(db, abilita_id, False)
 

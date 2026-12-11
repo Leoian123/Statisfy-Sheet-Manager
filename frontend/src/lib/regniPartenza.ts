@@ -1,8 +1,9 @@
 // Il regno di partenza nella creazione guidata (D489) e gli avvisi per le combinazioni (D490): logica pura. Il server
 // applica comunque le sue regole (app/regni.sceglibile_alla_creazione, app/avvisi_combinazione.py): qui servono a
 // mostrare le carte e a non proporre ciò che verrebbe rifiutato.
+import type { Risposte } from "../api/generated/tipi";
 
-export type AccessoRegno = "aperto" | "consigliato" | "chiuso" | "nascosto";
+export type AccessoRegno = Risposte["AccessoRegno"];
 
 /** I quattro stati d'accesso, nell'ordine in cui il Master li sceglie, con le parole per l'editor. */
 export const ACCESSI: { valore: AccessoRegno; etichetta: string; aiuto: string }[] = [
@@ -49,8 +50,8 @@ export function sceltaValida(regni: RegnoCarta[] | null, id: number | null): num
   return r && sceglibile(r) ? id : null;
 }
 
-export interface VoceBreve { id: number; nome: string }
-export interface AvvisoCombinazione { id: number; voci: (VoceBreve & { tipo: string })[]; testo: string }
+export type VoceBreve = Risposte["VoceDiAvviso"];
+export type AvvisoCombinazione = Risposte["AvvisoCombinazione"];
 
 /** A che cosa si riferisce un avviso, in parole: «Chierico a Valheim», «Chierico, in ogni regno», «Ogni classe a
  *  Valheim»; due altre voci (D526): «Elfo e Mago». */

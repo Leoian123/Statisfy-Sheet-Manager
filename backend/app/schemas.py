@@ -3,7 +3,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .rules import TRUST_LEVELS
 
 
 # Tetti generici: oltre questi valori i numeri non hanno senso di gioco e gli interi non stanno in SQLite (int64)
@@ -143,8 +142,10 @@ Pct = float | Literal["MAX"]
 class StatRowEdit(BaseModel):
     """Riga di statistica inviata dal Master. `total` è calcolato e viene ignorato; `oggetti` è calcolata
     dagli oggetti equipaggiati e non si può cambiare. Passo 9 (D21): `titoli` si calcola dai titoli posseduti: si
-    accetta (la scheda la rimanda com'era) e si ignora, come la spiegazione `modificatori`."""
+    accetta (la scheda la rimanda com'era) e si ignora, come la spiegazione `modificatori` e `stat_id` (la riga si
+    riconosce dal codice)."""
     model_config = ConfigDict(extra="forbid")
+    stat_id: int | None = Field(None, exclude=True)
     code: str = Field(pattern=r"^[A-Z]{2,5}$")
     name: str = Field(min_length=1, max_length=40)
     kind: Literal["base", "avanzata"] = "avanzata"
@@ -183,7 +184,6 @@ class DeathIn(BaseModel):
     respawn: Literal["checkpoint", "here"] = "checkpoint"
 
 
-Trust = Literal[tuple(TRUST_LEVELS)]  # D524: una fonte, rules.TRUST_LEVELS
 
 
 def _nome_pieno(v: str | None) -> str | None:
@@ -207,9 +207,7 @@ class NpcCreate(BaseModel):
     razza_nome: str | None = Field(None, min_length=1, max_length=120)
     place: str = ""
     role: str = ""
-    trust: Trust = "Neutrale"
-    knows: str = ""
-    debts: str = ""
+    note: str = ""
     last: str = ""
     secret: str = ""
 
@@ -221,9 +219,7 @@ class NpcPatch(BaseModel):
     level: int | None = Field(None, ge=1)
     place: str | None = None
     role: str | None = None
-    trust: Trust | None = None
-    knows: str | None = None
-    debts: str | None = None
+    note: str | None = None
     last: str | None = None
     secret: str | None = None
     possedimento_id: int | None = None  # D496: dove sta; null esplicito = in nessun possedimento

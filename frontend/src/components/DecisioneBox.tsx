@@ -11,12 +11,12 @@ import { errorText } from "../api/client";
 import { useAppData } from "../auth/AppData";
 import { moduloMissioneDa, type ModuloMissione } from "../lib/missioni";
 import { SceltaRarita } from "./missioni/Pezzi";
-import { abilitaApi, type Catalogo } from "../api/abilita";
+import { abilitaApi, type CatalogoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
 import { pgAbilitaApi } from "../api/pgAbilita";
 import { richiesteAbilitaApi, type ContenutoSpecializzazione, type ContestoRichiesta, type TipoRichiestaAbilita } from "../api/richiesteAbilita";
-import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
+import { ACTIVE_STATUSES, DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
 import { contenutoVoceFinale, erroreModuloVoce, haMadre, moduloVoceDa, nomeTipo, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
 import { tipoBreve, testoAbilita } from "../lib/abilita";
 import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
@@ -65,7 +65,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const [invio, setInvio] = useState(false);
   /** D112, solo il Master su una specializzazione: il catalogo (per leggere e scegliere l'abilità concessa) e
    *  l'abilità del ciclo che si chiude (da lei parte «Vale usando» di un'abilità creata qui) */
-  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [cat, setCat] = useState<CatalogoAbilita | null>(null);
   const [nodoId, setNodoId] = useState<number | null>(null);
   const spec = abilita && tipo === "specializzazione";
   const proposta = (t.contenuto ?? null) as Partial<ContenutoSpecializzazione> | null;
@@ -174,7 +174,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
         {testoProposta && <span className="small rq-pre"><span className="muted">Abilità che la specializzazione concede</span> {testoProposta}</span>}
-        {spec && serveModifica && <span className="small muted">Ancora da definire: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova.</span>}
+        {spec && serveModifica && ACTIVE_STATUSES.includes(t.status) && <span className="small muted">Ancora da definire: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova.</span>}
         {grimorioDaDefinire && <span className="small muted">Ancora da definire: scrivi sfere, meccanica e livello con «Definisci e accetta».</span>}
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
@@ -317,7 +317,7 @@ function RisultatoMissione({ risultato, master }: { risultato: unknown; master: 
 function ModuloAbilita({ tipo, m, set, ctx, cat }: {
   tipo: TipoRichiestaAbilita; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
   /** solo per una specializzazione (D112): il catalogo fra cui scegliere l'abilità concessa */
-  cat?: Catalogo | null;
+  cat?: CatalogoAbilita | null;
 }) {
   const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
   const [vocErr, setVocErr] = useState<string | null>(null);

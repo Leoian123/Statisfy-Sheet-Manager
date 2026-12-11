@@ -15,7 +15,7 @@ import {
   avvisoColpito, corpo, corpoNuova, dettaglio, moduloDaChiusura, moduloDi, moduloVuoto, possibiliCondizioni, sotto, testoAbilita, testoCondizione,
 } from "../src/lib/abilita.ts";
 import {
-  avvisiCondizione, bozzaDa, bozzaVuota, conBersaglio, erroreBozze, lettoInAzione, righeDa, righeSpiegazione, testoBozza, type Bozza,
+  avvisiCondizione, bozzaDa, bozzaVuota, conBersaglio, erroreBozze, lettoInAzione, righeDa, righeSpiegazione, testoBozza, type BozzaModificatore,
 } from "../src/lib/modificatori.ts";
 import {
   abilitaConcessa, concedibiliDaSpecializzazione, dettaglioConosciuta, eDaSpecializzazione, provenienza, sottoRiga, specializzazioneDi,
@@ -70,7 +70,7 @@ const VOC: VocabolarioMod = {
   in_azione: { bersagli: ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status", "contributo"],
                derivate: ["precisione", "critico", "moltFis", "moltMag", "bonusFortuna"] },
 };
-const bozza = (p: Partial<Bozza> = {}): Bozza => ({ ...bozzaVuota(VOC), valore: "5", ...p });
+const bozza = (p: Partial<BozzaModificatore> = {}): BozzaModificatore => ({ ...bozzaVuota(VOC), valore: "5", ...p });
 
 // ---------------------------------------------------------------- «Vale usando»
 

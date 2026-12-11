@@ -21,11 +21,13 @@ from sqlalchemy.orm import Session
 
 from .. import gesto as G
 from .. import pg_abilita as PA
+from .. import png_nomi, status
 from .. import uso as USO
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
-from ..models import Character, User
+from ..models import Character, Scontro, User
 from .characters import save
 from .gesto import fai
 
@@ -33,6 +35,8 @@ router = APIRouter(prefix="/api/characters/{char_id}/abilita", tags=["abilita"])
 
 SELF = G.ATTORE
 TARGET = G.cid_bersaglio(0)
+# ciò che il giocatore legge di un uso della sua abilità
+CAMPI_USO = ("id", "istanza_id", "scontro_id", "turno", "at", "grado", "livello_lancio", "overcast", "esito", "nodi")
 
 
 class TargetIn(BaseModel):
@@ -86,7 +90,7 @@ def _chiave(db: Session, c: Character, istanza_id: int) -> str:
     return USO.chiave(PA.nodo_di(db, r).id)  # D100: un percorso fuso si usa come il suo nodo
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.CharactersAbilitaEsito))
 def list_abilities(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Abilità usabili dal pannello: solo quelle del catalogo che il PG conosce e che hanno una meccanica (D59), con
     `istanza_id` (con cui la si usa), ricarica (D86: dell'abilità), `usi_per_ricarica`, `usi_fatti`,
@@ -101,7 +105,31 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
                                       for x in lista if x["tipo"] == "creatura"]}}
 
 
-@router.post("/{istanza_id}/riapprendi", status_code=201)
+@router.get("/{istanza_id}/usi", responses=RISP.forma(RISP.StoricoUsiGiocatore))
+def usi(char_id: int, istanza_id: int, limite: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Lo storico d'uso di un'abilità del PG, dal più recente, per il suo giocatore. Di ogni uso solo ciò che lui sa:
+    quando, con quali nodi e a che grado, se era overcast, e l'esito, che il nucleo scrive già come l'ha visto il PG
+    (D354), con i PNG che il PG conosce (D511, come nel racconto della sessione). Restano del Master i fattori del backlash (che nominano gli status addosso), i bersagli con il loro nome
+    vero, con chi l'ha usata e ciò che il programma aveva calcolato prima della sua correzione."""
+    c = pg_visibile(db, user, char_id)
+    r = PA.istanza(db, istanza_id)
+    if r is None or r.pg_id != c.id:
+        raise HTTPException(404, f"{c.name} non conosce questa abilità.")
+    nomi = None if user.role == "master" else png_nomi.Nomi(db, c)
+    return {"istanza_id": r.id, "usi": [_uso_del_giocatore(db, u, nomi) for u in USO.storico(db, r, limite)]}
+
+
+def _uso_del_giocatore(db: Session, u: dict, nomi: png_nomi.Nomi | None) -> dict:
+    out = {k: u[k] for k in CAMPI_USO}
+    if nomi is not None and out["esito"]:
+        s = db.get(Scontro, u["scontro_id"]) if u["scontro_id"] is not None else None
+        chi = [*u["bersagli"], *(status.portatore_di(cb) or {} for cb in ((s.state if s else None) or {}).get("combattenti", {}).values())]
+        out["esito"] = nomi.maschera(out["esito"], testi={x["npc_id"] for x in chi if x.get("npc_id") is not None})
+    return out
+
+
+@router.post("/{istanza_id}/riapprendi", status_code=201,
+             responses=RISP.forma(RISP.CharactersAbilitaRiapprendiNuovoEsito, 201))
 def riapprendi(char_id: int, istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Torna ai fondamentali** (D62): il giocatore (per il suo PG) o il Master fa nascere una **nuova istanza**
     della stessa abilità, al grado I, accanto a quella indicata. Quella di prima resta com'è, con ciò che ha
@@ -128,14 +156,14 @@ def anteprima_di(db: Session, g: G.Gesto, user: User) -> dict:
             "costo": s["costo"], "costo_valore": s["costo_valore"]}
 
 
-@router.post("/anteprima")
+@router.post("/anteprima", responses=RISP.forma(RISP.CharactersAbilitaAnteprimaNuovoEsito))
 def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
     return {**anteprima_di(db, g, user), "paradigma": USO.per_anteprima(g.par) if g.par else None}
 
 
-@router.post("")
+@router.post("", responses=RISP.forma(RISP.EsitoUsoPlancia))
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)

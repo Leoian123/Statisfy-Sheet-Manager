@@ -7,15 +7,31 @@ import { chiave, durataBreve } from "../../lib/missioni";
 import { chiConTipo, quando, testoDurata } from "../../lib/regniMaster";
 import { Win } from "../Win";
 import { Campo } from "../catalogo/Comuni";
+import { RigheInBlocco } from "../RigheInBlocco";
 import { DurataLunga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, tuttiSeggi, useAzione, vociDi, type Dati } from "./Comuni";
 import { conferma } from "../../lib/conferma";
 
 type Poi = <T>(fn: () => Promise<T>, fatto?: string) => Promise<T | undefined>;
 
 export function Seggi({ r, dati, poi, busy }: { r: RegnoDettaglio; dati: Dati; poi: Poi; busy: boolean }) {
-  const [aperto, setAperto] = useState<number | "nuovo" | null>(null);
+  const [aperto, setAperto] = useState<number | "nuovo" | "blocco" | null>(null);
   return (
-    <Win title="Seggi e successione" className="mi-sez" right={<button type="button" className="btn ghost rg-mini" aria-expanded={aperto === "nuovo"} onClick={() => setAperto(aperto === "nuovo" ? null : "nuovo")}>+ Seggio</button>}>
+    <Win title="Seggi e successione" className="mi-sez" right={<span className="row">
+      <button type="button" className="btn ghost rg-mini" aria-expanded={aperto === "nuovo"} onClick={() => setAperto(aperto === "nuovo" ? null : "nuovo")}>+ Seggio</button>
+      <button type="button" className="btn ghost rg-mini" aria-expanded={aperto === "blocco"} title="Più seggi insieme: uno per riga" onClick={() => setAperto(aperto === "blocco" ? null : "blocco")}>Più righe</button></span>}>
+      {aperto === "blocco" && <RigheInBlocco label="Seggi, uno per riga" busy={busy} cosa="seggi" nomeQuanti={null} maxLen={120} placeholder={"Trono\nCancelliere\nMaresciallo"}
+        aiuto="Un seggio per riga, nell'ordine in cui si elencano (dopo quelli che ci sono già). Titolo, legge, mandato e facoltà si scrivono dopo, con «Modifica il seggio»"
+        chiudi={() => setAperto(null)}
+        aggiungi={(() => {
+          let i = 0;  // l'aggiungi resta quello del primo giro: `r` è il regno di prima, i conta le righe già passate
+          return async (riga) => {
+            const dopo = r.seggi.length ? Math.max(...r.seggi.map((s) => s.ordine)) + 1 : 0;
+            const x = await poi(() => regniApi.creaSeggio(r.id, { nome: riga.testo, ordine: dopo + i }));
+            if (!x) return false;
+            i++;
+            return true;
+          };
+        })()} />}
       {aperto === "nuovo" && <SeggioForm dati={dati} busy={busy} onAnnulla={() => setAperto(null)}
         onSalva={async (b) => { const x = await poi(() => regniApi.creaSeggio(r.id, { ...b, nome: b.nome ?? "" }), `Seggio «${b.nome}» creato.`); if (x) setAperto(x.id); return !!x; }} />}
       {r.seggi.length === 0 ? <p className="small muted">Nessun seggio: chi governa siede in un seggio, che è un titolo.</p> : (

@@ -1,19 +1,14 @@
 // Gli avvisi per le combinazioni poco adatte (D490, `/api/avvisi-combinazione`): il Master li scrive (elenca, crea,
 // modifica, toglie: lo stesso contratto del modello linguistico che verrà), la creazione guidata legge quelli che
 // valgono per la classe e il regno scelti. Le regole le applica solo il server (app/avvisi_combinazione.py).
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { AvvisoCombinazione } from "../lib/regniPartenza";
 
 const P = "/avvisi-combinazione";
 
-export interface AvvisoMaster extends AvvisoCombinazione {
-  voci: { id: number; nome: string; tipo: string; archiviato: boolean }[];
-}
-export interface AvvisiMaster {
-  avvisi: AvvisoMaster[];
-  /** le voci fra cui il Master sceglie (D526: qualsiasi voce del catalogo non archiviata) */
-  voci: { id: number; nome: string; tipo: string; tipo_nome: string }[];
-}
+export type AvvisoMaster = Risposte["AvvisoMaster"];
+export type AvvisiMaster = Risposte["AvvisiMaster"];
 export interface AvvisoCorpo { voci?: number[]; testo?: string }
 
 export const avvisiApi = {

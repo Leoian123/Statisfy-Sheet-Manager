@@ -188,7 +188,7 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
   return (
     <form className="mi-def" onSubmit={(e) => { e.preventDefault(); if (!errore) salva(); }}>
       <Campo label="Nome"><input className="input" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></Campo>
-      <Campo label="Tipo"><SceltaId opzioni={pezziDi(dati, "tipo_possedimento", tipo)} value={tipo} onChange={setTipo} label="Tipo di possedimento" /></Campo>
+      <Campo label="Tipo"><SceltaId opzioni={pezziDi(dati, "tipo_possedimento", tipo)} value={tipo} onChange={setTipo} label="Tipo di possedimento" ricerca /></Campo>
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
       <Campo label="Dentro" title="Il quartiere nella città, la città nella provincia">
         <SceltaId opzioni={tutti.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, nome: x.nome }))} value={contenitore} onChange={setContenitore} vuota="Nessun contenitore" label="Contenitore" />

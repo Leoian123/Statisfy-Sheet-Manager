@@ -36,16 +36,16 @@ from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import accesso, presenti
 from .. import regni as RG
 from .. import rotte
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..errors import validate
+from ..errors import inviati, validate
 from ..models import User
 
 pubblico = APIRouter(prefix="/api/regni", tags=["regni"])
@@ -68,20 +68,14 @@ def _chi(x: Chi | None) -> dict | None:
     return x.model_dump() if x is not None else None
 
 
-def _campi(body: dict, modello: type[BaseModel]) -> dict:
-    """I campi inviati (anche null), validati dal modello: solo quelli presenti nel corpo."""
-    data = validate(modello, body)
-    return {k: v for k, v in data.model_dump().items() if k in body}
-
-
 # ---------------------------------------------------------------- per tutti (D291, D308)
 
-@pubblico.get("/partenza")
+@pubblico.get("/partenza", responses=RISP.forma(list[RISP.RegnoPartenza]))
 def partenza(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return RG.di_partenza(db, master=user.role == "master")
 
 
-@pubblico.get("/partenza/luoghi")
+@pubblico.get("/partenza/luoghi", responses=RISP.forma(list[RISP.LuogoPartenza]))
 def partenza_luoghi(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return RG.luoghi_di_partenza(db)
 
@@ -96,13 +90,13 @@ def _chi_guarda(db: Session, user: User, pg_id: int | None):
     return next(iter(accesso.suoi_pg(db, user)), None)
 
 
-@pubblico.get("/pubblici")
+@pubblico.get("/pubblici", responses=RISP.forma(list[RISP.RegnoPubblico]))
 def pubblici(pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     chi = _chi_guarda(db, user, pg_id)
     return RG.pubblici(db, chi, master=user.role == "master" and chi is None)
 
 
-@pubblico.get("/pubblici/{rid}")
+@pubblico.get("/pubblici/{rid}", responses=RISP.forma(RISP.RegnoPubblico))
 def pubblico_uno(rid: int, pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _fai(RG.regno, db, rid)
     if RG.archiviato(r):
@@ -121,7 +115,7 @@ def pubblico_uno(rid: int, pg_id: int | None = None, user: User = Depends(curren
     return out
 
 
-@pubblico.get("/pg/{char_id}")
+@pubblico.get("/pg/{char_id}", responses=RISP.forma(RISP.PgRegni))
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il PG e i regni (passo 2, scelta 4120): cittadinanza, possedimenti con la posizione, dominio, signore, missioni
     del suo regno che conosce. Il giocatore solo per i suoi PG, il Master per ognuno (`accesso.pg_visibile`: 404)."""
@@ -130,18 +124,18 @@ def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depen
 
 # ---------------------------------------------------------------- avvisi, storia, pezzi, dominio (prima di /{rid})
 
-@router.get("/avvisi")
+@router.get("/avvisi", responses=RISP.forma(list[RISP.AvvisoRegno]))
 def avvisi(db: Session = Depends(get_db)):
     return RG.avvisi(db)
 
 
-@router.get("/storia")
+@router.get("/storia", responses=RISP.forma(list[RISP.Evento]))
 def storia(regno_id: int | None = None, possedimento_id: int | None = None, seggio_id: int | None = None,
            db: Session = Depends(get_db)):
     return RG.storia(db, regno_id=regno_id, possedimento_id=possedimento_id, seggio_id=seggio_id)
 
 
-@router.get("/pezzi")
+@router.get("/pezzi", responses=RISP.forma(RISP.Pezzi))
 def pezzi(db: Session = Depends(get_db)):
     """I pezzi del catalogo, più il vocabolario delle facoltà di un seggio (D322): [{codice, descrizione}]."""
     return {**RG.pezzi(db), "facolta": [{"codice": k, "descrizione": v} for k, v in RG.FACOLTA.items()]}
@@ -173,21 +167,21 @@ class PezzoModifica(BaseModel):
     modificatori: list[ModificatoreIn] | None = None
 
 
-@router.post("/pezzi", status_code=201)
+@router.post("/pezzi", status_code=201, responses=RISP.forma(RISP.Pezzo, 201))
 def crea_pezzo(data: PezzoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     v = _fai(RG.crea_pezzo, db, data.tipo, data.nome, data.descrizione, creata_da=user.id)
     db.commit()
     return next(x for x in RG.pezzi(db)[v.tipo] if x["id"] == v.id)
 
 
-@router.patch("/pezzi/{vid}")
-def modifica_pezzo(vid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    v = _fai(RG.modifica_pezzo, db, vid, **_campi(body, PezzoModifica))
+@router.patch("/pezzi/{vid}", responses=RISP.forma(RISP.Pezzo))
+def modifica_pezzo(vid: int, data: PezzoModifica, db: Session = Depends(get_db)):
+    v = _fai(RG.modifica_pezzo, db, vid, **inviati(data))
     db.commit()
     return next(x for x in RG.pezzi(db)[v.tipo] if x["id"] == v.id)
 
 
-@router.get("/dominio")
+@router.get("/dominio", responses=RISP.forma(RISP.Dominio))
 def dominio(tipo: Literal["pg", "npc", "creatura", "regno"], id: int, db: Session = Depends(get_db)):  # noqa: A002
     return _fai(RG.dominio_api, db, tipo, id)
 
@@ -236,14 +230,14 @@ class PassaggioIn(BaseModel):
     motivo: str = Field("", max_length=RG.NOTA_MAX)
 
 
-@router.get("/possedimenti")
+@router.get("/possedimenti", responses=RISP.forma(list[RISP.Possedimento]))
 def possedimenti(tipo: Literal["pg", "npc", "creatura", "regno"] | None = None, id: int | None = None,  # noqa: A002
                  contenitore_id: int | None = None, db: Session = Depends(get_db)):
     titolare = {"tipo": tipo, "id": id} if tipo is not None else None
     return _fai(RG.possedimenti, db, titolare=titolare, contenitore_id=contenitore_id)
 
 
-@router.post("/possedimenti", status_code=201)
+@router.post("/possedimenti", status_code=201, responses=RISP.forma(RISP.Possedimento, 201))
 def crea_possedimento(data: PossedimentoIn, db: Session = Depends(get_db)):
     p = _fai(RG.crea_possedimento, db, data.nome, data.tipo_id, descrizione=data.descrizione,
              contenitore_id=data.contenitore_id, titolare=_chi(data.titolare),
@@ -254,7 +248,7 @@ def crea_possedimento(data: PossedimentoIn, db: Session = Depends(get_db)):
     return RG.possedimento_api(db, p, storia_=True)
 
 
-@router.get("/possedimenti/{pid}")
+@router.get("/possedimenti/{pid}", responses=RISP.forma(RISP.Possedimento))
 def possedimento(pid: int, db: Session = Depends(get_db)):
     return RG.possedimento_api(db, _fai(RG.possedimento, db, pid), storia_=True)
 
@@ -267,36 +261,35 @@ class InBlocco(BaseModel):
     nota: str = Field("", max_length=RG.NOTA_MAX)
 
 
-def _in_blocco(db: Session, cosa: str, body: dict, modello: type[BaseModel]) -> dict:
-    data = validate(InBlocco, body)
-    out = _fai(RG.in_blocco, db, cosa, data.ids, _campi(data.campi, modello), nota=data.nota)
+def _in_blocco(db: Session, cosa: str, data: InBlocco, modello: type[BaseModel]) -> dict:
+    out = _fai(RG.in_blocco, db, cosa, data.ids, inviati(validate(modello, data.campi)), nota=data.nota)
     db.commit()
     return out
 
 
-@router.patch("/possedimenti/in-blocco")
-def possedimenti_in_blocco(body: dict = Body(...), db: Session = Depends(get_db)):
+@router.patch("/possedimenti/in-blocco", responses=RISP.forma(RISP.InBloccoEsito))
+def possedimenti_in_blocco(data: InBlocco, db: Session = Depends(get_db)):
     """D495: gli stessi campi (tipo, contenitore, amministratore) a più possedimenti; tutto o niente, un evento."""
-    return _in_blocco(db, "possedimenti", body, PossedimentoModifica)
+    return _in_blocco(db, "possedimenti", data, PossedimentoModifica)
 
 
-@router.patch("/possedimenti/{pid}")
-def modifica_possedimento(pid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    campi = _campi(body, PossedimentoModifica)
+@router.patch("/possedimenti/{pid}", responses=RISP.forma(RISP.RegniPossedimentiModificaEsito))
+def modifica_possedimento(pid: int, data: PossedimentoModifica, db: Session = Depends(get_db)):
+    campi = inviati(data)
     p = _fai(RG.modifica_possedimento, db, pid, **campi)
     db.commit()
     from .. import fonti_mondo  # D515: ciò che il tipo nuovo consegna a chi ci vive
     return {**RG.possedimento_api(db, p, storia_=True), "note": fonti_mondo.note_raccolte(db)}
 
 
-@router.post("/possedimenti/{pid}/passaggio")
+@router.post("/possedimenti/{pid}/passaggio", responses=RISP.forma(RISP.Possedimento))
 def passaggio(pid: int, data: PassaggioIn, db: Session = Depends(get_db)):
     p = _fai(RG.passa_di_mano, db, pid, _chi(data.titolare), motivo=data.motivo)
     db.commit()
     return RG.possedimento_api(db, p, storia_=True)
 
 
-@router.post("/possedimenti/{pid}/posizione")
+@router.post("/possedimenti/{pid}/posizione", responses=RISP.forma(RISP.Possedimento))
 def posizione(pid: int, data: PosizioneIn, db: Session = Depends(get_db)):
     p = _fai(RG.sposta, db, pid, **data.model_dump())
     db.commit()
@@ -305,10 +298,7 @@ def posizione(pid: int, data: PosizioneIn, db: Session = Depends(get_db)):
 
 @router.delete("/possedimenti/{pid}", status_code=204)
 def elimina_possedimento(pid: int, db: Session = Depends(get_db)):
-    from .legami import togli_legami  # D496: i legami che hanno il possedimento per capo se ne vanno con lui
-    from ..models import Legame
-    _fai(RG.elimina_possedimento, db, pid)
-    togli_legami(db, or_(Legame.da == f"pos:{pid}", Legame.a == f"pos:{pid}"))
+    _fai(RG.elimina_possedimento, db, pid)  # D496: i legami che lo hanno per capo se ne vanno con lui
     db.commit()
 
 
@@ -321,19 +311,19 @@ class VassallaggioIn(BaseModel):
     nota: str = Field("", max_length=RG.NOTA_MAX)
 
 
-@router.get("/vassallaggi")
+@router.get("/vassallaggi", responses=RISP.forma(list[RISP.Vassallaggio]))
 def vassallaggi(db: Session = Depends(get_db)):
     return RG.vassallaggi(db)
 
 
-@router.post("/vassallaggi", status_code=201)
+@router.post("/vassallaggi", status_code=201, responses=RISP.forma(RISP.Vassallaggio, 201))
 def crea_vassallaggio(data: VassallaggioIn, db: Session = Depends(get_db)):
     v = _fai(RG.crea_vassallaggio, db, _chi(data.vassallo), _chi(data.signore), nota=data.nota)
     db.commit()
     return RG.vassallaggio_api(db, v)
 
 
-@router.post("/vassallaggi/{vid}/rompi")
+@router.post("/vassallaggi/{vid}/rompi", responses=RISP.forma(RISP.Vassallaggio))
 def rompi_vassallaggio(vid: int, db: Session = Depends(get_db)):
     v = _fai(RG.rompi_vassallaggio, db, vid)
     db.commit()
@@ -363,14 +353,14 @@ class RelazioneModifica(BaseModel):
     nota: str | None = Field(None, max_length=RG.NOTA_MAX)
 
 
-@router.patch("/relazioni/{xid}")
-def modifica_relazione(xid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    x = _fai(RG.modifica_relazione, db, xid, **_campi(body, RelazioneModifica))
+@router.patch("/relazioni/{xid}", responses=RISP.forma(RISP.Relazione))
+def modifica_relazione(xid: int, data: RelazioneModifica, db: Session = Depends(get_db)):
+    x = _fai(RG.modifica_relazione, db, xid, **inviati(data))
     db.commit()
     return RG.relazione_api(db, x)
 
 
-@router.post("/relazioni/{xid}/fine")
+@router.post("/relazioni/{xid}/fine", responses=RISP.forma(RISP.Relazione))
 def fine_relazione(xid: int, db: Session = Depends(get_db)):
     x = _fai(RG.finisci_relazione, db, xid)
     db.commit()
@@ -420,40 +410,40 @@ class InsediaIn(BaseModel):
     motivo: str = Field("", max_length=RG.NOTA_MAX)
 
 
-@router.get("/seggi")
+@router.get("/seggi", responses=RISP.forma(list[RISP.RegniSeggiEsito]))
 def seggi_di_tutte(db: Session = Depends(get_db)):
     """I seggi di ogni organizzazione, non solo dei regni, per i menu (amministratore di un possedimento, elettori)."""
     return RG.seggi_di_tutte(db)
 
 
-@router.patch("/seggi/{sid}")
-def modifica_seggio(sid: int, body: dict = Body(...), user: User = Depends(current_user),
+@router.patch("/seggi/{sid}", responses=RISP.forma(RISP.RegniSeggiModificaEsito))
+def modifica_seggio(sid: int, data: SeggioModifica, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
-    s, note = _fai(RG.modifica_seggio, db, sid, applicata_da=user.id, **_campi(body, SeggioModifica))
+    s, note = _fai(RG.modifica_seggio, db, sid, applicata_da=user.id, **inviati(data))
     db.commit()
     return {"seggio": RG.seggio_api(db, s), "note": note}
 
 
-@router.delete("/seggi/{sid}")
+@router.delete("/seggi/{sid}", responses=RISP.forma(RISP.RegniSeggiToltoEsito))
 def elimina_seggio(sid: int, db: Session = Depends(get_db)):
     note = _fai(RG.elimina_seggio, db, sid)
     db.commit()
     return {"note": note}
 
 
-@router.put("/seggi/{sid}/elettori")
+@router.put("/seggi/{sid}/elettori", responses=RISP.forma(RISP.Seggio))
 def elettori(sid: int, data: list[ElettoreIn] = Body(..., max_length=100), db: Session = Depends(get_db)):
     s = _fai(RG.imposta_elettori, db, sid, [x.model_dump() for x in data])
     db.commit()
     return RG.seggio_api(db, s)
 
 
-@router.get("/seggi/{sid}/successione")
+@router.get("/seggi/{sid}/successione", responses=RISP.forma(RISP.Successione))
 def successione(sid: int, db: Session = Depends(get_db)):
     return RG.successione(db, _fai(RG.seggio, db, sid))
 
 
-@router.post("/seggi/{sid}/insedia")
+@router.post("/seggi/{sid}/insedia", responses=RISP.forma(RISP.RegniSeggiInsediaNuovoEsito))
 def insedia(sid: int, data: InsediaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     s, note = _fai(RG.insedia, db, sid, _chi(data.occupante), motivo=data.motivo, applicata_da=user.id)
     db.commit()
@@ -530,12 +520,12 @@ class MercatoIn(BaseModel):
     cambi: list[CambioIn] | None = Field(None, max_length=100)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(list[RISP.Regno]))
 def elenco(db: Session = Depends(get_db)):
     return RG.elenco(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.RegnoDettaglio, 201))
 def crea(data: RegnoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _fai(RG.crea, db, data.nome, descrizione=data.descrizione, opportunita=data.opportunita, chiave=data.chiave,
              creata_da=user.id, **data.model_dump(include={"accesso", "motivo", *RG.CARTA}))
@@ -543,39 +533,39 @@ def crea(data: RegnoIn, user: User = Depends(current_user), db: Session = Depend
     return RG.dettaglio(db, r.voce_id)
 
 
-@router.get("/{rid}")
+@router.get("/{rid}", responses=RISP.forma(RISP.RegnoDettaglio))
 def dettaglio(rid: int, db: Session = Depends(get_db)):
     return _fai(RG.dettaglio, db, rid)
 
 
-@router.patch("/in-blocco")
-def regni_in_blocco(body: dict = Body(...), db: Session = Depends(get_db)):
+@router.patch("/in-blocco", responses=RISP.forma(RISP.InBloccoEsito))
+def regni_in_blocco(data: InBlocco, db: Session = Depends(get_db)):
     """D495: gli stessi campi (accesso, motivo, archiviato) a più regni; tutto o niente, un evento nella storia."""
-    return _in_blocco(db, "regni", body, RegnoModifica)
+    return _in_blocco(db, "regni", data, RegnoModifica)
 
 
-@router.patch("/{rid}")
-def modifica(rid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    _fai(RG.modifica, db, rid, **_campi(body, RegnoModifica))
+@router.patch("/{rid}", responses=RISP.forma(RISP.RegnoDettaglio))
+def modifica(rid: int, data: RegnoModifica, db: Session = Depends(get_db)):
+    _fai(RG.modifica, db, rid, **inviati(data))
     db.commit()
     return RG.dettaglio(db, rid)
 
 
-@router.put("/{rid}/popoli")
+@router.put("/{rid}/popoli", responses=RISP.forma(RISP.RegnoDettaglio))
 def popoli(rid: int, data: list[PopoloIn] = Body(..., max_length=50), db: Session = Depends(get_db)):
     _fai(RG.imposta_popoli, db, rid, [x.model_dump() for x in data])
     db.commit()
     return RG.dettaglio(db, rid)
 
 
-@router.put("/{rid}/culti")
+@router.put("/{rid}/culti", responses=RISP.forma(RISP.RegnoDettaglio))
 def culti(rid: int, data: list[CultoIn] = Body(..., max_length=50), db: Session = Depends(get_db)):
     _fai(RG.imposta_culti, db, rid, [x.model_dump() for x in data])
     db.commit()
     return RG.dettaglio(db, rid)
 
 
-@router.put("/{rid}/mercato")
+@router.put("/{rid}/mercato", responses=RISP.forma(RISP.RegnoDettaglio))
 def mercato(rid: int, data: MercatoIn, db: Session = Depends(get_db)):
     _fai(RG.imposta_mercato, db, rid, voci=[x.model_dump() for x in data.voci] if data.voci is not None else None,
          cambi=[x.model_dump() for x in data.cambi] if data.cambi is not None else None)
@@ -583,14 +573,14 @@ def mercato(rid: int, data: MercatoIn, db: Session = Depends(get_db)):
     return RG.dettaglio(db, rid)
 
 
-@router.post("/{rid}/relazioni", status_code=201)
+@router.post("/{rid}/relazioni", status_code=201, responses=RISP.forma(RISP.Relazione, 201))
 def inizia_relazione(rid: int, data: RelazioneIn, db: Session = Depends(get_db)):
     x = _fai(RG.inizia_relazione, db, rid, data.altro_id, data.tipo_id, pubblica=data.pubblica, nota=data.nota)
     db.commit()
     return RG.relazione_api(db, x)
 
 
-@router.post("/{rid}/seggi", status_code=201)
+@router.post("/{rid}/seggi", status_code=201, responses=RISP.forma(RISP.Seggio, 201))
 def crea_seggio(rid: int, data: SeggioIn, db: Session = Depends(get_db)):
     s = _fai(RG.crea_seggio, db, rid, data.nome, descrizione=data.descrizione, titolo_id=data.titolo_id,
              legge_id=data.legge_id, mandato_s=data.mandato_s, ordine=data.ordine, facolta=data.facolta)

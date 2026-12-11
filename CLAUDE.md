@@ -132,6 +132,7 @@ sicurezza): una revisione scritta arriva sul DB vero al primo riavvio, bozze com
 | Nuova revisione | dopo `app/models.py`: `.venv\Scripts\python -m alembic revision --autogenerate -m "…" --rev-id <numero successivo>`, poi rileggi il file |
 | Rigenerare lo schema documentato | `.venv\Scripts\python -m scripts.schema_md` (dopo ogni revisione che cambia lo schema) |
 | Riscrivere il seme | `.venv\Scripts\python -m scripts.seme_json` (dopo una modifica al seed) |
+| Rigenerare il contratto col frontend | dopo una modifica ai modelli di risposta (`app/risposte`): `STATISFY_DB_URL=… .venv\Scripts\python -m scripts.openapi_json`, poi da `frontend/`: `npm run tipi` |
 | DB di prova da zero | `STATISFY_DB_URL=sqlite:///C:/…/prova.db .venv\Scripts\python -m app.seed --reset` |
 | Server di sviluppo | `.claude/launch.json`: `backend` (8000) e `frontend` (5174) |
 

@@ -181,7 +181,7 @@ def test_race_npc_class_entries(client, master):
     npc = {"ruolo": "cittadino", "eta": "anziano", "razza": "umano", "zona": "alba-chiara", "seme": 4,
            "ritocchi": ["livello 45", "ex cortigiana"], "nome": "Elena la Saggia",
            "campi": {"contraddizione": "aiuta i forestieri, ma non si fida di nessuno"},
-           "storia": {"origine": "Nata ad Alba Chiara"}, "knows": "Niente"}
+           "storia": {"origine": "Nata ad Alba Chiara"}, "note": "Niente"}
     r = save(client, master, "npcs", npc)
     assert r.status_code == 201, r.text
     assert r.json()["entry"]["npc_id"] and r.json()["entry"]["data"]["npc"]["livello"] == 45

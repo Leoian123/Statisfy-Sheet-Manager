@@ -8,7 +8,7 @@
    Righe compatte, dettaglio passando sopra; gli elenchi scorrono dentro il loro pannello. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
-import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
+import { abilitaApi, type AbilitaDef, type CatalogoAbilita, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
 import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
 import { DatiComportamento, EffettiSuStatus } from "../components/DatiComportamento";
 import { datiRichiesti, unSolo, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
@@ -20,17 +20,17 @@ import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
-  FILTRO_VUOTO, potenzaC, tipoBreve, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
+  FILTRO_VUOTO, potenzaC, tipoBreve, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoGenitori, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
   moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, GRUPPI_CAMPI, mostra, type GruppoCampi, type Modulo,
 } from "../lib/abilita";
 import { voceDaRicerca } from "../lib/daCompletare";
 import { useBusy } from "../lib/useCharacter";
 import "../styles/abilita.css";
 
-type Fai = (fn: () => Promise<Catalogo>) => Promise<Catalogo | undefined>;
+type Fai = (fn: () => Promise<CatalogoAbilita>) => Promise<CatalogoAbilita | undefined>;
 
 export function Abilita() {
-  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [cat, setCat] = useState<CatalogoAbilita | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
   const [scelta, setScelta] = useState<number | "nuova" | null>(() => voceDaRicerca(window.location.search));  // D360: da «Da completare»
@@ -124,7 +124,7 @@ export function Abilita() {
 }
 
 function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile: creaSimile }: {
-  cat: Catalogo; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
+  cat: CatalogoAbilita; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
   /** D121: l'abilità da cui parte una nuova («Crea una simile»): stessi comportamenti, dato, righe ed effetti */
   base?: AbilitaDef | null; simile?: (id: number) => void;
 }) {
@@ -153,8 +153,8 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
     // la possiede con i suoi flag (D83: «Incantatore») e quando agisce con la sua condizione d'uso (D112: è in `corpo`)
     // D121: con i comportamenti il loro dato; D120, D122: ciò che dà agli status che applica chi la possiede
     const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods), flags, ...corpoPassiva(m, flags) } : {};
-    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m, tutti), ...extra })
-      : abilitaApi.crea({ ...corpo(m, tutti), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
+    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m, tutti), ...corpoGenitori(m), ...extra })
+      : abilitaApi.crea({ ...corpo(m, tutti), ...corpoGenitori(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
     if (!r) return;
     toast("ABILITÀ", [abilita ? `«${m.nome.trim()}» aggiornata: vale subito per chi la conosce.` : `«${m.nome.trim()}» è nel catalogo.`], { gold: !abilita });
     if (!abilita && r.id != null) creata(r.id);
@@ -275,6 +275,20 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
                 {madri.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
               </select>
             </label>}
+            {m.tipo === "skill" && m.deriva_da_id != null && m.sfera_id == null && (
+              <label className="field ab-largo" title="Le altre skill da cui deriva (la sintesi di due rami). Vale dove è richiesta una qualunque di loro; nell'albero di chi la conosce resta sotto la prima">
+                <span className="label">Deriva anche da</span>
+                <select className="input" value="" onChange={(e) => e.target.value && set({ altri_genitori: [...m.altri_genitori, Number(e.target.value)] })}>
+                  <option value="">{m.altri_genitori.length ? "— aggiungi —" : "— nessun'altra —"}</option>
+                  {madri.filter((a) => a.id !== m.deriva_da_id && !m.altri_genitori.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+                </select>
+                {m.altri_genitori.filter((g) => g !== m.deriva_da_id).map((g) => (
+                  <span key={g} className="chip violet ab-chip">{cat.abilita.find((a) => a.id === g)?.nome ?? g}
+                    <button type="button" className="btn ghost icon" aria-label="Togli la skill da cui deriva" onClick={() => set({ altri_genitori: m.altri_genitori.filter((x) => x !== g) })}>✕</button>
+                  </span>
+                ))}
+              </label>
+            )}
           </>
         )}
 
@@ -339,7 +353,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
   );
 }
 
-function Categorie({ cat, busy, fai, errore }: { cat: Catalogo; busy: boolean; fai: Fai; errore: string | null }) {
+function Categorie({ cat, busy, fai, errore }: { cat: CatalogoAbilita; busy: boolean; fai: Fai; errore: string | null }) {
   const [nome, setNome] = useState("");
   async function aggiungi(e: React.FormEvent) {
     e.preventDefault();

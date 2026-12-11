@@ -2,23 +2,16 @@
 // miracolo. Qui si propone e si legge il contesto; l'esito passa da `ticketsApi.decide` (POST /tickets/{id}/decisione).
 // Tutto si indica per id: l'istanza del personaggio, l'abilità del catalogo, il dio, il PG. Dentro una meccanica si
 // mandano i nomi come li scrive l'editor: il server li trasforma in riferimenti prima di salvare.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { AbilitaNuova } from "./abilita";
 import type { Mech } from "./mech";
 import type { Aggiunta } from "./pgAbilita";
 import type { Ticket } from "./tickets";
 
-export type TipoRichiestaAbilita = "evoluzione" | "variante" | "specializzazione" | "miracolo" | "incantesimo";
-
-export interface Ramo { id: number; nome: string; descrizione: string }
-/** Che cosa chi chiede può proporre per un'abilità di un personaggio, e perché no. */
-export interface OpzioniRichieste {
-  istanza_id: number; nome: string; tipo: string;
-  evoluzione: { puo: boolean; motivo: string; in_attesa: number | null; rami: Ramo[] };
-  variante: { puo: boolean; motivo: string };
-  /** D448: il giocatore propone a parole la sua specializzazione; `proposta` = ciò che ha già scritto nella richiesta */
-  specializzazione: { puo: boolean; motivo: string; in_attesa: number | null; proposta?: string };
-}
+export type TipoRichiestaAbilita = Risposte["TipoRichiestaAbilita"];
+export type Ramo = Risposte["Ramo"];
+export type OpzioniRichieste = Risposte["OpzioniRichieste"];
 
 export interface NuovaSkill { nome: string; descrizione?: string; categoria_id?: number | null; mech?: Mech | null; x_ciclo?: number | null }
 export interface ContenutoEvoluzione { istanza_id: number; abilita_id?: number | null; nuova?: NuovaSkill | null }
@@ -54,36 +47,8 @@ export interface ContenutoIncantesimo {
   oggetto_istanza_id?: number | null; uso_id?: number | null;
 }
 
-/** Ciò che serve per decidere senza guardare altro: i nomi accanto agli id del contenuto. */
-export interface ContestoRichiesta {
-  tipo: TipoRichiestaAbilita;
-  righe: [string, string][];
-  /** "" oppure perché oggi la richiesta non si potrebbe eseguire */
-  avviso: string;
-  /** la meccanica del contenuto con i nomi, da mostrare e da rimandare modificata */
-  mech?: Mech | Aggiunta | null;
-  mech_testo?: string;
-  /** il testo della meccanica è già fra le righe: non va ripetuto (lo dice il server, non l'etichetta di una riga) */
-  mech_nelle_righe?: boolean;
-  base_testo?: string;
-  /** l'abilità è un miracolo: c'è la nota sul rapporto con il dio */
-  miracolo?: boolean;
-  /** solo per una specializzazione (D112): l'abilità proposta, con il suo testo (dal catalogo, o quella nuova); e
-   *  l'abilità del ciclo che si chiude, per id: creando lì un'abilità nuova, «Vale usando» parte da lei */
-  abilita_proposta?: { id?: number | null; nome: string; tipo?: string; testo?: string } | null;
-  nodo_abilita_id?: number | null;
-  rami?: Ramo[];
-  categorie?: { id: number; nome: string }[];
-  categoria_madre_id?: number | null;
-  dei?: { id: number; nome: string; dominio: string }[];
-  personaggi?: { id: number; nome: string }[];
-  /** D405: un incantesimo con un nome che il catalogo ha già. «variante» (sfere o effetti diversi): accettando nasce
-   *  una variante collegata, l'originale non cambia; «stessa»: vale la definizione che c'è (D1). */
-  confronto?: { esito: "variante" | "stessa"; originale: LatoConfronto & { id: number }; proposta: LatoConfronto } | null;
-  /** D447: un incantesimo dal grimorio; le sfere del catalogo fra cui il Master sceglie */
-  grimorio?: boolean; sfere?: { id: number; nome: string }[];
-}
-export interface LatoConfronto { nome: string; sfere: string[]; livello_lancio: number | null; mech_testo: string }
+export type ContestoRichiesta = Risposte["ContestoRichiesta"];
+export type LatoConfronto = Risposte["LatoConfronto"];
 
 type Con<T> = T & { motivazione?: string };
 

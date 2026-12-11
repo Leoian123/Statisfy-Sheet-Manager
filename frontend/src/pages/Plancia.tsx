@@ -28,6 +28,7 @@ import { UNITA_RIPOSO, durataRiposo, righeRiposo, righeTurno, secondiRiposo } fr
 import { BattleBanner } from "../components/combat/BattleBanner";
 import { Gesto } from "../components/combat/Gesto";
 import { Rettifica } from "../components/Rettifica";
+import { StatusDiChiunque } from "../components/StatusAddosso";
 import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
 import { Promemoria } from "../components/missioni/Promemoria";
 import { AvvisiRegni } from "../components/regni/Avvisi";
@@ -43,7 +44,6 @@ type Tab = "gruppo" | "tiri" | "incontro" | "forgia" | "assegna" | "altro";
 const nf = (n: unknown) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("it-IT");
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
-const TRUST: Record<string, string> = { Scarso: "bad", Neutrale: "muted", Buono: "good", Eccellente: "gold" };
 const KIND_ORDER: ForgeKind[] = ["titles", "skills", "spells", "miracles"];
 
 export function Plancia() {
@@ -144,10 +144,15 @@ export function Plancia() {
           <NpcPanel board={board} onChanged={refresh} />
           {/* D502: il tempo che passa, dalla plancia, senza andare in «Campagna» */}
           <div className="pl-sec" data-sec="altro"><TempoWin /></div>
-          {/* oggetti, pacchetto C (D168): dare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
+          {/* oggetti, pacchetto C (D168): dare, indossare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
           <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-ogg">
             <header className="win-h" id="pl-ogg">Oggetti</header>
             <div className="win-b"><OggettiDiChiunque onCambio={refreshChars} /></div>
+          </section>
+          {/* dare, togliere e nascondere uno status fuori dagli scontri, a un PG, a un PNG o a una creatura */}
+          <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-sta">
+            <header className="win-h" id="pl-sta">Status</header>
+            <div className="win-b"><StatusDiChiunque onCambio={refresh} /></div>
           </section>
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-log">
             <header className="win-h" id="pl-log">Registro della sessione</header>
@@ -551,7 +556,6 @@ function NpcPanel({ board, onChanged }: { board: Board; onChanged: () => void })
           <div key={n.id} className="pl-npc">
             <div className="pl-li">
               <div className="pl-li-t"><b>{n.name}</b><span className="xs muted">{[n.role, `Lv ${n.level}`].filter(Boolean).join(" · ")}</span></div>
-              <span className={`chip ${TRUST[n.trust] ?? "muted"}`}>{n.trust}</span>
               <button type="button" className="btn ghost" aria-expanded={open === n.id} onClick={() => { setOpen(open === n.id ? null : n.id); setText(""); }}>Nota</button>
             </div>
             {open === n.id && (

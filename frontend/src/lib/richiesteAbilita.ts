@@ -7,7 +7,7 @@ import type {
   TipoRichiestaAbilita,
 } from "../api/richiesteAbilita.ts";
 import { corpoNuova, moduloDaChiusura, problema, type Modulo as ModuloAbilita } from "./abilita.ts";
-import { bozzaDa, erroreBozze, righeDa, type Bozza } from "./modificatori.ts";
+import { bozzaDa, erroreBozze, righeDa, type BozzaModificatore } from "./modificatori.ts";
 import { erroreDati, erroreSuStatus } from "./datiComportamento.ts";
 import { aggiungeQualcosa, soloAggiunta } from "./pgAbilita.ts";
 import { voc } from "./vocabolari.ts";
@@ -28,7 +28,7 @@ export interface Modulo {
   dio_id: number | null; potenza_a: string; potenza_b: string; potenza_c: string; pg_id: number | null;
   /** specializzazione, via "nuova" (D112): l'abilità da creare (come in Mondo → Abilità), i suoi modificatori e i
    *  suoi comportamenti */
-  nuova: ModuloAbilita; modificatori: Bozza[]; flags: string[];
+  nuova: ModuloAbilita; modificatori: BozzaModificatore[]; flags: string[];
   /** D447, un incantesimo dal grimorio: il Master scrive le sfere (per id) e il livello richiesto */
   grimorio: boolean; sfere: number[]; livello: string;
 }

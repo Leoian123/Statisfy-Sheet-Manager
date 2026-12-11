@@ -10,6 +10,7 @@ from sqlalchemy import delete
 from ..auth import (burn_password_check, create_token, current_user, login_limiter, sessione_di, token_claims,
                     user_out, verify_password)
 from .. import accounts, inviti, rientri
+from .. import risposte as RISP
 from ..db import get_db
 from ..models import RevokedToken, User
 from ..schemas import LoginIn
@@ -17,7 +18,7 @@ from ..schemas import LoginIn
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-@router.post("/login")
+@router.post("/login", responses=RISP.forma(RISP.LoginResponse))
 def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
     username = data.username.strip()
     ip = request.client.host if request.client else "?"
@@ -39,7 +40,7 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
     return {"token": create_token(user), "user": user_out(user)}
 
 
-@router.get("/me")
+@router.get("/me", responses=RISP.forma(RISP.User))
 def me(user: User = Depends(current_user)):
     return user_out(user)
 
@@ -57,7 +58,7 @@ def logout(user: User = Depends(current_user), claims: dict = Depends(token_clai
     db.commit()
 
 
-@router.post("/rinnova")
+@router.post("/rinnova", responses=RISP.forma(RISP.LoginResponse))
 def rinnova(user: User = Depends(current_user), claims: dict = Depends(token_claims), db: Session = Depends(get_db)):
     """La sessione resta aperta finché si usa (D505): un token valido ne riceve uno nuovo, della stessa sessione, che
     vale 7 giorni da adesso. Il client lo chiede mentre l'utente è attivo; chi non lo usa per 7 giorni rientra dal
@@ -86,7 +87,7 @@ class ProfileIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=100)
 
 
-@router.post("/password")
+@router.post("/password", responses=RISP.forma(RISP.LoginResponse))
 def change_password(data: PasswordIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Cambio password dell'utente (anche la provvisoria data dal Master). Gli altri dispositivi vengono disconnessi;
     questo riceve un token nuovo. Chi ha rubato un token non può indovinare la password: vale il limite del login."""
@@ -109,7 +110,7 @@ def change_password(data: PasswordIn, request: Request, user: User = Depends(cur
     return {"token": create_token(user), "user": user_out(user)}
 
 
-@router.patch("/me")
+@router.patch("/me", responses=RISP.forma(RISP.User))
 def update_profile(data: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Nome visibile agli altri (il nome utente per il login lo cambia solo il Master)."""
     from .journal import _clean_text
@@ -146,14 +147,14 @@ def _invito_o_errore(db: Session, segreto: str, ip: str):
         raise HTTPException(404, str(e))
 
 
-@router.get("/invito/{segreto}")
+@router.get("/invito/{segreto}", responses=RISP.forma(RISP.InvitoInfo))
 def invito_info(segreto: str, request: Request, db: Session = Depends(get_db)):
     """Prima di mostrare il modulo: l'invito vale? Dà il nome mostrato suggerito e la scadenza."""
     i = _invito_o_errore(db, segreto, request.client.host if request.client else "?")
     return {"nome_suggerito": i.nome_suggerito, "scade_at": i.scade_at}
 
 
-@router.post("/invito/{segreto}", status_code=201)
+@router.post("/invito/{segreto}", status_code=201, responses=RISP.forma(RISP.LoginResponse, 201))
 def invito_usa(segreto: str, data: InvitoUsoIn, request: Request, db: Session = Depends(get_db)):
     """Chi ha il link sceglie nome utente, password e nome mostrato: l'account nasce giocatore ed entra subito."""
     from .journal import _clean_text
@@ -193,7 +194,7 @@ def _rientro_o_errore(db: Session, segreto: str, ip: str):
         raise HTTPException(404, str(e))
 
 
-@router.get("/rientro/{segreto}")
+@router.get("/rientro/{segreto}", responses=RISP.forma(RISP.RientroInfo))
 def rientro_info(segreto: str, request: Request, db: Session = Depends(get_db)):
     """Prima del modulo: il link vale? Dà il nome utente (per accedere le volte dopo), il nome mostrato e la scadenza."""
     r = _rientro_o_errore(db, segreto, request.client.host if request.client else "?")
@@ -201,7 +202,7 @@ def rientro_info(segreto: str, request: Request, db: Session = Depends(get_db)):
     return {"username": u.username, "display_name": u.display_name, "scade_at": r.scade_at}
 
 
-@router.post("/rientro/{segreto}")
+@router.post("/rientro/{segreto}", responses=RISP.forma(RISP.LoginResponse))
 def rientro_usa(segreto: str, data: RientroUsoIn, request: Request, db: Session = Depends(get_db)):
     """Chi ha il link sceglie una password nuova ed entra; le altre sessioni dell'account si chiudono (D505)."""
     ip = request.client.host if request.client else "?"

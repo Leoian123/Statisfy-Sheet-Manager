@@ -545,7 +545,7 @@ L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, 
 
 ## D356 — Uno status si crea al volo dall'editor delle meccaniche
 
-- Come classi, razze e specie: scrivendo un nome che non esiste nell'editor delle meccaniche nasce uno status **abbozzo** con nome e polarità, che si completa poi nel catalogo. Sostituisce l'obbligo di D4 di crearlo prima nel catalogo.
+- Come classi, razze e specie: scrivendo un nome che non esiste nell'editor delle meccaniche nasce uno status **abbozzo** con nome e polarità, che si completa poi nel catalogo. Sostituisce l'obbligo di D4 di crearlo prima nel catalogo. *Estesa l'11/12 (P10 di DA_RIVEDERE), da confermare: lo status nasce allo stesso modo, neutro, anche dall'editor delle concessioni. Per tornare indietro si toglie «status» da `creaTipi` in `components/ConcessioniEditor.tsx`.*
 
 ---
 
@@ -2010,7 +2010,7 @@ miracoli analoghi, dati della specie) restano fuori. Le sue scelte di modello:
   voce per regni e organizzazioni, possedimento, persona scritta a mano) e un CHECK che ne vuole una sola.
 - **I dati del DB vero si convertono** nelle revisioni, non si ricreano.
 - **T5, i doppioni**: una copia sola, quella con colonne e chiavi esterne; una copia che serve per velocità si ricava.
-- **I campi di testo vecchi del PNG**: la fiducia diventa la reputazione del PNG verso il PG; debiti e «cosa sa»
+- **I campi di testo vecchi del PNG** (su fiducia, debiti e «cosa sa» precisata da D536): la fiducia diventa la reputazione del PNG verso il PG; debiti e «cosa sa»
   diventano legami della mappa (Debito / favore, Conoscenza); segreto e storia restano testo, come note del Master.
 - **T6, due modelli per un concetto**: uno solo per concetto, con conversione; dove i due non sono lo stesso concetto
   si dice all'utente invece di unirli.
@@ -2273,6 +2273,90 @@ cambia.
 
 ---
 
+## D530 — Il contratto fra server e frontend: modelli di risposta e tipi generati
+
+Realizza il tema T4 (D523, D526; [A001](../artefatti/A001_mappa_strutture_dati.md)). Le risposte non cambiano, salvo i
+due difetti in fondo.
+
+- **Che cosa manda una rotta** lo dice un modello in `backend/app/risposte`, un modulo per dominio. La rotta lo
+  dichiara con `responses=RISP.forma(Modello)`. I vocabolari chiusi sono quelli del motore, importati.
+- **A run time i modelli non fanno nulla.** `response_model` è escluso: toglierebbe i campi non dichiarati, cambierebbe
+  i numeri, rallenterebbe le rotte più usate, e un modello sbagliato diventerebbe un errore al tavolo. Il costo è solo
+  circa mezzo secondo all'avvio. I modelli sono severi, e il confronto si fa
+  **nei test**: `tests/contratto.py` legge ogni risposta JSON di tutta la suite e fallisce per un campo in più, uno in
+  meno o un tipo diverso. Una risposta che nessun test chiede non è verificata.
+- **I tipi del frontend nascono da lì**: `scripts/openapi_json.py` scrive `frontend/openapi.json`, `npm run tipi` (con
+  `openapi-typescript`) scrive `frontend/src/api/generated/tipi.ts`, e i tipi di `frontend/src/api` sono nomi per
+  `Risposte["…"]`. Due test falliscono se uno dei due file resta indietro. Una chiave che può mancare è `forse()` nel
+  modello e `campo?:` nel tipo; `null` è un valore.
+- **Una rotta nuova dichiara la sua risposta**: un test elenca le sole che non lo fanno, con il motivo (le routine, che
+  non hanno una pagina; l'editor generico delle voci; import ed export del catalogo).
+- **Restano a mano nel frontend**: i corpi delle richieste, la bozza della Forgia e i suoi calcoli (`Draft`,
+  `Computed`: la forma dipende dal tipo di voce) e qualche tipo composto dal client.
+- **Un nome, una forma**: i tipi del frontend che si chiamavano allo stesso modo per cose diverse (StatusDef,
+  CategoriaCorpo, Misura, Membro, TipoDato, Bozza…) hanno nomi diversi, e quelli identici sono uno solo.
+- **I corpi delle modifiche** presi come `dict` sono modelli Pydantic dove il comportamento resta identico
+  (`errors.inviati`: valgono i soli campi scritti, anche quelli scritti null). Restano `dict` la modifica di un PG (i
+  messaggi sui campi vietati o tolti vengono prima della validazione) e la creazione generica di una voce (i campi
+  dipendono dal tipo).
+- **Campi tolti** perché nessuno li leggeva: `library_skills` e `creature_mult` dalle risposte della Forgia e delle
+  regole.
+- **Difetti trovati e corretti**: la chiusura di una missione mandava come `nuova` la riga del database della missione
+  successiva; il dettaglio di un regno mandava un campo interno (`_possedimenti`).
+
+---
+
+## D533 — I riferimenti tipati e il tempo: i temi T3 e T7 della mappa A001
+
+Chiude i temi T3 (riferimenti per stringa o senza chiave esterna) e T7 (tempo) della mappa A001
+([A001](../artefatti/A001_mappa_strutture_dati.md)), come D522 e D523 chiedono. Revisione 0133: i dati si convertono.
+
+**T3, i riferimenti**
+- **I capi di un legame** hanno una colonna per genere con la sua chiave esterna (portatore, regno o organizzazione,
+  possedimento, persona scritta a mano) e un CHECK che ne vuole una sola. `app/estremi.py` è il solo posto che
+  traduce fra le colonne e la chiave delle rotte («pg:3»): i JSON non cambiano. Un esemplare può stare in un legame
+  (D522): chiave «ese:3», fra le scelte del Master. Regni e organizzazioni puntano a `regno`, che ne garantisce il tipo.
+- **La mappa ridisposta**: `mappa_disposizioni` dice di quale PG è la mappa (`char_id`; vuoto = quella del Master); le
+  posizioni stanno in `mappa_posizione`, con i nodi tipati come i capi.
+- **Le chiavi esterne che mancavano** ci sono, con l'ON DELETE di ciò che il programma faceva a mano: un tiro, una
+  richiesta di tiro, un legame e una persona se ne vanno con il PG; una pagina di diario lo perde; un segreto se ne va
+  con il legame; uno scontro perde l'incontro tolto dalla Forgia.
+- **Una derivata** si indica per id (`derivata_id` in `abilita_dato` e `modificatore`). Nei JSON e nel file del seme
+  resta la sua chiave.
+- **Il tipo di una voce indicata** sta in `app/tipi_voce.py` (una chiave esterna verso `voce` non lo garantisce): lo
+  controllano il salvataggio e l'import del catalogo; un test vuole ogni colonna nell'elenco.
+- **Le statistiche della scheda** arrivano al client con il loro `stat_id`.
+
+**T7, il tempo** (`app/quando.py`)
+- **Un momento vero è una data** (`DATETIME`, UTC, vuota se non si sa). Un solo tipo, `Istante`, la legge e la scrive:
+  nel codice e nei JSON resta il testo ISO di sempre. Vale per tutte le colonne `at` e `…_at`.
+- **La sessione di una riga è `sessione_id`** verso `sessione_tavolo`; nei JSON resta il numero.
+- **Ogni registro dice quando allo stesso modo** (`Quando`: sessione, ora di gioco, `at`): usi, ricompense, tiri e
+  rettifiche, diario, novità, reputazione, storia dei regni, report, cambi di regola, contatti. Chi scrive una riga
+  chiama `sessioni.quando(db)`. Nel registro dei contatti l'ora di gioco è l'orologio della campagna, accanto ai
+  presenti che già c'erano: lo studio del tempo asincrono (D261) resta aperto.
+
+**I riferimenti rotti che la conversione trova** si tolgono o si svuotano come il programma già li trattava, con una
+riga nel registro della migrazione. Tornando indietro si perdono i legami con un esemplare.
+
+**Resta com'era, e perché**
+- `regola_cambio.chiave`, `admin_log`, `campaigns.master_name`, i nomi in `uso_abilita.bersagli` e in
+  `incantesimo_visto.chi`: sono storia (D263). `porzione.entita` e `routine.stop` indicano già per id.
+- `roll_oggetto.istanza_id` resta senza chiave esterna: il tiro ricorda la copia anche quando non c'è più.
+- `tipo_danno_sistema` e `tipo_danno_voce_id` restano due colonne (D41).
+- **Serve un modello nuovo, quindi si chiede**: le classi, le razze, i regni e i titoli che la Forgia indica per nome;
+  razza, regno e zona del generatore dei PNG; `status_istanza.chiave`; le statistiche per codice alla creazione di un
+  PG; `campaigns.session` accanto a `sessione_tavolo` (T5).
+
+**Da confermare**:
+- i registri di prima della revisione che non dicevano la sessione (tiri, novità, reputazione, regni, report) restano
+  senza. L'alternativa è ricavarla dall'ora di gioco, che due sessioni possono condividere;
+- i giocatori scelgono un esemplare per un legame solo se compare già in un legame che vedono, come per i PNG;
+- l'autore di un tiro o di una pagina il cui utente non c'è più resta vuoto. L'alternativa è toglierli;
+- `contatto_tempo.ora_gioco` si può togliere con una revisione se lo studio del tempo asincrono vorrà altro.
+
+---
+
 ## D534 — Un concetto, un posto: i temi T5 e T6 della mappa A001
 
 Realizza D523 e D526 per i temi T5, T6 e «Difetti di design per eccezioni» della mappa
@@ -2313,12 +2397,13 @@ Realizza D523 e D526 per i temi T5, T6 e «Difetti di design per eccezioni» del
 | il primo genitore e gli altri (abilità, status) | il primo ha un posto suo (D20, D99, D122), e non è ripetuto nella tabella degli altri |
 | la metamagia di una sfera e la tabella `metamagie` | una è della sfera, l'altra vale per tutte; unirle vuole un'entità nuova |
 | `formula` e `derivata.formula` | due grammatiche: somma di termini e albero; unirle riscrive il motore delle risorse |
-| le colonne che dicono la fonte di una concessione | una forma sola vuole l'entità «fonte», da proporre |
+| le colonne che dicono la fonte di una concessione | l'autore (11/12) le tiene: una forma sola vorrebbe l'entità «fonte» |
 | le colonne di un innesco valide per un'azione sola | grammatica del motore |
 
-**Da confermare**: la fiducia di un PNG (`npcs.trust`) non è convertita. È una sola, verso il gruppo, e la reputazione è
-di un PG: manca a quali PG darla e quanto vale ogni grado. Debiti e «cosa sa» diventano legami quando c'è la forma nuova
-delle estremità (revisione 0133).
+**Le risposte dell'autore** (11/12): la fiducia, «cosa sa» e i debiti di un PNG non diventano né reputazione né legami:
+sono note del Master (D536, che su questo punto precisa D523). Stanno in `npcs.note`, una riga per testo («Fiducia: …»,
+«Sa: …», «Debiti: …»); la fiducia di partenza, «Neutrale», non dice nulla e non diventa una riga. Un passo indietro tiene
+il testo nelle note. Le colonne che dicono la fonte di una concessione restano sei: niente entità «fonte».
 
 ---
 
@@ -3140,7 +3225,7 @@ Riassunto in [D99_D100.md](archivio/D99_D100.md). Revisione `0027_fusione_nodi.p
 1728. **L'ultimo elemento di `abilita.catena` non è più «la radice»**: una sintesi può averne due. Chi la cercava usa `abilita.radici`.
 1729. **I nodi validi (D64) comprendono le voci la cui definizione discende per un genitore in più.** Una sintesi sta sotto il primo genitore e compare anche dove è richiesto l'altro, una volta sola. Estende la scelta 1117.
 1730. **Il grado complessivo si calcola per definizione**: la radice e ogni abilità che ne discende, ognuna una volta. Precisa la scelta 1112.
-1731. **Nessuna rotta e nessuna schermata scrivono i genitori in più.** D99 chiede solo lo schema: `imposta_genitori` la usano i test e la userà la richiesta di sintesi. `rami` di una definizione conta i figli per ogni genitore; `genitori_ids` li elenca.
+1731. **Nessuna rotta e nessuna schermata scrivono i genitori in più.** D99 chiede solo lo schema: `imposta_genitori` la usano i test e la userà la richiesta di sintesi. `rami` di una definizione conta i figli per ogni genitore; `genitori_ids` li elenca. *Superata l'11/12 (P8 di DA_RIVEDERE): li scrive l'editor delle abilità, «Deriva anche da», con `genitori_ids` in `POST` e `PATCH /api/abilita`; senza il campo restano come sono.*
 
 ### D91–D95: insight in tutti i versi, progresso oltre X, riapprendere, insight una volta (1800–1819)
 

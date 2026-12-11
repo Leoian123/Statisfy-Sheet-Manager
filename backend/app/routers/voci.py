@@ -49,7 +49,7 @@ class _Tipo:
 
 
 def _abilita(sottotipo: str) -> _Tipo:
-    return _Tipo(R_abilita.AbilitaIn, R_abilita.crea, "abilita", "abilita", tipo=sottotipo)
+    return _Tipo(R_abilita.NuovaIn, R_abilita.crea, "abilita", "abilita", tipo=sottotipo)
 
 
 # Il vocabolario dei tipi che si creano da qui: ogni riga rimanda alla rotta che il tipo ha già.

@@ -77,14 +77,14 @@ def resources_of(ri: dict) -> dict:
 
 
 def stats_out(stats: list[dict], master: bool = True) -> list[dict]:
-    """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`, `mods`), con il totale.
+    """Righe di statistica per le risposte: senza i campi interni (`flags`, `mods`), con il totale.
     Una statistica toccata da un modificatore porta in `modificatori` la spiegazione del calcolo (D17): base, valore,
     applicati e scartati con il motivo."""
     out = []
     for r in stats:
         # la colonna «Oggetti» si calcola in lettura dai modificatori che vengono dagli oggetti del portatore, come la
         # colonna «Titoli» (pacchetto B, D164): non si salva
-        riga = {**statistiche.pubblica(r), "oggetti": rules.oggetti_di(r.get("mods")), "note": r.get("note"),
+        riga = {"stat_id": r.get("stat_id"), **statistiche.pubblica(r), "oggetti": rules.oggetti_di(r.get("mods")), "note": r.get("note"),
                 "total": rules.stat_total(r)}
         sp = rules.stat_spiegazione(r)
         if sp:
@@ -170,6 +170,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         # D507: con il testo che il PG legge adesso; al Master anche le parti con le condizioni
         "oggetti": oggetto_parti.leggi(object_session(c), c, oggetti.di(object_session(c), c), master=master),
         "combat": combat, "death": c.death,
+        "ubiquita": pg_abilita.ha_flag(object_session(c), c, "ubiquita"),  # D532: agisce anche fuori dallo scontro
         "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
         "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
@@ -218,8 +219,7 @@ def npc_out(n: Npc) -> dict:
     """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
     scritto prima del catalogo non c'è più)."""
     nome = razze.nome_di(object_session(n), n) if n.razza_id is not None else ""
-    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
-                                        "knows", "debts", "last", "secret")} | {
+    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "note", "last", "secret")} | {
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
         # D496: dove sta, per id (facoltativo)
         "possedimento": _possedimento_breve(n),

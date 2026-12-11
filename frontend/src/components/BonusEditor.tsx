@@ -3,13 +3,13 @@
    salvando, nascono in un solo gesto la passiva e la concessione: dopo, la passiva sta fra le concessioni e si
    modifica da Mondo → Abilità come ogni altra. Che cosa fa ai numeri lo decide solo il server. */
 import type { Concessione } from "../api/titoli";
-import type { Bozza } from "../lib/modificatori";
+import type { BozzaModificatore } from "../lib/modificatori";
 import { bonusTesti } from "../lib/titoli";
 import { ModificatoriEditor } from "./ModificatoriEditor";
 
 /** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «la classe». `concessioni` = quelle salvate. */
 export function BonusEditor({ id, righe, onChange, nome, onNome, vincolata, onVincolata, concessioni, fonte, disabled }: {
-  id: string; righe: Bozza[]; onChange: (r: Bozza[]) => void; nome: string; onNome: (n: string) => void;
+  id: string; righe: BozzaModificatore[]; onChange: (r: BozzaModificatore[]) => void; nome: string; onNome: (n: string) => void;
   vincolata: boolean; onVincolata: (v: boolean) => void; concessioni: Concessione[]; fonte: string; disabled?: boolean;
 }) {
   const gia = bonusTesti(concessioni);

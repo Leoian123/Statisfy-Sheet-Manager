@@ -101,7 +101,7 @@ from . import attori
 from .portatore import e_portatore
 from . import portatore as PT
 from . import concessioni as CN
-from . import accesso, decisioni, gruppi, inneschi, rules
+from . import accesso, decisioni, gruppi, inneschi, rules, sessioni
 from . import organizzazioni as OR
 from . import reputazione as RP
 from . import regni as RG
@@ -934,7 +934,7 @@ def _report_api(db: Session, r: MissioneReport) -> dict:
     da = _entita(db, "pg", r.da_pg_id) if r.da_pg_id is not None else {
         "tipo": "assente", "id": None, "nome": r.da_nome, "presente": False}
     return {"id": r.id, "da": da, "a": _entita(db, "pg", r.a_pg_id), "obiettivi": list(r.obiettivi or []),
-            "nota": r.nota, "creato_at": r.creato_at, "ora": r.ora, "calendario": _calendario(db, r.ora)}
+            "nota": r.nota, "creato_at": r.at, "ora": r.ora_gioco, "calendario": _calendario(db, r.ora_gioco)}
 
 
 def _detto(ricevuti: list[MissioneReport]) -> dict[int, dict]:
@@ -1718,9 +1718,9 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
                        ": aprila tu."))
     successiva = None
     if f.apre_missione_id is not None:
-        nuova = db.get(Missione, f.apre_missione_id)
-        successiva = {"id": nuova.id, "titolo": nuova.titolo}
-        note.append(f"È pronta la missione successiva «{nuova.titolo}»: aprila tu (D259), anche dopo averla "
+        seguente = db.get(Missione, f.apre_missione_id)
+        successiva = {"id": seguente.id, "titolo": seguente.titolo}
+        note.append(f"È pronta la missione successiva «{seguente.titolo}»: aprila tu (D259), anche dopo averla "
                     "ritoccata.")
     return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva, "exp": exp,
             "nuova": nuova}
@@ -2702,7 +2702,7 @@ def manda_report(db: Session, user: User, p: MissionePartecipazione, dati: Repor
     foto = [{"id": o.id, "testo": o.testo, "spuntato": o.spuntato_at is not None, "conteggio": o.conteggio,
              "conteggio_totale": o.conteggio_totale, "segreto": o.segreto} for o in noti]
     r = MissioneReport(partecipazione_id=p.id, da_pg_id=da.id, da_nome=da.name[:120], a_pg_id=a.id, obiettivi=foto,
-                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], creato_at=_ora(), ora=_ora_gioco(db))
+                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], **sessioni.quando(db))
     db.add(r)
     db.flush()
     return r

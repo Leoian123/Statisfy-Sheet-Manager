@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from .. import regni as RG
 from .. import reputazione as RP
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -85,12 +86,12 @@ def _pg(db: Session, char_id: int) -> Character:
 
 # ---------------------------------------------------------------- le scale
 
-@router.get("/scale", dependencies=master)
+@router.get("/scale", dependencies=master, responses=RISP.forma(list[RISP.Scala]))
 def scale(db: Session = Depends(get_db)):
     return [RP.scala_api(db, s) for s in RP.scale(db)]
 
 
-@router.post("/scale", status_code=201, dependencies=master)
+@router.post("/scale", status_code=201, dependencies=master, responses=RISP.forma(RISP.Scala, 201))
 def crea_scala(data: ScalaIn, db: Session = Depends(get_db)):
     s = _fai(db, RP.crea_scala, db, data.nome, data.bersaglio, data.portata, [f.model_dump() for f in data.fasce],
              tipo_organizzazione_id=data.tipo_organizzazione_id)
@@ -98,7 +99,7 @@ def crea_scala(data: ScalaIn, db: Session = Depends(get_db)):
     return RP.scala_api(db, s)
 
 
-@router.patch("/scale/{sid}", dependencies=master)
+@router.patch("/scale/{sid}", dependencies=master, responses=RISP.forma(RISP.Scala))
 def modifica_scala(sid: int, data: ScalaModifica, db: Session = Depends(get_db)):
     s = _fai(db, RP.modifica_scala, db, sid, portata=data.portata,
              righe=[f.model_dump() for f in data.fasce] if data.fasce is not None else None)
@@ -108,7 +109,7 @@ def modifica_scala(sid: int, data: ScalaModifica, db: Session = Depends(get_db))
 
 # ---------------------------------------------------------------- le reputazioni di un PG
 
-@router.get("/pg/{char_id}")
+@router.get("/pg/{char_id}", responses=RISP.forma(list[RISP.RigaReputazione]))
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D336: le reputazioni del PG, con la fascia e il numero, per il suo giocatore e per il Master. D489: verso un
     regno nascosto che il PG non conosce il bersaglio è «????» (il Master vede tutto)."""
@@ -120,7 +121,7 @@ def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depen
     return png_nomi.Nomi(db, pg).maschera(out, testi=png_nomi.citati(out))
 
 
-@router.post("/pg/{char_id}", dependencies=master)
+@router.post("/pg/{char_id}", dependencies=master, responses=RISP.forma(RISP.ReputazionePgNuovoEsito))
 def rettifica(char_id: int, data: RettificaIn, db: Session = Depends(get_db)):
     c = _pg(db, char_id)
     riga = _fai(db, RP.cambia, db, c, data.bersaglio.tipo, data.bersaglio.id, delta=data.delta, valore=data.valore,
@@ -129,7 +130,7 @@ def rettifica(char_id: int, data: RettificaIn, db: Session = Depends(get_db)):
     return {"riga": riga, "reputazione": RP.per_scheda(db, c)}
 
 
-@router.delete("/pg/{char_id}/{rid}", dependencies=master)
+@router.delete("/pg/{char_id}/{rid}", dependencies=master, responses=RISP.forma(RISP.ReputazionePgToltoEsito))
 def togli(char_id: int, rid: int, motivo: str = "", db: Session = Depends(get_db)):
     c = _pg(db, char_id)
     _fai(db, RP.togli, db, c, rid, motivo)
@@ -137,6 +138,6 @@ def togli(char_id: int, rid: int, motivo: str = "", db: Session = Depends(get_db
     return {"reputazione": RP.per_scheda(db, c)}
 
 
-@router.get("/pg/{char_id}/storia", dependencies=master)
+@router.get("/pg/{char_id}/storia", dependencies=master, responses=RISP.forma(list[RISP.EventoReputazione]))
 def storia(char_id: int, db: Session = Depends(get_db)):
     return RP.storia(db, _pg(db, char_id))

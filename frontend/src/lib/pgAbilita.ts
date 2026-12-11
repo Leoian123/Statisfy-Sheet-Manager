@@ -73,6 +73,7 @@ export function specializzazioneDi(a: AbilitaConosciuta, lista: AbilitaConosciut
 /** D112: da dove viene un'abilità, da leggere sotto il suo nome: «dalla specializzazione di Dardo Arcano, ciclo 1»,
  *  oppure «da Amici dei Draghi» per ogni altra fonte. "" se è solo del personaggio. */
 export function provenienza(a: AbilitaConosciuta, lista: AbilitaConosciuta[] = []): string {
+  if (a.concessa_da?.fonte_tipo === "variante") return `dalla ${a.concessa_da.fonte.charAt(0).toLowerCase()}${a.concessa_da.fonte.slice(1)}`;
   const s = specializzazioneDi(a, lista);
   if (s) return `dalla specializzazione di ${s.nodo.nome}, ciclo ${s.part.ciclo_nodo ?? s.part.ciclo}`;
   if (a.particolarita_id != null) return a.concessa_da?.fonte ? `dalla specializzazione di ${a.concessa_da.fonte}` : "da una specializzazione";

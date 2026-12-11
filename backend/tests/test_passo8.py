@@ -217,7 +217,7 @@ def test_database_refuses_incoherent_rows(client, master):
         assert not rifiutata(**buona)
         assert rifiutata(**{**buona, "voce_id": None})                                    # nessuna fonte
         assert rifiutata(**{**buona, "statistica_id": None})                              # nessun bersaglio
-        assert rifiutata(**{**buona, "derivata": "evasione"})                             # due bersagli
+        assert rifiutata(**{**buona, "derivata_id": 1})                             # due bersagli
         assert rifiutata(**{**buona, "bersaglio_tipo": "potenza"})                        # bersaglio non coerente
         assert rifiutata(**{**buona, "bersaglio_tipo": "derivata", "statistica_id": None})  # derivata senza chiave
         assert rifiutata(**{**buona, "tipo": "moltiplica"})
@@ -228,7 +228,7 @@ def test_database_refuses_incoherent_rows(client, master):
         fk = {f["name"]: f for f in inspect(conn).get_foreign_keys("modificatore")}
         # D112, revisione 0034: una riga è sempre di una voce del catalogo, mai di una specializzazione
         assert "fk_modificatore_particolarita_id_particolarita" not in fk
-        assert {f["referred_table"] for f in fk.values()} == {"voce", "abilita", "statistica", "risorsa",
+        assert {f["referred_table"] for f in fk.values()} == {"voce", "abilita", "statistica", "risorsa", "derivata",
                                                                  "status"}  # `status_id`: D112, revisione 0032
 
 
@@ -336,7 +336,7 @@ def test_status_changes_totals_maxima_and_derived_and_explains_it(client, master
     assert v1 == pytest.approx(v0 * 1.2)                                   # due stack: +20%
     sp = riga(c, "VIT")["modificatori"]
     assert sp["valore"] == pytest.approx(v1) and [(x["nome"], x["effetto"]) for x in sp["applicati"] if x["origine"] == "status"] == [("Tempra ×2", "+20%")]
-    assert riga(c, "VIT")["total"] == v1 and "mods" not in riga(c, "VIT") and "stat_id" not in riga(c, "VIT")
+    assert riga(c, "VIT")["total"] == v1 and "mods" not in riga(c, "VIT") and riga(c, "VIT")["stat_id"]
     # il massimo degli HP: la formula legge la VIT modificata, poi il bonus fisso dello status (per stack)
     hp_max = lambda x: next(r for r in x["risorse"] if r["codice"] == "HP")["max"]  # noqa: E731
     assert hp_max(c) == pytest.approx(hp_max(prima) + (v1 - v0) * 15 + 200)

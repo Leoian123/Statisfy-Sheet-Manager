@@ -28,7 +28,7 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -40,9 +40,10 @@ from .. import calendario as CAL
 from .. import eventi as EV
 from .. import inneschi as IN
 from .. import visione as V
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..errors import validate
+from ..errors import inviati
 from ..models import Porzione, User
 from .journal import _clean_text
 from .tickets import _CREATE_LOCK, _chars, _names, _out, check_limits
@@ -60,7 +61,7 @@ def _entita(valori: list[str]) -> list[tuple[str, int]]:
     return out
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.LetturaCalendario))
 def leggi(da: int | None = None, a: int | None = None, pg_id: int | None = None,
           genere: list[str] = Query(default_factory=list), entita: list[str] = Query(default_factory=list),
           user: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -122,13 +123,13 @@ def _fai(db: Session, fn, *args, **kw):
         raise HTTPException(422, str(e)) from None
 
 
-@router.get("/eventi")
+@router.get("/eventi", responses=RISP.forma(list[RISP.Innesco]))
 def eventi(user: User = Depends(current_user), db: Session = Depends(get_db)):
     adesso = IN._adesso(db)
     return [IN.api(db, i, adesso) for i in EV.miei(db, user)]
 
 
-@router.post("/eventi", status_code=201)
+@router.post("/eventi", status_code=201, responses=RISP.forma(RISP.Innesco, 201))
 def crea_evento(data: EventoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     pg = accesso.pg_visibile(db, user, data.pg_id) if user.role == "master" else accesso.mio_pg(db, user, data.pg_id)
     i = _fai(db, EV.crea_personale, db, pg, **data.model_dump(exclude={"pg_id"}))
@@ -136,12 +137,10 @@ def crea_evento(data: EventoIn, user: User = Depends(current_user), db: Session 
     return IN.api(db, i)
 
 
-@router.patch("/eventi/{iid}")
-def modifica_evento(iid: int, body: dict = Body(...), user: User = Depends(current_user),
+@router.patch("/eventi/{iid}", responses=RISP.forma(RISP.Innesco))
+def modifica_evento(iid: int, data: EventoDati, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
-    data = validate(EventoDati, body)
-    campi = {k: v for k, v in data.model_dump().items() if k in body}
-    i = _fai(db, EV.modifica_personale, db, user, iid, **campi)
+    i = _fai(db, EV.modifica_personale, db, user, iid, **inviati(data))
     db.commit()
     return IN.api(db, i)
 
@@ -152,7 +151,7 @@ def elimina_evento(iid: int, user: User = Depends(current_user), db: Session = D
     db.commit()
 
 
-@router.post("/eventi/proposte", status_code=201)
+@router.post("/eventi/proposte", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def proponi_evento(data: PropostaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Un giocatore propone un evento del mondo con un suo PG (D383): una richiesta di decisione «evento»."""
     contenuto = data.model_dump(mode="json", exclude={"motivazione"})
@@ -200,26 +199,22 @@ def _porzione(db: Session, pid: int) -> Porzione:
     return p
 
 
-def _campi(body: dict) -> dict:
-    data = validate(PorzioneIn, body)
-    return {k: v for k, v in data.model_dump().items() if k in body}
-
-
-@router.get("/porzioni", dependencies=[Depends(require_master)])
+@router.get("/porzioni", dependencies=[Depends(require_master)], responses=RISP.forma(list[RISP.Porzione]))
 def porzioni(db: Session = Depends(get_db)):
     return PZ.elenco(db)
 
 
-@router.post("/porzioni", status_code=201, dependencies=[Depends(require_master)])
-def crea_porzione(body: dict = Body(...), db: Session = Depends(get_db)):
-    p = _pz(db, PZ.crea, db, _campi(body))
+@router.post("/porzioni", status_code=201, dependencies=[Depends(require_master)],
+             responses=RISP.forma(RISP.Porzione, 201))
+def crea_porzione(data: PorzioneIn, db: Session = Depends(get_db)):
+    p = _pz(db, PZ.crea, db, inviati(data))
     db.commit()
     return PZ.api(db, p)
 
 
-@router.patch("/porzioni/{pid}", dependencies=[Depends(require_master)])
-def modifica_porzione(pid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    p = _pz(db, PZ.imposta, db, _porzione(db, pid), _campi(body))
+@router.patch("/porzioni/{pid}", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Porzione))
+def modifica_porzione(pid: int, data: PorzioneIn, db: Session = Depends(get_db)):
+    p = _pz(db, PZ.imposta, db, _porzione(db, pid), inviati(data))
     db.commit()
     return PZ.api(db, p)
 
@@ -230,12 +225,13 @@ def elimina_porzione(pid: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.get("/porzioni/{pid}/lettura", dependencies=[Depends(require_master)])
+@router.get("/porzioni/{pid}/lettura", dependencies=[Depends(require_master)],
+            responses=RISP.forma(RISP.LetturaPorzione))
 def leggi_porzione(pid: int, db: Session = Depends(get_db)):
     return _pz(db, PZ.leggi, db, _porzione(db, pid))
 
 
-@router.get("/confronto", dependencies=[Depends(require_master)])
+@router.get("/confronto", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.ConfrontoPorzioni))
 def confronto(a: int, b: int, db: Session = Depends(get_db)):
     return _pz(db, PZ.confronta, db, _porzione(db, a), _porzione(db, b))
 
@@ -247,12 +243,13 @@ class SessioneIn(BaseModel):
     ora_inizio: int | None = Field(..., ge=0)
 
 
-@router.get("/sessioni", dependencies=[Depends(current_user)])
+@router.get("/sessioni", dependencies=[Depends(current_user)], responses=RISP.forma(list[RISP.SessioneTavolo]))
 def sessioni(db: Session = Depends(get_db)):
     return SS.elenco(db)
 
 
-@router.patch("/sessioni/{numero}", dependencies=[Depends(require_master)])
+@router.patch("/sessioni/{numero}", dependencies=[Depends(require_master)],
+              responses=RISP.forma(list[RISP.SessioneTavolo]))
 def correggi_sessione(numero: int, data: SessioneIn, db: Session = Depends(get_db)):
     try:
         SS.correggi(db, numero, data.ora_inizio)
@@ -272,7 +269,8 @@ class PresentiIn(BaseModel):
     pg_ids: list[int] | None = Field(None, max_length=200)
 
 
-@router.put("/sessioni/{numero}/presenti", dependencies=[Depends(require_master)])
+@router.put("/sessioni/{numero}/presenti", dependencies=[Depends(require_master)],
+            responses=RISP.forma(list[RISP.SessioneTavolo]))
 def imposta_presenti(numero: int, data: PresentiIn, db: Session = Depends(get_db)):
     """Chi è al tavolo nella sessione `numero` (D406). Le azioni di gruppo toccano solo i presenti."""
     try:
@@ -284,7 +282,7 @@ def imposta_presenti(numero: int, data: PresentiIn, db: Session = Depends(get_db
     return SS.elenco(db)
 
 
-@router.get("/sessioni/{numero}/racconto")
+@router.get("/sessioni/{numero}/racconto", responses=RISP.forma(RISP.RaccontoSessione))
 def racconto(numero: int, pg_id: int | None = None, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     """Il racconto della serata (D409): gesti, scontri con l'esito, tempo passato, diario, EXP e bottino."""

@@ -101,7 +101,9 @@
   .sh-head { padding: 10px 16px 0; padding-top: max(10px, env(safe-area-inset-top, 0px)); }
   .sh-mobile-prof { display: block; margin-left: auto; }
   .sh-pick + .sh-mobile-prof { margin-left: 0; }
-  .sh-pick .input { max-width: 46vw; }
+  .sh-head-r { flex-wrap: wrap; }
+  .sh-head-r > * { min-width: 0; }
+  .sh-pick .input { max-width: min(46vw, 100%); }
   .sh-tab { min-height: 44px; }
   .sh-body > main#view { padding: 16px 16px calc(84px + env(safe-area-inset-bottom, 0px)); }
   .sh-bottom {

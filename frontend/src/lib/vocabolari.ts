@@ -1,61 +1,16 @@
 // D524: i vocabolari chiusi del motore e i loro nomi arrivano dal server (`GET /api/rules`, `vocabolari`, da
 // `app/vocabolari.py`): il frontend non ne tiene copie. AppData li imposta all'avvio (come i calendari, D380); le
 // funzioni pure li leggono da qui. Prima che arrivino gli elenchi sono vuoti.
+import type { Risposte } from "../api/generated/tipi";
 
-export interface Opzione { v: string; nome: string }
-export interface UnitaTempo { chiave: string; uno: string; tanti: string; secondi: number }
-
-export interface Vocabolari {
-  romani: string[];
-  posizioni: string[];
-  /** le posizioni sull'asse della distanza, in ordine (quelle che «sposta» muove) */
-  distanze: string[];
-  /** le unità del tempo di gioco (app/mech.py `CD_SECONDI`): minuti, ore, giorni, settimana, mesi (30 g), anni (360 g, D315) */
-  unita_tempo: UnitaTempo[];
-  /** la regola `turno_secondi` (D461) */
-  turno_secondi: number;
-  /** D528: i numeri delle regole che i testi del client citano, per chiave (`regola`) */
-  regole: Record<string, number>;
-  /** D528: gli atteggiamenti di un PNG, in ordine, con il nome mostrato */
-  atteggiamenti: Opzione[];
-  /** D522: i tipi di portatore (PG, PNG, esemplare) con il nome mostrato */
-  portatori: { v: string; nome: string; plurale: string }[];
-  /** i gradi e i valori di Fede dell'anteprima della potenza di un miracolo (D16, D67) */
-  anteprima_potenza: { gradi: number[]; fedi: number[] };
-  visione: {
-    gradi: string[]; campi: Opzione[]; osservatori: Opzione[]; dati: Opzione[];
-    /** i dati che si sanno o no (D373): grado 0 o 3, senza campo */
-    narrativo: string[];
-    /** i dati che hanno campi */
-    portatori: string[];
-  };
-  /** tipo di voce → nome mostrato */
-  tipi_voce: Record<string, string>;
-  tipi_abilita: { v: string; nome: string; plurale: string }[];
-  tipi_richiesta_abilita: string[];
-  fiducia: string[];
-  organizzazioni: {
-    flag: { v: string; nome: string; spiega: string }[];
-    generi_requisito: { v: string; nome: string; tipo_voce: string | null }[];
-  };
-  comportamenti: {
-    dati_richiesti: Record<string, string | null>;
-    un_solo: string[];
-    ogni_tipo: { rif: string; per: string[] };
-    flag_danno: string[];
-    si_consumano: string[];
-  };
-  /** le origini dei punti di una statistica, in ordine (i nomi in `RulesConfig.sources`) */
-  fonti_punti: string[];
-  diario: { title: number; body: number; tags: number; tag: number; attachments: number };
-  /** per ogni grado di maestria da 0 a 10, la chiave della rarità del suo colore */
-  rarita_del_grado: string[];
-}
+export type Opzione = Risposte["Opzione"];
+export type UnitaTempo = Risposte["UnitaTempo"];
+export type Vocabolari = Risposte["Vocabolari"];
 
 const VUOTI: Vocabolari = {
   romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], portatori: [], anteprima_potenza: { gradi: [], fedi: [] },
   visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [] },
-  tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [], fiducia: [],
+  tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [],
   organizzazioni: { flag: [], generi_requisito: [] },
   comportamenti: { dati_richiesti: {}, un_solo: [], ogni_tipo: { rif: "*", per: [] }, flag_danno: [], si_consumano: [] },
   fonti_punti: [], diario: { title: 0, body: 0, tags: 0, tag: 0, attachments: 0 }, rarita_del_grado: [],

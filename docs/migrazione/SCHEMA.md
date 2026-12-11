@@ -7,7 +7,7 @@ Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [IN
 Convenzioni valide per tutte le tabelle:
 - `id INTEGER PK`; ogni riferimento è una FK vera con `PRAGMA foreign_keys=ON`;
 - vincoli con nomi secondo la convenzione della `MetaData` (D5);
-- `created_at` e `updated_at` in testo ISO, come oggi;
+- i momenti veri (`created_at`, `…_at`, `at`) sono date (`DATETIME`, UTC), testo ISO nelle risposte (D533, revisione `0133`);
 - `version` per il blocco ottimistico sulle tabelle che si modificano dalle API, come oggi su `characters`.
 
 ---
@@ -356,7 +356,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 ### 3.7g `regola_cambio`: la traccia dei cambi di regola (D419, revisione `0102`)
 
 Una riga per ogni cambio del valore di una regola: `chiave`, `prima` (NULL = la riga non c'era), `dopo`, `utente_id`
-FK users ON DELETE SET NULL (NULL = il sistema), `at` (ISO), `sessione` e `ora_gioco` (di quel momento). La scrive solo
+FK users ON DELETE SET NULL (NULL = il sistema), `at`, `sessione_id` e `ora_gioco` (la forma di ogni registro, D533). La scrive solo
 `regole.imposta`; la leggono `GET /api/regole/storia` e il racconto della sessione per il Master. Non è catalogo.
 Scelta 5375.
 
@@ -389,7 +389,7 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 | statistica_id | FK statistica NULL. Obbligatoria per `statistica` e `contributo`. |
 | risorsa_id | FK risorsa NULL. Per `risorsa_max` è obbligatoria. Per `costo` è facoltativa: vuota = ogni costo dell'azione. |
 | status_id | FK status NULL (D112, revisione `0032`). Obbligatoria per `intensita_status`, vietata per gli altri bersagli (CHECK `status_id`). Vale anche per gli status che ne derivano. |
-| derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
+| derivata_id | FK derivata NULL: la derivata (dalla revisione `0133`; prima la sua chiave, che resta nei JSON e nel file del seme) |
 | parametro | TEXT NULL: il parametro della formula (`divisore`, e per critico e blocco `tetto`: D69). NULL = il valore finale. Per `contributo` è obbligatorio: `fattore` oppure `divisore`. |
 | tipo | `imposta`, `somma` (bonus fisso, D25), `aumenta` (percentuale, D17) o, da D395 (revisione `0097`), `tetto` (il valore non supera questo; ultimo passo) |
 | ~~fonte~~ | **Tolta dalla revisione `0037` (D113 §2)**, con il vincolo `ck_modificatore_fonte`. Era `passiva` o `attiva` (D17). Se una riga è un **effetto in corso** o un **effetto permanente** lo decide chi la porta: uno status è in corso, un'abilità passiva è permanente (`modificatori.effetto_di`). Scritto in una colonna permetteva dati contraddittori. |

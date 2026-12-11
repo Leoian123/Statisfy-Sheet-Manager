@@ -65,7 +65,6 @@ def statici() -> dict:
         "portatori": [{"v": t, "nome": PT.NOMI[t], "plurale": PT.NOMI_PLURALE[t]} for t in PT.TIPI],  # D522
         "atteggiamenti": [{"v": a, "nome": n} for a, n in PNG.NOMI_ATTEGGIAMENTI.items()],
         "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},
-        "fiducia": list(rules.TRUST_LEVELS),
         "organizzazioni": {
             "flag": [{"v": f, "nome": OR.NOMI_FLAG[f][0], "spiega": OR.NOMI_FLAG[f][1]} for f in OR.FLAG_TIPO],
             "generi_requisito": [{"v": g, "nome": OR.NOMI_GENERE[g], "tipo_voce": OR.TIPO_VOCE_REQUISITO.get(g)}

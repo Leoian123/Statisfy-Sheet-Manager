@@ -4,17 +4,17 @@
    Pensata per una partita in corso: la bozza sopravvive al cambio di pagina, i campi dell'archivio si salvano da soli
    quando si esce dal campo, niente finestre del browser. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { voc } from "../lib/vocabolari";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorText } from "../api/client";
 import {
-  pngApi, type Bozza, type Catalogo, type Combattimento, type Comparsa, type Controllo, type NuovoOut, type Ritratto, type Strati,
+  pngApi, type BozzaPng, type CatalogoPng, type Combattimento, type Comparsa, type Controllo, type NuovoOut, type Ritratto, type Strati,
 } from "../api/png";
 import type { Npc } from "../api/types";
 import { AbilitaPng } from "../components/AbilitaPersonaggio";
 import { TalentiPng } from "../components/TalentiPersonaggio";
 import { MaledizioniPortatore } from "../components/Maledizioni";
 import { OggettiPortatore } from "../components/oggetti/GestioneOggetti";
+import { StatusPortatore } from "../components/StatusAddosso";
 import { Avatar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
@@ -25,7 +25,7 @@ import { RivelaA } from "../components/visione/RivelaA";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
 import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
-import { AliasPng, StatusPng } from "../components/png/PersonePng";
+import { AliasPng } from "../components/png/PersonePng";
 import { conferma } from "../lib/conferma";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
@@ -40,7 +40,7 @@ function useSessione<T>(chiave: string, iniziale: () => T): [T, (v: T) => void] 
   return [v, set];
 }
 
-const haScritto = (b: Bozza) => Object.values(b.campi).some((v) => v.trim()) || !!b.nome?.trim();
+const haScritto = (b: BozzaPng) => Object.values(b.campi).some((v) => v.trim()) || !!b.nome?.trim();
 
 export function Png() {
   const { cat, err } = useCatalogo();
@@ -48,7 +48,7 @@ export function Png() {
   const tab = (TABS.includes(params.get("tab") as Tab) ? params.get("tab") : "nuovo") as Tab;
   const apri = Number(params.get("id")) || null;
   const vai = (t: Tab, id?: number) => setParams(id ? { tab: t, id: String(id) } : { tab: t }, { replace: true });
-  const [bozza, setBozza] = useSessione<Bozza>("png-bozza", () => bozzaNuova());
+  const [bozza, setBozza] = useSessione<BozzaPng>("png-bozza", () => bozzaNuova());
   const [comparse, setComparse] = useSessione<ComparseStato>("png-comparse", () => ({ righe: null, seme: null, salvate: false }));
   if (err) return <Win title="PNG"><p className="hint bad">{err}</p></Win>;
   if (!cat) return <Loading text="Leggo i preset dei PNG…" />;
@@ -75,7 +75,7 @@ export function Png() {
 }
 
 /* ================= Nuovo ================= */
-function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: Catalogo; bozza: Bozza; setBozza: (b: Bozza) => void; onSalvato: (id: number) => void }) {
+function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: CatalogoPng; bozza: BozzaPng; setBozza: (b: BozzaPng) => void; onSalvato: (id: number) => void }) {
   const toast = useToast();
   const [out, setOut] = useState<NuovoOut | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -150,7 +150,7 @@ function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: Catalogo; bozza: Bozz
             <input className="input num" type="number" min={1} max={999} value={bozza.livello ?? ""} placeholder={s ? String(s.livello) : ""}
               onChange={(e) => setBozza({ ...bozza, livello: e.target.value })} /></label>
           <label className="png-f"><span className="label">Genere</span>
-            <select className="input" value={bozza.genere ?? ""} onChange={(e) => setBozza({ ...bozza, genere: e.target.value as Bozza["genere"] })}>
+            <select className="input" value={bozza.genere ?? ""} onChange={(e) => setBozza({ ...bozza, genere: e.target.value as BozzaPng["genere"] })}>
               <option value="">pescato{s ? ` (${s.genere === "f" ? "donna" : "uomo"})` : ""}</option><option value="f">donna</option><option value="m">uomo</option>
             </select></label>
           <div className="png-f"><span className="label">Seme</span>
@@ -187,7 +187,7 @@ interface ComparseStato {
   zona?: string; regno?: string; insediamento?: string;
 }
 
-function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: ComparseStato; setStato: (s: ComparseStato) => void; onApri: (b: Bozza) => void }) {
+function Comparse({ cat, stato, setStato, onApri }: { cat: CatalogoPng; stato: ComparseStato; setStato: (s: ComparseStato) => void; onApri: (b: BozzaPng) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const base: Strati = stato.luogo ?? { ruolo: "", eta: "", razza: "", zona: stato.zona ?? cat.zone[0]?.chiave ?? "", regno: stato.regno ?? "valeria",
@@ -300,7 +300,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
   useEffect(() => { pngApi.schede().then(setNpcs).catch((e) => setErr(errorText(e))); }, []);
   // D496: il luogo per id è un possedimento; senza possedimenti (o senza diritto) il menu resta vuoto
   useEffect(() => { regniApi.possedimenti().then((l) => setPosti(l.map((x) => ({ id: x.id, nome: x.nome })).sort((a, b) => a.nome.localeCompare(b.nome)))).catch(() => setPosti([])); }, []);
-  /** D495: luogo e fiducia a più PNG insieme; tutto o niente. */
+  /** D495: lo stesso luogo a più PNG insieme; tutto o niente. */
   const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
     let ok = false;
     await fai(() => pngApi.inBlocco(ids, campi), async (r) => {
@@ -371,7 +371,6 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
           { chiave: "luogo", etichetta: "luogo", testo: { segnaposto: "Alba Chiara, Il Gallo Storto" },
             valori: [...new Set((npcs ?? []).map((x) => x.place).filter(Boolean))].sort().map((p) => ({ valore: p, etichetta: p, corpo: p })) },
           ...(posti.length ? [{ chiave: "possedimento_id", etichetta: "vive a", valori: [{ valore: "nessuno", etichetta: "— nessun possedimento", corpo: null }, ...posti.map((x) => ({ valore: String(x.id), etichetta: x.nome, corpo: x.id }))] }] : []),
-          { chiave: "fiducia", etichetta: "fiducia", valori: voc().fiducia.map((f) => ({ valore: f, etichetta: f, corpo: f })) },
         ]} />
       </Win>
       {n && s ? (
@@ -421,8 +420,8 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
             {n.specie && <p className="xs muted">Era un esemplare: {n.specie.nome}.</p>}
             <AliasPng n={n} busy={busy} onCambio={sostituisci} fai={fai} />
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
-            {n.dettaglio === "comparsa"
-              ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {String((s as unknown as { tratto?: string }).tratto ?? "")}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>
+            {s.dettaglio === "comparsa"
+              ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {s.tratto}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>
               : <SchedaView s={s} campi={campi} onCampo={(k, v) => setCampi({ ...campi, [k]: v })} onBlurCampo={salvaCampo}
                   onStoria={(sez, k, v) => fai(() => pngApi.ritocca(n.id, { completa: { [sez]: { [k]: v } } }), (r) => sostituisci(r.npc))}
                   combattimento={comb} onCombattimento={() => fai(() => pngApi.combattimento(n.id), setComb)} />}
@@ -441,7 +440,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
             </Win>
           )}
           <Win title="Status">
-            <StatusPng key={n.id} id={n.id} />
+            <StatusPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
           </Win>
           <Win title="Oggetti">
             <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
@@ -489,7 +488,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
 }
 
 /* ================= Preset ================= */
-function Preset({ cat }: { cat: Catalogo }) {
+function Preset({ cat }: { cat: CatalogoPng }) {
   // D515 (P-6): i preset sono voci del catalogo e si scrivono in Catalogo › Preset; qui solo il collegamento
   const voce = (id: number | null) => `/master/catalogo/preset${id != null ? `?voce=${id}` : ""}`;
   return (

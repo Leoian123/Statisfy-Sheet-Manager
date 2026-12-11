@@ -4,7 +4,7 @@ import type { PlayerTicketKind, Ticket, TicketKind, TicketStatus } from "../api/
 
 export const KIND_SHORT: Record<TicketKind, string> = {
   funzione: "Funzione", contenuto: "Contenuto", regola: "Regola", incanto: "Incantesimo", evoluzione: "Evoluzione", comunicazione: "Dal Master",
-  decisione: "Decisione",
+  decisione: "Decisione", avviso: "Avviso",
 };
 export const KIND_HINTS: Record<TicketKind, string> = {
   funzione: "Un'idea per l'app: una schermata, un pulsante, un automatismo.",
@@ -14,6 +14,7 @@ export const KIND_HINTS: Record<TicketKind, string> = {
   evoluzione: "Richiesta del vecchio flusso delle skill: oggi evoluzioni e specializzazioni sono decisioni.",
   comunicazione: "Messaggio del Master: rispondi con un messaggio.",
   decisione: "Una proposta che attende una decisione: si accetta, si accetta con modifiche o si rifiuta.",
+  avviso: "Un avviso che il programma ha aperto per il Master.",
 };
 export const KIND_ORDER: PlayerTicketKind[] = ["funzione", "contenuto", "regola"];
 /** Filtro del Master: anche le richieste aperte dal sistema. */

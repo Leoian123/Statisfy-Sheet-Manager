@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AbilitaDef, Catalogo } from "../src/api/abilita.ts";
+import type { AbilitaDef, CatalogoAbilita } from "../src/api/abilita.ts";
 import {
   AVVISO_AL_LANCIO, AVVISO_SENZA_RICARICA, FILTRO_VUOTO, anteprimaPotenzaGradi, avvisoAlLancio, avvisoSenzaRicarica, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
   possibiliMadri, potenza, problema, sotto,
@@ -22,7 +22,7 @@ const DARDO = ab({ id: 4, nome: "Dardo Arcano", tipo: "incantesimo", sfere: [{ i
 const CURA = ab({ id: 5, nome: "Cura", tipo: "miracolo", dio_id: 7, dio: "Luxor", potenza_a: 50, potenza_b: 0.1, tipi_danno: ["Luce"] });
 const VECCHIA = ab({ id: 6, nome: "Àbaco", archiviata: true });
 const TUTTE = [SPADA, IAIDO, SPATIUM, DARDO, CURA, VECCHIA];
-const CAT: Catalogo = { abilita: TUTTE, categorie: [], tipi: [], sfere: [], dei: [], x_predefinito: 10 };
+const CAT: CatalogoAbilita = { abilita: TUTTE, categorie: [], tipi: [], sfere: [], dei: [], x_predefinito: 10 };
 
 test("il filtro cerca nel nome e negli alias, senza badare ad accenti e maiuscole, e nasconde le archiviate", () => {
   assert.deepEqual(filtra(TUTTE, FILTRO_VUOTO).map((a) => a.nome), ["Cura", "Dardo Arcano", "Spada", "Spada: Iaido", "Spatium"]);

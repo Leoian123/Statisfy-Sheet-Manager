@@ -335,6 +335,19 @@ export function FinaleRiga({ f, obiettivi, children }: { f: Finale; obiettivi: O
 /** Il modulo di un finale (D247, D248): titolo, fallimento, committente, condizioni (gli obiettivi dello stesso
  *  proprietario), ricompense probabili, scadenza, visibilità, missione successiva. Per il modello la scadenza è una
  *  durata dall'apertura; per una partecipazione è il tempo che resta da adesso (D261). */
+/** Più finali insieme, uno per riga (P10): nascono con il solo titolo, il resto si scrive con «Modifica». */
+export function FinaliInBlocco({ proprietario, busy, run, onMissione, chiudi }: {
+  proprietario: { missione_id: number } | { partecipazione_id: number }; busy: boolean;
+  run: <T>(fn: () => Promise<T>) => Promise<T | undefined>; onMissione: (m: Missione) => void; chiudi: () => void;
+}) {
+  return (
+    <RigheInBlocco label="Finali, uno per riga" busy={busy} cosa="finali" nomeQuanti={null} maxLen={120} placeholder={"La gemma torna al tempio\nLa gemma è venduta\nLa gemma è perduta"}
+      aiuto="Un finale per riga, con il solo titolo. Committente, condizioni, ricompense e se è un fallimento si scrivono dopo, con «Modifica»"
+      chiudi={chiudi}
+      aggiungi={async (r) => { const m = await run(() => missioniApi.finale({ ...proprietario, titolo: r.testo })); if (m) onMissione(m); return !!m; }} />
+  );
+}
+
 export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, onSalvato, onAnnulla }: {
   mondo: Mondo; missioni: { id: number; titolo: string }[]; obiettivi: Obiettivo[]; finale?: Finale;
   proprietario: { missione_id: number } | { partecipazione_id: number };
@@ -651,7 +664,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
   const toast = useToast();
   const { busy, run } = useAzione();
   const [chiudo, setChiudo] = useState<Finale | null>(null);
-  const [finaleAperto, setFinaleAperto] = useState<number | "nuovo" | null>(null);
+  const [finaleAperto, setFinaleAperto] = useState<number | "nuovo" | "blocco" | null>(null);
   const aperta = p.stato === "aperta";
   const aggiorna = async (fn: () => Promise<Missione>) => { const r = await run(fn); if (r) onMissione(r); return !!r; };
 
@@ -693,8 +706,11 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
         {aperta && (finaleAperto === "nuovo" && mondo
           ? <FinaleForm mondo={mondo} missioni={missioni} obiettivi={p.obiettivi} proprietario={{ partecipazione_id: p.id }}
               onSalvato={(x) => { onMissione(x); setFinaleAperto(null); }} onAnnulla={() => setFinaleAperto(null)} />
-          : <div><button type="button" className="btn ghost tv-mini" disabled={busy || !mondo} onClick={() => setFinaleAperto("nuovo")}
-              title="Un finale solo per questa partecipazione (anche quando sono scaduti tutti)">+ Finale</button></div>)}
+          : finaleAperto === "blocco"
+            ? <FinaliInBlocco proprietario={{ partecipazione_id: p.id }} busy={busy} run={run} onMissione={onMissione} chiudi={() => setFinaleAperto(null)} />
+            : <div className="row"><button type="button" className="btn ghost tv-mini" disabled={busy || !mondo} onClick={() => setFinaleAperto("nuovo")}
+                title="Un finale solo per questa partecipazione (anche quando sono scaduti tutti)">+ Finale</button>
+              <button type="button" className="btn ghost tv-mini" disabled={busy} title="Più finali insieme: uno per riga" onClick={() => setFinaleAperto("blocco")}>Più righe</button></div>)}
       </div>
       {(p.report?.length ?? 0) > 0 && <ReportElenco report={p.report ?? []} />}
       {!aperta && <Chiusa p={p} m={m} busy={busy} onMissione={onMissione} run={run} />}

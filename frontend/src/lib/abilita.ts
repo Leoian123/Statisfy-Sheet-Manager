@@ -1,6 +1,6 @@
 // Catalogo delle abilità: funzioni pure dell'editor del Master (filtro, testi delle righe, modulo ↔ richiesta).
 // Nessuna regola di gioco qui: ciò che è valido lo decide il server.
-import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, Catalogo, Dati, EccezioneRiga, TipoAbilita } from "../api/abilita.ts";
+import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, CatalogoAbilita, Dati, EccezioneRiga, TipoAbilita } from "../api/abilita.ts";
 import type { Mech, MechEffect } from "../api/mech.ts";
 import type { RigaMod } from "../api/modificatori.ts";
 import { datiDi } from "./datiComportamento.ts";
@@ -104,6 +104,8 @@ export function dettaglio(a: AbilitaDef, xPredefinito = regola("abilita_x_predef
 export interface Modulo {
   tipo: TipoAbilita; nome: string; descrizione: string; mech: Mech | null; dio_id: number | null;
   potenza_a: string; potenza_b: string; potenza_c: string; sfere: number[]; sfera_id: number | null; deriva_da_id: number | null;
+  /** D99, solo una skill che è un ramo: le altre skill da cui deriva */
+  altri_genitori: number[];
   categoria_id: number | null; x_ciclo: string; alias: string; livello_lancio: string; efficacia: string;
   /** D112, solo una passiva: «Vale usando», l'abilità della condizione d'uso per id; vuoto = sempre */
   vale_usando_id: number | null;
@@ -114,7 +116,7 @@ export interface Modulo {
 /** Il modulo di un'abilità nuova. Da Mondo → Abilità «Vale usando» parte vuoto. */
 export function moduloVuoto(tipo: TipoAbilita = "skill"): Modulo {
   return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", potenza_c: "", sfere: [], sfera_id: null,
-           deriva_da_id: null, categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "", vale_usando_id: null,
+           deriva_da_id: null, altri_genitori: [], categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "", vale_usando_id: null,
            dati: {}, aggiunte: [], eccezioni: [] };
 }
 
@@ -168,7 +170,7 @@ const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","
 export function moduloDi(a: AbilitaDef): Modulo {
   return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech, dio_id: a.dio_id,
            potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), potenza_c: testo(a.potenza_c), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
-           deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
+           deriva_da_id: a.deriva_da_id, altri_genitori: (a.genitori_ids ?? []).filter((g) => g !== a.deriva_da_id), categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
            livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia), vale_usando_id: a.vale_usando_id ?? null,
            dati: a.dati ?? {}, aggiunte: a.aggiunte ?? [], eccezioni: a.eccezioni ?? [] };
 }
@@ -227,6 +229,12 @@ export function corpo(m: Modulo, tutti = false): AbilitaCorpo {
   return c;
 }
 
+/** D99: i genitori in più di una skill, come li vuole il catalogo (non chi chiude un ciclo): nessuno se non è un ramo. */
+export function corpoGenitori(m: Modulo): Pick<AbilitaCorpo, "genitori_ids"> {
+  if (m.tipo !== "skill") return {};
+  return { genitori_ids: m.sfera_id != null || m.deriva_da_id == null ? [] : m.altri_genitori.filter((g) => g !== m.deriva_da_id) };
+}
+
 /** Ciò che solo una passiva porta, oltre a righe e flag: il dato dei comportamenti scelti (D121), gli effetti aggiunti
  *  (D120) e le eccezioni (D122) sugli status che applica chi la possiede. */
 export function corpoPassiva(m: Modulo, flags: string[]): Pick<AbilitaCorpo, "dati" | "aggiunte" | "eccezioni"> {
@@ -241,14 +249,14 @@ export function corpoNuova(m: Modulo, modificatori: RigaMod[] = [], flags: strin
 }
 
 /** Le skill da cui `a` può derivare: tutte le skill non archiviate tranne lei e i suoi rami (niente giri). */
-export function possibiliMadri(cat: Catalogo, id: number | null): AbilitaDef[] {
+export function possibiliMadri(cat: CatalogoAbilita, id: number | null): AbilitaDef[] {
   const figli = new Set<number>();
   if (id != null) {
     figli.add(id);
     for (let cambiato = true; cambiato;) {
       cambiato = false;
       for (const a of cat.abilita) {
-        if (a.deriva_da_id != null && figli.has(a.deriva_da_id) && !figli.has(a.id)) { figli.add(a.id); cambiato = true; }
+        if (!figli.has(a.id) && [a.deriva_da_id, ...(a.genitori_ids ?? [])].some((g) => g != null && figli.has(g))) { figli.add(a.id); cambiato = true; }
       }
     }
   }

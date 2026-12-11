@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { missioniApi, type Destinatari, type Elenco, type Finale, type Missione, type Obiettivo, type Offerta, type OffertaPng, type Partecipazione } from "../../api/missioni";
+import { missioniApi, type DestinatariMissione, type ElencoMissioni, type Finale, type Missione, type Obiettivo, type OffertaMissione, type OffertaPng, type Partecipazione } from "../../api/missioni";
 import type { Ticket } from "../../api/tickets";
 import { useAppData } from "../../auth/AppData";
 import { useAuth } from "../../auth/AuthContext";
@@ -24,7 +24,7 @@ import "../../styles/missioni.css";
 
 /** Le missioni di un PG come le vede il suo giocatore (il Master: come le vede il giocatore), ogni 20 secondi. */
 export function useMissioniPg(pgId: number) {
-  const [dati, setDati] = useState<Elenco | null>(null);
+  const [dati, setDati] = useState<ElencoMissioni | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const carica = useCallback(async () => {
     try { setDati(await missioniApi.elenco(pgId)); setErr(null); } catch (e) { setErr(errorText(e)); }
@@ -123,7 +123,7 @@ function DentroPg({ m, p, azioni }: { m: Missione; p: Partecipazione; azioni?: R
 function Condividi({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: number; onFatto: () => void; onAnnulla: () => void }) {
   const toast = useToast();
   const { busy, run } = useAzione();
-  const [dest, setDest] = useState<Destinatari | null>(null);
+  const [dest, setDest] = useState<DestinatariMissione | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [a, setA] = useState("");
   const [progresso, setProgresso] = useState(false);
@@ -221,10 +221,10 @@ function Riferisci({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: n
 
 /** Le offerte da decidere (accetta, rifiuta) e quelle fatte e ancora aperte (ritira). Un'offerta al gruppo con il
  *  capogruppo la decide lui (D278): agli altri membri si dice chi. */
-function Offerte({ arrivo, fatte, pgId, onFatto }: { arrivo: Offerta[]; fatte: Offerta[]; pgId: number; onFatto: () => void }) {
+function Offerte({ arrivo, fatte, pgId, onFatto }: { arrivo: OffertaMissione[]; fatte: OffertaMissione[]; pgId: number; onFatto: () => void }) {
   const toast = useToast();
   const { busy, run } = useAzione();
-  async function decidi(o: Offerta, esito: "accetta" | "rifiuta" | "ritira") {
+  async function decidi(o: OffertaMissione, esito: "accetta" | "rifiuta" | "ritira") {
     const r = await run(() => missioniApi.decidiOfferta(o.id, esito));
     if (!r) return;
     toast("MISSIONI", [esito === "accetta" ? `Accettata: ${o.missione?.titolo ?? "la missione"} è anche tua.` : esito === "rifiuta" ? "Offerta rifiutata." : "Offerta ritirata."], { gold: esito === "accetta" });
@@ -429,7 +429,7 @@ function OffertePng({ offerte, nome, onFatto }: { offerte: OffertaPng[]; nome: s
  *  `useMissioniPg` (la scheda li legge anche per il conto sulla tab). Il Master le vede come il giocatore, con il
  *  collegamento all'editor. */
 export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
-  pgId: number; nome: string; dati: Elenco | null; err: string | null; carica: () => Promise<void>; master: boolean;
+  pgId: number; nome: string; dati: ElencoMissioni | null; err: string | null; carica: () => Promise<void>; master: boolean;
 }) {
   const [aperta, setAperta] = useState<Aperta>(null);
   const [proponi, setProponi] = useState(false);

@@ -95,10 +95,10 @@ def test_body_size_limit(client, master, p1):
     big = '{"reason":"' + "a" * 3_000_000 + '"}'
     r = raw_post(client, f"/api/table/characters/{kid}/rolls", p1, big)
     assert r.status_code == 413
-    big = '{"name":"X","knows":"' + "a" * 3_000_000 + '"}'
+    big = '{"name":"X","note":"' + "a" * 3_000_000 + '"}'
     assert raw_post(client, "/api/npcs", master, big).status_code == 413
     # i payload normali passano
-    assert client.post("/api/npcs", headers=master, json={"name": "Ok", "knows": "a" * 10_000}).status_code == 201
+    assert client.post("/api/npcs", headers=master, json={"name": "Ok", "note": "a" * 10_000}).status_code == 201
 
 
 def test_unicode_and_emoji(client, master, p1):

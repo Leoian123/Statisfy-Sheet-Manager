@@ -44,6 +44,7 @@ from .. import modificatori as MOD
 from .. import rules, status
 from .. import tipi_danno as TD
 from .. import status_istanze as SI
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
@@ -191,13 +192,13 @@ def _errore(ex: Exception) -> HTTPException:
     return HTTPException(404 if str(ex).startswith("Status: non è") else 422, str(ex))
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.SezStatus))
 def catalogo(db: Session = Depends(get_db)):
     """Gli status del catalogo (con i flag ereditati da quello da cui derivano) e le regole di combinazione."""
     return _catalogo(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SezStatusConNuovo, 201))
 def crea(data: StatusIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Crea uno status nel catalogo: l'unico modo in cui uno status nasce (D4)."""
     campi = _campi(data)
@@ -212,7 +213,7 @@ def crea(data: StatusIn, user: User = Depends(current_user), db: Session = Depen
     return _catalogo(db, id=s.voce_id, note=note)
 
 
-@router.patch("/{status_id}")
+@router.patch("/{status_id}", responses=RISP.forma(RISP.SezStatus))
 def modifica_status(status_id: int, data: StatusModifica, user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
     """Cambia la definizione: vale subito per chi lo ha addosso e per i derivati. Cambiando il nome, quello di prima
@@ -233,13 +234,13 @@ def modifica_status(status_id: int, data: StatusModifica, user: User = Depends(c
     return _catalogo(db, id=status_id, note=note)
 
 
-@router.post("/{status_id}/archivia")
+@router.post("/{status_id}/archivia", responses=RISP.forma(RISP.SezStatus))
 def archivia(status_id: int, db: Session = Depends(get_db)):
     """Uno status archiviato non si propone più; chi lo ha addosso lo conserva. Nulla si cancella."""
     return _stato(db, status_id, True)
 
 
-@router.post("/{status_id}/ripristina")
+@router.post("/{status_id}/ripristina", responses=RISP.forma(RISP.SezStatus))
 def ripristina(status_id: int, db: Session = Depends(get_db)):
     return _stato(db, status_id, False)
 
@@ -253,7 +254,7 @@ def _stato(db: Session, status_id: int, archiviata: bool) -> dict:
     return _catalogo(db, id=status_id)
 
 
-@router.post("/combinazioni", status_code=201)
+@router.post("/combinazioni", status_code=201, responses=RISP.forma(RISP.SezStatus, 201))
 def crea_combinazione(data: RegolaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     tab = status.per_scontro(db)
     ids = []
@@ -273,7 +274,7 @@ def crea_combinazione(data: RegolaIn, user: User = Depends(current_user), db: Se
     return _catalogo(db)
 
 
-@router.delete("/combinazioni/{regola_id}")
+@router.delete("/combinazioni/{regola_id}", responses=RISP.forma(RISP.SezStatus))
 def elimina_combinazione(regola_id: int, db: Session = Depends(get_db)):
     if not status.elimina_regola(db, regola_id):
         raise HTTPException(404, "Regola di combinazione non trovata.")
@@ -354,20 +355,20 @@ def _annota(p, righe: list[str]) -> None:
         p.combat = combat
 
 
-@router.get("/portatori/{tipo}/{pid}")
+@router.get("/portatori/{tipo}/{pid}", responses=RISP.forma(RISP.Addosso))
 def addosso(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
     """Gli status che il portatore ha addosso adesso."""
     return _addosso(db, _portatore(db, tipo, pid))
 
 
-@router.get("/portatori/{tipo}/{pid}/maledizioni")
+@router.get("/portatori/{tipo}/{pid}/maledizioni", responses=RISP.forma(RISP.StatusPortatoriMaledizioniEsito))
 def maledizioni_addosso(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
     """D362: le maledizioni che il portatore (PG, PNG, esemplare) ha addosso, nella forma della tab «Maledizioni»
     della scheda (`maledizioni.di`), anche quelle nascoste al giocatore: la rotta è del Master."""
     return {"maledizioni": MAL.di(db, _portatore(db, tipo, pid), nascosti=True)}
 
 
-@router.post("/portatori/{tipo}/{pid}", status_code=201)
+@router.post("/portatori/{tipo}/{pid}", status_code=201, responses=RISP.forma(RISP.Addosso, 201))
 def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Dà uno status del catalogo al portatore (D4). Se una regola di combinazione corrisponde, lo status si applica
     comunque e nasce una richiesta `combinazione_status` (D12): `richieste` ne elenca gli id."""
@@ -423,7 +424,7 @@ def _istanza(db: Session, iid: int):
     return r, p
 
 
-@router.patch("/istanze/{iid}")
+@router.patch("/istanze/{iid}", responses=RISP.forma(RISP.Addosso))
 def modifica(iid: int, data: ModificaIn, db: Session = Depends(get_db)):
     """Allunga, accorcia o rende perenne uno status addosso a qualcuno, o ne cambia stack e intensità (D4)."""
     r, p = _istanza(db, iid)
@@ -457,7 +458,7 @@ def modifica(iid: int, data: ModificaIn, db: Session = Depends(get_db)):
     return _addosso(db, p)
 
 
-@router.delete("/istanze/{iid}")
+@router.delete("/istanze/{iid}", responses=RISP.forma(RISP.Addosso))
 def rimuovi(iid: int, db: Session = Depends(get_db)):
     """Toglie uno status da chi lo porta (D4)."""
     r, p = _istanza(db, iid)

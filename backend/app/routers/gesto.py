@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import uso as USO
+from .. import risposte as RISP
 from ..auth import current_user
 from ..db import get_db
 from ..models import Character, User
@@ -78,19 +79,19 @@ def fai(fn, *a, **kw):
         raise HTTPException(422, str(ex)) from None
 
 
-@router.get("/entita")
+@router.get("/entita", responses=RISP.forma(RISP.ListaEntita))
 def entita(come: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """`come` (D354): l'id del PG con cui guarda il giocatore (uno dei suoi; altrimenti il primo)."""
     return G.entita(db, user, {"tipo": "pg", "id": come} if come is not None else None)
 
 
-@router.get("/abilita")
+@router.get("/abilita", responses=RISP.forma(RISP.GestoAbilitaEsito))
 def abilita(tipo: Literal["pg", "npc", "creatura"], id: int, user: User = Depends(current_user),
             db: Session = Depends(get_db)):
     return {"abilita": fai(G.abilita_di, db, user, {"tipo": tipo, "id": id})}
 
 
-@router.post("")
+@router.post("", responses=RISP.forma(RISP.Stima | RISP.GestoNuovoEsito | RISP.Applicato))
 def gesto(data: GestoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if data.ipotesi is not None and (data.modo != "stima" or user.role != "master"):
         raise HTTPException(403 if user.role != "master" else 422, "Le ipotesi valgono solo per la stima del Master.")

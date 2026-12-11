@@ -7,14 +7,14 @@ import { createPortal } from "react-dom";
 import { errorText } from "../../api/client";
 import {
   campiVisione, eNarrativo, ePortatore, gradiVisione, nomeCampo, nomeTipoDato, nomeTipoOss, visioneApi,
-  type Rif, type Scelte, type Spiegazione, type TipoDato, type TipoOss, type Visione,
+  type Rif, type Scelte, type SpiegazioneVisione, type TipoDatoVisione, type TipoOss, type Visione,
 } from "../../api/visione";
 import { InlineError } from "../Status";
 import "../../styles/mech.css";
 import "../../styles/visione.css";
 
 /** Il grado come lo legge il Master: per il narrativo «lo sa» / «non lo sa» (D373). */
-export function testoGrado(dato: TipoDato, g: number): string {
+export function testoGrado(dato: TipoDatoVisione, g: number): string {
   if (eNarrativo(dato)) return g >= 3 ? "lo sa" : "non lo sa";
   return gradiVisione()[g] ?? String(g);
 }
@@ -47,7 +47,7 @@ const daChiave = <T extends string>(k: string): Rif<T> | null => {
 
 /** Il modulo: chi guarda, (il dato, se non è fissato), il campo, il grado, una nota; e «Perché?». */
 export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
-  dato?: Rif<TipoDato> | null; scelte: Scelte; onScritta: () => void;
+  dato?: Rif<TipoDatoVisione> | null; scelte: Scelte; onScritta: () => void;
 }) {
   const [oss, setOss] = useState("");
   const [dat, setDat] = useState(fisso ? chiave(fisso) : "");
@@ -56,8 +56,8 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
   const [nota, setNota] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [perche, setPerche] = useState<Spiegazione | null>(null);
-  const datoRif = fisso ?? daChiave<TipoDato>(dat);
+  const [perche, setPerche] = useState<SpiegazioneVisione | null>(null);
+  const datoRif = fisso ?? daChiave<TipoDatoVisione>(dat);
   const ossRif = daChiave<TipoOss>(oss);
   const narrativo = !!datoRif && eNarrativo(datoRif.tipo);
   const conCampo = !!datoRif && ePortatore(datoRif.tipo);
@@ -106,7 +106,7 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
           <select className="input" value={dat} onChange={(e) => setDat(e.target.value)}>
             <option value="">Scegli…</option>
             {perTipo(scelte.dati).map(([t, xs]) => (
-              <optgroup key={t} label={nomeTipoDato(t as TipoDato)}>
+              <optgroup key={t} label={nomeTipoDato(t as TipoDatoVisione)}>
                 {xs.map((x) => <option key={chiave(x)} value={chiave(x)}>{x.nome}</option>)}
               </optgroup>
             ))}
@@ -147,7 +147,7 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
 }
 
 /** La risposta di «Perché?»: il grado che vale e tutte le fonti, la vincente per prima. */
-export function Perche({ s, dato }: { s: Spiegazione; dato: TipoDato }) {
+export function Perche({ s, dato }: { s: SpiegazioneVisione; dato: TipoDatoVisione }) {
   return (
     <div className="vi-perche">
       <p className="small"><b>Vede: {testoGrado(dato, s.grado)}</b></p>
@@ -184,7 +184,7 @@ export function RigheVisione({ righe, onTolta, vuoto }: { righe: Visione[]; onTo
 }
 
 /** La finestra su un dato: le sue righe e il modulo. */
-export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDato> & { nome?: string }; chiudi: () => void }) {
+export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDatoVisione> & { nome?: string }; chiudi: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { scelte, errore } = useScelte();
   const [righe, setRighe] = useState<Visione[] | null>(null);
@@ -219,7 +219,7 @@ export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDato> & { nome
 
 /** Il pulsante «Rivela a…» accanto a una cosa (solo il Master lo mostra). */
 export function RivelaA({ dato, etichetta = "Rivela a…", className = "btn ghost tv-mini" }: {
-  dato: Rif<TipoDato> & { nome?: string }; etichetta?: string; className?: string;
+  dato: Rif<TipoDatoVisione> & { nome?: string }; etichetta?: string; className?: string;
 }) {
   const [aperta, setAperta] = useState(false);
   return (

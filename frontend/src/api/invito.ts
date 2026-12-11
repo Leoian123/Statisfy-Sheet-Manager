@@ -1,8 +1,9 @@
 // Rotte pubbliche dell'invito (D487): chi apre il link, senza essere entrato, crea il suo account da giocatore.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { LoginResponse } from "./types";
 
-export interface InvitoInfo { nome_suggerito: string; scade_at: string }
+export type InvitoInfo = Risposte["InvitoInfo"];
 export interface UsoInvito { username: string; password: string; display_name?: string }
 
 const enc = encodeURIComponent;

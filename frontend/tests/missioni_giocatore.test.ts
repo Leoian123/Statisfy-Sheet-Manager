@@ -2,7 +2,7 @@
 // offerte, la proposta, la scadenza più vicina, «Annota nel diario» da una missione.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { EntitaM, Finale, Missione, Offerta, Partecipazione } from "../src/api/missioni.ts";
+import type { EntitaM, Finale, Missione, OffertaMissione, Partecipazione } from "../src/api/missioni.ts";
 import {
   committenti, erroreProposta, offerteDi, prossimaScadenza, ruoloDi, testoOfferta, vistaPg,
 } from "../src/lib/missioni.ts";
@@ -59,7 +59,7 @@ test("i committenti dei finali che vede, senza doppioni né «nessuno»", () => 
 });
 
 test("D267, D274: le offerte da decidere e quelle da ritirare; si dicono in una riga", () => {
-  const o = (id: number, da: EntitaM, a: EntitaM, stato: Offerta["stato"] = "aperta", con_progresso = false): Offerta => ({
+  const o = (id: number, da: EntitaM, a: EntitaM, stato: OffertaMissione["stato"] = "aperta", con_progresso = false): OffertaMissione => ({
     id, stato, creata_at: "", decisa_at: null, partecipazione_id: 1, nata_id: null, con_progresso,
     missione: { id: 1, titolo: "Qadesh", rarita: "raro", rarita_nome: "Raro", descrizione: null }, da, a });
   const offerte = [o(1, pg(ERIC, "Eric"), pg(KELVIN, "Kelvin")), o(2, pg(KELVIN, "Kelvin"), pg(ERIC, "Eric"), "aperta", true),

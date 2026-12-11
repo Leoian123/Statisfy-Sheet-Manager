@@ -637,10 +637,8 @@ def imposta(db: Session, chiave: str, v, utente_id: int | None = None) -> float:
 
 def _traccia(db: Session, chiave: str, prima: float | None, dopo: float, utente_id: int | None) -> None:
     """D419: la riga di `regola_cambio` di un cambio."""
-    from . import sessioni, tempo  # import locale: leggono la campagna, che dipende dalle regole
-    from .accounts import now_iso
-    db.add(RegolaCambio(chiave=chiave, prima=prima, dopo=dopo, utente_id=utente_id, at=now_iso(),
-                        sessione=sessioni.corrente(db), ora_gioco=tempo.ora_di_gioco(db)))
+    from . import sessioni  # import locale: legge la campagna, che dipende dalle regole
+    db.add(RegolaCambio(chiave=chiave, prima=prima, dopo=dopo, utente_id=utente_id, **sessioni.quando(db)))
 
 
 def storia(db: Session, sessione: int | None = None) -> list[dict]:
@@ -650,7 +648,8 @@ def storia(db: Session, sessione: int | None = None) -> list[dict]:
     from .models import User
     q = select(RegolaCambio).order_by(RegolaCambio.id.desc())
     if sessione is not None:
-        q = q.where(RegolaCambio.sessione == sessione)
+        from . import sessioni
+        q = q.where(sessioni.nella(RegolaCambio, sessione))
     righe = list(db.scalars(q))
     nomi = dict(db.execute(select(User.id, User.display_name)
                            .where(User.id.in_({r.utente_id for r in righe if r.utente_id}))).all())

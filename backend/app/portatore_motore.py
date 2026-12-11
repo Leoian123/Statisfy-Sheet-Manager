@@ -470,7 +470,7 @@ def _scrivi_ricariche(db: Session, state: dict, c: Caricato, cb: dict) -> None:
         if ku in visti or ku not in usate or ab.get("abilita_id") is None:
             continue
         visti.add(ku)
-        cd = E.mech_of(ab).cooldown.model_dump()
+        cd = E.ricarica_di(E.mech_of(ab)).model_dump()
         for _ in range(usate[ku]):
             ricariche.usa(db, p, ab["abilita_id"], cd,
                           (cb.get("usi_max") or {}).get(ku) or E.usi_per_ricarica(state, cb, ab))

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from .. import gesto as G
 from .. import oggetti, presenti
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -72,7 +73,7 @@ def _fai(fn, *args, **kw):
         raise HTTPException(422, str(ex)) from None
 
 
-@router.post("/{istanza_id}/indossa")
+@router.post("/{istanza_id}/indossa", responses=RISP.forma(RISP.CharactersOggettiIndossaNuovoEsito))
 def indossa(char_id: int, istanza_id: int, data: IndossaIn | None = None, user: User = Depends(current_user),
             db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
@@ -82,7 +83,7 @@ def indossa(char_id: int, istanza_id: int, data: IndossaIn | None = None, user: 
     return {"character": save(db, c, user), "tolte": [i.id for i in tolte], "note": note}
 
 
-@router.post("/{istanza_id}/togli")
+@router.post("/{istanza_id}/togli", responses=RISP.forma(RISP.CharactersOggettiTogliNuovoEsito))
 def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
@@ -109,7 +110,7 @@ def pg_conosciuti(db: Session, c: Character) -> set[int]:
     return noti
 
 
-@router.get("/destinatari")
+@router.get("/destinatari", responses=RISP.forma(RISP.CharactersOggettiDestinatariEsito))
 def destinatari(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D180: i PG a cui il personaggio può passare un oggetto, per id e nome. D504: al giocatore solo quelli che il
     suo PG conosce (`pg_conosciuti`); il Master li vede tutti."""
@@ -119,7 +120,7 @@ def destinatari(char_id: int, user: User = Depends(current_user), db: Session = 
     return {"pg": [{"id": x.id, "nome": x.name} for x in tutti if noti is None or x.id in noti]}
 
 
-@router.post("/{istanza_id}/passa")
+@router.post("/{istanza_id}/passa", responses=RISP.forma(RISP.CharactersOggettiTogliNuovoEsito))
 def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(current_user),
           db: Session = Depends(get_db)):
     """D180: il giocatore (o il Master) passa un oggetto del suo PG, tutto o una parte della pila, a un altro PG.
@@ -141,7 +142,7 @@ def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(cur
     return {"character": save(db, c, user), "note": [f"«{nome}» passa a {verso.name}.", *note]}
 
 
-@router.post("/{istanza_id}/butta")
+@router.post("/{istanza_id}/butta", responses=RISP.forma(RISP.CharactersOggettiTogliNuovoEsito))
 def butta(char_id: int, istanza_id: int, data: ButtaIn | None = None, user: User = Depends(current_user),
           db: Session = Depends(get_db)):
     """D180: il giocatore (o il Master) butta un oggetto del suo PG, tutto o una parte della pila: esce
@@ -169,14 +170,14 @@ def _gesto(db: Session, user: User, c: Character, istanza_id: int, data: UsaIn) 
         raise
 
 
-@router.post("/{istanza_id}/usa/anteprima")
+@router.post("/{istanza_id}/usa/anteprima", responses=RISP.forma(RISP.AnteprimaUso))
 def anteprima(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current_user),
               db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     return anteprima_di(db, _gesto(db, user, c, istanza_id, data), user)
 
 
-@router.post("/{istanza_id}/usa")
+@router.post("/{istanza_id}/usa", responses=RISP.forma(RISP.EsitoUso))
 def usa(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D166: l'uso dell'oggetto, poi il consumo dichiarato (una copia; a zero l'istanza sparisce)."""
     c = pg_visibile(db, user, char_id)

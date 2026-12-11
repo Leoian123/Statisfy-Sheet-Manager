@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
 from ..models import Legame, SegretoLegame, User
@@ -81,7 +82,7 @@ def _vuoto(tipo_id: int | None, nota: str, legame: Legame) -> bool:
     return not nota and (tipo_id is None or tipo_id == legame.tipo_id)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(list[RISP.SegretoMaster]))
 def elenco(legame_id: int | None = Query(None), char_id: int | None = Query(None),
            user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Tutti i segreti; `legame_id` = quello di un legame; `char_id` = quelli che quel PG ha scoperto."""
@@ -96,12 +97,12 @@ def elenco(legame_id: int | None = Query(None), char_id: int | None = Query(None
     return out
 
 
-@router.get("/{sid}")
+@router.get("/{sid}", responses=RISP.forma(RISP.SegretoMaster))
 def leggi(sid: int, user: User = Depends(require_master), db: Session = Depends(get_db)):
     return _out(Ctx(db), _segreto(db, sid))
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SegretoMaster, 201))
 @in_fila
 def crea(data: SegretoIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     l = db.get(Legame, data.legame_id) if 0 < data.legame_id < 2 ** 62 else None
@@ -122,7 +123,7 @@ def crea(data: SegretoIn, user: User = Depends(require_master), db: Session = De
     return _out(Ctx(db), s)
 
 
-@router.patch("/{sid}")
+@router.patch("/{sid}", responses=RISP.forma(RISP.SegretoMaster))
 @in_fila
 def modifica(sid: int, data: SegretoPatch, user: User = Depends(require_master), db: Session = Depends(get_db)):
     s = _segreto(db, sid)
@@ -145,7 +146,7 @@ def modifica(sid: int, data: SegretoPatch, user: User = Depends(require_master),
     return _out(Ctx(db), s)
 
 
-@router.post("/{sid}/rivela")
+@router.post("/{sid}/rivela", responses=RISP.forma(RISP.SegretoMaster))
 @in_fila
 def rivela(sid: int, data: PgIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Aggiunge i PG a chi conosce il segreto (gli altri restano)."""
@@ -160,7 +161,7 @@ def rivela(sid: int, data: PgIn, user: User = Depends(require_master), db: Sessi
     return _out(Ctx(db), s)
 
 
-@router.post("/{sid}/nascondi")
+@router.post("/{sid}/nascondi", responses=RISP.forma(RISP.SegretoMaster))
 @in_fila
 def nascondi(sid: int, data: PgIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Toglie i PG da chi conosce il segreto (es. rivelato per errore)."""

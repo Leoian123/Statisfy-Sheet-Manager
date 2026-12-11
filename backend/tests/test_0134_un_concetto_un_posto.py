@@ -9,7 +9,7 @@ from app import abilita as AB
 from app.models import Creatura, Rarita, Slot, Statistica, Voce
 from migrations.runner import _config, prepara, verifica
 
-PRIMA = "0132"
+PRIMA = "0133"
 
 
 def indietro() -> None:
@@ -188,3 +188,55 @@ def test_doppioni_avanti_indietro_avanti(client, master):
         assert (i.portatore_id, i.abilita_id) == chi
     with engine.connect() as conn:
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []
+
+
+# ================================================================ D536: fiducia, «cosa sa» e debiti sono note del Master
+
+@pytest.mark.revisione
+def test_le_note_dei_png_avanti_indietro_avanti(client, master):
+    from sqlalchemy import update
+    from app.models import Npc
+    with SessionLocal() as db:
+        db.add_all([Npc(name="Con testi"), Npc(name="Senza"), Npc(name="Già annotato", note="Appunto mio")])
+        db.commit()
+    indietro()
+    prima = {x["name"]: x for x in righe("npcs")}
+    assert (prima["Già annotato"]["trust"], prima["Già annotato"]["knows"]) == ("Neutrale", "")
+    assert prima["Già annotato"]["note"] == "Appunto mio"  # il testo resta
+    with engine.begin() as conn:
+        t = Table("npcs", MetaData(), autoload_with=conn, resolve_fks=False)
+        conn.execute(update(t).where(t.c.name == "Con testi").values(trust="Buono", knows="Il nome di Kelvin.", debts="Due notti."))
+        conn.execute(update(t).where(t.c.name == "Già annotato").values(trust="Scarso", debts="—"))
+    avanti()
+    for _ in range(2):
+        note = {x["name"]: x["note"] for x in righe("npcs")}
+        assert note["Con testi"] == "Fiducia: Buono\nSa: Il nome di Kelvin.\nDebiti: Due notti."
+        assert (note["Senza"], note["Già annotato"]) == ("", "Appunto mio\nFiducia: Scarso")
+        assert not {"trust", "knows", "debts"} & set(righe("npcs")[0])
+        indietro()
+        assert {x["name"]: x["note"] for x in righe("npcs")} == note
+        avanti()
+
+
+def test_le_note_dei_png_le_vede_solo_il_master(client, master, p1):
+    """Nessuna rotta di lettura dice a un giocatore che cosa il Master si è annotato su un PNG."""
+    from app.main import app
+    from app.models import Npc
+    with SessionLocal() as db:
+        for n in db.scalars(select(Npc)):
+            n.note = "NOTASEGRETA"
+        db.commit()
+        nid = db.scalar(select(Npc.id))
+    sue = next(n for n in client.get("/api/npcs", headers=master).json() if n["id"] == nid)
+    assert sue["note"] == "NOTASEGRETA"
+    lette = 0
+    for path, metodi in app.openapi()["paths"].items():
+        if "get" not in metodi or not path.startswith("/api/"):
+            continue
+        url = path.replace("{npc_id}", str(nid)).replace("{cid}", "1").replace("{tipo}", "npc")
+        for pezzo in [x for x in url.split("/") if x.startswith("{")]:
+            url = url.replace(pezzo, "1")
+        risposta = client.get(url, headers=p1)
+        lette += risposta.status_code == 200
+        assert "NOTASEGRETA" not in risposta.text, url
+    assert lette > 30

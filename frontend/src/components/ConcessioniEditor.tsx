@@ -8,10 +8,12 @@
    D164: una fonte con stati (un oggetto, `stati`) dice per ogni riga quando vale: mentre è indossato (proposto) o
    mentre è posseduto (anche dalla borsa: l'editor lo segnala).
    Studio sull'inserimento (piano A): «che cosa» si cerca scrivendo; un nome nuovo si crea al volo quando il server lo
-   crea con il solo nome (un'abilità del tipo del gruppo, un oggetto, come abbozzo). Uno status no (D4). */
+   crea con il solo nome, come abbozzo (P10): un'abilità passiva, attiva o una skill, uno status, un oggetto; un gruppo
+   propone solo i suoi tipi. Un incantesimo e un miracolo no: vogliono le sfere o il dio. */
 import { useState } from "react";
-import { abilitaApi, type TipoAbilita } from "../api/abilita";
+import { abilitaApi } from "../api/abilita";
 import { oggettiApi } from "../api/oggetti";
+import { statusApi } from "../api/status";
 import type { Concedibili, ValeSe } from "../api/titoli";
 import { norm } from "../lib/catalogo";
 import { AVVISO_POSSEDUTO, avvisoSenzaLimite, bozzaConcVuota, NOMI_STATO, oggettoDi, vincolataDopoScelta, type BozzaConc } from "../lib/titoli";
@@ -22,18 +24,25 @@ import { regola } from "../lib/vocabolari";
 /** Che cosa dice il campo «intensità» di una passiva concessa, uguale per ogni fonte (D113). */
 const AIUTO_INTENSITA = "L'intensità con cui la fonte concede l'abilità: è il valore delle sue righe di modificatore scritte «dalla fonte» e dei suoi comportamenti con un numero. Vuota: una riga senza valore prende l'intensità della fonte, se ne ha una (l'istanza di uno status), altrimenti non dà nulla";
 
+/** Ciò che il server crea come abbozzo dal solo nome, oltre agli oggetti. */
+export type TipoCreabile = "passiva" | "attiva" | "skill" | "status";
+const NOMI_CREABILI: Record<Exclude<TipoCreabile, "status">, string> = { passiva: "l'abilità passiva", attiva: "l'abilità attiva", skill: "la skill" };
+
+/** Vincolata non si consegna: la durata e il «max volte» di una consegna non hanno senso e si svuotano. */
+const conVincolo = (vincolata: boolean): Partial<BozzaConc> => ({ vincolata, ...(vincolata ? { durata: "", limite: "" } : {}) });
+
 /** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». `riapplicabile` = la fonte può
  *  arrivare di nuovo sullo stesso personaggio (uno status riapplicato): una consegna senza limite viene segnalata
  *  (D90: ogni nuovo arrivo consegna di nuovo). */
-export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile, stati, vincolataProposta, creaAbilita }: {
+export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile, stati, vincolataProposta, creaTipi = ["passiva", "attiva", "skill", "status"] }: {
   righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean; riapplicabile?: boolean;
   /** D164: gli stati in cui la fonte si detiene (un oggetto); assenti per le altre fonti */
   stati?: ValeSe[];
   /** D172: come nasce una concessione nuova di abilità o status (vincolata per un oggetto; assente = non vincolata, D80) */
   vincolataProposta?: boolean;
-  /** A: un nome nuovo crea un'abilità di questo tipo (il gruppo «passive» o «attive»); assente = crea un oggetto, se
-   *  l'editor ne propone */
-  creaAbilita?: Extract<TipoAbilita, "passiva" | "attiva">;
+  /** A: che cosa può nascere da un nome nuovo (un gruppo propone i suoi tipi), oltre a un oggetto, se l'editor ne
+   *  propone; assente = tutto ciò che il server crea con il solo nome */
+  creaTipi?: TipoCreabile[];
 }) {
   const LIMITE = `Quante volte al massimo uno stesso personaggio la riceve da ${fonte}. Vuoto = senza limite. Raggiunto il limite non riceve più nulla, nemmeno un insight`;
   const aiuto = `Vincolata: vale solo finché il personaggio ha ${fonte}, e segue ciò che scrivi qui. Non vincolata: la riceve una volta, quando riceve ${fonte}, e resta sua anche se lo perde`;
@@ -43,7 +52,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
   const [creati, setCreati] = useState<Concedibili>({ abilita: [], status: [], oggetti: [] });
   const unisci = <T extends { id: number }>(a: T[], b: T[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
   const tutto: Concedibili = {
-    abilita: unisci(cat.abilita, creati.abilita), status: cat.status,
+    abilita: unisci(cat.abilita, creati.abilita), status: unisci(cat.status, creati.status),
     ...(cat.oggetti ? { oggetti: unisci(cat.oggetti, creati.oggetti ?? []) } : {}),
   };
   const opzioniDi = (attuale: string): Opzione[] => [
@@ -52,25 +61,27 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
     ...ord(tutto.status).filter((s) => !s.archiviata || attuale === `s:${s.id}`).map((s) => ({ value: `s:${s.id}`, nome: s.nome, gruppo: "Status" })),
     ...ord(tutto.oggetti ?? []).filter((x) => !x.archiviata || attuale === `o:${x.id}`).map((x) => ({ value: `o:${x.id}`, nome: x.nome, gruppo: "Oggetti" })),
   ];
-  // Si crea al volo solo ciò che il server crea con il solo nome: un'abilità del tipo del gruppo (passiva, attiva) o un
-  // oggetto. Uno status no: va creato nel catalogo (D4, domanda aperta).
-  const crea: Crea | undefined = creaAbilita
-    ? { etichetta: (t) => `+ Crea l'abilità ${creaAbilita} «${t}»`, gruppo: "Abilità", fai: async (nome) => {
-        const r = await abilitaApi.crea({ tipo: creaAbilita, nome, abbozzo: true });  // D6: abbozzo, da completare
-        if (r.id == null) return undefined;
-        const id = r.id;
-        setCreati((c) => ({ ...c, abilita: [...c.abilita, { id, nome, tipo: creaAbilita, x: regola("abilita_x_predefinito"), archiviata: false }] }));
-        return `a:${id}`;
-      } }
-    : cat.oggetti
-      ? { etichetta: (t) => `+ Crea l'oggetto «${t}»`, gruppo: "Oggetti", fai: async (nome) => {
-          const r = await oggettiApi.creaOggetto({ nome, abbozzo: true });
-          if (r.id == null) return undefined;
-          const id = r.id;
-          setCreati((c) => ({ ...c, oggetti: [...(c.oggetti ?? []), { id, nome, archiviata: false }] }));
-          return `o:${id}`;
+  // Si crea al volo ciò che il server crea con il solo nome, come abbozzo da completare (D6, D356); uno status neutro (D479)
+  const crea: Crea[] = [
+    ...creaTipi.map((tipo): Crea => tipo === "status"
+      ? { etichetta: (t) => `+ Crea lo status «${t}»`, gruppo: "Status", fai: async (nome) => {
+          const { id } = await statusApi.creaAbbozzo(nome);
+          setCreati((c) => ({ ...c, status: [...c.status, { id, nome, archiviata: false }] }));
+          return `s:${id}`;
         } }
-      : undefined;
+      : { etichetta: (t) => `+ Crea ${NOMI_CREABILI[tipo]} «${t}»`, gruppo: "Abilità", fai: async (nome) => {
+          const { id } = await abilitaApi.crea({ tipo, nome, abbozzo: true });
+          if (id == null) return undefined;
+          setCreati((c) => ({ ...c, abilita: [...c.abilita, { id, nome, tipo, x: regola("abilita_x_predefinito"), archiviata: false }] }));
+          return `a:${id}`;
+        } }),
+    ...(cat.oggetti ? [{ etichetta: (t: string) => `+ Crea l'oggetto «${t}»`, gruppo: "Oggetti", fai: async (nome: string) => {
+      const { id } = await oggettiApi.creaOggetto({ nome, abbozzo: true });
+      if (id == null) return undefined;
+      setCreati((c) => ({ ...c, oggetti: [...(c.oggetti ?? []), { id, nome, archiviata: false }] }));
+      return `o:${id}`;
+    } }] : []),
+  ];
   return (
     <div className="stack">
       {righe.length > 0 && (
@@ -90,7 +101,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                                  // cambiando voce i numeri di quella di prima non restano attaccati alla riga
                                  ...(v !== b.oggetto ? { grado: "", stack: "", valore: "", durata: "", quantita: "" } : {}),
                                  // D170: un oggetto concesso non è mai vincolato; D172: tornando a un'abilità, la proposta
-                                 vincolata: vincolataDopoScelta(b, v, !!vincolataProposta) })} />
+                                 ...conVincolo(vincolataDopoScelta(b, v, !!vincolataProposta)) })} />
                 {stati && stati.length > 0 && (
                   <select className="input md-val" value={b.vale_se ?? stati[0]} disabled={disabled} aria-label={`Concessione ${i + 1}: quando vale`}
                           title={stati.includes("vive") ? "Quando vale: a chi ci vive, oppure a chi ci si trova adesso" : "Quando vale: mentre l'oggetto è indossato, oppure mentre è posseduto (anche nella borsa)"}
@@ -106,7 +117,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                 ) : (
                   <label className="ab-check small" title={aiuto}>
                     <input type="checkbox" checked={b.vincolata} disabled={disabled} aria-label={`Concessione ${i + 1}: vincolata`}
-                           onChange={(e) => cambia(i, { vincolata: e.target.checked, ...(e.target.checked ? { durata: "" } : {}) })} /> vincolata
+                           onChange={(e) => cambia(i, conVincolo(e.target.checked))} /> vincolata
                   </label>
                 )}
                 {o?.tipo === "abilita" && (
@@ -131,9 +142,11 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                            onChange={(e) => cambia(i, { durata: e.target.value })} />
                   )}
                 </>}
-                <input className="input num md-val" inputMode="numeric" value={b.limite ?? ""} disabled={disabled} placeholder="max volte"
-                       aria-label={`Concessione ${i + 1}: limite di consegne`} title={LIMITE}
-                       onChange={(e) => cambia(i, { limite: e.target.value })} />
+                {!b.vincolata && (
+                  <input className="input num md-val" inputMode="numeric" value={b.limite ?? ""} disabled={disabled} placeholder="max volte"
+                         aria-label={`Concessione ${i + 1}: limite di consegne`} title={LIMITE}
+                         onChange={(e) => cambia(i, { limite: e.target.value })} />
+                )}
                 {avvisoSenzaLimite(b, !!riapplicabile) && <span className="chip warn" title={avvisoSenzaLimite(b, !!riapplicabile)}>senza limite</span>}
                 <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli la concessione ${i + 1}`}
                         onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>

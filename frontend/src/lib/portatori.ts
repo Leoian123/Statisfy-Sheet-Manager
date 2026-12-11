@@ -1,12 +1,13 @@
 // D522: chi può avere abilità, status, oggetti, classi, titoli… Un PG, un PNG e un esemplare sono portatori allo stesso
 // modo. I tipi stanno qui, una volta sola; i nomi arrivano dal server (`vocabolari.portatori`, app/portatore.py).
+import type { Risposte } from "../api/generated/tipi";
 import { voc } from "./vocabolari.ts";
 
-export type TipoPortatore = "pg" | "npc" | "creatura";
+export type TipoPortatore = Risposte["TipoPortatore"];
 export interface RifPortatore { tipo: TipoPortatore; id: number }
 export interface Portatore extends RifPortatore { nome: string }
 /** Come gli elenchi di chi possiede una fonte (classi, titoli, talenti, devozioni) dicono il tipo. */
-export type TipoPossessore = "pg" | "png" | "creatura";
+export type TipoPossessore = Risposte["TipoPossessore"];
 
 /** I tipi, nell'ordine in cui si mostrano. */
 export const TIPI_PORTATORE: readonly TipoPortatore[] = ["pg", "npc", "creatura"];

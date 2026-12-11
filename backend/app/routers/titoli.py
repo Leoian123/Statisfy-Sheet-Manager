@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import titoli
+from .. import risposte as RISP
 from ..accesso import esemplare_esistente, pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -81,14 +82,14 @@ def _campi(data: BaseModel) -> dict:
     return campi
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.SezTitoli))
 def catalogo(db: Session = Depends(get_db)):
     """I titoli del catalogo (archiviati compresi) con bonus, concessioni e possessori; la scala delle rarità; le
     abilità e gli status che si possono concedere."""
     return _catalogo(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SezTitoli, 201))
 def crea(data: TitoloIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _campi(data)
     try:
@@ -100,7 +101,7 @@ def crea(data: TitoloIn, user: User = Depends(current_user), db: Session = Depen
     return _catalogo(db, id=t.voce_id)
 
 
-@router.patch("/{titolo_id}")
+@router.patch("/{titolo_id}", responses=RISP.forma(RISP.SezTitoli))
 def modifica(titolo_id: int, data: TitoloModifica, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     """Vale subito per chi lo possiede: i bonus nei suoi numeri, le abilità vincolate date o tolte, le non vincolate nuove consegnate (D6, D80)."""
@@ -112,13 +113,13 @@ def modifica(titolo_id: int, data: TitoloModifica, user: User = Depends(current_
     return _catalogo(db, id=titolo_id, note=note)
 
 
-@router.post("/{titolo_id}/archivia")
+@router.post("/{titolo_id}/archivia", responses=RISP.forma(RISP.SezTitoli))
 def archivia(titolo_id: int, db: Session = Depends(get_db)):
     """Un titolo archiviato non si dà più; chi lo possiede lo conserva. Nulla si cancella."""
     return _stato(db, titolo_id, True)
 
 
-@router.post("/{titolo_id}/ripristina")
+@router.post("/{titolo_id}/ripristina", responses=RISP.forma(RISP.SezTitoli))
 def ripristina(titolo_id: int, db: Session = Depends(get_db)):
     return _stato(db, titolo_id, False)
 
@@ -135,7 +136,7 @@ def _stato(db: Session, titolo_id: int, archiviata: bool) -> dict:
 # ---------------------------------------------------------------- i titoli di un personaggio
 
 
-@router.post("/pg/{char_id}", status_code=201)
+@router.post("/pg/{char_id}", status_code=201, responses=RISP.forma(RISP.EsitoTitolo, 201))
 def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà un titolo del catalogo al personaggio: le concessioni non vincolate gli vengono consegnate, e restano;
     le vincolate valgono finché lo possiede (D80). Un titolo unico che ha già un possessore è rifiutato."""
@@ -147,7 +148,7 @@ def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Sessi
     return scheda(db, c, note)
 
 
-@router.delete("/pg/{char_id}/{titolo_id}")
+@router.delete("/pg/{char_id}/{titolo_id}", responses=RISP.forma(RISP.EsitoTitolo))
 def togli(char_id: int, titolo_id: int, db: Session = Depends(get_db)):
     """Toglie il titolo: smette di valere ciò che concedeva in modo vincolato. Ciò che aveva consegnato resta (D80)."""
     c = pg_esistente(db, char_id)
@@ -158,7 +159,7 @@ def togli(char_id: int, titolo_id: int, db: Session = Depends(get_db)):
     return scheda(db, c, note)
 
 
-@router.post("/png/{npc_id}", status_code=201)
+@router.post("/png/{npc_id}", status_code=201, responses=RISP.forma(RISP.EsitoTitoloPng, 201))
 def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D282: lo stesso per un PNG. Un titolo unico resta unico fra PG e PNG insieme."""
     n = png_esistente(db, npc_id)
@@ -169,7 +170,7 @@ def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Se
     return png(db, n, note)
 
 
-@router.delete("/png/{npc_id}/{titolo_id}")
+@router.delete("/png/{npc_id}/{titolo_id}", responses=RISP.forma(RISP.EsitoTitoloPng))
 def togli_png(npc_id: int, titolo_id: int, db: Session = Depends(get_db)):
     n = png_esistente(db, npc_id)
     try:
@@ -179,7 +180,7 @@ def togli_png(npc_id: int, titolo_id: int, db: Session = Depends(get_db)):
     return png(db, n, note)
 
 
-@router.post("/creatura/{esemplare_id}", status_code=201)
+@router.post("/creatura/{esemplare_id}", status_code=201, responses=RISP.forma(RISP.EsitoEsemplare, 201))
 def dai_creatura(esemplare_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D522: lo stesso per un esemplare di creatura."""
     e = esemplare_esistente(db, esemplare_id)
@@ -190,7 +191,7 @@ def dai_creatura(esemplare_id: int, data: DaiIn, user: User = Depends(current_us
     return esemplare(db, e, note)
 
 
-@router.delete("/creatura/{esemplare_id}/{titolo_id}")
+@router.delete("/creatura/{esemplare_id}/{titolo_id}", responses=RISP.forma(RISP.EsitoEsemplare))
 def togli_creatura(esemplare_id: int, titolo_id: int, db: Session = Depends(get_db)):
     e = esemplare_esistente(db, esemplare_id)
     try:

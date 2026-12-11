@@ -46,6 +46,7 @@ from .. import concessioni as CN
 from .. import decisioni, tempo
 from .. import missioni as MS
 from .. import regni as RG
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -67,7 +68,7 @@ def _errore(e: Exception) -> HTTPException:
 ERRORI = (MS.MissioneNonTrovata, MS.MissioneInConflitto, MS.MissioneNonValida)
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.ElencoMissioni))
 def elenco(pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Le missioni che chi chiede conosce e le offerte di condivisione (D267) dei suoi PG, con l'ora dell'orologio
     della campagna (`ora_gioco`, D261: la stessa per tutti). Il Master riceve anche gli avvisi e le partecipazioni
@@ -105,25 +106,25 @@ def _maschera(db: Session, user: User, pgs: list | None, out):
     return png_nomi.Nomi(db, pgs[0]).maschera(out) if pgs else out
 
 
-@router.get("/avvisi", dependencies=master)
+@router.get("/avvisi", dependencies=master, responses=RISP.forma(RISP.MissioniAvvisiEsito))
 def avvisi(db: Session = Depends(get_db)):
     return {"avvisi": MS.avvisi(db)}
 
 
-@router.get("/offerte")
+@router.get("/offerte", responses=RISP.forma(RISP.MissioniOfferteEsito))
 def offerte(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Le offerte di condivisione (D267): il Master tutte, il giocatore quelle fatte o ricevute dai suoi PG."""
     return {"offerte": MS.offerte(db, user)}
 
 
-@router.get("/destinatari")
+@router.get("/destinatari", responses=RISP.forma(RISP.DestinatariMissione))
 def destinatari(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D267, D274: a chi si può offrire una missione: i PG degli altri giocatori (`pg`: id, nome, giocatore) e i
     gruppi (`gruppi`: id, nome). Solo i nomi; il resto lo controlla `…/condividi`."""
     return MS.destinatari(db, user)
 
 
-@router.get("/voci", dependencies=master)
+@router.get("/voci", dependencies=master, responses=RISP.forma(RISP.MissioniVociEsito))
 def voci(db: Session = Depends(get_db)):
     """Scelta 3910: da dove l'editor delle missioni sceglie le voci del catalogo (allegati e ricompense), con ciò che
     il loro tipo dichiara (si dà, in più copie, dura), e ciò che una missione può concedere (D253: abilità e status,
@@ -131,7 +132,7 @@ def voci(db: Session = Depends(get_db)):
     return {"voci": MS.voci_per_editor(db), "concedibili": CN.per_editor(db)}
 
 
-@router.get("/{mid}")
+@router.get("/{mid}", responses=RISP.forma(RISP.Missione))
 def dettaglio(mid: int, pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """La missione; con `pg_id` ciò che ne conosce quel PG (D371: si guarda con un PG; senza, il primo di chi
     chiede)."""
@@ -149,7 +150,7 @@ def _missione_out(db: Session, mid: int | None, **extra) -> dict:
     return {**MS.per_master(db, MS.missione(db, mid)), **extra}
 
 
-@router.post("", status_code=201, dependencies=master)
+@router.post("", status_code=201, dependencies=master, responses=RISP.forma(RISP.Missione, 201))
 def crea(data: MS.MissioneIn, db: Session = Depends(get_db)):
     try:
         m = MS.crea(db, data)
@@ -159,7 +160,7 @@ def crea(data: MS.MissioneIn, db: Session = Depends(get_db)):
     return _missione_out(db, m.id)
 
 
-@router.patch("/{mid}", dependencies=master)
+@router.patch("/{mid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def modifica(mid: int, data: MS.MissioneModifica, db: Session = Depends(get_db)):
     try:
         MS.modifica(db, MS.missione(db, mid), data)
@@ -178,7 +179,8 @@ def elimina(mid: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.post("/{mid}/partecipazioni", status_code=201, dependencies=master)
+@router.post("/{mid}/partecipazioni", status_code=201, dependencies=master,
+             responses=RISP.forma(RISP.MissioniPartecipazioniNuovoEsito, 201))
 def apri(mid: int, data: MS.AperturaIn, db: Session = Depends(get_db)):
     """Un titolare prende la missione: obiettivi e finali modello si copiano nella sua partecipazione."""
     try:
@@ -195,7 +197,7 @@ class PartecipazioneModifica(BaseModel):
     incassano: Literal["apertura", "chiusura"] | None
 
 
-@router.patch("/partecipazioni/{pid}", dependencies=master)
+@router.patch("/partecipazioni/{pid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def modifica_partecipazione(pid: int, data: PartecipazioneModifica, db: Session = Depends(get_db)):
     try:
         p = MS.partecipazione(db, pid)
@@ -206,7 +208,7 @@ def modifica_partecipazione(pid: int, data: PartecipazioneModifica, db: Session 
     return _missione_out(db, p.missione_id)
 
 
-@router.delete("/partecipazioni/{pid}", dependencies=master)
+@router.delete("/partecipazioni/{pid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def annulla(pid: int, db: Session = Depends(get_db)):
     try:
         p = MS.partecipazione(db, pid)
@@ -218,7 +220,7 @@ def annulla(pid: int, db: Session = Depends(get_db)):
     return _missione_out(db, mid)
 
 
-@router.post("/partecipazioni/{pid}/chiudi", dependencies=master)
+@router.post("/partecipazioni/{pid}/chiudi", dependencies=master, responses=RISP.forma(RISP.EsitoChiusura))
 def chiudi(pid: int, data: MS.ChiusuraIn, db: Session = Depends(get_db)):
     """La partecipazione si chiude con un finale le cui condizioni sono spuntate (D247), con le ricompense vere (D252)
     che arrivano davvero (D262: `consegne`). `note` dice delle consegne e della missione successiva proposta
@@ -233,7 +235,8 @@ def chiudi(pid: int, data: MS.ChiusuraIn, db: Session = Depends(get_db)):
     return _missione_out(db, p.missione_id, **esito)
 
 
-@router.post("/partecipazioni/{pid}/successiva", dependencies=master)
+@router.post("/partecipazioni/{pid}/successiva", dependencies=master,
+             responses=RISP.forma(RISP.MissioniPartecipazioniSuccessivaNuovoEsito))
 def successiva(pid: int, data: MS.SuccessivaIn, db: Session = Depends(get_db)):
     """D259: il Master apre la missione successiva proposta dal finale raggiunto (per lo stesso titolare) o la scarta.
     Ritorna la missione successiva (con `partecipazione_id`, se aperta)."""
@@ -247,7 +250,7 @@ def successiva(pid: int, data: MS.SuccessivaIn, db: Session = Depends(get_db)):
     return _missione_out(db, nuova.id, partecipazione_id=q.id if q is not None else None)
 
 
-@router.put("/{mid}/concessioni", dependencies=master)
+@router.put("/{mid}/concessioni", dependencies=master, responses=RISP.forma(RISP.ConNota))
 def concessioni(mid: int, data: MS.ConcessioniIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D253, D264: ciò che la missione concede finché una partecipazione è aperta (le concessioni, sempre vincolate,
     e i bonus da cui nascono le passive). `note` dice che cosa è successo a chi la detiene già."""
@@ -259,7 +262,8 @@ def concessioni(mid: int, data: MS.ConcessioniIn, user: User = Depends(current_u
     return _missione_out(db, mid, note=note)
 
 
-@router.put("/partecipazioni/{pid}/concessioni", dependencies=master)
+@router.put("/partecipazioni/{pid}/concessioni", dependencies=master,
+            responses=RISP.forma(RISP.MissioniPartecipazioniConcessioniScrittoEsito))
 def concessioni_partecipazione(pid: int, data: MS.ConcessioniIn, user: User = Depends(current_user),
                                db: Session = Depends(get_db)):
     """D273: ciò che una sola partecipazione concede finché è aperta (per i suoi titolari soltanto), con le stesse
@@ -273,7 +277,7 @@ def concessioni_partecipazione(pid: int, data: MS.ConcessioniIn, user: User = De
     return _missione_out(db, p.missione_id, partecipazione_id=p.id, note=note)
 
 
-@router.post("/partecipazioni/{pid}/condividi", status_code=201)
+@router.post("/partecipazioni/{pid}/condividi", status_code=201, responses=RISP.forma(RISP.OffertaMissione, 201))
 def condividi(pid: int, data: MS.CondivisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D267, D274: chi ha accesso alla missione (un PG titolare, membro del gruppo titolare o committente di un
     finale) la offre al PG di un altro giocatore o a un gruppo, con il suo progresso o da capo. Ritorna l'offerta."""
@@ -285,7 +289,8 @@ def condividi(pid: int, data: MS.CondivisioneIn, user: User = Depends(current_us
     return MS._offerta_api(db, o)
 
 
-@router.post("/partecipazioni/{pid}/report", status_code=201)
+@router.post("/partecipazioni/{pid}/report", status_code=201,
+             responses=RISP.forma(RISP.MissioniPartecipazioniReportNuovoEsito, 201))
 def report(pid: int, data: MS.ReportIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D279: il PG che tiene la partecipazione riferisce al PG committente di un suo finale (la fotografia degli
     obiettivi che conosce, adesso, e una nota). Ritorna la missione come la vede chi lo manda, con `report_id`."""
@@ -298,7 +303,7 @@ def report(pid: int, data: MS.ReportIn, user: User = Depends(current_user), db: 
     return {**MS.dettaglio(db, user, p.missione_id), "report_id": r.id}
 
 
-@router.post("/{mid}/prendi", status_code=201)
+@router.post("/{mid}/prendi", status_code=201, responses=RISP.forma(RISP.MissioniPrendiNuovoEsito, 201))
 def prendi(mid: int, data: MS.PresaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D280: il giocatore prende da sé una missione che conosce (una taglia affissa), per il suo PG o per il suo gruppo
     (D278: lo decide il capogruppo), entro i limiti della missione. Ritorna la missione come la vede lui, con
@@ -311,7 +316,8 @@ def prendi(mid: int, data: MS.PresaIn, user: User = Depends(current_user), db: S
     return {**MS.dettaglio(db, user, mid), "partecipazione_id": p.id}
 
 
-@router.post("/{mid}/offerte-png", status_code=201, dependencies=master)
+@router.post("/{mid}/offerte-png", status_code=201, dependencies=master,
+             responses=RISP.forma(RISP.MissioniOffertePngNuovoEsito, 201))
 def offri_da_png(mid: int, data: MS.OffertaPngIn, db: Session = Depends(get_db)):
     """D509: il Master offre la missione a un PG da parte di un PNG (lo stato «offerta a»). Il PG la conosce finché è
     aperta e la trova fra le Offerte. Ritorna la missione per il Master, con `offerta_png_id`."""
@@ -329,7 +335,7 @@ class DecisioneOffertaPngIn(BaseModel):
     per_gruppo: bool = False  # «accetta»: per il gruppo del PG, come «Me la prendo» (D278, D280)
 
 
-@router.post("/offerte-png/{oid}")
+@router.post("/offerte-png/{oid}", responses=RISP.forma(RISP.OffertaPng))
 def decidi_offerta_png(oid: int, data: DecisioneOffertaPngIn, user: User = Depends(current_user),
                        db: Session = Depends(get_db)):
     """D509: il giocatore del PG accetta (la prende come «Me la prendo», D280, con i suoi limiti) o rifiuta (esce
@@ -353,7 +359,7 @@ class DecisioneOffertaIn(BaseModel):
     esito: Literal["accetta", "rifiuta", "ritira"]
 
 
-@router.post("/offerte/{oid}")
+@router.post("/offerte/{oid}", responses=RISP.forma(RISP.OffertaMissione))
 def decidi_offerta(oid: int, data: DecisioneOffertaIn, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
     """D267, D274: il giocatore del PG che riceve l'offerta (per un gruppo: un giocatore che vi ha un PG) la accetta
@@ -372,7 +378,8 @@ def _mid_di(db: Session, el) -> int:
     return el.missione_id if el.missione_id is not None else MS.partecipazione(db, el.partecipazione_id).missione_id
 
 
-@router.post("/obiettivi", status_code=201, dependencies=master)
+@router.post("/obiettivi", status_code=201, dependencies=master,
+             responses=RISP.forma(RISP.MissioniObiettiviNuovoEsito, 201))
 def aggiungi_obiettivo(data: MS.ObiettivoIn, db: Session = Depends(get_db)):
     try:
         o = MS.aggiungi_obiettivo(db, data)
@@ -383,7 +390,7 @@ def aggiungi_obiettivo(data: MS.ObiettivoIn, db: Session = Depends(get_db)):
     return _missione_out(db, mid, obiettivo_id=o.id)
 
 
-@router.patch("/obiettivi/{oid}", dependencies=master)
+@router.patch("/obiettivi/{oid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def modifica_obiettivo(oid: int, data: MS.ObiettivoModifica, db: Session = Depends(get_db)):
     try:
         o = MS.modifica_obiettivo(db, MS.obiettivo(db, oid), data)
@@ -394,7 +401,7 @@ def modifica_obiettivo(oid: int, data: MS.ObiettivoModifica, db: Session = Depen
     return _missione_out(db, mid)
 
 
-@router.delete("/obiettivi/{oid}", dependencies=master)
+@router.delete("/obiettivi/{oid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def elimina_obiettivo(oid: int, db: Session = Depends(get_db)):
     try:
         o = MS.obiettivo(db, oid)
@@ -406,7 +413,8 @@ def elimina_obiettivo(oid: int, db: Session = Depends(get_db)):
     return _missione_out(db, mid)
 
 
-@router.post("/finali", status_code=201, dependencies=master)
+@router.post("/finali", status_code=201, dependencies=master,
+             responses=RISP.forma(RISP.MissioniFinaliNuovoEsito, 201))
 def aggiungi_finale(data: MS.FinaleIn, db: Session = Depends(get_db)):
     try:
         f = MS.aggiungi_finale(db, data)
@@ -417,7 +425,7 @@ def aggiungi_finale(data: MS.FinaleIn, db: Session = Depends(get_db)):
     return _missione_out(db, mid, finale_id=f.id)
 
 
-@router.patch("/finali/{fid}", dependencies=master)
+@router.patch("/finali/{fid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def modifica_finale(fid: int, data: MS.FinaleModifica, db: Session = Depends(get_db)):
     try:
         f = MS.modifica_finale(db, MS.finale(db, fid), data)
@@ -428,7 +436,7 @@ def modifica_finale(fid: int, data: MS.FinaleModifica, db: Session = Depends(get
     return _missione_out(db, mid)
 
 
-@router.delete("/finali/{fid}", dependencies=master)
+@router.delete("/finali/{fid}", dependencies=master, responses=RISP.forma(RISP.Missione))
 def elimina_finale(fid: int, db: Session = Depends(get_db)):
     try:
         f = MS.finale(db, fid)
@@ -440,7 +448,7 @@ def elimina_finale(fid: int, db: Session = Depends(get_db)):
     return _missione_out(db, mid)
 
 
-@router.put("/conoscenza", dependencies=master)
+@router.put("/conoscenza", dependencies=master, responses=RISP.forma(RISP.Missione))
 def conoscenza(data: MS.ConoscenzaIn, db: Session = Depends(get_db)):
     """Il PG conosce (vero) o non conosce (falso) l'elemento; null = la regola di partenza (D250)."""
     try:
@@ -460,7 +468,7 @@ class PropostaIn(MS.ContenutoMissione):
     motivazione: str = Field("", max_length=2000)
 
 
-@router.post("/proposte", status_code=201)
+@router.post("/proposte", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def proponi(data: PropostaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Un giocatore propone una missione per un suo PG (D254): una richiesta di decisione `missione`."""
     contenuto = data.model_dump(mode="json", exclude={"motivazione"})

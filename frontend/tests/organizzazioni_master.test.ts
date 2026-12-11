@@ -5,7 +5,7 @@ import {
   erroreScala, fasceDa, fasciaDi, intero, membroConTipo, ordinaMembri, perTipo, repMissioneDa, requisitiDa, testoEventoReputazione,
   testoFlag, testoPosti, testoRepMissione,
 } from "../src/lib/organizzazioniMaster.ts";
-import type { Membro } from "../src/api/organizzazioni.ts";
+import type { MembroOrg } from "../src/api/organizzazioni.ts";
 
 test("D329: le organizzazioni si elencano per tipo, nell'ordine dei tipi; i tipi vuoti non compaiono", () => {
   const tipi = [{ id: 1, nome: "Regno" }, { id: 2, nome: "Party" }, { id: 3, nome: "Casato" }];
@@ -31,7 +31,7 @@ test("D331: massimo dei membri e requisiti d'ingresso si controllano prima di ma
 });
 
 test("D330: i membri si leggono per rango (dal più alto, senza rango in fondo), poi per nome", () => {
-  const m = (nome: string, rango: number | null, tipo: Membro["tipo"] = "pg"): Membro =>
+  const m = (nome: string, rango: number | null, tipo: MembroOrg["tipo"] = "pg"): MembroOrg =>
     ({ tipo, id: nome.length, nome, rango: rango ? { id: rango, nome: `r${rango}` } : null, entrato_at: null });
   const ranghi = [{ id: 1, ordine: 0 }, { id: 2, ordine: 10 }];
   assert.deepEqual(ordinaMembri([m("Zed", null), m("Bea", 1), m("Ada", 2), m("Ugo", 1)], ranghi).map((x) => x.nome), ["Ada", "Bea", "Ugo", "Zed"]);

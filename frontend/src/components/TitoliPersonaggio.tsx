@@ -28,9 +28,8 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
     setAperto(true);
     const r = await run(() => titoliApi.catalogo());
     if (r) {
-      const scelte = r.titoli.filter((t) => !motivoNonDare(t, c.id));
       setCatalogo(r.titoli);
-      setScelto(scelte[0]?.id ?? null);
+      setScelto(null);
     }
   }
   async function dai() {
@@ -98,7 +97,7 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
           )
         )}
         <InlineError message={error} />
-        <p className="footnote">Passa sopra un titolo per il dettaglio. I suoi bonus sono già nel calcolo (colonna «Titoli» delle statistiche); le abilità e gli status che concede compaiono e spariscono con il titolo.{master ? " Il catalogo dei titoli è in Mondo → Catalogo → Titoli." : ""}</p>
+        <p className="footnote">Passa sopra un titolo per il dettaglio. I suoi bonus sono già nel calcolo (colonna «Titoli» delle statistiche); ciò che concede in modo vincolato compare e sparisce con il titolo.{master ? " Il catalogo dei titoli è in Mondo → Catalogo → Titoli." : ""}</p>
       </Win>
       {tip && tipT && (
         <TipLayer id={tipId} anchor={tip.el} border={tipT.rarita_nome ? `var(--r-${rarityKey(tipT.rarita_nome)})` : undefined}><TitoloTip t={tipT} /></TipLayer>

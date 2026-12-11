@@ -42,12 +42,12 @@ export interface EntryGroup { key: string; title: string; items: JournalEntry[] 
 export function groupBySession(items: JournalEntry[]): EntryGroup[] {
   const pinned = items.filter((e) => e.pinned);
   const groups: EntryGroup[] = pinned.length ? [{ key: "pinned", title: "Fissate", items: pinned }] : [];
-  const bySession = new Map<number, EntryGroup>();
+  const bySession = new Map<number | null, EntryGroup>();
   for (const e of items) {
     if (e.pinned) continue;
     let g = bySession.get(e.session);
     if (!g) {
-      g = { key: `s${e.session}`, title: `Sessione ${e.session}`, items: [] };
+      g = { key: `s${e.session ?? -1}`, title: e.session == null ? "Fuori dalle sessioni" : `Sessione ${e.session}`, items: [] };
       bySession.set(e.session, g);
     }
     g.items.push(e);

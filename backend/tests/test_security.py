@@ -317,7 +317,7 @@ def test_stored_xss_payloads_are_returned_as_inert_json(client, master, p1):
 
 def test_sql_injection_strings_stored_verbatim(client, master):
     evil = "Robert'); DROP TABLE characters;--"
-    n = client.post("/api/npcs", headers=master, json={"name": evil, "knows": "' OR 1=1 --"}).json()
+    n = client.post("/api/npcs", headers=master, json={"name": evil, "note": "' OR 1=1 --"}).json()
     assert n["name"] == evil
     assert len(client.get("/api/characters", headers=master).json()) >= 6
     r = client.get("/api/table/rolls?char_id=1%20OR%201=1", headers=master)

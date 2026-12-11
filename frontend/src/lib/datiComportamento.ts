@@ -2,12 +2,12 @@
 // «Resistenza al Gelo» sono due abilità distinte: il comportamento e il suo dato si scelgono insieme, in un gesto.
 // D120, D122: ciò che un'abilità passiva dà agli status che applica chi la possiede (effetti aggiunti, eccezioni).
 // Solo funzioni pure: le regole vere le controlla il server.
-import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDato } from "../api/abilita.ts";
+import type { AggiuntaRiga, CatalogoAbilita, Dati, ElementoDato, EccezioneRiga, TipoDatoAbilita } from "../api/abilita.ts";
 import { voc } from "./vocabolari.ts";
 
 /** Il dato che ogni comportamento chiede (`app/dati_comportamento.py::RICHIESTI`, dal server, D524). null = solo
  *  l'istanza di uno status lo sa (chi l'ha applicato): un'abilità passiva non lo porta. */
-export const datiRichiesti = (): Record<string, TipoDato | null> => voc().comportamenti.dati_richiesti as Record<string, TipoDato | null>;
+export const datiRichiesti = (): Record<string, TipoDatoAbilita | null> => voc().comportamenti.dati_richiesti as Record<string, TipoDatoAbilita | null>;
 /** D127, D128: i comportamenti che infliggono danno chiedono **un tipo di danno solo** (`UN_SOLO` del server). */
 export const unSolo = (): string[] => voc().comportamenti.un_solo;
 /** «Ogni tipo di danno»: il valore esplicito di una resistenza a tutto, e i comportamenti che lo ammettono. Si sceglie
@@ -15,7 +15,7 @@ export const unSolo = (): string[] => voc().comportamenti.un_solo;
 export const ogniTipo = (): string => voc().comportamenti.ogni_tipo.rif;
 export const conOgniTipo = (): string[] => voc().comportamenti.ogni_tipo.per;
 
-type Richiesti = Record<string, TipoDato | null>;
+type Richiesti = Record<string, TipoDatoAbilita | null>;
 
 /** I comportamenti scelti che chiedono un dato. */
 export const conDato = (flags: readonly string[], richiesti: Richiesti = datiRichiesti()): string[] =>
@@ -83,7 +83,7 @@ export function simile<T extends { nome: string }>(m: T): T {
 /** D132: un effetto aggiunto porta solo ciò che lo status fa da sé, mai ciò che concede. Per ogni riga che aggiunge uno
  *  status che concede qualcosa, l'avviso (il testo del server). Non blocca nulla: si salva lo stesso. */
 export const AVVISO_AGGIUNTA = "le abilità concesse da questo status non verranno trasmesse";
-export function avvisiAggiunte(cat: Pick<Catalogo, "status" | "avviso_aggiunta">, aggiunte: AggiuntaRiga[]): string[] {
+export function avvisiAggiunte(cat: Pick<CatalogoAbilita, "status" | "avviso_aggiunta">, aggiunte: AggiuntaRiga[]): string[] {
   const per = new Map((cat.status ?? []).map((s) => [s.id, s]));
   const nomi = [...new Set(aggiunte.map((r) => (r.aggiunge_status_id == null ? undefined : per.get(r.aggiunge_status_id)))
     .filter((s) => s?.concede).map((s) => s!.nome))];

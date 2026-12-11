@@ -29,7 +29,8 @@
 /* lo storico d'uso di un'istanza: righe compatte, scorre dentro il suo riquadro */
 .pa-usi { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
 .pa-usi-l { list-style: none; margin: 0; padding: 0; width: 100%; --scroll-max: 160px; display: flex; flex-direction: column; gap: 2px; }
-.pa-usi-l li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pa-usi-l li { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.pa-usi-n.pa-usi-esito { flex: 1 1 100%; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .pa-usi-n { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pa-togli { color: var(--bad); }
 
