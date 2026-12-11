@@ -75,9 +75,9 @@ def test_ki_death(client, master):  # D225: le risorse a mano le rettifica il Ma
     cid = char_id(client, h, "Corax")
     c = get(client, h, cid)
     client.patch(f"/api/characters/{cid}", json={"resources": {**c["resources"], "ki": 300}}, headers=master)
-    r = client.post(f"/api/characters/{cid}/death", json={"respawn": "here", "hubris": False}, headers=h).json()
+    r = client.post(f"/api/characters/{cid}/death", json={"respawn": "here", "hubris": False}, headers=master).json()
     assert r["resources"]["hp"] == 1 and r["resources"]["ki"] == 300
-    r = client.post(f"/api/characters/{cid}/death", json={"respawn": "checkpoint", "hubris": False}, headers=h).json()
+    r = client.post(f"/api/characters/{cid}/death", json={"respawn": "checkpoint", "hubris": False}, headers=master).json()
     # Passo 8 (D50, D57): due morti, −20% a ogni statistica, anche a quella del KI: il massimo scende da 5932 a 4765,6
     # e al checkpoint se ne riceve la metà (prima: 2966)
     assert r["resources"]["ki"] == 2383 and "KI 2.383" in r["combat"]["log"][-1]

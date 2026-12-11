@@ -349,7 +349,7 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
     # «Nuovo scontro» non tocca gli status
     r = client.post("/api/characters/1/combat/reset", headers=p1).json()
     assert [s["nome"] for s in r["status"]] == ["Veleno", "Scudo", "Malocchio", "Malocchio antico", "Forma"]
-    r = client.post("/api/characters/1/death", json={"hubris": False, "respawn": "checkpoint"}, headers=p1).json()
+    r = client.post("/api/characters/1/death", json={"hubris": False, "respawn": "checkpoint"}, headers=master).json()
     # benefici e dannosi spariscono allo stesso modo; restano le maledizioni; arrivano i due status della morte
     assert [(s["nome"], s["durata_s"]) for s in r["status"]] == [
         ("Malocchio", None), ("Malocchio antico", 9000), ("Debolezza post-mortem", 3600), ("Slancio di rinascita", 1800)]
@@ -367,7 +367,7 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
     assert ("Debolezza post-mortem", 1, 1800, 300, 0) in addosso(client, master)
     # una seconda morte non li cancella: il malus si somma (D57, passo 6c-3) e torna alla durata piena; il bonus,
     # che era scaduto, arriva di nuovo
-    r = client.post("/api/characters/1/death", json={"hubris": True, "respawn": "here"}, headers=p1).json()
+    r = client.post("/api/characters/1/death", json={"hubris": True, "respawn": "here"}, headers=master).json()
     assert [(s["nome"], s["stack"], s["durata_s"]) for s in r["status"]] == [
         ("Malocchio", 1, None), ("Malocchio antico", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
     assert r["death"]["persi"] == []
@@ -375,7 +375,7 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
     body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": id_regno("qadesh")}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
     dai(client, master, "Veleno", i=nid, valore=1, durata_s=60)
-    r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=p1).json()
+    r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=master).json()
     assert r["status"] == [] and r["death"] == {"lost": 0, "malus": "", "bonus": "", "protected": True, "status": [], "persi": ["Veleno"]}
     # il Master ha archiviato lo status del malus: la morte non lo applica più (e non si rompe)
     with SessionLocal() as db:
@@ -525,7 +525,7 @@ def test_hidden_status_acts_but_never_reaches_the_player_on_the_sheet(client, ma
     assert r["resources"]["hp"] == HP_KELVIN - 20 and r["status"] == []
     cieco([r["status"], r["combat"]], "Scudo")   # (uno scudo vero, nell'inventario, Kelvin lo ha)
     # la morte lo toglie senza nominarlo
-    r = client.post("/api/characters/1/death", json={"respawn": "here"}, headers=p1).json()
+    r = client.post("/api/characters/1/death", json={"respawn": "here"}, headers=master).json()
     cieco(r)
     cieco([r["status"], r["combat"], r["death"]], "Scudo")
     assert r["death"]["persi"] == [] and [s["nome"] for s in r["status"]] == ["Debolezza post-mortem", "Slancio di rinascita"]

@@ -2,8 +2,10 @@
 esiti, una riga per voce, in `docs/migrazione/archivio/DA_RIVEDERE_2026-12-11_esiti.md`)."""
 import pytest
 
+from app import catalogo_json
 from app import engine as E
 from app import tipi_danno as TD
+from app.db import SessionLocal
 from conftest import login
 from test_d127_d130 import _ctx, _scontro_spine
 from test_d234_d237 import _incontro, _live
@@ -40,13 +42,6 @@ def test_lo_scontro_vede_la_rettifica_fatta_a_scontro_aperto(client, master):
     sc = fine_turno(client, master, sc)
     # la rigenerazione del turno parte dal valore rettificato: lontano da quello di prima
     assert sc["state"]["combattenti"]["p1"]["sp"] == _risorsa(client, master, "SP")["value"] < sp["value"] / 2
-
-
-def test_la_fine_turno_della_plancia_a_scontro_aperto_fa_passare_un_turno_in_piu(client, master):
-    start(client, master, (1,))
-    dai(client, master, "Veleno", durata_s=60, valore=1)
-    _ok(client.post("/api/characters/1/combat/end-turn", headers=login(client, "giocatore1")))
-    assert addosso(client, master)[0][2] == 60 - 6
 
 
 def test_l_incontro_chiuso_a_scontro_aperto_non_da_l_exp_due_volte(client, master):
@@ -96,3 +91,28 @@ def test_una_risorsa_nuova_si_rigenera_nel_riposo_solo_con_una_sua_regola(client
     ctx = _contesto(client, master, "riposo")["id"]
     _ok(client.put(f"/api/catalogo/risorse/{fid}/rigenerazioni/{ctx}", json={"base": 7, "ogni_secondi": 3600}, headers=master))
     assert riposa() == 12
+
+
+# ---------------------------------------------------------------- le risposte dell'11/12 (D531) e i problemi trovati
+
+def test_nello_scontro_il_turno_lo_passa_lo_scontro_e_la_morte_la_segna_il_master(client, master):
+    p1 = login(client, "giocatore1")
+    assert client.post("/api/characters/1/death", json={}, headers=p1).status_code == 403
+    _ok(client.post("/api/characters/1/combat/end-turn", headers=p1))
+    start(client, master, (1,))
+    assert client.post("/api/characters/1/combat/end-turn", headers=p1).status_code == 409
+    _ok(client.post("/api/characters/1/combat/end-turn", headers=master))
+    # chi nello scontro non c'è fa passare il suo turno come sempre
+    _ok(client.post("/api/characters/2/combat/end-turn", headers=login(client, "giocatore2")))
+
+
+def test_l_import_rifiuta_due_voci_madri_l_una_dell_altra(client, master):
+    def voce(nome, madre):
+        return {"tipo": "status", "nome": nome, "dati": {"polarita": "neutro", "parent_id": {"tipo": "status", "nome": madre}}}
+    with SessionLocal() as db:
+        r = catalogo_json.importa(db, {"formato": catalogo_json.FORMATO, "versione": catalogo_json.VERSIONE,
+                                       "voci": [voce("Giro A", "Giro B"), voce("Giro B", "Giro A")]}, applica=True)
+        assert not r["applicato"] and any("derivare da se stessa" in e for e in r["errori"]), r["errori"]
+        r = catalogo_json.importa(db, {"formato": catalogo_json.FORMATO, "versione": catalogo_json.VERSIONE,
+                                       "voci": [{**voce("Giro A", "x"), "dati": {"polarita": "neutro"}}, voce("Giro B", "Giro A")]})
+        assert r["errori"] == []

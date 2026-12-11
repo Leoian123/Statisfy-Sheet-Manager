@@ -23,6 +23,8 @@ import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito,
 import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
+import { statusApi, type StatusDef } from "../api/status";
+import { ModuloCombinazione, RigheCombinazione, type ContenutoCombinazione } from "./CombinazioneStatus";
 import { InlineError } from "./Status";
 import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti";
 import { erroreRamo, righeRamo } from "../lib/fonti";
@@ -43,6 +45,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const missione = tipo === "missione";
   // D515 (blocco 3): un ramo d'abilità proposto per una fonte si legge e si ritocca come un modulo, con i nomi accanto agli id
   const ramo = tipo === "ramo";
+  const combinazione = tipo === "combinazione_status";
+  const [statusCat, setStatusCat] = useState<StatusDef[] | null>(null);
+  const [moduloC, setModuloC] = useState<ContenutoCombinazione | null>(null);
   const [vocRami, setVocRami] = useState<VocabolarioRami | null>(null);
   const [moduloR, setModuloR] = useState<ContenutoRamo | null>(null);
   const [moduloM, setModuloM] = useState<ModuloMissione | null>(null);
@@ -71,9 +76,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     if (abilita) richiesteAbilitaApi.contesto(t.id).then((c) => { if (vivo) setCtx(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     if (voce) richiesteCatalogoApi.contesto(t.id).then((c) => { if (vivo) setCtxVoce(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     if (ramo && master) fontiApi.vocabolarioRami().then((v) => { if (vivo) setVocRami(v); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
-    setModuloR(null);
+    if (combinazione && master) statusApi.catalogo().then((c) => { if (vivo) setStatusCat(c.status); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    setModuloR(null); setModuloC(null);
     return () => { vivo = false; };
-  }, [t.id, t.version, abilita, voce, ramo, master]);
+  }, [t.id, t.version, abilita, voce, ramo, combinazione, master]);
 
   useEffect(() => {
     if (!spec || !master) return;
@@ -96,6 +102,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     else if (voce) setModuloVoce(moduloVoceDa((t.contenuto ?? {}) as unknown as ContenutoVoce));
     else if (missione) setModuloM(moduloMissioneDa(t.contenuto));
     else if (ramo) setModuloR(structuredClone((t.contenuto ?? {}) as unknown as ContenutoRamo));
+    else if (combinazione) setModuloC(structuredClone((t.contenuto ?? {}) as unknown as ContenutoCombinazione));
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -115,6 +122,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const manca = erroreModuloVoce(moduloVoce, proposta, ctxVoce);
         if (manca) { setErrore(manca); return; }
         contenuto = contenutoVoceFinale(proposta, moduloVoce, ctxVoce?.pezzi) as unknown as Record<string, unknown>;
+      } else if (combinazione) {
+        if (!moduloC) return;
+        if (moduloC.regola_id == null && moduloC.presente_id == null) { setErrore("Scegli che cosa diventano i due status."); return; }
+        contenuto = moduloC as unknown as Record<string, unknown>;
       } else if (missione) {
         if (!moduloM) return;
         const lv = moduloM.livello.trim() ? Number(moduloM.livello) : null;
@@ -169,7 +180,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
-        {!abilita && !voce && !missione && !ramo && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {combinazione && <RigheCombinazione c={(t.contenuto ?? {}) as unknown as ContenutoCombinazione} cat={statusCat} />}
+        {!abilita && !voce && !missione && !ramo && !combinazione && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -247,7 +259,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
             </div>
           )}
           {modifica && ramo && moduloR && <ModuloRamo m={moduloR} set={setModuloR} voc={vocRami} />}
-          {modifica && !abilita && !voce && !missione && !ramo && (
+          {modifica && combinazione && moduloC && <ModuloCombinazione c={moduloC} cat={statusCat} set={setModuloC} />}
+          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />

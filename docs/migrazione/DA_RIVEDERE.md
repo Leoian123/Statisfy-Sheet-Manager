@@ -5,26 +5,13 @@ Solo ciò che è ancora aperto dopo il giro dell'11/12/2026. Il file di prima è
 [archivio/DA_RIVEDERE_2026-12-11_esiti.md](archivio/DA_RIVEDERE_2026-12-11_esiti.md). Fra parentesi, sezione e numero
 della voce di prima. Chiusa una voce, si toglie da qui.
 
-## Domande all'autore
-
-- **Q1 — Che cosa fa da solo il giocatore dalla sua plancia** (5.9, 6.8, 8.4). Oggi può premere «Fine turno» anche con
-  uno scontro aperto: i suoi status e le sue ricariche perdono un turno in più, oltre a quello che passa nello scontro.
-  E può segnare da solo la propria morte, con tutto ciò che ne segue (livello, status della morte). Resta così, o uno dei
-  due diventa solo del Master, o la «Fine turno» si spegne mentre c'è uno scontro? *Senza risposta: resta così.*
-- **Q2 — «Le mie organizzazioni»** (73.b1). Oggi il giocatore le trova nella pagina dei regni. Vanno bene lì o vogliono
-  una pagina loro nel menu? *Senza risposta: restano lì.*
-
 ## Da correggere nel programma
 
 | | Che cosa | Dove | Voci |
 |---|---|---|---|
-| P1 | L'import del catalogo accetta due voci genitori l'una dell'altra (provato con due status: nessun errore) e non ripete gli altri controlli degli editor | `backend/app/catalogo_json.py` | 78.9 |
-| P2 | Curare chi ha già la vita piena scrive «recupera 0 HP» e stima «cura 0–0» (provato): è solo il testo | `backend/app/engine.py:1631` | 61.9, 62.11 |
-| P3 | La richiesta di combinazione di status mostra al Master il dato grezzo con gli id | `frontend/src/components/DecisioneBox.tsx:172` | 13.14 |
 | P4 | Mancano le schermate per: dare uno status (anche nascosto) a una creatura o a un PNG fuori dagli scontri; «smetti di mantenere» fuori dagli scontri; far indossare un oggetto a un PNG o a una creatura. Le rotte ci sono | `frontend/src/api/gruppi.ts:32`, `components/oggetti/` | 7.9, 35.14, 38.·2 |
 | P5 | Il giocatore non vede lo storico d'uso delle sue abilità | `frontend/src/components/AbilitaPersonaggio.tsx` | 11.18 |
 | P6 | Dando un nome proprio a una creatura nelle schermate si perde il legame con la specie; la riga della Forgia rifiuta una specie di livello 0 o oltre 999 | `frontend/src/forge/wizardsWorld.tsx` | 19.3, 19.4 |
-| P7 | **151 regole numeriche su 188 non hanno una schermata**: «Regole del tavolo» mostra solo le sì/no, quelle a scala e il gruppo «bilanciamento» (`turno_secondi`, `rapporto_gradi`, la morte, la creazione, la magia, i PNG si cambiano solo dalla rotta) | `frontend/src/pages/Master.tsx:148`, `backend/app/regole.py:723` | 23.3 |
 | P8 | I punti di un insight si correggono solo dalla rotta; l'editor lascia scrivere il limite di consegne su una concessione vincolata, dove non fa nulla; i genitori in più di un'abilità (D99) non si scrivono da nessuna schermata | `frontend/src/api/pgAbilita.ts`, `components/ConcessioniEditor.tsx:134`, `pages/Abilita.tsx` | 23.15, 27.9, 26.14 |
 | P9 | Gli inneschi di reputazione di un'organizzazione si fermano ma non si modificano (quelli dei regni sì); quattro schermate chiedono ancora un testo con la finestra del browser | `components/organizzazioni/Reputazione.tsx:67,162`, `components/regni/Avvisi.tsx:35`, `components/regni/Inneschi.tsx:27`, `components/ClassiRazzaPersonaggio.tsx:73` | 74.5, 56.3 |
 | P10 | Inserimento: il tipo di un'organizzazione o di un possedimento che esiste già si sceglie senza ricerca; nelle concessioni «+ Crea» copre solo le abilità del gruppo e gli oggetti; finali, seggi e compatibilità non si inseriscono in blocco | `components/organizzazioni/Organizzazione.tsx:147`, `components/ConcessioniEditor.tsx:57` | 76.·11–·13 |

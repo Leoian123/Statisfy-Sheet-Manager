@@ -236,9 +236,9 @@ def test_old_effects_are_gone_and_reset_keeps_statuses(client, master, p1):
     assert [(e["nome"], e["durata_s"]) for e in r["status"]] == [("Stordito", 54)]  # gli status vivono sul personaggio
 
 
-def test_death(client, p1):
+def test_death(client, p1, master):
     kid = kelvin_id(client, p1)
-    r = client.post(f"/api/characters/{kid}/death", json={"hubris": False, "respawn": "checkpoint"}, headers=p1).json()
+    r = client.post(f"/api/characters/{kid}/death", json={"hubris": False, "respawn": "checkpoint"}, headers=master).json()
     assert r["level"] == 75 and r["exp_pct"] == 50
     d = r["death"]
     # il malus e il bonus sono due status del catalogo (D50): il testo di sempre si ricava da quelli
@@ -251,14 +251,14 @@ def test_death(client, p1):
     # rinasce con la metà dei massimi di adesso (prima: 1445, 455, 1680, cioè la metà di 2890, 910 e 3360)
     assert r["resources"] == {"hp": 1306, "mp": 412, "sp": 1515}
     assert r["combat"]["cooldowns"] == []
-    r = client.post(f"/api/characters/{kid}/death", json={"hubris": True, "respawn": "here"}, headers=p1).json()
+    r = client.post(f"/api/characters/{kid}/death", json={"hubris": True, "respawn": "here"}, headers=master).json()
     assert r["level"] == 72 and r["exp_pct"] == 50 and r["death"]["lost"] == 3
     assert r["resources"] == {"hp": 1, "mp": 412, "sp": 1515}
     # livello protetto
     body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30},
             "regno_id": id_regno("qadesh")}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
-    r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=p1).json()
+    r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=master).json()
     assert r["level"] == 1 and r["death"]["protected"] is True
     # l'esito si azzera all'azione di combattimento successiva
     r = client.post(f"/api/characters/{nid}/combat/end-turn", headers=p1).json()

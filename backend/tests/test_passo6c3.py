@@ -239,8 +239,8 @@ def test_every_instance_records_where_it_comes_from(client, master, p1):
     assert sc["state"]["combattenti"]["n1"]["status"][0]["abilita"]["istanza"] == morso
     chiudi(client, master, sc)
     # dal programma: i due status della morte, chiunque segni la morte
-    muori(client, p1)
-    assert righe(1) == [("Debolezza post-mortem", "sistema", None, None, g1), ("Slancio di rinascita", "sistema", None, None, g1)]
+    muori(client, master)
+    assert righe(1) == [("Debolezza post-mortem", "sistema", None, None, m), ("Slancio di rinascita", "sistema", None, None, m)]
     # e una combinazione accettata dal Master (D12): è una regola del gioco, non un gesto a mano
     regola(client, master, "Bagnato", "Gelo", "Congelato")
     dai(client, master, "Bagnato", i=4, durata_s=60)
@@ -363,7 +363,7 @@ def test_dying_again_stacks_the_malus_and_only_renews_the_bonus(client, master, 
     with SessionLocal() as db:
         defs = {d["nome"]: d for d in status.definizioni(db)}
         assert (defs["Debolezza post-mortem"]["stack_max"], defs["Slancio di rinascita"]["stack_max"]) == (None, 1)
-    r = muori(client, p1)
+    r = muori(client, master)
     assert [(s["nome"], s["stack"], s["durata_s"]) for s in r["status"]] == [
         ("Debolezza post-mortem", 1, 3600), ("Slancio di rinascita", 1, 1800)]
     assert (r["death"]["malus"], r["death"]["bonus"]) == ("−10% a tutte le statistiche per 1 ora", "+50% EXP per 30 minuti")
@@ -372,7 +372,7 @@ def test_dying_again_stacks_the_malus_and_only_renews_the_bonus(client, master, 
     # tutti e due gli stack; il bonus non raddoppia, torna solo alla durata piena
     passa(client, master, 1200)
     assert [(s[0], s[1], s[2]) for s in addosso(client, master)] == [("Debolezza post-mortem", 1, 2400), ("Slancio di rinascita", 1, 600)]
-    r = muori(client, p1, respawn="here")
+    r = muori(client, master, respawn="here")
     assert [(s["nome"], s["stack"], s["durata_s"]) for s in r["status"]] == [
         ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
     d = r["death"]
@@ -383,19 +383,19 @@ def test_dying_again_stacks_the_malus_and_only_renews_the_bonus(client, master, 
     assert "Status ricevuti: Debolezza post-mortem ×2 (1 ora), Slancio di rinascita (30 minuti)." in testi
     assert len(righe(1)) == 2   # una sola istanza per status: gli stack stanno sull'istanza
     # una terza
-    assert muori(client, p1)["status"][0]["stack"] == 3
+    assert muori(client, master)["status"][0]["stack"] == 3
     # passata l'ora senza morire il malus finisce tutto insieme
     assert sorted(passa(client, master, 3600)[0]["scaduti"]) == ["Debolezza post-mortem", "Slancio di rinascita"]
-    assert muori(client, p1)["status"][0]["stack"] == 1
+    assert muori(client, master)["status"][0]["stack"] == 1
     # il limite è un dato della definizione: se il Master lo mette a 2, la terza morte non aggiunge
     with SessionLocal() as db:
         db.get(Status, sid("Debolezza post-mortem")).stack_max = 2
         db.commit()
-    assert [muori(client, p1)["status"][0]["stack"] for _ in range(2)] == [2, 2]
+    assert [muori(client, master)["status"][0]["stack"] for _ in range(2)] == [2, 2]
     # a un livello protetto non si riceve nulla di nuovo, ma ciò che si ha addosso resta
     body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": id_regno("qadesh")}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
-    r = muori(client, p1, i=nid)
+    r = muori(client, master, i=nid)
     assert r["status"] == [] and r["death"]["protected"] is True
 
 

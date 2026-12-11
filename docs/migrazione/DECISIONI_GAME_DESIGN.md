@@ -5117,3 +5117,14 @@ L'autore (10/12) risponde alle ipotesi ancora aperte che cambiano il tavolo.
 - Il gruppo può avere un capo: vale D332, e D125 è superata su questo punto.
 
 **Rimandato:** voti, tabù e volontà del dio sono un contratto; si decide dopo.
+
+---
+
+## D531 — Il turno, la morte e le organizzazioni del giocatore
+
+L'autore (11/12), sulle domande rimaste da DA_RIVEDERE:
+
+- **«Fine turno» sulla plancia**: chi combatte nello scontro aperto non la può premere, il turno lo fa passare lo
+  scontro. Fuori dallo scontro resta com'è.
+- **La morte la segna solo il Master**, come per chi arriva a 0 HP fuori da uno scontro (D527).
+- **Le organizzazioni del proprio personaggio** hanno una pagina loro, nel menu del giocatore.

@@ -7,7 +7,7 @@ import { insightApi, type Regola } from "../api/pgAbilita";
 import type { Campaign, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
-import { Bilanciamento } from "../components/Bilanciamento";
+import { Bilanciamento, NumeriRegole } from "../components/Bilanciamento";
 import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { DevozioniPng } from "../components/Devozioni";
 import { FasceBacklashWin } from "../components/FasceBacklash";
@@ -138,7 +138,7 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
  *  scheda «Bilanciamento» con i numeri che bilanciano il gioco e le fasce della vita. */
 function RegoleWin() {
   const [regole, setRegole] = useState<Regola[] | null>(null);
-  const [scheda, setScheda] = useState<"tavolo" | "bilanciamento">("tavolo");
+  const [scheda, setScheda] = useState<"tavolo" | "bilanciamento" | "numeri">("tavolo");
   const { busy, error, run } = useBusy();
   useEffect(() => {
     let alive = true;
@@ -148,6 +148,8 @@ function RegoleWin() {
   const si_no = (regole ?? []).filter((r) => r.si_no);
   const scala = (regole ?? []).filter((r) => r.scala);
   const bilanciamento = (regole ?? []).filter((r) => r.gruppo === "bilanciamento");
+  // DA_RIVEDERE P7: ogni altra regola è un numero, e si cambia da qui
+  const numeri = (regole ?? []).filter((r) => !r.si_no && !r.scala && r.gruppo == null);
   async function cambia(r: Regola, valore: number) {
     const res = await run(() => insightApi.imposta(r.chiave, valore));
     // D419: il server ritorna solo la regola cambiata
@@ -158,8 +160,10 @@ function RegoleWin() {
     <Win title="Regole del tavolo">
       <InlineError message={error} />
       <Tabs label="Regole" active={scheda} onChange={setScheda}
-        tabs={[{ key: "tavolo", label: "Tavolo" }, { key: "bilanciamento", label: "Bilanciamento", count: bilanciamento.length }]}>
-      {scheda === "bilanciamento" ? <Bilanciamento regole={bilanciamento} busy={busy} onCambia={cambia} /> : (
+        tabs={[{ key: "tavolo", label: "Tavolo" }, { key: "bilanciamento", label: "Bilanciamento", count: bilanciamento.length },
+          { key: "numeri", label: "Altri numeri", count: numeri.length }]}>
+      {scheda === "bilanciamento" ? <Bilanciamento regole={bilanciamento} busy={busy} onCambia={cambia} />
+        : scheda === "numeri" ? <NumeriRegole regole={numeri} busy={busy} onCambia={cambia} /> : (
       <div className="stack" style={{ gap: 6 }}>
         {si_no.map((r) => (
           <label key={r.chiave} className="ab-check small" title={r.descrizione}>

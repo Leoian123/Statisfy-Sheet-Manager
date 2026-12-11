@@ -83,6 +83,23 @@ function FasceVitaEditor() {
   );
 }
 
+/** Ogni altro numero delle regole, con la ricerca: nome, spiegazione o chiave. */
+export function NumeriRegole({ regole, busy, onCambia }: { regole: Regola[]; busy: boolean; onCambia: (r: Regola, v: number) => void }) {
+  const [q, setQ] = useState("");
+  const parole = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const viste = regole.filter((r) => { const t = `${r.nome} ${r.descrizione} ${r.chiave}`.toLowerCase(); return parole.every((p) => t.includes(p)); });
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <input className="input" type="search" value={q} maxLength={60} placeholder="Cerca una regola" aria-label="Cerca una regola"
+        onChange={(e) => setQ(e.target.value)} />
+      <div className="stack scroll-y" style={{ gap: 4, maxHeight: 360 }}>
+        {viste.map((r) => <NumeroRegola key={r.chiave} r={r} busy={busy} onCambia={onCambia} />)}
+        {!viste.length && <p className="small muted">Nessuna regola.</p>}
+      </div>
+    </div>
+  );
+}
+
 export function Bilanciamento({ regole, busy, onCambia }: { regole: Regola[]; busy: boolean; onCambia: (r: Regola, v: number) => void }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
