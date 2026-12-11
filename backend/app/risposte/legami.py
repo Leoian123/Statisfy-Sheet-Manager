@@ -26,7 +26,7 @@ class MappaToni(Forma):
 
 
 # D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame.
-type TipoNodo = Literal["pg", "png", "persona", "org", "pos"]
+type TipoNodo = Literal["pg", "png", "ese", "persona", "org", "pos"]
 
 
 class NodoAlias(Forma):

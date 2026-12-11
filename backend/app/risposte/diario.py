@@ -35,7 +35,7 @@ class JournalEntry(Forma):
     attachments: list[JournalAttachment]
     visibility: JournalVisibility
     pinned: bool
-    session: int
+    session: int | None
     ora_gioco: int | None = campo("D389: l'ora di gioco della pagina (null: una pagina di prima) e la sua data nei "
                                   "calendari")
     data_gioco: DataLetta | None

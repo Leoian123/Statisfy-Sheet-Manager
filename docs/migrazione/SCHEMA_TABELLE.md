@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
 
 ## `abilita`
 
@@ -57,17 +57,17 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `tipo_danno_sistema` | VARCHAR(8) | sì |  |  |
 | `tipo_danno_voce_id` | INTEGER | sì |  | → `voce.id` |
 | `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
-| `derivata` | VARCHAR(40) | sì |  |  |
 | `status_id` | INTEGER | sì |  | → `status.voce_id` |
 | `abilita_indicata_id` | INTEGER | sì |  | → `abilita.voce_id` |
 | `campo_visione` | VARCHAR(20) | sì |  |  |
 | `grado_visione` | INTEGER | sì |  |  |
+| `derivata_id` | INTEGER | sì |  | → `derivata.id` |
 
 - CHECK `ck_abilita_dato_campo_visione`: `campo_visione IS NULL OR campo_visione IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
 - CHECK `ck_abilita_dato_grado_visione`: `grado_visione IS NULL OR grado_visione BETWEEN 0 AND 4`
 - CHECK `ck_abilita_dato_ogni_tipo`: `ogni_tipo = 0 OR comportamento = 'resistenza'`
 - CHECK `ck_abilita_dato_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
-- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) + (abilita_indicata_id IS NOT NULL) + (campo_visione IS NOT NULL) = 1`
+- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata_id IS NOT NULL) + (status_id IS NOT NULL) + (abilita_indicata_id IS NOT NULL) + (campo_visione IS NOT NULL) = 1`
 - CHECK `ck_abilita_dato_visione_con_grado`: `(campo_visione IS NULL) = (grado_visione IS NULL)`
 - INDEX `ix_abilita_dato_abilita_id`: `abilita_id`
 
@@ -86,7 +86,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `at` | VARCHAR(40) | no |  |  |
+| `at` | DATETIME | sì | '' |  |
 | `actor` | VARCHAR(100) | no |  |  |
 | `action` | VARCHAR(40) | no |  |  |
 | `target` | VARCHAR(100) | no |  |  |
@@ -117,7 +117,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `rango_id` | INTEGER | sì |  | → `rango.id` ON DELETE SET NULL |
 | `esclusiva_tipo_id` | INTEGER | sì |  | → `voce.id` |
-| `entrato_at` | VARCHAR(40) | no |  |  |
+| `entrato_at` | DATETIME | sì | '' |  |
 
 - UNIQUE `uq_appartenenza_portatore_id_esclusiva_tipo_id`: `portatore_id`, `esclusiva_tipo_id`
 - UNIQUE `uq_appartenenza_regno_id_portatore_id`: `regno_id`, `portatore_id`
@@ -334,7 +334,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `concessione_id` | INTEGER | no |  | → `concessione.id` ON DELETE CASCADE |
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `quante` | INTEGER | no | 1 |  |
-| `ultima_at` | VARCHAR(40) | no |  |  |
+| `ultima_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_consegna_quante`: `quante >= 1`
 - UNIQUE `uq_consegna_concessione_id_portatore_id`: `concessione_id`, `portatore_id`
@@ -355,14 +355,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `su_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `su_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
 | `modo` | VARCHAR(10) | no | tocco |  |
-| `sessione` | INTEGER | sì |  |  |
-| `at` | VARCHAR(40) | no |  |  |
 | `scelta` | VARCHAR(10) | sì |  |  |
 | `fascia` | VARCHAR(20) | sì |  |  |
 | `status_istanza_id` | INTEGER | sì |  | → `status_istanza.id` ON DELETE SET NULL |
 | `nota` | VARCHAR(500) | no |  |  |
-| `decisa_at` | VARCHAR(40) | sì |  |  |
+| `decisa_at` | DATETIME | sì |  |  |
 | `decisa_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - CHECK `ck_contatto_tempo_entita`: `(su_portatore_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
 - CHECK `ck_contatto_tempo_fascia`: `(scelta = 'backlash') = (fascia IS NOT NULL)`
@@ -371,6 +372,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_contatto_tempo_scelta`: `scelta IS NULL OR scelta IN ('canone', 'paradosso', 'backlash')`
 - INDEX `ix_contatto_tempo_altro_pg_id`: `altro_pg_id`
 - INDEX `ix_contatto_tempo_pg_id`: `pg_id`
+- INDEX `ix_contatto_tempo_sessione_id`: `sessione_id`
 
 ## `contesto`
 
@@ -403,7 +405,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `scontro_id` | INTEGER | sì |  | → `scontri.id` |
 | `incontro_id` | INTEGER | sì |  | → `forge_entries.id` ON DELETE SET NULL |
 | `viva` | BOOLEAN | no | 1 |  |
-| `created_at` | VARCHAR(40) | no |  |  |
+| `created_at` | DATETIME | sì | '' |  |
 | `exp_pct` | FLOAT | no | 0 |  |
 | `descrizione` | TEXT | sì |  |  |
 | `stalla_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
@@ -447,7 +449,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `dio_id` | INTEGER | no |  | → `dio.voce_id` |
-| `acquisito_at` | VARCHAR(40) | no |  |  |
+| `acquisito_at` | DATETIME | sì | '' |  |
 
 - UNIQUE `uq_devozione_portatore_id_dio_id`: `portatore_id`, `dio_id`
 - INDEX `ix_devozione_dio_id`: `dio_id`
@@ -506,7 +508,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `valore` | FLOAT | no |  |  |
 | `fonte_statistica_id` | INTEGER | sì |  | → `fonte_statistica.id` ON DELETE SET NULL |
 | `fonte_id` | INTEGER | no |  | → `voce.id` |
-| `at` | VARCHAR(40) | no |  |  |
+| `at` | DATETIME | sì | '' |  |
 
 - INDEX `ix_dono_statistica_fonte_id`: `fonte_id`
 - INDEX `ix_dono_statistica_fonte_statistica_id`: `fonte_statistica_id`
@@ -595,9 +597,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `classe_id` | INTEGER | sì |  | → `classe.voce_id` |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
 | `closed` | JSON | sì |  |  |
-| `session` | INTEGER | no | 1 |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
+| `created_at` | DATETIME | sì | '' |  |
 | `version` | INTEGER | no | 1 |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_forge_entries_abilita_id`: `abilita_id`
 - INDEX `ix_forge_entries_assigned_to`: `assigned_to`
@@ -605,6 +607,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_forge_entries_kind`: `kind`
 - INDEX `ix_forge_entries_npc_id`: `npc_id`
 - INDEX `ix_forge_entries_razza_id`: `razza_id`
+- INDEX `ix_forge_entries_sessione_id`: `sessione_id`
 - INDEX `ix_forge_entries_titolo_id`: `titolo_id`
 
 ## `formula`
@@ -647,7 +650,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
-| `at` | VARCHAR(40) | no |  |  |
+| `at` | DATETIME | sì | '' |  |
 | `scontro_id` | INTEGER | sì |  | → `scontri.id` ON DELETE SET NULL |
 | `uso_id` | INTEGER | sì |  | → `uso_abilita.id` ON DELETE SET NULL |
 | `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` ON DELETE SET NULL |
@@ -715,7 +718,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `verso` | VARCHAR(10) | no | ricevuto |  |
 | `istanza_nata` | BOOLEAN | no | 0 |  |
 | `ticket_id` | INTEGER | sì |  | → `tickets.id` ON DELETE SET NULL |
-| `creato_at` | VARCHAR(40) | no |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_insight_grado_concesso`: `grado_concesso >= 1`
 - CHECK `ck_insight_stato`: `stato IN ('applicato', 'annullato', 'riappreso')`
@@ -733,11 +736,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `segreto_hash` | VARCHAR(64) | no |  |  |
 | `nome_suggerito` | VARCHAR(100) | no |  |  |
 | `creato_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `creato_at` | VARCHAR(40) | no |  |  |
-| `scade_at` | VARCHAR(40) | no |  |  |
-| `usato_at` | VARCHAR(40) | sì |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
+| `scade_at` | DATETIME | no |  |  |
+| `usato_at` | DATETIME | sì |  |  |
 | `account_id` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `ritirato_at` | VARCHAR(40) | sì |  |  |
+| `ritirato_at` | DATETIME | sì |  |  |
 
 - CHECK `ck_invito_stato`: `usato_at IS NULL OR ritirato_at IS NULL`
 - INDEX `ix_invito_account_id`: `account_id`
@@ -759,40 +762,57 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `author_id` | INTEGER | no |  |  |
-| `char_id` | INTEGER | sì |  |  |
+| `author_id` | INTEGER | sì |  | → `users.id` |
+| `char_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
 | `title` | VARCHAR(120) | no |  |  |
 | `body` | TEXT | no | '' |  |
 | `tags` | JSON | no |  |  |
 | `attachments` | JSON | no |  |  |
 | `visibility` | VARCHAR(10) | no | 'privato' |  |
 | `pinned` | BOOLEAN | no | False |  |
-| `session` | INTEGER | no | 1 |  |
-| `ora_gioco` | INTEGER | sì |  |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
-| `updated_at` | VARCHAR(40) | no | '' |  |
+| `updated_at` | DATETIME | sì | '' |  |
 | `version` | INTEGER | no | 1 |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_journal_entries_author_id`: `author_id`
 - INDEX `ix_journal_entries_char_id`: `char_id`
+- INDEX `ix_journal_entries_sessione_id`: `sessione_id`
 
 ## `legami`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `char_id` | INTEGER | sì |  |  |
-| `autore_id` | INTEGER | no |  |  |
-| `da` | VARCHAR(30) | no |  |  |
-| `a` | VARCHAR(30) | no |  |  |
+| `char_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `autore_id` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
+| `da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
+| `da_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `da_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `da_persona_id` | INTEGER | sì |  | → `mappa_persone.id` ON DELETE CASCADE |
+| `a_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
+| `a_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `a_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `a_persona_id` | INTEGER | sì |  | → `mappa_persone.id` ON DELETE CASCADE |
 | `tipo_id` | INTEGER | no |  | → `tipo_legame.voce_id` |
 | `nota` | TEXT | no | '' |  |
 | `reciproco` | BOOLEAN | no | False |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
-| `updated_at` | VARCHAR(40) | no | '' |  |
+| `created_at` | DATETIME | sì | '' |  |
+| `updated_at` | DATETIME | sì | '' |  |
 | `version` | INTEGER | no | 1 |  |
 
+- CHECK `ck_legami_a`: `(a_portatore_id IS NOT NULL) + (a_regno_id IS NOT NULL) + (a_possedimento_id IS NOT NULL) + (a_persona_id IS NOT NULL) = 1`
+- CHECK `ck_legami_da`: `(da_portatore_id IS NOT NULL) + (da_regno_id IS NOT NULL) + (da_possedimento_id IS NOT NULL) + (da_persona_id IS NOT NULL) = 1`
+- INDEX `ix_legami_a_persona_id`: `a_persona_id`
+- INDEX `ix_legami_a_portatore_id`: `a_portatore_id`
+- INDEX `ix_legami_a_possedimento_id`: `a_possedimento_id`
+- INDEX `ix_legami_a_regno_id`: `a_regno_id`
 - INDEX `ix_legami_char_id`: `char_id`
+- INDEX `ix_legami_da_persona_id`: `da_persona_id`
+- INDEX `ix_legami_da_portatore_id`: `da_portatore_id`
+- INDEX `ix_legami_da_possedimento_id`: `da_possedimento_id`
+- INDEX `ix_legami_da_regno_id`: `da_regno_id`
 - INDEX `ix_legami_tipo_id`: `tipo_id`
 
 ## `mappa_disposizioni`
@@ -800,11 +820,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `user_id` | INTEGER | no |  |  |
-| `chiave` | VARCHAR(40) | no |  |  |
-| `pos` | JSON | no |  |  |
-| `updated_at` | VARCHAR(40) | no | '' |  |
+| `user_id` | INTEGER | no |  | → `users.id` ON DELETE CASCADE |
+| `char_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `updated_at` | DATETIME | sì | '' |  |
 
+- INDEX `ix_mappa_disposizioni_char_id`: `char_id`
 - INDEX `ix_mappa_disposizioni_user_id`: `user_id`
 
 ## `mappa_persone`
@@ -812,14 +832,35 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `char_id` | INTEGER | sì |  |  |
+| `char_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `nome` | VARCHAR(80) | no |  |  |
 | `nota` | TEXT | no | '' |  |
-| `npc_id` | INTEGER | sì |  |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `created_at` | DATETIME | sì | '' |  |
 | `version` | INTEGER | no | 1 |  |
 
 - INDEX `ix_mappa_persone_char_id`: `char_id`
+- INDEX `ix_mappa_persone_npc_id`: `npc_id`
+
+## `mappa_posizione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `disposizione_id` | INTEGER | no |  | → `mappa_disposizioni.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `persona_id` | INTEGER | sì |  | → `mappa_persone.id` ON DELETE CASCADE |
+| `x` | FLOAT | no |  |  |
+| `y` | FLOAT | no |  |  |
+
+- CHECK `ck_mappa_posizione_nodo`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) + (possedimento_id IS NOT NULL) + (persona_id IS NOT NULL) = 1`
+- INDEX `ix_mappa_posizione_disposizione_id`: `disposizione_id`
+- INDEX `ix_mappa_posizione_persona_id`: `persona_id`
+- INDEX `ix_mappa_posizione_portatore_id`: `portatore_id`
+- INDEX `ix_mappa_posizione_possedimento_id`: `possedimento_id`
+- INDEX `ix_mappa_posizione_regno_id`: `regno_id`
 
 ## `mezzo_viaggio`
 
@@ -844,7 +885,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `max_chiusure` | INTEGER | sì |  |  |
 | `max_per_titolare` | INTEGER | sì |  |  |
 | `pubblica` | BOOLEAN | no | 0 |  |
-| `creata_at` | VARCHAR(40) | no |  |  |
+| `creata_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_missione_livello_consigliato`: `livello_consigliato IS NULL OR livello_consigliato >= 1`
 - CHECK `ck_missione_max_chiusure`: `max_chiusure IS NULL OR max_chiusure >= 1`
@@ -894,12 +935,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `committente_mondo` | BOOLEAN | no | 0 |  |
 | `committente_nome` | VARCHAR(120) | no |  |  |
 | `segreto` | BOOLEAN | no | 0 |  |
-| `rivelato_at` | VARCHAR(40) | sì |  |  |
+| `rivelato_at` | DATETIME | sì |  |  |
 | `scadenza_s` | INTEGER | sì |  |  |
 | `scade_a` | INTEGER | sì |  |  |
-| `scaduto_at` | VARCHAR(40) | sì |  |  |
+| `scaduto_at` | DATETIME | sì |  |  |
 | `scadenza_vista` | BOOLEAN | no | 0 |  |
-| `raggiunto_at` | VARCHAR(40) | sì |  |  |
+| `raggiunto_at` | DATETIME | sì |  |  |
 | `apre_missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE SET NULL |
 | `exp_pct` | FLOAT | sì |  |  |
 
@@ -937,10 +978,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `conteggio_totale` | INTEGER | sì |  |  |
 | `conteggio` | INTEGER | no | 0 |  |
 | `segreto` | BOOLEAN | no | 0 |  |
-| `rivelato_at` | VARCHAR(40) | sì |  |  |
-| `spuntato_at` | VARCHAR(40) | sì |  |  |
+| `rivelato_at` | DATETIME | sì |  |  |
+| `spuntato_at` | DATETIME | sì |  |  |
 | `spuntato_ora` | INTEGER | sì |  |  |
-| `creato_at` | VARCHAR(40) | no |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_missione_obiettivo_conteggio`: `conteggio >= 0`
 - CHECK `ck_missione_obiettivo_conteggio_totale`: `conteggio_totale IS NULL OR conteggio_totale >= 1`
@@ -959,8 +1000,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `a_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `con_progresso` | BOOLEAN | no | 0 |  |
 | `stato` | VARCHAR(10) | no | aperta |  |
-| `creata_at` | VARCHAR(40) | no |  |  |
-| `decisa_at` | VARCHAR(40) | sì |  |  |
+| `creata_at` | DATETIME | sì | '' |  |
+| `decisa_at` | DATETIME | sì |  |  |
 | `nata_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
 
 - CHECK `ck_missione_offerta_altro_pg`: `a_pg_id IS NULL OR da_pg_id <> a_pg_id`
@@ -983,9 +1024,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `da_nome` | VARCHAR(120) | no |  |  |
 | `nota` | VARCHAR(300) | no |  |  |
 | `stato` | VARCHAR(10) | no | aperta |  |
-| `creata_at` | VARCHAR(40) | no |  |  |
+| `creata_at` | DATETIME | sì | '' |  |
 | `ora` | INTEGER | sì |  |  |
-| `decisa_at` | VARCHAR(40) | sì |  |  |
+| `decisa_at` | DATETIME | sì |  |  |
 | `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
 | `istantanea` | JSON | sì |  |  |
 
@@ -1004,8 +1045,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `stato` | VARCHAR(10) | no | aperta |  |
 | `incassano` | VARCHAR(10) | sì |  |  |
-| `aperta_at` | VARCHAR(40) | no |  |  |
-| `chiusa_at` | VARCHAR(40) | sì |  |  |
+| `aperta_at` | DATETIME | sì | '' |  |
+| `chiusa_at` | DATETIME | sì |  |  |
 | `aperta_ora` | INTEGER | no | 0 |  |
 | `chiusa_ora` | INTEGER | sì |  |  |
 | `missione_titolo` | VARCHAR(120) | no |  |  |
@@ -1034,12 +1075,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `a_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
 | `obiettivi` | JSON | no |  |  |
 | `nota` | VARCHAR(2000) | no |  |  |
-| `creato_at` | VARCHAR(40) | no |  |  |
-| `ora` | INTEGER | no | 0 |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_missione_report_a_pg_id`: `a_pg_id`
 - INDEX `ix_missione_report_da_pg_id`: `da_pg_id`
 - INDEX `ix_missione_report_partecipazione_id`: `partecipazione_id`
+- INDEX `ix_missione_report_sessione_id`: `sessione_id`
 
 ## `missione_reputazione`
 
@@ -1110,14 +1153,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
 | `risorsa_id` | INTEGER | sì |  | → `risorsa.voce_id` |
 | `status_id` | INTEGER | sì |  | → `status.voce_id` |
-| `derivata` | VARCHAR(40) | sì |  |  |
 | `parametro` | VARCHAR(40) | sì |  |  |
 | `tipo` | VARCHAR(10) | no |  |  |
 | `valore` | FLOAT | sì |  |  |
 | `fattore_intensita` | FLOAT | sì |  |  |
 | `contro_etichetta_id` | INTEGER | sì |  | → `voce.id` |
+| `derivata_id` | INTEGER | sì |  | → `derivata.id` |
 
-- CHECK `ck_modificatore_bersaglio`: `(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL AND parametro IN ('fattore', 'divisore') AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rigenerazione' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)`
+- CHECK `ck_modificatore_bersaglio`: `(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'derivata' AND derivata_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL AND parametro IN ('fattore', 'divisore') AND risorsa_id IS NULL AND derivata_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rigenerazione' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL)`
 - CHECK `ck_modificatore_bersaglio_tipo`: `bersaglio_tipo IN ('statistica', 'derivata', 'risorsa_max', 'potenza', 'usi_ricarica', 'costo', 'intensita_status', 'contributo', 'rischio_backlash', 'tempo_lancio', 'rigenerazione')`
 - CHECK `ck_modificatore_fattore_intensita`: `fattore_intensita IS NULL OR valore IS NULL`
 - CHECK `ck_modificatore_status_id`: `status_id IS NULL OR bersaglio_tipo = 'intensita_status'`
@@ -1135,10 +1178,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `ref` | VARCHAR(40) | no |  |  |
 | `testo` | VARCHAR(300) | no |  |  |
 | `letta` | BOOLEAN | no | 0 |  |
-| `at` | VARCHAR(40) | no |  |  |
 | `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_novita_pg_id`: `pg_id`
+- INDEX `ix_novita_sessione_id`: `sessione_id`
 - INDEX `ix_novita_user_id`: `user_id`
 
 ## `novita_vista`
@@ -1149,7 +1194,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `user_id` | INTEGER | no |  | → `users.id` ON DELETE CASCADE |
 | `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
 | `istantanea` | JSON | no |  |  |
-| `at` | VARCHAR(40) | no |  |  |
+| `at` | DATETIME | sì | '' |  |
 
 - UNIQUE `uq_novita_vista_user_id_pg_id`: `user_id`, `pg_id`
 - INDEX `ix_novita_vista_pg_id`: `pg_id`
@@ -1216,8 +1261,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `nota` | VARCHAR(300) | no |  |  |
 | `stato` | VARCHAR(10) | no | aperta |  |
 | `autore_id` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `creata_at` | VARCHAR(40) | no |  |  |
-| `decisa_at` | VARCHAR(40) | sì |  |  |
+| `creata_at` | DATETIME | sì | '' |  |
+| `decisa_at` | DATETIME | sì |  |  |
 | `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
 
 - CHECK `ck_offerta_altro`: `da_portatore_id <> a_portatore_id`
@@ -1300,7 +1345,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `alternativa` | INTEGER | sì |  |  |
 | `cariche_spese` | INTEGER | no | 0 |  |
 | `ricarica_s` | FLOAT | sì |  |  |
-| `created_at` | VARCHAR(40) | no |  |  |
+| `created_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_oggetto_istanza_alternativa`: `alternativa IS NULL OR alternativa >= 1`
 - CHECK `ck_oggetto_istanza_cariche_spese`: `cariche_spese >= 0`
@@ -1401,7 +1446,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `pct` | FLOAT | no | 0 |  |
 | `cicli_chiusi` | INTEGER | no | 0 |  |
 | `usi` | INTEGER | no | 0 |  |
-| `acquisita_at` | VARCHAR(40) | no |  |  |
+| `acquisita_at` | DATETIME | sì | '' |  |
 | `concessione_id` | INTEGER | sì |  | → `concessione.id` ON DELETE CASCADE |
 | `provvisoria` | BOOLEAN | no | 0 |  |
 | `fuso_in_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
@@ -1431,7 +1476,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `classe_id` | INTEGER | no |  | → `classe.voce_id` |
 | `livello_ottenuta` | INTEGER | no | 1 |  |
-| `acquisita_at` | VARCHAR(40) | no |  |  |
+| `acquisita_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_pg_classe_livello_ottenuta`: `livello_ottenuta >= 1`
 - UNIQUE `uq_pg_classe_portatore_id_classe_id`: `portatore_id`, `classe_id`
@@ -1480,7 +1525,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `talento_id` | INTEGER | no |  | → `talento.voce_id` |
 | `rarita_id` | INTEGER | sì |  | → `rarita.id` |
-| `acquisito_at` | VARCHAR(40) | no |  |  |
+| `acquisito_at` | DATETIME | sì | '' |  |
 
 - UNIQUE `uq_pg_talento_portatore_id_talento_id`: `portatore_id`, `talento_id`
 - INDEX `ix_pg_talento_portatore_id`: `portatore_id`
@@ -1493,7 +1538,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `titolo_id` | INTEGER | no |  | → `titolo.voce_id` |
-| `acquisito_at` | VARCHAR(40) | no |  |  |
+| `acquisito_at` | DATETIME | sì | '' |  |
 | `unico_blocco` | INTEGER | sì |  |  |
 
 - CHECK `ck_pg_titolo_unico_blocco`: `unico_blocco IS NULL OR unico_blocco = titolo_id`
@@ -1509,7 +1554,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `npc_id` | INTEGER | no |  | → `npcs.id` ON DELETE CASCADE |
 | `nome` | VARCHAR(100) | no |  |  |
-| `created_at` | VARCHAR(40) | no |  |  |
+| `created_at` | DATETIME | sì | '' |  |
 
 - UNIQUE `uq_png_alias_npc_id_nome`: `npc_id`, `nome`
 - INDEX `ix_png_alias_npc_id`: `npc_id`
@@ -1533,14 +1578,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `a_ora` | INTEGER | sì |  |  |
 | `prima_s` | INTEGER | sì |  |  |
 | `dopo_s` | INTEGER | sì |  |  |
-| `sessione_numero` | INTEGER | sì |  |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` |
 | `sessione_ultima` | BOOLEAN | no | 0 |  |
 | `generi` | JSON | no |  |  |
 | `entita` | JSON | no |  |  |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `creato_at` | VARCHAR(40) | no |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
 
-- CHECK `ck_porzione_finestra`: `(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL AND a_ora >= da_ora AND sessione_numero IS NULL AND sessione_ultima = 0) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL AND dopo_s IS NOT NULL AND prima_s >= 0 AND dopo_s >= 0 AND sessione_numero IS NULL AND sessione_ultima = 0) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NULL AND dopo_s IS NULL AND ((sessione_numero IS NOT NULL AND sessione_numero >= 1 AND sessione_ultima = 0) OR (sessione_numero IS NULL AND sessione_ultima = 1)))`
+- CHECK `ck_porzione_finestra`: `(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL AND a_ora >= da_ora AND sessione_id IS NULL AND sessione_ultima = 0) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL AND dopo_s IS NOT NULL AND prima_s >= 0 AND dopo_s >= 0 AND sessione_id IS NULL AND sessione_ultima = 0) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NULL AND dopo_s IS NULL AND ((sessione_id IS NOT NULL AND sessione_ultima = 0) OR (sessione_id IS NULL AND sessione_ultima = 1)))`
 - UNIQUE `uq_porzione_nome`: `nome`
 - INDEX `ix_porzione_pg_id`: `pg_id`
 
@@ -1560,7 +1605,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `capitale` | BOOLEAN | no | 0 |  |
 | `partenza` | BOOLEAN | no | 0 |  |
 | `portata` | FLOAT | sì |  |  |
-| `creato_at` | VARCHAR(40) | no |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_possedimento_amministratore`: `(amm_portatore_id IS NOT NULL) + (amm_seggio_id IS NOT NULL) <= 1`
 - CHECK `ck_possedimento_contenitore`: `contenitore_id IS NULL OR contenitore_id <> id`
@@ -1768,8 +1813,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `ora` | INTEGER | no |  |  |
-| `creato_at` | VARCHAR(40) | no |  |  |
 | `genere` | VARCHAR(20) | no |  |  |
 | `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
@@ -1779,12 +1822,16 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `a_nome` | VARCHAR(160) | no |  |  |
 | `dati` | JSON | sì |  |  |
 | `nota` | VARCHAR(500) | no |  |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - CHECK `ck_regno_evento_genere`: `genere IN ('passaggio', 'insediamento', 'registrazione')`
 - INDEX `ix_regno_evento_innesco_id`: `innesco_id`
 - INDEX `ix_regno_evento_possedimento_id`: `possedimento_id`
 - INDEX `ix_regno_evento_regno_id`: `regno_id`
 - INDEX `ix_regno_evento_seggio_id`: `seggio_id`
+- INDEX `ix_regno_evento_sessione_id`: `sessione_id`
 
 ## `regno_mercato`
 
@@ -1855,11 +1902,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `prima` | FLOAT | sì |  |  |
 | `dopo` | FLOAT | no |  |  |
 | `utente_id` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `at` | VARCHAR(40) | no | '' |  |
-| `sessione` | INTEGER | no | 0 |  |
-| `ora_gioco` | INTEGER | no | 0 |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_regola_cambio_chiave`: `chiave`
+- INDEX `ix_regola_cambio_sessione_id`: `sessione_id`
 - INDEX `ix_regola_cambio_utente_id`: `utente_id`
 
 ## `reputazione`
@@ -1897,8 +1945,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `motivo` | VARCHAR(500) | no |  |  |
 | `origine` | VARCHAR(20) | no |  |  |
 | `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
-| `creato_at` | VARCHAR(40) | no |  |  |
-| `ora` | INTEGER | no | 0 |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - CHECK `ck_reputazione_evento_origine`: `origine IN ('master', 'missione', 'innesco', 'conversione')`
 - INDEX `ix_reputazione_evento_dio_id`: `dio_id`
@@ -1906,6 +1955,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_reputazione_evento_partecipazione_id`: `partecipazione_id`
 - INDEX `ix_reputazione_evento_portatore_id`: `portatore_id`
 - INDEX `ix_reputazione_evento_regno_id`: `regno_id`
+- INDEX `ix_reputazione_evento_sessione_id`: `sessione_id`
 
 ## `requisito_ingresso`
 
@@ -1966,10 +2016,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
 | `quantita` | INTEGER | sì |  |  |
 | `da_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE SET NULL |
-| `sessione` | INTEGER | sì |  |  |
-| `ora_gioco` | INTEGER | sì |  |  |
 | `assegnata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `at` | VARCHAR(40) | no |  |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - CHECK `ck_ricompensa_cosa`: `(exp_pct IS NULL) <> (oggetto_id IS NULL)`
 - CHECK `ck_ricompensa_exp_pct`: `exp_pct IS NULL OR exp_pct >= 0`
@@ -1980,7 +2030,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_ricompensa_partecipazione_id`: `partecipazione_id`
 - INDEX `ix_ricompensa_pg_id`: `pg_id`
 - INDEX `ix_ricompensa_scontro_id`: `scontro_id`
-- INDEX `ix_ricompensa_sessione`: `sessione`
+- INDEX `ix_ricompensa_sessione_id`: `sessione_id`
 
 ## `rientro`
 
@@ -1990,10 +2040,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `segreto_hash` | VARCHAR(64) | no |  |  |
 | `account_id` | INTEGER | no |  | → `users.id` ON DELETE CASCADE |
 | `creato_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `creato_at` | VARCHAR(40) | no |  |  |
-| `scade_at` | VARCHAR(40) | no |  |  |
-| `usato_at` | VARCHAR(40) | sì |  |  |
-| `ritirato_at` | VARCHAR(40) | sì |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
+| `scade_at` | DATETIME | no |  |  |
+| `usato_at` | DATETIME | sì |  |  |
+| `ritirato_at` | DATETIME | sì |  |  |
 
 - CHECK `ck_rientro_stato`: `usato_at IS NULL OR ritirato_at IS NULL`
 - INDEX `ix_rientro_account_id`: `account_id`
@@ -2060,12 +2110,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `char_id` | INTEGER | no |  |  |
+| `char_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
 | `what` | VARCHAR(80) | no |  |  |
 | `note` | VARCHAR(200) | no | '' |  |
 | `status` | VARCHAR(10) | no | 'aperta' |  |
-| `roll_id` | INTEGER | sì |  |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
+| `roll_id` | INTEGER | sì |  | → `rolls.id` ON DELETE SET NULL |
+| `created_at` | DATETIME | sì | '' |  |
 | `soglia` | INTEGER | sì |  |  |
 | `call` | VARCHAR(10) | sì |  |  |
 
@@ -2081,9 +2131,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `mod` | INTEGER | no | 0 |  |
 | `soglia` | INTEGER | sì |  |  |
 | `motivo` | VARCHAR(200) | no |  |  |
-| `at` | VARCHAR(40) | no |  |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_roll_rettifica_roll_id`: `roll_id`
+- INDEX `ix_roll_rettifica_sessione_id`: `sessione_id`
 
 ## `roll_talento`
 
@@ -2112,8 +2165,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `char_id` | INTEGER | sì |  |  |
-| `author_id` | INTEGER | no |  |  |
+| `char_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
+| `author_id` | INTEGER | sì |  | → `users.id` |
 | `reason` | VARCHAR(120) | no | '' |  |
 | `tens` | INTEGER | no |  |  |
 | `units` | INTEGER | no |  |  |
@@ -2123,12 +2176,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `call` | VARCHAR(10) | sì |  |  |
 | `crit` | VARCHAR(15) | sì |  |  |
 | `secret` | BOOLEAN | no | False |  |
-| `request_id` | INTEGER | sì |  |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
+| `request_id` | INTEGER | sì |  | → `roll_requests.id` ON DELETE SET NULL |
 | `soglia` | INTEGER | sì |  |  |
 | `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_rolls_char_id`: `char_id`
+- INDEX `ix_rolls_sessione_id`: `sessione_id`
 
 ## `routine`
 
@@ -2143,7 +2198,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `stop` | JSON | sì |  |  |
 | `innesco_id` | INTEGER | sì |  | → `innesco.id` ON DELETE SET NULL |
 | `ticket_id` | INTEGER | sì |  | → `tickets.id` ON DELETE SET NULL |
-| `creato_at` | VARCHAR(40) | no |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_routine_stato`: `stato IN ('proposta', 'approvata', 'rifiutata')`
 - UNIQUE `uq_routine_innesco_id`: `innesco_id`
@@ -2196,18 +2251,20 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `name` | VARCHAR(120) | no | '' |  |
-| `encounter_id` | INTEGER | sì |  |  |
+| `encounter_id` | INTEGER | sì |  | → `forge_entries.id` ON DELETE SET NULL |
 | `state` | JSON | no |  |  |
 | `history` | JSON | no |  |  |
 | `active` | BOOLEAN | no | True |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
-| `closed_at` | VARCHAR(40) | sì |  |  |
+| `created_at` | DATETIME | sì | '' |  |
+| `closed_at` | DATETIME | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
-| `sessione` | INTEGER | sì |  |  |
 | `ora_inizio` | INTEGER | sì |  |  |
 | `ora_fine` | INTEGER | sì |  |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - INDEX `ix_scontri_active`: `active`
+- INDEX `ix_scontri_encounter_id`: `encounter_id`
+- INDEX `ix_scontri_sessione_id`: `sessione_id`
 
 ## `seggio`
 
@@ -2253,11 +2310,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `legame_id` | INTEGER | no |  |  |
+| `legame_id` | INTEGER | no |  | → `legami.id` ON DELETE CASCADE |
 | `tipo_id` | INTEGER | sì |  | → `tipo_legame.voce_id` |
 | `nota` | TEXT | no | '' |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
-| `updated_at` | VARCHAR(40) | no | '' |  |
+| `created_at` | DATETIME | sì | '' |  |
+| `updated_at` | DATETIME | sì | '' |  |
 | `version` | INTEGER | no | 1 |  |
 
 - UNIQUE INDEX `ix_segreti_legami_legame_id`: `legame_id`
@@ -2324,7 +2381,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `oggetto_istanza_id` | INTEGER | no |  | → `oggetto_istanza.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
 | `uso_id` | INTEGER | sì |  | → `uso_abilita.id` ON DELETE SET NULL |
-| `scritto_at` | VARCHAR(40) | no |  |  |
+| `scritto_at` | DATETIME | sì | '' |  |
 
 - UNIQUE `uq_slot_grimorio_oggetto_istanza_id_abilita_id`: `oggetto_istanza_id`, `abilita_id`
 - INDEX `ix_slot_grimorio_abilita_id`: `abilita_id`
@@ -2441,7 +2498,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
 | `origine_voce_id` | INTEGER | sì |  | → `voce.id` |
 | `applicata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `applicata_at` | VARCHAR(40) | no |  |  |
+| `applicata_at` | DATETIME | sì | '' |  |
 | `etichetta` | VARCHAR(120) | sì |  |  |
 | `chiave` | VARCHAR(40) | sì |  |  |
 | `polarita` | VARCHAR(8) | sì |  |  |
@@ -2530,10 +2587,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `seen_by_recipient` | BOOLEAN | no | 1 |  |
 | `meta` | JSON | sì |  |  |
 | `seen_by_author` | BOOLEAN | no | True |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
-| `updated_at` | VARCHAR(40) | no | '' |  |
-| `closed_at` | VARCHAR(40) | sì |  |  |
-| `archived_at` | VARCHAR(40) | sì |  |  |
+| `created_at` | DATETIME | sì | '' |  |
+| `updated_at` | DATETIME | sì | '' |  |
+| `closed_at` | DATETIME | sì |  |  |
+| `archived_at` | DATETIME | sì |  |  |
 | `decisione_tipo` | VARCHAR(30) | sì |  |  |
 | `autore_tipo` | VARCHAR(12) | sì |  |  |
 | `contenuto` | JSON | sì |  |  |
@@ -2541,7 +2598,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `esito` | JSON | sì |  |  |
 | `deciso_da` | INTEGER | sì |  | → `users.id` |
 | `deciso_da_tipo` | VARCHAR(12) | sì |  |  |
-| `deciso_at` | VARCHAR(40) | sì |  |  |
+| `deciso_at` | DATETIME | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_tickets_autore_tipo`: `autore_tipo IS NULL OR autore_tipo IN ('giocatore', 'master', 'sistema', 'modello')`
@@ -2632,8 +2689,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `token_version` | INTEGER | no | 0 |  |
 | `active` | BOOLEAN | no | 1 |  |
 | `must_change_password` | BOOLEAN | no | 0 |  |
-| `created_at` | VARCHAR(40) | no |  |  |
-| `last_login_at` | VARCHAR(40) | no |  |  |
+| `created_at` | DATETIME | sì | '' |  |
+| `last_login_at` | DATETIME | sì | '' |  |
 
 - UNIQUE INDEX `ix_users_username`: `username`
 
@@ -2650,15 +2707,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `bersagli` | JSON | no |  |  |
 | `insieme_a` | JSON | no |  |  |
 | `esito` | TEXT | sì |  |  |
-| `at` | VARCHAR(40) | no |  |  |
 | `grado` | INTEGER | no | 1 |  |
 | `livello_lancio` | INTEGER | sì |  |  |
 | `overcast` | BOOLEAN | no | 0 |  |
 | `overcast_calcolato` | BOOLEAN | no | 0 |  |
 | `usata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
 | `backlash` | JSON | sì |  |  |
-| `sessione` | INTEGER | sì |  |  |
 | `ora_gioco` | INTEGER | sì |  |  |
+| `at` | DATETIME | sì | '' |  |
+| `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - CHECK `ck_uso_abilita_grado`: `grado >= 0`
 - CHECK `ck_uso_abilita_improvvisato`: `(istanza_id IS NULL) = (definizione IS NOT NULL)`
@@ -2667,6 +2724,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_uso_abilita_istanza_id`: `istanza_id`
 - INDEX `ix_uso_abilita_portatore_id`: `portatore_id`
 - INDEX `ix_uso_abilita_scontro_id`: `scontro_id`
+- INDEX `ix_uso_abilita_sessione_id`: `sessione_id`
 
 ## `uso_nodo`
 
@@ -2728,7 +2786,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `fonte` | VARCHAR(10) | no |  |  |
 | `da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `nota` | VARCHAR(500) | no |  |  |
-| `at` | VARCHAR(40) | no |  |  |
+| `at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
 - CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1`
@@ -2770,8 +2828,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `stato` | VARCHAR(12) | no | abbozzo |  |
 | `creata_da` | INTEGER | sì |  | → `users.id` |
 | `x_ciclo` | INTEGER | sì |  |  |
-| `created_at` | VARCHAR(40) | no | '' |  |
-| `updated_at` | VARCHAR(40) | no | '' |  |
+| `created_at` | DATETIME | sì | '' |  |
+| `updated_at` | DATETIME | sì | '' |  |
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`

@@ -59,7 +59,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore
 from . import portatore as PT
-from . import famigli, fasce_vita, gruppi, regole
+from . import estremi, famigli, fasce_vita, gruppi, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
@@ -188,13 +188,14 @@ def _nome(db: Session, x) -> str:
 
 
 def _nodo(db: Session, key: str) -> str:
-    """Il nome di un nodo della mappa dei legami ("pg:1", "png:2", "per:3")."""
-    from .models import MappaPersona
-    t, _, i = str(key).partition(":")
-    x = db.get({"pg": Character, "png": Npc, "per": MappaPersona}.get(t, Character), int(i)) if i.isdigit() else None
+    """Il nome di un nodo della mappa dei legami ("pg:1", "png:2", "per:3": app/estremi.py)."""
+    from .models import MappaPersona, Possedimento
+    genere, ident = estremi.leggi(key)
+    x = db.get({"pg": Character, "png": Npc, "ese": CreaturaIstanza, "org": Regno, "pos": Possedimento,
+                "per": MappaPersona}[genere], ident)
     if x is None:
         return key
-    return x.nome if isinstance(x, MappaPersona) else _nome(db, x)
+    return x.nome if isinstance(x, (MappaPersona, Possedimento)) else _nome(db, x)
 
 
 def chiave_api(db: Session, x, *, dato_: bool = False) -> dict:

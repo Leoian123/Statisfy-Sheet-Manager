@@ -491,7 +491,7 @@ class RegolaCambio(Forma):
     utente_id: int | None
     utente: str | None
     at: str
-    sessione: int
+    sessione: int | None
     ora_gioco: int
 
 

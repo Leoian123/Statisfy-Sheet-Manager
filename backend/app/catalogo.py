@@ -14,6 +14,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import memo
+from . import tipi_voce  # noqa: F401 (il salvataggio controlla il tipo delle voci indicate)
 from .models import _STATI_VOCE, _TIPI_ABILITA, _TIPI_VOCE, Voce, VoceAlias, VoceFlag
 
 # Vocabolari chiusi del motore (SCHEMA.md §11): definiti accanto ai vincoli del DB, in models.py.

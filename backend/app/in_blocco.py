@@ -138,10 +138,11 @@ def png(db: Session, ids: list[int], campi: dict) -> dict:
 
 # ---------------------------------------------------------------- i membri di un'organizzazione
 
-def membri(db: Session, oid: int, chi: list[dict], rango_id: int | None, *, ora: int, creato_at: str) -> dict:
+def membri(db: Session, oid: int, chi: list[dict], rango_id: int | None) -> dict:
     """I membri di un'organizzazione (`{tipo, id}`) ricevono lo stesso rango (null = nessuno), con i numeri del rango
     (D331) e il seggio che il rango insedia (D330). Un evento solo nella storia dell'organizzazione."""
     from . import organizzazioni as OR
+    from . import sessioni
     from . import status_istanze as SI
     r = OR.org(db, oid)
     chiavi = _righe([(c["tipo"], c["id"]) for c in chi])
@@ -153,7 +154,7 @@ def membri(db: Session, oid: int, chi: list[dict], rango_id: int | None, *, ora:
     nomi = esegui(db, chiavi, applica)
     rango = next((x.nome for x in OR.ranghi(db, r) if x.id == rango_id), None) if rango_id is not None else None
     testo = f"{_quante(len(chiavi), 'membro', 'membri')} di «{r.voce.nome}»: rango {rango or 'nessuno'}"
-    e = RegnoEvento(ora=ora, creato_at=creato_at, genere="registrazione", regno_id=r.voce_id,
+    e = RegnoEvento(**sessioni.quando(db), genere="registrazione", regno_id=r.voce_id,
                     dati={"testo": testo, "in_blocco": {"cosa": "membri", "chi": [list(k) for k in chiavi], "nomi": nomi,
                                                         "campi": {"rango_id": rango_id}}})
     db.add(e)

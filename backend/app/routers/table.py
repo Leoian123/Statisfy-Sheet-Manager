@@ -28,7 +28,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import esito_tiro as ESI
-from .. import presenti, rules, tempo
+from .. import presenti, rules, sessioni
 from .. import talenti as TAL
 from .. import titoli as TIT
 from .. import uso as USO
@@ -151,7 +151,7 @@ def roll_out(r: Roll, names: dict[int, str], users: dict[int, str], nodi: dict[i
             "author_name": users.get(r.author_id, ""), "reason": r.reason, "tens": r.tens, "units": r.units,
             "natural": r.natural, "mods": allegati + list(r.mods or []), "total": r.total, "call": r.call,
             "crit": r.crit, "secret": bool(r.secret),
-            "request_id": r.request_id, "created_at": r.created_at, "ora_gioco": r.ora_gioco,
+            "request_id": r.request_id, "created_at": r.at, "ora_gioco": r.ora_gioco,
             "soglia": r.soglia, "rettifiche": rettifiche, **ESI.finale(r, rettifiche)}
 
 
@@ -237,8 +237,8 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
              mods=mods, total=natural + sum(m["mod"] for m in mods) + sum(n["mod"] for n in nodi)
              + sum(t["mod"] for t in tit) + sum(t["mod"] for t in tal) + sum(o["mod"] for o in ogg), call=data.call,
              crit=crit_of(natural, data.call), secret=False,
-             request_id=req.id if req else None, created_at=_now(), soglia=req.soglia if req else None,
-             ora_gioco=presenti.presente(db, c))  # D504: l'ora del mondo del tiro, il presente del PG
+             request_id=req.id if req else None, soglia=req.soglia if req else None,
+             **sessioni.quando(db, presenti.presente(db, c)))  # D504: l'ora del mondo del tiro, il presente del PG
     db.add(r)
     db.flush()
     try:
@@ -273,7 +273,7 @@ def master_roll(data: MasterRollIn, user: User = Depends(require_master), db: Se
     tens, units, natural = d100()
     r = Roll(char_id=None, author_id=user.id, reason=data.reason.strip(), tens=tens, units=units, natural=natural,
              mods=[], total=natural, call=data.call, crit=crit_of(natural, data.call), secret=data.secret,
-             created_at=_now(), ora_gioco=tempo.ora_di_gioco(db))  # D504: l'orologio del mondo
+             **sessioni.quando(db))  # D504: l'ora di gioco è l'orologio del mondo
     db.add(r)
     db.commit()
     db.refresh(r)

@@ -49,7 +49,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore
 from . import portatore as PT
-from . import catalogo, inneschi, memo, tempo, titoli
+from . import catalogo, inneschi, memo, sessioni, tempo, titoli
 from . import organizzazioni as OR
 from .accesso import per_id
 from .png import archivio
@@ -1236,7 +1236,7 @@ def in_blocco(db: Session, cosa: str, ids: list[int], campi: dict, *, nota: str 
     sp.commit()
     parti = [f"{_ETICHETTE_CAMPO[c]} {_valore_leggibile(db, c, v)}".strip() for c, v in campi.items()]
     testo = f"{len(ids)} {cosa if len(ids) > 1 else cosa[:-1] + 'o'}: {', '.join(parti)}"
-    e = RegnoEvento(ora=_adesso(db), creato_at=_ora(), genere="registrazione",
+    e = RegnoEvento(**sessioni.quando(db), genere="registrazione",
                     dati={"testo": testo, "in_blocco": {"cosa": cosa, "ids": ids, "nomi": nomi, "campi": campi}},
                     nota=_testo(nota, NOTA_MAX, "La nota"))
     db.add(e)
@@ -1257,7 +1257,7 @@ def passa_di_mano(db: Session, pid, titolare: dict | None, *, motivo: str = "") 
     if da is not None:
         p.capitale = False
     _imposta(p, "", TITOLARI, scelta)
-    db.add(RegnoEvento(ora=_adesso(db), creato_at=_ora(), genere="passaggio", possedimento_id=p.id,
+    db.add(RegnoEvento(**sessioni.quando(db), genere="passaggio", possedimento_id=p.id,
                        regno_id=(scelta[1].voce_id if scelta and scelta[0] == "regno" else
                                  da.voce_id if da_tipo == "regno" else None),
                        da_nome=_nome_entita(db, da_tipo, da) if da is not None else "",
@@ -1716,7 +1716,7 @@ def insedia(db: Session, sid, occupante: dict | None, *, motivo: str = "",
     db.flush()
     if scelta is not None and not stesso:
         note += _dai_titolo(db, s, scelta[1], applicata_da)
-    db.add(RegnoEvento(ora=adesso, creato_at=_ora(), genere="insediamento", regno_id=s.regno_id, seggio_id=s.id,
+    db.add(RegnoEvento(**sessioni.quando(db), genere="insediamento", regno_id=s.regno_id, seggio_id=s.id,
                        da_nome=_nome_entita(db, da_tipo, da) if da is not None else "",
                        a_nome=_nome_entita(db, *scelta) if scelta is not None else "",
                        dati={"seggio": s.nome, "da": entita_api(db, da_tipo, da),
@@ -1846,7 +1846,7 @@ def regno_di_innesco(db: Session, i: Innesco) -> int | None:
 def storia_innesco(db: Session, i: Innesco, n: int, nota: str, d: dict | None) -> None:
     """La storia dice quante volte è scattato e, per un contratto, quanto si doveva (D301, D306). Non sposta niente:
     dare il dovuto, aprire la missione proposta, sono gesti del Master con le loro rotte."""
-    db.add(RegnoEvento(ora=_adesso(db), creato_at=_ora(), genere="registrazione", regno_id=regno_di_innesco(db, i),
+    db.add(RegnoEvento(**sessioni.quando(db), genere="registrazione", regno_id=regno_di_innesco(db, i),
                        innesco_id=i.id, da_nome=d["vassallo"]["nome"] if d else "",
                        a_nome=d["signore"]["nome"] if d else "",
                        dati={"testo": i.testo, "scatti": n, "dovuto": d, "missione_id": i.missione_id},
@@ -1921,10 +1921,10 @@ def storia(db: Session, *, regno_id=None, possedimento_id=None, seggio_id=None) 
         q = q.where(RegnoEvento.possedimento_id == possedimento_id)
     if seggio_id is not None:
         q = q.where(RegnoEvento.seggio_id == seggio_id)
-    return [{"id": e.id, "ora": e.ora, "creato_at": e.creato_at, "genere": e.genere, "regno_id": e.regno_id,
+    return [{"id": e.id, "ora": e.ora_gioco, "creato_at": e.at, "genere": e.genere, "regno_id": e.regno_id,
              "possedimento_id": e.possedimento_id, "seggio_id": e.seggio_id, "innesco_id": e.innesco_id,
              "da": e.da_nome, "a": e.a_nome, "dati": e.dati, "nota": e.nota}
-            for e in db.scalars(q.order_by(RegnoEvento.ora, RegnoEvento.id))]
+            for e in db.scalars(q.order_by(RegnoEvento.ora_gioco, RegnoEvento.id))]
 
 
 # ---------------------------------------------------------------- cittadinanza (D298) e partenza (D291)
@@ -2132,9 +2132,9 @@ def _voci_relazioni(db: Session, f, lettore) -> list[dict]:
 
 def _voci_storia(db: Session, f, lettore) -> list[dict]:
     from . import calendario as CAL
-    q = select(RegnoEvento).where(RegnoEvento.ora >= f.da, RegnoEvento.ora <= f.a)
+    q = select(RegnoEvento).where(RegnoEvento.ora_gioco >= f.da, RegnoEvento.ora_gioco <= f.a)
     out = []
-    for e in db.scalars(q.order_by(RegnoEvento.ora, RegnoEvento.id)):
+    for e in db.scalars(q.order_by(RegnoEvento.ora_gioco, RegnoEvento.id)):
         if not lettore.conosce(e):
             continue
         d = e.dati or {}
@@ -2150,7 +2150,7 @@ def _voci_storia(db: Session, f, lettore) -> list[dict]:
                 x = d.get(lato)
                 if isinstance(x, dict) and x.get("id") is not None:
                     delta.append({"entita": x, "misura": "possedimenti", "verso": pos, "valore": v})
-        out.append(CAL.voce(db, e.ora, "storia", dato=("evento_regno", e.id),
+        out.append(CAL.voce(db, e.ora_gioco, "storia", dato=("evento_regno", e.id),
                             testo=(testo[:1].upper() + testo[1:]) + (f" ({e.nota})" if e.nota else ""), entita=ents,
                             stato=e.genere, delta=delta))
     return out

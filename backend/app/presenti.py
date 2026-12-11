@@ -459,8 +459,8 @@ def _contatto(db: Session, pg: Character, t: int, altro: int, ora: int, col: str
     c = db.scalar(select(ContattoTempo).where(ContattoTempo.pg_id == pg.id, ContattoTempo.altro_pg_id == altro,
                                               getattr(ContattoTempo, col) == eid, ContattoTempo.scelta.is_(None)))
     if c is None:
-        c = ContattoTempo(pg_id=pg.id, altro_pg_id=altro, presente=t, presente_altro=ora, sessione=sessioni.corrente(db),
-                          at=_ora_reale(), modo=modo, **{col: eid})
+        c = ContattoTempo(pg_id=pg.id, altro_pg_id=altro, presente=t, presente_altro=ora, modo=modo,
+                          **sessioni.quando(db), **{col: eid})
         db.add(c)
     else:
         c.presente, c.presente_altro, c.at = t, max(int(c.presente_altro), ora), _ora_reale()

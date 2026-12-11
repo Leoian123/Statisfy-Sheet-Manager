@@ -7,11 +7,11 @@
   il totale finale è il totale più i bonus delle rettifiche, la soglia finale l'ultima scritta.
 - **Oggetti allegati**: una copia che il PG possiede (`oggetto_istanza.pg_id`), per id, con il bonus proposto."""
 from collections.abc import Iterable
-from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import sessioni
 from .models import Character, OggettoIstanza, Roll, RollOggetto, RollRettifica, Voce
 
 
@@ -70,8 +70,7 @@ def rettifiche(db: Session, roll_ids: Iterable[int]) -> dict[int, list[dict]]:
 
 
 def rettifica(db: Session, r: Roll, autore_id: int, mod: int, soglia: int | None, motivo: str) -> RollRettifica:
-    x = RollRettifica(roll_id=r.id, autore_id=autore_id, mod=mod, soglia=soglia, motivo=motivo,
-                      at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    x = RollRettifica(roll_id=r.id, autore_id=autore_id, mod=mod, soglia=soglia, motivo=motivo, **sessioni.quando(db))
     db.add(x)
     db.flush()
     return x

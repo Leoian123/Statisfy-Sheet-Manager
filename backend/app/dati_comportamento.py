@@ -45,7 +45,7 @@ from typing import Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, rules
+from . import catalogo, derivate, rules
 from . import tipi_danno as TD
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE, Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
 
@@ -191,7 +191,7 @@ def imposta(db: Session, abilita_id: int, righe: Iterable[Mapping]) -> None:
         db.add(AbilitaDato(abilita_id=abilita_id, comportamento=r["comportamento"],
                            ogni_tipo=bool(r.get("ogni_tipo")), tipo_danno_sistema=r.get("tipo_danno_sistema"),
                            tipo_danno_voce_id=r.get("tipo_danno_voce_id"), statistica_id=r.get("statistica_id"),
-                           derivata=r.get("derivata"), status_id=r.get("status_id"),
+                           derivata_id=derivate.id_di(db, r.get("derivata")), status_id=r.get("status_id"),
                            abilita_indicata_id=r.get("abilita_indicata_id"), campo_visione=r.get("campo_visione"),
                            grado_visione=r.get("grado_visione")))
     db.flush()

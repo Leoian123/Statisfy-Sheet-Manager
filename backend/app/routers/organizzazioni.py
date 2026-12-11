@@ -260,11 +260,9 @@ class MembriInBlocco(BaseModel):
 def membri_in_blocco(oid: int, data: MembriInBlocco, db: Session = Depends(get_db)):
     """D495: lo stesso rango a più membri; tutto o niente, un evento solo nella storia dell'organizzazione.
     → l'organizzazione, con `in_blocco = {cambiati, nomi, testo, evento_id}`."""
-    from .. import regni as RG
     r = _org(db, oid)
     try:
-        esito = IB.membri(db, oid, [m.model_dump() for m in data.membri], data.rango_id,
-                          ora=RG._adesso(db), creato_at=RG._ora())
+        esito = IB.membri(db, oid, [m.model_dump() for m in data.membri], data.rango_id)
     except IB.InBloccoNonValido as ex:
         db.rollback()
         raise errore(ex) from None

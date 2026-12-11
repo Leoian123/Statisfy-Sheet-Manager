@@ -885,7 +885,7 @@ export interface components {
             /** @description Oggetti (pacchetto C): la definizione nel catalogo degli oggetti (Mondo → Catalogo → Oggetti). */
             oggetto_id?: number | null;
             closed: components["schemas"]["EncounterClosed"] | null;
-            session: number;
+            session: number | null;
             created_at: string;
             titolo_id: number | null;
             classe_id: number | null;
@@ -3202,7 +3202,7 @@ export interface components {
             /** @description Oggetti (pacchetto C): la definizione nel catalogo degli oggetti (Mondo → Catalogo → Oggetti). */
             oggetto_id?: number | null;
             closed: components["schemas"]["EncounterClosed"] | null;
-            session: number;
+            session: number | null;
             created_at: string;
             titolo_id: number | null;
             classe_id: number | null;
@@ -3781,7 +3781,7 @@ export interface components {
             attachments: components["schemas"]["JournalAttachment"][];
             visibility: components["schemas"]["JournalVisibility"];
             pinned: boolean;
-            session: number;
+            session: number | null;
             /** @description D389: l'ora di gioco della pagina (null: una pagina di prima) e la sua data nei calendari */
             ora_gioco: number | null;
             data_gioco: components["schemas"]["DataLetta"] | null;
@@ -6003,7 +6003,7 @@ export interface components {
             utente_id: number | null;
             utente: string | null;
             at: string;
-            sessione: number;
+            sessione: number | null;
             ora_gioco: number;
         };
         RegoleEsito: {
@@ -7044,6 +7044,8 @@ export interface components {
             liberi: number;
         };
         StatRow: {
+            /** @description La statistica del catalogo (assente in una riga che il client sta ancora componendo). */
+            stat_id?: number | null;
             code: string;
             name: string;
             /** @enum {string} */
@@ -7709,7 +7711,7 @@ export interface components {
         /** @enum {string} */
         TipoMod: "imposta" | "somma" | "aumenta" | "tetto";
         /** @enum {string} */
-        TipoNodo: "pg" | "png" | "persona" | "org" | "pos";
+        TipoNodo: "pg" | "png" | "ese" | "persona" | "org" | "pos";
         TipoOrg: {
             id: number;
             nome: string;

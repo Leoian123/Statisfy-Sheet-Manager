@@ -2306,6 +2306,57 @@ due difetti in fondo.
 
 ---
 
+## D533 — I riferimenti tipati e il tempo: i temi T3 e T7 della mappa A001
+
+Chiude i temi T3 (riferimenti per stringa o senza chiave esterna) e T7 (tempo) della mappa A001
+([A001](../artefatti/A001_mappa_strutture_dati.md)), come D522 e D523 chiedono. Revisione 0133: i dati si convertono.
+
+**T3, i riferimenti**
+- **I capi di un legame** hanno una colonna per genere con la sua chiave esterna (portatore, regno o organizzazione,
+  possedimento, persona scritta a mano) e un CHECK che ne vuole una sola. `app/estremi.py` è il solo posto che
+  traduce fra le colonne e la chiave delle rotte («pg:3»): i JSON non cambiano. Un esemplare può stare in un legame
+  (D522): chiave «ese:3», fra le scelte del Master. Regni e organizzazioni puntano a `regno`, che ne garantisce il tipo.
+- **La mappa ridisposta**: `mappa_disposizioni` dice di quale PG è la mappa (`char_id`; vuoto = quella del Master); le
+  posizioni stanno in `mappa_posizione`, con i nodi tipati come i capi.
+- **Le chiavi esterne che mancavano** ci sono, con l'ON DELETE di ciò che il programma faceva a mano: un tiro, una
+  richiesta di tiro, un legame e una persona se ne vanno con il PG; una pagina di diario lo perde; un segreto se ne va
+  con il legame; uno scontro perde l'incontro tolto dalla Forgia.
+- **Una derivata** si indica per id (`derivata_id` in `abilita_dato` e `modificatore`). Nei JSON e nel file del seme
+  resta la sua chiave.
+- **Il tipo di una voce indicata** sta in `app/tipi_voce.py` (una chiave esterna verso `voce` non lo garantisce): lo
+  controllano il salvataggio e l'import del catalogo; un test vuole ogni colonna nell'elenco.
+- **Le statistiche della scheda** arrivano al client con il loro `stat_id`.
+
+**T7, il tempo** (`app/quando.py`)
+- **Un momento vero è una data** (`DATETIME`, UTC, vuota se non si sa). Un solo tipo, `Istante`, la legge e la scrive:
+  nel codice e nei JSON resta il testo ISO di sempre. Vale per tutte le colonne `at` e `…_at`.
+- **La sessione di una riga è `sessione_id`** verso `sessione_tavolo`; nei JSON resta il numero.
+- **Ogni registro dice quando allo stesso modo** (`Quando`: sessione, ora di gioco, `at`): usi, ricompense, tiri e
+  rettifiche, diario, novità, reputazione, storia dei regni, report, cambi di regola, contatti. Chi scrive una riga
+  chiama `sessioni.quando(db)`. Nel registro dei contatti l'ora di gioco è l'orologio della campagna, accanto ai
+  presenti che già c'erano: lo studio del tempo asincrono (D261) resta aperto.
+
+**I riferimenti rotti che la conversione trova** si tolgono o si svuotano come il programma già li trattava, con una
+riga nel registro della migrazione. Tornando indietro si perdono i legami con un esemplare.
+
+**Resta com'era, e perché**
+- `regola_cambio.chiave`, `admin_log`, `campaigns.master_name`, i nomi in `uso_abilita.bersagli` e in
+  `incantesimo_visto.chi`: sono storia (D263). `porzione.entita` e `routine.stop` indicano già per id.
+- `roll_oggetto.istanza_id` resta senza chiave esterna: il tiro ricorda la copia anche quando non c'è più.
+- `tipo_danno_sistema` e `tipo_danno_voce_id` restano due colonne (D41).
+- **Serve un modello nuovo, quindi si chiede**: le classi, le razze, i regni e i titoli che la Forgia indica per nome;
+  razza, regno e zona del generatore dei PNG; `status_istanza.chiave`; le statistiche per codice alla creazione di un
+  PG; `campaigns.session` accanto a `sessione_tavolo` (T5).
+
+**Da confermare**:
+- i registri di prima della revisione che non dicevano la sessione (tiri, novità, reputazione, regni, report) restano
+  senza. L'alternativa è ricavarla dall'ora di gioco, che due sessioni possono condividere;
+- i giocatori scelgono un esemplare per un legame solo se compare già in un legame che vedono, come per i PNG;
+- l'autore di un tiro o di una pagina il cui utente non c'è più resta vuoto. L'alternativa è toglierli;
+- `contatto_tempo.ora_gioco` si può togliere con una revisione se lo studio del tempo asincrono vorrà altro.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

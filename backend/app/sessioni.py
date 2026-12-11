@@ -20,9 +20,10 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
+from . import quando as Q
 from .models import Campaign, Character, SessionePresenza, SessioneTavolo
 
 
@@ -94,6 +95,35 @@ def _controlla_pg(db: Session, ids: list[int]) -> None:
 
 def _riga(db: Session, numero: int) -> SessioneTavolo | None:
     return db.scalar(select(SessioneTavolo).where(SessioneTavolo.numero == numero))
+
+
+# ---------------------------------------------------------------- il «quando» dei registri (D533)
+
+def id_di(db: Session, numero: int) -> int:
+    """L'id della riga di una sessione; una che non è mai stata scritta nasce adesso, senza ora d'inizio."""
+    if any(isinstance(o, SessioneTavolo) for o in db.new):
+        db.flush()
+    trovato = db.scalar(select(SessioneTavolo.id).where(SessioneTavolo.numero == numero))
+    return trovato if trovato is not None else db.execute(
+        insert(SessioneTavolo.__table__).values(numero=numero)).inserted_primary_key[0]
+
+
+def numero_di(db: Session, sessione_id: int | None) -> int | None:
+    r = db.get(SessioneTavolo, sessione_id) if sessione_id is not None else None
+    return r.numero if r is not None else None
+
+
+def quando(db: Session, ora_gioco: int | None = None) -> dict:
+    """I campi `Quando` (app/quando.py) di una riga di registro scritta adesso: la sessione in corso, l'ora vera e
+    l'ora di gioco (`ora_gioco`, o quella dell'orologio della campagna)."""
+    from . import tempo
+    return {"sessione_id": id_di(db, corrente(db)), "at": Q.adesso(),
+            "ora_gioco": tempo.ora_di_gioco(db) if ora_gioco is None else ora_gioco}
+
+
+def nella(modello, numero: int):
+    """La condizione «è di quella sessione» per un modello con `sessione_id`."""
+    return modello.sessione_id == select(SessioneTavolo.id).where(SessioneTavolo.numero == numero).scalar_subquery()
 
 
 def _scrivi_presenti(db: Session, r: SessioneTavolo, ids: list[int] | None) -> None:

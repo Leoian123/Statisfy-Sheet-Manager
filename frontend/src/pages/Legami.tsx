@@ -29,7 +29,7 @@ import { useGuardaCome } from "../lib/guardaCome";
 import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/legami.css";
 
-const ETICHETTA: Record<TipoNodo, string> = { pg: "PG", png: "PNG", persona: "Persona", org: "Organizzazione", pos: "Possedimento" };
+const ETICHETTA: Record<TipoNodo, string> = { pg: "PG", png: "PNG", ese: "Creatura", persona: "Persona", org: "Organizzazione", pos: "Possedimento" };
 
 const NUOVA = "__nuova";
 
@@ -768,7 +768,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
   const nomi = nomiDi(m.nodi);
   for (const s of m.scelte) nomi[s.key] ??= s.nome;
   const gruppi = useMemo(() => {
-    const g: Record<string, { key: string; nome: string; sotto: string }[]> = { pg: [], png: [], persona: [], org: [], pos: [] };
+    const g: Record<string, { key: string; nome: string; sotto: string }[]> = { pg: [], png: [], ese: [], persona: [], org: [], pos: [] };
     for (const s of m.scelte) g[s.tipo].push(s);
     // un capo già nel legame ma non più tra le scelte resta selezionabile
     for (const k of [l?.da, l?.a]) if (k && !m.scelte.some((s) => s.key === k)) {
@@ -856,6 +856,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
       <option value="">— scegli —</option>
       {gruppi.pg.length > 0 && <optgroup label="Personaggi">{gruppi.pg.map((s) => <option key={s.key} value={s.key}>{s.nome}{s.key === `pg:${m.pg}` ? " (tu)" : ""}</option>)}</optgroup>}
       {gruppi.png.length > 0 && <optgroup label="PNG">{gruppi.png.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
+      {gruppi.ese.length > 0 && <optgroup label="Creature">{gruppi.ese.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
       {gruppi.persona.length > 0 && <optgroup label="Persone scritte a mano">{gruppi.persona.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
       {gruppi.org.length > 0 && <optgroup label="Organizzazioni e regni">{gruppi.org.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
       {gruppi.pos.length > 0 && <optgroup label="Possedimenti">{gruppi.pos.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}

@@ -71,7 +71,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from .portatore import e_portatore, Portatore
-from . import calcolo, memo, rules
+from . import calcolo, derivate, memo, rules
 from . import statistiche_fonte as SF
 from .models import (Abilita, Modificatore, PgAbilita, Risorsa,
                      Statistica, Status, StatusIstanza, Voce)
@@ -353,7 +353,10 @@ def _porta_a(db: Session, attuali: list[Modificatore], volute: list[dict], **fon
         else:
             tenute.add(m.id)
         for c in _COLONNE:
-            setattr(m, c, r[c])
+            if c == "derivata":
+                m.derivata_id = derivate.id_di(db, r[c])
+            else:
+                setattr(m, c, r[c])
         out.append(m)
     for m in attuali:
         if m.id not in tenute:

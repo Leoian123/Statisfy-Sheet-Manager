@@ -12174,7 +12174,14 @@
       ]
      },
      "session": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "created_at": {
       "type": "string"
@@ -22290,7 +22297,14 @@
       ]
      },
      "session": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "created_at": {
       "type": "string"
@@ -24907,7 +24921,14 @@
       "type": "boolean"
      },
      "session": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "ora_gioco": {
       "anyOf": [
@@ -35666,7 +35687,14 @@
       "type": "string"
      },
      "sessione": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "ora_gioco": {
       "type": "integer"
@@ -40458,6 +40486,17 @@
    },
    "StatRow": {
     "properties": {
+     "stat_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "La statistica del catalogo (assente in una riga che il client sta ancora componendo)."
+     },
      "code": {
       "type": "string"
      },
@@ -43657,6 +43696,7 @@
     "enum": [
      "pg",
      "png",
+     "ese",
      "persona",
      "org",
      "pos"

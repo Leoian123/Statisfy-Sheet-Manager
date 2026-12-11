@@ -143,8 +143,10 @@ Pct = float | Literal["MAX"]
 class StatRowEdit(BaseModel):
     """Riga di statistica inviata dal Master. `total` è calcolato e viene ignorato; `oggetti` è calcolata
     dagli oggetti equipaggiati e non si può cambiare. Passo 9 (D21): `titoli` si calcola dai titoli posseduti: si
-    accetta (la scheda la rimanda com'era) e si ignora, come la spiegazione `modificatori`."""
+    accetta (la scheda la rimanda com'era) e si ignora, come la spiegazione `modificatori` e `stat_id` (la riga si
+    riconosce dal codice)."""
     model_config = ConfigDict(extra="forbid")
+    stat_id: int | None = Field(None, exclude=True)
     code: str = Field(pattern=r"^[A-Z]{2,5}$")
     name: str = Field(min_length=1, max_length=40)
     kind: Literal["base", "avanzata"] = "avanzata"
