@@ -44,5 +44,8 @@ export const titoliApi = {
   dai: (charId: number, titoloId: number) => request<EsitoTitolo>("POST", `/titoli/pg/${charId}`, { titolo_id: titoloId }),
   togli: (charId: number, titoloId: number) => request<EsitoTitolo>("DELETE", `/titoli/pg/${charId}/${titoloId}`),
   daiPng: (npcId: number, titoloId: number) => request<EsitoTitoloPng>("POST", `/titoli/png/${npcId}`, { titolo_id: titoloId }),
+  /** D522: anche a un esemplare di creatura */
+  daiEsemplare: (e: number, titoloId: number) => request<Risposte["EsitoEsemplare"]>("POST", `/titoli/creatura/${e}`, { titolo_id: titoloId }),
+  togliEsemplare: (e: number, titoloId: number) => request<Risposte["EsitoEsemplare"]>("DELETE", `/titoli/creatura/${e}/${titoloId}`),
   togliPng: (npcId: number, titoloId: number) => request<EsitoTitoloPng>("DELETE", `/titoli/png/${npcId}/${titoloId}`),
 };

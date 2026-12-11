@@ -200,6 +200,8 @@ def percorsi(db: Session, r: PgAbilita) -> list[PgAbilita]:
     vecchia. Per un'istanza in apprendimento è lei sola. Ogni percorso tiene il suo storico, la sua specializzazione e i rami
     nati da lui."""
     n = nodo_di(db, r)
+    if not memo.in_sospeso(db):
+        return [n, *_indice(db, n.portatore_id, "fuso_in_id").get(n.id, ())]
     return [n, *db.scalars(select(PgAbilita).where(PgAbilita.fuso_in_id == n.id).order_by(PgAbilita.id))]
 
 
@@ -349,8 +351,22 @@ def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
     vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per
     il grado lo dice `_grado_gruppo`."""
+    if not memo.in_sospeso(db):
+        return list(_indice(db, r.portatore_id, "abilita_id").get(r.abilita_id, ()))
     return list(db.scalars(select(PgAbilita).where(PgAbilita.portatore_id == r.portatore_id,
                                                    PgAbilita.abilita_id == r.abilita_id).order_by(PgAbilita.id)))
+
+
+def _indice(db: Session, portatore_id: int, campo: str) -> dict[int | None, list[PgAbilita]]:
+    """Le istanze del portatore raggruppate per una loro colonna (`abilita_id`, `parent_id`, `fuso_in_id`), ogni gruppo
+    per id: lette una volta per sessione finché nessuno scrive (app/memo.py). Da non modificare, e da
+    non chiedere con modifiche in sospeso (lì ogni chiamata rileggerebbe tutte le righe del portatore)."""
+    def calcola() -> dict[int | None, list[PgAbilita]]:
+        out: dict[int | None, list[PgAbilita]] = {}
+        for r in db.scalars(select(PgAbilita).where(PgAbilita.portatore_id == portatore_id).order_by(PgAbilita.id)):
+            out.setdefault(getattr(r, campo), []).append(r)
+        return out
+    return memo.di_sessione(db, ("pg_abilita.indice", portatore_id, campo), calcola, copia=False)
 
 
 def di_tratto(db: Session, p: Portatore) -> list[PgAbilita]:
@@ -1065,6 +1081,9 @@ def figli_del_nodo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """I rami che stanno sotto il nodo di `r` nell'albero: quelli nati da **qualunque suo percorso** (D100), come
     voci (non i loro percorsi fusi), dal più vecchio."""
     ids = [g.id for g in percorsi(db, r)]
+    if not memo.in_sospeso(db):
+        nati = _indice(db, r.portatore_id, "parent_id")
+        return sorted((x for i in ids for x in nati.get(i, ()) if x.fuso_in_id is None), key=lambda x: x.id)
     return list(db.scalars(select(PgAbilita).where(PgAbilita.parent_id.in_(ids), PgAbilita.fuso_in_id.is_(None))
                            .order_by(PgAbilita.id)))
 
