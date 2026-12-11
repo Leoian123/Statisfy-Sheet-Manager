@@ -7,6 +7,7 @@
 - La revisione 0123 avanti e indietro."""
 from alembic import command
 from alembic.script import ScriptDirectory
+import pytest
 from sqlalchemy import inspect, select
 
 from app import config, regole, rules
@@ -230,6 +231,7 @@ def test_una_condizione_mandata_altrove_non_chiude_il_finale(client, master):
 
 # ---------------------------------------------------------------- la revisione 0123
 
+@pytest.mark.revisione
 def test_revisione_0123_avanti_e_indietro(client, master):
     rev = ScriptDirectory.from_config(_config()).get_revision("0123").module
     assert rev.revision == "0123"

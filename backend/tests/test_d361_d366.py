@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from alembic import command
+import pytest
 from sqlalchemy import select
 
 from app import engine as E
@@ -139,6 +140,7 @@ def test_d364_il_controllo_cresce_con_l_autorita(client, master):
         assert db.get(VoceFlag, (aut_id, "autorita")) is not None
 
 
+@pytest.mark.revisione
 def test_revisione_0076_da_il_flag_all_autorita_e_torna_indietro(client, caplog):
     engine.dispose()
     with engine.connect() as conn:

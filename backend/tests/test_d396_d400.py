@@ -12,6 +12,7 @@ import logging
 import random
 
 from alembic import command
+import pytest
 from sqlalchemy import JSON, Column, Integer, MetaData, Table, inspect, select
 
 from app import abilita as AB
@@ -233,6 +234,7 @@ def test_d400_una_concessione_nuova_della_specie_arriva_agli_esemplari(client, m
 
 # ================================================================ la revisione 0098
 
+@pytest.mark.revisione
 def test_revisione_0098_avanti_e_indietro(client, master, caplog):
     """Indietro: `characters.magia` torna con il grado del nucleo, le ricariche degli esemplari si perdono. Avanti di
     nuovo: il nucleo torna un'istanza, le colonne `creatura_id` tornano, il seme non nasce due volte."""

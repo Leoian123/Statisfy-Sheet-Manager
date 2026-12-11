@@ -6,6 +6,7 @@ import logging
 import random
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select
 
 from app import backlash as BL
@@ -294,6 +295,7 @@ def test_una_reazione_tira_il_backlash_e_la_fascia_la_fa_fallire():
 
 # ---------------------------------------------------------------- la revisione
 
+@pytest.mark.revisione
 def test_revisione_0097_avanti_e_indietro(client, master, caplog):
     ids = _seme()
     engine.dispose()

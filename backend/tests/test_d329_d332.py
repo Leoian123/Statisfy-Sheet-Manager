@@ -217,6 +217,7 @@ def test_d332_un_associazione_titolare_che_conosce_elegge_e_non_viaggia_insieme(
         db.rollback()
 
 
+@pytest.mark.revisione
 def test_revisione_0070_il_gruppo_diventa_un_party_e_torna_indietro(client, master, caplog):
     _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
     torre = org(client, master, "Torre persa")

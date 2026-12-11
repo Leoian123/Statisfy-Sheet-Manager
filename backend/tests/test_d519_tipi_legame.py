@@ -2,6 +2,7 @@
 dati di prima (scelta dell'utente, 10/12): ogni tipo, di partenza o aggiunto, rinominato, nascosto o riordinato,
 diventa una voce, e legami e segreti prendono il suo id."""
 from alembic import command
+import pytest
 from sqlalchemy import MetaData, Table, insert, select, update
 
 from app import config
@@ -30,6 +31,7 @@ def test_i_tipi_di_partenza_sono_voci_del_catalogo(client, master):
     assert [t["tono"] for t in m["toni"]] == list(TL.TONI)
 
 
+@pytest.mark.revisione
 def test_revisione_0129_converte_e_torna_indietro(client, master):
     pg = [c["id"] for c in _ok(client.get("/api/characters", headers=master))][:2]
     compare = next(t for t in _ok(client.post(f"{U}/tipi", json={"nome": "Compare", "tono": "teso"}, headers=master),

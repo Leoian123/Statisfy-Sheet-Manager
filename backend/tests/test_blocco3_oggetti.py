@@ -13,6 +13,7 @@ import logging
 import random
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select
 
 from app import concessioni, config
@@ -206,6 +207,7 @@ def test_d458_monete_a_caso_e_drop_raro(client, master, monkeypatch):
 
 # ================================================================ la revisione
 
+@pytest.mark.revisione
 def test_revisione_0105_avanti_e_indietro(client, master, caplog):
     engine.dispose()
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):

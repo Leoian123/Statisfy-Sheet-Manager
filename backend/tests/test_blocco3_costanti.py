@@ -11,6 +11,7 @@ import logging
 import random
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select
 
 from app import abilita, calcolo, catalogo_json, config, engine as E, mech as MECH, quadro, regole, rules, tabelle_nomi
@@ -159,6 +160,7 @@ def test_una_tabella_sbagliata_non_si_scrive(client, master):
 
 # ================================================================ la revisione 0106
 
+@pytest.mark.revisione
 def test_revisione_0106_avanti_e_indietro(client, master, caplog):
     """Indietro: si tolgono `tabella_nomi` e le regole nuove. Avanti di nuovo: tornano come nel seme, una volta."""
     _ok(client.put("/api/regole/turno_secondi", json={"valore": 8}, headers=master))

@@ -17,6 +17,7 @@
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select
 
 from app import abilita as AB
@@ -250,6 +251,7 @@ def test_d422_la_stima_vale_anche_senza_mana_e_dice_il_backlash(client, master):
 
 # ================================================================ la revisione 0102
 
+@pytest.mark.revisione
 def test_revisione_0102_avanti_e_indietro(client, master, caplog):
     _regola(client, master, "rapporto_gradi", 2)
     engine.dispose()

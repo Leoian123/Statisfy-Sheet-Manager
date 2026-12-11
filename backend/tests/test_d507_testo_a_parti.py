@@ -223,6 +223,7 @@ def test_le_parti_viaggiano_con_il_catalogo(client, master):
     assert riga["abilita_id"]["nome"] == "Decifrare"
 
 
+@pytest.mark.revisione
 def test_revisione_0122_avanti_e_indietro(client, master, caplog):
     """All'indietro le rivelazioni e le parti si tolgono; avanti tornano tabella, colonna e indice."""
     import importlib.util

@@ -2,6 +2,7 @@
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import MetaData, Table, inspect, select, update
 
 from app import config, dei
@@ -162,6 +163,7 @@ def test_d342_una_missione_toglie_la_maledizione(client, master):
 
 # ================================================================ la revisione 0073
 
+@pytest.mark.revisione
 def test_revisione_0073_converte_le_maledizioni_e_torna_indietro(client, master, caplog):
     engine.dispose()
     with engine.connect() as conn:

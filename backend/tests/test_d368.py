@@ -12,6 +12,7 @@ import logging
 import random
 
 from alembic import command
+import pytest
 from sqlalchemy import select, update
 
 from app import abilita as AB
@@ -148,6 +149,7 @@ def test_il_motore_confronta_le_etichette_per_id():
     assert hp(s, "n1") == 1000 - 50
 
 
+@pytest.mark.revisione
 def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, caplog):
     aid = _ok(client.post("/api/abilita", json={"tipo": "passiva", "nome": "Vecchia", "mech": M(
         EFF("danno", F("fissa", min=1)), tipo="passiva")}, headers=master), 201)["id"]

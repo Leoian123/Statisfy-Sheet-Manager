@@ -148,6 +148,7 @@ def test_il_file_del_seme_si_importa_su_se_stesso_senza_cambiare_nulla(client, m
 
 # ================================================================ la revisione 0101
 
+@pytest.mark.revisione
 def test_revisione_0101_avanti_e_indietro(client, master, caplog):
     """Indietro: tornano i CHECK delle otto rarità (una rarità nuova diventa vuota, con un avviso), si tolgono
     `rarita`, `derivata` e le regole nuove. Avanti di nuovo: il seme non nasce due volte."""

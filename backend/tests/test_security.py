@@ -175,6 +175,7 @@ def test_cors(client):
     assert "access-control-allow-origin" not in evil.headers
     ok = client.options("/api/auth/login", headers={"Origin": "http://localhost:5174", **pre})
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:5174"
+    assert "access-control-allow-credentials" not in ok.headers
     r = client.get("/api/rules", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in r.headers
 
@@ -263,10 +264,10 @@ MASTER_ONLY = [
 ]
 
 
-@pytest.mark.parametrize("method,url,body", MASTER_ONLY)
-def test_master_only_endpoints(client, p1, method, url, body):
-    assert client.request(method, url, headers=p1, json=body).status_code == 403
-    assert client.request(method, url, json=body).status_code == 401
+def test_master_only_endpoints(client, p1):
+    esiti = {(m, url): (client.request(m, url, headers=p1, json=body).status_code,
+                        client.request(m, url, json=body).status_code) for m, url, body in MASTER_ONLY}
+    assert len(esiti) == len(MASTER_ONLY) and {k: e for k, e in esiti.items() if e != (403, 401)} == {}
 
 
 def test_player_create_for_other_owner(client, p1):

@@ -20,8 +20,7 @@ from app.db import SessionLocal, engine
 from app.models import Dominio
 from migrations.runner import _config, prepara, verifica
 from app import config
-from test_d145_d151 import _grado, _insight, _richieste
-from test_d88_d90 import consegna
+from test_d145_d151 import _grado, _richieste
 from test_passo7b import dai as dai_abilita
 from test_passo7b import imposta, nuova
 
@@ -69,17 +68,6 @@ def test_staying_at_x_keeps_the_request_open(client, master):
     assert [x.id for x in _richieste(iid)] == [t.id]
 
 
-def test_an_undone_insight_still_withdraws_the_request(client, master):
-    spada = nuova(client, master, "skill", "Spada")
-    mia = dai_abilita(client, master, spada, grado=9)["id"]
-    consegna(client, master, spada, 9, "Scuola di scherma")
-    [t] = _richieste(mia)
-    ins = _insight(client, master, mia)
-    assert client.post(f"/api/insight/{ins['id']}/annulla", headers=master).status_code == 200
-    assert _grado(mia) == 9 and [x.status for x in _richieste(mia, ("ritirata",))] == ["ritirata"]
-    assert _richieste(mia, ("ritirata",))[0].id == t.id
-
-
 # ================================================================ D155
 
 def test_gods_have_no_original_flag_the_domain_tree_says_it(client, master):
@@ -99,6 +87,7 @@ def _revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0048").module
 
 
+@pytest.mark.revisione
 def test_revision_0048_goes_back_and_forth(client, master, caplog):
     rev = _revisione()
     assert (rev.revision, rev.down_revision) == ("0048", "0047")

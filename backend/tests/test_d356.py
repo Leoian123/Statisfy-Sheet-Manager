@@ -3,6 +3,7 @@ come abbozzo (revisione 0077; docs/migrazione/REGOLE/status.md, «Che cos'è uno
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import select
 
 from app import abilita as AB
@@ -92,6 +93,7 @@ def test_d356_i_modelli_e_l_anteprima_della_forgia_lavorano_per_id(client, maste
     assert "Veleno" in testo and "voce:" not in testo and str(veleno) not in testo.split("Veleno")[0]
 
 
+@pytest.mark.revisione
 def test_revisione_0077_converte_i_nomi_in_id_e_lascia_quelli_ignoti(client, master, caplog):
     sid = _abbozzo(client, master, "Fuoco sacro")
     ab = _ok(client.post("/api/abilita", json={"tipo": "skill", "nome": "Rogo", "mech": M(EFF(

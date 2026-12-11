@@ -4,19 +4,37 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
+import time
 from contextlib import closing
 from pathlib import Path
 
-# Ogni processo di pytest (anche ogni worker di pytest-xdist) ha la sua cartella temporanea e il suo DB: niente
-# in comune tra worker, e il DB reale (backend/statisfy.db) non è mai raggiungibile. Docs: docs/TEST.md
-_tmp = Path(tempfile.mkdtemp(prefix="statisfy-test-"))
+# Chi lancia pytest con PYTHONDONTWRITEBYTECODE (la shell di Claude Code lo imposta) non salva il bytecode: ogni worker
+# ricompilava l'app e riscriveva gli assert dei 200 file di test, 10-40 s a giro. Qui si salva, ma fuori dal progetto.
+if sys.dont_write_bytecode:
+    sys.dont_write_bytecode = False
+    sys.pycache_prefix = str(Path(tempfile.gettempdir()) / "statisfy-pycache")
+
+# Ogni processo di pytest (anche ogni worker di pytest-xdist) ha la sua cartella temporanea e il suo DB: il DB reale
+# (backend/statisfy.db) non è mai raggiungibile. Con xdist il processo che coordina carica questo file per primo, e i
+# worker ereditano da lui la cartella comune: dentro ci sono le loro cartelle (la pulizia finale è una) e i DB modello,
+# che si costruiscono una volta per giro. Docs: docs/TEST.md
+_tmp = Path(tempfile.mkdtemp(prefix="statisfy-test-", dir=os.environ.get("STATISFY_TEST_COMUNE")))
+_COMUNE = Path(os.environ.setdefault("STATISFY_TEST_COMUNE", str(_tmp)))
 _DB = _tmp / "test.db"
-_MODELLO = _tmp / "modello.db"  # il DB in testa con il seed, preparato una volta per processo
+_MODELLO = _COMUNE / "modello.db"  # il DB in testa con il seed
 os.environ["STATISFY_DB_URL"] = f"sqlite:///{_DB.as_posix()}"
 os.environ["STATISFY_BCRYPT_ROUNDS"] = "4"
 os.environ["STATISFY_SECRET_FILE"] = str(_tmp / "secret_key")  # niente file nella cartella backend durante i test
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-atexit.register(shutil.rmtree, _tmp, ignore_errors=True)
+
+
+@atexit.register
+def _pulisci() -> None:
+    if "app.db" in sys.modules:
+        sys.modules["app.db"].engine.dispose()  # su Windows un file aperto non si cancella
+    shutil.rmtree(_tmp, ignore_errors=True)
+
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -55,7 +73,31 @@ def _copia_db(da: Path, a: Path) -> None:
     a una revisione vecchia da un test di migrazione)."""
     with closing(sqlite3.connect(da)) as src, closing(sqlite3.connect(a)) as dst:
         dst.execute("PRAGMA synchronous=OFF")
+        dst.execute("PRAGMA journal_mode=OFF")  # la destinazione si riscrive tutta: niente da salvare
         src.backup(dst)
+
+
+def _una_volta_per_giro(f: Path, costruisci) -> Path:
+    """Il DB modello `f`, costruito dal primo worker che lo chiede (`costruisci(percorso)`); gli altri lo aspettano.
+    Il blocco è una cartella (crearla riesce a uno solo); il file prende il suo nome solo quando è finito."""
+    blocco, scadenza = f.with_suffix(".blocco"), time.monotonic() + 600
+    while not f.exists():
+        try:
+            blocco.mkdir()
+        except (FileExistsError, PermissionError):  # PermissionError: su Windows, la cartella si sta cancellando
+            if time.monotonic() > scadenza:
+                raise RuntimeError(f"Il modello {f.name} non arriva: il worker che lo costruiva si è fermato?")
+            time.sleep(0.05)
+            continue
+        try:
+            if not f.exists():
+                parziale = f.with_suffix(".parziale")
+                parziale.unlink(missing_ok=True)
+                costruisci(parziale)
+                os.replace(parziale, f)
+        finally:
+            blocco.rmdir()
+    return f
 
 
 # I file che sono ancora la copia intatta di un modello: {file: (modello, impronta)}. L'impronta è la dimensione più
@@ -77,22 +119,22 @@ def _copia_modello(modello: Path, f: Path) -> None:
 
 
 def _prepara_da_vuoto_una_volta() -> None:
-    """`prepara(url)` su un file che non c'è (o vuoto) esegue tutta la catena delle revisioni (~2,5 s): molti test
-    di migrazione partono così da un `tmp_path`. La catena gira davvero la prima volta in ogni processo, su un DB
-    modello; le volte dopo il file riceve una copia di quel modello e l'esito è lo stesso ({da: None, a: testa,
-    copia: None}). Ogni altro caso (DB con tabelle, con dati, a un'altra revisione) passa da `prepara` vero."""
+    """`prepara(url)` su un file che non c'è (o vuoto) esegue tutta la catena delle revisioni (~5 s): molti test
+    di migrazione partono così da un `tmp_path`. La catena gira davvero una volta per giro, su un DB modello; le altre
+    volte il file riceve una copia di quel modello e l'esito è lo stesso ({da: None, a: testa, copia: None}). Ogni
+    altro caso (DB con tabelle, con dati, a un'altra revisione) passa da `prepara` vero."""
     from migrations import runner
     originale = runner.prepara
-    vuoto = _tmp / "modello-vuoto.db"
+
+    def costruisci(f: Path) -> None:
+        esito = originale(f"sqlite:///{f.as_posix()}", copia=False)
+        assert esito == {"da": None, "a": runner.testa(), "copia": None}, esito
 
     def prepara(url: str | None = None, *, copia: bool = True) -> dict:
         f = runner._file_sqlite(url) if url is not None else None
         if f is None or not f.parent.is_dir() or (f.exists() and f.stat().st_size > 0):
             return originale(url, copia=copia)
-        if not vuoto.exists():
-            esito = originale(f"sqlite:///{vuoto.as_posix()}", copia=copia)
-            assert esito["da"] is None and esito["copia"] is None, esito
-        _copia_modello(vuoto, f)
+        _copia_modello(_una_volta_per_giro(_COMUNE / "modello-vuoto.db", costruisci), f)
         return {"da": None, "a": runner.testa(), "copia": None}
     runner.prepara = prepara
 
@@ -121,6 +163,20 @@ def _confronto_con_i_modelli_per_schema() -> None:
     runner.compare_metadata = compare_metadata
 
 
+def _rilettura_senza_tabelle_collegate() -> None:
+    """Rileggere una tabella dal DB (`Table(…, autoload_with=…)`, e quindi ogni `batch_alter_table` di Alembic) fa
+    rileggere a SQLAlchemy anche tutte quelle a cui porta una foreign key, e poi quelle a cui portano loro: scendendo
+    e risalendo la catena delle revisioni erano 4400 riletture invece di 600, quasi due terzi del tempo. Alle revisioni
+    basta la tabella chiesta: le foreign key restano, con il nome della tabella. Il DB che ne esce è identico
+    (verificato confrontando il dump dopo aver sceso e risalito la catena da otto revisioni)."""
+    from sqlalchemy.engine.reflection import Inspector
+    originale = Inspector.reflect_table
+
+    def reflect_table(self, table, include_columns, exclude_columns=(), resolve_fks=True, *altro, **altri):
+        return originale(self, table, include_columns, exclude_columns, False, *altro, **altri)
+    Inspector.reflect_table = reflect_table
+
+
 @event.listens_for(Engine, "connect")
 def _senza_fsync(dbapi_conn, _record) -> None:
     """Nei test i DB sono temporanei: SQLite non aspetta il disco a ogni commit (su Windows ~5-10 ms l'uno).
@@ -134,16 +190,41 @@ def _senza_fsync(dbapi_conn, _record) -> None:
 _script_directory_una_volta()
 _prepara_da_vuoto_una_volta()
 _confronto_con_i_modelli_per_schema()
+_rilettura_senza_tabelle_collegate()
+
+
+def _modello() -> Path:
+    """Il DB come lo lascia `app.seed.reset()` (schema in testa + seed), costruito una sola volta per giro."""
+    def costruisci(f: Path) -> None:
+        engine.dispose()
+        reset()
+        engine.dispose()
+        _copia_db(_DB, f)
+    return _una_volta_per_giro(_MODELLO, costruisci)
+
+
+def pytest_sessionstart(session) -> None:
+    """Con xdist il processo che coordina non fa test: prepara il modello mentre i worker si avviano."""
+    if session.config.getoption("numprocesses", None) and not hasattr(session.config, "workerinput"):
+        threading.Thread(target=_modello, daemon=True).start()
+
+
+def pytest_configure(config) -> None:
+    """pytest-xdist di suo dà a ogni worker un blocco di test di fila (~33): le prove delle revisioni finirebbero tutte
+    allo stesso, e gli altri lo aspetterebbero. A blocchi di 2 il lavoro si divide bene."""
+    if getattr(config.option, "maxschedchunk", 0) is None:
+        config.option.maxschedchunk = 2
+
+
+def pytest_collection_modifyitems(items) -> None:
+    """Le prove delle revisioni, le più lunghe, per prime: in fondo terrebbero gli altri worker ad aspettare."""
+    items.sort(key=lambda t: t.get_closest_marker("revisione") is None)
 
 
 @pytest.fixture(scope="session")
 def _db_modello() -> Path:
-    """Il DB come lo lascia `app.seed.reset()` (schema in testa + seed), costruito una sola volta per processo.
-    Prima ogni test lo ricostruiva da capo (~1,4 s); ora ogni test ne riceve una copia (pochi ms)."""
-    engine.dispose()
-    reset()
-    _copia_db(_DB, _MODELLO)
-    return _MODELLO
+    """Prima ogni test ricostruiva il DB da capo (~1,4 s); ora ogni test ne riceve una copia (pochi ms)."""
+    return _modello()
 
 
 @pytest.fixture
@@ -161,16 +242,15 @@ def pre_alembic(url: str) -> None:
     """Riporta un DB di test com'era prima del passo 1: schema della revisione iniziale e niente Alembic.
     Serve a provare l'adozione dei DB vecchi.
     Il ritorno a 0001 costa qualche secondo: se il DB è ancora la copia intatta di un modello (quello vuoto in testa
-    o quello del seed), il risultato si calcola una volta per processo e si copia."""
+    o quello del seed), il risultato si calcola una volta per giro e si copia."""
     from migrations.runner import _file_sqlite
     f = _file_sqlite(url)
     modello = _copie_intatte.get(f) if f is not None else None
     if modello is not None and _impronta(f) == modello[1]:
-        pre = modello[0].with_name(modello[0].stem + "-pre-alembic.db")
-        if not pre.exists():
+        def costruisci(pre: Path) -> None:
             _copia_db(modello[0], pre)
             _pre_alembic_vero(f"sqlite:///{pre.as_posix()}")
-        _copia_db(pre, f)
+        _copia_db(_una_volta_per_giro(modello[0].with_name(modello[0].stem + "-pre-alembic.db"), costruisci), f)
         _copie_intatte.pop(f, None)
         return
     _pre_alembic_vero(url)
@@ -469,7 +549,7 @@ def senza_passo9_status(tab: dict) -> dict:
             "nomi": {k: v for k, v in tab["nomi"].items() if v not in via and v not in STATUS_PASSO9}}
 
 
-_SENZA_ESEMPI = _tmp / "modello-senza-esempi.db"  # il modello del seed dopo `senza_titoli_di_esempio`
+_SENZA_ESEMPI = _COMUNE / "modello-senza-esempi.db"  # il modello del seed dopo `senza_titoli_di_esempio`
 
 
 def senza_titoli_di_esempio() -> None:
@@ -479,20 +559,19 @@ def senza_titoli_di_esempio() -> None:
     nessuna conversione), quindi la fotografia «prima» si prende già senza di loro.
     Costa ~0,2 s e lo chiedono circa 400 test (la fixture `senza_esempi`): se il DB del test è ancora la copia intatta
     del modello del seed (niente scritto dopo la copia), il risultato è sempre lo stesso, quindi si calcola davvero la
-    prima volta in ogni processo e le volte dopo si copia (non scrive orari né valori che dipendono dal momento:
+    prima volta in ogni giro e le volte dopo si copia (non scrive orari né valori che dipendono dal momento:
     verificato confrontando il dump). Altrimenti (un login, dati del test) si esegue com'è."""
     modello = _copie_intatte.get(_DB)
     if modello is None or modello[0] != _MODELLO or _impronta(_DB) != modello[1]:
         _senza_titoli_di_esempio_vero()
         return
     engine.dispose()
-    if _SENZA_ESEMPI.exists():
-        _copia_modello(_SENZA_ESEMPI, _DB)
-        return
-    _senza_titoli_di_esempio_vero()
-    engine.dispose()
-    _copia_db(_DB, _SENZA_ESEMPI)
-    _copie_intatte[_DB] = (_SENZA_ESEMPI, _impronta(_DB))
+
+    def costruisci(f: Path) -> None:
+        _senza_titoli_di_esempio_vero()
+        engine.dispose()
+        _copia_db(_DB, f)
+    _copia_modello(_una_volta_per_giro(_SENZA_ESEMPI, costruisci), _DB)
 
 
 def _senza_titoli_di_esempio_vero() -> None:

@@ -14,6 +14,7 @@ import sqlite3
 from collections import Counter
 
 from alembic import command
+import pytest
 from sqlalchemy import MetaData, Table, create_engine, inspect, pool, select
 from sqlalchemy.orm import Session
 
@@ -262,6 +263,7 @@ def test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db(client, tmp_pat
 
 # ================================================================ la revisione 0107
 
+@pytest.mark.revisione
 def test_revisione_0107_avanti_e_indietro(client, master):
     """Indietro: ogni id ridiventa la chiave nella colonna `rarita`, gli status neutri tornano «cattivo». Avanti di nuovo:
     gli stessi id. (Il dio senza dominio di D466 non c'è più: D475 ridà a ogni dio il suo, test_dopo_blocchi_3_4.py.)"""

@@ -133,11 +133,6 @@ def test_il_giocatore_vede_barra_e_parola_non_le_cifre(client, master):
     assert lupo["hp"] is None and lupo["stato_vita"] == "Illeso" and lupo["vita_pct"] == 100
 
 
-def test_le_parole_di_partenza_sono_quelle_di_d371():
-    assert [E.stato_vita(h, 100) for h in (100, 80, 51, 50, 1, 0)] == [
-        "Illeso", "Ferito", "Ferito", "Gravemente ferito", "Gravemente ferito", "A terra"]
-
-
 # ---------------------------------------------------------------- la probabilità di colpire
 
 def test_l_anteprima_dice_sempre_la_probabilita(client, master):

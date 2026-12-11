@@ -208,6 +208,7 @@ def test_d521_il_valore_di_un_oggetto_per_rarita_ha_un_seme(client, master):
 
 # ================================================================ la revisione
 
+@pytest.mark.revisione
 def test_revisione_0130_avanti_indietro_avanti(client, master):
     seme = _seme_rarita()
     engine.dispose()

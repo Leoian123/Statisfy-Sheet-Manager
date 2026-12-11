@@ -8,6 +8,7 @@ import logging
 
 from alembic import command
 from alembic.script import ScriptDirectory
+import pytest
 from sqlalchemy import MetaData, Table, inspect, insert, select
 
 from app import config, decisioni
@@ -105,6 +106,7 @@ def test_3929_l_orologio_anche_al_giocatore(client, master, p1):
 
 # ---------------------------------------------------------------- la revisione 0064
 
+@pytest.mark.revisione
 def test_revisione_0064_avanti_e_indietro(client, master, caplog):
     rev = ScriptDirectory.from_config(_config()).get_revision("0064").module
     assert (rev.revision, rev.down_revision) == ("0064", "0063")

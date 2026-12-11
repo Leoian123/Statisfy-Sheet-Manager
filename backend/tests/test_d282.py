@@ -115,6 +115,7 @@ def test_d282_un_png_riceve_una_classe_come_un_pg(client, master):
 
 # ---------------------------------------------------------------- la revisione 0066
 
+@pytest.mark.revisione
 def test_revisione_0066_avanti_e_indietro(client, master, caplog):
     nid = npc_id()
     tid = _titolo(client, master, "Di un PNG")

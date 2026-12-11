@@ -3,6 +3,7 @@ reputazione.md)."""
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import MetaData, Table, inspect, select, update
 
 from app import config
@@ -150,6 +151,7 @@ def test_d336_il_giocatore_vede_fascia_e_numero(client, master, p1):
         403)
 
 
+@pytest.mark.revisione
 def test_revisione_0071_converte_la_scheda_e_torna_indietro(client, master, caplog):
     rettifica(client, master, "npc", npc(), valore=-3)
     engine.dispose()
