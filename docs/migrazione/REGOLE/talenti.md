@@ -17,7 +17,7 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 
 ## La rarità
 
-- La rarità è una scala chiusa e ordinata di otto livelli: Comune, Non comune, Raro, Epico, Unico, Leggendario, Mitico, Divino. Ogni livello ha una chiave stabile, distinta dal nome mostrato (D18). — test: `test_passo10.py::test_the_database_keeps_only_keys_as_talent_rarity`
+- La rarità è una scala ordinata di voci del catalogo, otto di partenza (D523): Comune, Non comune, Raro, Epico, Unico, Leggendario, Mitico, Divino. Ogni livello ha una chiave stabile, distinta dal nome mostrato (D18). — test: `test_passo10.py::test_the_database_keeps_only_keys_as_talent_rarity`
 - La rarità della definizione è la rarità **minima** a cui il talento esiste: un personaggio lo riceve lì, mai sotto (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - Il Master può darlo a una rarità più alta e cambiarla dopo, mai sotto quella della definizione e mai vuota (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - Se la definizione non ha rarità (voce abbozzata), il Master la indica quando lo dà (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`

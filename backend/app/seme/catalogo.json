@@ -943,44 +943,6 @@
    ]
   },
   {
-   "chiave": "scala_del_favore",
-   "nome": "Scala del favore",
-   "righe": [
-    {
-     "v": -3,
-     "name": "Maledizione divina"
-    },
-    {
-     "v": -2,
-     "name": "Rinnegato"
-    },
-    {
-     "v": -1,
-     "name": "In disgrazia"
-    },
-    {
-     "v": 0,
-     "name": "Neutrale"
-    },
-    {
-     "v": 1,
-     "name": "Notato"
-    },
-    {
-     "v": 2,
-     "name": "Favorito"
-    },
-    {
-     "v": 3,
-     "name": "Prescelto"
-    },
-    {
-     "v": 4,
-     "name": "Benedizione divina"
-    }
-   ]
-  },
-  {
    "chiave": "zone_magiche",
    "nome": "Zone magiche",
    "righe": [

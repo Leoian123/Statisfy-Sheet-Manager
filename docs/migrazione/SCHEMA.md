@@ -365,8 +365,8 @@ Scelta 5375.
 - **`derivata`** `(id, chiave UNIQUE, nome, formato CHECK (kg, pct, mult, int, int1, dec, permin), fonte, ordine, prima_delle_rigenerazioni BOOL, solo_flag NULL, parametri JSON, tetto NULL ≥ 0, formula JSON, testo NULL, coda_formula NULL, coda_spiegazione NULL, nota NULL)`: una statistica derivata della scheda. La formula è un albero di espressione (la grammatica è in `app/derivate.py`: numero, `parametro`, `stat`, `somma`, `per`, `giu`, `se`, `se_flag`, `divisore_magico`), valutato e scritto senza mai eseguire testo. Il solo modulo che la scrive è `app/derivate.py`. Scelte 5310–5314.
 - Il seme delle due tabelle è in `app/seme/catalogo.json` (**D414**), lo stesso per il seed e per la revisione.
 - **`tabella_nomi`** `(id, chiave UNIQUE, nome, righe JSON)` (**D462**, revisione `0106`): una tabella di nomi del gioco,
-  un elenco in ordine per riga: `gradi_di_potere`, `profili_bottino`, `zone_magiche`, `linee_di_potere`, `metamagie`,
-  `scala_del_favore`. I campi delle righe di ogni chiave li dice `app/tabelle_nomi.py` (`SCHEMI`), il solo modulo che
+  un elenco in ordine per riga: `gradi_di_potere`, `profili_bottino`, `zone_magiche`, `linee_di_potere`, `metamagie`.
+  I campi delle righe di ogni chiave li dice `app/tabelle_nomi.py` (`SCHEMI`), il solo modulo che
   la scrive; il seme è la sezione `tabelle` di `app/seme/catalogo.json`. Scelte 5556–5560.
 
 ### 3.7e `fonte_statistica` e `dono_statistica` (D113 §3, revisione `0038`)

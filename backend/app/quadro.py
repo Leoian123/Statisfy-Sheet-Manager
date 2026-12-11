@@ -73,8 +73,8 @@ def regola(chiave: str) -> float:
 
 
 def tabella(chiave: str) -> list[dict]:
-    """Le righe di una tabella di nomi (D462: gradi di potere, profili del bottino, zone, linee di potere, metamagie,
-    scala del favore) nel quadro di adesso; quelle del seme se il DB non la ha. Una copia: chi chiama la può
+    """Le righe di una tabella di nomi (D462: gradi di potere, profili del bottino, zone, linee di potere, metamagie)
+    nel quadro di adesso; quelle del seme se il DB non la ha. Una copia: chi chiama la può
     modificare."""
     t = attuale().get("tabelle") or {}
     righe = t.get(chiave)

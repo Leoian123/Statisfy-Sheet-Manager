@@ -165,6 +165,7 @@ def test_doppioni_avanti_indietro_avanti(client, master):
     indietro()
     assert [(x["portatore_id"], x["abilita_id"]) for x in righe("insight") if x["id"] == ids[0]] == [chi]
     assert next(x for x in righe("dio") if x["voce_id"] == dio)["dominio"] == dominio
+    assert len(next(x for x in righe("tabella_nomi") if x["chiave"] == "scala_del_favore")["righe"]) == 8
     scheda = next(x for x in righe("npcs") if x["id"] == nid)["scheda"]
     assert (scheda["ruolo"], scheda["luogo"]) == (ruolo, luogo)
     with engine.begin() as conn:  # com'era un DB di prima: la copia diversa dalla colonna, il riepilogo salvato
@@ -180,6 +181,7 @@ def test_doppioni_avanti_indietro_avanti(client, master):
     assert (s["ruolo"], s["luogo"]) == ("Nuovo ruolo", luogo)
     assert {x["id"]: x["summary"] for x in righe("forge_entries") if x["id"] in ids[1:]} == \
         {ids[1]: "", ids[2]: "scritto a mano"}
+    assert "scala_del_favore" not in {x["chiave"] for x in righe("tabella_nomi")}  # T6: è la reputazione verso gli dei
     assert {"portatore_id", "abilita_id"} & set(righe("insight")[0]) == set() and "dominio" not in righe("dio")[0]
     with SessionLocal() as db:
         i = db.get(Insight, ids[0])

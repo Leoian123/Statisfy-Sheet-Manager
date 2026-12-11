@@ -2172,8 +2172,8 @@ class Rarita(Base):
 
 class TabellaNomi(Base):
     """**Una tabella di nomi del gioco** (D462, revisione 0106): un elenco con nome che prima era scritto nel codice
-    (scelta 5304): i gradi di potere, i profili del bottino, le zone magiche, le linee di potere, le metamagie, la
-    scala del favore. `chiave` è stabile (il programma la legge, l'import la indica), `nome` è ciò che si mostra,
+    (scelta 5304): i gradi di potere, i profili del bottino, le zone magiche, le linee di potere, le
+    metamagie. `chiave` è stabile (il programma la legge, l'import la indica), `nome` è ciò che si mostra,
     `righe` l'elenco in ordine (JSON), con i campi che il programma legge per quella chiave (app/tabelle_nomi.py
     `SCHEMI`, che le controlla). Solo app/tabelle_nomi.py la scrive; le funzioni pure la leggono dal quadro della
     richiesta (app/quadro.py)."""

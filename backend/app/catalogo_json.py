@@ -27,7 +27,7 @@ regole del Master. Mai PG, PNG, istanze, scontri, missioni: un test controlla ch
      "tabelle": [{"chiave", "nome", "righe": [{…}]}]}
 
 Le derivate (D412) e le tabelle di nomi (D462: gradi di potere, profili del bottino, zone magiche, linee di potere,
-metamagie, scala del favore) viaggiano per chiave, come le regole: l'import le crea o le aggiorna, mai le toglie. Le
+metamagie) viaggiano per chiave, come le regole: l'import le crea o le aggiorna, mai le toglie. Le
 rarità e gli slot sono voci (D534); un file di prima, con la sezione `rarita` e le rarità indicate per chiave, si
 importa ancora.
 
@@ -1022,6 +1022,8 @@ class _Importa:
         """Le righe di una sezione per chiave (rarità, derivate, tabelle di nomi): ognuna in un savepoint."""
         for x in self.file.get(sezione) or []:
             chiave = x.get("chiave") if isinstance(x, dict) else None
+            if sezione == "tabelle" and chiave in TN.TOLTI:
+                continue
             if isinstance(x, dict) and self.modo == "salta":
                 esiste = {"rarita": RA.esporta, "derivate": DV.esporta, "tabelle": TN.esporta}[sezione](self.db)
                 if any(r["chiave"] == chiave for r in esiste):

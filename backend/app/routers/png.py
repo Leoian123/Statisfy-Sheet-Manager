@@ -529,7 +529,10 @@ def combattimento(npc_id: int, db: Session = Depends(get_db)):
 
     def massimi(stats: list[dict]) -> dict:
         righe = statistiche.annota(db, stats)
-        return rules.resource_maxes(rules.con_modificatori({"stats": righe, "risorse": risorse.per_scheda(db, righe)}, mods))
+        sue = risorse.per_scheda(db, righe)
+        vita = next((r for r in sue if r["code"] == "hp"), None)
+        return {**rules.resource_maxes(rules.con_modificatori({"stats": righe, "risorse": sue}, mods)),
+                "formula_vita": rules.formula_text_of(vita["max"]) if vita else ""}  # la formula è del catalogo
     return G.combattimento(scheda_di(npc), _cat(db), massimi=massimi)
 
 

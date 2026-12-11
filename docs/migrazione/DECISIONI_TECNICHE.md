@@ -2273,6 +2273,55 @@ cambia.
 
 ---
 
+## D534 — Un concetto, un posto: i temi T5 e T6 della mappa A001
+
+Realizza D523 e D526 per i temi T5, T6 e «Difetti di design per eccezioni» della mappa
+[A001](../artefatti/A001_mappa_strutture_dati.md). Revisione `0134`: i dati si convertono, avanti e indietro.
+
+- **Rarità e slot sono voci** (tipi `rarita` e `slot`). `rarita.voce_id` è la chiave della tabella e ogni `rarita_id`
+  la indica; `oggetto_slot.slot_id` indica lo slot. La chiave stabile resta, e le risposte la mandano come prima. Nel
+  catalogo il nome è unico per tipo: «Anello» e «Ninnolo» sono «Anello 1» e «2», «Ninnolo 1» e «2».
+- **I campi dell'abilità valgono per ogni sottotipo** (D526). Restano i vincoli che D526 non nomina: un miracolo ha il
+  suo dio e solo lui (D16), una variante è di un incantesimo, un ramo è di una skill (D20).
+- **Flag**: `di_sistema` (statistiche e risorse) e `cavalcabile` (creature) sono in `catalogo.FLAGS`. Un file di prima
+  che li porta come dati si importa.
+- **Un avviso di combinazione** lega una o due voci qualsiasi (`voce_id`, `altra_id`). Compare dove si scelgono le voci,
+  cioè alla creazione.
+- **Una copia sola** (T5): il nome del dominio di un dio è della voce del dominio; il portatore e l'abilità di un
+  insight sono quelli della sua istanza; ruolo e luogo di un PNG stanno nelle colonne, e `serialize.scheda_di` li
+  rimette nella scheda; la meccanica esce dalle API una volta (`mech`); il riepilogo di una voce della Forgia che sta
+  nel catalogo si compone leggendolo; la formula della vita di un PNG è quella della risorsa.
+- **Un modello per concetto** (T6): la scala del favore divino era la reputazione verso gli dei (D334), e non la
+  leggeva più nessuno: se ne va.
+
+**Restano, perché non sono lo stesso fatto o lo stesso concetto:**
+
+| Che cosa | Perché |
+|---|---|
+| il nome di una voce della Forgia | è con quello che la voce nasce quando non ha ancora una definizione; si mostra sempre quello del catalogo |
+| `npcs.place` e `npcs.possedimento_id` | il testo della zona del generatore, e dove il PNG vive (D496) |
+| la razza nella scheda di un PNG | è lo strato da cui è stato composto (D107), non la sua razza |
+| `reputazione.valore` e la sua storia | il valore di adesso e la cronaca: la cronaca può cominciare dopo |
+| `pg_titolo.unico_blocco`, `abilita.sottotipo`, `visione.chiave`, `characters.name_key`, `missione_partecipazione.stato` | copie che un vincolo del database usa |
+| `scontri.state` | la fotografia con cui il motore lavora (D224-T) |
+| seggio e rango | un seggio può tenerlo chi non ha quel rango |
+| `resources`/`risorse`, `code`/`codice` nelle risposte | la forma HTTP, non un dato salvato due volte |
+| `tickets` e `issues` | una richiesta ha un autore, un dialogo e l'archivio; una questione è un appunto del Master che resta |
+| `ricompensa` e `missione_ricompensa` | ciò che un PG ha avuto, e ciò che un finale promette |
+| `ricarica` e le cariche di un oggetto | un'attesa per abilità e portatore, e un numero di usi per copia |
+| `concessione` e `fonte_statistica` | D113 le tiene distinte: una fonte dà abilità e, a parte, statistiche |
+| il primo genitore e gli altri (abilità, status) | il primo ha un posto suo (D20, D99, D122), e non è ripetuto nella tabella degli altri |
+| la metamagia di una sfera e la tabella `metamagie` | una è della sfera, l'altra vale per tutte; unirle vuole un'entità nuova |
+| `formula` e `derivata.formula` | due grammatiche: somma di termini e albero; unirle riscrive il motore delle risorse |
+| le colonne che dicono la fonte di una concessione | una forma sola vuole l'entità «fonte», da proporre |
+| le colonne di un innesco valide per un'azione sola | grammatica del motore |
+
+**Da confermare**: la fiducia di un PNG (`npcs.trust`) non è convertita. È una sola, verso il gruppo, e la reputazione è
+di un PG: manca a quali PG darla e quanto vale ogni grado. Debiti e «cosa sa» diventano legami quando c'è la forma nuova
+delle estremità (revisione 0133).
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

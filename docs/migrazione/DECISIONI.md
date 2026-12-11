@@ -543,4 +543,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D527 | Le risposte alle ipotesi di DA_RIVEDERE | [game design](DECISIONI_GAME_DESIGN.md) + D527-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D528 | Gli ultimi numeri di regola escono dal codice | [tecniche](DECISIONI_TECNICHE.md) |
 | D529 | Il catalogo di un DB nuovo ha una fonte sola | [tecniche](DECISIONI_TECNICHE.md) |
+| D534 | Un concetto, un posto: i temi T5 e T6 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
 | D531 | Il turno, la morte e le organizzazioni del giocatore | [game design](DECISIONI_GAME_DESIGN.md) |

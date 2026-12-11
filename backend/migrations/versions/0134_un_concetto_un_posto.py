@@ -11,6 +11,7 @@ Revisione 0134 (precedente: 0132; la 0133 si scrive in parallelo e il rimando si
 - **T5, un fatto in un posto solo**: via `dio.dominio` (il nome è della voce del dominio) e, dall'insight, il portatore
   e l'abilità (sono dell'istanza); il ruolo e il luogo di un PNG restano nelle colonne e non nella scheda; il
   riepilogo di una voce della Forgia che sta nel catalogo non si salva.
+- **T6, un modello per concetto**: via la tabella di nomi `scala_del_favore` (è la reputazione verso gli dei).
 
 Idempotente: ogni passo solo se serve. I dati si convertono; tornando indietro ciò che lo schema di prima non sa
 scrivere si toglie, con un avviso nel registro.
@@ -525,11 +526,33 @@ def _forgia_avanti(conn) -> None:
             conn.execute(sa.update(t).where(t.c.id == r["id"]).values(summary=""))
 
 
+# ================================================================ T6: un modello per concetto
+
+tabella_nomi = sa.table("tabella_nomi", sa.column("chiave"), sa.column("nome"), sa.column("righe", sa.JSON))
+FAVORE = ("Maledizione divina", "Rinnegato", "In disgrazia", "Neutrale", "Notato", "Favorito", "Prescelto",
+          "Benedizione divina")
+
+
+def _favore_avanti(conn) -> None:
+    """La scala del favore divino è la reputazione verso gli dei (D334): nessuno leggeva più la tabella di nomi."""
+    if "tabella_nomi" in _tabelle(conn):
+        conn.execute(sa.delete(tabella_nomi).where(tabella_nomi.c.chiave == "scala_del_favore"))
+
+
+def _favore_indietro(conn) -> None:
+    if "tabella_nomi" not in _tabelle(conn) or conn.scalar(
+            sa.select(tabella_nomi.c.chiave).where(tabella_nomi.c.chiave == "scala_del_favore")):
+        return
+    conn.execute(sa.insert(tabella_nomi).values(chiave="scala_del_favore", nome="Scala del favore", 
+        righe=[{"v": v, "name": n} for v, n in enumerate(FAVORE, -3)]))
+
+
 # ================================================================ avanti e indietro
 
 PASSI = [(_rarita_avanti, _rarita_indietro), (_slot_avanti, _slot_indietro), (_abilita_avanti, _abilita_indietro),
          (_flag_avanti, _flag_indietro), (_avvisi_avanti, _avvisi_indietro), (_dio_avanti, _dio_indietro),
-         (_insight_avanti, _insight_indietro), (_png_avanti, _png_indietro), (_forgia_avanti, lambda conn: None)]
+         (_insight_avanti, _insight_indietro), (_png_avanti, _png_indietro), (_forgia_avanti, lambda conn: None),
+         (_favore_avanti, _favore_indietro)]
 
 
 def upgrade() -> None:

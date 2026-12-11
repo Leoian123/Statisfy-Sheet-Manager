@@ -457,7 +457,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `chiave` | VARCHAR(40) | no |  |  |
-| `dominio` | VARCHAR(40) | no |  |  |
 | `dominio_id` | INTEGER | no |  | → `dominio.voce_id` |
 | `epiteto` | VARCHAR(120) | no |  |  |
 | `tono` | TEXT | no |  |  |
@@ -698,9 +697,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `istanza_id` | INTEGER | no |  | → `pg_abilita.id` ON DELETE CASCADE |
-| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
 | `concessione_id` | INTEGER | sì |  | → `concessione.id` ON DELETE SET NULL |
 | `grado_concesso` | INTEGER | no |  |  |
 | `punti` | FLOAT | no | 100 |  |
@@ -718,10 +715,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_insight_grado_concesso`: `grado_concesso >= 1`
 - CHECK `ck_insight_stato`: `stato IN ('applicato', 'annullato', 'riappreso')`
 - CHECK `ck_insight_verso`: `verso IN ('ricevuto', 'percorso')`
-- INDEX `ix_insight_abilita_id`: `abilita_id`
 - INDEX `ix_insight_concessione_id`: `concessione_id`
 - INDEX `ix_insight_istanza_id`: `istanza_id`
-- INDEX `ix_insight_portatore_id`: `portatore_id`
 
 ## `invito`
 

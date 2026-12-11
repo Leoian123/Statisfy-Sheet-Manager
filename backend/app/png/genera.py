@@ -398,7 +398,7 @@ def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
         danno = base_arma * (1 + p["STR"] / 100) * fattore
         out = {"vita": d.get("hp"), "mana": d.get("mp"), "stamina": d.get("sp"),
                "danno": R.clean(round(danno, 1)),
-               "formula_vita": "100 + VIT × 15 (Progressione §6)",
+               "formula_vita": d.get("formula_vita", ""),
                "formula_danno": f"base media arma {reg.get('arma_modello_personaggio') or 'Comune'} {R.fmt_it(base_arma)} × (1 + STR/100) × {R.fmt_it(fattore)}"}
     else:
         k = R.creature(lv, rarita, taglia)

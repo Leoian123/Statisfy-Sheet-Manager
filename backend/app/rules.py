@@ -177,11 +177,6 @@ def ley_lines() -> list[dict]:
     return quadro.tabella("linee_di_potere")
 
 
-def favor_scale() -> list[dict]:
-    """La scala del favore divino: [{v, name}] (tabella `scala_del_favore`)."""
-    return quadro.tabella("scala_del_favore")
-
-
 # Le posizioni in combattimento: un vocabolario del motore, una fonte sola (D524). Le prime tre sono l'asse della
 # distanza, in ordine: «sposta» (spingi, attira) muove il bersaglio lungo `DISTANZE`; le altre non sono distanze.
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"]
@@ -2063,7 +2058,7 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": dict(magia["compat_notes"]),
         "metamagic": metamagic(), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": sphere_meta_lv(),
         "zones": magic_zones(), "ley_lines": ley_lines(),
-        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": favor_scale(),
+        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES),
         "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": spell_max_level(),
         # D461: i numeri che i testi d'aiuto della Forgia della magia citano (scelta 5304 rivista)
         "magia_regole": {"lancio_divisore": clean(regola("magia_lancio_divisore")),

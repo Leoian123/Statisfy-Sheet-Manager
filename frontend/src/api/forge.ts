@@ -61,7 +61,6 @@ export interface ForgeMeta {
   ley_lines: { v: number; name: string; surge: number }[];
   gods: God[];
   natures: { key: string; name: string; text: string; base?: [number, number] }[];
-  favor: { v: number; name: string }[];
   against: { key: string; name: string; text: string; from_text?: boolean }[];
   spell_max_level: number;
   /** D461: i numeri delle regole della magia che i testi d'aiuto della Forgia citano */
