@@ -12,7 +12,7 @@ from .pg_abilita import Aggiunta
 
 
 class Ramo(Forma):
-    id: float
+    id: int
     nome: str
     descrizione: str
 
@@ -112,7 +112,7 @@ class ContestoRichiesta(Forma):
     nodo_abilita_id: int | None = forse()
     rami: list[Ramo] = forse()
     categorie: list[Breve] = forse()
-    categoria_madre_id: float | None = forse()
+    categoria_madre_id: int | None = forse()
     dei: list[ContestoRichiestaDei] = forse()
     personaggi: list[Breve] = forse()
     confronto: ContestoRichiestaConfronto | None = forse("D405: un incantesimo con un nome che il catalogo ha già. "

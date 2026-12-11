@@ -2,6 +2,7 @@
 // (Mondo → Catalogo → Oggetti, Categorie degli oggetti), e il dare e spostare le istanze. Tutto per id.
 // Pacchetto B: ciò che un oggetto fa (le statistiche che dà, ciò che concede, l'uso: D113, D164, D166), indossare,
 // togliere e usare le copie di un PG.
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { BonusCorpo, RigaConcessione, RigaStatistica, ValeSe } from "./titoli";
@@ -35,8 +36,6 @@ export interface OggettoCorpo {
   peso?: number | null; durabilita_max?: number | null; impilabile?: boolean; alias?: string[];
   slot_incantesimi?: number | null; rarita?: string | null; danno_base?: number | null;
 }
-import type { TipoPortatore } from "./tempo";
-export type { TipoPortatore };
 export type IstanzeDi = Risposte["IstanzeDi"];
 
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");

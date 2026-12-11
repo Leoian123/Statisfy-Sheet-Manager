@@ -1,7 +1,7 @@
 /* I regni per il giocatore (passo 2 dei regni, D289–D326):
    - a sinistra il PG scelto (?pg=, altrimenti quello corrente): cittadinanza, regno di partenza, signore, possedimenti
-     con la posizione, dominio (statistiche, province, vassalli), missioni del suo regno che conosce (D310), e le sue
-     organizzazioni con il rango (passo 2 delle organizzazioni, D330);
+     con la posizione, dominio (statistiche, province, vassalli) e missioni del suo regno che conosce (D310); le
+     organizzazioni hanno la loro pagina (D531);
    - a destra i regni del mondo (elenco con ricerca) e il dettaglio pubblico di quello scelto (D308).
    Righe compatte, il dettaglio al passaggio del mouse (title); le liste lunghe scorrono dentro il pannello (.scroll-y).
    Che cosa il giocatore sa lo decide il server: qui si leggono i suoi campi. */
@@ -11,7 +11,6 @@ import { errorText } from "../api/client";
 import { regniPubbliciApi, type PgRegni, type RegnoPubblico } from "../api/regniPubblici";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
-import { LeMieOrganizzazioni } from "../components/organizzazioniGiocatore/Organizzazioni";
 import { InlineError, Loading, SysMsg } from "../components/Status";
 import { Win } from "../components/Win";
 import { useCurrentCharId } from "../layout/AppShell";
@@ -92,8 +91,6 @@ export function Regni() {
             )}
           </Win>
           {pg && <>
-            {/* passo 2 delle organizzazioni (D330): party, gilde, casati e regni di cui il PG è membro, con il rango */}
-            <LeMieOrganizzazioni key={pg.pg.id} pgId={pg.pg.id} nome={pg.pg.nome} />
             <Possedimenti pg={pg} />
             <Dominio pg={pg} />
             <MissioniRegno pg={pg} />

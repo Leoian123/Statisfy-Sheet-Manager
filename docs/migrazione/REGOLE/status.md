@@ -21,7 +21,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 - **Definizione** (catalogo): nome, descrizione, flag di comportamento, righe di modificatore, genitori, durata suggerita, ciò che concede (D4, D113, D122).
 - **Istanza** (sul portatore): ha un id suo, punta alla definizione per id e al portatore. I suoi dati sono propri: durata, stack, intensità, origine (D4). — test: `test_status_istanze.py::test_three_operations_on_every_kind_of_bearer`
-- Portatori sono PG, PNG e creature; un'istanza ha un portatore e uno solo (D4, D19). — test: `test_status_istanze.py::test_exactly_one_bearer_is_enforced_by_the_database`
+- Portatori sono PG, PNG e creature; un'istanza ha un portatore e uno solo (D4, D19). — test: `test_status_istanze.py::test_a_bearer_is_enforced_by_the_database`
 - Modificare un'istanza non tocca mai la definizione né le altre istanze (D4). — test: `test_status_istanze.py::test_master_modifies_and_removes`
 - Le istanze stanno sul portatore, non nello scontro: restano anche fuori dai combattimenti e valgono nello scontro successivo, se non sono scadute (D4, D52). — test: `test_status_istanze.py::test_statuses_stay_on_the_bearer_after_the_fight_closes`, `test_passo6c2.py::test_master_sees_statuses_already_on_before_a_fight_and_on_the_board`
 - C'è un solo elenco di status: le abilità usate fuori dallo scontro applicano status sul portatore con la stessa operazione degli scontri (D52). — test: `test_passo6c2.py::test_ability_used_from_the_sheet_applies_statuses_on_the_bearer`

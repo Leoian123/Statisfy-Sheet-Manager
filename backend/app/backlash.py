@@ -12,9 +12,6 @@ stessi pezzi. Qui stanno solo le letture dal database che le servono:
 - `fonti`: gli status e le abilità passive del catalogo che portano una riga `rischio_backlash` (D391: i fattori
   situazionali sono modificatori). La Forgia li elenca da qui: nessun elenco scritto nel codice; la stima li conta
   con `rules.backlash_mods_ipotetici`.
-- `assicura_seed`: il seme della revisione 0095 (le fasce, gli status situazionali, la protezione), della 0096 (lo
-  status «Apoteosi»: solo un dato) e della 0097 (D395: ciò che fa ogni fascia, i malus delle fasce, «Apoteosi» con
-  il tetto 0, la protezione che toglie l'intensità) su un DB nuovo.
 - **Ciò che fa una fascia** (D395) è il valore del flag della fascia sullo status (`voce_flag.valore`): `regole_di`
   lo mette in `fasce[].effetto`, e `rules.backlash_esito` lo legge con la funzione unica.
 
@@ -22,37 +19,15 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-import importlib.util
-from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calcolo, memo, regole, rules, sfere
+from . import calcolo, regole, rules, sfere
 from . import modificatori as MOD
 from . import status as ST
 from .models import Abilita, Modificatore, Voce, VoceFlag
-
-
-def _revisione(file: str):
-    """Una revisione che porta il seme del backlash (0095, 0096): un dato solo per i DB nuovi e quelli migrati."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / file
-    spec = importlib.util.spec_from_file_location(f"statisfy_revisione_{file[:4]}", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """Le fasce, gli status situazionali e «Protezione dal backlash» (revisione 0095), poi lo status «Apoteosi»
-    (revisione 0096), su un DB che non li ha (dopo gli status di partenza). Ritorna gli id."""
-    db.flush()
-    ids = _revisione("0095_backlash.py").semina(db.connection())
-    ids.update(_revisione("0096_apoteosi.py").semina(db.connection()))
-    _revisione("0097_backlash_fasce.py").semina(db.connection())
-    memo.dimentica(db)
-    return ids
 
 
 def regole_di(db: Session, tab: Mapping | None = None) -> dict:

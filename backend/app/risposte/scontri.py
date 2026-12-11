@@ -430,7 +430,7 @@ class Battle(Forma):
 
 
 class BattleCandidatesEncounters(Forma):
-    id: float
+    id: int
     name: str
     summary: str
     party: list[float]

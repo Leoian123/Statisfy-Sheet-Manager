@@ -1,5 +1,6 @@
 // Gli oggetti nell'editor del catalogo: funzioni pure (testi delle righe, slot ↔ testo, percorsi delle categorie).
 // Nessuna regola di gioco: ciò che è valido lo decide il server. Ogni riferimento è un id.
+import { TIPI_PORTATORE, type Portatore, type TipoPortatore } from "./portatori.ts";
 import type { CategoriaOggetto as CategoriaPiena, ComportamentiCorpo, DefinizioneOggetto } from "../api/oggetti.ts";
 import { bozzaConcDa, righeConcDa, senzaId } from "./titoli.ts";
 import type { IstanzaOggetto, SlotDef, SlotKey } from "../api/types.ts";
@@ -199,15 +200,10 @@ export function quantita(testo: string, max: number): number | null {
   return n >= 1 && n <= max ? n : null;
 }
 
-import type { TipoPortatore } from "../api/tempo";
-export type { TipoPortatore };
-export interface Portatore { tipo: TipoPortatore; id: number; nome: string }
-export const TIPO_PORTATORE: Record<TipoPortatore, string> = { pg: "PG", npc: "PNG", creatura: "Creature" };
-
 /** I portatori fra cui scegliere, in ordine di tipo, senza quello da cui l'oggetto parte. */
 export function altriPortatori(tutti: Partial<Record<TipoPortatore, { id: number; nome: string }[]>>,
                                escluso?: { tipo: TipoPortatore; id: number }): Portatore[] {
-  return (Object.keys(TIPO_PORTATORE) as TipoPortatore[]).flatMap((tipo) => (tutti[tipo] ?? [])
+  return TIPI_PORTATORE.flatMap((tipo) => (tutti[tipo] ?? [])
     .filter((p) => !(escluso && escluso.tipo === tipo && escluso.id === p.id)).map((p) => ({ tipo, id: p.id, nome: p.nome })));
 }
 

@@ -269,20 +269,6 @@ def riga_valida(chiave: Any, dati: Any) -> dict:
     return out
 
 
-def semina(db) -> int:
-    """Le derivate del seme che mancano (per chiave), con i loro dati (D412). Ritorna quante ne ha scritte."""
-    from sqlalchemy import select
-
-    from . import quadro
-    from .models import Derivata
-    presenti = set(db.scalars(select(Derivata.chiave)))
-    nuove = [Derivata(chiave=r["chiave"], **riga_valida(r["chiave"], r)) for r in quadro.sezione("derivate")
-             if r["chiave"] not in presenti]
-    db.add_all(nuove)
-    db.flush()
-    return len(nuove)
-
-
 def imposta(db, chiave: str, dati: dict) -> str:
     """Crea o aggiorna la derivata `chiave` con i dati (solo le colonne date). Ritorna «crea», «aggiorna» o «uguale».
     Solleva FormulaNonValida."""

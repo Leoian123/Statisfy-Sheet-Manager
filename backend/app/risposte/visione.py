@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import pg_abilita, visione
+from .. import visione
 from .base import Forma, campo
+from .comuni import TipoPortatore
 
 type TipoOss = Literal[*visione.OSSERVATORI]
 
@@ -25,7 +26,7 @@ class VisioneDato(Forma):
 
 
 class VisioneDa(Forma):
-    tipo: Literal[*pg_abilita.TIPI]
+    tipo: TipoPortatore
     id: int
     nome: str
 

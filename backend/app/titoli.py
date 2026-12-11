@@ -24,18 +24,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita as AB
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import catalogo, concessioni, possesso, rules
-from . import modificatori as MOD  # solo per il seed: la passiva di «Re dei Giochi»
-from . import status as ST
 from . import statistiche_fonte as SF
-from .models import Character, Npc, PgTitolo, Roll, RollTitolo, Titolo, Voce
+from .models import Character, PgTitolo, Roll, RollTitolo, Titolo, Voce
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}  # D282: anche un PNG ha titoli
 
 _MANCA = object()  # in `modifica`: campo non indicato
 
@@ -74,25 +71,16 @@ def _rarita(db: Session, v) -> int | None:
 
 # ---------------------------------------------------------------- il catalogo
 
-def _colonna(p: Any):
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
-        raise TitoloNonValido("Solo un personaggio o un PNG possiede titoli.")
-    return getattr(PgTitolo, col)
-
-
 def _possessori(db: Session, ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
-    """{titolo_id: [{tipo: "pg" | "png", id, nome}]}, dal primo che lo ha avuto (D282: anche i PNG)."""
-    righe = []
-    for modello, col, tipo in ((Character, PgTitolo.pg_id, "pg"), (Npc, PgTitolo.npc_id, "png")):
-        q = select(PgTitolo.titolo_id, modello.id, modello.name, PgTitolo.acquisito_at, PgTitolo.id) \
-            .join(modello, modello.id == col)
-        if ids is not None:
-            q = q.where(PgTitolo.titolo_id.in_(list(ids)))
-        righe += [(quando, rid, tid, tipo, pid, nome) for tid, pid, nome, quando, rid in db.execute(q)]
+    """{titolo_id: [{tipo: "pg" | "png" | "creatura", id, nome}]}, dal primo che lo ha avuto (D282: anche i PNG)."""
+    q = select(PgTitolo.titolo_id, PgTitolo.portatore_id).order_by(PgTitolo.acquisito_at, PgTitolo.id)
+    if ids is not None:
+        q = q.where(PgTitolo.titolo_id.in_(list(ids)))
+    righe = db.execute(q).all()
+    chi = PT.nomi(db, {pid for _, pid in righe})
     out: dict[int, list[dict]] = {}
-    for _, _, tid, tipo, pid, nome in sorted(righe, key=lambda r: (r[0], r[1])):
-        out.setdefault(tid, []).append({"tipo": tipo, "id": pid, "nome": nome})
+    for tid, pid in righe:
+        out.setdefault(tid, []).append(dict(chi[pid]))
     return out
 
 
@@ -238,11 +226,12 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
 # ---------------------------------------------------------------- i titoli di un personaggio
 
 def _righe(db: Session, p: Portatore) -> list[PgTitolo]:
-    return list(db.scalars(select(PgTitolo).where(_colonna(p) == p.id).order_by(PgTitolo.acquisito_at, PgTitolo.id)))
+    return list(db.scalars(select(PgTitolo).where(PgTitolo.portatore_id == p.portatore_id)
+                           .order_by(PgTitolo.acquisito_at, PgTitolo.id)))
 
 
 def possiede(db: Session, c: Portatore, titolo_id: int) -> PgTitolo | None:
-    return db.scalar(select(PgTitolo).where(_colonna(c) == c.id, PgTitolo.titolo_id == titolo_id))
+    return db.scalar(select(PgTitolo).where(PgTitolo.portatore_id == c.portatore_id, PgTitolo.titolo_id == titolo_id))
 
 
 def di(db: Session, c: Portatore) -> list[dict]:
@@ -272,7 +261,6 @@ def dai(db: Session, c: Portatore, titolo_id: int, *, applicata_da: int | None =
     rifiutato; se due richieste arrivano insieme, la seconda la ferma il database. Ritorna il possesso e le note."""
     t = _esiste(db, titolo_id)
     nome = t.voce.nome
-    col = _colonna(c)
 
     def riga() -> PgTitolo:
         if t.unico:
@@ -280,7 +268,7 @@ def dai(db: Session, c: Portatore, titolo_id: int, *, applicata_da: int | None =
             if altri:
                 raise TitoloNonValido(f"«{nome}» è un titolo unico e lo possiede già {altri[0]['nome']}.")
         return PgTitolo(titolo_id=t.voce_id, acquisito_at=_ora(), unico_blocco=t.voce_id if t.unico else None,
-                        **{col.key: c.id})
+                        portatore_id=c.portatore_id)
     # due richieste insieme: la seconda la ferma `UNIQUE(unico_blocco)` (app/possesso.py)
     return possesso.dai(db, c, t.voce, gia_posseduta=lambda: possiede(db, c, t.voce_id), nuova_riga=riga,
                         errore=TitoloNonValido, applicata_da=applicata_da,
@@ -299,21 +287,16 @@ def togli(db: Session, c: Portatore, titolo_id: int) -> list[str]:
 def _posseduti(db: Session, p: Any) -> list[dict]:
     """I titoli che un portatore possiede, come fonti di tratti: [{voce_id, tipo, nome, acquisito_at}]. Un PG o un PNG
     (D282); un esemplare di creatura non ha titoli."""
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
     return [{"voce_id": vid, "tipo": "titolo", "nome": nome, "acquisito_at": quando}
             for vid, nome, quando in db.execute(
                 select(PgTitolo.titolo_id, Voce.nome, PgTitolo.acquisito_at).join(Voce, Voce.id == PgTitolo.titolo_id)
-                .where(getattr(PgTitolo, col) == p.id).order_by(PgTitolo.acquisito_at, PgTitolo.id))]
+                .where(PgTitolo.portatore_id == p.portatore_id).order_by(PgTitolo.acquisito_at, PgTitolo.id))]
 
 
 def _chi_possiede(db: Session, titolo_id: int) -> list[Portatore]:
-    pg = list(db.scalars(select(Character).join(PgTitolo, PgTitolo.pg_id == Character.id)
-                         .where(PgTitolo.titolo_id == titolo_id).order_by(Character.id)).unique())
-    png = list(db.scalars(select(Npc).join(PgTitolo, PgTitolo.npc_id == Npc.id)
-                          .where(PgTitolo.titolo_id == titolo_id).order_by(Npc.id)).unique())
-    return pg + png
+    return PT.detentori(db, PgTitolo, PgTitolo.titolo_id == titolo_id)
 
 
 # I titoli posseduti sono fonti di concessioni (app/concessioni.py): è tutto ciò che un titolo dà (D82).
@@ -352,105 +335,3 @@ def allegati(db: Session, roll_ids: Iterable[int]) -> dict[int, list[dict]]:
             .order_by(RollTitolo.roll_id, RollTitolo.titolo_id)):
         out.setdefault(rid, []).append({"titolo_id": tid, "nome": nome, "mod": mod, "testo": testo})
     return out
-
-
-# ---------------------------------------------------------------- valori di partenza
-
-# «Re dei Giochi» (D9, INVENTARI §3.4; D113 §4–§6): un titolo unico che dà Fortuna +10 e concede, vincolate (D80), una
-# passiva e un'attiva. È fatto solo con ciò che esiste per tutti: due status del catalogo, due abilità del catalogo,
-# righe di `modificatore` sul **contributo della Fortuna** (D113 §5), una riga della lista di statistiche del titolo
-# (D113 §3), righe di `concessione`. Nessun punto del programma conosce questi nomi. Gli stessi valori li scrivono le
-# revisioni 0018 e 0039 nei DB esistenti (contratto provato da un test). Il titolo non viene dato a nessuno (D59): lo
-# assegna il Master.
-# - la passiva «Re dei Giochi»: fattore 2 sul contributo della Fortuna (effetto permanente);
-# - l'attiva «All In»: ricarica 24 ore, applica lo status «All In» per 10 turni (60 secondi);
-# - lo status «All In»: contributo integrale (divisore 1, fattore 1: effetto in corso, prevale sul fattore 2); alla
-#   scadenza applica «Sfortuna» per 24 ore;
-# - lo status «Sfortuna»: il valore pieno con il segno invertito (divisore 1, fattore −1), non dissolvibile.
-# Le righe sul contributo non scrivono la statistica: è la Fortuna del catalogo (`_fortuna`), messa alla nascita.
-SEED_TURNI_ALL_IN = 10
-# D73: «All In» si ricarica in un giorno di tempo di gioco, senza costo. La revisione 0022 lo scrive nei DB esistenti
-SEED_RICARICA_ALL_IN = {"valore": 1, "unita": "giorni"}
-SEED_SECONDI_SFORTUNA = 24 * 3600
-
-
-def _contributo(parametro: str, valore: float) -> dict:
-    return {"bersaglio_tipo": "contributo", "parametro": parametro, "tipo": "imposta", "valore": valore}
-
-
-SEED = {
-    "status": {"nome": "All In", "polarita": "buono", "stack_max": 1, "durata_suggerita_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI_SEME,
-               "flags": [],
-               "descrizione": "Il contributo della Fortuna è integrale. Alla scadenza arriva la Sfortuna.",
-               # D113: lo status agisce in proprio, le righe sono sue
-               "modificatori": [_contributo("divisore", 1.0), _contributo("fattore", 1.0)]},
-    "sfortuna": {"nome": "Sfortuna", "polarita": "cattivo", "stack_max": 1, "durata_suggerita_s": SEED_SECONDI_SFORTUNA,
-                 "dispellabile": False, "flags": [],
-                 "descrizione": "Il contributo della Fortuna è il valore pieno con il segno invertito: si restituisce il "
-                                "prestito di All In.",
-                 "modificatori": [_contributo("divisore", 1.0), _contributo("fattore", -1.0)]},
-    "passiva": {"nome": "Re dei Giochi", "descrizione": "Il contributo della Fortuna vale il doppio, in ogni formula che la legge.",
-                "modificatori": [_contributo("fattore", 2.0)]},
-    "attiva": {"nome": "All In",
-               "descrizione": "Per 60 secondi il contributo della Fortuna è integrale: il valore pieno, senza divisore. "
-                              "Ricarica: 24 ore."},
-    "titolo": {"nome": "Re dei Giochi", "unico": True, "rarita": None,
-               "descrizione": "Spetta a chi per primo ha sbloccato la Fortuna come statistica.",
-               # le statistiche che dà (D113 §3): Fortuna +10, vincolata come le sue concessioni
-               "statistiche": [{"valore": 10.0, "vincolata": True}]},
-}
-# La statistica che nasce se il catalogo non ha ancora la Fortuna (DB appena svuotato: le schede di esempio arrivano
-# dopo). È un valore di partenza: riceve il flag `fortuna` alla nascita (app/statistiche.py `_flag_di_nascita`)
-SEED_FORTUNA = ("LCK", "Fortuna")
-
-
-def seed_mech_attiva(status_nome: str) -> dict:
-    """La meccanica dell'attiva di partenza, come la scrive un editor: applica a se stessi lo status per 10 turni;
-    nessun costo, un giorno di ricarica (D73)."""
-    return {"v": 1, "tipo": AB.tipo_mech("attiva"), "tiro_colpire": False, "cooldown": dict(SEED_RICARICA_ALL_IN),
-            "effetti": [{"trigger": {"evento": "al_lancio"}, "bersaglio": {"lato": "se", "forma": "singolo"},
-                         "azione": {"op": "status_applica", "applicazione": {
-                             "status_id": status_nome, "durata_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI_SEME}}}]}
-
-
-def _fortuna(db: Session) -> int:
-    """La Fortuna del catalogo (la statistica con il flag `fortuna`); se non c'è ancora nasce dal seed."""
-    ids = catalogo.con_flag(db, "statistica", "fortuna")
-    if ids:
-        return ids[0]
-    from . import statistiche  # import locale: statistiche usa i servizi che usano questo modulo
-    return statistiche.trova_o_crea(db, *SEED_FORTUNA).voce_id
-
-
-def _sulla(stat_id: int, voce: Mapping) -> dict:
-    """Una voce del seed con le righe sul contributo della statistica indicata."""
-    return {**voce, "modificatori": [{**r, "statistica_id": stat_id} for r in voce["modificatori"]]}
-
-
-def assicura_seed(db: Session) -> Titolo | None:
-    """Per i DB ricreati da zero (sviluppo e test), dopo il seed di status e abilità: «Re dei Giochi» con ciò che
-    dà e concede, e gli status «All In» e «Sfortuna». Se il titolo c'è già non tocca nulla; uno status o
-    un'abilità con quel nome che esistono già si usano come sono."""
-    s = SEED
-    if db.scalar(select(func.count()).select_from(Titolo)) or per_nome(db, s["titolo"]["nome"]) is not None:
-        return None
-    fortuna = _fortuna(db)
-    sid = ST.id_di(db, s["status"]["nome"])
-    if sid is None:
-        sfortuna = ST.id_di(db, s["sfortuna"]["nome"])
-        if sfortuna is None:
-            sfortuna = ST.crea(db, **_sulla(fortuna, s["sfortuna"])).voce_id
-        ST.crea(db, **_sulla(fortuna, s["status"]), alla_scadenza={"status_id": sfortuna, "durata_s": SEED_SECONDI_SFORTUNA})
-    passiva = AB.per_nome(db, "passiva", s["passiva"]["nome"])
-    if passiva is None:
-        passiva = AB.crea(db, "passiva", s["passiva"]["nome"], descrizione=s["passiva"]["descrizione"])
-        MOD.imposta_di_voce(db, passiva.voce, _sulla(fortuna, s["passiva"])["modificatori"])
-    attiva = AB.per_nome(db, "attiva", s["attiva"]["nome"])
-    if attiva is None:
-        attiva = AB.crea(db, "attiva", s["attiva"]["nome"], descrizione=s["attiva"]["descrizione"],
-                         mech=seed_mech_attiva(s["status"]["nome"]))
-    return crea(db, s["titolo"]["nome"], descrizione=s["titolo"]["descrizione"], rarita=s["titolo"]["rarita"],
-                unico=s["titolo"]["unico"],
-                statistiche=[{**r, "statistica_id": fortuna} for r in s["titolo"]["statistiche"]],
-                concessioni=[{"oggetto_id": passiva.voce_id, "vincolata": True, "parametri": None},
-                             {"oggetto_id": attiva.voce_id, "vincolata": True, "parametri": None}])

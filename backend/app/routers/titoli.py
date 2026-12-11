@@ -22,11 +22,11 @@ from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import titoli
 from .. import risposte as RISP
-from ..accesso import pg_esistente, png_esistente
+from ..accesso import esemplare_esistente, pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from ..rotte import errore, png, scheda
+from ..rotte import errore, esemplare, png, scheda
 
 router = APIRouter(prefix="/api/titoli", tags=["titoli"], dependencies=[Depends(require_master)])
 
@@ -178,3 +178,24 @@ def togli_png(npc_id: int, titolo_id: int, db: Session = Depends(get_db)):
     except titoli.TitoloNonValido as ex:
         raise errore(ex) from None
     return png(db, n, note)
+
+
+@router.post("/creatura/{esemplare_id}", status_code=201, responses=RISP.forma(RISP.EsitoEsemplare, 201))
+def dai_creatura(esemplare_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D522: lo stesso per un esemplare di creatura."""
+    e = esemplare_esistente(db, esemplare_id)
+    try:
+        _, note = titoli.dai(db, e, data.titolo_id, applicata_da=user.id)
+    except titoli.TitoloNonValido as ex:
+        raise errore(ex) from None
+    return esemplare(db, e, note)
+
+
+@router.delete("/creatura/{esemplare_id}/{titolo_id}", responses=RISP.forma(RISP.EsitoEsemplare))
+def togli_creatura(esemplare_id: int, titolo_id: int, db: Session = Depends(get_db)):
+    e = esemplare_esistente(db, esemplare_id)
+    try:
+        note = titoli.togli(db, e, titolo_id)
+    except titoli.TitoloNonValido as ex:
+        raise errore(ex) from None
+    return esemplare(db, e, note)

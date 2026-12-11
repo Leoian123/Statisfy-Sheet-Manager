@@ -280,32 +280,73 @@ CONTESTI_FINTI = {"combattimento": 201, "fuori": 202, "meditazione": 203}
 RIPOSO_FINTO = 204  # il contesto del riposo (D56, passo 6c-3): nasce per ultimo, dopo gli altri
 
 
-def definizioni_seed() -> list[dict]:
-    """Le risorse di partenza del catalogo (app.risorse.SEED_RISORSE) nella forma che `rules` legge, senza database."""
-    from app.risorse import SEED_RIPOSO, SEED_RISORSE
-    ris = {s["codice"]: 101 + i for i, s in enumerate(SEED_RISORSE)}
-    ctx = list(CONTESTI_FINTI.values())
+def voci_seme(tipo: str) -> list[dict]:
+    """Le voci di un tipo nel file del seme (app/seme/catalogo.json, D529: la sola fonte del catalogo di partenza),
+    nell'ordine in cui sono nate."""
+    from app import quadro
+    return sorted((v for v in quadro.sezione("voci") if v["tipo"] == tipo), key=lambda v: v["id"])
 
-    def formula(base, termini, fonte="Regole"):
-        return {"base": base, "fonte": fonte, "termini": [
-            {"stat_id": None if ref.endswith(" max") else _ID_STAT.setdefault(ref, 50 + len(_ID_STAT)),
-             "risorsa_id": ris[ref[:-4]] if ref.endswith(" max") else None, "ref": ref.removesuffix(" max"),
-             "molt": molt, "div": div} for ref, molt, div in termini]}
+
+def flag_seme(voce: dict) -> list[str]:
+    return [r["flag"] for r in (voce.get("righe") or {}).get("voce_flag", ())]
+
+
+def revisione(rid: str):
+    """Il modulo di una revisione, per confrontarlo con ciò che il programma fa."""
+    from alembic.script import ScriptDirectory
+    from migrations.runner import _config
+    return ScriptDirectory.from_config(_config()).get_revision(rid).module
+
+
+def semina_revisioni(db, *rid: str) -> dict:
+    """Riesegue il seme di quelle revisioni sul DB, nell'ordine: ritorna gli id di ciò che c'è già (sono idempotenti)."""
+    from app import memo
+    db.flush()
+    out: dict = {}
+    for r in rid:
+        out.update(revisione(r).semina(db.connection()) or {})
+    memo.dimentica(db)
+    db.expire_all()
+    return out
+
+
+def definizioni_seed() -> list[dict]:
+    """Le risorse di partenza del catalogo nella forma che `rules` legge, senza database: Vita, Mana, Stamina e KI (il
+    legame dei pet non sta su una scheda scritta a mano)."""
+    from app import rules
+    codici = {v["nome"]: v["dati"]["codice"] for v in voci_seme("statistica")}
+    voci = [v for v in voci_seme("risorsa") if "legame_pet" not in flag_seme(v)]
+    ris = {v["dati"]["codice"]: 101 + i for i, v in enumerate(voci)}
+    cod_ris = {v["nome"]: v["dati"]["codice"] for v in voci}
+    ctx = {"Combattimento": CONTESTI_FINTI["combattimento"], "Fuori combattimento": CONTESTI_FINTI["fuori"],
+           "Meditazione": CONTESTI_FINTI["meditazione"]}
+
+    def termine(t):
+        stat, molt, div = t["statistica_id"], rules.clean(t["moltiplicatore"]), rules.clean(t["divisore"])
+        ref = codici[stat["nome"]] if stat else cod_ris[t["risorsa_max_id"]["nome"]]
+        return {"stat_id": _ID_STAT.setdefault(ref, 50 + len(_ID_STAT)) if stat else None,
+                "risorsa_id": None if stat else ris[ref], "ref": ref, "molt": molt, "div": div}
+
+    def formula(f):
+        return {"base": rules.clean(f["base"]), "fonte": f["fonte"], "termini": [termine(t) for t in f["termini"]]}
+
+    def regola(rid, r, contesto):
+        return {"id": rid, "contesto_id": contesto, "ogni": r["ogni_secondi"], "chiave": r["chiave"],
+                "etichetta": r["etichetta"], "unita": r["unita"], "formula": formula(r["formula_id"])}
     out = []
-    for s in SEED_RISORSE:
-        mx = formula(*s["max"], s.get("fonte") or "Regole")
-        out.append({"id": ris[s["codice"]], "code": s["codice"].lower(), "codice": s["codice"], "name": s["nome"],
-                    "colore": s["colore"], "di_sistema": s["di_sistema"], "note": s.get("descrizione"), "aspetto": "barra",
+    for v in voci:
+        d, righe = v["dati"], v["righe"]["risorsa_rigenerazione"]
+        rid, mx = ris[d["codice"]], formula(d["formula_max_id"])
+        per = {r["contesto_id"]["nome"]: r for r in righe}
+        out.append({"id": rid, "code": d["codice"].lower(), "codice": d["codice"], "name": v["nome"],
+                    "colore": d["colore"], "di_sistema": d["di_sistema"], "note": v["descrizione"], "aspetto": d["aspetto"],
                     "archiviata": False,
-                    "segue": [t["stat_id"] for t in mx["termini"]] if s.get("segue_statistica") else [], "max": mx,
-                    "regen": [{"id": 1000 + ris[s["codice"]] * 10 + i, "contesto_id": ctx[i], "ogni": ogni or 6,
-                               "chiave": chiave, "etichetta": etichetta, "unita": unita, "formula": formula(*f)}
-                              for i, ogni, f, chiave, etichetta, unita in s["regen"]]})
-    for d in out:  # la regola del riposo, uguale per ogni risorsa: una parte del massimo ogni ora
-        d["regen"].append({"id": 2000 + d["id"], "contesto_id": RIPOSO_FINTO, "ogni": SEED_RIPOSO["ogni"], "chiave": None,
-                           "etichetta": None, "unita": "",
-                           "formula": formula(0, [(f"{d['codice']} max", SEED_RIPOSO["molt"], SEED_RIPOSO["div"])],
-                                              SEED_RIPOSO["fonte"])})
+                    "segue": [t["stat_id"] for t in mx["termini"]] if "segue_statistica" in flag_seme(v) else [],
+                    "max": mx,
+                    "regen": [regola(1000 + rid * 10 + i, per[n], c) for i, (n, c) in enumerate(ctx.items()) if n in per]})
+    for d, v in zip(out, voci):  # la regola del riposo, uguale per ogni risorsa: una parte del massimo ogni ora
+        r = next(r for r in v["righe"]["risorsa_rigenerazione"] if r["contesto_id"]["nome"] == "Riposo")
+        d["regen"].append(regola(2000 + d["id"], r, RIPOSO_FINTO))
     return out
 
 
@@ -319,56 +360,77 @@ def con_risorse(c: dict) -> dict:
 
 
 def sfere_seed() -> list[dict]:
-    """Le sfere di partenza del catalogo (app.sfere.seed_righe) nella forma che `rules` legge, senza database."""
-    from app.sfere import seed_righe
-    righe = seed_righe()
-    ids = {r["codice"]: 301 + i for i, r in enumerate(righe)}
-    return [{"id": ids[r["codice"]], "key": r["codice"], "name": r["codice"], "it": r["elemento"], "field": r["campo"],
-             "flags": ["sfera_pura"] if r["pura"] else [], "compat": r["compat_predefinita"],
-             "giudizi": {ids[k]: g for k, g in r["giudizi"].items()}, "nota": r["nota_compat"],
-             "meta": {"name": r["metamagia"][0], "text": r["metamagia"][1]} if r["metamagia"] else None,
-             "note_gradi": None, "archiviata": False} for r in righe]
+    """Le sfere di partenza del catalogo nella forma che `rules` legge, senza database."""
+    voci = voci_seme("sfera")
+    ids = {v["nome"]: 301 + i for i, v in enumerate(voci)}
+    return [{"id": ids[v["nome"]], "key": d["codice"], "name": v["nome"], "it": d["elemento"], "field": v["descrizione"],
+             "flags": flag_seme(v), "compat": d["compat_predefinita"],
+             "giudizi": {ids[r["altra_id"]["nome"]]: r["giudizio"] for r in (v.get("righe") or {}).get("sfera_compatibilita", ())},
+             "nota": d["nota_compat"],
+             "meta": {"name": d["metamagia_nome"], "text": d["metamagia_testo"]} if d["metamagia_nome"] else None,
+             "note_gradi": None, "archiviata": False} for v in voci for d in (v["dati"],)]
+
+
+def sfere_forgia() -> list[dict]:
+    """Le sfere di partenza come la Forgia le riceve."""
+    return [{"key": s["key"], "it": s["it"], "field": s["field"], **({"pure": True} if "sfera_pura" in s["flags"] else {})}
+            for s in sfere_seed()]
+
+
+def dei_forgia() -> list[dict]:
+    """Gli dei di partenza come la Forgia li riceve (senza il dominio radice)."""
+    return [{"key": d["chiave"], "name": v["nome"], "domain": d["dominio_id"]["nome"], "epithet": d["epiteto"],
+             "sphere": v["descrizione"], "tone": d["tono"], "affine": d["affini"], "vows": d["voti"]}
+            for v in voci_seme("dio") for d in (v["dati"],)]
 
 
 def dei_seed() -> list[dict]:
-    """Gli dei di partenza del catalogo (app.dei.SEED_DEI) nella forma che `rules` legge, senza database."""
-    from app.dei import SEED_DEI
+    """Gli dei di partenza del catalogo nella forma che `rules` legge, senza database."""
     domini = {d["nome"]: d for d in domini_seed()}
     per_id = {d["id"]: d["nome"] for d in domini.values()}
     return [{**g, "id": 401 + i, "domain_id": domini[g["domain"]]["id"],
              "domain_root": per_id[domini[g["domain"]]["catena"][-1]], "archiviata": False}
-            for i, g in enumerate(SEED_DEI)]
+            for i, g in enumerate(dei_forgia())]
 
 
 def domini_seed() -> list[dict]:
-    """I domini divini di partenza (uno per dio di app.dei.SEED_DEI, con l'albero di SEED_GENITORI: D152), senza
-    database, nell'ordine in cui li crea il seed (prima quelli che non derivano da nessuno)."""
-    from app.dei import SEED_DEI, SEED_GENITORI, catene
-    ordine = sorted(SEED_DEI, key=lambda g: g["key"] in SEED_GENITORI)
-    ids = {g["key"]: 451 + i for i, g in enumerate(ordine)}
-    genitori = {ids[g["key"]]: ids.get(SEED_GENITORI.get(g["key"])) for g in ordine}
+    """I domini divini di partenza (quelli degli dei, con il loro albero: D152), senza database, nell'ordine in cui
+    sono nati (prima quelli che non derivano da nessuno)."""
+    from app.dei import catene
+    degli_dei = {g["domain"] for g in dei_forgia()}
+    voci = [v for v in voci_seme("dominio") if v["nome"] in degli_dei]
+    ids = {v["nome"]: 451 + i for i, v in enumerate(voci)}
+    genitori = {ids[v["nome"]]: ids[v["dati"]["genitore_id"]["nome"]] if v["dati"]["genitore_id"] else None for v in voci}
     cat = catene(genitori)
-    return [{"id": ids[g["key"]], "nome": g["domain"], "archiviata": False, "genitore_id": genitori[ids[g["key"]]],
-             "catena": cat[ids[g["key"]]]} for g in ordine]
+    return [{"id": i, "nome": n, "archiviata": False, "genitore_id": genitori[i], "catena": cat[i]}
+            for n, i in ids.items()]
+
+
+def status_del_motore() -> list[dict]:
+    """Gli status di partenza del motore di combattimento nel file del seme, senza quelli aggiunti dopo (STATUS_PASSO9,
+    STATUS_AGGIUNTI)."""
+    return [v for v in voci_seme("status") if v["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI]
 
 
 def status_seed() -> dict:
-    """Gli status di partenza del catalogo (app.status.seed_righe) nella forma che il motore legge, senza database,
-    con i tipi di danno del catalogo di partenza (sfere, domini e status: app/tipi_danno.py)."""
+    """Gli status di partenza del catalogo nella forma che il motore legge, senza database, con i tipi di danno del
+    catalogo di partenza (sfere, domini e status: app/tipi_danno.py)."""
     from app import status, tipi_danno as TD
-    righe = status.seed_righe()
-    ids = {r["nome"]: 501 + i for i, r in enumerate(righe)}
+    voci = status_del_motore()
+    ids = {v["nome"]: 501 + i for i, v in enumerate(voci)}
     base = TD.tabella(sfere_seed(), domini_seed())
 
-    def tipo(r):  # il riferimento del tipo di danno predefinito, come lo scrive `status.crea`
-        return TD.rif_voce(ids[r["nome"]]) if r["danno_proprio"] else TD.risolvi(base, r["tipo_danno"])
+    def tipo(v):  # il riferimento del tipo di danno predefinito, come lo scrive `status.crea`
+        rif = v["dati"]["tipo_danno_voce_id"]
+        return TD.rif_voce(ids[v["nome"]]) if rif and rif["nome"] == v["nome"] else \
+            TD.risolvi(base, rif["nome"] if rif else v["dati"]["tipo_danno_sistema"])
     defs = [{
-        "id": ids[r["nome"]], "nome": r["nome"], "descrizione": r["descrizione"], "parent_id": None,
-        "catena": [ids[r["nome"]]], "unibile": r["unibile"], "polarita": r["polarita"],
-        "durata_suggerita_s": r["durata_suggerita_s"],
-        "stack_max": r["stack_max"], "soglia": r["soglia"], "diventa_id": ids.get(r["diventa"]), "mech": None,
-        "dispellabile": r["dispellabile"], "tipo_danno": tipo(r), "flags": sorted(r["flags"]),
-        "flags_propri": sorted(r["flags"]), "alias": [], "archiviata": False} for r in righe]
+        "id": ids[v["nome"]], "nome": v["nome"], "descrizione": v["descrizione"], "parent_id": None,
+        "catena": [ids[v["nome"]]], "unibile": d["unibile"], "polarita": d["polarita"],
+        "durata_suggerita_s": d["durata_suggerita_s"], "stack_max": d["stack_max"], "soglia": d["soglia"],
+        "diventa_id": ids[d["diventa_id"]["nome"]] if d["diventa_id"] else None, "mech": None,
+        "dispellabile": d["dispellabile"], "tipo_danno": tipo(v), "flags": sorted(flag_seme(v)),
+        "flags_propri": sorted(flag_seme(v)), "alias": [], "archiviata": False} for v in voci for d in (v["dati"],)]
     return status.tabella(defs, tipi_danno=TD.tabella(sfere_seed(), domini_seed(), defs))
 
 
@@ -494,7 +556,7 @@ def chiave(client, attore, nome: str) -> str:
 
 # ---------------------------------------------------------------- passo 9: titoli
 # Ciò che il passo 9 aggiunge al catalogo di partenza (D9): lo status «All In», la passiva «Re dei Giochi», l'attiva
-# «All In», il titolo «Re dei Giochi». Lo scrivono la revisione 0018 (DB con un catalogo) e `titoli.assicura_seed`.
+# «All In», il titolo «Re dei Giochi». Lo scrivono la revisione 0018 (DB con un catalogo) e il file del seme.
 # I test dei passi precedenti confrontano il loro catalogo senza queste voci.
 STATUS_PASSO9 = ("All In", "Sfortuna")  # D113 §4: «Sfortuna» arriva alla scadenza di «All In»
 # D341, D343 (revisione 0073): la radice del ramo delle maledizioni e la maledizione di esempio di Kelvin
@@ -768,7 +830,7 @@ def tipo_legame(chiave: str) -> int:
     from app.catalogo import norm
     from app.db import SessionLocal
     from app.models import Voce
-    nome = TL._revisione_0129().BASE[chiave][0]
+    nome = revisione("0129").BASE[chiave][0]
     with SessionLocal() as db:
         return db.scalar(select(Voce.id).where(Voce.tipo == TL.TIPO, Voce.nome_norm == norm(nome)))
 

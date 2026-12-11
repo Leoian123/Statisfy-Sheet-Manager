@@ -34,6 +34,7 @@ import re
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session, object_session
 
+from .portatore import Portatore
 from . import catalogo, memo, rules
 from .models import (_ASPETTI_RISORSA, Character, Contesto, CreaturaIstanza, Formula, FormulaTermine, Npc, PgRisorsa,
                      Risorsa, RisorsaRigenerazione, Statistica, VoceFlag)
@@ -44,31 +45,7 @@ CHIAVE_RE = re.compile(r"[a-z][A-Za-z0-9]{0,39}")
 # Parole che nelle meccaniche indicano un costo che non è una risorsa: non possono essere codici di risorsa.
 RISERVATI = ("stack", "cariche")
 ASPETTI = _ASPETTI_RISORSA  # come si mostra: barra, oppure contatore a tacche (D43)
-
-# Valori di partenza del catalogo (seed provvisori, D26), per i DB di sviluppo e di test ricreati da zero: gli stessi
-# che la revisione 0006 scrive nei DB esistenti. I codici qui sono dati di partenza, non riferimenti del programma.
-SEED_CONTESTI = [("Combattimento", "turno_scontro", None), ("Fuori combattimento", None, "fuori"), ("Meditazione", None, None)]
-# Il contesto del riposo (D56, passo 6c-3): gli stessi valori di partenza che la revisione 0012 scrive nei DB
-# esistenti. Nome, durata proposta e ritmo sono seed provvisori: in 8 ore di riposo ogni risorsa torna al massimo
-# (un ottavo del massimo ogni ora), come faceva il «Riposo del gruppo» di prima.
-SEED_RIPOSO = {"nome": "Riposo", "secondi": 8 * 3600, "molt": 1, "div": 8, "ogni": 3600,
-               "descrizione": "Un riposo lungo: è il contesto usato dal «Riposo del gruppo».",
-               "fonte": "Valore di partenza (D56)"}
-SEED_RISORSE = [
-    {"codice": "HP", "nome": "Vita", "di_sistema": True, "colore": "var(--hp)", "max": (100, [("VIT", 15, 1)]),
-     "regen": [(1, 60, (0, [("VIT", 1, 10)]), "regen", "Regen HP", "HP/min")]},
-    {"codice": "MP", "nome": "Mana", "di_sistema": True, "colore": "var(--mp)", "max": (50, [("INT", 10, 1)]),
-     "regen": [(0, None, (0, [("MP max", 15, 100)]), None, None, "")]},
-    {"codice": "SP", "nome": "Stamina", "di_sistema": True, "colore": "var(--sp)",
-     "max": (50, [("STR", 5, 1), ("DEX", 5, 1)]), "fonte": "Regole (confermata il 19/11/2026)",
-     "regen": [(0, None, (0, [("SP max", 25, 100)]), None, None, "")]},
-    {"codice": "KI", "nome": "KI", "di_sistema": False, "colore": "var(--ki)", "max": (100, [("KI", 8, 1)]),
-     "descrizione": "Risorsa come Vita e Mana: si spende in combattimento e rigenera a fine turno.",
-     "segue_statistica": True,
-     "regen": [(0, None, (0, [("VIT", 1, 30)]), "kiCombat", "Regen KI in combattimento", "a turno"),
-               (1, 60, (0, [("VIT", 1, 15)]), "kiFuori", "Regen KI fuori combattimento", "al minuto"),
-               (2, 60, (0, [("VIT", 1, 5)]), "kiMeditazione", "Regen KI in meditazione", "al minuto")]},
-]
+RIPOSO_SECONDI = 8 * 3600  # D56: quanto dura il riposo se il suo contesto non lo dice
 
 
 class RisorsaNonValida(ValueError):
@@ -157,7 +134,7 @@ def contesto_riposo(db: Session) -> dict | None:
     valore = db.get(VoceFlag, (c["id"], "riposo")).valore
     secondi = valore.get("secondi") if isinstance(valore, dict) else None
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
-        secondi = SEED_RIPOSO["secondi"]
+        secondi = RIPOSO_SECONDI
     return {"id": c["id"], "nome": c["nome"], "secondi": secondi}
 
 
@@ -407,7 +384,7 @@ def contesti_tutti(db: Session) -> list[dict]:
         secondi = valore.get("secondi") if isinstance(valore, dict) else None
         out.append({"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
                     "alias": alias.get(c.voce_id, []), "turno_scontro": "turno_scontro" in flags.get(c.voce_id, ()),
-                    "riposo": riposo, "riposo_secondi": (secondi or SEED_RIPOSO["secondi"]) if riposo else None,
+                    "riposo": riposo, "riposo_secondi": (secondi or RIPOSO_SECONDI) if riposo else None,
                     "archiviata": c.voce.stato == "archiviata", "regole": regole.get(c.voce_id, 0)})
     return out
 
@@ -521,71 +498,6 @@ def chiave_nuova(db: Session, risorsa: Risorsa, contesto_id: int) -> str:
             chiave = f"{base}x{n}"
 
 
-def assicura_seed(db: Session) -> None:
-    """Contesti e risorse di partenza, creati se mancano (DB di sviluppo o di test appena svuotato). Le statistiche
-    che le formule usano si trovano o nascono per codice, come ogni statistica (app/statistiche.py)."""
-    from . import statistiche  # import locale: statistiche non dipende da questo modulo
-    if not contesti(db):
-        for nome, flag, alias in SEED_CONTESTI:
-            c = crea_contesto(db, nome, turno_scontro=flag == "turno_scontro")
-            if alias:
-                catalogo.aggiungi_alias(db, c.voce, alias)
-    ctx = [c["id"] for c in contesti(db)]
-
-    def termini(lista, proprio_id=None):
-        out = []
-        for ref, molt, div in lista:
-            if ref.endswith(" max"):
-                altra = per_codice(db, ref[:-4])
-                out.append({"risorsa_max_id": altra["id"] if altra else proprio_id, "moltiplicatore": molt, "divisore": div})
-            else:
-                out.append({"statistica_id": statistiche.trova_o_crea(db, ref).voce_id, "moltiplicatore": molt, "divisore": div})
-        return out
-    for s in SEED_RISORSE:
-        if per_codice(db, s["codice"]) is not None:
-            continue
-        base, lista = s["max"]
-        r = crea(db, s["codice"], s["nome"], base=base, termini=termini(lista), di_sistema=s["di_sistema"],
-                 colore=s["colore"], descrizione=s.get("descrizione"), fonte=s.get("fonte"),
-                 segue_statistica=bool(s.get("segue_statistica")))
-        for i, ogni, (b, lista_r), chiave, etichetta, unita in s["regen"]:
-            if i < len(ctx):
-                imposta_rigenerazione(db, r, ctx[i], base=b, termini=termini(lista_r, r.voce_id),
-                                      ogni_secondi=ogni or rules.turno_secondi(), chiave=chiave, etichetta=etichetta,
-                                      unita=unita)
-
-
-def assicura_riposo(db: Session) -> None:
-    """Il contesto del riposo con le sue regole di partenza (D56), creato se nessun contesto ha il flag `riposo` (DB
-    di sviluppo o di test appena svuotato): ciò che la revisione 0012 scrive nei DB esistenti. Viene per ultimo, dopo
-    tutto il resto del catalogo, come nei DB migrati. Ogni risorsa che esiste riceve la regola."""
-    if contesto_riposo(db) is not None:
-        return
-    s = SEED_RIPOSO
-    c = crea_contesto(db, s["nome"], riposo_secondi=s["secondi"], descrizione=s["descrizione"])
-    for r in db.scalars(select(Risorsa).order_by(Risorsa.voce_id)):
-        imposta_rigenerazione(db, r, c.voce_id, termini=[{"risorsa_max_id": r.voce_id, "moltiplicatore": s["molt"],
-                                                         "divisore": s["div"]}],
-                              ogni_secondi=s["ogni"], fonte=s["fonte"])
-
-
-def assicura_attivita(db: Session) -> dict:
-    """**Le attività «Veglia» e «Viaggio» e i mezzi di viaggio di partenza** (D510), se mancano: ciò che la revisione
-    0124 scrive nei DB esistenti, con la stessa funzione (`semina_attivita`). Di partenza le due attività rigenerano
-    come «Fuori combattimento»; il Master le cambia."""
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0124_luna_distanze_attivita.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0124", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    db.flush()
-    fatte = modulo.semina_attivita(db.connection())
-    memo.dimentica(db)
-    db.expire_all()
-    return fatte
-
-
 # ---------------------------------------------------------------- portatori
 
 def _sessione(p) -> Session:
@@ -598,8 +510,8 @@ def _sessione(p) -> Session:
 def _righe(db: Session, p) -> list[PgRisorsa]:
     if isinstance(p, Character):
         return list(p.righe_risorsa)
-    col = PgRisorsa.creatura_id if isinstance(p, CreaturaIstanza) else PgRisorsa.npc_id
-    return list(db.scalars(select(PgRisorsa).where(col == p.id).order_by(PgRisorsa.risorsa_id)))
+    return list(db.scalars(select(PgRisorsa).where(PgRisorsa.portatore_id == p.portatore_id)
+                           .order_by(PgRisorsa.risorsa_id)))
 
 
 def leggi_esemplare(db: Session, e: CreaturaIstanza) -> dict[int, float | None]:
@@ -622,7 +534,7 @@ def scrivi_esemplare(db: Session, e: CreaturaIstanza, valori: dict[int, float],
         mx = float(rules.clean(max(0.0, rules.num(mx)))) if mx is not None else None
         riga = attuali.get(rid)
         if riga is None:
-            db.add(PgRisorsa(creatura_id=e.id, risorsa_id=rid, attuale=v, massimo=mx))
+            db.add(PgRisorsa(portatore_id=e.portatore_id, risorsa_id=rid, attuale=v, massimo=mx))
             cambiato = True
             continue
         if riga.attuale != v:
@@ -729,7 +641,7 @@ def della_scala(db: Session, p: Npc) -> list[dict]:
     return [vita, *([mana] if mana is not None else []), *altre]
 
 
-def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
+def possedute(p: Portatore, stats: list[dict]) -> list[dict]:
     """Le risorse che il portatore possiede (definizione più valore `attuale`), date le sue righe di statistica.
     Un PG ha sempre quelle di sistema; un PNG solo quelle di cui ha la riga."""
     db = _sessione(p)
@@ -750,7 +662,7 @@ def _tocca(p) -> None:
         p.version = (p.version or 0) + 1
 
 
-def piene(p: Character | Npc | CreaturaIstanza) -> None:
+def piene(p: Portatore) -> None:
     """**Le risorse piene al massimo di adesso** (D431, il level up): un valore mai toccato vale il massimo, così il
     massimo nuovo (le statistiche salite) è già quello letto, senza calcolarlo qui."""
     db = _sessione(p)
@@ -763,7 +675,7 @@ def piene(p: Character | Npc | CreaturaIstanza) -> None:
         _tocca(p)
 
 
-def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
+def scrivi(p: Portatore, valori: dict, ri: dict) -> bool:
     """Porta i valori attuali del portatore a `valori` ({chiave API: valore}); le risorse non indicate restano come
     sono. `ri` = dati della scheda per le regole (serialize.rules_input): dice quali risorse possiede ora.
     Crea le righe che mancano e toglie quelle delle risorse che non possiede più (statistica rimossa).
@@ -779,7 +691,7 @@ def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:
             if isinstance(p, Character):
                 p.righe_risorsa.append(riga)
             else:
-                setattr(riga, "creatura_id" if isinstance(p, CreaturaIstanza) else "npc_id", p.id)
+                riga.portatore_id = p.portatore_id
                 db.add(riga)
             cambiato = True
         if valori.get(d["code"]) is not None:
@@ -815,7 +727,7 @@ def _segue(db: Session, risorsa_id: int) -> list[int]:
     return next((list(d["segue"]) for d in definizioni(db) if d["id"] == risorsa_id), [])
 
 
-def allinea(p: Character | Npc) -> bool:
+def allinea(p: Portatore) -> bool:
     """Porta le righe di risorsa del portatore a ciò che le sue statistiche dicono (D37): una risorsa che segue una
     statistica c'è per chi ha quella statistica e non c'è per chi non la ha. Le altre righe non si toccano.
     È il punto unico della regola «statistica e risorsa vanno insieme»: app/statistiche.py lo chiama ogni volta che
@@ -834,7 +746,7 @@ def allinea(p: Character | Npc) -> bool:
             if isinstance(p, Character):
                 p.righe_risorsa.append(riga)
             else:
-                riga.npc_id = p.id
+                riga.portatore_id = p.portatore_id
                 db.add(riga)
             cambiato = True
         elif not sua and riga is not None:
@@ -850,7 +762,7 @@ def allinea(p: Character | Npc) -> bool:
     return cambiato
 
 
-def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | None = None) -> PgRisorsa:
+def assegna(db: Session, p: Portatore, risorsa_id: int, attuale: float | None = None) -> PgRisorsa:
     """Dà al portatore una risorsa del catalogo (D9: «la possiede solo se gli è stata assegnata»). Senza `attuale`
     parte dal massimo. Se la risorsa segue una statistica, il portatore riceve anche quella (D37), con valori a zero:
     l'una senza l'altra non ha senso."""
@@ -865,7 +777,7 @@ def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | N
         if isinstance(p, Character):
             p.righe_risorsa.append(riga)
         else:
-            riga.npc_id = p.id
+            riga.portatore_id = p.portatore_id
             db.add(riga)
     riga.attuale = None if attuale is None else float(rules.clean(max(0.0, rules.num(attuale))))
     _tocca(p)
@@ -873,7 +785,7 @@ def assegna(db: Session, p: Character | Npc, risorsa_id: int, attuale: float | N
     return riga
 
 
-def togli(db: Session, p: Character | Npc, risorsa_id: int) -> None:
+def togli(db: Session, p: Portatore, risorsa_id: int) -> None:
     """Toglie al portatore una risorsa del catalogo. Quelle di sistema non si tolgono a un PG. Se la risorsa segue
     una statistica, si toglie anche quella (D37)."""
     r = db.get(Risorsa, risorsa_id)
@@ -934,7 +846,7 @@ def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
     return out
 
 
-def rigenera(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
+def rigenera(p: Portatore, ri: dict, secondi: int, contesto_id: int) -> dict:
     """Reazione al tempo «rigenerazione» (D15, D29, D38): ogni risorsa che il portatore possiede e che ha una regola
     nel contesto cambia di quanto dice la regola per il tempo trascorso, mai oltre il massimo né sotto zero. Il valore
     si salva esatto. Vale per ogni portatore, non solo per i PG. Ritorna {chiave API: {gain, value, label}}."""

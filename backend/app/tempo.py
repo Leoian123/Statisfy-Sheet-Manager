@@ -82,11 +82,10 @@ def _durata_status(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: in
 
 def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
     """Le ricariche (D39, D73): il tempo passa in qualsiasi contesto. Quelle delle abilità del catalogo sono righe per
-    abilità (D86), anche lunghe giorni, mesi o anni (app/ricariche.py), di PG e PNG. Ritorna {pronte: i nomi delle
+    abilità (D86), anche lunghe giorni, mesi o anni (app/ricariche.py), di ogni portatore. Ritorna {pronte: i nomi delle
     abilità tornate pronte}."""
     db = object_session(p)
-    # un esemplare di creatura non conosce abilità del catalogo (`pg_abilita` è di PG e PNG): non ha ricariche
-    pronte = ricariche.passa(db, p, secondi) if isinstance(p, (Character, Npc)) else []
+    pronte = ricariche.passa(db, p, secondi)
     # D166: anche la carica sull'istanza di un oggetto si ricarica come ogni ricarica (app/oggetti.py)
     pronte += oggetti.passa_cariche(db, p, secondi)
     from . import uso  # import locale: D442, le idee improvvisate in ricarica
@@ -310,7 +309,6 @@ def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int) -> lis
     return out
 
 
-
 # ---------------------------------------------------------------- il tempo pigro (D205, D379, D388)
 
 _VISTI = "tempo.vissuti"
@@ -354,10 +352,9 @@ def _riga(db: Session, p) -> TempoVissuto | None:
     """La riga del tempo vissuto di un PNG o di un esemplare (None per un PG, o se il portatore non è ancora scritto)."""
     if not isinstance(p, (Npc, CreaturaIstanza)) or p.id is None:
         return None
-    col = TempoVissuto.npc_id if isinstance(p, Npc) else TempoVissuto.creatura_id
-    riga = db.scalar(select(TempoVissuto).where(col == p.id))
+    riga = db.scalar(select(TempoVissuto).where(TempoVissuto.portatore_id == p.portatore_id))
     if riga is None:  # un portatore di prima che si contasse (non dovrebbe esserci): vive da adesso
-        riga = TempoVissuto(**{"npc_id" if isinstance(p, Npc) else "creatura_id": p.id}, ora=ora_di_gioco(db))
+        riga = TempoVissuto(portatore_id=p.portatore_id, ora=ora_di_gioco(db))
         db.add(riga)
     return riga
 
@@ -433,6 +430,6 @@ def _nasce(session: Session, _ctx, _istanze) -> None:
         if isinstance(o, Character):
             campagna = _campagna(session) is not None if campagna is None else campagna
             if campagna:
-                session.add(TempoVissuto(pg=o, ora=ora, in_conta=True))
+                session.add(TempoVissuto(portatore_id=o.portatore_id, ora=ora, in_conta=True))
             continue
-        session.add(TempoVissuto(npc=o, ora=ora) if isinstance(o, Npc) else TempoVissuto(creatura=o, ora=ora))
+        session.add(TempoVissuto(portatore_id=o.portatore_id, ora=ora))

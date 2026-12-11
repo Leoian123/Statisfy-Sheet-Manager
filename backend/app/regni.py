@@ -41,14 +41,14 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
 """
 from __future__ import annotations
 
-import importlib.util
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore
+from . import portatore as PT
 from . import catalogo, inneschi, memo, tempo, titoli
 from . import organizzazioni as OR
 from .accesso import per_id
@@ -75,9 +75,9 @@ PEZZI = {"forma_governo": "forma di governo", "tipo_possedimento": "tipo di poss
          "tipo_relazione": "tipo di relazione", "legge_successione": "legge di successione", "misura": "misura",
          "piano": "piano"}
 FLAG_LEGGE = catalogo.FLAG_PER_TIPO["legge_successione"]  # D300
-TITOLARI = {"pg": Character, "npc": Npc, "regno": Regno}  # chi tiene un possedimento o è vassallo (D293)
-AMMINISTRATORI = {"pg": Character, "npc": Npc, "seggio": Seggio}  # D307
-OCCUPANTI = {"pg": Character, "npc": Npc}  # chi siede in un seggio (D297)
+TITOLARI = {**PT.MODELLI, "regno": Regno}  # chi tiene un possedimento o è vassallo (D293)
+AMMINISTRATORI = {**PT.MODELLI, "seggio": Seggio}  # D307
+OCCUPANTI = {**PT.MODELLI}  # chi siede in un seggio (D297)
 NOME_MAX, TESTO_MAX, NOTA_MAX = 120, 4000, 500
 # D489: l'accesso alla creazione (ACCESSI, dai modelli) e la carta del regno, gemella dell'aspetto delle classi (D486):
 # {campo: lunghezza massima}. `motivo` è il perché di un regno chiuso
@@ -178,7 +178,7 @@ def archiviato(r: Regno) -> bool:
 # ---------------------------------------------------------------- chi: titolari, amministratori, occupanti
 
 def _nome_entita(db: Session, tipo: str, x: Any) -> str:
-    if tipo in ("pg", "npc"):
+    if tipo in PT.TIPI:
         return x.name
     if tipo == "regno":
         return x.voce.nome
@@ -228,16 +228,17 @@ def _da_colonne(db: Session, righe: dict) -> tuple[str, Any] | tuple[None, None]
 
 
 def titolare_di(db: Session, p: Possedimento) -> tuple[str, Any] | tuple[None, None]:
-    return _da_colonne(db, {"pg": p.pg_id, "npc": p.npc_id, "regno": p.regno_id})
+    return _da_colonne(db, {"pg": p.pg_id, "npc": p.npc_id, "creatura": p.creatura_id, "regno": p.regno_id})
 
 
 def amministratore_di(db: Session, p: Possedimento) -> tuple[str, Any] | tuple[None, None]:
-    return _da_colonne(db, {"pg": p.amm_pg_id, "npc": p.amm_npc_id, "seggio": p.amm_seggio_id})
+    return _da_colonne(db, {"pg": p.amm_pg_id, "npc": p.amm_npc_id, "creatura": p.amm_creatura_id,
+                            "seggio": p.amm_seggio_id})
 
 
 def terra_di_nessuno(db: Session, p: Possedimento) -> bool:
     """D304: nessun titolare, o un regno archiviato (sparito): il possedimento si può conquistare."""
-    if p.pg_id is None and p.npc_id is None and p.regno_id is None:
+    if p.portatore_id is None and p.regno_id is None:
         return True
     return p.regno_id is not None and archiviato(db.get(Regno, p.regno_id))
 
@@ -1180,7 +1181,6 @@ def modifica_possedimento(db: Session, pid, **campi) -> Possedimento:
     return p
 
 
-
 # ---------------------------------------------------------------- cambi in blocco (D495)
 
 IN_BLOCCO_MAX = 200
@@ -1517,12 +1517,12 @@ def seggio(db: Session, sid) -> Seggio:
 
 
 def occupante_di(db: Session, s: Seggio) -> tuple[str, Any] | tuple[None, None]:
-    return _da_colonne(db, {"pg": s.pg_id, "npc": s.npc_id})
+    return _da_colonne(db, {"pg": s.pg_id, "npc": s.npc_id, "creatura": s.creatura_id})
 
 
 def scadenza(s: Seggio) -> int | None:
     """L'ora in cui finisce il mandato di chi siede (D300); None a vita o con il seggio vuoto."""
-    return inneschi.fine(s.insediato_ora, s.mandato_s) if (s.pg_id or s.npc_id) else None
+    return inneschi.fine(s.insediato_ora, s.mandato_s) if s.portatore_id is not None else None
 
 
 def _elettori_righe(db: Session, s: Seggio) -> list[SeggioElettore]:
@@ -1678,9 +1678,8 @@ def imposta_elettori(db: Session, sid, righe: list[dict]) -> Seggio:
 
 def _siede_altrove(db: Session, s: Seggio, x: Any) -> bool:
     """Chi siede in `s` siede anche in un altro seggio con lo stesso titolo (due torri di Valheim)."""
-    col = Seggio.pg_id if isinstance(x, Character) else Seggio.npc_id
     return db.scalar(select(func.count()).select_from(Seggio).where(
-        col == x.id, Seggio.titolo_id == s.titolo_id, Seggio.id != s.id)) > 0
+        Seggio.portatore_id == x.portatore_id, Seggio.titolo_id == s.titolo_id, Seggio.id != s.id)) > 0
 
 
 def _togli_titolo(db: Session, s: Seggio, x: Any) -> list[str]:
@@ -1711,9 +1710,7 @@ def insedia(db: Session, sid, occupante: dict | None, *, motivo: str = "",
     stesso = scelta is not None and da is not None and scelta[0] == da_tipo and scelta[1].id == da.id
     if da is not None and not stesso:
         note += _togli_titolo(db, s, da)
-    s.pg_id = s.npc_id = None
-    if scelta is not None:
-        setattr(s, f"{scelta[0]}_id", scelta[1].id)
+    s.portatore_id = scelta[1].portatore_id if scelta is not None else None
     adesso = _adesso(db)
     s.insediato_ora = adesso if scelta is not None else None
     db.flush()
@@ -1754,10 +1751,7 @@ def successione(db: Session, s: Seggio) -> dict:
         else:
             g = db.get(Regno, e.elettore_regno_id)
             for m in OR.partecipanti(db, g):
-                if isinstance(m, Character):
-                    aggiungi("pg", m, g.voce.nome)
-                elif isinstance(m, Npc):
-                    aggiungi("npc", m, g.voce.nome)
+                aggiungi(PT.tipo_di(m), m, g.voce.nome)
     candidati = [dict(x) for x in elettori] if "candidati_elettori" in flag else []
     t, x = occupante_di(db, s)
     if x is not None and "rieleggibile" in flag and not any(c["tipo"] == t and c["id"] == x.id for c in candidati):
@@ -1772,12 +1766,11 @@ def successione(db: Session, s: Seggio) -> dict:
 
 def autorita(db: Session, p: Any) -> list[dict]:
     """**L'autorità di un portatore sui regni** (D297): i seggi in cui siede, con le loro facoltà (D322)."""
-    col = Seggio.pg_id if isinstance(p, Character) else Seggio.npc_id if isinstance(p, Npc) else None
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
     return [{"regno_id": s.regno_id, "regno": nome_regno(db, s.regno_id), "seggio_id": s.id, "seggio": s.nome,
              "facolta": list(s.facolta or [])}
-            for s in db.scalars(select(Seggio).where(col == p.id).order_by(Seggio.id))]
+            for s in db.scalars(select(Seggio).where(Seggio.portatore_id == p.portatore_id).order_by(Seggio.id))]
 
 
 def con_facolta(db: Session, facolta: str, *, regno_id: int | None = None, pg_ids=None) -> list[tuple[int, int]]:
@@ -2019,7 +2012,6 @@ def del_pg(db: Session, c: Character, *, master: bool = False) -> dict:
             "missioni": _missioni_del_regno(db, c)}, ignoti_a(db, [c], master=master))
 
 
-
 # ---------------------------------------------------------------- nel tempo: visione e calendario (D382)
 
 def _pos_nome(db: Session, pid) -> str:
@@ -2214,47 +2206,3 @@ def per_generatore(db: Session) -> dict[str, dict]:
                          "moneta": moneta["nome"] if moneta else None, "culto": culto["nome"] if culto else None,
                          "popoli": popoli or None}
     return out
-
-
-# ---------------------------------------------------------------- il seme
-
-def _revisione_0067():
-    """La revisione 0067, che porta il mondo di partenza: un dato e un caricatore soli per i DB nuovi e per quelli
-    migrati (scelta 4002)."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0067_regni.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0067", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def _revisione(file: str):
-    """Una revisione, da file (scelta 4002): la 0070 per i tipi di organizzazione di partenza (D329)."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / file
-    spec = importlib.util.spec_from_file_location(f"statisfy_revisione_{file[:4]}", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def _revisione_0069():
-    """La revisione 0069, che dà le facoltà ai seggi del seme (D322): lo stesso caricatore per il DB nuovo."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0069_facolta_e_moneta_di_conto.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0069", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """Il mondo di partenza (D289) su un DB che non ha ancora un regno: lo stesso della revisione 0067
-    (`semina_mondo`), sulla connessione della sessione, con le facoltà dei seggi della 0069 (D322). Dopo le razze, gli
-    dei e le monete."""
-    db.flush()
-    tipi = _revisione("0070_organizzazioni.py").semina_tipi(db.connection())  # D329: i tipi, prima dei regni
-    memo.dimentica(db)
-    if db.scalar(select(func.count()).select_from(Regno)):
-        return {}
-    fatte = _revisione_0067().semina_mondo(db.connection(), tipo_regno=tipi["Regno"])
-    _revisione_0069().semina_facolta(db.connection())
-    return fatte

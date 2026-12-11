@@ -192,7 +192,6 @@ def _player_calls(eric):
         ("POST", f"{base}/abilita", {"istanza_id": 1}),
         ("POST", f"{base}/combat/end-turn", None),
         ("POST", f"{base}/combat/reset", None),
-        ("POST", f"{base}/death", {"hubris": True}),
         ("POST", f"/api/table/characters/{eric}/rolls", {"call": "sopra", "reason": "furto"}),
     ]
 
@@ -239,6 +238,7 @@ def test_player_rolls_and_requests_isolation(client, master, p1, p2):
 
 
 MASTER_ONLY = [
+    ("POST", "/api/characters/1/death", {"hubris": True}),  # D531
     ("GET", "/api/campaign", None), ("POST", "/api/campaign/session", None),
     ("POST", "/api/missioni", {"titolo": "x"}), ("PATCH", "/api/missioni/1", {"titolo": "x"}),
     ("DELETE", "/api/missioni/1", None), ("POST", "/api/missioni/1/partecipazioni", {"titolare": {"tipo": "pg", "id": 1}}),

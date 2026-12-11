@@ -2506,6 +2506,52 @@
     }
    }
   },
+  "/api/classi/creatura/{esemplare_id}": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/classi/creatura/{esemplare_id}/{classe_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/classi/creazione": {
    "get": {
     "responses": {
@@ -2677,6 +2723,38 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SezClassi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/devozione/creatura/{esemplare_id}": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/devozione/creatura/{esemplare_id}/{dio_id}": {
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
         }
        }
       }
@@ -7696,6 +7774,38 @@
     }
    }
   },
+  "/api/titoli/creatura/{esemplare_id}": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/titoli/creatura/{esemplare_id}/{titolo_id}": {
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/titoli/pg/{char_id}": {
    "post": {
     "responses": {
@@ -11036,7 +11146,7 @@
      "missione_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -11515,7 +11625,7 @@
    "BattleCandidatesEncounters": {
     "properties": {
      "id": {
-      "type": "number"
+      "type": "integer"
      },
      "name": {
       "type": "string"
@@ -14264,12 +14374,17 @@
    "ChiPubblico": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "regno",
-       "seggio"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TipoPortatore"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "regno",
+         "seggio"
+        ]
+       }
       ]
      },
      "id": {
@@ -14554,7 +14669,7 @@
      "rarita_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -16666,11 +16781,11 @@
      "tipo": {
       "anyOf": [
        {
+        "$ref": "#/components/schemas/TipoPortatore"
+       },
+       {
         "type": "string",
         "enum": [
-         "pg",
-         "npc",
-         "creatura",
          "oggetto",
          "regno",
          "luogo"
@@ -16929,7 +17044,7 @@
      "categoria_madre_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -18811,11 +18926,7 @@
    "DioDefDevoti": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "png"
-      ]
+      "$ref": "#/components/schemas/TipoPossessore"
      },
      "id": {
       "type": "integer"
@@ -19028,7 +19139,7 @@
    "DominioPgProvinceConNome": {
     "properties": {
      "id": {
-      "type": "number"
+      "type": "integer"
      },
      "nome": {
       "type": "string"
@@ -19047,7 +19158,7 @@
    "DominioPgProvinceEmerse": {
     "properties": {
      "tipo_id": {
-      "type": "number"
+      "type": "integer"
      },
      "tipo": {
       "type": "string"
@@ -19608,12 +19719,7 @@
    "EntitaGesto": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura"
-      ]
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -19709,17 +19815,21 @@
    "EntitaM": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura",
-       "gruppo",
-       "voce",
-       "mondo",
-       "nessuno",
-       "assente",
-       "regno"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TipoPortatore"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "gruppo",
+         "voce",
+         "mondo",
+         "nessuno",
+         "assente",
+         "regno"
+        ]
+       }
       ]
      },
      "id": {
@@ -19932,6 +20042,53 @@
      "abilita",
      "legame_id",
      "maledizioni"
+    ]
+   },
+   "EsemplareFonti": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "livello": {
+      "type": "integer"
+     },
+     "classi": {
+      "items": {
+       "$ref": "#/components/schemas/ClassePosseduta"
+      },
+      "type": "array"
+     },
+     "titoli": {
+      "items": {
+       "$ref": "#/components/schemas/TitoloPosseduto"
+      },
+      "type": "array"
+     },
+     "talenti": {
+      "items": {
+       "$ref": "#/components/schemas/TalentoPosseduto"
+      },
+      "type": "array"
+     },
+     "devozioni": {
+      "items": {
+       "$ref": "#/components/schemas/Devozione"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "livello",
+     "classi",
+     "titoli",
+     "talenti",
+     "devozioni"
     ]
    },
    "EsemplareIncontro": {
@@ -20431,6 +20588,33 @@
      "npc",
      "note"
     ]
+   },
+   "EsitoEsemplare": {
+    "properties": {
+     "creatura": {
+      "$ref": "#/components/schemas/EsemplareFonti"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "classe_id": {
+      "type": "integer",
+      "description": "una classe data: quale"
+     },
+     "creata": {
+      "type": "boolean",
+      "description": "una classe data per nome: se è nata adesso"
+     }
+    },
+    "type": "object",
+    "required": [
+     "creatura",
+     "note"
+    ],
+    "description": "D522: una fonte data a un esemplare di creatura, o tolta: ciò che l'esemplare possiede adesso, e le note."
    },
    "EsitoExp": {
     "properties": {
@@ -21427,17 +21611,21 @@
    "FinaleCommittente": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura",
-       "gruppo",
-       "voce",
-       "mondo",
-       "nessuno",
-       "assente",
-       "regno"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TipoPortatore"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "gruppo",
+         "voce",
+         "mondo",
+         "nessuno",
+         "assente",
+         "regno"
+        ]
+       }
       ]
      },
      "id": {
@@ -23999,7 +24187,7 @@
    "InnescoMissione": {
     "properties": {
      "id": {
-      "type": "number"
+      "type": "integer"
      },
      "titolo": {
       "type": "string"
@@ -24055,7 +24243,7 @@
      "npc_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -26505,12 +26693,14 @@
    "MembroMissione": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura",
-       "assente"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TipoPortatore"
+       },
+       {
+        "type": "string",
+        "const": "assente"
+       }
       ]
      },
      "id": {
@@ -26537,7 +26727,7 @@
    "MembroOrg": {
     "properties": {
      "tipo": {
-      "$ref": "#/components/schemas/TipoMembro"
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -26578,12 +26768,7 @@
    "MembroOrganizzazione": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura"
-      ]
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -26781,17 +26966,21 @@
    "MissioneAllegati": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura",
-       "gruppo",
-       "voce",
-       "mondo",
-       "nessuno",
-       "assente",
-       "regno"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TipoPortatore"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "gruppo",
+         "voce",
+         "mondo",
+         "nessuno",
+         "assente",
+         "regno"
+        ]
+       }
       ]
      },
      "id": {
@@ -28353,7 +28542,7 @@
       "description": "la riga da leggere: «STR −10%»"
      },
      "da_id": {
-      "type": "number",
+      "type": "integer",
       "description": "solo fra gli ereditati di uno status: da quale genitore viene"
      }
     },
@@ -29194,7 +29383,7 @@
    "OffertaA": {
     "properties": {
      "tipo": {
-      "$ref": "#/components/schemas/TipoParte"
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -29213,7 +29402,7 @@
    "OffertaDa": {
     "properties": {
      "tipo": {
-      "$ref": "#/components/schemas/TipoParte"
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -30015,7 +30204,7 @@
    "OrganizzazioneCapo": {
     "properties": {
      "tipo": {
-      "$ref": "#/components/schemas/TipoMembro"
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -30166,12 +30355,7 @@
    "OrganizzazionePgGuidaMembri": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura"
-      ]
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -32769,11 +32953,7 @@
       "type": "string"
      },
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "png"
-      ]
+      "$ref": "#/components/schemas/TipoPossessore"
      }
     },
     "type": "object",
@@ -32785,11 +32965,7 @@
    "PossessoreTalento": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "png"
-      ]
+      "$ref": "#/components/schemas/TipoPossessore"
      },
      "id": {
       "type": "integer"
@@ -33546,7 +33722,7 @@
      "scontro_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -33792,7 +33968,7 @@
      "scontro_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -33898,7 +34074,7 @@
      "oggetto_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -33948,7 +34124,7 @@
      "incontro_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -34133,7 +34309,7 @@
    "Ramo": {
     "properties": {
      "id": {
-      "type": "number"
+      "type": "integer"
      },
      "nome": {
       "type": "string"
@@ -36609,7 +36785,7 @@
      "finale_id": {
       "anyOf": [
        {
-        "type": "number"
+        "type": "integer"
        },
        {
         "type": "null"
@@ -40989,12 +41165,7 @@
    "StatusAddossoOrigine": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc",
-       "creatura"
-      ]
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -42221,11 +42392,7 @@
    "SuccessioneElettori": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc"
-      ]
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -43437,14 +43604,6 @@
     ],
     "description": "D519: un tipo di legame è una voce del catalogo. `archiviata`: il Master l'ha nascosto, non si sceglie per i\nlegami nuovi (quelli esistenti lo tengono)."
    },
-   "TipoMembro": {
-    "type": "string",
-    "enum": [
-     "pg",
-     "npc",
-     "creatura"
-    ]
-   },
    "TipoMod": {
     "type": "string",
     "enum": [
@@ -43545,18 +43704,19 @@
      "organizzazione"
     ]
    },
-   "TipoParte": {
-    "type": "string",
-    "enum": [
-     "pg",
-     "npc"
-    ]
-   },
    "TipoPortatore": {
     "type": "string",
     "enum": [
      "pg",
      "npc",
+     "creatura"
+    ]
+   },
+   "TipoPossessore": {
+    "type": "string",
+    "enum": [
+     "pg",
+     "png",
      "creatura"
     ]
    },
@@ -43615,6 +43775,7 @@
     "enum": [
      "pg",
      "npc",
+     "creatura",
      "regno"
     ]
    },
@@ -43715,11 +43876,7 @@
       "type": "string"
      },
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "png"
-      ]
+      "$ref": "#/components/schemas/TipoPossessore"
      }
     },
     "type": "object",
@@ -44553,11 +44710,7 @@
    "VisioneDa": {
     "properties": {
      "tipo": {
-      "type": "string",
-      "enum": [
-       "pg",
-       "npc"
-      ]
+      "$ref": "#/components/schemas/TipoPortatore"
      },
      "id": {
       "type": "integer"
@@ -44779,6 +44932,13 @@
       "type": "array",
       "description": "D528: gli atteggiamenti di un PNG, in ordine, con il nome mostrato"
      },
+     "portatori": {
+      "items": {
+       "$ref": "#/components/schemas/VocabolariPortatori"
+      },
+      "type": "array",
+      "description": "D522: i tipi di portatore (PG, PNG, esemplare) con il nome mostrato"
+     },
      "anteprima_potenza": {
       "$ref": "#/components/schemas/VocabolariAnteprimaPotenza",
       "description": "i gradi e i valori di Fede dell'anteprima della potenza di un miracolo (D16, D67)"
@@ -44850,6 +45010,7 @@
      "turno_secondi",
      "regole",
      "atteggiamenti",
+     "portatori",
      "anteprima_potenza",
      "visione",
      "tipi_voce",
@@ -45040,6 +45201,25 @@
      "v",
      "nome",
      "tipo_voce"
+    ]
+   },
+   "VocabolariPortatori": {
+    "properties": {
+     "v": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "plurale": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "v",
+     "nome",
+     "plurale"
     ]
    },
    "VocabolariTipiAbilita": {

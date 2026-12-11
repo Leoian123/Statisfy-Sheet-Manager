@@ -1,5 +1,6 @@
 // API della Forgia del Master (/api/forge, solo Master). Le regole e i calcoli sono tutti nel backend:
 // il frontend tiene la bozza del wizard e chiede al server validazione per passo e valori dell'anteprima.
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { TempoEsito } from "./tempo";
@@ -60,7 +61,7 @@ export const forgeApi = {
    *  `secondi` (senza, la durata proposta dal catalogo). Le risorse si rigenerano con le regole di quel contesto, gli
    *  status scalano e scadono, e alla fine si tolgono quelli che il riposo rimuove. */
   /** `muoveOrologio` (D268): falso = riposano solo i portatori scelti, l'orologio della campagna resta */
-  partyRest: (charIds?: number[], secondi?: number, altri: { tipo: "pg" | "npc" | "creatura"; id: number }[] = [], muoveOrologio = true) =>
+  partyRest: (charIds?: number[], secondi?: number, altri: { tipo: TipoPortatore; id: number }[] = [], muoveOrologio = true) =>
     request<RestEsito>("POST", "/forge/party/rest", { ...(charIds ? { char_ids: charIds } : {}), ...(altri.length ? { portatori: altri } : {}),
       ...(secondi ? { secondi } : {}), ...(muoveOrologio ? {} : { muove_orologio: false }) }),
   closeEncounter: (id: number, mode: ExpMode) =>

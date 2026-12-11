@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import status_istanze
 from .base import Forma, forse
-from .comuni import Breve
+from .comuni import Breve, TipoPortatore
 
 
 class TipoOrganizzazione(Breve):
@@ -15,7 +14,7 @@ class TipoOrganizzazione(Breve):
 
 class MembroOrganizzazione(Forma):
     """Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha)."""
-    tipo: Literal[*status_istanze.TIPI]
+    tipo: TipoPortatore
     id: int
     nome: str
     rango: Breve | None
@@ -27,7 +26,7 @@ class OrganizzazionePgRegno(Breve):
 
 
 class OrganizzazionePgGuidaMembri(Forma):
-    tipo: Literal[*status_istanze.TIPI]
+    tipo: TipoPortatore
     id: int
     nome: str
 

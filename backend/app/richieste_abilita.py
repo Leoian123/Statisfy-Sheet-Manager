@@ -49,13 +49,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import Portatore
 from . import abilita as AB
 from . import decisioni, dei, libreria_forgia, rules
 from . import mech as MECH
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import regole
-from .models import Abilita, Character, Dio, Npc, PgAbilita, Ticket, User  # Abilita, Dio, PgAbilita, Npc: solo come tipi
+from .models import Abilita, Character, Dio, PgAbilita, Ticket, User  # Abilita, Dio, PgAbilita, Npc: solo come tipi
 
 EVOLUZIONE, VARIANTE, SPECIALIZZAZIONE, MIRACOLO = "evoluzione", "variante", "specializzazione", "miracolo"
 INCANTESIMO = "incantesimo"  # D6, D13 (scelta 3370): la proposta di un incantesimo, nel canale unico
@@ -274,7 +275,7 @@ SCHEMI = {EVOLUZIONE: ContenutoEvoluzione, VARIANTE: ContenutoVariante, SPECIALI
 
 # ---------------------------------------------------------------- chi propone, su che cosa
 
-def _istanza(db: Session, istanza_id: int) -> tuple[PgAbilita, PA.Portatore, Abilita]:
+def _istanza(db: Session, istanza_id: int) -> tuple[PgAbilita, Portatore, Abilita]:
     r = PA.istanza(db, istanza_id)
     p = PA.portatore_di(db, r) if r is not None else None
     if r is None or p is None:
@@ -282,7 +283,7 @@ def _istanza(db: Session, istanza_id: int) -> tuple[PgAbilita, PA.Portatore, Abi
     return r, p, AB.per_id(db, r.abilita_id)
 
 
-def autore_di(user: User, p: PA.Portatore | None) -> str:
+def autore_di(user: User, p: Portatore | None) -> str:
     """Con che ruolo `user` propone per quel portatore: `master`, oppure `giocatore` se il PG è suo. Chiunque altro
     non propone (`NonPermesso`)."""
     if user.role == "master":
@@ -305,16 +306,16 @@ def _errore(ex: Exception) -> RichiestaNonValida:
     return RichiestaNonValida(str(ex))
 
 
-def _chi(p: PA.Portatore) -> str:
+def _chi(p: Portatore) -> str:
     return p.name
 
 
-def _char_id(p: PA.Portatore | None) -> int | None:
+def _char_id(p: Portatore | None) -> int | None:
     return p.id if isinstance(p, Character) else None
 
 
 def _proponi(db: Session, tipo: str, contenuto: BaseModel, *, user: User, autore: str, titolo: str, testo: str,
-             p: PA.Portatore | None, destinatario: int | None = None) -> Ticket:
+             p: Portatore | None, destinatario: int | None = None) -> Ticket:
     return decisioni.proponi(db, tipo, contenuto.model_dump(mode="json"), autore_tipo=autore, autore_id=user.id,
                              titolo=titolo, testo=testo, char_id=_char_id(p), destinatario_id=destinatario)
 
@@ -336,7 +337,7 @@ def _ramo_libero(db: Session, r: PgAbilita, a: Abilita) -> None:
                              f"il ciclo si chiude al grado {x}.")
 
 
-def _controlla_evoluzione(db: Session, c: ContenutoEvoluzione) -> tuple[PgAbilita, PA.Portatore, Abilita]:
+def _controlla_evoluzione(db: Session, c: ContenutoEvoluzione) -> tuple[PgAbilita, Portatore, Abilita]:
     """Le regole di un'evoluzione sullo stato di adesso; rende canonica la meccanica della skill nuova."""
     r, p, a = _istanza(db, c.istanza_id)
     if a.sottotipo != "skill":
@@ -408,7 +409,7 @@ def _esegui_evoluzione(db: Session, tk: Ticket, c: ContenutoEvoluzione) -> dict:
 
 # ---------------------------------------------------------------- variante (incantesimi e miracoli, D1, D32)
 
-def _controlla_variante(db: Session, c: ContenutoVariante, autore: str) -> tuple[PgAbilita, PA.Portatore, Abilita]:
+def _controlla_variante(db: Session, c: ContenutoVariante, autore: str) -> tuple[PgAbilita, Portatore, Abilita]:
     r, p, a = _istanza(db, c.istanza_id)
     if a.sottotipo == "skill":
         raise RichiestaNonValida("Una skill non ha varianti: sotto il grado X è uguale per tutti (D1). Si distingue con "
@@ -483,7 +484,8 @@ def _esegui_variante(db: Session, tk: Ticket, c: ContenutoVariante) -> dict:
 
 # ---------------------------------------------------------------- specializzazione (D2, D32)
 
-def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, completa: bool) -> tuple[PgAbilita, PA.Portatore, Abilita]:
+def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, completa: bool) -> tuple[PgAbilita,
+                                                                                                       Portatore, Abilita]:
     r, p, a = _istanza(db, c.istanza_id)
     if a.sottotipo not in PA.CON_SPECIALIZZAZIONI:
         raise RichiestaNonValida("Solo incantesimi, miracoli e skill hanno cicli e specializzazioni.")
@@ -511,7 +513,7 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
     return r, p, a
 
 
-def _testo_chiusura(p: PA.Portatore, a: Abilita, r: PgAbilita) -> str:
+def _testo_chiusura(p: Portatore, a: Abilita, r: PgAbilita) -> str:
     return (f"{_chi(p)} ha portato «{a.voce.nome}» al grado {r.grado}: il ciclo {r.cicli_chiusi + 1} si può chiudere.\n"
             "Definisci la specializzazione di questo ciclo in base a come l'abilità è stata usata: è l'abilità, "
             "passiva o attiva, che il personaggio riceve. Accetta la richiesta «con modifiche» scegliendola dal "
@@ -1008,7 +1010,7 @@ decisioni.registra(INCANTESIMO, ContenutoIncantesimo, _esegui_incantesimo)
 
 # ---------------------------------------------------------------- ciò che serve per proporre e per decidere
 
-def _rami(db: Session, p: PA.Portatore, a: Abilita) -> list[dict]:
+def _rami(db: Session, p: Portatore, a: Abilita) -> list[dict]:
     """I rami che il catalogo ha già per quella skill e che il portatore non conosce: [{id, nome, descrizione}]."""
     return [{"id": d.voce_id, "nome": d.voce.nome, "descrizione": d.voce.descrizione or ""}
             for d in AB.rami_di(db, a.voce_id) if PA.conosce(db, p, d.voce_id) is None]

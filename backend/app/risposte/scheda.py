@@ -6,7 +6,7 @@ from typing import Literal
 from .. import models, oggetti, risorse, rules, status_istanze
 from .base import Forma, campo, forse
 from .classi import ClassePosseduta, RazzaPosseduta
-from .comuni import Breve, FonteTratto, Polarita, SlotKey
+from .comuni import TipoPortatore, Breve, FonteTratto, Polarita, SlotKey
 from .devozione import Devozione
 from .modificatori import Contributo, Spiegazione
 from .oggetto_parti import ParteLetta
@@ -103,7 +103,7 @@ class StatusAddossoBlocco(Forma):
 
 
 class StatusAddossoOrigine(Forma):
-    tipo: Literal[*status_istanze.TIPI]
+    tipo: TipoPortatore
     id: int
     nome: str
 

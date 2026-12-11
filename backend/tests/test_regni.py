@@ -4,13 +4,13 @@ import logging
 
 from alembic import command
 import pytest
-from sqlalchemy import inspect, select, update
+from sqlalchemy import func, inspect, select, update
 
-from app import config, inneschi
+from app import config, inneschi, mondo
 from app import regni as RG
 from app.db import SessionLocal, engine
 from app.models import Character, Npc, Possedimento, Regno, Voce
-from conftest import id_classe, id_regno
+from conftest import id_classe, id_regno, revisione
 from migrations.runner import _config, prepara, verifica
 
 R = "/api/regni"
@@ -481,8 +481,6 @@ def test_revisione_0067_avanti_e_indietro_con_i_regni_scritti(client, master, ca
         assert db.get(Voce, kel.cittadinanza_id).nome == "Valeria" == db.get(Voce, kel.regno_di_partenza_id).nome
         assert eric.cittadinanza_id is None and db.get(Voce, terzo.cittadinanza_id).nome == "Qadesh"
         assert db.scalar(select(Possedimento).where(Possedimento.nome == "Liberi Confini")).regno_id is None
-        # idempotente: il mondo non si semina due volte
-        assert RG.assicura_seed(db) == {}
 
 
 # ---------------------------------------------------------------- D309–D318: le risposte del 02/12 (revisione 0068)
@@ -714,7 +712,10 @@ def test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro(client, maste
     assert regno(client, master, "frostland")["baratto"] and not regno(client, master, "libertaria")["moneta_definita"]
     assert regno(client, master, "valeria")["culti"] == [{"dio_id": luxor, "nome": "Luxor", "quota": 100}]
     with SessionLocal() as db:  # il mondo non si semina due volte
-        assert RG.assicura_seed(db) == {}
+        quanti = db.scalar(select(func.count()).select_from(Regno)), db.scalar(select(func.count()).select_from(Possedimento))
+        mondo.semina(db)
+        assert quanti == (db.scalar(select(func.count()).select_from(Regno)),
+                          db.scalar(select(func.count()).select_from(Possedimento)))
 
 
 # ---------------------------------------------------------------- D319–D323 (revisione 0069)
@@ -936,4 +937,4 @@ def test_revisione_0069_avanti_e_indietro(client, master, caplog):
     assert seggi["Re"]["facolta"] == [RG.ESTENDE_MISSIONI]
     assert seggi[ciambellano["nome"]]["facolta"] == []  # un seggio del Master non la riceve
     with engine.begin() as conn:  # idempotente: una seconda volta non cambia nulla
-        assert RG._revisione_0069().semina_facolta(conn) == 0
+        assert revisione("0069").semina_facolta(conn) == 0

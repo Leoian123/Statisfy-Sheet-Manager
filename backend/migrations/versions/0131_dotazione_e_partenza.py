@@ -16,6 +16,7 @@ Revisione 0131 (precedente: 0130).
   - la concessione di «Incantatore» del «Mago» diventa **vincolata** (le specializzazioni la ereditano, D80): per chi
     ha come classe attuale «Mago» o una sua specializzazione l'istanza consegnata diventa quella vincolata, e chi non
     ce l'ha la riceve. A chi è di un'altra classe resta la sua (nel registro, quanti sono).
+  Il seed gira anche con lo schema di dopo la 0132 (D522): `_schema` sceglie le colonne del portatore che trova.
   Su un DB senza utenti (nuovo) la revisione non semina nulla: gli id delle voci del file del seme non cambiano (D467).
 
 Idempotente. Tornando indietro: le concessioni di «Dotazione comune» tornano su ognuna delle quattro classi, le altre
@@ -78,29 +79,47 @@ voce_etichetta = sa.Table("voce_etichetta", md, sa.Column("voce_id", sa.Integer,
 missione_allegato = sa.Table("missione_allegato", md, sa.Column("id", sa.Integer, primary_key=True),
                              sa.Column("voce_id", sa.Integer))
 users = sa.Table("users", md, sa.Column("id", sa.Integer, primary_key=True))
-characters = sa.Table("characters", md, sa.Column("id", sa.Integer, primary_key=True))
+characters = sa.Table("characters", md, sa.Column("id", sa.Integer, primary_key=True),
+                      sa.Column("portatore_id", sa.Integer))  # `portatore_id`: solo dopo la 0132
 classe = sa.Table("classe", md, sa.Column("voce_id", sa.Integer, primary_key=True), sa.Column("parent_id", sa.Integer))
-pg_classe = sa.Table("pg_classe", md, sa.Column("id", sa.Integer, primary_key=True), sa.Column("pg_id", sa.Integer),
-                     sa.Column("npc_id", sa.Integer), sa.Column("classe_id", sa.Integer))
 concessione = sa.Table("concessione", md, sa.Column("id", sa.Integer, primary_key=True),
                        sa.Column("fonte_id", sa.Integer), sa.Column("oggetto_id", sa.Integer),
                        sa.Column("parametri", sa.JSON(none_as_null=True)), sa.Column("vincolata", sa.Boolean),
                        sa.Column("rarita_id", sa.Integer), sa.Column("limite_consegne", sa.Integer),
                        sa.Column("vale_se", sa.String))
-consegna = sa.Table("consegna", md, sa.Column("id", sa.Integer, primary_key=True),
-                    sa.Column("concessione_id", sa.Integer), sa.Column("pg_id", sa.Integer),
-                    sa.Column("npc_id", sa.Integer), sa.Column("creatura_id", sa.Integer),
-                    sa.Column("quante", sa.Integer), sa.Column("ultima_at", sa.String))
-pg_abilita = sa.Table("pg_abilita", md, sa.Column("id", sa.Integer, primary_key=True), sa.Column("pg_id", sa.Integer),
-                      sa.Column("npc_id", sa.Integer), sa.Column("abilita_id", sa.Integer),
-                      sa.Column("grado", sa.Integer), sa.Column("acquisita_at", sa.String),
-                      sa.Column("concessione_id", sa.Integer), sa.Column("fuso_in_id", sa.Integer),
-                      sa.Column("particolarita_id", sa.Integer))
+pg_abilita = sa.Table("pg_abilita", md, sa.Column("id", sa.Integer, primary_key=True),
+                      sa.Column("concessione_id", sa.Integer))
 insight = sa.Table("insight", md, sa.Column("id", sa.Integer, primary_key=True),
                    sa.Column("concessione_id", sa.Integer))
 status_istanza = sa.Table("status_istanza", md, sa.Column("id", sa.Integer, primary_key=True),
                           sa.Column("origine_voce_id", sa.Integer))
 PORTATORI = ("pg_id", "npc_id", "creatura_id")
+
+
+class _Schema:
+    """Le tabelle con il portatore, con le colonne di adesso o con quella della 0132 (il seed dei DB nuovi)."""
+
+    def __init__(self, conn):
+        dopo = "portatore_id" in _colonne(conn, "consegna")
+        self.portatori = ("portatore_id",) if dopo else PORTATORI
+        self.pg = "portatore_id" if dopo else "pg_id"  # la colonna di un PG, e il suo id lì
+        self.id_pg = characters.c.portatore_id if dopo else characters.c.id
+        m, intero = sa.MetaData(), sa.Integer
+
+        def tavola(nome, portatori, *colonne):
+            return sa.Table(nome, m, sa.Column("id", intero, primary_key=True),
+                            *(sa.Column(c, intero) for c in portatori), *colonne)
+        self.consegna = tavola("consegna", self.portatori, sa.Column("concessione_id", intero),
+                               sa.Column("quante", intero), sa.Column("ultima_at", sa.String))
+        self.pg_abilita = tavola("pg_abilita", self.portatori[:2], sa.Column("abilita_id", intero),
+                                 sa.Column("grado", intero), sa.Column("acquisita_at", sa.String),
+                                 sa.Column("concessione_id", intero), sa.Column("fuso_in_id", intero),
+                                 sa.Column("particolarita_id", intero))
+        self.pg_classe = tavola("pg_classe", self.portatori[:2], sa.Column("classe_id", intero))
+
+    def chi(self, r, portatori=None) -> tuple[str, int]:
+        """(colonna, id) del portatore di una riga."""
+        return next((c, getattr(r, c)) for c in portatori or self.portatori if getattr(r, c) is not None)
 
 
 def _ora() -> str:
@@ -144,8 +163,10 @@ def _righe(conn, fonte: int) -> list:
 
 def _passa(conn, da: int, a: int) -> None:
     """Ciò che indica la concessione `da` indica `a` (consegne, istanze vincolate, insight); poi `da` si toglie."""
+    sch = _Schema(conn)
+    consegna = sch.consegna
     for r in list(conn.execute(sa.select(consegna).where(consegna.c.concessione_id == da))):
-        col, pid = next((c, getattr(r, c)) for c in PORTATORI if getattr(r, c) is not None)
+        col, pid = sch.chi(r)
         dove = sa.and_(consegna.c.concessione_id == a, consegna.c[col] == pid)
         gia = conn.execute(sa.select(consegna).where(dove)).first()
         if gia is None:
@@ -172,7 +193,9 @@ def _dotazione(conn) -> dict:
     sue = {_uguale(r): r.id for r in _righe(conn, did)}
     oggetti = {k[0] for k in sue}
     per_classe = [{_uguale(r): r.id for r in _righe(conn, k)} for k in classi]
-    pg = list(conn.scalars(sa.select(characters.c.id).order_by(characters.c.id)))
+    sch = _Schema(conn)
+    consegna, col_pg = sch.consegna, sch.pg
+    pg = list(conn.scalars(sa.select(sch.id_pg).order_by(characters.c.id)))
     spostate = 0
     for chiave, prima in per_classe[0].items():
         if not all(chiave in altre for altre in per_classe[1:]):
@@ -187,10 +210,10 @@ def _dotazione(conn) -> dict:
         for altre in per_classe[1:] if nuova else per_classe:
             _passa(conn, altre[chiave], tenuta)
         # per chi c'è già la dotazione conta come ricevuta
-        hanno = set(conn.scalars(sa.select(consegna.c.pg_id).where(consegna.c.concessione_id == tenuta)))
+        hanno = set(conn.scalars(sa.select(consegna.c[col_pg]).where(consegna.c.concessione_id == tenuta)))
         for pid in pg:
             if pid not in hanno:
-                conn.execute(consegna.insert().values(concessione_id=tenuta, pg_id=pid, quante=1, ultima_at=ora))
+                conn.execute(consegna.insert().values(concessione_id=tenuta, quante=1, ultima_at=ora, **{col_pg: pid}))
         spostate += 1
     return {"dotazione": did, "spostate": spostate}
 
@@ -232,12 +255,14 @@ def _vincola(conn) -> dict:
     if c is None or c.vincolata:
         return {}
     ora = _ora()
+    sch = _Schema(conn)
+    consegna, pg_abilita, pg_classe = sch.consegna, sch.pg_abilita, sch.pg_classe
     conn.execute(concessione.update().where(concessione.c.id == c.id).values(vincolata=True))
     ramo = _ramo(conn, mago)
     attuale: dict[tuple[str, int], int] = {}
     ha_mago: set[tuple[str, int]] = set()
     for r in conn.execute(sa.select(pg_classe).order_by(pg_classe.c.id)):
-        chi = ("pg_id", r.pg_id) if r.pg_id is not None else ("npc_id", r.npc_id)
+        chi = sch.chi(r, sch.portatori[:2])
         attuale[chi] = r.classe_id  # l'ultima acquisita è l'attuale (D18)
         if r.classe_id == mago:
             ha_mago.add(chi)
@@ -310,6 +335,7 @@ def _togli_concessione(conn, cid: int) -> None:
     """Toglie la concessione: le istanze che teneva diventano del personaggio, le consegne se ne vanno."""
     for t in (pg_abilita, insight):
         conn.execute(t.update().where(t.c.concessione_id == cid).values(concessione_id=None))
+    consegna = _Schema(conn).consegna
     conn.execute(consegna.delete().where(consegna.c.concessione_id == cid))
     conn.execute(concessione.delete().where(concessione.c.id == cid))
 
@@ -324,6 +350,7 @@ def _torna_alle_classi(conn, r, classi: list[int]) -> None:
     conn.execute(concessione.update().where(concessione.c.id == r.id).values(fonte_id=liberi[0]))
     valori = {c: getattr(r, c) for c in ("oggetto_id", "parametri", "vincolata", "rarita_id", "limite_consegne",
                                          "vale_se")}
+    consegna = _Schema(conn).consegna
     consegne = list(conn.execute(sa.select(consegna).where(consegna.c.concessione_id == r.id)))
     for k in liberi[1:]:
         cid = conn.execute(concessione.insert().values(fonte_id=k, **valori)).inserted_primary_key[0]

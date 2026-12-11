@@ -207,7 +207,7 @@ def test_the_pair_holds_for_an_npc_and_for_any_resource_that_follows_a_stat(clie
         furia = risorse.crea(db, "FUR", "Furia", base=3, termini=[{"statistica_id": ira.voce_id, "moltiplicatore": 1}],
                              segue_statistica=True)
         db.flush()
-        ha = lambda: ([r["code"] for r in statistiche.righe_png(db, png.id)],
+        ha = lambda: ([r["code"] for r in statistiche.del_portatore(db, png)],
                       [r.risorsa_id for r in db.scalars(select(PgRisorsa).where(PgRisorsa.npc_id == png.id))])
         assert ha() == ([], [])
         risorse.assegna(db, png, furia.voce_id, attuale=2)

@@ -88,7 +88,6 @@ def leggi(da: int | None = None, a: int | None = None, pg_id: int | None = None,
     return out
 
 
-
 # ---------------------------------------------------------------- gli eventi personali (D383)
 
 class EventoDati(BaseModel):
@@ -162,7 +161,6 @@ def proponi_evento(data: PropostaIn, user: User = Depends(current_user), db: Ses
         tk = _fai(db, EV.proponi, db, user, contenuto, _clean_text(data.motivazione).strip())
         db.commit()
         return _out(tk, _names(db), _chars(db), user)
-
 
 
 # ---------------------------------------------------------------- le porzioni e il confronto (D387)

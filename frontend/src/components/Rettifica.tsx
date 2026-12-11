@@ -1,13 +1,14 @@
 /* La rettifica del Master (D225): una risorsa di qualunque portatore portata al numero deciso al tavolo, senza regole
    in mezzo (né scudi né difese), scritta nel registro come «rettifica del Master». Compatta: un pulsante che apre la
    scelta della risorsa e del valore; il dettaglio nel suggerimento. Il giocatore non la vede. */
+import type { TipoPortatore } from "../lib/portatori";
 import { useState } from "react";
 import { errorText } from "../api/client";
 import { gestoApi, type Rettificato } from "../api/gesto";
 import { nRes } from "../lib/format";
 
 interface Props {
-  portatore: { tipo: "pg" | "npc" | "creatura"; id: number };
+  portatore: { tipo: TipoPortatore; id: number };
   /** Le risorse del portatore: id del catalogo, nome breve, valore e massimo di adesso. */
   risorse: { id: number; nome: string; cur: number; max: number }[];
   onDone?: (out: Rettificato) => void;

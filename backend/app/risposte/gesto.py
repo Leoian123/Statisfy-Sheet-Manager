@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from .. import status_istanze
 from .base import Forma, campo, forse
+from .comuni import TipoPortatore
 from .pg_abilita import BacklashUso, UsoAbilita
 from .presenti import Contatto
 from .scheda import Character
@@ -27,7 +27,7 @@ class Rettificato(Forma):
 
 class EntitaGesto(Forma):
     """Una voce della lista unica delle entità (PG, PNG, esemplari di creature)."""
-    tipo: Literal[*status_istanze.TIPI]
+    tipo: TipoPortatore
     id: int
     nome: str
     livello: int | None

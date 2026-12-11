@@ -13,10 +13,10 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import classi, razze, rules
+from app import classi, razze
 from app.db import SessionLocal
 from app.models import Character, Classe, Concessione, Npc, PgClasse, Voce
-from conftest import id_classe, id_regno, id_razza, KIT_COMUNE
+from conftest import id_classe, id_regno, id_razza, KIT_COMUNE, voci_seme
 from migrations.runner import _config
 from test_passo7b import nuova, scheda
 from test_passo8 import pg_id, stat_id
@@ -69,13 +69,13 @@ def decidi(client, h, tid, esito, atteso=200, **corpo) -> dict:
 def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
     cat = client.get(K, headers=master).json()
     per_nome = {k["nome"]: k for k in cat["classi"]}
-    for s in classi.SEED:  # le quattro classi che il programma offriva alla creazione (D6: dati iniziali)
+    for s in (v for v in voci_seme("classe") if v["dati"]["scelta_creazione"]):  # le quattro classi che il programma offriva alla creazione (D6: dati iniziali)
         k = per_nome[s["nome"]]
         assert (k["scelta_creazione"], k["descrizione"], k["rarita"], k["parent_id"]) == \
-            (s["scelta_creazione"], s["descrizione"], None, None)
+            (True, s["descrizione"], None, None)
         # D170 (revisione 0050): l'equipaggiamento iniziale è una concessione di oggetti della classe, non vincolata
         assert sorted((x["oggetto"], x["vincolata"]) for x in k["concessioni"] if x["oggetto_tipo"] == "oggetto") == \
-            sorted([(x["name"], False) for x in s["equip_iniziale"]])  # il kit comune è della dotazione (D527)
+            sorted([(x["oggetto_id"]["nome"], False) for x in s["righe"]["concessione"] if x["oggetto_id"]["tipo"] == "oggetto"])  # il kit comune è della dotazione (D527)
         assert "equip_iniziale" not in k
         assert "flags" not in k and "flags" not in k["ereditati"]  # D83: una classe non ha flag
     # D83: «Mago» è la sola che concede la passiva «Incantatore»; D397: e la conoscenza di Vis e «Dardo arcano»
@@ -92,7 +92,7 @@ def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
     assert "classes" not in client.get("/api/rules").json()
     # le razze: quelle che il programma già nominava, con gli altri nomi di D6
     rz = {r["nome"]: r for r in client.get(R, headers=master).json()["razze"]}
-    assert set(rz) == {s["nome"] for s in razze.SEED} and rz["Umano"]["alias"] == ["Umana", "Umani"]
+    assert set(rz) == {v["nome"] for v in voci_seme("razza")} and rz["Umano"]["alias"] == ["Umana", "Umani"]
     assert rz["Dragonide"]["alias"] == ["Dragonborn"] and all("modificatori" not in r and not r["concessioni"] for r in rz.values())
     assert client.get(R, headers=p1).status_code == 403
     assert {r["nome"] for r in client.get(f"{R}/scelte", headers=p1).json()} == set(rz)

@@ -1,6 +1,7 @@
 // Status addosso ai portatori (/api/status, solo Master): il Master dà, toglie e modifica uno status su un PG, un PNG
 // o l'esemplare di una creatura, in qualunque momento. Lo status si sceglie dal catalogo; le regole (stack, soglia,
 // combinazioni) le applica solo il server. Gli status di un PG arrivano anche con la sua scheda (`Character.status`).
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { StatusAddosso } from "./types";
@@ -9,8 +10,6 @@ import { turnoSecondi } from "../lib/vocabolari.ts";
 export type { StatusAddosso };
 /** Definizione di uno status nel catalogo (ciò che serve per sceglierlo). */
 export type StatusDef = Risposte["SezStatus"]["status"][number];
-import type { TipoPortatore } from "./tempo";
-export type { TipoPortatore };
 export type Addosso = Risposte["Addosso"];
 /** `visibile: false` = il giocatore non lo vede; lo status agisce comunque. */
 export interface ApplicaStatus {

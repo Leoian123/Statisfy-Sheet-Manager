@@ -18,7 +18,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Dio, IncantesimoSfera, Sfera
-from conftest import ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO, ABILITA_PARTENZA, ABILITA_OGGETTI, ABILITA_PRESET
+from conftest import ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO, ABILITA_PARTENZA, ABILITA_OGGETTI, ABILITA_PRESET, voci_seme
 from migrations.runner import _config
 from test_forge import SKILL, save
 from test_passo6c3 import usa
@@ -78,8 +78,8 @@ FUOCO = M(EFF("danno", F("dadi", tipo="ignis", dadi="2d6")),
 
 def controlla_seed(db) -> None:
     cats = abilita.categorie(db)
-    assert [c["nome"] for c in cats] == sorted((c["nome"] for c in abilita.SEED_CATEGORIE), key=catalogo.norm)
-    assert {c["nome"]: c["alias"] for c in cats} == {c["nome"]: c["alias"] for c in abilita.SEED_CATEGORIE}
+    assert [c["nome"] for c in cats] == sorted((c["nome"] for c in voci_seme("categoria_skill")), key=catalogo.norm)
+    assert {c["nome"]: c["alias"] for c in cats} == {c["nome"]: c["alias"] for c in voci_seme("categoria_skill")}
     assert not any(c["archiviata"] for c in cats)
     # passo 9: tests/test_passo9.py; il miracolo di partenza (D61): tests/test_d61_d73.py; «Incantatore» (D83): tests/test_d83.py
     defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9 + MIRACOLI_SEED + PASSIVE_D83 + PASSIVE_D112 + PASSIVE_BACKLASH + ABILITA_MAGO + ABILITA_PARTENZA + ABILITA_OGGETTI + ABILITA_PRESET]
@@ -97,8 +97,6 @@ def controlla_seed(db) -> None:
 
 def test_seed_categories_and_one_knowledge_per_sphere(client, master):
     with SessionLocal() as db:
-        controlla_seed(db)
-        abilita.assicura_seed(db)  # una seconda volta non aggiunge nulla
         controlla_seed(db)
         # D60: i doppioni delle schede sono alias; D36: «Gravità» è la conoscenza di Spatium
         assert abilita.categoria_per_nome(db, "combat").voce.nome == "Combattimento"

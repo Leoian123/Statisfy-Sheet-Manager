@@ -16,7 +16,7 @@ from app import catalogo, decisioni, engine as E, mech as MECH, status, tipi_dan
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Status, StatusCombinazione, Ticket, Voce
-from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, status_per_nome
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, status_per_nome, voci_seme
 from migrations.runner import _config
 from test_scontri import give, start
 
@@ -351,7 +351,7 @@ def test_no_free_status_can_be_created_from_an_ability(client, master):
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
         assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
-    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)
+    assert set(meta_status(client, master)["status"]) == {v["nome"] for v in voci_seme("status")}
 
 
 def test_unknown_names_still_work_as_plain_labels(client):

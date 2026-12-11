@@ -95,6 +95,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
 from . import abilita as AB
 from . import consegne as CG
 from . import insight as INS
@@ -107,7 +108,6 @@ from . import status_istanze as SI
 from . import statistiche_fonte as SF
 from .models import Abilita, Character, Concessione, CreaturaIstanza, Npc, Status, Voce
 
-Portatore = Character | Npc | CreaturaIstanza  # D386: anche l'esemplare di una creatura
 # I tipi di voce che si possono concedere oggi: ognuno ha la sua realizzazione qui sotto. Aggiungerne uno è scrivere
 # quella realizzazione (un titolo che concede un altro titolo…). D170: un **oggetto** del catalogo si consegna una
 # volta, con la quantità (app/oggetti.py `dai`).
@@ -753,8 +753,7 @@ def _intensita_delle_fonti(db: Session, p: Any, fonte_ids: set[int]) -> dict[int
     """{id della fonte: la sua intensità per il portatore}, per le fonti fra `fonte_ids` che ne hanno una: uno status
     che ha addosso (lui o un suo derivato: la più alta fra le istanze) o che ha come tratto."""
     from .models import StatusIstanza  # import locale: solo qui
-    col = {Character: StatusIstanza.pg_id, Npc: StatusIstanza.npc_id, CreaturaIstanza: StatusIstanza.creatura_id}.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return {}
     genitori = ST.genitori(db)
     out: dict[int, float] = {}
@@ -763,7 +762,8 @@ def _intensita_delle_fonti(db: Session, p: Any, fonte_ids: set[int]) -> dict[int
         for a in ST.catena_di(genitori, status_id):
             if a in fonte_ids:
                 out[a] = max(out.get(a, float("-inf")), float(valore or 0))
-    for sid, valore in db.execute(select(StatusIstanza.status_id, StatusIstanza.valore).where(col == p.id)):
+    for sid, valore in db.execute(select(StatusIstanza.status_id, StatusIstanza.valore)
+                                  .where(StatusIstanza.portatore_id == p.portatore_id)):
         segna(sid, valore)
     for t in status_vincolati(db, p):
         segna(t["status_id"], t["valore"])

@@ -372,7 +372,7 @@ def test_death_malus_lowers_every_stat_and_stacks(client, master, p1):
     kid = pg_id(client, master, "Kelvin")
     prima = scheda(client, p1, kid)
     assert prima["level"] > 2                                              # non protetto
-    r = client.post(f"/api/characters/{kid}/death", json={"respawn": "checkpoint", "hubris": False}, headers=p1)
+    r = client.post(f"/api/characters/{kid}/death", json={"respawn": "checkpoint", "hubris": False}, headers=master)
     assert r.status_code == 200, r.text
     una = r.json()
     for codice, v in prima["totals"].items():
@@ -384,7 +384,7 @@ def test_death_malus_lowers_every_stat_and_stacks(client, master, p1):
     assert una["resources"]["hp"] == round(next(x for x in una["risorse"] if x["codice"] == "HP")["max"] / 2)
     assert next(x for x in una["risorse"] if x["codice"] == "HP")["max"] < next(x for x in prima["risorse"] if x["codice"] == "HP")["max"]
     client.patch(f"/api/characters/{kid}", json={"level": prima["level"]}, headers=master)
-    due = client.post(f"/api/characters/{kid}/death", json={"respawn": "here", "hubris": False}, headers=p1).json()
+    due = client.post(f"/api/characters/{kid}/death", json={"respawn": "here", "hubris": False}, headers=master).json()
     for codice, v in prima["totals"].items():
         assert due["totals"][codice] == pytest.approx(v * 0.8), codice        # D57: due morti, −20%
     assert [x["nome"] for x in riga(due, "STR")["modificatori"]["applicati"] if x["origine"] == "status"] == ["Debolezza post-mortem ×2"]

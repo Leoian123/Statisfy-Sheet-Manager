@@ -23,12 +23,12 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import Portatore
 from . import catalogo, concessioni
 from . import statistiche_fonte as SF
 from .models import Character, Npc, Razza, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
-Portatore = Character | Npc
 
 
 class RazzaNonValida(ValueError):
@@ -268,28 +268,3 @@ def _chi_possiede(db: Session, razza_id: int) -> list:
 
 # La razza è una fonte di concessioni, come i titoli e le classi (app/concessioni.py): è tutto ciò che dà (D82).
 concessioni.registra_fonte("razza", _possedute, _chi_possiede)
-
-
-# ---------------------------------------------------------------- valori di partenza
-
-# Le razze che il programma già nominava sono i dati iniziali del catalogo (D6): l'elenco di prima delle regole (tolto con D524) e i preset dei
-# PNG di allora (i file YAML, tolti con D515). Gli altri nomi sono quelli che D6 indica come la stessa razza. Nessun tratto:
-# i modificatori e ciò che una razza concede li decide il Master. Gli stessi valori li scrive la revisione 0020 nei
-# DB esistenti (contratto provato da un test).
-SEED = [
-    {"nome": "Umano", "alias": ["Umana", "Umani"]},
-    {"nome": "Elfo", "alias": []},
-    {"nome": "Nano", "alias": []},
-    {"nome": "Dragonide", "alias": ["Dragonborn"]},
-    {"nome": "Drow", "alias": []},
-    {"nome": "Svirfneblin", "alias": []},
-    {"nome": "Duergar", "alias": []},
-    {"nome": "Halfling", "alias": []},
-    {"nome": "Elementale minore", "alias": []},
-    {"nome": "Goblin", "alias": []},
-]
-
-
-def assicura_seed(db: Session) -> list[Razza]:
-    """Per i DB ricreati da zero (sviluppo e test): le razze di partenza. Una che esiste già si lascia com'è."""
-    return [crea(db, s["nome"], alias=s["alias"]) for s in SEED if per_nome(db, s["nome"]) is None]

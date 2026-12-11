@@ -2,11 +2,12 @@
    archiviazione), ranghi (capo, seggio, massimo), membri PG, PNG ed esemplari (entrata con forzatura, cambio di rango,
    uscita), requisiti d'ingresso. Le regole le applica il server: i suoi rifiuti (esclusiva, numeri, requisiti)
    arrivano come messaggio. I pezzi del regno (seggi con successione, possedimenti, relazioni) restano in Regni. */
+import { nomePortatore, type TipoPortatore } from "../../lib/portatori";
 import { ConcessioniFonte } from "../ConcessioniFonte";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { organizzazioniApi, type MembroOrg, type Organizzazione, type Rango, type TipoMembro } from "../../api/organizzazioni";
+import { organizzazioniApi, type MembroOrg, type Organizzazione, type Rango } from "../../api/organizzazioni";
 import { regniApi, type Seggio } from "../../api/regni";
 import { chiConTipo } from "../../lib/regniMaster";
 import {
@@ -169,7 +170,6 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
 }
 
 /* ---------------- membri ---------------- */
-const NOMI_TIPO: Record<TipoMembro, string> = { pg: "PG", npc: "PNG", creatura: "Esemplari" };
 
 function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFatto: (o: Organizzazione) => void }) {
   const { busy, run, toast, errore, setErrore } = useAzioneOrg();
@@ -180,7 +180,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
   const sc = useScelta<string>();
   /** D495: lo stesso rango a più membri; tutto o niente, un evento nella storia dell'organizzazione. */
   async function inBlocco(chiavi: string[], campi: Record<string, unknown>) {
-    const membri = chiavi.map((k) => { const [t, n] = k.split(":"); return { tipo: t as TipoMembro, id: Number(n) }; });
+    const membri = chiavi.map((k) => { const [t, n] = k.split(":"); return { tipo: t as TipoPortatore, id: Number(n) }; });
     const o = await run(() => organizzazioniApi.membriInBlocco(org.id, membri, (campi.rango_id as number | null) ?? null));
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${o.in_blocco.testo}.`]); }
     return !!o;
@@ -190,7 +190,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
     e.preventDefault();
     const [t, n] = chi.split(":");
     if (!t || !n) return;
-    const o = await run(() => organizzazioniApi.entra(org.id, { tipo: t as TipoMembro, id: Number(n), rango_id: rango, forza }));
+    const o = await run(() => organizzazioniApi.entra(org.id, { tipo: t as TipoPortatore, id: Number(n), rango_id: rango, forza }));
     if (o) { onFatto(o); setChi(""); setForza(false); toast("ORGANIZZAZIONI", ["Entrato.", ...o.note], { gold: o.note.length > 0 }); }
   }
   async function cambiaRango(m: MembroOrg, rid: number | null) {
@@ -203,7 +203,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome} è uscito da «${org.nome}».`, ...o.note]); }
   }
   const membri = ordinaMembri(org.membri, org.ranghi);
-  const opz: [TipoMembro, Opz[]][] = [["pg", dati.pg], ["npc", dati.npc], ["creatura", dati.creature]];
+  const opz: [TipoPortatore, Opz[]][] = [["pg", dati.pg], ["npc", dati.npc], ["creatura", dati.creature]];
   return (
     <div className="mi-blocco">
       {membri.length > 1 && <CasellaTutti s={sc} ids={membri.map((m) => `${m.tipo}:${m.id}`)} />}
@@ -227,7 +227,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
         <select className="input" aria-label="Chi entra" value={chi} disabled={busy} onChange={(e) => { setChi(e.target.value); setErrore(null); }}>
           <option value="" disabled>Chi entra…</option>
           {opz.map(([t, xs]) => xs.length > 0 && (
-            <optgroup key={t} label={NOMI_TIPO[t]}>
+            <optgroup key={t} label={nomePortatore(t, true)}>
               {xs.filter((x) => !dentro.has(`${t}:${x.id}`)).map((x) => <option key={x.id} value={`${t}:${x.id}`}>{x.nome}</option>)}
             </optgroup>
           ))}

@@ -1628,7 +1628,8 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
         ctx.log(f"{tgt['nome']} si rialza.", "cura", vita=tgt)
         segna_caduta(ctx.s, tgt, "rialzato", src.get("id"))
     if not quiet:
-        ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP.", "cura", vita=tgt)
+        ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP." if gain > 0 else f"{tgt['nome']} ha già la vita piena.",
+                "cura", vita=tgt)
     extra = val - gain
     if overshield and extra > 0:
         add_status(ctx, src, tgt, di_base(ctx.s, "scudo"), valore=extra, turni=int(regola("cura_eccesso_turni")))
@@ -3470,7 +3471,6 @@ def arma_predefinita() -> list:
     """L'arma di chi non ne ha una scritta (D461): [regola `motore_arma_min`, regola `motore_arma_max`]."""
     from .rules import clean
     return [clean(regola("motore_arma_min")), clean(regola("motore_arma_max"))]
-
 
 
 def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: float = 0,

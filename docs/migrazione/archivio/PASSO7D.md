@@ -120,4 +120,4 @@ Il passo 7c fa leggere a scontri e «Usa abilità» le abilità del catalogo. Du
 - **Due domande sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md): quale dio concede «Cura» (passo 7a, ancora aperta) e se il grado di un miracolo deve contare nella potenza (passo 7d).
 - **Il miracolo «Cura» di partenza** nasce da solo appena si scrive la chiave del suo dio in `abilita.SEED_MIRACOLI`. Nei database esistenti lo scriverà una revisione con gli stessi valori.
 - **I modificatori veri sulla potenza** (`imposta`, `somma`, `aumenta` da passive e titoli) arrivano con il passo 8. Oggi c'è solo lo status.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 7d».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 7d».

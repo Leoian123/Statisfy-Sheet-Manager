@@ -8,7 +8,7 @@ export type UnitaTempo = Risposte["UnitaTempo"];
 export type Vocabolari = Risposte["Vocabolari"];
 
 const VUOTI: Vocabolari = {
-  romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], anteprima_potenza: { gradi: [], fedi: [] },
+  romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], portatori: [], anteprima_potenza: { gradi: [], fedi: [] },
   visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [] },
   tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [], fiducia: [],
   organizzazioni: { flag: [], generi_requisito: [] },

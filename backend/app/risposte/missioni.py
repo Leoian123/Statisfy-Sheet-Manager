@@ -5,14 +5,14 @@ from typing import Literal
 
 from .base import Forma, campo, forse
 from .calendari import DataCalendario
-from .comuni import Breve, EntitaNome
+from .comuni import Breve, EntitaNome, TipoPortatore
 from .organizzazioni import RepMissione
 from .titoli import Concessione
 
 
 class EntitaM(Forma):
     """Un'entità come la rende il server: "assente" = c'era e non c'è più (resta il nome di allora, D263)."""
-    tipo: Literal["pg", "npc", "creatura", "gruppo", "voce", "mondo", "nessuno", "assente", "regno"]
+    tipo: TipoPortatore | Literal["gruppo", "voce", "mondo", "nessuno", "assente", "regno"]
     id: int | None
     nome: str
     presente: bool
@@ -110,7 +110,7 @@ class PartecipazioneFinaleRaggiunto(Forma):
 
 
 class MembroMissione(Forma):
-    tipo: Literal["pg", "npc", "creatura", "assente"]
+    tipo: TipoPortatore | Literal["assente"]
     id: int | None
     nome: str
 
@@ -249,7 +249,7 @@ class RigaConoscenza(Forma):
     gruppo: EntitaM | None
     missione_id: int | None
     obiettivo_id: int | None
-    finale_id: float | None
+    finale_id: int | None
     conosce: bool
 
 

@@ -101,7 +101,7 @@ def test_d341_la_scheda_mostra_gli_status_del_ramo(client, master, p1):
 # ================================================================ D342
 
 def test_d342_resta_alla_morte_al_riposo_e_al_dissolvi(client, master, p1):
-    muori(client, p1)
+    muori(client, master)
     assert maledizioni(client, master) == [BRACCIO]
     riposo(client, master, char_ids=[KELVIN], secondi=3600 * 24)
     assert maledizioni(client, master) == [BRACCIO]

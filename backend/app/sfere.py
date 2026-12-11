@@ -27,46 +27,6 @@ from .models import _GIUDIZI_SFERA, Sfera, SferaCompatibilita
 GIUDIZI = _GIUDIZI_SFERA  # S forte, N neutra, W debole, D pericolosa (nomi e toni: rules.COMPAT_LEVELS)
 CODICE_MAX = 40
 
-# Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0007
-# scrive nei DB esistenti. Sono gli elenchi che fino al passo 4 stavano in rules.py (SPHERES, COMPAT_RAW, SPHERE_META),
-# copiati come erano: qui sono dati di partenza, non riferimenti del programma.
-SEED_SFERE = [
-    {"key": "Ignis", "it": "Fuoco", "field": "Combustione, calore, passione, trasformazione rapida"},
-    {"key": "Aqua", "it": "Acqua", "field": "Liquidi, guarigione, ghiaccio e vapore, sogni"},
-    {"key": "Terra", "it": "Terra", "field": "Roccia, metallo, cristalli, crescita, stabilità"},
-    {"key": "Ventus", "it": "Aria", "field": "Venti, volo, suoni, comunicazione a distanza"},
-    {"key": "Mens", "it": "Mente", "field": "Pensiero, memoria, telepatia, illusioni"},
-    {"key": "Anima", "it": "Spirito", "field": "Spiriti, energia vitale, morte, protezione dalle influenze"},
-    {"key": "Vis", "it": "Forza", "field": "Energia pura, scudi, proiettili, gravità, dissolvere magie"},
-    {"key": "Vita", "it": "Vita", "field": "Guarigione, crescita, mutazione, cicli vitali"},
-    {"key": "Spatium", "it": "Spazio", "field": "Distanza, portali, teletrasporto · sfera pura", "pure": True},
-    {"key": "Tempus", "it": "Tempo", "field": "Accelerare, rallentare, visioni · sfera pura", "pure": True},
-]
-SEED_COMPAT = {
-    "Ignis": {"strong": ["Terra", "Ventus"], "weak": ["Aqua"]},
-    "Aqua": {"strong": ["Terra", "Vita"], "weak": ["Ignis"]},
-    "Terra": {"strong": ["Vita", "Ignis"], "weak": ["Ventus"]},
-    "Ventus": {"strong": ["Ignis", "Spatium"], "weak": ["Terra"]},
-    "Mens": {"strong_all": True, "note": "forte con tutte (compatibilità universale)"},
-    "Anima": {"strong": ["Vita", "Tempus"], "dangerous": ["Vis"]},
-    "Vis": {"note": "neutra con tutte, ma richiede un controllo preciso"},
-    "Vita": {"strong": ["Aqua", "Terra"], "weak": ["Anima"], "note": "debole con Anima se manca un'etica"},
-    "Spatium": {"strong": ["Tempus", "Ventus"], "note": "pericolosa se usata di fretta"},
-    "Tempus": {"strong": ["Spatium"], "dangerous_all": True, "note": "forte solo con Spatium, pericolosa con tutte le altre"},
-}
-SEED_METAMAGIE = {
-    "Ignis": {"name": "Ustionante", "text": "Le bruciature continuano a fare danno"},
-    "Aqua": {"name": "Fluente", "text": "L'incantesimo può muoversi e cambiare forma"},
-    "Terra": {"name": "Duratura", "text": "Durata lunghissima"},
-    "Ventus": {"name": "Rapida", "text": "Tempo di lancio ridotto"},
-    "Mens": {"name": "In rete", "text": "Colpisce più bersagli"},
-    "Anima": {"name": "Vincolante", "text": "Crea un legame spirituale duraturo"},
-    "Vis": {"name": "Sovraccarica", "text": "Potenza molto aumentata"},
-    "Vita": {"name": "Adattiva", "text": "Si evolve secondo le circostanze"},
-    "Spatium": {"name": "Ancorata", "text": "Non può essere spostata o dissolta"},
-    "Tempus": {"name": "Sincronizzata", "text": "Si attiva in un momento preciso"},
-}
-
 
 class SferaNonValida(ValueError):
     pass
@@ -250,36 +210,3 @@ def imposta_giudizio(db: Session, sfera: Sfera, altra_id: int, giudizio: str | N
     else:
         riga.giudizio = _giudizio(giudizio)
     db.flush()
-
-
-def seed_righe() -> list[dict]:
-    """I valori di partenza, sfera per sfera, nella forma che `crea` e `imposta_giudizio` ricevono: «forte con tutte»
-    e «pericolosa con tutte le altre» diventano il giudizio predefinito, il resto un giudizio per coppia (a pari
-    sfera vale il più severo)."""
-    out = []
-    for s in SEED_SFERE:
-        k = s["key"]
-        c, m = SEED_COMPAT.get(k, {}), SEED_METAMAGIE.get(k)
-        giudizi: dict[str, str] = {}
-        for campo, g in (("strong", "S"), ("weak", "W"), ("dangerous", "D")):
-            for altra in c.get(campo, ()):
-                giudizi[altra] = g
-        out.append({"codice": k, "elemento": s["it"], "campo": s["field"],
-                    "compat_predefinita": "D" if c.get("dangerous_all") else "S" if c.get("strong_all") else "N",
-                    "nota_compat": c.get("note"), "metamagia": (m["name"], m["text"]) if m else None,
-                    "pura": bool(s.get("pure")), "giudizi": giudizi})
-    return out
-
-
-def assicura_seed(db: Session) -> None:
-    """Le sfere di partenza, create se il catalogo non ne ha (DB di sviluppo o di test appena svuotato)."""
-    if _tutte(db):
-        return
-    righe = seed_righe()
-    nate: dict[str, Sfera] = {}
-    for r in righe:
-        nate[r["codice"]] = crea(db, **{k: v for k, v in r.items() if k != "giudizi"})
-        catalogo.aggiungi_alias(db, nate[r["codice"]].voce, r["elemento"])  # «Fuoco» trova Ignis
-    for r in righe:
-        for altra, giudizio in r["giudizi"].items():
-            imposta_giudizio(db, nate[r["codice"]], nate[altra].voce_id, giudizio)

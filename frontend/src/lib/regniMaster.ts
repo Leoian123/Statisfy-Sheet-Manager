@@ -1,5 +1,6 @@
 // I regni sullo schermo del Master (D289–D326): solo come si dicono le cose al tavolo e come si controllano i moduli
 // prima di mandarli. Le regole (quote, successione, dovuto, dominio) le applica il server; qui si leggono i suoi campi.
+import { nomePortatore } from "./portatori.ts";
 import type { AvvisoRegno, EntitaRegno, Evento, ModificatoreRegno } from "../api/regni";
 import { testoOrologio } from "./missioni.ts";
 import { secondiAnno, secondiGiorno, secondiUnita } from "./vocabolari.ts";
@@ -48,10 +49,10 @@ export function erroreQuote(righe: { id: number | null; quota: string }[], cosa:
 
 /** Il nome di un'entità o un testo per il vuoto. */
 export const nomeChi = (e: Pick<EntitaRegno, "nome"> | null | undefined, vuoto = "nessuno"): string => e?.nome || vuoto;
-const TIPI: Record<string, string> = { pg: "PG", npc: "PNG", regno: "regno", seggio: "seggio" };
+const TIPI: Record<string, string> = { regno: "regno", seggio: "seggio" };
 /** «Aldric (PNG)». */
 export const chiConTipo = (e: Pick<EntitaRegno, "nome" | "tipo"> | null | undefined, vuoto = "nessuno"): string =>
-  e ? `${e.nome} (${TIPI[e.tipo] ?? e.tipo})` : vuoto;
+  e ? `${e.nome} (${TIPI[e.tipo] ?? nomePortatore(e.tipo)})` : vuoto;
 
 /** Un modificatore come si legge: «+5 Ricchezza», «−10% Ordine». */
 export function testoModificatore(m: Pick<ModificatoreRegno, "misura" | "tipo" | "valore">): string {

@@ -1,12 +1,12 @@
 // Il tempo fuori dagli scontri (/api/tempo, solo Master): chi, per quanto e facendo cosa. Le regole di rigenerazione
 // stanno nei dati delle risorse e le applica solo il server.
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 
 export type Contesto = Risposte["Contesto"];
 export type TempoEsito = Risposte["TempoAvanzaNuovoEsito"];
 
-export type TipoPortatore = Risposte["TipoPortatore"];
 export type PortatoreTempo = Risposte["PortatoreTempo"];
 
 export const tempoApi = {

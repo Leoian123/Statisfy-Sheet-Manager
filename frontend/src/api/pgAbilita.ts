@@ -2,6 +2,7 @@
 // personaggio conosce quella definizione del catalogo»: indica la definizione per id e non ne copia né il nome né la
 // meccanica. Ciò che arriva qui è l'abilità effettiva, calcolata dal server a ogni lettura: la definizione più le
 // particolarità dell'istanza. Le abilità di un PG arrivano anche con la sua scheda (`Character.abilita`).
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { AbilitaNuova } from "./abilita";
@@ -11,7 +12,6 @@ export type AbilitaConcessa = Risposte["AbilitaConcessa"];
 export type Particolarita = Risposte["Particolarita"];
 export type Percorso = Risposte["Percorso"];
 export type AbilitaConosciuta = Risposte["AbilitaConosciuta"];
-export type TipoPossessore = "pg" | "npc";
 export type Conosciute = Risposte["Conosciute"];
 export type FlussoOltreX = Risposte["FlussoOltreX"];
 export type Avanzamento = Risposte["Avanzamento"];
@@ -32,9 +32,9 @@ export const pgAbilitaApi = {
   overcast: (uso: number, overcast: boolean) => request<Risposte["AbilitaUsiModificaEsito"]>("PATCH", `/abilita/usi/${uso}`, { overcast }),
   /** Il Master dice se il backlash di un uso è avvenuto (D391): il registro, non applica né toglie lo status. */
   backlashAvvenuto: (uso: number, avvenuto: boolean) => request<Risposte["AbilitaUsiModificaEsito"]>("PATCH", `/abilita/usi/${uso}`, { backlash_avvenuto: avvenuto }),
-  di: (tipo: TipoPossessore, id: number) => request<Conosciute>("GET", `/abilita/portatori/${tipo}/${id}`),
+  di: (tipo: TipoPortatore, id: number) => request<Conosciute>("GET", `/abilita/portatori/${tipo}/${id}`),
   /** Dà un'abilità del catalogo. Se nel catalogo deriva da una skill che il personaggio conosce, apre il ramo. */
-  dai: (tipo: TipoPossessore, id: number, body: { abilita_id: number; grado?: number; pct?: number }) =>
+  dai: (tipo: TipoPortatore, id: number, body: { abilita_id: number; grado?: number; pct?: number }) =>
     request<Conosciute>("POST", `/abilita/portatori/${tipo}/${id}`, body),
   imposta: (istanza: number, body: { grado?: number; pct?: number; cicli_chiusi?: number }) =>
     request<Conosciute>("PATCH", `/abilita/istanze/${istanza}`, body),

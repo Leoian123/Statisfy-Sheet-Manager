@@ -244,7 +244,7 @@ class RaccontoSessioneImprovvisati(Forma):
     data: DataLetta | None
     chi: str
     abilita: str
-    scontro_id: float | None
+    scontro_id: int | None
     livello: int = forse()
 
 
@@ -254,7 +254,7 @@ class RaccontoSessioneBacklash(Forma):
     data: DataLetta | None
     chi: str
     abilita: str
-    scontro_id: float | None
+    scontro_id: int | None
     fascia: str | None
     fascia_nome: str
     gravita: int | None = forse()
@@ -266,12 +266,12 @@ class RaccontoSessioneRicompense(Forma):
     pg_id: int
     pg: str
     exp_pct: float | None
-    oggetto_id: float | None
+    oggetto_id: int | None
     oggetto: str | None
     quantita: float | None
     scontro_id: int | None
     scontro: str | None
-    incontro_id: float | None
+    incontro_id: int | None
     ora_gioco: int | None
     partecipazione_id: int | None
 

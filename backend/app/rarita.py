@@ -16,7 +16,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import quadro
 from .models import Rarita
 
 COLONNE = ("nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello", "valore_oggetto")
@@ -55,16 +54,6 @@ def riga_valida(chiave: Any, dati: Any) -> dict:
     if f is not None and (not isinstance(f, int) or isinstance(f, bool) or f < 0):
         raise RaritaNonValida(f"Rarità «{chiave}»: fino_al_livello è vuoto o un intero da 0 in su.")
     return out
-
-
-def semina(db: Session) -> int:
-    """Le rarità del seme che mancano (per chiave). Ritorna quante ne ha scritte."""
-    presenti = set(db.scalars(select(Rarita.chiave)))
-    nuove = [Rarita(chiave=r["chiave"], **riga_valida(r["chiave"], r)) for r in quadro.sezione("rarita")
-             if r["chiave"] not in presenti]
-    db.add_all(nuove)
-    db.flush()
-    return len(nuove)
 
 
 def imposta(db: Session, chiave: str, dati: dict) -> str:

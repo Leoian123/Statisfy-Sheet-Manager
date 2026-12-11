@@ -98,6 +98,10 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
     },
     richieste,
     {
+      key: "organizzazioni", label: "Organizzazioni", icon: "flag", to: "/organizzazioni",
+      match: (p) => p.startsWith("/organizzazioni"), tabs: [],
+    },
+    {
       key: "diario", label: "Diario", icon: "book", to: "/diario",
       match: (p) => p.startsWith("/diario") || p.startsWith("/legami") || p.startsWith("/regni") || p.startsWith("/calendario"),
       tabs: [{ label: "Pagine", to: "/diario" }, { label: "Calendario", to: "/calendario" }, { label: "Legami", to: "/legami" }, { label: "Regni", to: "/regni" }],

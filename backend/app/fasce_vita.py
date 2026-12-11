@@ -27,29 +27,13 @@ class FasceNonValide(ValueError):
     pass
 
 
-def _revisione_0121():
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0121_scontro_dopo_tavolo.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0121", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """Lo status «Privo di sensi» e le fasce della vita (revisione 0121) su un DB che non li ha."""
-    db.flush()
-    out = _revisione_0121().semina(db.connection())
-    memo.dimentica(db)
-    return out
-
-
 def tutte(db: Session) -> list[dict]:
     """[{id, nome, soglia}] dalla più alta. Senza righe (un DB prima del seed), quelle di partenza."""
     righe = list(db.scalars(select(FasciaVita).order_by(FasciaVita.soglia.desc())))
     if not righe:
-        return [{"id": None, **f} for f in _revisione_0121().fasce_seme(None)]
+        from . import mondo  # import locale: il mondo di partenza usa il catalogo
+        righe_seme = mondo.file_del_mondo()["tabelle"]["fascia_vita"]
+        return [{"id": None, **f} for f in sorted(righe_seme, key=lambda f: -f["soglia"])]
     return [{"id": r.id, "nome": r.nome, "soglia": float(r.soglia)} for r in righe]
 
 

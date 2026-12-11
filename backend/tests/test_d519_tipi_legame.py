@@ -9,7 +9,7 @@ from app import config
 from app import tipi_legame as TL
 from app.db import SessionLocal, engine
 from app.models import Legame, SegretoLegame, TipoLegame, Voce
-from conftest import tipo_legame
+from conftest import revisione, tipo_legame
 from migrations.runner import _config, prepara, verifica
 
 L, U = "/api/legami", "/api/legami/impostazioni"
@@ -22,7 +22,7 @@ def _ok(r, atteso=200):
 
 def test_i_tipi_di_partenza_sono_voci_del_catalogo(client, master):
     m = _ok(client.get(L, headers=master))
-    nomi = [n for n, _ in TL._revisione_0129().BASE.values()]
+    nomi = [n for n, _ in revisione("0129").BASE.values()]
     assert [t["nome"] for t in m["tipi"]] == nomi
     with SessionLocal() as db:
         for t in m["tipi"]:

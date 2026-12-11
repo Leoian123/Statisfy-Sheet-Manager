@@ -97,6 +97,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, event, func, or_, select, update
 from sqlalchemy.orm import Session, object_session
 
+from . import attori
+from .portatore import e_portatore
+from . import portatore as PT
 from . import concessioni as CN
 from . import accesso, decisioni, gruppi, inneschi, rules
 from . import organizzazioni as OR
@@ -185,14 +188,14 @@ class AllegatoIn(BaseModel):
 class OrigineIn(BaseModel):
     """Chi ha aperto la missione: un PG, un PNG, o il Mondo (senza id)."""
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["pg", "npc", "mondo"]
+    tipo: Literal["pg", "npc", "creatura", "mondo"]
     id: int | None = None
 
 
 class CommittenteIn(BaseModel):
     """Chi giudica (D246): un PG, un PNG, il Mondo o nessuno (gli ultimi due senza id)."""
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["pg", "npc", "mondo", "nessuno"]
+    tipo: Literal["pg", "npc", "creatura", "mondo", "nessuno"]
     id: int | None = None
 
 
@@ -560,7 +563,7 @@ def immortale(x) -> bool:
 def _chiave_immortale(db: Session, k: dict) -> bool:
     """`immortale` per un membro come lo dicono l'istantanea o `gruppi.chiave_api` ({tipo, id}). Chi non c'è più
     (D263) resta com'era registrato: non si sa più chi fosse, e una consegna non gli arriva comunque."""
-    modello = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}.get(k.get("tipo"))
+    modello = PT.MODELLI.get(k.get("tipo"))
     if modello is None or k.get("id") is None:
         return k.get("tipo") == "assente"
     x = db.get(modello, k["id"])
@@ -819,8 +822,7 @@ def _nome_portatore(p) -> str:
 
 def _entita(db: Session, tipo: str, eid: int | None) -> dict:
     """{tipo, id, nome, presente} di un PG, un PNG, un esemplare, un gruppo, un regno o una voce."""
-    modello = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza, "gruppo": Regno, "regno": Regno,
-               "voce": Voce}[tipo]
+    modello = {**PT.MODELLI, "gruppo": Regno, "regno": Regno, "voce": Voce}[tipo]
     x = db.get(modello, eid) if eid is not None else None
     if x is None:
         return {"tipo": tipo, "id": eid, "nome": "", "presente": False}
@@ -832,21 +834,20 @@ def _entita(db: Session, tipo: str, eid: int | None) -> dict:
 
 
 def _origine_api(db: Session, m: Missione) -> dict:
-    if m.origine_pg_id is not None:
-        return _entita(db, "pg", m.origine_pg_id)
-    if m.origine_npc_id is not None:
-        return _entita(db, "npc", m.origine_npc_id)
+    chi = attori.chi_e(db, m.origine_portatore_id)
+    if chi is not None:
+        return _entita(db, *chi)
     if m.origine_nome:  # c'era un'origine e non c'è più
         return {"tipo": "assente", "id": None, "nome": m.origine_nome, "presente": False}
     return {"tipo": "mondo", "id": None, "nome": "il Mondo", "presente": True}
 
 
 def _committente_api(db: Session, f: MissioneFinale) -> dict:
-    if f.committente_pg_id is not None:
-        return {**_entita(db, "pg", f.committente_pg_id), "vivo": True}
-    if f.committente_npc_id is not None:
-        n = db.get(Npc, f.committente_npc_id)
-        return {**_entita(db, "npc", f.committente_npc_id), "vivo": n is not None and archivio.vivo(db, n)}
+    chi = attori.chi_e(db, f.committente_portatore_id)
+    if chi is not None:
+        x = PT.entita(db, f.committente_portatore_id)
+        vivo = archivio.vivo(db, x) if isinstance(x, Npc) else x.viva if isinstance(x, CreaturaIstanza) else True
+        return {**_entita(db, *chi), "vivo": vivo}
     if f.committente_mondo:
         return {"tipo": "mondo", "id": None, "nome": "il Mondo", "presente": True, "vivo": True}
     if f.committente_nome:  # c'era un committente e non c'è più (D249)
@@ -904,9 +905,8 @@ def _membri_api(db: Session, p: MissionePartecipazione, momento: str) -> list[di
     out = []
     for r in db.scalars(select(MissioneMembro).where(MissioneMembro.partecipazione_id == p.id,
                                                      MissioneMembro.momento == momento).order_by(MissioneMembro.id)):
-        col = next((c for c in SI.MODELLO if getattr(r, c) is not None), None)
-        out.append({"tipo": {"pg_id": "pg", "npc_id": "npc", "creatura_id": "creatura"}[col] if col else "assente",
-                    "id": getattr(r, col) if col else None, "nome": r.nome})  # D263: senza id, non c'è più
+        tipo, ident = attori.chi_e(db, r.portatore_id) or ("assente", None)
+        out.append({"tipo": tipo, "id": ident, "nome": r.nome})  # D263: senza id, non c'è più
     return out
 
 
@@ -1158,21 +1158,20 @@ def _titolo(s: str) -> str:
 
 
 def _imposta_origine(db: Session, m: Missione, o: OrigineIn | None) -> None:
-    m.origine_pg_id = m.origine_npc_id = None
+    m.origine_portatore_id = None
     m.origine_nome = ""
     if o is None or o.tipo == "mondo":
         return
-    modello = Character if o.tipo == "pg" else Npc
-    x = db.get(modello, o.id) if o.id is not None else None
+    x = PT.prendi(db, o.tipo, o.id)
     if x is None:
         raise MissioneNonValida(f"Origine non trovata: {o.tipo} {o.id}.")
-    setattr(m, "origine_pg_id" if o.tipo == "pg" else "origine_npc_id", x.id)
+    m.origine_portatore_id = x.portatore_id
     m.origine_nome = x.name[:TITOLO_MAX]
 
 
 def imposta_allegati(db: Session, m: Missione, righe: list[AllegatoIn]) -> None:
     """Gli allegati diventano esattamente questi (D244), nell'ordine dato, senza doppioni."""
-    modelli = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza, "voce": Voce}
+    modelli = {**PT.MODELLI, "voce": Voce}
     nuovi, visti = [], set()
     for a in righe:
         if (a.tipo, a.id) in visti:
@@ -1282,7 +1281,7 @@ def _fotografa(db: Session, p: MissionePartecipazione, momento: str) -> list:
     chi = membri_del_titolare(db, p)
     for x in chi:
         db.add(MissioneMembro(partecipazione_id=p.id, momento=momento, nome=_nome_portatore(x)[:120],
-                              **{SI.COLONNA[type(x)]: x.id}))
+                              portatore_id=x.portatore_id))
     db.flush()
     return chi
 
@@ -1422,8 +1421,7 @@ def _riallinea(db: Session, chi: list, mid: int | None, pid: int | None = None, 
     if not (concedeva or _ha_concessioni(db, mid, pid)):
         return
     for x in chi:
-        if isinstance(x, (Character, Npc)):
-            CN.allinea(db, x)
+        CN.allinea(db, x)
 
 
 def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, *,
@@ -1491,8 +1489,8 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
     for f in finali_di(db, **sorgente):
         scade = (presente + f.scadenza_s if f.scadenza_s is not None else None) if da is None else f.scade_a
         c = MissioneFinale(partecipazione_id=p.id, ordine=f.ordine, titolo=f.titolo, descrizione=f.descrizione,
-                           fallimento=f.fallimento, committente_pg_id=f.committente_pg_id,
-                           committente_npc_id=f.committente_npc_id, committente_mondo=f.committente_mondo,
+                           fallimento=f.fallimento, committente_portatore_id=f.committente_portatore_id,
+                           committente_mondo=f.committente_mondo,
                            committente_nome=f.committente_nome, segreto=segreto(f), rivelato_at=rivelato(f),
                            scadenza_s=f.scadenza_s,
                            scade_a=scade, apre_missione_id=f.apre_missione_id, exp_pct=f.exp_pct)
@@ -1778,8 +1776,8 @@ def _missione_nuova(db: Session, p: MissionePartecipazione, m: Missione, obs: li
     altrimenti la apre il Master. Nella partecipazione chiusa restano non fatti (la storia)."""
     if not obs:
         return None
-    origine = (OrigineIn(tipo="npc", id=m.origine_npc_id) if m.origine_npc_id is not None
-               else OrigineIn(tipo="pg", id=m.origine_pg_id) if m.origine_pg_id is not None else None)
+    chi = attori.chi_e(db, m.origine_portatore_id)
+    origine = OrigineIn(tipo=chi[0], id=chi[1]) if chi is not None else None
     nuova = crea(db, MissioneIn(titolo=f"{m.titolo}"[:TITOLO_MAX - 10] + " (seguito)", rarita=m.rarita_id,
                                 livello_consigliato=m.livello_consigliato, origine=origine,
                                 descrizione=f"Gli obiettivi rimasti aperti di «{m.titolo}»."))
@@ -1905,7 +1903,7 @@ def elimina_obiettivo(db: Session, o: MissioneObiettivo) -> None:
 
 
 def _imposta_committente(db: Session, f: MissioneFinale, c: CommittenteIn | None) -> None:
-    f.committente_pg_id = f.committente_npc_id = None
+    f.committente_portatore_id = None
     f.committente_mondo = False
     f.committente_nome = ""
     if c is None or c.tipo == "nessuno":
@@ -1913,10 +1911,10 @@ def _imposta_committente(db: Session, f: MissioneFinale, c: CommittenteIn | None
     if c.tipo == "mondo":
         f.committente_mondo = True
         return
-    x = db.get(Character if c.tipo == "pg" else Npc, c.id) if c.id is not None else None
+    x = PT.prendi(db, c.tipo, c.id)
     if x is None:
         raise MissioneNonValida(f"Committente non trovato: {c.tipo} {c.id}.")
-    setattr(f, "committente_pg_id" if c.tipo == "pg" else "committente_npc_id", x.id)
+    f.committente_portatore_id = x.portatore_id
     f.committente_nome = x.name[:TITOLO_MAX]
 
 
@@ -2267,7 +2265,7 @@ def _detenute(db: Session, p) -> list[dict]:
     """Le missioni che il portatore detiene adesso come fonti di concessioni (D253): quelle con una partecipazione
     aperta di cui è titolare (il PG) o di cui il suo gruppo è titolare, e che concedono qualcosa. Solo un immortale
     (D271): un PNG del gruppo no. La cittadinanza non conta (D320): la missione di un regno la detiene chi la fa."""
-    if not isinstance(p, (Character, Npc)) or p.id is None or not immortale(p):
+    if not e_portatore(p) or not immortale(p):
         return []
     che_concedono = CN.esterne_che_concedono(db, TIPO_FONTE)
     if not che_concedono:  # quasi sempre: nessuna missione concede nulla
@@ -2319,7 +2317,7 @@ def _detenute_partecipazioni(db: Session, p) -> list[dict]:
     """Le partecipazioni aperte che il portatore detiene adesso come fonti di concessioni (D273): quelle di cui è
     titolare (il PG) o di cui il suo gruppo è titolare, e che concedono qualcosa. Solo un immortale (D271). Quella di
     un regno la detiene chi fa la stessa missione con una partecipazione aperta sua (D320), non il cittadino."""
-    if not isinstance(p, (Character, Npc)) or p.id is None or not immortale(p):
+    if not e_portatore(p) or not immortale(p):
         return []
     che_concedono = CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)
     if not che_concedono:
@@ -2398,8 +2396,7 @@ def membri_cambiati(db: Session, chi: list) -> None:
     gruppo concedono comincia o smette di valere per loro (D253)."""
     if chi and (CN.esterne_che_concedono(db, TIPO_FONTE) or CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)):
         for x in chi:
-            if isinstance(x, (Character, Npc)):
-                CN.allinea(db, x)
+            CN.allinea(db, x)
 
 
 # ---------------------------------------------------------------- condividere (D267, D274)

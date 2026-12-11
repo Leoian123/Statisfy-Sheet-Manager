@@ -9,8 +9,9 @@ from .base import Forma, campo, forse
 from .backlash import FasciaBacklash
 from .calendari import LunaAllOra
 from .catalogo import RigaDaCompletare, SezMagia
-from .classi import TipoProponibile
+from .classi import ClassePosseduta, TipoProponibile
 from .comuni import Breve, EntitaNome
+from .devozione import Devozione
 from .famigli import Stalla
 from .fonti import RichiestaRamo
 from .forgia import ExpMode, ExpRow, ForgeEntry, RestEsitoPersonaggiScatti
@@ -31,7 +32,7 @@ from .scontri import Battle, RollRequestSpec
 from .talenti import TalentoPosseduto
 from .tavolo import FasciaVita
 from .tempo import Contesto, PortatoreTempo, TempoEsito, TipoPortatore
-from .titoli import Concedibili
+from .titoli import Concedibili, TitoloPosseduto
 from .visione import SpiegazioneVisione
 
 
@@ -75,6 +76,24 @@ class EsitoPng(Forma):
     npc: Npc
     note: list[str]
     creata: bool = forse()
+
+
+class EsemplareFonti(Forma):
+    id: int
+    nome: str
+    livello: int
+    classi: list[ClassePosseduta]
+    titoli: list[TitoloPosseduto]
+    talenti: list[TalentoPosseduto]
+    devozioni: list[Devozione]
+
+
+class EsitoEsemplare(Forma):
+    """D522: una fonte data a un esemplare di creatura, o tolta: ciò che l'esemplare possiede adesso, e le note."""
+    creatura: EsemplareFonti
+    note: list[str]
+    classe_id: int = forse("una classe data: quale")
+    creata: bool = forse("una classe data per nome: se è nata adesso")
 
 
 class NuovoOut(Forma):

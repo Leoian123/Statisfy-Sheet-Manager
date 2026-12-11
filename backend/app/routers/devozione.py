@@ -15,11 +15,11 @@ from sqlalchemy.orm import Session
 
 from .. import devozione
 from .. import risposte as RISP
-from ..accesso import pg_esistente, png_esistente
+from ..accesso import esemplare_esistente, pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from ..rotte import fai, png, scheda
+from ..rotte import esemplare, fai, png, scheda
 
 router = APIRouter(prefix="/api/devozione", tags=["devozione"], dependencies=[Depends(require_master)])
 
@@ -57,3 +57,17 @@ def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Se
 def togli_png(npc_id: int, dio_id: int, db: Session = Depends(get_db)):
     n = png_esistente(db, npc_id)
     return png(db, n, fai(devozione.DevozioneNonValida, devozione.togli, db, n, dio_id))
+
+
+@router.post("/creatura/{esemplare_id}", status_code=201, responses=RISP.forma(RISP.EsitoEsemplare, 201))
+def dai_creatura(esemplare_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Lo stesso per un esemplare di creatura (D522)."""
+    e = esemplare_esistente(db, esemplare_id)
+    _, note = fai(devozione.DevozioneNonValida, devozione.dai, db, e, data.dio_id, applicata_da=user.id)
+    return esemplare(db, e, note)
+
+
+@router.delete("/creatura/{esemplare_id}/{dio_id}", responses=RISP.forma(RISP.EsitoEsemplare))
+def togli_creatura(esemplare_id: int, dio_id: int, db: Session = Depends(get_db)):
+    e = esemplare_esistente(db, esemplare_id)
+    return esemplare(db, e, fai(devozione.DevozioneNonValida, devozione.togli, db, e, dio_id))

@@ -93,7 +93,7 @@ def test_two_sessions_changing_stats_conflict(client):
 
 def test_the_four_system_stats_always_exist(client, master, p1):
     r = client.post("/api/characters", headers=p1, json={
-        "name": "Nuovo", "classe_id": id_classe(rules.CLASSES[0]["name"]), "regno_id": id_regno("valeria"),
+        "name": "Nuovo", "classe_id": id_classe("Guerriero"), "regno_id": id_regno("valeria"),
         "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}})
     assert r.status_code == 201, r.text
     c = r.json()
@@ -102,7 +102,7 @@ def test_the_four_system_stats_always_exist(client, master, p1):
         pg = db.get(Character, c["id"])
         with pytest.raises(statistiche.StatisticaNonValida, match="STR non si può rimuovere"):
             statistiche.salva(db, pg, statistiche.righe(pg)[1:])
-        assert all(s.di_sistema for s in statistiche.assicura_sistema(db))
+        assert {s.codice for s in db.scalars(select(Statistica)) if s.di_sistema} == set(rules.BASE_STATS)
     senza = [s for s in c["stats"] if s["code"] != "VIT"]
     assert client.patch(f"/api/characters/{c['id']}", json={"stats": senza}, headers=master).status_code == 422
     # eliminato il PG, le sue righe spariscono con lui; le voci del catalogo restano

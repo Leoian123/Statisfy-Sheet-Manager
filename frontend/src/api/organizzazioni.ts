@@ -2,6 +2,7 @@
 // requisiti, le organizzazioni (regni, party, associazioni, gilde, casati), i ranghi e i membri. Tutto per id; le
 // regole (esclusiva, numeri, requisiti, capo, seggio) le applica solo il server. I pezzi del regno (seggi,
 // possedimenti, relazioni) restano nelle rotte `/api/regni`. Le viste del giocatore hanno il loro client.
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 
@@ -13,7 +14,6 @@ const O = "/organizzazioni";
 
 export type FlagTipo = Risposte["FlagTipo"];
 export type GenereRequisito = Risposte["GenereRequisito"];
-export type TipoMembro = Risposte["TipoMembro"];
 export type Requisito = Risposte["Requisito"];
 /** Come si manda un requisito: la voce per id, o il livello minimo. */
 export interface RequisitoIn { genere: GenereRequisito; voce_id?: number | null; livello?: number | null }
@@ -32,7 +32,7 @@ export interface OrgCorpo {
   sede_id?: number | null; nel_regno_id?: number | null;
 }
 export interface RangoCorpo { nome?: string; ordine?: number; max_membri?: number | null; capo?: boolean; seggio_id?: number | null; guida?: boolean }
-export interface MembroCorpo { tipo: TipoMembro; id: number; rango_id?: number | null; forza?: boolean }
+export interface MembroCorpo { tipo: TipoPortatore; id: number; rango_id?: number | null; forza?: boolean }
 
 export const organizzazioniApi = {
   elenco: () => request<Risposte["OrganizzazioniEsito"]>("GET", O),
@@ -48,10 +48,10 @@ export const organizzazioniApi = {
   // i membri (D330, D331)
   entra: (id: number, b: MembroCorpo) => request<Organizzazione & Consegne>("POST", `${O}/${enc(id)}/membri`, b),
   /** D495: lo stesso rango a più membri; tutto o niente, un evento nella storia. */
-  membriInBlocco: (id: number, membri: { tipo: TipoMembro; id: number }[], rango_id: number | null) =>
+  membriInBlocco: (id: number, membri: { tipo: TipoPortatore; id: number }[], rango_id: number | null) =>
     request<Risposte["OrganizzazioniMembriInBloccoModificaEsito"]>("PATCH", `${O}/${enc(id)}/membri/in-blocco`, { membri, rango_id }),
   rango: (id: number, b: MembroCorpo) => request<Risposte["OrganizzazioniMembriModificaEsito"]>("PATCH", `${O}/${enc(id)}/membri`, b),
-  esce: (id: number, b: { tipo: TipoMembro; id: number }) => request<Organizzazione & Consegne>("POST", `${O}/${enc(id)}/membri/esce`, b),
+  esce: (id: number, b: { tipo: TipoPortatore; id: number }) => request<Organizzazione & Consegne>("POST", `${O}/${enc(id)}/membri/esce`, b),
   // i ranghi (D330)
   creaRango: (id: number, b: RangoCorpo & { nome: string }) => request<Organizzazione>("POST", `${O}/${enc(id)}/ranghi`, b),
   modificaRango: (rid: number, b: RangoCorpo) => request<Organizzazione>("PATCH", `${O}/ranghi/${enc(rid)}`, b),

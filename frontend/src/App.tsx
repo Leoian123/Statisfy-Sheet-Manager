@@ -29,6 +29,7 @@ import { Incanto } from "./pages/Incanto";
 import { Account, ForcedPassword } from "./pages/Account";
 import { Amministrazione } from "./pages/Amministrazione";
 import { Missioni } from "./pages/Missioni";
+import { Organizzazioni } from "./pages/Organizzazioni";
 import { Regni } from "./pages/Regni";
 import { RegniMaster } from "./pages/RegniMaster";
 import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
@@ -76,6 +77,7 @@ function Gate() {
           <Route path="/diario" element={<Diario />} />
           <Route path="/legami" element={<Legami />} />
           <Route path="/regni" element={<Regni />} />
+          <Route path="/organizzazioni" element={<Organizzazioni />} />
           <Route path="/calendario" element={<Calendario />} />
           <Route path="/richieste" element={<Richieste />} />
           <Route path="/richieste/incanto" element={<Incanto />} />

@@ -42,7 +42,7 @@ def test_status_a_un_pg_dalla_plancia(client, master):
     veleno = next(x for x in sc2["state"]["combattenti"]["p1"]["status"] if x["nome"] == "Veleno")
     assert veleno.get("stack") == 2
     assert any(x.get("k") == "master" and "Veleno" in x["t"] for x in sc2["state"]["registro"])
-    assert any(i.pg_id == 1 for i in istanze(pg_id=1))  # nelle tabelle, non solo nello stato
+    assert istanze(pg_id=1)  # nelle tabelle, non solo nello stato
     # la versione vecchia non passa
     assert metti(client, master, sc, "p1", status="Gelo").status_code == 409
 

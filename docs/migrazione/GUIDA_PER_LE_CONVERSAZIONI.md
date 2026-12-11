@@ -21,7 +21,7 @@ Da leggere prima di rispondere a una domanda sul progetto. Contiene solo ciò ch
 | Il perché di una regola, e la sua storia | [DECISIONI.md](DECISIONI.md) (indice), poi [game design](DECISIONI_GAME_DESIGN.md) o [tecniche](DECISIONI_TECNICHE.md), per numero o per ricerca |
 | Che cosa non è deciso, che cosa il programma non fa ancora, quali regole non hanno test | le sezioni «Non deciso», «Da fare nel programma» e «Regole senza test» di ogni file di REGOLE/ |
 | Come sono fatte le tabelle | [SCHEMA_TABELLE.md](SCHEMA_TABELLE.md) (generato dal codice); le spiegazioni in [SCHEMA.md](SCHEMA.md) |
-| Cosa non è ancora stato provato | [DA_RIVEDERE.md](DA_RIVEDERE.md) |
+| Cosa resta da correggere o da guardare a schermo | [DA_RIVEDERE.md](DA_RIVEDERE.md) |
 | Cosa attende una risposta dell'autore | [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md) |
 
 I documenti di passo (`D…_…`, `PASSO…`, `PIANO_…`, proposte, audit) sono in [archivio/](archivio/): sono storia e possono riportare regole poi corrette. Non usarli come fonte.

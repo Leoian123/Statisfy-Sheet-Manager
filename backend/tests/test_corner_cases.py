@@ -194,14 +194,14 @@ def test_death_at_low_level_and_repeated(client, master, p1):
     c = client.post("/api/characters", headers=p1, json=body).json()
     url = f"/api/characters/{c['id']}"
     for _ in range(3):
-        r = client.post(f"{url}/death", headers=p1, json={"hubris": True, "respawn": "here"})
+        r = client.post(f"{url}/death", headers=master, json={"hubris": True, "respawn": "here"})
         assert r.status_code == 200 and r.json()["level"] == 1 and r.json()["death"]["protected"]
         assert r.json()["resources"]["hp"] == 1
     for _ in range(3):
         client.post(f"{url}/level-up", headers=master)
-    r = client.post(f"{url}/death", headers=p1, json={"hubris": True})
+    r = client.post(f"{url}/death", headers=master, json={"hubris": True})
     assert r.json()["level"] == 1 and r.json()["exp_pct"] == 0  # 4 − 3 = 1, mai sotto 1
-    assert client.post(f"{url}/death", headers=p1, json={"respawn": "altrove"}).status_code == 422
+    assert client.post(f"{url}/death", headers=master, json={"respawn": "altrove"}).status_code == 422
     # i punti investiti restano ma il residuo non va sotto zero
     assert r.json()["free_points"]["left"] >= 0
 

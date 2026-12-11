@@ -35,9 +35,10 @@ from datetime import datetime, timezone
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import memo, regole, rules
 from .mech import CD_SECONDI
-from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, CreaturaIstanza, EventoPartecipante, Innesco, Npc, OggettoIstanza,
+from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, OggettoIstanza,
                      Possedimento, Regno, TempoVissuto, ToccoTempo)
 
 FLAG_FERMO = "fermo_nel_tempo"
@@ -45,9 +46,9 @@ GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
 NOTA_MAX = 500
 SCELTE = _SCELTE_CONTATTO
 # l'entità condivisa che un PG tocca, per tipo: la colonna di `tocco_tempo` e di `contatto_tempo`, e il nome nell'API
-COLONNA = {Character: "su_pg_id", Npc: "su_npc_id", CreaturaIstanza: "su_creatura_id",
+COLONNA = {**{m: f"su_{PT.CAMPO[t]}" for t, m in PT.MODELLI.items()},
            OggettoIstanza: "su_oggetto_id", Regno: "su_regno_id", Possedimento: "su_possedimento_id"}
-TIPO = {"su_pg_id": "pg", "su_npc_id": "npc", "su_creatura_id": "creatura", "su_oggetto_id": "oggetto",
+TIPO = {**{f"su_{c}": t for c, t in PT.TIPO_DI_CAMPO.items()}, "su_oggetto_id": "oggetto",
         "su_regno_id": "regno", "su_possedimento_id": "luogo"}  # D481: un luogo è un possedimento
 TOCCO, LETTURA = "tocco", "lettura"
 
@@ -486,8 +487,8 @@ def _entita_di(c) -> tuple[str, int] | tuple[None, None]:
 
 def _nome_entita(db: Session, tipo: str | None, eid: int | None) -> str:
     from . import status_istanze as SI
-    if tipo in ("pg", "npc", "creatura"):
-        p = db.get(SI.TIPI[tipo], eid)
+    if tipo in PT.TIPI:
+        p = PT.prendi(db, tipo, eid)
         return SI.nome_di(p) if p is not None else ""
     if tipo == "oggetto":
         o = db.get(OggettoIstanza, eid)
@@ -591,24 +592,3 @@ def quadro(db: Session) -> dict:
             "frontiera": {"ora": f, "calendario": tempo.calendario(db, f)["testo"]} if f is not None else None,
             "scarto_massimo_s": scarto_massimo(db), "presenti": out_pg, "gruppi": out_g, "eventi": eventi,
             "avvisi_eventi": avvisi_eventi(db, el), "contatti": [contatto_api(db, c) for c in contatti(db)]}
-
-
-# ---------------------------------------------------------------- il seme
-
-def _revisione_0108():
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0108_presenti.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0108", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> int | None:
-    """Lo status «Fermo nel tempo» e la regola dello scarto massimo (revisione 0108) su un DB che non li ha. Ritorna
-    l'id dello status."""
-    db.flush()
-    sid = _revisione_0108().semina(db.connection())
-    memo.dimentica(db)
-    return sid

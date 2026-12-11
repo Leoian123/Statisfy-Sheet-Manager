@@ -30,7 +30,7 @@ nomi dei flag). Cambia solo con il codice e ha **una fonte sola**.
 - Giusto (contenuto): le statistiche derivate sono voci del catalogo con la formula come dato (D412); la durata del
   turno è la regola `turno_secondi`, e il frontend la riceve dal server (D524).
 - Sbagliato (contenuto): le razze dell'ambientazione che il wizard propone sono testi nel codice, `rules.RACE_TEMPLATES`
-  (`backend/app/rules.py:1208`), invece che voci del catalogo delle razze.
+  (`backend/app/rules.py:1173`), invece che voci del catalogo delle razze.
 
 **Vocabolari del motore e vocabolari del mondo.** Un vocabolario del motore è chiuso: il motore ha un ramo di codice
 per ogni valore, quindi sta in Python, in un punto solo, e il frontend lo riceve dal server invece di ricopiarlo. Un
@@ -44,7 +44,7 @@ toccare il codice.
 - Giusto (mondo): il tipo di relazione fra regni e il tipo di legame della mappa sono voci del catalogo
   (`tipo_relazione`, `tipo_legame`), indicate per id.
 - Sbagliato (mondo): i tipi di skill del wizard della Forgia sono un elenco nel codice, `rules.SKILL_TYPES`
-  (`backend/app/rules.py:1157`), mentre le categorie di skill sono già voci del catalogo (`categoria_skill`).
+  (`backend/app/rules.py:1119`), mentre le categorie di skill sono già voci del catalogo (`categoria_skill`).
 
 ## 3. Prima di aggiungere una colonna, una costante, un enum o un tipo
 
@@ -59,8 +59,8 @@ Rispondi in ordine; la prima risposta «sì» decide.
    ramo: si scrive con i pezzi (una condizione dell'abilità, una concessione, un parametro). Se i pezzi non bastano,
    **manca un pezzo**: chiedi quale, non «che cosa deve succedere in questo caso» (D112, D119).
 4. **È grammatica del motore?** → se esiste già, importala da dove sta; se è nuova, chiedi prima di scriverla.
-5. **Si lega a un portatore** (PG, PNG, esemplare)? → segui la forma che c'è e dichiara quali portatori ammette.
-   Un'entità `portatore` unica è un punto aperto: non introdurla da solo.
+5. **Si lega a un portatore** (PG, PNG, esemplare)? → una colonna `portatore_id` verso `portatore` (D522, D522-T), che
+   ammette ogni portatore. Tipi, classi ed etichette stanno in `backend/app/portatore.py`.
 6. **È un tipo TypeScript?** → rispecchia ciò che il server manda; non ridefinire tipi, etichette o elenchi che il
    server già fornisce.
 7. **Nessuna delle precedenti** → è un dettaglio tecnico: vedi l'albero qui sotto.

@@ -32,15 +32,13 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-import importlib.util
 import math
-from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo, concessioni, creature, maledizioni, memo, regole, risorse, rules, statistiche
+from . import catalogo, concessioni, creature, maledizioni, quadro, regole, risorse, rules, statistiche
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import status as ST
@@ -57,64 +55,22 @@ class FamiglioNonValido(ValueError):
     pass
 
 
-def _revisione_0074():
-    """La revisione 0074, che porta il seme di «Legame permanente»: un dato solo per i DB nuovi e quelli migrati."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0074_specie_e_famigli.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0074", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> int:
-    """Lo status «Legame permanente» (D344) su un DB che non lo ha: quello della revisione 0074. Ritorna l'id."""
-    db.flush()
-    sid = _revisione_0074().semina(db.connection())
-    memo.dimentica(db)
-    return sid
-
-
-def _revisione_0084():
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0084_stalle.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0084", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_posti(db: Session) -> int | None:
-    """La misura «Posti per pet» (D376) su un DB che non ne ha una con il flag: quella della revisione 0084."""
-    db.flush()
-    mid = _revisione_0084().semina_posti(db.connection())
-    memo.dimentica(db)
-    return mid
-
-
-def _revisione_0085():
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0085_legame.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0085", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_legame(db: Session) -> int | None:
-    """La risorsa «Legame» (D377) su un DB che non ne ha una con il flag: quella della revisione 0085."""
-    db.flush()
-    rid = _revisione_0085().semina_legame(db.connection())
-    memo.dimentica(db)
-    return rid
-
-
 def ramo(db: Session) -> set[int]:
     """Gli status che legano: quelli con il flag `legame_permanente`, proprio o ereditato."""
     return {d["id"] for d in ST.definizioni(db) if FLAG in d["flags"]}
 
 
 def status_legame(db: Session) -> int:
-    """Lo status con cui si lega: il primo senza genitore con il flag; nasce se manca (D6)."""
+    """Lo status con cui si lega: il primo senza genitore con il flag; nasce se manca (D6), come il
+    file del seme lo scrive (D529)."""
     sid = next((d["id"] for d in ST.definizioni(db) if d["parent_id"] is None and FLAG in d["flags_propri"]), None)
-    return sid if sid is not None else assicura_seed(db)
+    if sid is not None:
+        return sid
+    v = next(x for x in quadro.file_del_seme()["voci"] if x["tipo"] == "status" and not x["dati"]["parent_id"]
+             and any(r["flag"] == FLAG for r in x["righe"].get("voce_flag", ())))
+    nome = v["nome"] if ST.id_di(db, v["nome"]) is None else f"{v['nome']} (famigli)"
+    return ST.crea(db, nome, descrizione=v["descrizione"], flags=[r["flag"] for r in v["righe"]["voce_flag"]],
+                   **{k: v["dati"][k] for k in ("polarita", "dispellabile", "unibile")}).voce_id
 
 
 # ---------------------------------------------------------------- la specie (D345)
@@ -217,7 +173,7 @@ def scheda(db: Session, e: CreaturaIstanza) -> dict:
     """I dati per le regole di un esemplare la cui specie ha statistiche (D345): le statistiche del suo livello, le
     risorse di sistema e quelle di cui ha la riga, con le formule di tutti, e i modificatori che ha (gli status
     addosso, le passive sue)."""
-    stats = statistiche_esemplare(db, e)
+    stats = statistiche.del_portatore(db, e)
     ris = rules.owned_resources(risorse.definizioni(db), stats, risorse.leggi_esemplare(db, e), sistema=True)
     return rules.con_modificatori({"stats": stats, "risorse": ris}, MOD.del_portatore(db, e))
 

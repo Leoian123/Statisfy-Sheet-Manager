@@ -1,6 +1,7 @@
 /* Pezzi comuni delle schermate dei regni del Master (D289–D326): i dati per i menu (regni, pezzi del catalogo, PG,
    PNG, gruppi, voci, missioni), l'azione con l'errore come messaggio, le scelte per id (mai testo libero), la durata
    lunga (anni da 360 giorni, D315), l'editor delle quote, la storia. */
+import { nomePortatore } from "../../lib/portatori";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
@@ -13,7 +14,7 @@ import { useToast } from "../Toast";
 
 export interface Opz { id: number; nome: string }
 export interface Dati {
-  regni: Regno[]; pezzi: Pezzi; pg: Opz[]; npc: Opz[]; gruppi: Opz[]; voci: VoceEditor[]; missioni: { id: number; titolo: string }[];
+  regni: Regno[]; pezzi: Pezzi; pg: Opz[]; npc: Opz[]; creature: Opz[]; gruppi: Opz[]; voci: VoceEditor[]; missioni: { id: number; titolo: string }[];
   /** D327: le sole valute (Valori e sotto) per i menu di moneta, cambi e moneta di conto. */
   valute: Opz[];
   /** I seggi di ogni organizzazione, non solo dei regni: «Presidente del consiglio (Consiglio di Alba Chiara)». */
@@ -32,7 +33,7 @@ export function useDati() {
       .then(([regni, pezzi, g, v, m, c, s]) => {
         if (!vivo) return;
         setDati({
-          regni, pezzi, pg: g.portatori.pg ?? [], npc: g.portatori.npc ?? [], gruppi: g.gruppi.map((x) => ({ id: x.id, nome: x.nome })),
+          regni, pezzi, pg: g.portatori.pg ?? [], npc: g.portatori.npc ?? [], creature: g.portatori.creatura ?? [], gruppi: g.gruppi.map((x) => ({ id: x.id, nome: x.nome })),
           voci: v.voci, missioni: m.missioni.map((x) => ({ id: x.id, titolo: x.titolo })),
           valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })), seggi: opzSeggi(s),
         });
@@ -96,19 +97,19 @@ export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, cla
   );
 }
 
-const GRUPPI_CHI: Record<TipoChi, string> = { pg: "PG", npc: "PNG", regno: "Regni", seggio: "Seggi" };
+const GRUPPI_CHI: Partial<Record<TipoChi, string>> = { regno: "Regni", seggio: "Seggi" };
 /** Un titolare, un amministratore, un occupante, un vassallo: «pg:3», «regno:12», «seggio:4»; vuoto = nessuno. */
 export function SceltaChi({ dati, tipi, value, onChange, vuota, label, disabled, escludi }: {
   dati: Dati; tipi: TipoChi[]; value: string; onChange: (k: string) => void; vuota?: string; label: string; disabled?: boolean; escludi?: string;
 }) {
   const opz: Record<TipoChi, Opz[]> = {
-    pg: dati.pg, npc: dati.npc, regno: dati.regni.filter((r) => !r.archiviato).map((r) => ({ id: r.id, nome: r.nome })), seggio: tuttiSeggi(dati),
+    pg: dati.pg, npc: dati.npc, creatura: dati.creature, regno: dati.regni.filter((r) => !r.archiviato).map((r) => ({ id: r.id, nome: r.nome })), seggio: tuttiSeggi(dati),
   };
   return (
     <select className="input" aria-label={label} title={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value="" disabled={vuota == null}>{vuota ?? `${label}…`}</option>
       {tipi.map((t) => (
-        <optgroup key={t} label={GRUPPI_CHI[t]}>
+        <optgroup key={t} label={GRUPPI_CHI[t] ?? nomePortatore(t, true)}>
           {opz[t].filter((o) => chiave(t, o.id) !== escludi).map((o) => <option key={o.id} value={chiave(t, o.id)}>{o.nome}</option>)}
         </optgroup>
       ))}

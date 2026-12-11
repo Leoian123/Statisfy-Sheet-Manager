@@ -2,6 +2,7 @@
    specializzazione eredita le concessioni vincolate della madre), la rarità (scala chiusa), «si sceglie alla
    creazione» e ciò che concede (abilità e status del catalogo, per id). Una classe non ha flag né modificatori suoi
    (D82, D83): dà le sue statistiche (D113) e concede abilità, «Incantatore» compreso. Una modifica vale subito per chi la possiede. Dare o togliere una classe a un personaggio si fa dalla sua scheda. */
+import { segnoPossessore } from "../../lib/portatori";
 import { useState } from "react";
 import { classiApi, type ClasseDef, type SezClassi } from "../../api/classi";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scheda, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
@@ -175,7 +176,7 @@ function Modulo({ dati, classe, modello, busy, errore, fai, chiudi, creata, nuov
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {classe && (
           <p className="hint ab-largo" title={classe.possessori.map((p) => p.nome).join(", ")}>
-            {classe.possessori.length ? `La hanno: ${classe.possessori.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}.` : "Non la ha nessuno."} Si dà e si toglie dalla scheda del personaggio o dall'archivio dei PNG.
+            {classe.possessori.length ? `La hanno: ${classe.possessori.map((p) => `${p.nome}${segnoPossessore(p.tipo)}`).join(", ")}.` : "Non la ha nessuno."} Si dà e si toglie dalla scheda del personaggio o dall'archivio dei PNG.
           </p>
         )}
         <Azioni esiste={!!classe} archiviata={!!classe?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}

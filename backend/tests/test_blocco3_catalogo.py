@@ -9,18 +9,15 @@
 - D467: il seed di un DB nuovo legge il catalogo da `app/seme/catalogo.json`, con gli id del file.
 """
 import copy
-import re
-import sqlite3
-from collections import Counter
 
 from alembic import command
 import pytest
-from sqlalchemy import MetaData, Table, create_engine, inspect, pool, select
+from sqlalchemy import MetaData, Table, create_engine, func, inspect, pool, select
 from sqlalchemy.orm import Session
 
 from app import abilita as AB
 from app import catalogo_json, config, creature, quadro, riferimenti, rules, seed, sfere, status
-from app.db import SessionLocal, engine
+from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Creatura, Rarita, Status, Titolo
 from migrations.runner import _config, prepara, verifica
@@ -210,55 +207,26 @@ def test_l_import_json_prende_dalla_regola(client):
 
 # ================================================================ D467: il seed dal file del seme
 
-_ORA = re.compile(r"'\d{4}-\d\d-\d\dT[\d:.]+\+00:00'")
-
-
-def _righe(file: str) -> dict[str, tuple[list[str], Counter]]:
-    """Ogni tabella: le colonne e le righe (senza l'id surrogato e senza gli istanti)."""
-    out = {}
-    with sqlite3.connect(file) as c:
-        for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"):
-            info = list(c.execute(f"PRAGMA table_info('{t}')"))
-            righe = c.execute(f"SELECT * FROM '{t}'").fetchall()
-            if info and info[0][1] == "id" and info[0][5]:
-                righe = [r[1:] for r in righe]
-            out[t] = ([i[1] for i in info], Counter(_ORA.sub("''", repr(r)) for r in righe))
-    return out
-
-
-def test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db(client, tmp_path):
-    """Il DB dei test è seminato dal file (D467). Seminato dai passi del codice, un DB nuovo ha lo stesso catalogo con
-    gli stessi id, e gli stessi dati di esempio. Cambiano solo gli id dei regni (non sono catalogo: nascono dopo) e ciò
-    che li indica, e le password (il sale)."""
-    file = tmp_path / "dal_codice.db"
-    prepara(f"sqlite:///{file.as_posix()}", copia=False)
-    dal_codice = create_engine(f"sqlite:///{file.as_posix()}", poolclass=pool.NullPool)
-    try:
-        with Session(dal_codice) as db:
-            seed.seed(db, dal_codice=True)
-            esportato = catalogo_json.esporta(db)
-    finally:
-        dal_codice.dispose()
+def test_un_db_nuovo_ha_il_catalogo_del_file_e_anche_svuotato_e_riseminato(client, tmp_path):
+    """D529: il catalogo di un DB nuovo è quello del file, con i suoi id. Un DB svuotato e riseminato, dove i semi delle
+    revisioni non ci sono più, ha le stesse righe, tabella per tabella."""
+    nel_file = {(v["tipo"], v["nome"]): v["id"] for v in quadro.file_del_seme()["voci"]}
     with SessionLocal() as db:
-        assert catalogo_json.uguali(esportato, catalogo_json.esporta(db))
-    assert catalogo_json.uguali(esportato, quadro.file_del_seme())
-    # gli id delle voci del catalogo sono quelli del file
-    assert {(v["tipo"], v["nome"]): v["id"] for v in esportato["voci"]} == \
-        {(v["tipo"], v["nome"]): v["id"] for v in quadro.file_del_seme()["voci"]}
-    engine.dispose()
-    a, b = _righe(str(file)), _righe(engine.url.database)
-    diverse = {t for t in set(a) | set(b) if a.get(t) != b.get(t)}
-    assert diverse <= {"users", "voce", "voce_alias", "regno", "regno_cambio", "regno_culto", "regno_mercato",
-                       "regno_popolo", "regno_relazione", "seggio", "rango", "appartenenza", "possedimento",
-                       "reputazione", "reputazione_evento", "characters",
-                       "consegna",  # D527: indica le concessioni per id, e il kit spostato le numera diversamente
-                       "preset_ambito"}, diverse  # D515: le righe d'ambito che indicano un regno
-    for t in diverse:  # stesse righe, quante erano
-        assert sum(a[t][1].values()) == sum(b[t][1].values()), t
-    # nella tabella delle voci cambiano solo i regni
-    voci_a = {r for r in a["voce"][1] if "'regno'" not in r}
-    voci_b = {r for r in b["voce"][1] if "'regno'" not in r}
-    assert voci_a == voci_b
+        assert {(v["tipo"], v["nome"]): v["id"] for v in catalogo_json.esporta(db)["voci"]} == nel_file
+    with engine.connect() as conn:
+        nuovo = {t.name: conn.scalar(select(func.count()).select_from(t)) for t in Base.metadata.sorted_tables}
+    file = f"sqlite:///{(tmp_path / 'solo_seme.db').as_posix()}"
+    altro = create_engine(file, poolclass=pool.NullPool)
+    try:
+        Base.metadata.create_all(altro)  # le tabelle senza nessuna riga, come dopo `migrations.runner.svuota`
+        with Session(altro) as db:
+            seed.seed(db)
+            assert catalogo_json.uguali(catalogo_json.esporta(db), quadro.file_del_seme())
+        with altro.connect() as conn:
+            vuotato = {t.name: conn.scalar(select(func.count()).select_from(t)) for t in Base.metadata.sorted_tables}
+    finally:
+        altro.dispose()
+    assert {t: (n, vuotato[t]) for t, n in nuovo.items() if n != vuotato[t]} == {}
 
 
 # ================================================================ la revisione 0107

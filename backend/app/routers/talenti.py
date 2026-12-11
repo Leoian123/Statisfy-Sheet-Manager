@@ -18,18 +18,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from ..portatore import Portatore
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import talenti
 from .. import risposte as RISP
-from ..accesso import pg_esistente, png_esistente
+from ..accesso import esemplare_esistente, pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Character, Npc, User
+from ..models import Character, User
 from ..rotte import errore
 from ..serialize import character_out
 
-Tipo = Literal["pg", "png"]
+Tipo = Literal["pg", "png", "creatura"]
 router = APIRouter(prefix="/api/talenti", tags=["talenti"], dependencies=[Depends(require_master)])
 
 
@@ -138,15 +139,17 @@ def _stato(db: Session, talento_id: int, archiviata: bool) -> dict:
     return _catalogo(db, id=talento_id)
 
 
-# ---------------------------------------------------------------- i talenti di un personaggio, PG o PNG (D143)
-# Le stesse rotte per i due portatori: `pg` risponde anche con la scheda del PG (`character`); entrambe danno
-# `talenti` (ciò che possiede, come app/talenti.di) e `note`. Una creatura non ha talenti (D18, D143).
+# ---------------------------------------------------------------- i talenti di un portatore (D143, D522)
+# Le stesse rotte per ogni portatore: `pg` risponde anche con la scheda del PG (`character`); entrambe danno
+# `talenti` (ciò che possiede, come app/talenti.di) e `note`. Un esemplare di creatura come un PNG (D522).
 
-def _portatore(db: Session, tipo: str, pid: int) -> Character | Npc:
+def _portatore(db: Session, tipo: str, pid: int) -> Portatore:
+    if tipo == "creatura":
+        return esemplare_esistente(db, pid)
     return pg_esistente(db, pid) if tipo == "pg" else png_esistente(db, pid)
 
 
-def _scheda(db: Session, p: Character | Npc, note: list[str]) -> dict:
+def _scheda(db: Session, p: Portatore, note: list[str]) -> dict:
     db.commit()
     db.refresh(p)
     out = {"talenti": talenti.di(db, p), "note": note}

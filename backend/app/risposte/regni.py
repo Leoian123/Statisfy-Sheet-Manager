@@ -3,10 +3,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from .. import pg_abilita
 from .base import Forma, campo, forse
 from .calendari import DataCalendario
-from .comuni import Breve, EntitaRegno
+from .comuni import TipoPortatore, Breve, EntitaRegno
 from .inneschi import Dovuto, Innesco
 from .partenza import AccessoRegno
 from .scheda import CartaRegno
@@ -288,7 +287,7 @@ class Pezzi(Forma):
 
 
 class SuccessioneElettori(Forma):
-    tipo: Literal[*pg_abilita.TIPI]
+    tipo: TipoPortatore
     id: int
     nome: str
     via: str
@@ -314,7 +313,7 @@ class AvvisoRegno(Forma):
     innesco_id: int = forse()
     scatti: int = forse()
     dovuto: Dovuto | None = forse()
-    missione_id: float | None = forse()
+    missione_id: int | None = forse()
     relazione_id: int = forse()
 
 

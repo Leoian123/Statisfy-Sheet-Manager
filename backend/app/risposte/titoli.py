@@ -5,7 +5,7 @@ from typing import Literal
 
 from .. import concessioni
 from .base import Forma, campo, forse
-from .comuni import RaritaDef
+from .comuni import RaritaDef, TipoPossessore
 from .modificatori import Modificatore
 
 # D164: quando vale ciò che dà una fonte che ha stati (un oggetto); null per le altre fonti. D515: un luogo
@@ -68,7 +68,7 @@ class Concessione(Forma):
 class TitoloDefPossessori(Forma):
     id: int
     nome: str
-    tipo: Literal["pg", "png"] = forse()
+    tipo: TipoPossessore = forse()
 
 
 class TitoloDef(Forma):

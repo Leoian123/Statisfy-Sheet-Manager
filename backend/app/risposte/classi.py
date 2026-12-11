@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .base import Forma, campo, forse
-from .comuni import Breve, RaritaDef
+from .comuni import Breve, RaritaDef, TipoPossessore
 from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta
 
 
@@ -17,7 +17,7 @@ class ClassePosseduta(Forma):
     parent_id: int | None
     madre: str | None
     rarita: str | None
-    rarita_id: float | None = forse()
+    rarita_id: int | None = forse()
     rarita_nome: str
     archiviata: bool
     livello_ottenuta: int
@@ -54,7 +54,7 @@ class ClasseDefEreditati(Forma):
 class Possessore(Forma):
     id: int
     nome: str
-    tipo: Literal["pg", "png"] = forse()
+    tipo: TipoPossessore = forse()
 
 
 class ClasseDef(AspettoClasse):

@@ -7,6 +7,7 @@
    Dio e dominio si archiviano separati (D156): archiviando o ripristinando l'uno, l'editor propone di fare lo stesso
    con l'altro, e decide il Master. Il nome del dominio è obbligatorio per creare un dio (D158); da quale dominio deriva
    parte da quello che il server indica (D157). È originario il dio il cui dominio non deriva da nessuno (D155). */
+import { segnoPossessore } from "../../lib/portatori";
 import { useEffect, useState } from "react";
 import { catalogoApi, type DioDef, type DominioDef, type Giudizio, type SezMagia, type SferaDef } from "../../api/catalogo";
 import {
@@ -290,7 +291,7 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
         {dio && (
           <p className="hint ab-largo" title={dio.devoti.map((p) => p.nome).join(", ")}>
-            {dio.devoti.length ? `Gli è devoto: ${dio.devoti.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}.` : "Non gli è devoto nessuno."} La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG.
+            {dio.devoti.length ? `Gli è devoto: ${dio.devoti.map((p) => `${p.nome}${segnoPossessore(p.tipo)}`).join(", ")}.` : "Non gli è devoto nessuno."} La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG.
           </p>
         )}
         <Azioni esiste={!!dio} archiviata={!!dio?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}

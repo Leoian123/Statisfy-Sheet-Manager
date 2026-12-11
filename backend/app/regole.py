@@ -665,13 +665,17 @@ def storia(db: Session, sessione: int | None = None) -> list[dict]:
     return out
 
 
-def semina(db: Session) -> int:
-    """Scrive le regole che mancano con il loro valore di partenza (seed e avvio). Ritorna quante ne ha scritte."""
-    presenti = set(db.scalars(select(Regola.chiave)))
-    nuove = [Regola(chiave=k, valore=float(d["seed"])) for k, d in REGOLE.items() if k not in presenti]
-    db.add_all(nuove)
+def semina(db: Session, valori: Mapping[str, float]) -> None:
+    """Le regole di un DB nuovo: ognuna vale ciò che dice `valori` (la sezione `regole` del file del seme); una che il
+    file non nomina ancora vale il suo valore di partenza. Non lascia la traccia di D419: non è un cambio del Master."""
+    for k, d in REGOLE.items():
+        v = float(valori.get(k, d["seed"]))
+        r = db.get(Regola, k)
+        if r is None:
+            db.add(Regola(chiave=k, valore=v))
+        else:
+            r.valore = v
     db.flush()
-    return len(nuove)
 
 
 def png(db: Session) -> dict[str, float]:

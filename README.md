@@ -65,6 +65,6 @@ Sono solo per lo sviluppo locale.
 - Schema delle tabelle da rigenerare dopo una revisione: `.venv/Scripts/python -m scripts.schema_md` (da `backend/`)
 - Frontend contro un backend su un'altra porta: variabile `STATISFY_API` (es. `http://127.0.0.1:8011`) prima di `npm --prefix frontend run dev`
 - Ricreare un database di prova con i dati di esempio: `STATISFY_DB_URL=sqlite:///C:/percorso/prova.db backend/.venv/Scripts/python -m app.seed --reset` (da `backend/`). Senza `STATISFY_DB_URL`, o su un file `.db` della cartella `backend`, il comando si ferma; sul DB vero serve il flag esplicito `--anche-il-db-vero` (scelta 5350)
-- Riscrivere il catalogo di partenza (`backend/app/seme/catalogo.json`) dopo una modifica al seed: `.venv/Scripts/python -m scripts.seme_json` (da `backend/`)
+- Controllare e riordinare il catalogo di partenza (`backend/app/seme/catalogo.json`) dopo averlo modificato: `.venv/Scripts/python -m scripts.seme_json` (da `backend/`)
 - Mockup (archivio di riferimento visivo, le regole vere sono solo nel backend): `python mockup/serve.py`
 - Controllo dei preset dei PNG e prove sui PNG già scritti: Mondo → PNG → Controlla (i test le girano sul database di prova)

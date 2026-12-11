@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Character, Npc, User
+from .models import Character, CreaturaIstanza, Npc, User
 
 PG_NON_TROVATO = "Personaggio non trovato."
 PNG_NON_TROVATO = "PNG non trovato."
@@ -69,6 +69,13 @@ def pg_esistente(db: Session, char_id: int) -> Character:
     if c is None:
         raise HTTPException(404, PG_NON_TROVATO)
     return c
+
+
+def esemplare_esistente(db: Session, esemplare_id: int) -> CreaturaIstanza:
+    e = db.get(CreaturaIstanza, esemplare_id)
+    if e is None:
+        raise HTTPException(404, "Esemplare non trovato.")
+    return e
 
 
 def png_esistente(db: Session, npc_id: int) -> Npc:

@@ -103,4 +103,4 @@ Non provati nel browser: la potenza di un miracolo modificata, il valore «di ch
 - **Titoli, razza, classi e talenti come fonti** (passi 9–11). La colonna «Titoli» resta salvata fino al passo 9.
 - **Le immunità** (D41: «chi è immune a Veleno è immune al suo danno»): non sono uno dei quattro bersagli. Restano da progettare.
 - **`status.mech`** resta vuoto: gli effetti numerici di uno status sono le righe di `modificatore`. Si può togliere con le contrazioni finali.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 8».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 8».

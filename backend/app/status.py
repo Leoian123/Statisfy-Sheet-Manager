@@ -101,99 +101,6 @@ COMPORTAMENTI = catalogo.COMPORTAMENTI
 FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod", "malus_morte", "bonus_morte",
                 "fermo_nel_tempo", "privo_di_sensi", *FLAG_FASCE_BACKLASH)
 
-# Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0008
-# scrive nei DB esistenti. È l'elenco che fino al passo 5 stava in status_catalog.py (STATUS), copiato com'era: qui è
-# un dato di partenza, non un riferimento del programma. `mod` = i flag; `tipo` = il tipo di danno predefinito,
-# scritto con il nome di sempre: diventa un riferimento alla nascita (D41: lo status stesso, una sfera, un tipo di sistema);
-# `negativo` = il flag `valore_negativo`; `diventa` = il nome dello status in cui si trasforma alla soglia.
-# Passo 6c-2: «Bagnato» (D42), i due status della morte (D50) e, in `SEED_DURATE` e `SEED_AGGIUNTE`, le durate
-# suggerite (D47, valori provvisori che il Master corregge dall'editor) e i flag `termina_con_scontro` (D51) e
-# `persiste_alla_morte` (D50): gli stessi che la revisione 0011 scrive nei DB esistenti.
-SEED_STATUS = {
-    # Danno nel tempo e cure nel tempo
-    "Veleno": {"polarita": "cattivo", "stack_max": 10, "mod": {"tick_danno": True}, "tipo": "Veleno",
-               "desc": "Danno a inizio turno per ogni stack."},
-    "Bruciatura": {"polarita": "cattivo", "stack_max": 5, "mod": {"tick_danno": True}, "tipo": "Ignis",
-                   "desc": "Danno da fuoco a inizio turno."},
-    "Sanguinamento": {"polarita": "cattivo", "stack_max": 10, "mod": {"tick_danno": True}, "tipo": "fisico",
-                      "desc": "Danno fisico a inizio turno."},
-    "Rigenerazione": {"polarita": "buono", "stack_max": 5, "mod": {"tick_cura": True},
-                      "desc": "Cura a inizio turno."},
-    # Stack a soglia
-    "Gelo": {"polarita": "cattivo", "stack_max": 3, "soglia": 3, "diventa": "Congelato", "desc": "A 3 stack: Congelato."},
-    "Congelato": {"polarita": "cattivo", "mod": {"salta_turno": True}, "desc": "Salta il turno."},
-    # Controllo
-    "Stordito": {"polarita": "cattivo", "mod": {"salta_turno": True}, "desc": "Salta il turno."},
-    "Sonno": {"polarita": "cattivo", "mod": {"salta_turno": True, "si_rompe_colpito": True},
-              "desc": "Salta il turno; si sveglia se colpito."},
-    "Immobilizzato": {"polarita": "cattivo", "mod": {"immobilizzato": True},
-                      "desc": "Non si muove e non schiva, ma può agire."},
-    "Silenzio": {"polarita": "cattivo", "mod": {"silenzio": True}, "desc": "Niente incantesimi né miracoli."},
-    "Disarmato": {"polarita": "cattivo", "mod": {"disarmo": True}, "desc": "Niente attacchi con le armi."},
-    "Provocato": {"polarita": "cattivo", "mod": {"provocazione": True}, "desc": "Deve colpire chi l'ha provocato."},
-    "Charme": {"polarita": "cattivo", "mod": {"charme": True}, "desc": "Attacca i propri alleati."},
-    "Confuso": {"polarita": "cattivo", "mod": {"confuso": True}, "desc": "Bersagli a caso."},
-    "Invisibile": {"polarita": "buono", "mod": {"non_bersagliabile": True, "si_rompe_agisce": True},
-                   "desc": "Non bersagliabile finché non agisce."},
-    "Inafferrabile": {"polarita": "buono", "mod": {"non_bersagliabile": True}, "desc": "Non bersagliabile."},
-    "Rivelato": {"polarita": "cattivo", "mod": {"rivelato": True}, "desc": "Non può diventare invisibile."},
-    "Invulnerabile": {"polarita": "buono", "mod": {"invulnerabile": True}, "desc": "Nessun danno."},
-    "Neutrale": {"polarita": "buono", "mod": {"non_ostile": True}, "desc": "Non attacca per primo."},
-    # Modificatori del danno
-    "Marchio": {"polarita": "cattivo", "mod": {"marchio": True}, "desc": "+valore% danni subiti."},
-    "Vulnerabile": {"polarita": "cattivo", "mod": {"vulnerabilita": True}, "desc": "+valore% danni del tipo."},
-    "Resistente": {"polarita": "buono", "mod": {"resistenza": True}, "desc": "−valore% danni del tipo."},
-    "Ferita grave": {"polarita": "cattivo", "mod": {"anti_cura": True}, "desc": "Cure ricevute −valore%."},
-    "Potenziato": {"polarita": "buono", "mod": {"danno_bonus": True}, "desc": "+valore% danni inflitti."},
-    "Indebolito": {"polarita": "cattivo", "mod": {"danno_bonus": True}, "negativo": True,
-                   "desc": "−valore% danni inflitti."},
-    "Furto di vita": {"polarita": "buono", "mod": {"furto_vita": True}, "desc": "Cura del valore% del danno inflitto."},
-    "Spine": {"polarita": "buono", "mod": {"riflesso": True}, "desc": "Restituisce il valore% del danno subito."},
-    "Scudo": {"polarita": "buono", "mod": {"scudo": True}, "desc": "Assorbe danni."},
-    "Salvavita": {"polarita": "buono", "mod": {"salvavita": True}, "desc": "Resta a 1 HP invece di morire."},
-    "Legame": {"polarita": "buono", "mod": {"legame": True}, "desc": "Parte del danno passa a chi l'ha creato."},
-    # Economia delle azioni
-    "Azione extra": {"polarita": "buono", "mod": {"azioni_extra": True}, "desc": "+valore azioni principali."},
-    "Reazione extra": {"polarita": "buono", "mod": {"reazioni_extra": True}, "desc": "+valore reazioni."},
-    "Lancio doppio": {"polarita": "buono", "mod": {"lanci_doppi": True}, "desc": "Due incantesimi con un'azione."},
-    # Generici
-    "Modifica": {"polarita": "buono", "mod": {"stat_mod": True}, "desc": "Statistica modificata."},
-    "Forma": {"polarita": "buono", "mod": {}, "desc": "Trasformazione o postura."},
-    # Passo 6c-2
-    "Bagnato": {"polarita": "cattivo", "mod": {}, "desc": "Fradicio. Nessun effetto proprio: conta per le combinazioni."},
-    # D57 (passo 6c-3, revisione 0012): il malus non ha un limite di stack, una seconda morte lo somma
-    "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "dispellabile": False,
-                              "desc": "−10% a tutte le statistiche."},
-    "Slancio di rinascita": {"polarita": "buono", "mod": {}, "stack_max": 1, "dispellabile": False,
-                             "desc": "+50% EXP."},
-}
-# Ciò che il motore riconosceva dal nome e che ora è un dato della definizione (D4): l'Invisibile che non si applica
-# a chi è rivelato. D122: «Forma» dichiara `unibile` = no (le forme che ne derivano si escludono: arrivato il Drago,
-# il Lupo si toglie), come la scrive la revisione 0042.
-SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"unibile": False},
-                 # D51: hanno senso solo fra i due combattenti che li hanno creati
-                 "Legame": {"flags": ["termina_con_scontro"]}, "Provocato": {"flags": ["termina_con_scontro"]},
-                 # D50: la penalità e il bonus della morte; una seconda morte non li cancella
-                 "Debolezza post-mortem": {"flags": ["malus_morte", "persiste_alla_morte"]},
-                 "Slancio di rinascita": {"flags": ["bonus_morte", "persiste_alla_morte"]},
-                 # D128: il danno riflesso ha un tipo. Valore di partenza (D26), come lo scrive la revisione 0044
-                 "Spine": {"tipo": "fisico"}}
-# D47: durate suggerite di partenza, in secondi (un turno di scontro = 6 s). Chi non compare non ne ha: resta finché
-# non viene rimosso (Forma, Salvavita, Neutrale). Valori provvisori (D26).
-_T = rules.TURNO_SECONDI_SEME  # i dati del seme sono in secondi: un turno di partenza (D461)
-SEED_DURATE = {
-    "Veleno": 3 * _T, "Bruciatura": 3 * _T, "Sanguinamento": 3 * _T, "Rigenerazione": 3 * _T,
-    "Gelo": 3 * _T, "Congelato": 1 * _T,
-    "Stordito": 1 * _T, "Sonno": 3 * _T, "Immobilizzato": 2 * _T, "Silenzio": 2 * _T, "Disarmato": 2 * _T,
-    "Provocato": 2 * _T, "Charme": 2 * _T, "Confuso": 2 * _T,
-    "Invisibile": 3 * _T, "Inafferrabile": 1 * _T, "Rivelato": 3 * _T, "Invulnerabile": 1 * _T,
-    "Marchio": 3 * _T, "Vulnerabile": 3 * _T, "Resistente": 3 * _T, "Ferita grave": 3 * _T, "Potenziato": 3 * _T,
-    "Indebolito": 3 * _T, "Furto di vita": 3 * _T, "Spine": 3 * _T, "Scudo": 3 * _T, "Legame": 3 * _T,
-    "Azione extra": 1 * _T, "Reazione extra": 1 * _T, "Lancio doppio": 1 * _T,
-    "Modifica": 3 * _T, "Bagnato": 5 * _T,
-    "Debolezza post-mortem": 3600, "Slancio di rinascita": 1800,
-}
-
 
 class StatusNonValido(ValueError):
     pass
@@ -1183,36 +1090,6 @@ def elimina_regola(db: Session, regola_id: int) -> bool:
     db.delete(r)
     db.flush()
     return True
-
-
-def seed_righe() -> list[dict]:
-    """I valori di partenza, status per status, nella forma che `crea` riceve (più `diventa`, il nome dello status in
-    cui si trasforma), con le durate suggerite di `SEED_DURATE` (D47). Il tipo di danno che porta il nome dello status
-    stesso (Veleno) diventa `danno_proprio`. `flags` = tutti i flag dello status, comportamenti compresi (D113)."""
-    out = []
-    for nome, d in SEED_STATUS.items():
-        extra = SEED_AGGIUNTE.get(nome, {})
-        flags = list(d.get("mod") or {}) + (["valore_negativo"] if d.get("negativo") else []) + list(extra.get("flags", ()))
-        tipo = extra.get("tipo", d.get("tipo"))  # D128: il tipo di «Spine» arriva dopo la 0008
-        out.append({"nome": nome, "descrizione": d["desc"], "polarita": d["polarita"], "stack_max": d.get("stack_max"),
-                    "soglia": d.get("soglia"), "diventa": d.get("diventa"), "flags": flags,
-                    "tipo_danno": tipo if tipo != nome else None,
-                    "danno_proprio": tipo == nome, "unibile": extra.get("unibile"),
-                    "dispellabile": d.get("dispellabile", True), "durata_suggerita_s": SEED_DURATE.get(nome)})
-    return out
-
-
-def assicura_seed(db: Session) -> None:
-    """Gli status di partenza, creati se il catalogo non ne ha (DB di sviluppo o di test appena svuotato), con i loro
-    comportamenti fra i flag (D113). Le revisioni fino alla 0036 scrivono lo stesso catalogo nei DB esistenti."""
-    if _tutti(db):
-        return
-    righe = seed_righe()
-    nati = {r["nome"]: crea(db, **{k: v for k, v in r.items() if k != "diventa"}) for r in righe}
-    for r in righe:
-        if r["diventa"]:
-            nati[r["nome"]].diventa_id = nati[r["diventa"]].voce_id
-    db.flush()
 
 
 # ---------------------------------------------------------------- richiesta di decisione (D12, D13)

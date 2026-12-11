@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .base import Forma, forse
-from .comuni import RaritaDef
+from .comuni import RaritaDef, TipoPossessore
 from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta
 
 
@@ -26,7 +26,7 @@ class TalentoPosseduto(Forma):
 
 class PossessoreTalento(Forma):
     """Chi possiede un talento: un PG o un PNG, con la rarità a cui lo possiede."""
-    tipo: Literal["pg", "png"]
+    tipo: TipoPossessore
     id: int
     nome: str
     rarita: str | None

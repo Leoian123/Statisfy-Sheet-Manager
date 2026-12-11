@@ -421,7 +421,7 @@ class Insight(Forma):
     stato è `riappreso` e `nuova_istanza_id` è l'istanza nata."""
     id: int
     pg_id: int | None
-    npc_id: float | None
+    npc_id: int | None
     portatore: str
     istanza_id: int
     abilita_id: int

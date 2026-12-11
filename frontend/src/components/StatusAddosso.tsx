@@ -8,10 +8,11 @@
    si usa al grado indicato, e il progresso dei rami che ne discendono può essere rallentato o fermato.
    D124: la durata può essere «finché l'origine lo mantiene»: il Master sceglie chi lo mantiene (il personaggio stesso
    o un altro portatore insieme a lui, D126); il tempo non la fa scadere. */
+import { TIPI_PORTATORE, type Portatore, type TipoPortatore } from "../lib/portatori";
 import { useState } from "react";
 import { api, errorText } from "../api/client";
 import { gruppiApi } from "../api/gruppi";
-import { durataDi, durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef, type TipoPortatore } from "../api/status";
+import { durataDi, durataStatus, statusApi, type StatusAddosso as Riga, type StatusDef } from "../api/status";
 import { origineStatus } from "../lib/status";
 import type { Character } from "../api/types";
 import { n } from "../lib/format";
@@ -110,7 +111,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   const [stack, setStack] = useState("1");
   // D124: chi mantiene lo status, "tipo:id"; vuoto = il personaggio stesso
   const [origine, setOrigine] = useState("");
-  const [portatori, setPortatori] = useState<{ tipo: TipoPortatore; id: number; nome: string }[]>([]);
+  const [portatori, setPortatori] = useState<Portatore[]>([]);
 
   async function apri() {
     setAddOpen(true); setError(null);
@@ -120,7 +121,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
       const scelte = r.status.filter((s) => !s.archiviata).sort((a, b) => a.nome.localeCompare(b.nome, "it"));
       setCatalogo(scelte); scegli(scelte[0]?.id ?? null, scelte);
       const g = await gruppiApi.elenco();  // chi può mantenere uno status (D124): i portatori
-      setPortatori((["pg", "npc", "creatura"] as TipoPortatore[]).flatMap((t) => g.portatori[t].map((p) => ({ tipo: t, ...p })))
+      setPortatori(TIPI_PORTATORE.flatMap((t) => g.portatori[t].map((p) => ({ tipo: t, ...p })))
         .filter((p) => !(p.tipo === "pg" && p.id === c.id)));
     } catch (e) { setError(errorText(e)); }
   }

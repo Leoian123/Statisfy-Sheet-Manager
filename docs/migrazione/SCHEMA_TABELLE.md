@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
 
 ## `abilita`
 
@@ -114,23 +114,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `regno_id` | INTEGER | no |  | → `regno.voce_id` ON DELETE CASCADE |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `rango_id` | INTEGER | sì |  | → `rango.id` ON DELETE SET NULL |
 | `esclusiva_tipo_id` | INTEGER | sì |  | → `voce.id` |
 | `entrato_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_appartenenza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
-- UNIQUE `uq_appartenenza_creatura_id_esclusiva_tipo_id`: `creatura_id`, `esclusiva_tipo_id`
-- UNIQUE `uq_appartenenza_npc_id_esclusiva_tipo_id`: `npc_id`, `esclusiva_tipo_id`
-- UNIQUE `uq_appartenenza_pg_id_esclusiva_tipo_id`: `pg_id`, `esclusiva_tipo_id`
-- UNIQUE `uq_appartenenza_regno_id_creatura_id`: `regno_id`, `creatura_id`
-- UNIQUE `uq_appartenenza_regno_id_npc_id`: `regno_id`, `npc_id`
-- UNIQUE `uq_appartenenza_regno_id_pg_id`: `regno_id`, `pg_id`
-- INDEX `ix_appartenenza_creatura_id`: `creatura_id`
-- INDEX `ix_appartenenza_npc_id`: `npc_id`
-- INDEX `ix_appartenenza_pg_id`: `pg_id`
+- UNIQUE `uq_appartenenza_portatore_id_esclusiva_tipo_id`: `portatore_id`, `esclusiva_tipo_id`
+- UNIQUE `uq_appartenenza_regno_id_portatore_id`: `regno_id`, `portatore_id`
+- INDEX `ix_appartenenza_portatore_id`: `portatore_id`
 - INDEX `ix_appartenenza_rango_id`: `rango_id`
 - INDEX `ix_appartenenza_regno_id`: `regno_id`
 
@@ -265,6 +256,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` |
 | `owner_id` | INTEGER | no |  | → `users.id` |
 | `name` | VARCHAR(50) | no |  |  |
 | `name_key` | VARCHAR(50) | no |  |  |
@@ -280,6 +272,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `death` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
 
+- UNIQUE `uq_characters_portatore_id`: `portatore_id`
 - INDEX `ix_characters_cittadinanza_id`: `cittadinanza_id`
 - INDEX `ix_characters_luogo_di_partenza_id`: `luogo_di_partenza_id`
 - UNIQUE INDEX `ix_characters_name_key`: `name_key`
@@ -339,21 +332,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `concessione_id` | INTEGER | no |  | → `concessione.id` ON DELETE CASCADE |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `quante` | INTEGER | no | 1 |  |
 | `ultima_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_consegna_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_consegna_quante`: `quante >= 1`
-- UNIQUE `uq_consegna_concessione_id_creatura_id`: `concessione_id`, `creatura_id`
-- UNIQUE `uq_consegna_concessione_id_npc_id`: `concessione_id`, `npc_id`
-- UNIQUE `uq_consegna_concessione_id_pg_id`: `concessione_id`, `pg_id`
+- UNIQUE `uq_consegna_concessione_id_portatore_id`: `concessione_id`, `portatore_id`
 - INDEX `ix_consegna_concessione_id`: `concessione_id`
-- INDEX `ix_consegna_creatura_id`: `creatura_id`
-- INDEX `ix_consegna_npc_id`: `npc_id`
-- INDEX `ix_consegna_pg_id`: `pg_id`
+- INDEX `ix_consegna_portatore_id`: `portatore_id`
 
 ## `contatto_tempo`
 
@@ -364,9 +350,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `presente` | INTEGER | no |  |  |
 | `altro_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
 | `presente_altro` | INTEGER | no |  |  |
-| `su_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `su_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `su_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `su_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `su_oggetto_id` | INTEGER | sì |  | → `oggetto_istanza.id` ON DELETE CASCADE |
 | `su_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `su_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
@@ -380,7 +364,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `decisa_at` | VARCHAR(40) | sì |  |  |
 | `decisa_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
 
-- CHECK `ck_contatto_tempo_entita`: `(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
+- CHECK `ck_contatto_tempo_entita`: `(su_portatore_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
 - CHECK `ck_contatto_tempo_fascia`: `(scelta = 'backlash') = (fascia IS NOT NULL)`
 - CHECK `ck_contatto_tempo_modo`: `modo IN ('tocco', 'lettura')`
 - CHECK `ck_contatto_tempo_presenti`: `presente >= 0 AND presente_altro >= 0`
@@ -412,6 +396,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` |
 | `creatura_id` | INTEGER | no |  | → `creatura.voce_id` |
 | `nome` | VARCHAR(80) | sì |  |  |
 | `livello` | INTEGER | no | 0 |  |
@@ -425,6 +410,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_creatura_istanza_exp_pct`: `exp_pct >= 0 AND exp_pct < 100`
 - CHECK `ck_creatura_istanza_livello`: `livello >= 0`
+- UNIQUE `uq_creatura_istanza_portatore_id`: `portatore_id`
 - INDEX `ix_creatura_istanza_creatura_id`: `creatura_id`
 - INDEX `ix_creatura_istanza_incontro_id`: `incontro_id`
 - INDEX `ix_creatura_istanza_scontro_id`: `scontro_id`
@@ -459,17 +445,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `dio_id` | INTEGER | no |  | → `dio.voce_id` |
 | `acquisito_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_devozione_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
-- UNIQUE `uq_devozione_npc_id_dio_id`: `npc_id`, `dio_id`
-- UNIQUE `uq_devozione_pg_id_dio_id`: `pg_id`, `dio_id`
+- UNIQUE `uq_devozione_portatore_id_dio_id`: `portatore_id`, `dio_id`
 - INDEX `ix_devozione_dio_id`: `dio_id`
-- INDEX `ix_devozione_npc_id`: `npc_id`
-- INDEX `ix_devozione_pg_id`: `pg_id`
+- INDEX `ix_devozione_portatore_id`: `portatore_id`
 
 ## `dio`
 
@@ -519,19 +501,16 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
 | `valore` | FLOAT | no |  |  |
 | `fonte_statistica_id` | INTEGER | sì |  | → `fonte_statistica.id` ON DELETE SET NULL |
 | `fonte_id` | INTEGER | no |  | → `voce.id` |
 | `at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_dono_statistica_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
 - INDEX `ix_dono_statistica_fonte_id`: `fonte_id`
 - INDEX `ix_dono_statistica_fonte_statistica_id`: `fonte_statistica_id`
-- INDEX `ix_dono_statistica_npc_id`: `npc_id`
-- INDEX `ix_dono_statistica_pg_id`: `pg_id`
+- INDEX `ix_dono_statistica_portatore_id`: `portatore_id`
 - INDEX `ix_dono_statistica_statistica_id`: `statistica_id`
 
 ## `eccezione_status`
@@ -721,9 +700,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `istanza_id` | INTEGER | no |  | → `pg_abilita.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
 | `concessione_id` | INTEGER | sì |  | → `concessione.id` ON DELETE SET NULL |
@@ -741,15 +718,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `creato_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_insight_grado_concesso`: `grado_concesso >= 1`
-- CHECK `ck_insight_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_insight_stato`: `stato IN ('applicato', 'annullato', 'riappreso')`
 - CHECK `ck_insight_verso`: `verso IN ('ricevuto', 'percorso')`
 - INDEX `ix_insight_abilita_id`: `abilita_id`
 - INDEX `ix_insight_concessione_id`: `concessione_id`
-- INDEX `ix_insight_creatura_id`: `creatura_id`
 - INDEX `ix_insight_istanza_id`: `istanza_id`
-- INDEX `ix_insight_npc_id`: `npc_id`
-- INDEX `ix_insight_pg_id`: `pg_id`
+- INDEX `ix_insight_portatore_id`: `portatore_id`
 
 ## `invito`
 
@@ -865,8 +839,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `rarita_id` | INTEGER | no |  | → `rarita.id` |
 | `livello_consigliato` | INTEGER | sì |  |  |
 | `descrizione` | TEXT | sì |  |  |
-| `origine_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `origine_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `origine_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `origine_nome` | VARCHAR(120) | no |  |  |
 | `max_chiusure` | INTEGER | sì |  |  |
 | `max_per_titolare` | INTEGER | sì |  |  |
@@ -876,9 +849,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_missione_livello_consigliato`: `livello_consigliato IS NULL OR livello_consigliato >= 1`
 - CHECK `ck_missione_max_chiusure`: `max_chiusure IS NULL OR max_chiusure >= 1`
 - CHECK `ck_missione_max_per_titolare`: `max_per_titolare IS NULL OR max_per_titolare >= 1`
-- CHECK `ck_missione_origine`: `origine_pg_id IS NULL OR origine_npc_id IS NULL`
-- INDEX `ix_missione_origine_npc_id`: `origine_npc_id`
-- INDEX `ix_missione_origine_pg_id`: `origine_pg_id`
+- INDEX `ix_missione_origine_portatore_id`: `origine_portatore_id`
 
 ## `missione_allegato`
 
@@ -886,17 +857,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `missione_id` | INTEGER | no |  | → `missione.id` ON DELETE CASCADE |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `voce_id` | INTEGER | sì |  | → `voce.id` |
 | `ordine` | INTEGER | no | 0 |  |
 | `nota` | VARCHAR(200) | no |  |  |
 
-- CHECK `ck_missione_allegato_entita`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + (voce_id IS NOT NULL) = 1`
-- UNIQUE `uq_missione_allegato_missione_id_creatura_id`: `missione_id`, `creatura_id`
-- UNIQUE `uq_missione_allegato_missione_id_npc_id`: `missione_id`, `npc_id`
-- UNIQUE `uq_missione_allegato_missione_id_pg_id`: `missione_id`, `pg_id`
+- CHECK `ck_missione_allegato_entita`: `(portatore_id IS NOT NULL) + (voce_id IS NOT NULL) = 1`
+- UNIQUE `uq_missione_allegato_missione_id_portatore_id`: `missione_id`, `portatore_id`
 - UNIQUE `uq_missione_allegato_missione_id_voce_id`: `missione_id`, `voce_id`
 - INDEX `ix_missione_allegato_missione_id`: `missione_id`
 
@@ -923,8 +890,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `titolo` | VARCHAR(120) | no |  |  |
 | `descrizione` | TEXT | sì |  |  |
 | `fallimento` | BOOLEAN | no | 0 |  |
-| `committente_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `committente_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `committente_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `committente_mondo` | BOOLEAN | no | 0 |  |
 | `committente_nome` | VARCHAR(120) | no |  |  |
 | `segreto` | BOOLEAN | no | 0 |  |
@@ -937,13 +903,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `apre_missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE SET NULL |
 | `exp_pct` | FLOAT | sì |  |  |
 
-- CHECK `ck_missione_finale_committente`: `(committente_pg_id IS NOT NULL) + (committente_npc_id IS NOT NULL) + committente_mondo <= 1`
+- CHECK `ck_missione_finale_committente`: `(committente_portatore_id IS NOT NULL) + committente_mondo <= 1`
 - CHECK `ck_missione_finale_exp_pct`: `exp_pct IS NULL OR exp_pct >= 0`
 - CHECK `ck_missione_finale_proprietario`: `(missione_id IS NULL) <> (partecipazione_id IS NULL)`
 - CHECK `ck_missione_finale_scadenza_s`: `scadenza_s IS NULL OR scadenza_s >= 1`
 - INDEX `ix_missione_finale_apre_missione_id`: `apre_missione_id`
-- INDEX `ix_missione_finale_committente_npc_id`: `committente_npc_id`
-- INDEX `ix_missione_finale_committente_pg_id`: `committente_pg_id`
+- INDEX `ix_missione_finale_committente_portatore_id`: `committente_portatore_id`
 - INDEX `ix_missione_finale_missione_id`: `missione_id`
 - INDEX `ix_missione_finale_partecipazione_id`: `partecipazione_id`
 
@@ -954,13 +919,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `partecipazione_id` | INTEGER | no |  | → `missione_partecipazione.id` ON DELETE CASCADE |
 | `momento` | VARCHAR(10) | no |  |  |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE SET NULL |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `nome` | VARCHAR(120) | no |  |  |
 
 - CHECK `ck_missione_membro_momento`: `momento IN ('apertura', 'chiusura')`
-- CHECK `ck_missione_membro_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) <= 1`
 - INDEX `ix_missione_membro_partecipazione_id`: `partecipazione_id`
 
 ## `missione_obiettivo`
@@ -1218,6 +1180,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` |
 | `name` | VARCHAR(100) | no |  |  |
 | `level` | INTEGER | no | 1 |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
@@ -1236,6 +1199,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `scheda` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
 
+- UNIQUE `uq_npcs_portatore_id`: `portatore_id`
 - INDEX `ix_npcs_possedimento_id`: `possedimento_id`
 - INDEX `ix_npcs_razza_id`: `razza_id`
 - INDEX `ix_npcs_si_trova_id`: `si_trova_id`
@@ -1246,10 +1210,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `da_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `da_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `a_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `a_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `da_portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
+| `a_portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE CASCADE |
 | `nota` | VARCHAR(300) | no |  |  |
 | `stato` | VARCHAR(10) | no | aperta |  |
@@ -1258,15 +1220,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `decisa_at` | VARCHAR(40) | sì |  |  |
 | `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
 
-- CHECK `ck_offerta_a`: `(a_pg_id IS NOT NULL) + (a_npc_id IS NOT NULL) = 1`
-- CHECK `ck_offerta_altro_npc`: `da_npc_id IS NULL OR a_npc_id IS NULL OR da_npc_id <> a_npc_id`
-- CHECK `ck_offerta_altro_pg`: `da_pg_id IS NULL OR a_pg_id IS NULL OR da_pg_id <> a_pg_id`
-- CHECK `ck_offerta_da`: `(da_pg_id IS NOT NULL) + (da_npc_id IS NOT NULL) = 1`
+- CHECK `ck_offerta_altro`: `da_portatore_id <> a_portatore_id`
 - CHECK `ck_offerta_stato`: `stato IN ('aperta', 'accettata', 'rifiutata', 'ritirata')`
-- INDEX `ix_offerta_a_npc_id`: `a_npc_id`
-- INDEX `ix_offerta_a_pg_id`: `a_pg_id`
-- INDEX `ix_offerta_da_npc_id`: `da_npc_id`
-- INDEX `ix_offerta_da_pg_id`: `da_pg_id`
+- INDEX `ix_offerta_a_portatore_id`: `a_portatore_id`
+- INDEX `ix_offerta_da_portatore_id`: `da_portatore_id`
 - INDEX `ix_offerta_missione_id`: `missione_id`
 
 ## `offerta_voce`
@@ -1337,9 +1294,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `oggetto_id` | INTEGER | no |  | → `oggetto.voce_id` |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `quantita` | INTEGER | no | 1 |  |
 | `durabilita` | INTEGER | sì |  |  |
 | `alternativa` | INTEGER | sì |  |  |
@@ -1350,13 +1305,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_oggetto_istanza_alternativa`: `alternativa IS NULL OR alternativa >= 1`
 - CHECK `ck_oggetto_istanza_cariche_spese`: `cariche_spese >= 0`
 - CHECK `ck_oggetto_istanza_durabilita`: `durabilita IS NULL OR durabilita >= 0`
-- CHECK `ck_oggetto_istanza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_oggetto_istanza_quantita`: `quantita >= 1`
 - CHECK `ck_oggetto_istanza_ricarica_s`: `ricarica_s IS NULL OR ricarica_s > 0`
-- INDEX `ix_oggetto_istanza_creatura_id`: `creatura_id`
-- INDEX `ix_oggetto_istanza_npc_id`: `npc_id`
 - INDEX `ix_oggetto_istanza_oggetto_id`: `oggetto_id`
-- INDEX `ix_oggetto_istanza_pg_id`: `pg_id`
+- INDEX `ix_oggetto_istanza_portatore_id`: `portatore_id`
 
 ## `oggetto_parte`
 
@@ -1428,30 +1380,21 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
 | `scudo` | FLOAT | no |  |  |
 
-- CHECK `ck_passiva_spesa_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_passiva_spesa_scudo`: `scudo > 0`
-- UNIQUE `uq_passiva_spesa_creatura_id_abilita_id`: `creatura_id`, `abilita_id`
-- UNIQUE `uq_passiva_spesa_npc_id_abilita_id`: `npc_id`, `abilita_id`
-- UNIQUE `uq_passiva_spesa_pg_id_abilita_id`: `pg_id`, `abilita_id`
+- UNIQUE `uq_passiva_spesa_portatore_id_abilita_id`: `portatore_id`, `abilita_id`
 - INDEX `ix_passiva_spesa_abilita_id`: `abilita_id`
-- INDEX `ix_passiva_spesa_creatura_id`: `creatura_id`
-- INDEX `ix_passiva_spesa_npc_id`: `npc_id`
-- INDEX `ix_passiva_spesa_pg_id`: `pg_id`
+- INDEX `ix_passiva_spesa_portatore_id`: `portatore_id`
 
 ## `pg_abilita`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE; → `pg_abilita.pg_id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE; → `pg_abilita.npc_id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE; → `pg_abilita.creatura_id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `pg_abilita.portatore_id` ON DELETE CASCADE; → `portatore.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
 | `parent_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
 | `grado` | INTEGER | no | 1 |  |
@@ -1470,60 +1413,44 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_pg_abilita_grado`: `grado >= 1`
 - CHECK `ck_pg_abilita_parent`: `parent_id IS NULL OR parent_id <> id`
 - CHECK `ck_pg_abilita_pct`: `pct >= 0 AND pct <= 100`
-- CHECK `ck_pg_abilita_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_pg_abilita_una_fonte`: `concessione_id IS NULL OR particolarita_id IS NULL`
 - CHECK `ck_pg_abilita_usi`: `usi >= 0`
-- UNIQUE `uq_pg_abilita_id_creatura_id`: `id`, `creatura_id`
-- UNIQUE `uq_pg_abilita_id_npc_id`: `id`, `npc_id`
-- UNIQUE `uq_pg_abilita_id_pg_id`: `id`, `pg_id`
+- UNIQUE `uq_pg_abilita_id_portatore_id`: `id`, `portatore_id`
 - INDEX `ix_pg_abilita_abilita_id`: `abilita_id`
 - INDEX `ix_pg_abilita_concessione_id`: `concessione_id`
-- INDEX `ix_pg_abilita_creatura_id`: `creatura_id`
 - INDEX `ix_pg_abilita_fuso_in_id`: `fuso_in_id`
-- INDEX `ix_pg_abilita_npc_id`: `npc_id`
 - INDEX `ix_pg_abilita_parent_id`: `parent_id`
 - INDEX `ix_pg_abilita_particolarita_id`: `particolarita_id`
-- INDEX `ix_pg_abilita_pg_id`: `pg_id`
+- INDEX `ix_pg_abilita_portatore_id`: `portatore_id`
 
 ## `pg_classe`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `classe_id` | INTEGER | no |  | → `classe.voce_id` |
 | `livello_ottenuta` | INTEGER | no | 1 |  |
 | `acquisita_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_pg_classe_livello_ottenuta`: `livello_ottenuta >= 1`
-- CHECK `ck_pg_classe_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
-- UNIQUE `uq_pg_classe_npc_id_classe_id`: `npc_id`, `classe_id`
-- UNIQUE `uq_pg_classe_pg_id_classe_id`: `pg_id`, `classe_id`
+- UNIQUE `uq_pg_classe_portatore_id_classe_id`: `portatore_id`, `classe_id`
 - INDEX `ix_pg_classe_classe_id`: `classe_id`
-- INDEX `ix_pg_classe_npc_id`: `npc_id`
-- INDEX `ix_pg_classe_pg_id`: `pg_id`
+- INDEX `ix_pg_classe_portatore_id`: `portatore_id`
 
 ## `pg_risorsa`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `risorsa_id` | INTEGER | no |  | → `risorsa.voce_id` |
 | `attuale` | FLOAT | sì |  |  |
 | `massimo` | FLOAT | sì |  |  |
 
-- CHECK `ck_pg_risorsa_massimo`: `massimo IS NULL OR ((creatura_id IS NOT NULL OR npc_id IS NOT NULL) AND massimo >= 0)`
-- CHECK `ck_pg_risorsa_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
-- UNIQUE `uq_pg_risorsa_creatura_id_risorsa_id`: `creatura_id`, `risorsa_id`
-- UNIQUE `uq_pg_risorsa_npc_id_risorsa_id`: `npc_id`, `risorsa_id`
-- UNIQUE `uq_pg_risorsa_pg_id_risorsa_id`: `pg_id`, `risorsa_id`
-- INDEX `ix_pg_risorsa_creatura_id`: `creatura_id`
-- INDEX `ix_pg_risorsa_npc_id`: `npc_id`
-- INDEX `ix_pg_risorsa_pg_id`: `pg_id`
+- CHECK `ck_pg_risorsa_massimo`: `massimo IS NULL OR massimo >= 0`
+- UNIQUE `uq_pg_risorsa_portatore_id_risorsa_id`: `portatore_id`, `risorsa_id`
+- INDEX `ix_pg_risorsa_portatore_id`: `portatore_id`
 - INDEX `ix_pg_risorsa_risorsa_id`: `risorsa_id`
 
 ## `pg_statistica`
@@ -1531,8 +1458,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
 | `ordine` | INTEGER | no | 0 |  |
 | `iniziale` | FLOAT | no | 0 |  |
@@ -1542,11 +1468,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `altro` | FLOAT | no | 0 |  |
 | `note` | TEXT | sì |  |  |
 
-- CHECK `ck_pg_statistica_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
-- UNIQUE `uq_pg_statistica_npc_id_statistica_id`: `npc_id`, `statistica_id`
-- UNIQUE `uq_pg_statistica_pg_id_statistica_id`: `pg_id`, `statistica_id`
-- INDEX `ix_pg_statistica_npc_id`: `npc_id`
-- INDEX `ix_pg_statistica_pg_id`: `pg_id`
+- UNIQUE `uq_pg_statistica_portatore_id_statistica_id`: `portatore_id`, `statistica_id`
+- INDEX `ix_pg_statistica_portatore_id`: `portatore_id`
 - INDEX `ix_pg_statistica_statistica_id`: `statistica_id`
 
 ## `pg_talento`
@@ -1554,17 +1477,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `talento_id` | INTEGER | no |  | → `talento.voce_id` |
 | `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `acquisito_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_pg_talento_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
-- UNIQUE `uq_pg_talento_npc_id_talento_id`: `npc_id`, `talento_id`
-- UNIQUE `uq_pg_talento_pg_id_talento_id`: `pg_id`, `talento_id`
-- INDEX `ix_pg_talento_npc_id`: `npc_id`
-- INDEX `ix_pg_talento_pg_id`: `pg_id`
+- UNIQUE `uq_pg_talento_portatore_id_talento_id`: `portatore_id`, `talento_id`
+- INDEX `ix_pg_talento_portatore_id`: `portatore_id`
 - INDEX `ix_pg_talento_talento_id`: `talento_id`
 
 ## `pg_titolo`
@@ -1572,19 +1491,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `titolo_id` | INTEGER | no |  | → `titolo.voce_id` |
 | `acquisito_at` | VARCHAR(40) | no |  |  |
 | `unico_blocco` | INTEGER | sì |  |  |
 
-- CHECK `ck_pg_titolo_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
 - CHECK `ck_pg_titolo_unico_blocco`: `unico_blocco IS NULL OR unico_blocco = titolo_id`
-- UNIQUE `uq_pg_titolo_npc_id_titolo_id`: `npc_id`, `titolo_id`
-- UNIQUE `uq_pg_titolo_pg_id_titolo_id`: `pg_id`, `titolo_id`
+- UNIQUE `uq_pg_titolo_portatore_id_titolo_id`: `portatore_id`, `titolo_id`
 - UNIQUE `uq_pg_titolo_unico_blocco`: `unico_blocco`
-- INDEX `ix_pg_titolo_npc_id`: `npc_id`
-- INDEX `ix_pg_titolo_pg_id`: `pg_id`
+- INDEX `ix_pg_titolo_portatore_id`: `portatore_id`
 - INDEX `ix_pg_titolo_titolo_id`: `titolo_id`
 
 ## `png_alias`
@@ -1598,6 +1513,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - UNIQUE `uq_png_alias_npc_id_nome`: `npc_id`, `nome`
 - INDEX `ix_png_alias_npc_id`: `npc_id`
+
+## `portatore`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `tipo` | VARCHAR(10) | no |  |  |
+
+- CHECK `ck_portatore_tipo`: `tipo IN ('pg', 'npc', 'creatura')`
 
 ## `porzione`
 
@@ -1629,24 +1553,21 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `descrizione` | TEXT | no |  |  |
 | `tipo_id` | INTEGER | no |  | → `tipo_possedimento.voce_id` |
 | `contenitore_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
-| `amm_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `amm_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `amm_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `amm_seggio_id` | INTEGER | sì |  | → `seggio.id` ON DELETE SET NULL |
 | `capitale` | BOOLEAN | no | 0 |  |
 | `partenza` | BOOLEAN | no | 0 |  |
 | `portata` | FLOAT | sì |  |  |
 | `creato_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_possedimento_amministratore`: `(amm_pg_id IS NOT NULL) + (amm_npc_id IS NOT NULL) + (amm_seggio_id IS NOT NULL) <= 1`
+- CHECK `ck_possedimento_amministratore`: `(amm_portatore_id IS NOT NULL) + (amm_seggio_id IS NOT NULL) <= 1`
 - CHECK `ck_possedimento_contenitore`: `contenitore_id IS NULL OR contenitore_id <> id`
 - CHECK `ck_possedimento_portata`: `portata IS NULL OR portata >= 0`
-- CHECK `ck_possedimento_titolare`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (regno_id IS NOT NULL) <= 1`
+- CHECK `ck_possedimento_titolare`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) <= 1`
 - INDEX `ix_possedimento_contenitore_id`: `contenitore_id`
-- INDEX `ix_possedimento_npc_id`: `npc_id`
-- INDEX `ix_possedimento_pg_id`: `pg_id`
+- INDEX `ix_possedimento_portatore_id`: `portatore_id`
 - INDEX `ix_possedimento_regno_id`: `regno_id`
 - INDEX `ix_possedimento_tipo_id`: `tipo_id`
 
@@ -1946,19 +1867,19 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `dio_id` | INTEGER | sì |  | → `dio.voce_id` ON DELETE CASCADE |
 | `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `valore` | INTEGER | no | 0 |  |
 
 - CHECK `ck_reputazione_bersaglio`: `(npc_id IS NOT NULL) + (dio_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
-- UNIQUE `uq_reputazione_pg_id_dio_id`: `pg_id`, `dio_id`
-- UNIQUE `uq_reputazione_pg_id_npc_id`: `pg_id`, `npc_id`
-- UNIQUE `uq_reputazione_pg_id_regno_id`: `pg_id`, `regno_id`
+- UNIQUE `uq_reputazione_portatore_id_dio_id`: `portatore_id`, `dio_id`
+- UNIQUE `uq_reputazione_portatore_id_npc_id`: `portatore_id`, `npc_id`
+- UNIQUE `uq_reputazione_portatore_id_regno_id`: `portatore_id`, `regno_id`
 - INDEX `ix_reputazione_dio_id`: `dio_id`
 - INDEX `ix_reputazione_npc_id`: `npc_id`
-- INDEX `ix_reputazione_pg_id`: `pg_id`
+- INDEX `ix_reputazione_portatore_id`: `portatore_id`
 - INDEX `ix_reputazione_regno_id`: `regno_id`
 
 ## `reputazione_evento`
@@ -1966,7 +1887,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
 | `dio_id` | INTEGER | sì |  | → `dio.voce_id` ON DELETE SET NULL |
 | `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
@@ -1983,7 +1904,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_reputazione_evento_dio_id`: `dio_id`
 - INDEX `ix_reputazione_evento_npc_id`: `npc_id`
 - INDEX `ix_reputazione_evento_partecipazione_id`: `partecipazione_id`
-- INDEX `ix_reputazione_evento_pg_id`: `pg_id`
+- INDEX `ix_reputazione_evento_portatore_id`: `portatore_id`
 - INDEX `ix_reputazione_evento_regno_id`: `regno_id`
 
 ## `requisito_ingresso`
@@ -2019,25 +1940,18 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
 | `secondi` | FLOAT | no | 0 |  |
 | `lunga` | BOOLEAN | no | 0 |  |
 | `usi` | INTEGER | no | 0 |  |
 
 - CHECK `ck_ricarica_in_corso`: `secondi > 0 OR usi > 0`
-- CHECK `ck_ricarica_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_ricarica_secondi`: `secondi >= 0`
 - CHECK `ck_ricarica_usi`: `usi >= 0`
-- UNIQUE `uq_ricarica_creatura_id_abilita_id`: `creatura_id`, `abilita_id`
-- UNIQUE `uq_ricarica_npc_id_abilita_id`: `npc_id`, `abilita_id`
-- UNIQUE `uq_ricarica_pg_id_abilita_id`: `pg_id`, `abilita_id`
+- UNIQUE `uq_ricarica_portatore_id_abilita_id`: `portatore_id`, `abilita_id`
 - INDEX `ix_ricarica_abilita_id`: `abilita_id`
-- INDEX `ix_ricarica_creatura_id`: `creatura_id`
-- INDEX `ix_ricarica_npc_id`: `npc_id`
-- INDEX `ix_ricarica_pg_id`: `pg_id`
+- INDEX `ix_ricarica_portatore_id`: `portatore_id`
 
 ## `ricompensa`
 
@@ -2306,17 +2220,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `titolo_id` | INTEGER | sì |  | → `titolo.voce_id` |
 | `legge_id` | INTEGER | sì |  | → `voce.id` |
 | `mandato_s` | INTEGER | sì |  |  |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `insediato_ora` | INTEGER | sì |  |  |
 | `ordine` | INTEGER | no | 0 |  |
 | `facolta` | JSON | no | [] |  |
 
 - CHECK `ck_seggio_mandato_s`: `mandato_s IS NULL OR mandato_s > 0`
-- CHECK `ck_seggio_occupante`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) <= 1`
 - INDEX `ix_seggio_legge_id`: `legge_id`
-- INDEX `ix_seggio_npc_id`: `npc_id`
-- INDEX `ix_seggio_pg_id`: `pg_id`
+- INDEX `ix_seggio_portatore_id`: `portatore_id`
 - INDEX `ix_seggio_regno_id`: `regno_id`
 - INDEX `ix_seggio_titolo_id`: `titolo_id`
 
@@ -2523,9 +2434,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `status_id` | INTEGER | no |  | → `status.voce_id` |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `durata_s` | INTEGER | sì |  |  |
 | `stack` | INTEGER | no | 1 |  |
 | `valore` | FLOAT | no | 0 |  |
@@ -2540,10 +2449,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `visibile_al_giocatore` | BOOLEAN | no | 1 |  |
 | `scatto_s` | INTEGER | no | 0 |  |
 | `veicolo` | VARCHAR(8) | sì |  |  |
-| `usata_da_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
+| `usata_da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `origine_pg_abilita_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE SET NULL |
-| `usata_da_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
-| `usata_da_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE SET NULL |
 | `finche_origine` | BOOLEAN | no | 0 |  |
 | `blocco_abilita_id` | INTEGER | sì |  | → `abilita.voce_id` ON DELETE CASCADE |
 | `blocco_grado` | INTEGER | sì |  |  |
@@ -2556,14 +2463,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_status_istanza_durata`: `durata_s IS NULL OR durata_s >= 1`
 - CHECK `ck_status_istanza_finche_origine`: `finche_origine = 0 OR durata_s IS NULL`
 - CHECK `ck_status_istanza_polarita`: `polarita IS NULL OR polarita IN ('buono', 'cattivo', 'neutro')`
-- CHECK `ck_status_istanza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_status_istanza_stack`: `stack >= 1`
 - CHECK `ck_status_istanza_veicolo`: `veicolo IS NULL OR veicolo IN ('mano', 'abilita', 'sistema')`
 - INDEX `ix_status_istanza_blocco_abilita_id`: `blocco_abilita_id`
-- INDEX `ix_status_istanza_creatura_id`: `creatura_id`
-- INDEX `ix_status_istanza_npc_id`: `npc_id`
 - INDEX `ix_status_istanza_origine_pg_abilita_id`: `origine_pg_abilita_id`
-- INDEX `ix_status_istanza_pg_id`: `pg_id`
+- INDEX `ix_status_istanza_portatore_id`: `portatore_id`
 - INDEX `ix_status_istanza_status_id`: `status_id`
 
 ## `status_istanza_aggiunta`
@@ -2601,17 +2505,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `ora` | INTEGER | no |  |  |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `in_conta` | BOOLEAN | no | 1 |  |
 
 - CHECK `ck_tempo_vissuto_ora`: `ora >= 0`
-- CHECK `ck_tempo_vissuto_portatore`: `(npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + (pg_id IS NOT NULL) = 1`
-- UNIQUE `uq_tempo_vissuto_creatura_id`: `creatura_id`
-- UNIQUE `uq_tempo_vissuto_npc_id`: `npc_id`
-- UNIQUE `uq_tempo_vissuto_pg_id`: `pg_id`
+- UNIQUE `uq_tempo_vissuto_portatore_id`: `portatore_id`
 
 ## `tickets`
 
@@ -2691,23 +2590,19 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
-| `su_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `su_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `su_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `su_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `su_oggetto_id` | INTEGER | sì |  | → `oggetto_istanza.id` ON DELETE CASCADE |
 | `su_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `su_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
 | `ora` | INTEGER | no |  |  |
 | `modo` | VARCHAR(10) | no | tocco |  |
 
-- CHECK `ck_tocco_tempo_entita`: `(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
+- CHECK `ck_tocco_tempo_entita`: `(su_portatore_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
 - CHECK `ck_tocco_tempo_modo`: `modo IN ('tocco', 'lettura')`
 - CHECK `ck_tocco_tempo_ora`: `ora >= 0`
 - INDEX `ix_tocco_tempo_pg_id`: `pg_id`
-- INDEX `ix_tocco_tempo_su_creatura_id`: `su_creatura_id`
-- INDEX `ix_tocco_tempo_su_npc_id`: `su_npc_id`
 - INDEX `ix_tocco_tempo_su_oggetto_id`: `su_oggetto_id`
-- INDEX `ix_tocco_tempo_su_pg_id`: `su_pg_id`
+- INDEX `ix_tocco_tempo_su_portatore_id`: `su_portatore_id`
 - INDEX `ix_tocco_tempo_su_possedimento_id`: `su_possedimento_id`
 - INDEX `ix_tocco_tempo_su_regno_id`: `su_regno_id`
 
@@ -2716,17 +2611,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `status_id` | INTEGER | no |  | → `status.voce_id` ON DELETE CASCADE |
 | `scatto_s` | INTEGER | no |  |  |
 
-- CHECK `ck_tratto_scatto_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
 - CHECK `ck_tratto_scatto_scatto_s`: `scatto_s > 0`
-- UNIQUE `uq_tratto_scatto_npc_id_status_id`: `npc_id`, `status_id`
-- UNIQUE `uq_tratto_scatto_pg_id_status_id`: `pg_id`, `status_id`
-- INDEX `ix_tratto_scatto_npc_id`: `npc_id`
-- INDEX `ix_tratto_scatto_pg_id`: `pg_id`
+- UNIQUE `uq_tratto_scatto_portatore_id_status_id`: `portatore_id`, `status_id`
+- INDEX `ix_tratto_scatto_portatore_id`: `portatore_id`
 - INDEX `ix_tratto_scatto_status_id`: `status_id`
 
 ## `users`
@@ -2752,9 +2643,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `istanza_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `definizione` | JSON | sì |  |  |
 | `scontro_id` | INTEGER | sì |  | → `scontri.id` ON DELETE SET NULL |
 | `turno` | INTEGER | sì |  |  |
@@ -2773,12 +2662,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_uso_abilita_grado`: `grado >= 0`
 - CHECK `ck_uso_abilita_improvvisato`: `(istanza_id IS NULL) = (definizione IS NOT NULL)`
-- CHECK `ck_uso_abilita_portatore`: `istanza_id IS NOT NULL OR (pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
+- CHECK `ck_uso_abilita_portatore`: `istanza_id IS NOT NULL OR portatore_id IS NOT NULL`
 - CHECK `ck_uso_abilita_turno`: `turno IS NULL OR turno >= 0`
-- INDEX `ix_uso_abilita_creatura_id`: `creatura_id`
 - INDEX `ix_uso_abilita_istanza_id`: `istanza_id`
-- INDEX `ix_uso_abilita_npc_id`: `npc_id`
-- INDEX `ix_uso_abilita_pg_id`: `pg_id`
+- INDEX `ix_uso_abilita_portatore_id`: `portatore_id`
 - INDEX `ix_uso_abilita_scontro_id`: `scontro_id`
 
 ## `uso_nodo`
@@ -2795,24 +2682,20 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `vassallo_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `vassallo_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `vassallo_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `vassallo_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
-| `signore_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `signore_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `signore_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `signore_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `dall_ora` | INTEGER | no |  |  |
 | `all_ora` | INTEGER | sì |  |  |
 | `nota` | VARCHAR(500) | no |  |  |
 
 - CHECK `ck_vassallaggio_fine`: `all_ora IS NULL OR all_ora >= dall_ora`
-- CHECK `ck_vassallaggio_signore`: `(signore_pg_id IS NOT NULL) + (signore_npc_id IS NOT NULL) + (signore_regno_id IS NOT NULL) = 1`
-- CHECK `ck_vassallaggio_vassallo`: `(vassallo_pg_id IS NOT NULL) + (vassallo_npc_id IS NOT NULL) + (vassallo_regno_id IS NOT NULL) = 1`
-- INDEX `ix_vassallaggio_signore_npc_id`: `signore_npc_id`
-- INDEX `ix_vassallaggio_signore_pg_id`: `signore_pg_id`
+- CHECK `ck_vassallaggio_signore`: `(signore_portatore_id IS NOT NULL) + (signore_regno_id IS NOT NULL) = 1`
+- CHECK `ck_vassallaggio_vassallo`: `(vassallo_portatore_id IS NOT NULL) + (vassallo_regno_id IS NOT NULL) = 1`
+- INDEX `ix_vassallaggio_signore_portatore_id`: `signore_portatore_id`
 - INDEX `ix_vassallaggio_signore_regno_id`: `signore_regno_id`
-- INDEX `ix_vassallaggio_vassallo_npc_id`: `vassallo_npc_id`
-- INDEX `ix_vassallaggio_vassallo_pg_id`: `vassallo_pg_id`
+- INDEX `ix_vassallaggio_vassallo_portatore_id`: `vassallo_portatore_id`
 - INDEX `ix_vassallaggio_vassallo_regno_id`: `vassallo_regno_id`
 
 ## `visione`
@@ -2821,13 +2704,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `chiave` | VARCHAR(120) | no |  |  |
-| `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
-| `di_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
-| `di_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
-| `di_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
+| `di_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
 | `di_status_id` | INTEGER | sì |  | → `status_istanza.id` ON DELETE CASCADE |
 | `di_legame_id` | INTEGER | sì |  | → `legami.id` ON DELETE CASCADE |
 | `di_segreto_id` | INTEGER | sì |  | → `segreti_legami.id` ON DELETE CASCADE |
@@ -2847,31 +2726,26 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `fonte` | VARCHAR(10) | no |  |  |
-| `da_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
-| `da_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `nota` | VARCHAR(500) | no |  |  |
 | `at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
-- CHECK `ck_visione_dato`: `(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1`
+- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1`
 - CHECK `ck_visione_fonte`: `fonte IN ('master', 'altri')`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`
-- CHECK `ck_visione_osservatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
+- CHECK `ck_visione_osservatore`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
 - UNIQUE `uq_visione_chiave`: `chiave`
-- INDEX `ix_visione_creatura_id`: `creatura_id`
-- INDEX `ix_visione_da_npc_id`: `da_npc_id`
-- INDEX `ix_visione_da_pg_id`: `da_pg_id`
+- INDEX `ix_visione_da_portatore_id`: `da_portatore_id`
 - INDEX `ix_visione_di_alias_id`: `di_alias_id`
-- INDEX `ix_visione_di_creatura_id`: `di_creatura_id`
 - INDEX `ix_visione_di_evento_id`: `di_evento_id`
 - INDEX `ix_visione_di_finale_id`: `di_finale_id`
 - INDEX `ix_visione_di_innesco_id`: `di_innesco_id`
 - INDEX `ix_visione_di_legame_id`: `di_legame_id`
 - INDEX `ix_visione_di_missione_id`: `di_missione_id`
-- INDEX `ix_visione_di_npc_id`: `di_npc_id`
 - INDEX `ix_visione_di_obiettivo_id`: `di_obiettivo_id`
 - INDEX `ix_visione_di_parte_id`: `di_parte_id`
-- INDEX `ix_visione_di_pg_id`: `di_pg_id`
+- INDEX `ix_visione_di_portatore_id`: `di_portatore_id`
 - INDEX `ix_visione_di_posizione_id`: `di_posizione_id`
 - INDEX `ix_visione_di_regno_id`: `di_regno_id`
 - INDEX `ix_visione_di_relazione_id`: `di_relazione_id`
@@ -2880,8 +2754,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_visione_di_segreto_id`: `di_segreto_id`
 - INDEX `ix_visione_di_status_id`: `di_status_id`
 - INDEX `ix_visione_di_vassallaggio_id`: `di_vassallaggio_id`
-- INDEX `ix_visione_npc_id`: `npc_id`
-- INDEX `ix_visione_pg_id`: `pg_id`
+- INDEX `ix_visione_portatore_id`: `portatore_id`
 - INDEX `ix_visione_regno_id`: `regno_id`
 
 ## `voce`

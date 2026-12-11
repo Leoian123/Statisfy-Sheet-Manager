@@ -3,7 +3,7 @@
 // (D124) resta finché chi lo mantiene e chi lo porta sono insieme. Le regole le applica solo il server.
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
-import type { TipoPortatore } from "./status";
+import type { TipoPortatore } from "../lib/portatori";
 
 export type MembroGruppo = Risposte["MembroGruppo"];
 export type Gruppo = Risposte["Gruppo"];

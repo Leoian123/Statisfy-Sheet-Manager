@@ -167,6 +167,7 @@ def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, c
     # il registro torna alla 0077 senza toccare le voci: l'etichetta «Freccia» c'è già e si riusa
     engine.dispose()
     with engine.connect() as conn:
+        command.downgrade(_config(conn), "0131")  # D522: prima delle colonne del portatore unico
         command.stamp(_config(conn), "0077")
         conn.commit()
     engine.dispose()

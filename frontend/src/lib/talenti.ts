@@ -1,5 +1,6 @@
 // Talenti (passo 10): funzioni pure dei testi da leggere. Nessuna regola di gioco: che cosa un talento fa ai numeri lo
 // calcola il server, e nessun talento si riconosce dal nome. Testate in tests/talenti.test.ts.
+import { segnoPossessore } from "./portatori.ts";
 import type { RaritaDef } from "../api/catalogo.ts";
 import type { PossessoreTalento, TalentoDef, TalentoPosseduto } from "../api/talenti.ts";
 import { bonusDi, bonusTesti } from "./titoli.ts";
@@ -20,7 +21,7 @@ export function dettaglioTalento(t: TalentoDef | TalentoPosseduto): string {
 
 /** Chi possiede il talento, con la rarità a cui lo possiede quando è diversa da quella della definizione. */
 export function possessoriTesto(t: TalentoDef): string {
-  return t.possessori.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}${p.rarita !== t.rarita ? ` (${p.rarita_nome || "rarità non definita"})` : ""}`).join(", ");
+  return t.possessori.map((p) => `${p.nome}${segnoPossessore(p.tipo)}${p.rarita !== t.rarita ? ` (${p.rarita_nome || "rarità non definita"})` : ""}`).join(", ");
 }
 
 /** Perché un talento non si può dare a quel personaggio, PG o PNG (D143); "" = si può. */

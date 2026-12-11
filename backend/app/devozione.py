@@ -25,12 +25,12 @@ from typing import Any, Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import concessioni, possesso
 from . import statistiche_fonte as SF
-from .models import Character, Devozione, Dio, Npc, Voce
+from .models import Devozione, Dio, Voce
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}
 TIPO = "dio"
 _MANCA = object()  # in `tratti`: campo non indicato
 
@@ -48,13 +48,6 @@ def _dio(db: Session, dio_id) -> Dio:
     if g is None:
         raise DevozioneNonValida("Dio non trovato.")
     return g
-
-
-def _colonna(p: Any) -> str:
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
-        raise DevozioneNonValida("Solo un PG o un PNG può essere devoto di un dio.")
-    return col
 
 
 # ---------------------------------------------------------------- ciò che il dio dà (l'editor del catalogo)
@@ -86,16 +79,15 @@ def per_editor(db: Session) -> dict:
 
 
 def devoti(db: Session, dio_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
-    """{id del dio: [{tipo: "pg" | "png", id, nome}]}: chi gli è devoto, dal primo."""
-    q = (select(Devozione.dio_id, Devozione.pg_id, Devozione.npc_id, Character.name, Npc.name)
-         .outerjoin(Character, Character.id == Devozione.pg_id).outerjoin(Npc, Npc.id == Devozione.npc_id)
-         .order_by(Devozione.acquisito_at, Devozione.id))
+    """{id del dio: [{tipo: "pg" | "png" | "creatura", id, nome}]}: chi gli è devoto, dal primo."""
+    q = select(Devozione.dio_id, Devozione.portatore_id).order_by(Devozione.acquisito_at, Devozione.id)
     if dio_ids is not None:
         q = q.where(Devozione.dio_id.in_(list(dio_ids)))
     out: dict[int, list[dict]] = {}
-    for did, pg, npc, nome_pg, nome_png in db.execute(q):
-        out.setdefault(did, []).append({"tipo": "pg", "id": pg, "nome": nome_pg} if pg is not None
-                                       else {"tipo": "png", "id": npc, "nome": nome_png})
+    righe = db.execute(q).all()
+    chi = PT.nomi(db, {pid for _, pid in righe})
+    for did, pid in righe:
+        out.setdefault(did, []).append(dict(chi[pid]))
     return out
 
 
@@ -113,18 +105,16 @@ def con_tratti(db: Session, dei: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------- le devozioni di un portatore
 
 def _righe(db: Session, p: Portatore) -> list[Devozione]:
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
-    return list(db.scalars(select(Devozione).where(getattr(Devozione, col) == p.id)
+    return list(db.scalars(select(Devozione).where(Devozione.portatore_id == p.portatore_id)
                            .order_by(Devozione.acquisito_at, Devozione.id)))
 
 
 def devoto(db: Session, p: Portatore, dio_id: int) -> Devozione | None:
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return None
-    return db.scalar(select(Devozione).where(getattr(Devozione, col) == p.id, Devozione.dio_id == dio_id))
+    return db.scalar(select(Devozione).where(Devozione.portatore_id == p.portatore_id, Devozione.dio_id == dio_id))
 
 
 def di(db: Session, p: Portatore) -> list[dict]:
@@ -152,10 +142,10 @@ def dai(db: Session, p: Portatore, dio_id: int, *, applicata_da: int | None = No
     modo non vincolato gli viene consegnato adesso, e resta; il vincolato vale finché è devoto (D80). Un dio archiviato
     è rifiutato, come una seconda devozione allo stesso dio. Ritorna la devozione e le note."""
     g = _dio(db, dio_id)
-    col = _colonna(p)
     nome = g.voce.nome
     return possesso.dai(db, p, g.voce, gia_posseduta=lambda: devoto(db, p, g.voce_id),
-                        nuova_riga=lambda: Devozione(dio_id=g.voce_id, acquisito_at=_ora(), **{col: p.id}),
+                        nuova_riga=lambda: Devozione(dio_id=g.voce_id, acquisito_at=_ora(),
+                                                     portatore_id=p.portatore_id),
                         errore=DevozioneNonValida, applicata_da=applicata_da,
                         archiviata=f"«{nome}» è archiviato: riportalo nel catalogo prima di renderne devoto qualcuno.",
                         gia=f"{p.name} è già devoto di «{nome}».")
@@ -172,21 +162,16 @@ def togli(db: Session, p: Portatore, dio_id: int) -> list[str]:
 
 def _fonti(db: Session, p: Any) -> list[dict]:
     """Gli dei di cui un portatore è devoto, come fonti: [{voce_id, tipo, nome, acquisito_at}]."""
-    col = COLONNA.get(type(p))
-    if col is None or p.id is None:
+    if not e_portatore(p):
         return []
     return [{"voce_id": vid, "tipo": TIPO, "nome": nome, "acquisito_at": quando}
             for vid, nome, quando in db.execute(
                 select(Devozione.dio_id, Voce.nome, Devozione.acquisito_at).join(Voce, Voce.id == Devozione.dio_id)
-                .where(getattr(Devozione, col) == p.id).order_by(Devozione.acquisito_at, Devozione.id))]
+                .where(Devozione.portatore_id == p.portatore_id).order_by(Devozione.acquisito_at, Devozione.id))]
 
 
 def _devoti(db: Session, dio_id: int) -> list[Portatore]:
-    pg = list(db.scalars(select(Character).join(Devozione, Devozione.pg_id == Character.id)
-                         .where(Devozione.dio_id == dio_id).order_by(Character.id)).unique())
-    png = list(db.scalars(select(Npc).join(Devozione, Devozione.npc_id == Npc.id)
-                          .where(Devozione.dio_id == dio_id).order_by(Npc.id)).unique())
-    return pg + png
+    return PT.detentori(db, Devozione, Devozione.dio_id == dio_id)
 
 
 # Le devozioni sono fonti di concessioni, come i titoli e i talenti posseduti (D137): è tutto ciò che un dio dà.

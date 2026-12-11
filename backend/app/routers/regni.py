@@ -61,7 +61,7 @@ def _fai(fn, *args, **kw):
 class Chi(BaseModel):
     """Un titolare, un vassallo, un amministratore o un occupante: {tipo, id}."""
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["pg", "npc", "regno", "seggio"]
+    tipo: Literal["pg", "npc", "creatura", "regno", "seggio"]
     id: int
 
 
@@ -183,7 +183,7 @@ def modifica_pezzo(vid: int, data: PezzoModifica, db: Session = Depends(get_db))
 
 
 @router.get("/dominio", responses=RISP.forma(RISP.Dominio))
-def dominio(tipo: Literal["pg", "npc", "regno"], id: int, db: Session = Depends(get_db)):  # noqa: A002
+def dominio(tipo: Literal["pg", "npc", "creatura", "regno"], id: int, db: Session = Depends(get_db)):  # noqa: A002
     return _fai(RG.dominio_api, db, tipo, id)
 
 
@@ -232,7 +232,7 @@ class PassaggioIn(BaseModel):
 
 
 @router.get("/possedimenti", responses=RISP.forma(list[RISP.Possedimento]))
-def possedimenti(tipo: Literal["pg", "npc", "regno"] | None = None, id: int | None = None,  # noqa: A002
+def possedimenti(tipo: Literal["pg", "npc", "creatura", "regno"] | None = None, id: int | None = None,  # noqa: A002
                  contenitore_id: int | None = None, db: Session = Depends(get_db)):
     titolare = {"tipo": tipo, "id": id} if tipo is not None else None
     return _fai(RG.possedimenti, db, titolare=titolare, contenitore_id=contenitore_id)

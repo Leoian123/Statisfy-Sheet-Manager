@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import status_istanze
 from .base import Forma, campo, forse
-from .comuni import Breve
+from .comuni import Breve, TipoPortatore
 from .scheda import Resources
 
 
@@ -27,7 +26,6 @@ class Contesto(Forma):
 
 
 # D15, D29, D125: il tempo passa per ogni portatore, come lo indicano le rotte dei gruppi.
-type TipoPortatore = Literal[*status_istanze.TIPI]
 
 
 class PortatoreTempo(Forma):

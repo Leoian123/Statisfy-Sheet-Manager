@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import portatore as PT
 from .. import gruppi, inneschi, presenti, risorse, rules, tempo
 from .. import status_istanze as SI
 from .. import risposte as RISP
@@ -74,7 +75,7 @@ def durata(secondi: int) -> str:
 
 
 def tipo_di(p) -> str:
-    return next(t for t, m in SI.TIPI.items() if isinstance(p, m))
+    return PT.tipo_di(p)
 
 
 def portatore_out(p) -> dict:
@@ -89,7 +90,7 @@ def portatori_di(db: Session, chiavi: list[tuple[str, int]]) -> list:
         if (tipo, pid) in visti:
             continue
         visti.add((tipo, pid))
-        p = db.get(SI.TIPI[tipo], pid)
+        p = PT.prendi(db, tipo, pid)
         if p is None:
             raise HTTPException(404, f"Personaggio {pid} non trovato." if tipo == "pg"
                                 else f"{'PNG' if tipo == 'npc' else 'Creatura'} {pid} non trovat{'o' if tipo == 'npc' else 'a'}.")

@@ -51,28 +51,26 @@ from typing import Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import Portatore
 from . import abilita as AB
 from . import calcolo
 from . import mech as MECH
 from . import pg_abilita as PA
 from .models import PassivaSpesa, Ricarica
 
-Portatore = PA.Portatore
-
 
 def _righe(db: Session, p: Portatore) -> list[Ricarica]:
-    col = getattr(Ricarica, PA.COLONNE_ISTANZA[type(p)])
-    return list(db.scalars(select(Ricarica).where(col == p.id).order_by(Ricarica.abilita_id)))
+    return list(db.scalars(select(Ricarica).where(Ricarica.portatore_id == p.portatore_id)
+                           .order_by(Ricarica.abilita_id)))
 
 
 def _riga(db: Session, p: Portatore, abilita_id: int) -> Ricarica | None:
-    col = getattr(Ricarica, PA.COLONNE_ISTANZA[type(p)])
-    return db.scalar(select(Ricarica).where(col == p.id, Ricarica.abilita_id == abilita_id))
+    return db.scalar(select(Ricarica).where(Ricarica.portatore_id == p.portatore_id, Ricarica.abilita_id == abilita_id))
 
 
 def _spese(db: Session, p: Portatore) -> list[PassivaSpesa]:
-    col = getattr(PassivaSpesa, PA.COLONNE_ISTANZA[type(p)])
-    return list(db.scalars(select(PassivaSpesa).where(col == p.id).order_by(PassivaSpesa.abilita_id)))
+    return list(db.scalars(select(PassivaSpesa).where(PassivaSpesa.portatore_id == p.portatore_id)
+                           .order_by(PassivaSpesa.abilita_id)))
 
 
 def _tornata(db: Session, p: Portatore, abilita_id: int) -> None:

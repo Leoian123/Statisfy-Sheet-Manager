@@ -3,21 +3,18 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import pg_abilita
 from .base import Forma, campo, forse
-from .comuni import Breve
-
-type TipoParte = Literal[*pg_abilita.TIPI]
+from .comuni import Breve, TipoPortatore
 
 
 class OffertaDa(Forma):
-    tipo: TipoParte
+    tipo: TipoPortatore
     id: int
     nome: str
 
 
 class OffertaA(Forma):
-    tipo: TipoParte
+    tipo: TipoPortatore
     id: int
     nome: str
 

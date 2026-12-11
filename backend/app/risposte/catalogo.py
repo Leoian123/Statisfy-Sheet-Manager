@@ -5,7 +5,7 @@ from typing import Literal
 
 from .. import risorse, rules
 from .base import Forma, campo, forse
-from .comuni import Breve, Polarita, RaritaDef
+from .comuni import Breve, Polarita, RaritaDef, TipoPossessore
 from .modificatori import Modificatore
 from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta
 
@@ -184,7 +184,7 @@ class DominioDef(VoceCatalogo):
 
 
 class DioDefDevoti(Forma):
-    tipo: Literal["pg", "png"]
+    tipo: TipoPossessore
     id: int
     nome: str
 

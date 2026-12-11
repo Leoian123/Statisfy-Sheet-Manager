@@ -5,8 +5,9 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, dotazioni, etichette, famigli, fasce_vita, fonti_mondo, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, tipi_legame, titoli
+from . import (catalogo, catalogo_json, classi, concessioni, config, consegne, fonti_mondo, gruppi, maledizioni,
+               missioni, mondo, oggetti, presenti, quadro, razze, regole, reputazione, risorse, rules, sessioni,
+               statistiche, tempo, titoli)
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -238,12 +239,31 @@ def _png_di_esempio(db: Session, n: dict) -> Npc:
     return png
 
 
-def seed(db: Session, *, dal_codice: bool = False) -> None:
-    """I dati di partenza di un DB nuovo. D467: il catalogo viene dal file del seme (`app/seme/catalogo.json`, D414),
-    importato con gli id che le voci hanno nel file; poi i passi di sempre, che lo trovano già (ogni `assicura_*` non
-    riscrive ciò che c'è) e aggiungono ciò che non è catalogo: utenti, PG, PNG, gruppo, campagna, missioni, regni.
-    `dal_codice` = il catalogo lo scrivono i passi del codice, come prima di D467: solo per `scripts/seme_json`, che
-    rigenera il file, e per il test che controlla che le due vie diano lo stesso DB."""
+def _dotazione_gia_avuta(db: Session, pgs: list[Character]) -> None:
+    """D527: i PG di esempio che non nascono da una classe di partenza sono di prima della dotazione, e per loro conta
+    come già ricevuta: ciò che concede non arriva al primo riallineamento."""
+    for r in sorted(fonti_mondo.concesse_alla_nascita(db), key=lambda r: r["id"]):
+        for c in pgs:
+            if not consegne.quante(db, c, r["id"]):
+                consegne.segna(db, c, r["id"])
+
+
+def semina_catalogo(db: Session, file: dict | None = None) -> None:
+    """Il catalogo di un DB nuovo, tutto dal file del seme (`app/seme/catalogo.json`, D414, D467, D529): voci, regole,
+    rarità, derivate, tabelle di nomi, con gli id che le voci hanno nel file. Fa `commit` (l'import è una transazione).
+    Le regole prima, senza traccia: l'import le trova già."""
+    file = file if file is not None else quadro.file_del_seme()
+    regole.semina(db, file["regole"])
+    esito = catalogo_json.importa(db, file, applica=True, con_id=True)  # creata_da vuoto: le voci sono del programma
+    if not esito.get("applicato"):
+        raise RuntimeError(f"Il file del seme non si importa: {esito.get('errori')}")
+
+
+def seed(db: Session) -> None:
+    """I dati di partenza di un DB nuovo (D529): il catalogo dal file del seme (`semina_catalogo`), il mondo dal suo
+    file (app/mondo.py), e qui i dati di esempio: utenti, PG, PNG, gruppo, campagna, missioni."""
+    semina_catalogo(db)
+    mondo.semina(db)
     users = {}
     for username, display, role in USERS:
         u = User(username=username, password_hash=hash_password(username), display_name=display, role=role)
@@ -251,94 +271,31 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
         users[username] = u
     db.flush()
     master = users["master"]
-    regole.semina(db)          # i numeri delle regole che il Master può cambiare (D26, D88, D89)
-    rarita.semina(db)          # D413: la scala delle rarità (revisione 0101)
-    derivate.semina(db)        # D412: le derivate con la formula come dato (revisione 0101)
-    tabelle_nomi.semina(db)    # D462: le tabelle di nomi del gioco (revisione 0106)
-    if not dal_codice:  # D467: dopo le sezioni che i passi qui sopra leggono dallo stesso file (nessun cambio da registrare)
-        # creata_da vuoto, come le voci che nascono dai passi del codice
-        esito = catalogo_json.importa(db, quadro.file_del_seme(), applica=True, con_id=True)
-        if not esito.get("applicato"):
-            raise RuntimeError(f"Il file del seme non si importa: {esito.get('errori')}")
-    statistiche.assicura_sistema(db)
-    risorse.assicura_seed(db)  # contesti, HP/MP/SP e KI con le loro formule (passo 4)
-    sfere.assicura_seed(db)    # le sfere della magia con compatibilità e metamagie (passo 5)
-    dei.assicura_seed(db)      # gli dei (passo 5)
-    status.assicura_seed(db)   # gli status del motore di combattimento (passo 6a)
-    modificatori.assicura_seed(db)  # ciò che i due status della morte fanno ai numeri (passo 8, D50)
-    backlash.assicura_seed(db)  # D391: le fasce, gli status situazionali e la protezione (0095); «Apoteosi» (0096)
-    risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
-    abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
-    titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno
-    # le categorie degli oggetti e le monete (D159, D169, D161), come la revisione 0049: prima delle classi, che
-    # concedono il loro equipaggiamento iniziale come oggetti del catalogo (D170, revisione 0050)
-    oggetti.assicura_seed(db)
-    classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
-    oggetto_parti.togli_difesa_dal_seme(db)  # D507: «Difesa N» non è più nei testi degli oggetti del seme
-    classi.assicura_mago(db)   # D397, D398: «Dardo arcano», ciò che il Mago concede, «Nucleo magico» (revisione 0098)
-    classi.assicura_grimorio(db)  # D404: i 2 slot del «Grimorio Basilare» (revisione 0099)
-    razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
-    regni.assicura_seed(db)    # D289: il mondo di partenza, lo stesso della revisione 0067 (dopo dei, monete e razze)
-    calendari.assicura_seed(db)  # D380: Aethermoor e il mondo reale, come la revisione 0086
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
     db.flush()
-    # D407 (revisione 0100): le abilità iniziali delle classi e il bestiario della Valle, dopo i PG di esempio; chi
-    # di loro ha Guerriero o Ladro le riceve come in un DB migrato
-    classi.assicura_partenza(db)
+    _dotazione_gia_avuta(db, list(pcs.values()))
     gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
-    # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100
+    # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100.
+    # D323, D325: la moneta di conto è la Corona, le valute stanno sotto «Valori»
     db.add(Campaign(name="Campagna di Alba Chiara", mondo=MONDO_DI_PARTENZA, session=15, master_name=master.display_name,
-                    ora_gioco=tempo.ORA_DI_PARTENZA))
+                    ora_gioco=tempo.ORA_DI_PARTENZA, moneta_conto_id=oggetti.per_nome(db, "Corona").voce_id,
+                    categoria_monete_id=oggetti.categoria_per_nome(db, oggetti.CATEGORIA_VALUTE).voce_id))
     sessioni.semina(db, 15, tempo.ORA_DI_PARTENZA)  # D389: le sessioni del tavolo, come la revisione 0093
-    oggetti.assicura_moneta_di_conto(db)  # D323: la Corona e la categoria «Monete», come la revisione 0069
     png = [_png_di_esempio(db, n) for n in NPCS]
     db.flush()
     # D330, D333 (revisione 0071): la gilda e la reputazione dell'esempio diventano un'appartenenza e righe per id
     reputazione.semina_esempio(db, [(pcs[id(d)], d.get("reputation", []), d.get("gilda") or {})
                                     for d in [KELVIN, *OTHERS]])
-    # D341, D343 (revisione 0073): il Maleficium, «Maledizione» e le maledizioni dell'esempio come status addosso
+    # D341, D343 (revisione 0073): le maledizioni dell'esempio come status addosso
     maledizioni.semina_esempio(db, [(pcs[id(d)], d.get("curses", [])) for d in [KELVIN, *OTHERS]])
-    # D344 (revisione 0074): lo status «Legame permanente». I dati di esempio non hanno pet legati: gli esemplari
-    # contano negli scontri e nel bestiario (scelta 4336); i famigli di Kelvin li ha la conversione dei dati veri
-    famigli.assicura_seed(db)
-    famigli.assicura_posti(db)  # D376: la misura «Posti per pet»
-    famigli.assicura_legame(db)  # D377: la risorsa «Legame»
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:
         db.add(Issue(**i))
-    classi.assicura_regole_magia(db)  # D418: costo e ricarica degli incantesimi dalla regola (revisione 0102)
-    # D455–D459 (revisione 0105): l'arma che colpisce, ciò che la dotazione dà, il kit comune, i drop. Per ultimo, come
-    # nei DB migrati: i PG di esempio non ricevono il kit, e gli id delle voci di prima non cambiano
-    classi.assicura_dotazione(db)
-    # D471 (revisione 0108): lo status «Fermo nel tempo» e la regola dello scarto massimo. Per ultimo, come nei DB
-    # migrati: gli id delle voci di prima non cambiano. I presenti dei PG nascono all'ora della campagna (D468)
-    presenti.assicura_seed(db)
-    presenti.assicura_tutti(db)
-    # D476, D477 (revisione 0109): l'etichetta «Non-morto» e ciò che «Vesti di Stoffa» e «Mazza Benedetta» danno. Per
-    # ultimo, come nei DB migrati
-    etichette.assicura_seed(db)
-    # D506 (revisione 0121): lo status «Privo di sensi» e le fasce della vita. Per ultimo, come nei DB migrati
-    fasce_vita.assicura_seed(db)
-    # D510 (revisione 0124): le attività «Veglia» e «Viaggio» e i mezzi di viaggio. Per ultimo, come nei DB migrati
-    risorse.assicura_attivita(db)
-    # D508 (revisione 0125): gli status «In custodia», «In arresto», «Fuggito». Per ultimo, come nei DB migrati
-    from . import persone
-    persone.assicura_seed(db)
-    # D515 (revisione 0126): i preset dei PNG, gli spunti, «Metropoli», «Forgia». Per ultimo, come nei DB migrati
-    from . import preset
-    preset.assicura_seed(db)
-    # D519 (revisione 0129): i tipi di legame della mappa. Per ultimo, come nei DB migrati
-    tipi_legame.assicura_seed(db)
-    # D521 (revisione 0130): Vesti di Stoffa e Simbolo Sacro, il buono della locanda, il valore per rarità. Per
-    # ultimo, come nei DB migrati
-    classi.assicura_risposte_10_12(db)
-    # D527 (revisione 0131): «Dotazione comune» prende il kit dalle classi, «Incantatore» del Mago è vincolata
-    dotazioni.assicura_seed(db)
+    presenti.assicura_tutti(db)  # D468: i presenti dei PG nascono all'ora della campagna
     db.commit()
-
 
 
 def seed_if_empty(db: Session) -> bool:

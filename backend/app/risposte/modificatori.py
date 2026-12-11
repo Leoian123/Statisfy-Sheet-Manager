@@ -126,7 +126,7 @@ class Modificatore(Forma):
     effetto: EffettoMod = forse("D113 §2: in corso se la riga la porta uno status, permanente se la porta "
                                 "un'abilità passiva")
     testo: str = campo("la riga da leggere: «STR −10%»")
-    da_id: float = forse("solo fra gli ereditati di uno status: da quale genitore viene")
+    da_id: int = forse("solo fra gli ereditati di uno status: da quale genitore viene")
 
 
 class VoceSpiegazioneCondizione(Forma):

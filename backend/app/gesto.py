@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import engine as E
 from . import improvvisati as IMP
 from . import classi, creature, fasce_vita, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
@@ -36,7 +37,7 @@ from . import tipi_danno as TD
 from . import uso as USO
 from .models import Character, CreaturaIstanza, Npc, OggettoIstanza, User
 
-ENTITA = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}
+ENTITA = PT.MODELLI
 ATTORE = "io"  # l'id di chi agisce nello stato; i bersagli sono «bersaglio», «bersaglio2»…
 MAX_BERSAGLI = 20
 VITA_A_VOCE = 1e9  # un bersaglio «a voce» senza vita indicata non muore, e la sua vita non si mostra

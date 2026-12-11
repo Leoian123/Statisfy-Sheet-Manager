@@ -16,7 +16,7 @@ Fatto, sul ramo `migrazione/entita`, con D120–D122 (decise a metà strada). Ca
 | D120, D121, D122 | `b3a11db`, unione `e56d6da` | `0040`–`0042` |
 | Correzione D119 («alla scadenza applica» può indicare lo status stesso) e documenti | ultimo commit dell'unione finale | `0039` corretta |
 
-Diverso dal piano: §8.1 diceva che uno status può indicare sé stesso; la fase 2 lo aveva vietato, l'unione finale lo permette di nuovo (D119; scelta 2575 rivista). Le scelte sono in [DECISIONI.md](../DECISIONI.md), blocco «D113–D122 (2500–2649)»; le domande nuove in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md), «Dopo D113–D122»; i punti da guardare in [DA_RIVEDERE.md](../DA_RIVEDERE.md), «D113–D122».
+Diverso dal piano: §8.1 diceva che uno status può indicare sé stesso; la fase 2 lo aveva vietato, l'unione finale lo permette di nuovo (D119; scelta 2575 rivista). Le scelte sono in [DECISIONI.md](../DECISIONI.md), blocco «D113–D122 (2500–2649)»; le domande nuove in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md), «Dopo D113–D122»; i punti da guardare in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), «D113–D122».
 
 Piano di lavoro, non codice. Parte dal ramo `migrazione/entita` al commit `10d84cf`. Le decisioni sono in [DECISIONI.md](../DECISIONI.md), D113–D119: se questo piano e le decisioni dicono cose diverse, valgono le decisioni.
 

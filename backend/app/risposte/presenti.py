@@ -5,7 +5,7 @@ from typing import Literal
 
 from .. import presenti
 from .base import Forma, campo, forse
-from .comuni import Breve
+from .comuni import Breve, TipoPortatore
 
 
 class QuadroPresentiOrologio(Forma):
@@ -63,7 +63,7 @@ class AvvisoEvento(Forma):
 
 
 class ContattoEntita(Forma):
-    tipo: Literal["pg", "npc", "creatura", "oggetto", "regno", "luogo"] | None
+    tipo: TipoPortatore | Literal["oggetto", "regno", "luogo"] | None
     id: int | None
     nome: str
 

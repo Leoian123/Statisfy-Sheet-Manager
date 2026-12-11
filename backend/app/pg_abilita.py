@@ -100,6 +100,8 @@ from typing import Any, Callable, Iterable, Mapping
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import abilita as AB
 from . import calcolo, catalogo, memo
 from . import mech as MECH
@@ -107,14 +109,8 @@ from . import progresso as PR
 from . import regole
 from . import modificatori as MOD
 from . import rules, statistiche, status
-from .models import _TIPI_PARTICOLARITA, Abilita, Character, CreaturaIstanza, Npc, Particolarita, PgAbilita, Ticket, User
+from .models import _TIPI_PARTICOLARITA, Abilita, Particolarita, PgAbilita, Ticket, User
 
-# D346 (revisione 0074): anche l'esemplare di una creatura (un famiglio) conosce abilità sue, che crescono come
-# quelle di un PG. Le rotte lo indicano con il suo tipo solo in /api/famigli: qui è un portatore come gli altri
-Portatore = Character | Npc | CreaturaIstanza
-COLONNA = {Character: "pg_id", Npc: "npc_id"}  # chi ha una scheda (ricariche, insight, motore)
-COLONNE_ISTANZA = {**COLONNA, CreaturaIstanza: "creatura_id"}  # chi può avere istanze di abilità (D346)
-TIPI = {"pg": Character, "npc": Npc}  # come le rotte indicano il tipo di portatore
 TIPI_PARTICOLARITA = _TIPI_PARTICOLARITA
 # Ciò che una particolarità può aggiungere alla meccanica di base. Tutti gli altri campi di `Mech` (tipo, costi,
 # ricarica, usi, momento, azione, durata, tiro per colpire, rischio, fusione) sono della base e non si toccano.
@@ -144,17 +140,16 @@ def _ora() -> str:
 
 def chiave_di(p: Portatore) -> dict:
     """{"pg_id": 3}, {"npc_id": 7} oppure {"creatura_id": 5}: il portatore come colonna e id."""
-    return {COLONNE_ISTANZA[type(p)]: p.id}
+    return PT.campi(p)
 
 
 def _righe(db: Session, p: Portatore) -> list[PgAbilita]:
     """Le istanze di abilità del portatore, per id: lette una volta per sessione finché nessuno scrive (app/memo.py,
     scelta 4453). Gli oggetti sono quelli della sessione, l'elenco è una copia."""
-    col = getattr(PgAbilita, COLONNE_ISTANZA[type(p)])
     if p.id is None:
         return []
     return list(memo.di_sessione(db, ("pg_abilita.righe", type(p).__name__, p.id), lambda: list(db.scalars(
-        select(PgAbilita).where(col == p.id).order_by(PgAbilita.id))), copia=False))
+        select(PgAbilita).where(PgAbilita.portatore_id == p.portatore_id).order_by(PgAbilita.id))), copia=False))
 
 
 def istanza(db: Session, istanza_id: int) -> PgAbilita | None:
@@ -162,23 +157,14 @@ def istanza(db: Session, istanza_id: int) -> PgAbilita | None:
 
 
 def portatore_di(db: Session, r: PgAbilita) -> Portatore | None:
-    if r.pg_id is not None:
-        return db.get(Character, r.pg_id)
-    return db.get(Npc, r.npc_id) if r.npc_id is not None else db.get(CreaturaIstanza, r.creatura_id)
-
-
-def colonna_di(r: PgAbilita) -> tuple:
-    """Il portatore di un'istanza come (colonna di `pg_abilita`, id)."""
-    if r.pg_id is not None:
-        return PgAbilita.pg_id, r.pg_id
-    return (PgAbilita.npc_id, r.npc_id) if r.npc_id is not None else (PgAbilita.creatura_id, r.creatura_id)
+    return PT.entita(db, r.portatore_id)
 
 
 def istanze_di(db: Session, p: Portatore, abilita_id: int) -> list[PgAbilita]:
     """Tutte le istanze con cui il portatore conosce quella definizione, dalla più vecchia (D62: possono essere più
     d'una)."""
-    col = getattr(PgAbilita, COLONNE_ISTANZA[type(p)])
-    return list(db.scalars(select(PgAbilita).where(col == p.id, PgAbilita.abilita_id == abilita_id).order_by(PgAbilita.id)))
+    return list(db.scalars(select(PgAbilita).where(PgAbilita.portatore_id == p.portatore_id,
+                                                   PgAbilita.abilita_id == abilita_id).order_by(PgAbilita.id)))
 
 
 def conosce(db: Session, p: Portatore, abilita_id: int) -> PgAbilita | None:
@@ -363,8 +349,8 @@ def gruppo(db: Session, r: PgAbilita) -> list[PgAbilita]:
     """Le istanze della stessa abilità dello stesso portatore, `r` compresa, dalla più vecchia (D62). Un'istanza
     vincolata a una fonte (D80: il livello concesso) e quelle del personaggio stanno insieme (D81): come contano per
     il grado lo dice `_grado_gruppo`."""
-    col, chi = colonna_di(r)
-    return list(db.scalars(select(PgAbilita).where(col == chi, PgAbilita.abilita_id == r.abilita_id).order_by(PgAbilita.id)))
+    return list(db.scalars(select(PgAbilita).where(PgAbilita.portatore_id == r.portatore_id,
+                                                   PgAbilita.abilita_id == r.abilita_id).order_by(PgAbilita.id)))
 
 
 def di_tratto(db: Session, p: Portatore) -> list[PgAbilita]:
@@ -868,7 +854,7 @@ def statistiche_di(db: Session, p: Portatore, mods: list[dict] | None = None) ->
     """{id della statistica (testo): totale} del portatore, con i suoi modificatori, come la Fede (`fede_di`): ciò che
     il motore legge per una formula che cita una statistica di chi usa (D193). Un portatore senza statistiche (un
     esemplare di creatura) non ne ha."""
-    if not isinstance(p, (Character, Npc)):
+    if not e_portatore(p):
         return {}
     mods = MOD.del_portatore(db, p) if mods is None else mods
     righe = rules.con_modificatori({"stats": statistiche.del_portatore(db, p)}, mods)["stats"]

@@ -6,14 +6,11 @@ motore: una fonte sola, il CHECK di `models.TipoLegame`), l'ordine è il posto n
 - Nessun tipo è speciale (D112): tutti si rinominano, si nascondono e si uniscono a un altro. Le voci non si
   cancellano (app/catalogo.py): **unire** sposta legami e segreti su un altro tipo e archivia quello di prima.
 - Almeno un tipo resta disponibile.
-- I tipi di partenza sono il seme della revisione 0129 (`assicura_seed`).
+- I tipi di partenza sono nel file del seme (`app/seme/catalogo.json`).
 
 Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
-
-import importlib.util
-from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -35,19 +32,6 @@ class TipoNonValido(ValueError):
 
 class TipoNonTrovato(LookupError):
     pass
-
-
-def _revisione_0129():
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0129_tipi_di_legame.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0129_da_app", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> list[int]:
-    """I tipi di partenza che mancano (seed di un DB nuovo, dopo il catalogo del seme che di solito li ha già)."""
-    return _revisione_0129().semina(db.connection())
 
 
 def tipi(db: Session) -> dict[int, dict]:

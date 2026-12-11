@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .base import Forma, campo, forse
-from .comuni import Breve, EntitaNome
+from .comuni import Breve, EntitaNome, TipoPortatore
 from .regni import Posizione
 from .scheda import RegnoBreve
 
@@ -24,7 +24,7 @@ class RegnoPubblicoPopoli(Quota):
 
 class ChiPubblico(Forma):
     """Chi siede, chi tiene, chi amministra: di un PNG solo il nome (il server non manda l'id)."""
-    tipo: Literal["pg", "npc", "regno", "seggio"]
+    tipo: TipoPortatore | Literal["regno", "seggio"]
     id: int | None = forse()
     nome: str
     nascosto: bool = forse()
@@ -98,13 +98,13 @@ class DominioPgStatistiche(Forma):
 
 
 class DominioPgProvinceConNome(Forma):
-    id: float
+    id: int
     nome: str
     tipo: str
 
 
 class DominioPgProvinceEmerse(Forma):
-    tipo_id: float
+    tipo_id: int
     tipo: str
     quante: float
     da_tipo: str

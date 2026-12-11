@@ -70,6 +70,12 @@ class VocabolariDiario(Forma):
     attachments: int
 
 
+class VocabolariPortatori(Forma):
+    v: str
+    nome: str
+    plurale: str
+
+
 class Vocabolari(Forma):
     romani: list[str]
     posizioni: list[str]
@@ -80,6 +86,7 @@ class Vocabolari(Forma):
     regole: dict[str, float] = campo("D528: i numeri delle regole che i testi del client citano, per chiave "
                                      "(`regola`)")
     atteggiamenti: list[Opzione] = campo("D528: gli atteggiamenti di un PNG, in ordine, con il nome mostrato")
+    portatori: list[VocabolariPortatori] = campo("D522: i tipi di portatore (PG, PNG, esemplare) con il nome mostrato")
     anteprima_potenza: VocabolariAnteprimaPotenza = campo("i gradi e i valori di Fede dell'anteprima della potenza "
                                                           "di un miracolo (D16, D67)")
     visione: VocabolariVisione

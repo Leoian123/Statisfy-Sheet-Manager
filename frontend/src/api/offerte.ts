@@ -1,12 +1,13 @@
 // L'offerta come pezzo (D500, `/api/offerte`): chi offre (un PG o un PNG) dà e chiede oggetti per definizione e
 // quantità, e il Master può aggiungere una missione da prendere. Per un PNG decide il Master.
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 
 const enc = encodeURIComponent;
 const O = "/offerte";
 
-export type TipoParte = Risposte["TipoParte"];
+export type TipoParte = TipoPortatore;
 export interface Parte { tipo: TipoParte; id: number; nome?: string }
 export type Lato = Risposte["Lato"];
 export type VoceOfferta = Risposte["VoceOfferta"];

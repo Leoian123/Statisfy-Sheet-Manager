@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import regni, status
+from .. import portatore, regni, status
 from .base import Forma, forse
 
 
@@ -40,6 +40,10 @@ class Opzione(Forma):
     v: str
     nome: str
 
+
+# D522: chi può avere abilità, status, oggetti… e come lo dicono gli elenchi di chi possiede una fonte
+type TipoPortatore = Literal[*portatore.TIPI]
+type TipoPossessore = Literal[*portatore.NEGLI_ELENCHI.values()]
 
 type TipoTitolare = Literal[*regni.TITOLARI]
 

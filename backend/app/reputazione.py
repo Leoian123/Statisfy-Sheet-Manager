@@ -290,7 +290,6 @@ def storia(db: Session, pg: Character) -> list[dict]:
     return out
 
 
-
 # ---------------------------------------------------------------- nel tempo (D382)
 
 def nome_evento(db: Session, e: ReputazioneEvento) -> str:
@@ -376,27 +375,7 @@ inneschi.nuova_azione(inneschi.Azione("reputazione", ("pg",), ("bersaglio", "del
                                       _reputazione_testo, _reputazione_registra))
 
 
-# ---------------------------------------------------------------- il seme
-
-def _revisione_0071():
-    """La revisione 0071, che porta le scale di partenza: un dato solo per i DB nuovi e quelli migrati (scelta
-    4002)."""
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0071_reputazione.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0071", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> int:
-    """Le scale di partenza (D334) su un DB che non le ha: quelle della revisione 0071."""
-    db.flush()
-    fatte = _revisione_0071().semina_scale(db.connection())
-    memo.dimentica(db)
-    return fatte
-
+# ---------------------------------------------------------------- i dati di esempio
 
 def per_nome(db: Session, nome: str, scope: str = "") -> tuple[str, int] | None:
     """(tipo, id) del bersaglio con quel nome (un PNG, un dio, un'organizzazione; nome o alias), se è uno solo.
@@ -419,7 +398,6 @@ def semina_esempio(db: Session, righe: list[tuple[Character, list[dict], dict]])
     """I dati di esempio (app/seed.py): la gilda scritta sulla scheda diventa l'appartenenza a una gilda (che nasce,
     del tipo «Gilda di giocatori», con il rango del ruolo) e ogni reputazione una riga per id (il bersaglio che non c'è
     nasce come associazione), come la revisione 0071 fa sui dati veri."""
-    assicura_seed(db)
     gilde = next((v.id for v in OR.tipi(db) if v.nome == "Gilda di giocatori"), OR.primo_tipo_con(db, OR.ESCLUSIVA))
     associazioni = next((v.id for v in OR.tipi(db) if v.nome == "Associazione"), gilde)
     for pg, reps, gilda in righe:

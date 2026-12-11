@@ -39,6 +39,10 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScont
   const [respawn, setRespawn] = useState<"checkpoint" | "here">("checkpoint");
   const [deathMsg, setDeathMsg] = useState<DeathMsg | null>(null);
 
+  // D531: nello scontro il turno di chi gioca lo fa passare lo scontro; la morte la segna il Master
+  const master = user?.role === "master";
+  const fermoNelloScontro = !master && roundScontro != null;
+
   const r = c.resources;
   const res = resourcesFor(c);
   const perTurn = res.filter((x) => x.turno != null);      // quelle che a fine turno si rigenerano
@@ -98,7 +102,8 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScont
         </div>
 
         <div className="row">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => apply(() => api.endTurn(c.id))}>Fine turno</button>
+          <button type="button" className="btn primary" disabled={busy || fermoNelloScontro} onClick={() => apply(() => api.endTurn(c.id))}
+            title={fermoNelloScontro ? "Sei in uno scontro: il turno lo fa passare lo scontro" : undefined}>Fine turno</button>
           <span className="small muted">Turno {n(c.combat.turn)}</span>
           <span className="spacer" />
           <button type="button" className="btn ghost" disabled={busy} onClick={() => { setDeathMsg(null); apply(() => api.resetCombat(c.id)); }}
@@ -138,7 +143,7 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScont
             <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost" onClick={() => setDeathMsg(null)}>Chiudi</button></div>
           </div>
         )}
-        {deathOpen ? (
+        {!master ? null : deathOpen ? (
           <div className="lu-death anim-in" role="group" aria-labelledby="pg-death-t">
             <span className="lu-title" id="pg-death-t">Confermi la morte di {c.name}?</span>
             <span className="small mono">

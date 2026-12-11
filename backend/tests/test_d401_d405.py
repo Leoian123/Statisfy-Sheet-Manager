@@ -378,8 +378,8 @@ def test_d405_stesso_nome_stessa_idea_vale_la_definizione_di_prima(client, maste
 # ================================================================ revisione 0099
 
 def test_revisione_0099_seme_idempotente(client):
-    from app import classi
+    from conftest import semina_revisioni
     with SessionLocal() as db:
-        prima = classi.assicura_grimorio(db)
-        assert prima["grimorio"] is not None and classi.assicura_grimorio(db) == prima
+        prima = semina_revisioni(db, "0099", "0104")
+        assert prima["grimorio"] is not None and semina_revisioni(db, "0099", "0104") == prima
         db.commit()

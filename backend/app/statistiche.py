@@ -24,8 +24,9 @@ from __future__ import annotations
 from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session, object_session
 
+from .portatore import Portatore
 from . import catalogo, modificatori, rules
-from .models import Character, Npc, PgStatistica, Statistica
+from .models import Character, CreaturaIstanza, PgStatistica, Statistica
 
 COLONNE = tuple(rules.STORED_SOURCE_KEYS)  # iniziale, creazione, investiti, levelup, altro
 INTERNI = ("stat_id", "flags", "mods")             # campi delle righe che non escono dalle API
@@ -82,11 +83,6 @@ def trova_o_crea(db: Session, codice: str, nome: str | None = None, *, creata_da
     return st
 
 
-def assicura_sistema(db: Session) -> list[Statistica]:
-    """Le quattro statistiche di sistema, create se mancano (DB appena svuotato)."""
-    return [trova_o_crea(db, codice) for codice in rules.BASE_STATS]
-
-
 def _sessione(c: Character) -> Session:
     db = object_session(c)
     if db is None:
@@ -110,24 +106,42 @@ def righe(c: Character) -> list[dict]:
     return [_riga(r, flags) for r in attuali]
 
 
-def righe_png(db: Session, npc_id: int) -> list[dict]:
-    """Le righe di statistica di un PNG (portatore come un PG: scelta tecnica 8). Oggi nessun PNG ne ha."""
-    attuali = list(db.scalars(select(PgStatistica).where(PgStatistica.npc_id == npc_id).order_by(PgStatistica.ordine)))
+def _proprie(db: Session, p: Portatore) -> list[dict]:
+    """Le righe di `pg_statistica` di un PNG o di un esemplare."""
+    attuali = list(db.scalars(select(PgStatistica).where(PgStatistica.portatore_id == p.portatore_id)
+                              .order_by(PgStatistica.ordine)))
     flags = catalogo.flag_di(db, [r.statistica.voce_id for r in attuali]) if attuali else {}
     return [_riga(r, flags) for r in attuali]
 
 
-def del_portatore(db: Session, p: Character | Npc) -> list[dict]:
-    """Le righe di statistica di un portatore, PG o PNG."""
-    return righe(p) if isinstance(p, Character) else righe_png(db, p.id)
+def _dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
+    """Le statistiche di un esemplare (D522): quelle della sua specie al suo livello (D345) e le sue; una statistica
+    che ha da entrambe le somma."""
+    from . import famigli  # import locale: i famigli usano questo modulo
+    out = famigli.statistiche_esemplare(db, e)
+    per_id = {r["stat_id"]: r for r in out}
+    for r in _proprie(db, e):
+        base = per_id.get(r["stat_id"])
+        if base is None:
+            out.append(r)
+        else:
+            base.update({k: rules.clean(rules.num(base[k]) + rules.num(r[k])) for k in COLONNE})
+    return out
 
 
-def _allinea_risorse(p: Character | Npc) -> None:
+def del_portatore(db: Session, p: Portatore) -> list[dict]:
+    """Le righe di statistica di un portatore."""
+    if isinstance(p, Character):
+        return righe(p)
+    return _dell_esemplare(db, p) if isinstance(p, CreaturaIstanza) else _proprie(db, p)
+
+
+def _allinea_risorse(p: Portatore) -> None:
     from . import risorse  # import locale: risorse chiama questo modulo allo stesso modo
     risorse.allinea(p)
 
 
-def assegna(db: Session, p: Character | Npc, stat_id: int) -> bool:
+def assegna(db: Session, p: Portatore, stat_id: int) -> bool:
     """Dà al portatore una statistica del catalogo, in fondo alla scheda e con tutti i valori a zero (per un PG è una
     statistica «avanzata»: `kind` viene da `di_sistema`). Se una risorsa la segue, il portatore riceve anche quella
     (D37). Non fa nulla se la ha già. Ritorna True se l'ha aggiunta."""
@@ -143,14 +157,14 @@ def assegna(db: Session, p: Character | Npc, stat_id: int) -> bool:
         if inspect(p).persistent and not inspect(p).attrs.version.history.has_changes():
             p.version = (p.version or 0) + 1
     else:
-        riga.npc_id = p.id
+        riga.portatore_id = p.portatore_id
         db.add(riga)
     db.flush()
     _allinea_risorse(p)
     return True
 
 
-def togli(db: Session, p: Character | Npc, stat_id: int) -> bool:
+def togli(db: Session, p: Portatore, stat_id: int) -> bool:
     """Toglie al portatore una statistica emergente (la voce del catalogo resta). Se una risorsa la segue, il
     portatore perde anche quella (D37). Le quattro di sistema non si tolgono. Ritorna True se l'aveva."""
     st = db.get(Statistica, stat_id)
@@ -163,7 +177,8 @@ def togli(db: Session, p: Character | Npc, stat_id: int) -> bool:
         if sue and inspect(p).persistent and not inspect(p).attrs.version.history.has_changes():
             p.version = (p.version or 0) + 1
     else:
-        sue = list(db.scalars(select(PgStatistica).where(PgStatistica.npc_id == p.id, PgStatistica.statistica_id == stat_id)))
+        sue = list(db.scalars(select(PgStatistica).where(PgStatistica.portatore_id == p.portatore_id,
+                                                         PgStatistica.statistica_id == stat_id)))
         for r in sue:
             db.delete(r)
     if sue:

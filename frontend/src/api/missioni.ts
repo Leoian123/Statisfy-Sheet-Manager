@@ -1,6 +1,7 @@
 // Le missioni (D244–D275, `/api/missioni`): scrive solo il Master (D246), il giocatore legge ciò che i suoi PG conoscono
 // (D250) e propone o condivide. Tutto per id; le regole le applica solo il server. Qui anche l'orologio della campagna
 // (D261, D269: `/api/tempo/orologio`), che le scadenze dei finali leggono.
+import type { TipoPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { RigaConcessione, BonusCorpo } from "./titoli";
@@ -47,12 +48,12 @@ export type VoceEditor = Risposte["VoceEditor"];
 
 export interface MissioneCorpo {
   titolo?: string; rarita?: string; livello_consigliato?: number | null; descrizione?: string | null;
-  origine?: { tipo: "pg" | "npc" | "mondo"; id?: number | null } | null;
+  origine?: { tipo: TipoPortatore | "mondo"; id?: number | null } | null;
   max_chiusure?: number | null; max_per_titolare?: number | null; pubblica?: boolean;
-  allegati?: { tipo: "pg" | "npc" | "creatura" | "voce"; id: number; nota?: string }[];
+  allegati?: { tipo: TipoPortatore | "voce"; id: number; nota?: string }[];
 }
 export type Titolare = { tipo: "pg" | "gruppo"; id: number };
-export type Committente = { tipo: "pg" | "npc" | "mondo" | "nessuno"; id?: number | null };
+export type Committente = { tipo: TipoPortatore | "mondo" | "nessuno"; id?: number | null };
 export interface ObiettivoCorpo {
   missione_id?: number; partecipazione_id?: number; testo: string; conteggio_totale?: number | null; conteggio?: number; segreto?: boolean;
 }

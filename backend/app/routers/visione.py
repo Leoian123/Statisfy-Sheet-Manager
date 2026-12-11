@@ -49,7 +49,7 @@ class Cosa(BaseModel):
 
 class Da(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["pg", "npc"]
+    tipo: Literal["pg", "npc", "creatura"]
     id: int
 
 

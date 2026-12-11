@@ -3,6 +3,7 @@
 // compila, le concessioni: le stesse dei titoli (un bonus è una passiva concessa, D82). Chi lo possiede lo possiede a
 // una rarità, mai sotto quella della definizione (D76).
 // I numeri li calcola solo il server.
+import type { TipoPossessore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { BonusCorpo, RigaConcessione, RigaStatistica } from "./titoli";
@@ -16,7 +17,6 @@ export interface TalentoCorpo {
 }
 export type TalentoPosseduto = Risposte["TalentoPosseduto"];
 export type EsitoTalento = Risposte["EsitoTalento"];
-export type TipoPossessoreTalento = PossessoreTalento["tipo"];
 
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 export const talentiApi = {
@@ -27,10 +27,10 @@ export const talentiApi = {
   archivia: (id: number, a: boolean) => request<SezTalenti>("POST", `/talenti/${id}/${stato(a)}`),
   /** `rarita` non indicata = quella della definizione, che è la minima (D76); va indicata se la definizione non ne ha. */
   /** I talenti che possiede un personaggio, PG o PNG. */
-  di: (tipo: TipoPossessoreTalento, id: number) => request<EsitoTalento>("GET", `/talenti/${tipo}/${id}`),
-  dai: (tipo: TipoPossessoreTalento, id: number, talentoId: number, rarita?: string | null) =>
+  di: (tipo: TipoPossessore, id: number) => request<EsitoTalento>("GET", `/talenti/${tipo}/${id}`),
+  dai: (tipo: TipoPossessore, id: number, talentoId: number, rarita?: string | null) =>
     request<EsitoTalento>("POST", `/talenti/${tipo}/${id}`, { talento_id: talentoId, ...(rarita !== undefined ? { rarita } : {}) }),
-  rarita: (tipo: TipoPossessoreTalento, id: number, talentoId: number, rarita: string) =>
+  rarita: (tipo: TipoPossessore, id: number, talentoId: number, rarita: string) =>
     request<EsitoTalento>("PATCH", `/talenti/${tipo}/${id}/${talentoId}`, { rarita }),
-  togli: (tipo: TipoPossessoreTalento, id: number, talentoId: number) => request<EsitoTalento>("DELETE", `/talenti/${tipo}/${id}/${talentoId}`),
+  togli: (tipo: TipoPossessore, id: number, talentoId: number) => request<EsitoTalento>("DELETE", `/talenti/${tipo}/${id}/${talentoId}`),
 };

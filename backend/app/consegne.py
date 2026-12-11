@@ -17,15 +17,13 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Character, Consegna, CreaturaIstanza, Npc
-
-Portatore = Character | Npc | CreaturaIstanza
-COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche un esemplare
+from .portatore import Portatore
+from .models import Consegna
 
 
 def _riga(db: Session, p: Portatore, concessione_id: int) -> Consegna | None:
-    col = getattr(Consegna, COLONNA[type(p)])
-    return db.scalar(select(Consegna).where(Consegna.concessione_id == concessione_id, col == p.id))
+    return db.scalar(select(Consegna).where(Consegna.concessione_id == concessione_id,
+                                            Consegna.portatore_id == p.portatore_id))
 
 
 def quante(db: Session, p: Portatore, concessione_id: int) -> int:
@@ -44,7 +42,7 @@ def segna(db: Session, p: Portatore, concessione_id: int) -> int:
     ora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     r = _riga(db, p, concessione_id)
     if r is None:
-        r = Consegna(concessione_id=concessione_id, **{COLONNA[type(p)]: p.id}, quante=1, ultima_at=ora)
+        r = Consegna(concessione_id=concessione_id, portatore_id=p.portatore_id, quante=1, ultima_at=ora)
         db.add(r)
     else:
         r.quante, r.ultima_at = int(r.quante) + 1, ora
@@ -65,6 +63,5 @@ def di_concessioni(db: Session, p: Portatore, concessione_ids) -> dict[int, int]
     ids = list(concessione_ids)
     if not ids:
         return {}
-    col = getattr(Consegna, COLONNA[type(p)])
     return dict(db.execute(select(Consegna.concessione_id, Consegna.quante)
-                           .where(col == p.id, Consegna.concessione_id.in_(ids))).all())
+                           .where(Consegna.portatore_id == p.portatore_id, Consegna.concessione_id.in_(ids))).all())

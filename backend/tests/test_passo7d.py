@@ -11,7 +11,7 @@
 import random
 
 import pytest
-from conftest import ABILITA_PARTENZA
+from conftest import ABILITA_PARTENZA, voci_seme
 from sqlalchemy import select
 
 from app import abilita as AB
@@ -561,22 +561,11 @@ def test_template_conversion_keeps_the_effect():
 
 # ---------------------------------------------------------------- il seed di «Cura» (D16): il suo dio è Luxor (D61)
 
-def test_cura_seed_is_created_the_moment_its_god_is_chosen(client, master):
-    cura = next(s for s in AB.SEED_MIRACOLI if s["nome"] == "Cura")
-    assert cura["dio"] == "luxor" and (cura["potenza_a"], cura["potenza_b"], cura["potenza_c"]) == (50.0, 0.1, 1.0)  # D61, D67
-    # il dio è deciso: il miracolo c'è già, uno solo, e rieseguire il seed non aggiunge nulla
+def test_cura_seed_belongs_to_luxor(client, master):
+    cura = next(v for v in voci_seme("abilita") if v["nome"] == "Cura")["dati"]
+    assert cura["dio_id"]["nome"] == "Luxor" and (cura["potenza_a"], cura["potenza_b"], cura["potenza_c"]) == (50.0, 0.1, 1.0)  # D61, D67
     assert [(a["nome"], a["dio"]) for a in cat(client, master)["abilita"] if a["tipo"] == "miracolo"
             and a["nome"] not in ABILITA_PARTENZA] == [("Cura", "Luxor")]  # D407: «Cura Minore» è del Chierico
-    with SessionLocal() as db:
-        assert AB.assicura_miracoli(db) == []
-        altro = {**cura, "nome": "Cura dell'Alba"}
-        with pytest.raises(AB.AbilitaNonValida):
-            AB.assicura_miracoli(db, [{**altro, "dio": "nessuno"}])
-        assert AB.assicura_miracoli(db, [{**altro, "dio": None}]) == []  # senza dio non nasce: non si inventa chi lo concede
-        nati = AB.assicura_miracoli(db, [{**altro, "dio": "solaria"}])  # basta la chiave del dio
-        assert [(a.voce.nome, a.potenza_a, a.potenza_b, a.potenza_c) for a in nati] == [("Cura dell'Alba", 50.0, 0.1, 1.0)]
-        assert AB.assicura_miracoli(db, [{**altro, "dio": "solaria"}]) == []  # idempotente
-        db.commit()
     d = next(a for a in cat(client, master)["abilita"] if a["nome"] == "Cura")
     assert d["dio"] == "Luxor" and d["usa_potenza"] and d["tipi_danno"] == ["Luce"]
     assert AB.potenza(d, 1000)["valore"] == 150 and AB.potenza(d, 1000, grado=10)["valore"] == 1500  # D67

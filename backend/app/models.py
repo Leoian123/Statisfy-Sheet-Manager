@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .attori import attore, registra
 from .db import Base
 
 # Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
@@ -80,8 +81,19 @@ _GRADI_VISIONE = ("nulla", "esiste", "minimo", "esatto", "intero")
 _GRADO_VISIONE_MAX = len(_GRADI_VISIONE) - 1
 
 
-# Il portatore di un'istanza (SCHEMA.md §4): esattamente uno fra PG, PNG ed esemplare di creatura.
-_UN_PORTATORE = "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1"
+# I tipi di portatore (D522): chi può avere abilità, status, oggetti, classi… Un PG, un PNG e un esemplare lo sono allo
+# stesso modo. Vocabolario del motore: ogni tipo ha la sua tabella. Le mappe fra tipi e classi: app/portatore.py
+_TIPI_PORTATORE = ("pg", "npc", "creatura")
+
+
+class Portatore(Base):
+    """**Un portatore** (D522, D523, revisione 0132): come `voce` per il catalogo, la riga comune di un PG, un PNG o
+    un esemplare. Le tabelle di stato puntano qui (`portatore_id`): tolta la riga, se ne vanno con lei. La scrive
+    solo app/attori.py, quando nasce o si elimina l'entità. Gli id non si riusano."""
+    __tablename__ = "portatore"
+    __table_args__ = (CheckConstraint(_in("tipo", _TIPI_PORTATORE), name="tipo"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(10))
 
 
 class User(Base):
@@ -185,6 +197,7 @@ class Campaign(Base):
 class Character(Base):
     __tablename__ = "characters"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id"), unique=True)  # D522: chi è, come portatore
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     owner: Mapped[User] = relationship(lazy="joined")
     name: Mapped[str] = mapped_column(String(50))
@@ -212,11 +225,13 @@ class Character(Base):
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
     # Passo 3: le statistiche stanno in `pg_statistica` (solo app/statistiche.py le legge e le scrive).
     righe_stat: Mapped[list["PgStatistica"]] = relationship(
+        primaryjoin="Character.portatore_id == foreign(PgStatistica.portatore_id)",
         order_by="PgStatistica.ordine", cascade="all, delete-orphan", lazy="selectin")
     # D161, D59 (revisione 0049): niente `item_bonus` né `equip` (i valori scritti a mano dal Master): ciò che un
     # oggetto dà arriva con il pacchetto B degli oggetti, come ogni altra fonte
     # Passo 4: le risorse attuali stanno in `pg_risorsa` (solo app/risorse.py le legge e le scrive).
     righe_risorsa: Mapped[list["PgRisorsa"]] = relationship(
+        primaryjoin="Character.portatore_id == foreign(PgRisorsa.portatore_id)",
         order_by="PgRisorsa.risorsa_id", cascade="all, delete-orphan", lazy="selectin")
     # D107: titoli, talenti, skill e skill attive scritti sulla scheda prima del catalogo non ci sono più. Titoli,
     # talenti e abilità sono righe del catalogo (`pg_titolo`, `pg_talento`, `pg_abilita`).
@@ -238,6 +253,7 @@ class Character(Base):
 class Npc(Base):
     __tablename__ = "npcs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id"), unique=True)  # D522: chi è, come portatore
     name: Mapped[str] = mapped_column(String(100))
     level: Mapped[int] = mapped_column(Integer, default=1)
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
@@ -519,7 +535,6 @@ class TipoLegame(Base):
     voce: Mapped["Voce"] = relationship(lazy="joined")
 
 
-
 # ---------- Catalogo (passo 1 della migrazione a entità, docs/migrazione/SCHEMA.md §2) ----------
 
 class Voce(Base):
@@ -588,13 +603,13 @@ class PgStatistica(Base):
     Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
     __tablename__ = "pg_statistica"
     __table_args__ = (
-        UniqueConstraint("pg_id", "statistica_id"),
-        UniqueConstraint("npc_id", "statistica_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("portatore_id", "statistica_id"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
     ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     iniziale: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
@@ -774,18 +789,14 @@ class PgRisorsa(Base):
     vale il massimo. Eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)."""
     __tablename__ = "pg_risorsa"
     __table_args__ = (
-        UniqueConstraint("pg_id", "risorsa_id"),
-        UniqueConstraint("npc_id", "risorsa_id"),
-        UniqueConstraint("creatura_id", "risorsa_id"),
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
-        # D508 (revisione 0125): anche un PNG (promosso da un esemplare, senza statistiche) tiene il massimo scritto
-        CheckConstraint("massimo IS NULL OR ((creatura_id IS NOT NULL OR npc_id IS NOT NULL) AND massimo >= 0)",
-                        name="massimo"),
+        UniqueConstraint("portatore_id", "risorsa_id"),
+        CheckConstraint("massimo IS NULL OR massimo >= 0", name="massimo"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), index=True)
     attuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     # D15, D29, D125 (revisione 0053): il massimo di un **esemplare di creatura**, scritto dallo scontro da cui viene
@@ -1036,13 +1047,14 @@ class SpecieStatistica(Base):
 class CreaturaIstanza(Base):
     """Il singolo esemplare di una creatura: un portatore come un PG (D19). Nasce quando entra in uno scontro
     (`scontro_id` = l'ultimo scontro in cui è entrato) o quando si avvia l'incontro della Forgia da cui viene
-    (`incontro_id`, D234); i suoi PV stanno in `pg_risorsa` e i suoi status in `status_istanza`, con `creatura_id`.
+    (`incontro_id`, D234); i suoi PV stanno in `pg_risorsa` e i suoi status in `status_istanza`, con `portatore_id`.
     `nome` = come si mostra («Lupo A»); vuoto = il nome della specie. Se l'incontro si toglie dalla libreria,
     l'esemplare resta senza incontro (SET NULL)."""
     __tablename__ = "creatura_istanza"
     __table_args__ = (CheckConstraint("livello >= 0", name="livello"),
                       CheckConstraint("exp_pct >= 0 AND exp_pct < 100", name="exp_pct"), {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id"), unique=True)  # D522: chi è, come portatore
     creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id"), index=True)
     nome: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
     livello: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
@@ -1088,7 +1100,6 @@ class StatusIstanza(Base):
     Passo 6c-2: `visibile_al_giocatore` (D53) e `scatto_s` (D48)."""
     __tablename__ = "status_istanza"
     __table_args__ = (
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
         CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata"),
         CheckConstraint("stack >= 1", name="stack"),
         CheckConstraint("polarita IS NULL OR " + _in("polarita", _POLARITA_STATUS), name="polarita"),
@@ -1104,9 +1115,10 @@ class StatusIstanza(Base):
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = perenne
     stack: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
@@ -1125,12 +1137,14 @@ class StatusIstanza(Base):
     scatto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # D55: l'origine (vedi sopra)
     veicolo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
-    usata_da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True, default=None)
+    usata_da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                              nullable=True, default=None)
+    usata_da_pg_id = attore("usata_da_pg_id", "pg", "usata_da_portatore_id")
+    usata_da_npc_id = attore("usata_da_npc_id", "npc", "usata_da_portatore_id")
+    usata_da_creatura_id = attore("usata_da_creatura_id", "creatura", "usata_da_portatore_id")
     origine_pg_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     # D124: chi l'ha causato quando non è un PG (D55 vale per ogni portatore: un PNG, l'esemplare di una creatura).
     # Al più uno dei tre `usata_da_*` è pieno
-    usata_da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None)
-    usata_da_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="SET NULL"), nullable=True, default=None)
     # D124, la durata «finché l'origine lo mantiene»: `durata_s` è vuoto e il tempo non la fa scadere; si toglie
     # quando l'origine (`usata_da_*`, con l'abilità che lo mantiene) muore, perde l'abilità, smette di mantenerlo o
     # non è più insieme al portatore (D126). Lo controlla app/status_istanze.py (`controlla_mantenuti`)
@@ -1350,7 +1364,6 @@ class OggettoIstanza(Base):
     Tolto il portatore, le sue istanze se ne vanno con lui. Solo app/oggetti.py la scrive."""
     __tablename__ = "oggetto_istanza"
     __table_args__ = (
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
         CheckConstraint("quantita >= 1", name="quantita"),
         CheckConstraint("durabilita IS NULL OR durabilita >= 0", name="durabilita"),
         CheckConstraint("alternativa IS NULL OR alternativa >= 1", name="alternativa"),
@@ -1360,10 +1373,10 @@ class OggettoIstanza(Base):
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     durabilita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     alternativa: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -1558,8 +1571,8 @@ class PgAbilita(Base):
     resta al grado X, e per un nuovo ciclo ne nasce un'altra (`pg_abilita.riapprendi`). **Non ha né nome né meccanica**: l'abilità effettiva si calcola in lettura (base più
     particolarità, app/pg_abilita.py) e non si salva mai come copia. Il portatore è un PG, un PNG o (D346, revisione 0074) un esemplare di
     creatura: esattamente uno. `parent_id` è l'albero delle evoluzioni del personaggio (D2): l'istanza di un ramo («Spada: Iaido») sta sotto
-    quella della skill da cui la sua definizione deriva. Le due foreign key composte `(parent_id, pg_id)` e
-    `(parent_id, npc_id)` fanno garantire al database che il ramo e la madre siano dello stesso portatore; che la
+    quella della skill da cui la sua definizione deriva. La foreign key composta
+    `(parent_id, portatore_id)` fa garantire al database che il ramo e la madre siano dello stesso portatore; che la
     definizione del ramo derivi da quella della madre lo garantisce il servizio (con un test).
     `id` è ciò che usano storico d'uso, trigger e diario: non si riusa mai. Solo app/pg_abilita.py la scrive.
     (La ricarica non è dell'istanza ma dell'abilità: D86, tabella `ricarica`.)
@@ -1584,7 +1597,7 @@ class PgAbilita(Base):
     storico d'uso, la sua passiva (che così ricorda il ciclo da cui è nata) e i rami nati da lei (`parent_id` di un
     ramo indica il percorso da cui è nato; il nodo di quel percorso è il suo genitore nell'albero). Il grado del nodo
     è la somma dei gradi dei suoi percorsi. Un percorso non indica mai un altro percorso (nessuna catena), sta sullo
-    stesso portatore (foreign key composte, come `parent_id`) e sulla stessa abilità (lo garantisce il servizio); un
+    stesso portatore (foreign key composta, come `parent_id`) e sulla stessa abilità (lo garantisce il servizio); un
     livello concesso non si fonde mai (CHECK).
     `particolarita_id` (D112): l'istanza esiste **perché quella specializzazione concede l'abilità**, come
     `concessione_id` per le altre fonti; tolta la specializzazione, il database toglie l'istanza con lei (ON DELETE
@@ -1593,23 +1606,11 @@ class PgAbilita(Base):
     __table_args__ = (
         # D62: un personaggio può avere **più istanze della stessa abilità** (chiuso un ciclo l'istanza resta a X e si
         # riapprende con un'istanza nuova): non c'è più un vincolo di unicità su portatore e abilità
-        UniqueConstraint("id", "pg_id"),
-        UniqueConstraint("id", "npc_id"),
-        UniqueConstraint("id", "creatura_id"),
-        ForeignKeyConstraint(["parent_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
-                             name="fk_pg_abilita_parent_id_pg_id_pg_abilita"),
-        ForeignKeyConstraint(["parent_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
-                             name="fk_pg_abilita_parent_id_npc_id_pg_abilita"),
-        ForeignKeyConstraint(["parent_id", "creatura_id"], ["pg_abilita.id", "pg_abilita.creatura_id"],
-                             ondelete="CASCADE", name="fk_pg_abilita_parent_id_creatura_id_pg_abilita"),
-        ForeignKeyConstraint(["fuso_in_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
-                             name="fk_pg_abilita_fuso_in_id_pg_id_pg_abilita"),
-        ForeignKeyConstraint(["fuso_in_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
-                             name="fk_pg_abilita_fuso_in_id_npc_id_pg_abilita"),
-        ForeignKeyConstraint(["fuso_in_id", "creatura_id"], ["pg_abilita.id", "pg_abilita.creatura_id"],
-                             ondelete="CASCADE", name="fk_pg_abilita_fuso_in_id_creatura_id_pg_abilita"),
-        # D346 (revisione 0074): il portatore è un PG, un PNG o un esemplare di creatura, esattamente uno
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        UniqueConstraint("id", "portatore_id"),
+        ForeignKeyConstraint(["parent_id", "portatore_id"], ["pg_abilita.id", "pg_abilita.portatore_id"],
+                             ondelete="CASCADE", name="fk_pg_abilita_parent_id_portatore_id_pg_abilita"),
+        ForeignKeyConstraint(["fuso_in_id", "portatore_id"], ["pg_abilita.id", "pg_abilita.portatore_id"],
+                             ondelete="CASCADE", name="fk_pg_abilita_fuso_in_id_portatore_id_pg_abilita"),
         CheckConstraint("parent_id IS NULL OR parent_id <> id", name="parent"),
         # D100: un percorso fuso indica il suo nodo, mai sé stesso; un livello concesso non si fonde
         CheckConstraint("fuso_in_id IS NULL OR (fuso_in_id <> id AND concessione_id IS NULL)", name="fuso_in"),
@@ -1622,11 +1623,11 @@ class PgAbilita(Base):
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     # D346 (revisione 0074): le abilità sue di un esemplare (un famiglio), che crescono come quelle di un PG
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
     parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
     grado: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -1701,15 +1702,15 @@ class UsoAbilita(Base):
     gravita, fascia (lo status della fascia, per id), tiro, avvenuto, calcolato…}, `rules.backlash_esito`); vuoto se
     il lancio non aveva rischio. `avvenuto` lo corregge il Master, `calcolato` resta ciò che il programma ha deciso.
     Un uso improvvisato (D401, revisione 0099) non ha istanza: porta la `definizione` in linea (nome, descrizione,
-    sfere per id, livello richiesto, meccanica, fonti e visti citati) e il portatore (`pg_id` | `npc_id` |
-    `creatura_id`). Nessuna abilità nasce. Solo app/uso.py la scrive."""
+    sfere per id, livello richiesto, meccanica, fonti e visti citati) e il portatore
+    (`portatore_id`). Nessuna abilità nasce. Solo app/uso.py la scrive."""
     __tablename__ = "uso_abilita"
     __table_args__ = (
         CheckConstraint("grado >= 0", name="grado"),
         CheckConstraint("turno IS NULL OR turno >= 0", name="turno"),
         # D401 (revisione 0099): un uso è di un'istanza oppure improvvisato (la definizione in linea, il portatore)
         CheckConstraint("(istanza_id IS NULL) = (definizione IS NOT NULL)", name="improvvisato"),
-        CheckConstraint("istanza_id IS NOT NULL OR " + _UN_PORTATORE, name="portatore"),
+        CheckConstraint("istanza_id IS NOT NULL OR portatore_id IS NOT NULL", name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1718,12 +1719,11 @@ class UsoAbilita(Base):
     # D401 (revisione 0099): **l'uso improvvisato**, senza istanza: chi ha lanciato (esattamente uno) e la definizione
     # portata in linea (app/improvvisati.py: nome, descrizione, sfere per id, livello richiesto, meccanica, fonti).
     # Non nasce nessuna abilità
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                              default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None,
-                                               index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
-                                                    nullable=True, default=None, index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None, index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     definizione: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     turno: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -1798,20 +1798,17 @@ class Ricarica(Base):
     app/ricariche.py la scrive."""
     __tablename__ = "ricarica"
     __table_args__ = (
-        UniqueConstraint("pg_id", "abilita_id"),
-        UniqueConstraint("npc_id", "abilita_id"),
-        UniqueConstraint("creatura_id", "abilita_id"),  # D400 (revisione 0098)
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        UniqueConstraint("portatore_id", "abilita_id"),
         CheckConstraint("secondi >= 0", name="secondi"),
         CheckConstraint("usi >= 0", name="usi"),
         CheckConstraint("secondi > 0 OR usi > 0", name="in_corso"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
     secondi: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     lunga: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -1827,18 +1824,15 @@ class PassivaSpesa(Base):
     scrive."""
     __tablename__ = "passiva_spesa"
     __table_args__ = (
-        UniqueConstraint("pg_id", "abilita_id"),
-        UniqueConstraint("npc_id", "abilita_id"),
-        UniqueConstraint("creatura_id", "abilita_id"),  # D400 (revisione 0098)
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        UniqueConstraint("portatore_id", "abilita_id"),
         CheckConstraint("scudo > 0", name="scudo"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
     scudo: Mapped[float] = mapped_column(Float, nullable=False)
 
@@ -1852,15 +1846,15 @@ class TrattoScatto(Base):
     riga. Solo app/status_istanze.py la scrive."""
     __tablename__ = "tratto_scatto"
     __table_args__ = (
-        UniqueConstraint("pg_id", "status_id"),
-        UniqueConstraint("npc_id", "status_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("portatore_id", "status_id"),
         CheckConstraint("scatto_s > 0", name="scatto_s"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), index=True)
     scatto_s: Mapped[int] = mapped_column(Integer, nullable=False)
 
@@ -2062,19 +2056,16 @@ class Consegna(Base):
     Sparita la concessione o il personaggio, il conto sparisce con loro. Solo app/consegne.py la legge e la scrive."""
     __tablename__ = "consegna"
     __table_args__ = (
-        UniqueConstraint("concessione_id", "pg_id"),
-        UniqueConstraint("concessione_id", "npc_id"),
-        UniqueConstraint("concessione_id", "creatura_id"),
-        CheckConstraint(_UN_PORTATORE, name="portatore"),
+        UniqueConstraint("concessione_id", "portatore_id"),
         CheckConstraint("quante >= 1", name="quante"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     concessione_id: Mapped[int] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"), index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     quante: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     ultima_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
@@ -2099,17 +2090,16 @@ class Insight(Base):
     Solo app/insight.py la legge e la scrive."""
     __tablename__ = "insight"
     __table_args__ = (
-        CheckConstraint(_UN_PORTATORE, name="portatore"),  # D386: anche un esemplare
         CheckConstraint(_in("stato", _STATI_INSIGHT), name="stato"),
         CheckConstraint("grado_concesso >= 1", name="grado_concesso"),
         CheckConstraint(_in("verso", _VERSI_INSIGHT), name="verso"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
     concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
@@ -2261,16 +2251,16 @@ class PgTitolo(Base):
     spariscono con lui."""
     __tablename__ = "pg_titolo"
     __table_args__ = (
-        UniqueConstraint("pg_id", "titolo_id"),
-        UniqueConstraint("npc_id", "titolo_id"),
+        UniqueConstraint("portatore_id", "titolo_id"),
         UniqueConstraint("unico_blocco"),
         CheckConstraint("unico_blocco IS NULL OR unico_blocco = titolo_id", name="unico_blocco"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     titolo_id: Mapped[int] = mapped_column(ForeignKey("titolo.voce_id"), index=True)
     acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     unico_blocco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -2304,14 +2294,14 @@ class PgTalento(ConRarita, Base):
     spariscono con lui."""
     __tablename__ = "pg_talento"
     __table_args__ = (
-        UniqueConstraint("pg_id", "talento_id"),
-        UniqueConstraint("npc_id", "talento_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("portatore_id", "talento_id"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     talento_id: Mapped[int] = mapped_column(ForeignKey("talento.voce_id"), index=True)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.id"), nullable=True, default=None)  # D464
     acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
@@ -2325,14 +2315,14 @@ class Devozione(Base):
     lui."""
     __tablename__ = "devozione"
     __table_args__ = (
-        UniqueConstraint("pg_id", "dio_id"),
-        UniqueConstraint("npc_id", "dio_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("portatore_id", "dio_id"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     dio_id: Mapped[int] = mapped_column(ForeignKey("dio.voce_id"), index=True)
     acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
@@ -2387,15 +2377,15 @@ class PgClasse(Base):
     lui."""
     __tablename__ = "pg_classe"
     __table_args__ = (
-        UniqueConstraint("pg_id", "classe_id"),
-        UniqueConstraint("npc_id", "classe_id"),
+        UniqueConstraint("portatore_id", "classe_id"),
         CheckConstraint("livello_ottenuta >= 1", name="livello_ottenuta"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     classe_id: Mapped[int] = mapped_column(ForeignKey("classe.voce_id"), index=True)
     livello_ottenuta: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
@@ -2434,12 +2424,13 @@ class DonoStatistica(Base):
     Solo app/statistiche_fonte.py la legge e la scrive."""
     __tablename__ = "dono_statistica"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
     fonte_statistica_id: Mapped[int | None] = mapped_column(ForeignKey("fonte_statistica.id", ondelete="SET NULL"),
@@ -2473,7 +2464,6 @@ class Missione(ConRarita, Base):
     __tablename__ = "missione"
     __table_args__ = (
         CheckConstraint("livello_consigliato IS NULL OR livello_consigliato >= 1", name="livello_consigliato"),
-        CheckConstraint("origine_pg_id IS NULL OR origine_npc_id IS NULL", name="origine"),
         CheckConstraint("max_chiusure IS NULL OR max_chiusure >= 1", name="max_chiusure"),
         CheckConstraint("max_per_titolare IS NULL OR max_per_titolare >= 1", name="max_per_titolare"),
         {"sqlite_autoincrement": True},
@@ -2483,10 +2473,11 @@ class Missione(ConRarita, Base):
     rarita_id: Mapped[int] = mapped_column(ForeignKey("rarita.id"), nullable=False)  # D464
     livello_consigliato: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
-    origine_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
-                                                      default=None, index=True)
-    origine_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
-                                                       default=None, index=True)
+    origine_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                             nullable=True, default=None, index=True)
+    origine_pg_id = attore("origine_pg_id", "pg", "origine_portatore_id")
+    origine_npc_id = attore("origine_npc_id", "npc", "origine_portatore_id")
+    origine_creatura_id = attore("origine_creatura_id", "creatura", "origine_portatore_id")
     origine_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     max_chiusure: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     max_per_titolare: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -2501,18 +2492,17 @@ class MissioneAllegato(Base):
     I luoghi non sono ancora entità: si allegheranno con la loro colonna."""
     __tablename__ = "missione_allegato"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + "
-                        "(voce_id IS NOT NULL) = 1", name="entita"),
-        UniqueConstraint("missione_id", "pg_id"), UniqueConstraint("missione_id", "npc_id"),
-        UniqueConstraint("missione_id", "creatura_id"), UniqueConstraint("missione_id", "voce_id"),
+        CheckConstraint("(portatore_id IS NOT NULL) + (voce_id IS NOT NULL) = 1", name="entita"),
+        UniqueConstraint("missione_id", "portatore_id"), UniqueConstraint("missione_id", "voce_id"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     missione_id: Mapped[int] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     nota: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
@@ -2568,8 +2558,6 @@ class MissioneMembro(Base):
     con il nome (D263: la storia di una partecipazione chiusa), senza id."""
     __tablename__ = "missione_membro"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) <= 1",
-                        name="portatore"),
         CheckConstraint(_in("momento", _MOMENTI_MISSIONE), name="momento"),
         {"sqlite_autoincrement": True},
     )
@@ -2577,11 +2565,11 @@ class MissioneMembro(Base):
     partecipazione_id: Mapped[int] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="CASCADE"),
                                                    index=True)
     momento: Mapped[str] = mapped_column(String(10), nullable=False)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
-                                              default=None)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="SET NULL"),
-                                                    nullable=True, default=None)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                     nullable=True, default=None)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
 
 
@@ -2628,8 +2616,7 @@ class MissioneFinale(Base):
     __tablename__ = "missione_finale"
     __table_args__ = (
         CheckConstraint(_UN_PROPRIETARIO, name="proprietario"),
-        CheckConstraint("(committente_pg_id IS NOT NULL) + (committente_npc_id IS NOT NULL) + committente_mondo <= 1",
-                        name="committente"),
+        CheckConstraint("(committente_portatore_id IS NOT NULL) + committente_mondo <= 1", name="committente"),
         CheckConstraint("scadenza_s IS NULL OR scadenza_s >= 1", name="scadenza_s"),
         CheckConstraint("exp_pct IS NULL OR exp_pct >= 0", name="exp_pct"),
         {"sqlite_autoincrement": True},
@@ -2643,10 +2630,11 @@ class MissioneFinale(Base):
     titolo: Mapped[str] = mapped_column(String(120), nullable=False)
     descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     fallimento: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    committente_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"),
-                                                          nullable=True, default=None, index=True)
-    committente_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
-                                                           default=None, index=True)
+    committente_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                                 nullable=True, default=None, index=True)
+    committente_pg_id = attore("committente_pg_id", "pg", "committente_portatore_id")
+    committente_npc_id = attore("committente_npc_id", "npc", "committente_portatore_id")
+    committente_creatura_id = attore("committente_creatura_id", "creatura", "committente_portatore_id")
     committente_mondo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     committente_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     segreto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -2734,7 +2722,6 @@ class MissioneOfferta(Base):
     decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     nata_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
                                                 nullable=True, default=None, index=True)
-
 
 
 class MissioneOffertaPng(Base):
@@ -2982,9 +2969,8 @@ class Possedimento(Base):
     `capitale`: è la capitale del suo titolare."""
     __tablename__ = "possedimento"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (regno_id IS NOT NULL) <= 1", name="titolare"),
-        CheckConstraint("(amm_pg_id IS NOT NULL) + (amm_npc_id IS NOT NULL) + (amm_seggio_id IS NOT NULL) <= 1",
-                        name="amministratore"),
+        CheckConstraint("(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) <= 1", name="titolare"),
+        CheckConstraint("(amm_portatore_id IS NOT NULL) + (amm_seggio_id IS NOT NULL) <= 1", name="amministratore"),
         CheckConstraint("contenitore_id IS NULL OR contenitore_id <> id", name="contenitore"),
         CheckConstraint("portata IS NULL OR portata >= 0", name="portata"),
         {"sqlite_autoincrement": True},
@@ -2995,16 +2981,18 @@ class Possedimento(Base):
     tipo_id: Mapped[int] = mapped_column(ForeignKey("tipo_possedimento.voce_id"), index=True)
     contenitore_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
                                                        nullable=True, default=None, index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
-                                              default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
-                                               default=None, index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                     nullable=True, default=None, index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
                                                  default=None, index=True)
-    amm_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
-                                                  default=None)
-    amm_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
-                                                   default=None)
+    amm_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                         nullable=True, default=None)
+    amm_pg_id = attore("amm_pg_id", "pg", "amm_portatore_id")
+    amm_npc_id = attore("amm_npc_id", "npc", "amm_portatore_id")
+    amm_creatura_id = attore("amm_creatura_id", "creatura", "amm_portatore_id")
     amm_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
                                                       default=None)
     capitale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -3072,24 +3060,24 @@ class Vassallaggio(Base):
     suoi inneschi a ricorrenza (`innesco.vassallaggio_id`, D358)."""
     __tablename__ = "vassallaggio"
     __table_args__ = (
-        CheckConstraint("(vassallo_pg_id IS NOT NULL) + (vassallo_npc_id IS NOT NULL) + "
-                        "(vassallo_regno_id IS NOT NULL) = 1", name="vassallo"),
-        CheckConstraint("(signore_pg_id IS NOT NULL) + (signore_npc_id IS NOT NULL) + "
-                        "(signore_regno_id IS NOT NULL) = 1", name="signore"),
+        CheckConstraint("(vassallo_portatore_id IS NOT NULL) + (vassallo_regno_id IS NOT NULL) = 1", name="vassallo"),
+        CheckConstraint("(signore_portatore_id IS NOT NULL) + (signore_regno_id IS NOT NULL) = 1", name="signore"),
         CheckConstraint("all_ora IS NULL OR all_ora >= dall_ora", name="fine"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    vassallo_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                       default=None, index=True)
-    vassallo_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                        default=None, index=True)
+    vassallo_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                              nullable=True, default=None, index=True)
+    vassallo_pg_id = attore("vassallo_pg_id", "pg", "vassallo_portatore_id")
+    vassallo_npc_id = attore("vassallo_npc_id", "npc", "vassallo_portatore_id")
+    vassallo_creatura_id = attore("vassallo_creatura_id", "creatura", "vassallo_portatore_id")
     vassallo_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"),
                                                           nullable=True, default=None, index=True)
-    signore_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                      default=None, index=True)
-    signore_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                       default=None, index=True)
+    signore_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                             nullable=True, default=None, index=True)
+    signore_pg_id = attore("signore_pg_id", "pg", "signore_portatore_id")
+    signore_npc_id = attore("signore_npc_id", "npc", "signore_portatore_id")
+    signore_creatura_id = attore("signore_creatura_id", "creatura", "signore_portatore_id")
     signore_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"),
                                                          nullable=True, default=None, index=True)
     dall_ora: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -3102,8 +3090,7 @@ class Seggio(Base):
     sedervi dà (l'autorità sul regno, e da lì le facoltà), il **mandato** in secondi di gioco (vuoto = a vita), la
     **legge di successione** (una voce `legge_successione`), l'ora in cui chi siede è stato insediato."""
     __tablename__ = "seggio"
-    __table_args__ = (CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) <= 1", name="occupante"),
-                      CheckConstraint("mandato_s IS NULL OR mandato_s > 0", name="mandato_s"),
+    __table_args__ = (CheckConstraint("mandato_s IS NULL OR mandato_s > 0", name="mandato_s"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
@@ -3113,10 +3100,11 @@ class Seggio(Base):
                                                   index=True)
     legge_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
     mandato_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
-                                              default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
-                                               default=None, index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                     nullable=True, default=None, index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     insediato_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # D322 (revisione 0069): le **facoltà** del seggio, un dato suo: i codici di `regni.FACOLTA` (oggi
@@ -3180,20 +3168,15 @@ class Appartenenza(Base):
     (vuoto altrimenti) e un portatore non ha due righe con lo stesso tipo esclusivo (app/organizzazioni.py lo scrive).
     Tolta l'organizzazione o il portatore, la riga se ne va con loro."""
     __tablename__ = "appartenenza"
-    __table_args__ = (CheckConstraint(_UN_PORTATORE, name="portatore"),
-                      UniqueConstraint("regno_id", "pg_id"), UniqueConstraint("regno_id", "npc_id"),
-                      UniqueConstraint("regno_id", "creatura_id"),
-                      UniqueConstraint("pg_id", "esclusiva_tipo_id"), UniqueConstraint("npc_id", "esclusiva_tipo_id"),
-                      UniqueConstraint("creatura_id", "esclusiva_tipo_id"),
+    __table_args__ = (UniqueConstraint("regno_id", "portatore_id"), UniqueConstraint("portatore_id",
+                                                                                     "esclusiva_tipo_id"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                              default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                               default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
-                                                    nullable=True, default=None, index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     rango_id: Mapped[int | None] = mapped_column(ForeignKey("rango.id", ondelete="SET NULL"), nullable=True,
                                                  default=None, index=True)
     esclusiva_tipo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
@@ -3263,10 +3246,11 @@ class Reputazione(Base):
     party), esattamente uno; una riga per coppia. Il tipo non si scrive: viene dal bersaglio."""
     __tablename__ = "reputazione"
     __table_args__ = (CheckConstraint(_UN_BERSAGLIO, name="bersaglio"),
-                      UniqueConstraint("pg_id", "npc_id"), UniqueConstraint("pg_id", "dio_id"),
-                      UniqueConstraint("pg_id", "regno_id"), {"sqlite_autoincrement": True})
+                      UniqueConstraint("portatore_id", "npc_id"), UniqueConstraint("portatore_id", "dio_id"),
+                      UniqueConstraint("portatore_id", "regno_id"), {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None,
                                                index=True)
     dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"), nullable=True,
@@ -3284,7 +3268,8 @@ class ReputazioneEvento(Base):
     __table_args__ = (CheckConstraint(_in("origine", _ORIGINI_REPUTAZIONE), name="origine"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    pg_id = attore("pg_id", "pg")
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
                                                default=None, index=True)
     dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="SET NULL"), nullable=True,
@@ -3425,9 +3410,8 @@ class Visione(Base):
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) "
-                        "+ (regno_id IS NOT NULL) = 1", name="osservatore"),
-        CheckConstraint("(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) "
+        CheckConstraint("(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1", name="osservatore"),
+        CheckConstraint("(di_portatore_id IS NOT NULL) "
                         "+ (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) "
                         "+ (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) "
                         "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
@@ -3441,20 +3425,18 @@ class Visione(Base):
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     chiave: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                              default=None, index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                               default=None, index=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
-                                                    nullable=True, default=None, index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None, index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
                                                  default=None, index=True)
-    di_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                 default=None, index=True)
-    di_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                  default=None, index=True)
-    di_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
-                                                       nullable=True, default=None, index=True)
+    di_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    di_pg_id = attore("di_pg_id", "pg", "di_portatore_id")
+    di_npc_id = attore("di_npc_id", "npc", "di_portatore_id")
+    di_creatura_id = attore("di_creatura_id", "creatura", "di_portatore_id")
     di_status_id: Mapped[int | None] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"),
                                                      nullable=True, default=None, index=True)
     di_legame_id: Mapped[int | None] = mapped_column(ForeignKey("legami.id", ondelete="CASCADE"), nullable=True,
@@ -3494,10 +3476,11 @@ class Visione(Base):
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     fonte: Mapped[str] = mapped_column(String(10), nullable=False)
-    da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
-                                                 default=None, index=True)
-    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
-                                                  default=None, index=True)
+    da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                        nullable=True, default=None, index=True)
+    da_pg_id = attore("da_pg_id", "pg", "da_portatore_id")
+    da_npc_id = attore("da_npc_id", "npc", "da_portatore_id")
+    da_creatura_id = attore("da_creatura_id", "creatura", "da_portatore_id")
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
@@ -3537,8 +3520,7 @@ class Porzione(Base):
 
 class TempoVissuto(Base):
     """**Fino a che ora del mondo ha vissuto** un portatore (D205, D379, D388; revisione 0092): il tempo pigro di PNG
-    ed esemplari, e (D468, revisione 0108) **il presente di un PG**. Una riga per portatore (`npc_id`, `creatura_id`
-    o `pg_id`); `ora` = secondi dell'orologio della campagna. Un PNG o un esemplare che qualcuno legge a un presente
+    ed esemplari, e (D468, revisione 0108) **il presente di un PG**. Una riga per portatore; `ora` = secondi dell'orologio della campagna. Un PNG o un esemplare che qualcuno legge a un presente
     più avanti vive il tempo che manca, come un riposo (`tempo.vivi`). Un PG vive solo il tempo che il Master fa
     passare per lui, uno scontro, un riposo (app/presenti.py). `in_conta` (solo di un PG, D470): conta per la
     frontiera; il Master lo toglie e lo rimette. Sta in una tabella sua perché recuperare il tempo non è cambiare il
@@ -3546,25 +3528,19 @@ class TempoVissuto(Base):
     allora."""
     __tablename__ = "tempo_vissuto"
     __table_args__ = (
-        CheckConstraint("(npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + (pg_id IS NOT NULL) = 1", name="portatore"),
         CheckConstraint("ora >= 0", name="ora"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, unique=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
-                                                    unique=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), unique=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    creatura_id = attore("creatura_id", "creatura")
     ora: Mapped[int] = mapped_column(Integer, nullable=False)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                              unique=True)
     in_conta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
-    pg: Mapped["Character | None"] = relationship(foreign_keys=[pg_id])
-    npc: Mapped["Npc | None"] = relationship(foreign_keys=[npc_id])
-    creatura: Mapped["CreaturaIstanza | None"] = relationship(foreign_keys=[creatura_id])
 
 
 # D473: l'entità condivisa che un PG tocca, per id: una colonna per tipo, esattamente una piena
-_UNA_ENTITA = ("(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + "
-               "(su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1")
+_UNA_ENTITA = ("(su_portatore_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1")
 # D481: come il PG ha fissato l'entità: agendoci (`tocco`) o leggendola (`lettura`, un'osservazione)
 _MODI_TOCCO = ("tocco", "lettura")
 _SCELTE_CONTATTO = ("canone", "paradosso", "backlash")
@@ -3584,12 +3560,11 @@ class ToccoTempo(Base):
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
-    su_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                 default=None, index=True)
-    su_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                  default=None, index=True)
-    su_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
-                                                       nullable=True, default=None, index=True)
+    su_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    su_pg_id = attore("su_pg_id", "pg", "su_portatore_id")
+    su_npc_id = attore("su_npc_id", "npc", "su_portatore_id")
+    su_creatura_id = attore("su_creatura_id", "creatura", "su_portatore_id")
     su_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"),
                                                       nullable=True, default=None, index=True)
     su_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
@@ -3622,12 +3597,11 @@ class ContattoTempo(Base):
     presente: Mapped[int] = mapped_column(Integer, nullable=False)
     altro_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
     presente_altro: Mapped[int] = mapped_column(Integer, nullable=False)
-    su_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                 default=None)
-    su_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                  default=None)
-    su_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
-                                                       nullable=True, default=None)
+    su_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None)
+    su_pg_id = attore("su_pg_id", "pg", "su_portatore_id")
+    su_npc_id = attore("su_npc_id", "npc", "su_portatore_id")
+    su_creatura_id = attore("su_creatura_id", "creatura", "su_portatore_id")
     su_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"),
                                                       nullable=True, default=None)
     su_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
@@ -3858,21 +3832,18 @@ class Offerta(Base):
     __tablename__ = "offerta"
     __table_args__ = (
         CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
-        CheckConstraint("(da_pg_id IS NOT NULL) + (da_npc_id IS NOT NULL) = 1", name="da"),
-        CheckConstraint("(a_pg_id IS NOT NULL) + (a_npc_id IS NOT NULL) = 1", name="a"),
-        CheckConstraint("da_pg_id IS NULL OR a_pg_id IS NULL OR da_pg_id <> a_pg_id", name="altro_pg"),
-        CheckConstraint("da_npc_id IS NULL OR a_npc_id IS NULL OR da_npc_id <> a_npc_id", name="altro_npc"),
+        CheckConstraint("da_portatore_id <> a_portatore_id", name="altro"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                 default=None, index=True)
-    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                  default=None, index=True)
-    a_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                                default=None, index=True)
-    a_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
-                                                 default=None, index=True)
+    da_portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    da_pg_id = attore("da_pg_id", "pg", "da_portatore_id")
+    da_npc_id = attore("da_npc_id", "npc", "da_portatore_id")
+    da_creatura_id = attore("da_creatura_id", "creatura", "da_portatore_id")
+    a_portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    a_pg_id = attore("a_pg_id", "pg", "a_portatore_id")
+    a_npc_id = attore("a_npc_id", "npc", "a_portatore_id")
+    a_creatura_id = attore("a_creatura_id", "creatura", "a_portatore_id")
     missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
     nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
@@ -4004,3 +3975,6 @@ class NpcSpunto(Base):
     npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), primary_key=True)
     elenco: Mapped[str] = mapped_column(String(20), primary_key=True)
     spunto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True, index=True)
+
+
+registra(Portatore.__table__, pg=Character, npc=Npc, creatura=CreaturaIstanza)

@@ -4,6 +4,7 @@
    con i loro obiettivi, finali, concessioni (D273) e la chiusura (D252, D257, D262). Le partecipazioni chiuse di
    missioni eliminate restano come storia (D263). Solo client delle rotte: le regole sono del server.
    `?m=<id>` apre una missione, `&p=<id>` una sua partecipazione (dal promemoria della plancia). */
+import type { TipoPortatore } from "../lib/portatori";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { errorText } from "../api/client";
@@ -205,7 +206,7 @@ function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSa
       titolo: titolo.trim(), rarita, livello_consigliato: lv, descrizione: descrizione.trim() || null,
       origine: { tipo: o.tipo as "pg" | "npc" | "mondo", ...(o.id != null ? { id: o.id } : {}) },
       max_chiusure: c, max_per_titolare: t, pubblica,
-      allegati: allegati.map((a) => { const x = daChiave(a.k); return { tipo: x.tipo as "pg" | "npc" | "creatura" | "voce", id: x.id as number, nota: a.nota.trim() }; }),
+      allegati: allegati.map((a) => { const x = daChiave(a.k); return { tipo: x.tipo as TipoPortatore | "voce", id: x.id as number, nota: a.nota.trim() }; }),
     };
     const r = await run(() => (m ? missioniApi.modifica(m.id, corpo) : missioniApi.crea(corpo)));
     if (r) { toast("MISSIONI", [m ? `«${r.titolo}» salvata.` : `«${r.titolo}» creata: ora aprila per un titolare.`], { gold: !m }); onSalvata(r); }

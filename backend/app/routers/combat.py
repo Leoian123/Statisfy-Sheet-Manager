@@ -16,7 +16,7 @@ from .. import ricariche, risorse, rules, tempo
 from .. import status_istanze as SI
 from .. import risposte as RISP
 from ..accesso import pg_visibile
-from ..auth import current_user
+from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
 from ..schemas import DeathIn
@@ -69,6 +69,8 @@ def _righe_status(esito: dict) -> list[str]:
 @router.post("/combat/end-turn", responses=RISP.forma(RISP.Character))
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
+    if user.role != "master" and SI.in_scontro(SI.scontro_attivo(db), c) is not None:  # D531
+        raise HTTPException(409, f"{c.name} è in uno scontro: il turno lo fa passare lo scontro.")
     # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro.
     # Risorse, status (durate, danni e cure a turno: D48) e ricariche reagiscono lì (app/tempo.py).
     ctx = risorse.contesto_turno(db)
@@ -145,7 +147,8 @@ def _testo(st: dict | None) -> str:
 
 
 @router.post("/death", responses=RISP.forma(RISP.Character))
-def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def death(char_id: int, data: DeathIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
+    """La morte di un PG: la segna il Master (D531)."""
     c = pg_visibile(db, user, char_id)
     combat, r = _state(c)
     from_level, from_exp = c.level, rules.num(c.exp_pct)

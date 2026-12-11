@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import organizzazioni, status_istanze
+from .. import organizzazioni
 from .base import Forma, campo, forse
-from .comuni import Breve
+from .comuni import Breve, TipoPortatore
 from .reputazione import TipoBersaglio
 
 type FlagTipo = Literal[*organizzazioni.FLAG_TIPO]
@@ -49,11 +49,9 @@ class OrgBreve(Forma):
     archiviata: bool
 
 
-type TipoMembro = Literal[*status_istanze.TIPI]
-
 
 class MembroOrg(Forma):
-    tipo: TipoMembro
+    tipo: TipoPortatore
     id: int
     nome: str
     rango: Breve | None
@@ -72,7 +70,7 @@ class Rango(Forma):
 
 
 class OrganizzazioneCapo(Forma):
-    tipo: TipoMembro
+    tipo: TipoPortatore
     id: int
     nome: str
 

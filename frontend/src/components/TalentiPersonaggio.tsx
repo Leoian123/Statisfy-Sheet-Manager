@@ -1,12 +1,13 @@
 /* I talenti di un personaggio, PG o PNG (passo 10; D18, D59; D143: un PNG ha talenti con le stesse regole di un PG,
-   una creatura no). Sopra, i talenti del catalogo che possiede: nome, la rarità a cui lo possiede e, passando sopra,
+   un esemplare dalle rotte del Master: D522). Sopra, i talenti del catalogo che possiede: nome, la rarità a cui lo possiede e, passando sopra,
    l'effetto (la descrizione) e, se il talento ne ha, ciò che cambia ai numeri e ciò che concede. Il Master dà un
    talento del catalogo, cambia la rarità a cui il personaggio lo possiede e lo toglie. `TalentiPersonaggio` è la
    scheda del PG, `TalentiPng` la pagina del PNG: tutti e due sono `TalentiPortatore`. */
+import type { TipoPossessore } from "../lib/portatori";
 import { useEffect, useState } from "react";
 import type { RaritaDef } from "../api/catalogo";
 import { errorText } from "../api/client";
-import { talentiApi, type EsitoTalento, type TalentoDef, type TalentoPosseduto, type TipoPossessoreTalento } from "../api/talenti";
+import { talentiApi, type EsitoTalento, type TalentoDef, type TalentoPosseduto } from "../api/talenti";
 import type { Character } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { rarityKey } from "../lib/format";
@@ -51,7 +52,7 @@ export function TalentiPng({ id, nome }: { id: number; nome: string }) {
 }
 
 export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
-  tipo: TipoPossessoreTalento; id: number; nome: string; talenti: TalentoPosseduto[]; master: boolean; onEsito: (r: EsitoTalento) => void;
+  tipo: TipoPossessore; id: number; nome: string; talenti: TalentoPosseduto[]; master: boolean; onEsito: (r: EsitoTalento) => void;
 }) {
   const toast = useToast();
   const { busy, error, run } = useBusy();

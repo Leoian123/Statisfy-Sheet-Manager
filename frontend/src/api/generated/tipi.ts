@@ -1393,8 +1393,7 @@ export interface components {
         };
         /** @description Chi siede, chi tiene, chi amministra: di un PNG solo il nome (il server non manda l'id). */
         ChiPubblico: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "regno" | "seggio";
+            tipo: components["schemas"]["TipoPortatore"] | ("regno" | "seggio");
             id?: number | null;
             nome: string;
             nascosto?: boolean;
@@ -1958,7 +1957,7 @@ export interface components {
             presente_altro: string;
         };
         ContattoEntita: {
-            tipo: ("pg" | "npc" | "creatura" | "oggetto" | "regno" | "luogo") | null;
+            tipo: components["schemas"]["TipoPortatore"] | ("oggetto" | "regno" | "luogo") | null;
             id: number | null;
             nome: string;
         };
@@ -2418,8 +2417,7 @@ export interface components {
             devoti: components["schemas"]["DioDefDevoti"][];
         };
         DioDefDevoti: {
-            /** @enum {string} */
-            tipo: "pg" | "png";
+            tipo: components["schemas"]["TipoPossessore"];
             id: number;
             nome: string;
         };
@@ -2621,8 +2619,7 @@ export interface components {
         };
         /** @description Una voce della lista unica delle entità (PG, PNG, esemplari di creature). */
         EntitaGesto: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura";
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
             livello: number | null;
@@ -2646,8 +2643,7 @@ export interface components {
         };
         /** @description Un'entità come la rende il server: "assente" = c'era e non c'è più (resta il nome di allora, D263). */
         EntitaM: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura" | "gruppo" | "voce" | "mondo" | "nessuno" | "assente" | "regno";
+            tipo: components["schemas"]["TipoPortatore"] | ("gruppo" | "voce" | "mondo" | "nessuno" | "assente" | "regno");
             id: number | null;
             nome: string;
             presente: boolean;
@@ -2690,6 +2686,15 @@ export interface components {
             stalla?: components["schemas"]["Breve"] | null;
             /** @description D377: il legame con il padrone (0–massimo). Il Master lo vede sempre, con la soglia e se conta nel controllo; il giocatore solo se la visione glielo dà (null = non lo vede). */
             legame?: components["schemas"]["EsemplareLegame"] | null;
+        };
+        EsemplareFonti: {
+            id: number;
+            nome: string;
+            livello: number;
+            classi: components["schemas"]["ClassePosseduta"][];
+            titoli: components["schemas"]["TitoloPosseduto"][];
+            talenti: components["schemas"]["TalentoPosseduto"][];
+            devozioni: components["schemas"]["Devozione"][];
         };
         /** @description Un esemplare nato all'«Avvia» dell'incontro (D234): la sua vita e le risorse per la rettifica del Master (D225). */
         EsemplareIncontro: {
@@ -2797,6 +2802,15 @@ export interface components {
         EsitoDevozionePng: {
             npc: components["schemas"]["Npc"];
             note: string[];
+        };
+        /** @description D522: una fonte data a un esemplare di creatura, o tolta: ciò che l'esemplare possiede adesso, e le note. */
+        EsitoEsemplare: {
+            creatura: components["schemas"]["EsemplareFonti"];
+            note: string[];
+            /** @description una classe data: quale */
+            classe_id?: number;
+            /** @description una classe data per nome: se è nata adesso */
+            creata?: boolean;
         };
         EsitoExp: {
             quanta: number;
@@ -3025,8 +3039,7 @@ export interface components {
             date: components["schemas"]["DataCalendario"][];
         };
         FinaleCommittente: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura" | "gruppo" | "voce" | "mondo" | "nessuno" | "assente" | "regno";
+            tipo: components["schemas"]["TipoPortatore"] | ("gruppo" | "voce" | "mondo" | "nessuno" | "assente" | "regno");
             id: number | null;
             nome: string;
             presente: boolean;
@@ -4224,13 +4237,12 @@ export interface components {
             nome: string;
         };
         MembroMissione: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura" | "assente";
+            tipo: components["schemas"]["TipoPortatore"] | "assente";
             id: number | null;
             nome: string;
         };
         MembroOrg: {
-            tipo: components["schemas"]["TipoMembro"];
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
             rango: components["schemas"]["Breve"] | null;
@@ -4238,8 +4250,7 @@ export interface components {
         };
         /** @description Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha). */
         MembroOrganizzazione: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura";
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
             rango: components["schemas"]["Breve"] | null;
@@ -4277,8 +4288,7 @@ export interface components {
             ferma_al?: string | null;
         };
         MissioneAllegati: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura" | "gruppo" | "voce" | "mondo" | "nessuno" | "assente" | "regno";
+            tipo: components["schemas"]["TipoPortatore"] | ("gruppo" | "voce" | "mondo" | "nessuno" | "assente" | "regno");
             id: number | null;
             nome: string;
             presente: boolean;
@@ -4756,12 +4766,12 @@ export interface components {
             puoi: components["schemas"]["OffertaPuoi"];
         };
         OffertaA: {
-            tipo: components["schemas"]["TipoParte"];
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
         };
         OffertaDa: {
-            tipo: components["schemas"]["TipoParte"];
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
         };
@@ -4918,7 +4928,7 @@ export interface components {
             guida?: components["schemas"]["OrganizzazioneGuida"][];
         };
         OrganizzazioneCapo: {
-            tipo: components["schemas"]["TipoMembro"];
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
         };
@@ -4953,8 +4963,7 @@ export interface components {
             membri: components["schemas"]["OrganizzazionePgGuidaMembri"][];
         };
         OrganizzazionePgGuidaMembri: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura";
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
         };
@@ -5464,13 +5473,11 @@ export interface components {
         Possessore: {
             id: number;
             nome: string;
-            /** @enum {string} */
-            tipo?: "pg" | "png";
+            tipo?: components["schemas"]["TipoPossessore"];
         };
         /** @description Chi possiede un talento: un PG o un PNG, con la rarità a cui lo possiede. */
         PossessoreTalento: {
-            /** @enum {string} */
-            tipo: "pg" | "png";
+            tipo: components["schemas"]["TipoPossessore"];
             id: number;
             nome: string;
             rarita: string | null;
@@ -7204,8 +7211,7 @@ export interface components {
             rami: number;
         };
         StatusAddossoOrigine: {
-            /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura";
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
         };
@@ -7428,8 +7434,7 @@ export interface components {
             testo: string;
         };
         SuccessioneElettori: {
-            /** @enum {string} */
-            tipo: "pg" | "npc";
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
             via: string;
@@ -7696,8 +7701,6 @@ export interface components {
             archiviata: boolean;
         };
         /** @enum {string} */
-        TipoMembro: "pg" | "npc" | "creatura";
-        /** @enum {string} */
         TipoMod: "imposta" | "somma" | "aumenta" | "tetto";
         /** @enum {string} */
         TipoNodo: "pg" | "png" | "persona" | "org" | "pos";
@@ -7720,9 +7723,9 @@ export interface components {
         /** @enum {string} */
         TipoOss: "pg" | "npc" | "creatura" | "organizzazione";
         /** @enum {string} */
-        TipoParte: "pg" | "npc";
-        /** @enum {string} */
         TipoPortatore: "pg" | "npc" | "creatura";
+        /** @enum {string} */
+        TipoPossessore: "pg" | "png" | "creatura";
         TipoProponibile: {
             si_da: boolean;
             madre: boolean;
@@ -7736,7 +7739,7 @@ export interface components {
         /** @enum {string} */
         TipoRichiestaAbilita: "evoluzione" | "variante" | "specializzazione" | "miracolo" | "incantesimo";
         /** @enum {string} */
-        TipoTitolare: "pg" | "npc" | "regno";
+        TipoTitolare: "pg" | "npc" | "creatura" | "regno";
         TipoVoce: string;
         TitoloDef: {
             id: number;
@@ -7757,8 +7760,7 @@ export interface components {
         TitoloDefPossessori: {
             id: number;
             nome: string;
-            /** @enum {string} */
-            tipo?: "pg" | "png";
+            tipo?: components["schemas"]["TipoPossessore"];
         };
         /** @description Un titolo che il personaggio possiede, come lo mostra la scheda (`Character.titoli`). */
         TitoloPosseduto: {
@@ -7931,8 +7933,7 @@ export interface components {
             at: string;
         };
         VisioneDa: {
-            /** @enum {string} */
-            tipo: "pg" | "npc";
+            tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
         };
@@ -7986,6 +7987,8 @@ export interface components {
             };
             /** @description D528: gli atteggiamenti di un PNG, in ordine, con il nome mostrato */
             atteggiamenti: components["schemas"]["Opzione"][];
+            /** @description D522: i tipi di portatore (PG, PNG, esemplare) con il nome mostrato */
+            portatori: components["schemas"]["VocabolariPortatori"][];
             /** @description i gradi e i valori di Fede dell'anteprima della potenza di un miracolo (D16, D67) */
             anteprima_potenza: components["schemas"]["VocabolariAnteprimaPotenza"];
             visione: components["schemas"]["VocabolariVisione"];
@@ -8042,6 +8045,11 @@ export interface components {
             v: string;
             nome: string;
             tipo_voce: string | null;
+        };
+        VocabolariPortatori: {
+            v: string;
+            nome: string;
+            plurale: string;
         };
         VocabolariTipiAbilita: {
             v: string;

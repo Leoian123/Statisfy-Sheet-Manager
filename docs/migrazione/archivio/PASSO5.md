@@ -66,4 +66,4 @@ Risultato della migrazione: **10 sfere, 21 giudizi, 8 dei**; 9 alias e 2 etichet
 
 - **Editor del catalogo** per sfere, compatibilità e dei. Finché non c'è valgono i valori di partenza.
 - **Aggiornare SCHEMA.md §3.3** con i campi e la tabella in più, se li approvi.
-- **Tre domande sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 5».
+- **Tre domande sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md); i punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 5».

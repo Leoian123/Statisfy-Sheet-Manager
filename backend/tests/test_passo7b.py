@@ -119,7 +119,7 @@ def test_routes_are_master_only(client, master, p1):
         assert r.status_code == 403, (metodo, percorso, r.text)
     assert client.get(f"{API}/portatori/pg/1").status_code == 401
     assert client.get(f"{API}/portatori/pg/999999", headers=master).status_code == 404
-    assert client.get(f"{API}/portatori/creatura/1", headers=master).status_code == 422  # solo PG e PNG
+    assert client.get(f"{API}/portatori/creatura/1", headers=master).status_code == 404  # D522: non c'è ancora
     assert client.patch(f"{API}/istanze/999999", json={"grado": 2}, headers=master).status_code == 404
     assert client.delete(f"{API}/particolarita/999999", headers=master).status_code == 404
 
@@ -145,8 +145,8 @@ def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1
     # `concessione_id` (passo 9): l'istanza esiste perché un titolo la concede come tratto; `provvisoria` (D81): è nata
     # al primo uso di un'abilità concessa; `fuso_in_id` (D100): il nodo padroneggiato con cui si è fusa. Nessun nome,
     # nessuna meccanica; `particolarita_id` (D112): la specializzazione che concede l'istanza
-    # `creatura_id` (D346, revisione 0074): le abilità sue di un esemplare
-    assert colonne == {"id", "pg_id", "npc_id", "creatura_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
+    # `portatore_id` (D522, revisione 0132): chi la possiede, un PG, un PNG o un esemplare
+    assert colonne == {"id", "portatore_id", "abilita_id", "parent_id", "grado", "pct", "cicli_chiusi", "usi", "acquisita_at",
                        "concessione_id", "provvisoria", "fuso_in_id", "particolarita_id",
                        "scatto_s"}  # D198: i secondi dall'ultimo scatto a turno della passiva, fuori dagli scontri
     # la scheda la porta al Master e al proprietario; un altro PG che la riceve indica la stessa definizione
@@ -177,7 +177,7 @@ def test_one_instance_per_bearer_and_definition(client, master):
         db.add(PgAbilita(pg_id=1, abilita_id=spada))
         db.flush()
         db.rollback()
-        for campi in ({}, {"pg_id": 2, "npc_id": npc_id()}, {"pg_id": 2, "grado": 0}, {"pg_id": 2, "pct": 101},
+        for campi in ({}, {"pg_id": 2, "grado": 0}, {"pg_id": 2, "pct": 101},
                       {"pg_id": 2, "cicli_chiusi": -1}, {"pg_id": 2, "abilita_id": 999999}):
             db.add(PgAbilita(**{"abilita_id": spada, **campi}))
             with pytest.raises(IntegrityError):

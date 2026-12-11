@@ -109,6 +109,15 @@ SATELLITI = {
     "preset_pezzo": "preset_id",
     "preset_ambito": "preset_id",
 }
+# Le derivazioni fra voci dello stesso tipo, dove un giro non ha senso: {nome: [(tabella, figlia, madre)]}
+DERIVAZIONI = {
+    "Status": [("status", "voce_id", "parent_id"), ("status_genitore", "status_id", "genitore_id")],
+    "Abilità": [("abilita", "voce_id", "deriva_da_id"), ("abilita_genitore", "abilita_id", "genitore_id")],
+    "Categorie di oggetti": [("categoria_oggetto_genitore", "categoria_id", "genitore_id")],
+    "Classi": [("classe", "voce_id", "parent_id")],
+    "Domini": [("dominio", "voce_id", "genitore_id")],
+    "Preset dei PNG": [("preset", "voce_id", "eredita_id")],
+}
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.
 ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola", "rarita", "derivata",
@@ -119,7 +128,7 @@ FUORI = frozenset((
     "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "characters", "npcs", "issues", "forge_entries", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
     "mappa_persone", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
-    "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
+    "status_istanza_aggiunta", "oggetto_istanza", "portatore", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
     "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "consegna", "insight", "pg_titolo", "roll_titolo", "roll_oggetto", "roll_rettifica", "offerta", "offerta_voce",
     "pg_talento", "devozione", "roll_talento", "pg_classe", "dono_statistica",
     "missione", "missione_allegato", "missione_partecipazione", "missione_membro", "missione_obiettivo",
@@ -872,6 +881,7 @@ class _Importa:
                 riga = aggiornate[e["id"]]
                 riga["cambia"] = _differenze(prima.get(e["id"]), e)
                 riga["esito"] = "aggiorna" if riga["cambia"] else "invariata"
+        self._cicli()
         self.voce_in_corso = "combinazioni fra status"
         self._combinazioni()
         self._regole()
@@ -952,6 +962,27 @@ class _Importa:
             except (_Errore, IntegrityError) as ex:
                 self.errori.append(f"Combinazione fra status: {_messaggio(ex)}")
                 self.ix = _Indice(self.db)
+
+    def _cicli(self) -> None:
+        """Nessuna voce può derivare da se stessa, nemmeno passando da altre: il controllo che fanno gli editor, per
+        ogni tabella di derivazione (`DERIVAZIONI`), su ciò che il file ha scritto."""
+        for nome, archi in DERIVAZIONI.items():
+            madri: dict[int, set[int]] = {}
+            for tabella, figlia, madre in archi:
+                t = _t(tabella)
+                for a, b in self.db.execute(select(t.c[figlia], t.c[madre]).where(t.c[madre].is_not(None))):
+                    madri.setdefault(a, set()).add(b)
+            in_ciclo = set(madri)
+            while True:  # si tolgono via via le voci senza madri rimaste: ciò che resta gira in tondo, o ne discende
+                restano = {x for x in in_ciclo if madri[x] & in_ciclo}
+                if restano == in_ciclo:
+                    break
+                in_ciclo = restano
+            if in_ciclo:
+                v = _t("voce")
+                nomi = self.db.scalars(select(v.c.nome).where(v.c.id.in_(in_ciclo)).order_by(v.c.nome)).all()
+                self.errori.append(f"{nome}: una voce non può derivare da se stessa, nemmeno passando da altre "
+                                   f"({', '.join(nomi)}).")
 
     def _regole(self) -> None:
         r = _t("regola")
@@ -1116,4 +1147,10 @@ def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = F
     return rapporto
 
 
-__all__ = ["CATALOGO", "FUORI", "FORMATO", "VERSIONE", "FileNonValido", "esporta", "importa", "uguali"]
+def lettore(db: Session) -> _Importa:
+    """Chi legge i valori di un altro file del seme (app/mondo.py) con i riferimenti per nome di questo formato:
+    `lettore(db).valore(colonna, x)`."""
+    return _Importa(db, {"formato": FORMATO, "versione": VERSIONE}, "aggiorna", None)
+
+
+__all__ = ["CATALOGO", "FUORI", "FORMATO", "VERSIONE", "FileNonValido", "esporta", "importa", "lettore", "uguali"]

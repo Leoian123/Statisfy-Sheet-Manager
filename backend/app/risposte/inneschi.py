@@ -27,7 +27,7 @@ class InnescoProprietario(Proprietario):
 
 
 class InnescoMissione(Forma):
-    id: float
+    id: int
     titolo: str
 
 
