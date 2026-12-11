@@ -30,7 +30,7 @@ nomi dei flag). Cambia solo con il codice e ha **una fonte sola**.
 - Giusto (contenuto): le statistiche derivate sono voci del catalogo con la formula come dato (D412); la durata del
   turno è la regola `turno_secondi`, e il frontend la riceve dal server (D524).
 - Sbagliato (contenuto): le razze dell'ambientazione che il wizard propone sono testi nel codice, `rules.RACE_TEMPLATES`
-  (`backend/app/rules.py:1208`), invece che voci del catalogo delle razze.
+  (`backend/app/rules.py:1173`), invece che voci del catalogo delle razze.
 
 **Vocabolari del motore e vocabolari del mondo.** Un vocabolario del motore è chiuso: il motore ha un ramo di codice
 per ogni valore, quindi sta in Python, in un punto solo, e il frontend lo riceve dal server invece di ricopiarlo. Un
@@ -44,7 +44,7 @@ toccare il codice.
 - Giusto (mondo): il tipo di relazione fra regni e il tipo di legame della mappa sono voci del catalogo
   (`tipo_relazione`, `tipo_legame`), indicate per id.
 - Sbagliato (mondo): i tipi di skill del wizard della Forgia sono un elenco nel codice, `rules.SKILL_TYPES`
-  (`backend/app/rules.py:1157`), mentre le categorie di skill sono già voci del catalogo (`categoria_skill`).
+  (`backend/app/rules.py:1119`), mentre le categorie di skill sono già voci del catalogo (`categoria_skill`).
 
 ## 3. Prima di aggiungere una colonna, una costante, un enum o un tipo
 
