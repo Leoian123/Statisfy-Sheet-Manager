@@ -61,6 +61,7 @@ Fuori da questo file: i titoli e ciò che concedono → fonti e concessioni; l'o
 ## Il PG e i regni
 
 - Alla creazione il giocatore sceglie il regno da cui parte, leggendone le opportunità: nessun bonus né malus (D291). — test: `test_regni.py::test_d291_si_sceglie_il_regno_di_partenza_per_le_sue_opportunita`
+- Si può partire anche da un luogo che il Master ha segnato come partenza, invece che da un regno: il PG nasce senza cittadinanza (D527). — test: `test_d527_b.py::test_si_parte_da_un_luogo_senza_cittadinanza`
 - Un PG ha una cittadinanza: un regno, o nessuno, che il Master può cambiare; un regno archiviato non si sceglie (D298). — test: `test_regni.py::test_d298_la_cittadinanza_cambia_e_un_regno_archiviato_non_si_sceglie`
 - Il regno scritto sulle schede di prima diventa il regno per id quando si riconosce senza ambiguità; altrimenti resta vuoto (D59). — test: `test_regni.py::test_revisione_0067_avanti_e_indietro_con_i_regni_scritti`
 - Un mondo seminato prima delle risposte del 02/12 diventa quello nuovo dove il Master non l'ha cambiato (Mysteria con la corona e i seggi delle casate, gli anni da 360 giorni, le torri di Valheim, i culti con la quota) (D309–D318); i seggi del mondo di partenza ricevono la facoltà di estendere le missioni e la campagna la corona come moneta di conto, con «Valori» come categoria delle valute (D322, D323, D325; test: `test_regni.py::test_revisione_0069_avanti_e_indietro`). — test: `test_regni.py::test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro`

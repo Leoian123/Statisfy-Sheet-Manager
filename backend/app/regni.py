@@ -744,6 +744,27 @@ def di_partenza(db: Session, *, master: bool = False) -> list[dict]:
     return aperti + nascosti
 
 
+def luogo_breve(db: Session, pid) -> dict | None:
+    """{id, nome} del luogo da cui un PG è partito (D527), o None."""
+    p = db.get(Possedimento, pid) if pid is not None else None
+    return {"id": p.id, "nome": p.nome} if p is not None else None
+
+
+def luoghi_di_partenza(db: Session) -> list[dict]:
+    """D527: i possedimenti da cui il Master dice che un PG può partire: [{id, nome, descrizione, tipo}], per nome."""
+    return [{"id": p.id, "nome": p.nome, "descrizione": p.descrizione, "tipo": nome_regno(db, p.tipo_id)}
+            for p in db.scalars(select(Possedimento).where(Possedimento.partenza.is_(True))
+                                .order_by(Possedimento.nome, Possedimento.id))]
+
+
+def luogo_di_partenza(db: Session, pid) -> int:
+    """D527: il luogo da cui parte un PG che nasce. Un luogo da cui non si parte risponde come uno che non c'è."""
+    p = db.get(Possedimento, pid)
+    if p is None or not p.partenza:
+        raise RegnoNonValido("Luogo di partenza inesistente.")
+    return p.id
+
+
 def sceglibile_alla_creazione(db: Session, rid) -> int:
     """D489: il regno di partenza di un PG che nasce: un regno (`regno_sceglibile`) aperto o consigliato. Chiuso: il
     motivo scritto dal Master; nascosto: la stessa risposta di un regno che non c'è (il nome non si rivela)."""
@@ -1024,7 +1045,7 @@ def possedimento_api(db: Session, p: Possedimento, *, storia_: bool = False, mis
     d = {"id": p.id, "nome": p.nome, "descrizione": p.descrizione, "tipo": _breve(t.voce),
          "contenitore": {"id": cont.id, "nome": cont.nome} if cont else None,
          "titolare": entita_api(db, ttipo, tit), "terra_di_nessuno": terra_di_nessuno(db, p),
-         "amministratore": entita_api(db, atipo, amm), "capitale": bool(p.capitale),
+         "amministratore": entita_api(db, atipo, amm), "capitale": bool(p.capitale), "partenza": bool(p.partenza),
          "portata": p.portata if p.portata is not None else t.portata, "portata_propria": p.portata,
          "misure": [{"misura_id": mid, "nome": nome_regno(db, mid), "valore": v}
                     for mid, v in sorted(misure.get(p.id, {}).items())],
@@ -1103,14 +1124,15 @@ def _imposta_misure(db: Session, p: Possedimento, misure: dict) -> None:
 
 def crea_possedimento(db: Session, nome: str, tipo_id, *, descrizione: str = "", contenitore_id=None,
                       titolare: dict | None = None, amministratore: dict | None = None, capitale: bool = False,
-                      portata=None, misure: dict | None = None, posizione: dict | None = None) -> Possedimento:
+                      portata=None, misure: dict | None = None, posizione: dict | None = None,
+                      partenza: bool = False) -> Possedimento:
     """Un possedimento nuovo. Con un titolare, la sua prima riga di storia dice che è passato a lui."""
     t = _tipo_possedimento(db, tipo_id)
     if t.voce.stato == "archiviata":
         raise RegnoNonValido(f"«{t.voce.nome}» è archiviato: riportalo nel catalogo prima di sceglierlo.")
     p = Possedimento(nome=_nome(nome), descrizione=_testo(descrizione, TESTO_MAX, "La descrizione"), tipo_id=t.voce_id,
                      contenitore_id=_contenitore(db, None, contenitore_id), capitale=bool(capitale),
-                     portata=_non_negativo(portata, "La portata"), creato_at=_ora())
+                     partenza=bool(partenza), portata=_non_negativo(portata, "La portata"), creato_at=_ora())
     _imposta(p, "amm_", AMMINISTRATORI, risolvi(db, amministratore, AMMINISTRATORI, "Amministratore"))
     db.add(p)
     db.flush()
@@ -1148,6 +1170,8 @@ def modifica_possedimento(db: Session, pid, **campi) -> Possedimento:
         _imposta(p, "amm_", AMMINISTRATORI, risolvi(db, campi["amministratore"], AMMINISTRATORI, "Amministratore"))
     if "capitale" in campi:
         p.capitale = bool(campi["capitale"])
+    if "partenza" in campi:  # D527
+        p.partenza = bool(campi["partenza"])
     if "portata" in campi:
         p.portata = _non_negativo(campi["portata"], "La portata")
     db.flush()
@@ -1986,6 +2010,7 @@ def del_pg(db: Session, c: Character, *, master: bool = False) -> dict:
     return maschera({"pg": {"id": c.id, "nome": c.name},
             "cittadinanza": regno_breve(db, c.cittadinanza_id),
             "regno_di_partenza": regno_breve(db, c.regno_di_partenza_id),
+            "luogo_di_partenza": luogo_breve(db, c.luogo_di_partenza_id),
             "possedimenti": possedimenti_,
             "dominio": {"statistiche": [{k: s[k] for k in ("misura_id", "nome", "base", "valore")}
                                         for s in d["statistiche"]],

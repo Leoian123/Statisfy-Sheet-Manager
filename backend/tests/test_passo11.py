@@ -75,12 +75,12 @@ def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
             (s["scelta_creazione"], s["descrizione"], None, None)
         # D170 (revisione 0050): l'equipaggiamento iniziale è una concessione di oggetti della classe, non vincolata
         assert sorted((x["oggetto"], x["vincolata"]) for x in k["concessioni"] if x["oggetto_tipo"] == "oggetto") == \
-            sorted([(x["name"], False) for x in s["equip_iniziale"]] + [(n, False) for n in KIT_COMUNE])  # D459, 0105
+            sorted([(x["name"], False) for x in s["equip_iniziale"]])  # il kit comune è della dotazione (D527)
         assert "equip_iniziale" not in k
         assert "flags" not in k and "flags" not in k["ereditati"]  # D83: una classe non ha flag
     # D83: «Mago» è la sola che concede la passiva «Incantatore»; D397: e la conoscenza di Vis e «Dardo arcano»
     assert {k["nome"]: [x["oggetto"] for x in k["concessioni"] if x["oggetto_tipo"] != "oggetto"] for k in cat["classi"]
-            if any(x["oggetto_tipo"] != "oggetto" for x in k["concessioni"])} == {"Mago": ["Incantatore", "Vis", "Dardo arcano"],
+            if any(x["oggetto_tipo"] != "oggetto" for x in k["concessioni"])} == {"Mago": ["Incantatore", "Dardo arcano", "Vis"],
                                                                                  # D407: le abilità di partenza
                                                                                  "Guerriero": ["Attacco Possente"],
                                                                                  "Ladro": ["Colpo Furtivo"], "Chierico": ["Cura Minore"]}
@@ -143,7 +143,7 @@ def test_a_character_has_a_list_of_classes_and_the_last_is_current(client, maste
     c = out["character"]
     assert c["classe"] == "Mago" and out["creata"] is False
     assert [(k["nome"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [("Ladro", 1, False), ("Mago", 60, True)]
-    assert "flags" not in c["classi"][1] and [x["oggetto"] for x in c["classi"][1]["concessioni"] if x["oggetto_tipo"] != "oggetto"] == ["Incantatore", "Vis", "Dardo arcano"]
+    assert "flags" not in c["classi"][1] and [x["oggetto"] for x in c["classi"][1]["concessioni"] if x["oggetto_tipo"] != "oggetto"] == ["Incantatore", "Dardo arcano", "Vis"]
     # negli elenchi il nome si legge dal catalogo: rinominata la classe, cambia ovunque (è indicata per id)
     client.patch(f"{K}/{mago}", json={"nome": "Arcanista"}, headers=master)
     assert scheda(client, master, did)["classe"] == "Arcanista"
@@ -304,7 +304,8 @@ def test_creation_takes_a_catalog_class_by_id(client, master, p2):
     c = r.json()
     assert c["classe"] == "Monaco" and [(k["classe_id"], k["livello_ottenuta"]) for k in c["classi"]] == [(monaco, 1)]
     assert [a["abilita_id"] for a in c["abilita"]] == [pugno] and "active_skills" not in c
-    assert c["oggetti"] == []  # il Monaco non concede oggetti: l'equipaggiamento iniziale è una concessione (D170)
+    # il Monaco non concede oggetti: ha solo il kit di ogni PG, la dotazione comune (D170, D527)
+    assert sorted(x["nome"] for x in c["oggetti"]) == sorted(KIT_COMUNE)
 
 
 # ---------------------------------------------------------------- le razze

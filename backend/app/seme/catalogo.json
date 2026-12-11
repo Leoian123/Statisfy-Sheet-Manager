@@ -6818,58 +6818,6 @@
     "concessione": [
      {
       "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borraccia",
-       "id": 289
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borsa da cintura",
-       "id": 288
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Buono per una notte alla locanda",
-       "id": 301
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 3
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Corona",
-       "id": 223
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
        "tipo": "abilita",
        "sottotipo": "miracolo",
        "nome": "Cura Minore",
@@ -6886,39 +6834,11 @@
      {
       "oggetto_id": {
        "tipo": "oggetto",
-       "nome": "Frecce",
-       "id": 292
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
        "nome": "Mazza Benedetta",
        "id": 234
       },
       "vincolata": false,
       "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Razione",
-       "id": 290
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 2
-      },
       "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
@@ -6940,18 +6860,6 @@
        "tipo": "oggetto",
        "nome": "Vesti Sacre",
        "id": 235
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Vestiti di Valeria",
-       "id": 291
       },
       "vincolata": false,
       "parametri": null,
@@ -7050,86 +6958,6 @@
      {
       "oggetto_id": {
        "tipo": "oggetto",
-       "nome": "Borraccia",
-       "id": 289
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borsa da cintura",
-       "id": 288
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Buono per una notte alla locanda",
-       "id": 301
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 3
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Corona",
-       "id": 223
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Frecce",
-       "id": 292
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Razione",
-       "id": 290
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 2
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
        "nome": "Scudo di Legno",
        "id": 227
       },
@@ -7144,18 +6972,6 @@
        "tipo": "oggetto",
        "nome": "Spada di Ferro",
        "id": 225
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Vestiti di Valeria",
-       "id": 291
       },
       "vincolata": false,
       "parametri": null,
@@ -7200,44 +7016,6 @@
      },
      {
       "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borraccia",
-       "id": 289
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borsa da cintura",
-       "id": 288
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Buono per una notte alla locanda",
-       "id": 301
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 3
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
        "tipo": "abilita",
        "sottotipo": "skill",
        "nome": "Colpo Furtivo",
@@ -7246,20 +7024,6 @@
       "vincolata": false,
       "parametri": {
        "grado": 1
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Corona",
-       "id": 223
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
       },
       "rarita_id": null,
       "limite_consegne": null,
@@ -7280,48 +7044,8 @@
      {
       "oggetto_id": {
        "tipo": "oggetto",
-       "nome": "Frecce",
-       "id": 292
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
        "nome": "Kit da Scasso",
        "id": 233
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Razione",
-       "id": 290
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 2
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Vestiti di Valeria",
-       "id": 291
       },
       "vincolata": false,
       "parametri": null,
@@ -7366,58 +7090,6 @@
      },
      {
       "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borraccia",
-       "id": 289
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Borsa da cintura",
-       "id": 288
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Buono per una notte alla locanda",
-       "id": 301
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 3
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Corona",
-       "id": 223
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
        "tipo": "abilita",
        "sottotipo": "incantesimo",
        "nome": "Dardo arcano",
@@ -7426,20 +7098,6 @@
       "vincolata": false,
       "parametri": {
        "grado": 1
-      },
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Frecce",
-       "id": 292
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 20
       },
       "rarita_id": null,
       "limite_consegne": null,
@@ -7464,22 +7122,8 @@
        "nome": "Incantatore",
        "id": 111
       },
-      "vincolata": false,
+      "vincolata": true,
       "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Razione",
-       "id": 290
-      },
-      "vincolata": false,
-      "parametri": {
-       "quantita": 2
-      },
       "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
@@ -7489,18 +7133,6 @@
        "tipo": "oggetto",
        "nome": "Vesti di Stoffa",
        "id": 229
-      },
-      "vincolata": false,
-      "parametri": null,
-      "rarita_id": null,
-      "limite_consegne": null,
-      "vale_se": null
-     },
-     {
-      "oggetto_id": {
-       "tipo": "oggetto",
-       "nome": "Vestiti di Valeria",
-       "id": 291
       },
       "vincolata": false,
       "parametri": null,
@@ -25725,6 +25357,111 @@
    "dati": {
     "tono": "teso",
     "ordine": 8
+   }
+  },
+  {
+   "tipo": "dotazione",
+   "nome": "Dotazione comune",
+   "id": 816,
+   "descrizione": "Ciò che ogni personaggio ha dalla nascita, qualunque sia la sua classe.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "righe": {
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Borraccia",
+       "id": 289
+      },
+      "vincolata": false,
+      "parametri": null,
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Borsa da cintura",
+       "id": 288
+      },
+      "vincolata": false,
+      "parametri": null,
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Buono per una notte alla locanda",
+       "id": 301
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 3
+      },
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Corona",
+       "id": 223
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 20
+      },
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Frecce",
+       "id": 292
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 20
+      },
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Razione",
+       "id": 290
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 2
+      },
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Vestiti di Valeria",
+       "id": 291
+      },
+      "vincolata": false,
+      "parametri": null,
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": null
+     }
+    ]
    }
   }
  ],

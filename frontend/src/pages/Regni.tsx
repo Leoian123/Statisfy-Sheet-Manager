@@ -158,7 +158,7 @@ function PgTesta({ pg, onRegno }: { pg: PgRegni; onRegno: (id: number) => void }
         ) : <span className="v muted" title="Il Master può dargli una cittadinanza">Nessun regno</span>}
       </div>
       <div className="kv" title="Da dove è partito alla creazione: un'indicazione, nessun bonus né malus">
-        <span className="label">Partito da</span><span className="v">{pg.regno_di_partenza?.nome ?? "—"}</span>
+        <span className="label">Partito da</span><span className="v">{(pg.regno_di_partenza ?? pg.luogo_di_partenza)?.nome ?? "—"}</span>
       </div>
       {pg.signore && (
         <div className="kv" title="Il PG è vassallo: i suoi possedimenti contano anche nel dominio del suo signore">

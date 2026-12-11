@@ -1,5 +1,5 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
-   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Etichette (D368) · Titoli · Talenti · Classi · Razze · Oggetti ·
+   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Etichette (D368) · Dotazioni (D527) · Titoli · Talenti · Classi · Razze · Oggetti ·
    Categorie degli oggetti · Preset dei PNG (D515) · Bestiario · Gruppi · Calendari (D380) · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
@@ -8,6 +8,7 @@ import { Calendari } from "./catalogo/Calendari";
 import { CategorieOggetti, Oggetti } from "./catalogo/Oggetti";
 import { Classi } from "./catalogo/Classi";
 import { DaCompletare } from "./catalogo/DaCompletare";
+import { Dotazioni } from "./catalogo/Dotazioni";
 import { Etichette } from "./catalogo/Etichette";
 import { Gruppi } from "./catalogo/Gruppi";
 import { ImportExport } from "./catalogo/ImportExport";
@@ -29,6 +30,7 @@ const SEZIONI = [
   { key: "magia", label: "Magia", titolo: "Sfere, compatibilità, dei e domini divini", vista: Magia },
   { key: "status", label: "Status", titolo: "Status, derivati, flag e combinazioni", vista: StatusCatalogo },
   { key: "etichette", label: "Etichette", titolo: "Le etichette delle meccaniche («Proiettile», «Arma»), indicate per id", vista: Etichette },
+  { key: "dotazioni", label: "Dotazioni", titolo: "Ciò che ogni personaggio ha dalla nascita, qualunque sia la sua classe", vista: Dotazioni },
   { key: "titoli", label: "Titoli", titolo: "Titoli: rarità, bonus, abilità e status che concedono", vista: Titoli },
   { key: "talenti", label: "Talenti", titolo: "Talenti: effetto, rarità e, se servono, bonus e concessioni", vista: Talenti },
   { key: "classi", label: "Classi", titolo: "Classi: albero, rarità, bonus, abilità e status che concedono", vista: Classi },

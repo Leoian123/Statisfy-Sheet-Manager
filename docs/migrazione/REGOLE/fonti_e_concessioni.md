@@ -7,7 +7,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 
 ## Che cos'è una fonte
 
-- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio, oggetto, e fuori dal catalogo una missione aperta o una sola sua partecipazione (D112, D113, D137, D164, D264, D273). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
+- Una fonte è ciò che dà qualcosa al personaggio: classe, razza, titolo, talento, specializzazione, variante, status, dio, oggetto, dotazione, e fuori dal catalogo una missione aperta o una sola sua partecipazione (D112, D113, D137, D164, D264, D273, D527). — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
 - Agiscono abilità passive, abilità attive e status; classe, razza, titolo, talento, specializzazione, variante, dio e oggetto concedono soltanto (D113, D137, D164). Lo status fa le due cose: vedi status. — test: `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`, `test_d137.py::test_a_god_is_a_source_like_the_others_and_carries_no_direct_modifiers`
 - Ogni variazione che un personaggio riceve ha una fonte e un'abilità del catalogo di riferimento: la fonte **concede** quell'abilità (D112). — test: `test_d112_b.py::test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle`
 - Una fonte dà solo ciò che concede. Nessuna regola deduce abilità, sfere o gradi da una classe, da un titolo o da un nome: chi diventa «Discendente di Brombran, arcimago» non sa per questo la magia (D80). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo10.py::test_no_talent_is_recognised_by_name`
@@ -30,7 +30,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Una riga della lista non è un'abilità: scriverla non crea nessuna passiva (D113). — test: `test_d113_c.py::test_the_four_sources_write_and_read_their_stat_list`
 - Tutto ciò che ha una condizione, un innesco o modifica qualcosa che non è una statistica è un'abilità passiva concessa, con un id e un nome come ogni abilità (D82, D113). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`
 - Una fonte non porta nessun altro modificatore diretto (D82, D113). — test: `test_d113_c.py::test_a_status_has_no_stat_list_and_modifiers_on_a_source_point_to_it`, `test_d80_d82.py::test_one_module_writes_the_grants_and_no_source_carries_modifiers`
-- Le fonti non hanno flag di comportamento. «Incantatore» è un'abilità passiva con il flag `incantatore` che la classe concede; la domanda del motore è sulle abilità possedute (D83). Vedi abilità. — test: `test_d83.py::test_sources_refuse_behaviour_flags`, `test_d83.py::test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability`
+- Le fonti non hanno flag di comportamento. «Incantatore» è un'abilità passiva con il flag `incantatore` che la classe Mago concede, vincolata: le sue specializzazioni la ereditano e cambiando classe si perde, mentre ciò che si è imparato resta (D83, D527). La domanda del motore è sulle abilità possedute. Vedi abilità. — test: `test_d83.py::test_sources_refuse_behaviour_flags`, `test_d83.py::test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability`, `test_d527_b.py::test_incantatore_si_eredita_e_si_perde_cambiando_classe`
 - Un dato che dice come la voce si mostra o si propone nel catalogo resta sulla voce (rarità, «si sceglie alla creazione»); un dato che dice che cosa succede a chi la possiede è una concessione (D83). — test: `test_d83.py::test_creation_choice_is_a_property_of_the_class`
 - Ogni bonus è tracciabile: sta sotto la fonte che lo dà e la spiegazione di un numero lo nomina con la sua fonte (D82). — test: `test_d113_c.py::test_the_explanation_names_the_title_and_the_titles_column_counts_it`, `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
 - Nell'editor di una fonte, scrivere un bonus può creare la passiva e la concessione in un solo gesto; nel modello esiste solo la passiva (D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
@@ -156,6 +156,10 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 ### Fonti del mondo: il luogo
 
 - Un possedimento e il suo tipo concedono a chi ci vive o a chi ci si trova, come lo dice ogni concessione (D515). **Chi vive in un luogo vive anche in ogni luogo che lo contiene** (il quartiere e la città) e ne riceve le concessioni; chi si trova in un luogo si trova solo lì. Quando un luogo cambia contenitore, chi ci vive si riallinea (D525). — test: `test_d515_fonti.py::test_il_luogo_concede_a_chi_ci_vive_o_a_chi_ci_si_trova`, `test_d525.py::test_chi_vive_nel_quartiere_vive_anche_nella_citta`
+
+### La dotazione: ciò che ogni PG ha dalla nascita
+
+- Una dotazione è una fonte che ogni PG ha dalla nascita, qualunque sia la sua classe: il kit comune. Concede come ogni fonte, una volta per personaggio: cambiare classe non la consegna di nuovo, e ciò che le si aggiunge arriva anche a chi c'è già. Archiviata, chi nasce non la riceve (D527). — test: `test_d527_b.py::test_ogni_pg_nasce_con_le_dotazioni_anche_con_una_classe_nuova`, `test_d527_b.py::test_cambiare_classe_o_archiviare_la_dotazione_non_consegna_di_nuovo_il_kit`, `test_d527_b.py::test_il_master_crea_rinomina_e_riempie_una_dotazione`
 
 ## Non deciso
 

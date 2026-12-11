@@ -1008,7 +1008,7 @@ Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Sce
   regno nascosto (non si sceglie comunque).
 
 **D460 — Ciò che resta all'autore**
-> **Risposta: D521** (10/12), salvo il pezzo della fonte comune del kit, qui sotto.
+> **Risposta: D521** (10/12), e D527 per la fonte comune del kit, qui sotto.
 
 - Dove nasce la dotazione (indossata o nella borsa): invariato, domanda aperta (D455).
 - Il valore degli oggetti per rarità (D457), le frecce del kit e dei goblin, la probabilità del dente (D458, D459).
@@ -1017,6 +1017,7 @@ Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Sce
 - *Elenco completo.* Scelte tecniche 5540–5549.
 
 #### Il kit comune come fonte sola: quale pezzo? (da D521)
+> **Risposta: D527.** Il pezzo (1): un tipo di fonte nuovo, la «dotazione», che ogni PG ha dalla nascita. Fatto (revisione 0131).
 
 - **Che cosa non si riesce a dire:** «una "Dotazione comune" che ogni PG riceve alla nascita, qualunque sia la sua
   classe» (D521). Nessuna fonte del programma è di ogni PG: classe, razza, titolo, talento, dio, organizzazione, rango,

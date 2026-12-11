@@ -224,7 +224,7 @@ def fonti_del_mondo(db: Session) -> list[dict]:
     """Le fonti dei tipi del mondo, per id: [{tipo, id, nome, concede: [nome…]}]."""
     from .models import Possedimento, Rango
     out: list[dict] = []
-    for tipo in ("regno", "tipo_possedimento", "contesto"):
+    for tipo in ("regno", "tipo_possedimento", "contesto", "dotazione"):
         for v in db.scalars(select(Voce).where(Voce.tipo == tipo, Voce.stato != "archiviata").order_by(Voce.nome_norm)):
             out.append({"tipo": tipo, "id": v.id, "nome": v.nome})
     for x in db.scalars(select(Rango).order_by(Rango.regno_id, Rango.ordine.desc(), Rango.id)):

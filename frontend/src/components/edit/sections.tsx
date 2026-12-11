@@ -72,7 +72,8 @@ export function HeaderEditor(p: Props) {
           <NumField label="EXP % (correzione)" value={d.exp_pct} min={0} max={100} onChange={(v) => set({ ...d, exp_pct: v })}
             hint="Scrive l'EXP così com'è, senza level up: per dare EXP usa «Dai EXP» qui sotto" />
           <SelectField label="Cittadinanza" value={d.cittadinanza} options={kingdoms} onChange={(v) => set({ ...d, cittadinanza: v })}
-            hint={p.c.regno_di_partenza ? `Regno di partenza: ${p.c.regno_di_partenza.nome}` : undefined} />
+            hint={p.c.regno_di_partenza ? `Regno di partenza: ${p.c.regno_di_partenza.nome}`
+              : p.c.luogo_di_partenza ? `Partito da: ${p.c.luogo_di_partenza.nome}` : undefined} />
           <SelectField label="PvP" value={d.pvp} options={["Bianco", "Grigio", "Rosso"].map((x) => ({ value: x, label: x }))}
             onChange={(v) => set({ ...d, pvp: v as Pvp })} />
         </div>

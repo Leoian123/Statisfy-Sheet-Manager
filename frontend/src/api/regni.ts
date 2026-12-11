@@ -42,7 +42,7 @@ export interface Seggio {
 export interface Posizione { piano: Breve | null; x: number; y: number; da_ora: number; a_ora: number | null }
 export interface Possedimento {
   id: number; nome: string; descrizione: string; tipo: Breve; contenitore: Breve | null; titolare: Entita | null;
-  terra_di_nessuno: boolean; amministratore: Entita | null; capitale: boolean; portata: number | null; portata_propria: number | null;
+  terra_di_nessuno: boolean; amministratore: Entita | null; capitale: boolean; partenza: boolean; portata: number | null; portata_propria: number | null;
   misure: { misura_id: number; nome: string; valore: number }[]; posizione: Posizione | null;
   /** solo nel dettaglio */
   posizioni?: Posizione[]; storia?: Evento[]; contiene?: Breve[];
@@ -124,7 +124,7 @@ export interface PezzoCorpo {
 export interface PosizioneIn { piano_id: number; x: number; y: number }
 export interface PossedimentoCorpo {
   nome?: string; descrizione?: string; tipo_id?: number; contenitore_id?: number | null; amministratore?: Chi | null;
-  capitale?: boolean; portata?: number | null; misure?: Record<number, number | null>;
+  capitale?: boolean; partenza?: boolean; portata?: number | null; misure?: Record<number, number | null>;
 }
 export interface SeggioCorpo {
   nome?: string; descrizione?: string; titolo_id?: number | null; legge_id?: number | null; mandato_s?: number | null;

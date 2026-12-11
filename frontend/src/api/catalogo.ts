@@ -29,6 +29,12 @@ export interface EtichettaDef extends Voce { descrizione: string; stato: string;
 export interface SezEtichette { id?: number; etichette: EtichettaDef[] }
 export interface EtichettaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
 
+// ---------------------------------------------------------------- dotazioni (D527)
+/** Una dotazione: ciò che ogni PG ha dalla nascita. Le concessioni si scrivono con `ConcessioniFonte`. */
+export interface DotazioneDef extends Omit<Voce, "alias"> { descrizione: string; stato: string; abbozzo: boolean }
+export interface SezDotazioni { id?: number; dotazioni: DotazioneDef[]; note?: string[] }
+export interface DotazioneCorpo { nome?: string; descrizione?: string | null }
+
 // ---------------------------------------------------------------- risorse, formule, contesti
 /** Un termine: una statistica **oppure** il massimo di una risorsa, per id. */
 export interface TermineDef { stat_id: number | null; risorsa_id: number | null; ref: string; molt: number; div: number }
@@ -251,6 +257,10 @@ export const catalogoApi = {
   etichette: () => request<SezEtichette>("GET", `${C}/etichette`),
   creaEtichetta: (b: EtichettaCorpo & { nome: string; abbozzo?: boolean }) => request<SezEtichette>("POST", `${C}/etichette`, b),
   modificaEtichetta: (id: number, b: EtichettaCorpo) => request<SezEtichette>("PATCH", `${C}/etichette/${id}`, b),
+  dotazioni: () => request<SezDotazioni>("GET", `${C}/dotazioni`),
+  creaDotazione: (b: DotazioneCorpo & { nome: string }) => request<SezDotazioni>("POST", `${C}/dotazioni`, b),
+  modificaDotazione: (id: number, b: DotazioneCorpo) => request<SezDotazioni>("PATCH", `${C}/dotazioni/${id}`, b),
+  archiviaDotazione: (id: number, a: boolean) => request<SezDotazioni>("POST", `${C}/dotazioni/${id}/${stato(a)}`),
   archiviaEtichetta: (id: number, a: boolean) => request<SezEtichette>("POST", `${C}/etichette/${id}/${stato(a)}`),
 
   risorse: () => request<SezRisorse>("GET", `${C}/risorse`),

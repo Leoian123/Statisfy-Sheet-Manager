@@ -1,5 +1,5 @@
 // Le concessioni di ogni fonte per tipo e id (D515, blocco 2; `/api/fonti`), solo Master: un'organizzazione, un rango,
-// un possedimento, un tipo di possedimento, un contesto. E il ramo d'abilità proposto per una fonte («Proponi un
+// un possedimento, un tipo di possedimento, un contesto, una dotazione. E il ramo d'abilità proposto per una fonte («Proponi un
 // ramo»): l'abbozzo, poi una richiesta di decisione che il Master accetta da Richieste (D13, D20).
 import { request } from "./client";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, ValeSe } from "./titoli";
@@ -8,7 +8,7 @@ const enc = encodeURIComponent;
 const F = "/fonti";
 
 /** I tipi di fonte che si scrivono da qui (`fonti_mondo.TIPI` sul server). */
-export type TipoFonte = "regno" | "rango" | "possedimento" | "tipo_possedimento" | "contesto";
+export type TipoFonte = "regno" | "rango" | "possedimento" | "tipo_possedimento" | "contesto" | "dotazione";
 export interface FonteRif { tipo: TipoFonte; id: number }
 export interface ConcessioniFonte {
   fonte: { tipo: TipoFonte; id: number; nome: string; tipo_nome: string };

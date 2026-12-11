@@ -250,6 +250,7 @@ def test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db(client, tmp_pat
     assert diverse <= {"users", "voce", "voce_alias", "regno", "regno_cambio", "regno_culto", "regno_mercato",
                        "regno_popolo", "regno_relazione", "seggio", "rango", "appartenenza", "possedimento",
                        "reputazione", "reputazione_evento", "characters",
+                       "consegna",  # D527: indica le concessioni per id, e il kit spostato le numera diversamente
                        "preset_ambito"}, diverse  # D515: le righe d'ambito che indicano un regno
     for t in diverse:  # stesse righe, quante erano
         assert sum(a[t][1].values()) == sum(b[t][1].values()), t

@@ -272,6 +272,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `exp_pct` | FLOAT | no | 0 |  |
 | `regno_di_partenza_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `cittadinanza_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
+| `luogo_di_partenza_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 | `pvp` | VARCHAR(10) | no | 'Bianco' |  |
 | `profile` | JSON | sì |  |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
@@ -280,6 +281,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - INDEX `ix_characters_cittadinanza_id`: `cittadinanza_id`
+- INDEX `ix_characters_luogo_di_partenza_id`: `luogo_di_partenza_id`
 - UNIQUE INDEX `ix_characters_name_key`: `name_key`
 - INDEX `ix_characters_razza_id`: `razza_id`
 - INDEX `ix_characters_regno_di_partenza_id`: `regno_di_partenza_id`
@@ -1023,6 +1025,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `ora` | INTEGER | sì |  |  |
 | `decisa_at` | VARCHAR(40) | sì |  |  |
 | `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
+| `istantanea` | JSON | sì |  |  |
 
 - CHECK `ck_missione_offerta_png_stato`: `stato IN ('aperta', 'accettata', 'rifiutata', 'ritirata')`
 - INDEX `ix_missione_offerta_png_a_pg_id`: `a_pg_id`
@@ -1633,6 +1636,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `amm_npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
 | `amm_seggio_id` | INTEGER | sì |  | → `seggio.id` ON DELETE SET NULL |
 | `capitale` | BOOLEAN | no | 0 |  |
+| `partenza` | BOOLEAN | no | 0 |  |
 | `portata` | FLOAT | sì |  |  |
 | `creato_at` | VARCHAR(40) | no |  |  |
 
@@ -2898,7 +2902,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto', 'tipo_legame')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto', 'tipo_legame', 'dotazione')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 
