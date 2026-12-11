@@ -2479,6 +2479,10 @@ ricevono dalle fonti, e uno scambio con un esemplare lo prepara il Master (D522)
 ciclo vale al grado 1; i registri di prima senza sessione restano senza (D533). Le altre
 voci «Da confermare», solo tecniche, restano come sono.
 
+Confermate poi dall'autore (11/12) anche le tre rimaste: un giocatore collega un esemplare solo se lo vede già in un
+legame (D533); chi si trova in un luogo riceve solo ciò che dà quel luogo (D525); un tiro o una pagina il cui utente
+non c'è più resta con l'autore vuoto (D533).
+
 ---
 
 ## Processo
