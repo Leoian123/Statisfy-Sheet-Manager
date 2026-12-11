@@ -205,24 +205,3 @@ def imposta(db: Session, oggetto_id: int, righe: list[dict]) -> list[OggettoPart
         out.append(x)
     db.flush()
     return out
-
-
-# ---------------------------------------------------------------- «Difesa N» fuori dai testi del seme (D507)
-
-# Gli oggetti del seme il cui testo era solo «Difesa N» (risposta dell'8 dicembre: la Difesa non è una statistica
-# degli oggetti; i bonus veri li riscrive il Master). Il file del seme (app/seme/catalogo.json) li ha già senza; le
-# revisioni di prima che un DB nuovo attraversa li scrivono ancora, e qui si tolgono. Solo per un DB nuovo (il seed):
-# i DB esistenti tengono i loro testi, che il Master può aver cambiato.
-SENZA_DIFESA = {"Armatura di Cuoio Rinforzato": "Difesa 5", "Vesti Sacre": "Difesa magica 5"}
-
-
-def togli_difesa_dal_seme(db: Session) -> list[str]:
-    """Toglie il testo «Difesa N» dagli oggetti del seme che hanno ancora esattamente quel testo. Ritorna i nomi."""
-    from . import catalogo, oggetti  # import locali: il seed le chiama dopo aver scritto il catalogo
-    out = []
-    for nome, testo in SENZA_DIFESA.items():
-        o = oggetti.per_nome(db, nome)
-        if o is not None and (o.voce.descrizione or "").strip() == testo:
-            catalogo.descrivi(db, o.voce, None)
-            out.append(nome)
-    return out

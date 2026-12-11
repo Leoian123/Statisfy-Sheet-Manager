@@ -9,9 +9,6 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-import importlib.util
-from pathlib import Path
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -63,15 +60,3 @@ def archivia(db: Session, vid: int, archiviata: bool = True) -> list[str]:
     catalogo.imposta_stato(db, v, archiviata)
     db.flush()
     return [n for c in pgs for n in concessioni.dopo_il_cambio(db, c, prima[c.id])]
-
-
-def assicura_seed(db: Session) -> dict:
-    """«Dotazione comune» e «Incantatore» vincolata su un DB nuovo: lo stesso seme della revisione 0131, per ultimo."""
-    db.flush()
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0131_dotazione_e_partenza.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0131_da_app", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    out = modulo.semina(db.connection())
-    db.expire_all()
-    return out

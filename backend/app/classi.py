@@ -30,17 +30,13 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-import copy
 import re
-import importlib.util
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita as AB
 from . import catalogo, concessioni, memo, possesso, rules
 from . import statistiche_fonte as SF
 from .models import Character, Classe, Npc, PgClasse, Voce
@@ -601,133 +597,3 @@ def _vincolati(db: Session, classe_id: int) -> list[Portatore]:
 # Le classi sono fonti di concessioni, come i titoli (app/concessioni.py). Il solo caso in cui «detenere» e
 # «essere vincolati» sono due cose diverse: si detengono tutte le classi acquisite, vincola solo l'attuale (D80).
 concessioni.registra_fonte("classe", _detenute, _detentori, vincolanti=_vincolanti, vincolati=_vincolati)
-
-
-# ---------------------------------------------------------------- valori di partenza
-
-def _descrizione_seed(k: Mapping) -> str:
-    return (f"Abilità iniziale: {k['skill']} ({k['cost']}, ricarica {k['cooldown']} "
-            f"{'turno' if k['cooldown'] == 1 else 'turni'}): {k['skill_text']}.")
-
-
-# Le quattro classi che il programma offriva alla creazione (`rules.CLASSES`) sono i dati iniziali del catalogo (D6):
-# non sono più l'autorità su cosa esiste. Ognuna si può scegliere alla creazione e concede il suo equipaggiamento
-# iniziale come oggetti del catalogo (D170: le stesse definizioni che la revisione 0050 scrive nei DB esistenti,
-# `oggetti.da_equip_di_prima`); l'abilità iniziale è scritta nella descrizione. Per il Mago (D397) è anche nel catalogo:
-# «Dardo arcano» e la conoscenza di Vis, concessi al grado I (`assicura_mago`, revisione 0098); per Guerriero, Ladro e
-# Chierico (D407) «Attacco Possente», «Colpo Furtivo» e «Cura Minore» (`assicura_partenza`, revisione 0100). «Mago» è la sola che il programma di prima riconosceva come classe di
-# incantatori: **concede la passiva «Incantatore»** (`concede_incantatore`; D83), non vincolata come ogni concessione
-# che non dichiara altro (D80); la vincola l'ultimo passo del seed (D527, revisione 0131). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
-# 0026 (la passiva, la concessione e `scelta_creazione`) nei DB esistenti: contratto provato da un test.
-# D486: come le quattro classi di partenza si presentano a chi crea un personaggio (le scrive anche la revisione 0110
-# nei DB esistenti, se vuote)
-ASPETTO_SEED = {
-    "guerriero": {"ruolo": "Prima linea", "atmosfera": "Non indietreggia davanti alle sfide.",
-                  "adatto_a": "chi vuole stare davanti e reggere l'urto per tutti", "colore": "#9c3b32",
-                  "icona": "scudo"},
-    "ladro": {"ruolo": "Danni furtivi", "atmosfera": "Colpisce duro quando nessuno lo nota.",
-              "adatto_a": "chi preferisce l'agguato al duello", "colore": "#3f5a46", "icona": "pugnale"},
-    "chierico": {"ruolo": "Cura e supporto", "atmosfera": "Più è forte la luce, più sono lunghe le ombre.",
-                 "adatto_a": "chi vuole restare in piedi e tenere in piedi gli altri", "colore": "#c99a2e",
-                 "icona": "sole"},
-    "mago": {"ruolo": "Magia a distanza", "atmosfera": "La magia è complessa, anche per un cupcake.",
-             "adatto_a": "chi vuole capire come funziona il mondo, prima di piegarlo", "colore": "#3d5fa8",
-             "icona": "stella"},
-}
-SEED = [{"nome": k["name"], "descrizione": _descrizione_seed(k), "scelta_creazione": True,
-         "concede_incantatore": k["id"] == "mago",
-         "equip_iniziale": copy.deepcopy(k["equip"]), "aspetto": ASPETTO_SEED[k["id"]]} for k in rules.CLASSES]
-
-
-def assicura_seed(db: Session) -> list[Classe]:
-    """Per i DB ricreati da zero (sviluppo e test): le classi di partenza. Una che esiste già si lascia com'è."""
-    out = []
-    for s in SEED:
-        if per_nome(db, s["nome"]) is None:
-            from . import oggetti  # import locale: gli oggetti sono una fonte come le classi
-            concede = [{"oggetto_id": AB.assicura_incantatore(db).voce_id, "vincolata": False}] if s["concede_incantatore"] else []
-            concede += [{"oggetto_id": oggetti.da_equip_di_prima(db, x)[0].voce_id, "vincolata": False}
-                        for x in s["equip_iniziale"]]
-            out.append(crea(db, s["nome"], descrizione=s["descrizione"], scelta_creazione=s["scelta_creazione"],
-                            concessioni=concede, **s["aspetto"]))
-    return out
-
-
-def assicura_grimorio(db: Session) -> dict:
-    """D397, D404: «Grimorio Basilare» con i suoi 2 slot per gli incantesimi, su un DB che non li ha (dopo le classi):
-    lo stesso seme della revisione 0099. D447: e la sua rarità Epica, il seme della revisione 0104. Ritorna {grimorio,
-    rarita}."""
-    db.flush()
-    ids = _revisione("0099_improvvisati.py").semina(db.connection())
-    ids.update(_revisione("0104_blocco2_05_12.py").semina(db.connection()))
-    memo.dimentica(db)
-    return ids
-
-
-def assicura_regole_magia(db: Session) -> dict:
-    """D418: i flag «costo e ricarica dalla regola» degli incantesimi, su un DB che non li ha: lo stesso seme della
-    revisione 0102. Nel seed dei DB nuovi viene per ultimo. Ritorna {costo, ricarica} (quanti seguono la regola)."""
-    db.flush()
-    n = _revisione("0102_prove_al_tavolo.py").semina(db.connection())
-    memo.dimentica(db)
-    return n
-
-
-def _revisione(nome: str):
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / nome
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_" + nome[:4], percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def _revisione_0098():
-    """La revisione che porta il seme del Mago e del nucleo magico (D397, D398): un dato solo per i DB nuovi e quelli
-    migrati, come il backlash (app/backlash.py)."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0098_mago_nucleo_esemplari.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0098", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_mago(db: Session) -> dict:
-    """D397, D398: l'incantesimo «Dardo arcano», le concessioni della classe «Mago» (la conoscenza di Vis e il Dardo,
-    al grado I, non vincolate) e la skill «Nucleo magico» con il suo flag, su un DB che non li ha (dopo le classi): lo
-    stesso seme della revisione 0098. Ritorna {dardo, nucleo} (id)."""
-    db.flush()
-    ids = _revisione_0098().semina(db.connection())
-    memo.dimentica(db)
-    return ids
-
-
-def assicura_dotazione(db: Session) -> dict:
-    """D455–D459: l'attiva «Colpo d'arma» e il danno base delle armi delle classi, ciò che protezioni e armi danno
-    mentre sono indossate, il kit comune delle classi di partenza, le monete a caso e i drop rari delle creature della
-    Valle, su un DB che non li ha: lo stesso seme della revisione 0105. Nel seed dei DB nuovi viene per ultimo: i PG di
-    esempio, nati prima, non ricevono il kit, come in un DB migrato."""
-    db.flush()
-    ids = _revisione("0105_blocco3_oggetti.py").semina(db.connection())
-    memo.dimentica(db)
-    return ids
-
-
-def assicura_risposte_10_12(db: Session) -> dict:
-    """D521: +2 Difesa magica delle Vesti di Stoffa, «Focus divino» del Simbolo Sacro (potenza dei miracoli), il buono
-    della locanda (× 3 nel kit delle classi di partenza) e il valore di un oggetto per rarità dove è vuoto, su un DB
-    che non li ha: lo stesso seme della revisione 0130. Nel seed dei DB nuovi viene per ultimo, come nei DB migrati."""
-    db.flush()
-    ids = _revisione("0130_risposte_10_dicembre.py").semina(db.connection())
-    memo.dimentica(db)
-    return ids
-
-
-def assicura_partenza(db: Session) -> dict:
-    """D407: le abilità iniziali di Guerriero, Ladro e Chierico (concesse al grado I, non vincolate, come il Mago) e il
-    bestiario della Valle con ciò che lascia, su un DB che non li ha: lo stesso seme della revisione 0100. Nel seed
-    dei DB nuovi viene dopo i PG di esempio; chi ha già la classe riceve l'abilità come in un DB migrato.
-    Ritorna {abilita: {nome: id}, specie: {nome: id}}."""
-    db.flush()
-    ids = _revisione("0100_tavolo_serata.py").semina(db.connection())
-    memo.dimentica(db)
-    return ids

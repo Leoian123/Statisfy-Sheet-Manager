@@ -542,4 +542,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D526 | Le precisazioni di D523 | [tecniche](DECISIONI_TECNICHE.md) |
 | D527 | Le risposte alle ipotesi di DA_RIVEDERE | [game design](DECISIONI_GAME_DESIGN.md) + D527-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D528 | Gli ultimi numeri di regola escono dal codice | [tecniche](DECISIONI_TECNICHE.md) |
+| D529 | Il catalogo di un DB nuovo ha una fonte sola | [tecniche](DECISIONI_TECNICHE.md) |
 | D531 | Il turno, la morte e le organizzazioni del giocatore | [game design](DECISIONI_GAME_DESIGN.md) |

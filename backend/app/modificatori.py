@@ -70,7 +70,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
-from . import calcolo, catalogo, memo, rules
+from . import calcolo, memo, rules
 from . import statistiche_fonte as SF
 from .models import (Abilita, Character, CreaturaIstanza, Modificatore, Npc, PgAbilita, Risorsa,
                      Statistica, Status, StatusIstanza, Voce)
@@ -815,28 +815,4 @@ def _del_portatore(db: Session, p: Portatore, in_uso: frozenset[int] | None) -> 
     return mods
 
 
-# ---------------------------------------------------------------- valori di partenza
-
-# Gli stessi che la revisione 0017 scrive nei DB esistenti (D50, D57; valori provvisori, D26): lo status della morte
-# con il flag `malus_morte` toglie il 10% a ogni statistica, quello con `bonus_morte` aggiunge 50 al Bonus EXP.
-SEED_MALUS_MORTE_PCT = -10.0
-SEED_BONUS_MORTE_EXP = 50.0
-SEED_DERIVATA_EXP = "bonusExp"
-FLAG_MORTE = ("malus_morte", "bonus_morte")
-
-
-def assicura_seed(db: Session) -> None:
-    """Per i DB ricreati da zero (sviluppo e test), dopo il seed degli status: i modificatori di partenza dei due
-    status della morte, **sullo status** (D113: lo status agisce in proprio), come li scrive la revisione 0017 e come
-    li riporta la 0036. Uno status che ha già dei modificatori, suoi o ereditati, non si tocca."""
-    from . import status as ST  # import locale: status usa questo modulo
-    statistiche = list(db.scalars(select(Statistica.voce_id).order_by(Statistica.voce_id)))
-    righe = {"malus_morte": [{"bersaglio_tipo": "statistica", "statistica_id": st, "tipo": "aumenta",
-                              "valore": SEED_MALUS_MORTE_PCT} for st in statistiche],
-             "bonus_morte": [{"bersaglio_tipo": "derivata", "derivata": SEED_DERIVATA_EXP, "tipo": "somma",
-                              "valore": SEED_BONUS_MORTE_EXP}]}
-    for d in ST.definizioni(db):
-        for flag in FLAG_MORTE:
-            if flag in d["flags_propri"] and not d["modificatori"] and not d["modificatori_ereditati"]:
-                imposta_di_voce(db, d["id"], righe[flag])
-                break
+DERIVATA_EXP = "bonusExp"  # la derivata del Bonus EXP (app/ricompense.py)

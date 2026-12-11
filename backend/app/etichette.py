@@ -228,23 +228,3 @@ def del_portatore(db: Session, p) -> list[int]:
     from .models import CreaturaIstanza
     fonte = p.creatura_id if isinstance(p, CreaturaIstanza) else getattr(p, "razza_id", None)
     return list(portate(db, [fonte]).get(fonte, [])) if fonte is not None else []
-
-
-def _revisione_0109():
-    import importlib.util
-    from pathlib import Path
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0109_dopo_blocchi_3_4.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0109", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """L'etichetta «Non-morto» con le specie che la portano e ciò che «Vesti di Stoffa» e «Mazza Benedetta» danno
-    (D476, D477; revisione 0109) su un DB che non li ha. Ritorna gli id."""
-    from . import memo
-    db.flush()
-    ids = _revisione_0109().semina(db.connection())
-    memo.dimentica(db)
-    return ids

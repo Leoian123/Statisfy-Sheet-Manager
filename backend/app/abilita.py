@@ -86,24 +86,6 @@ TIPO_CON_CONDIZIONE = "passiva"  # D112: il solo tipo di abilità che ha una con
 _MECH_TIPI = {"incantesimo": ("incantesimo", "passiva"), "miracolo": ("miracolo", "passiva"),
               "skill": ("skill", "attacco", "passiva"), "passiva": ("passiva",), "attiva": ("skill", "attacco")}
 
-# Valori di partenza dell'elenco delle categorie (D60), per i DB di sviluppo e di test ricreati da zero: gli stessi
-# che la revisione 0013 scrive nei DB esistenti. Vengono dalle categorie libere scritte sulle schede fino al passo 6,
-# con i doppioni accorpati come alias. Il Master li cambia dall'editor.
-SEED_CATEGORIE = [
-    {"nome": "Generale", "alias": ["Utility", "Tecniche e utilità"],
-     "descrizione": "Ciò che non ha una categoria più precisa: mestieri di tutti i giorni, tecniche, utilità."},
-    {"nome": "Combattimento", "alias": ["Combat", "Marziale"], "descrizione": "Armi, stili e tecniche di combattimento."},
-    {"nome": "Difesa", "alias": ["Defense", "Resistenza e sopravvivenza"],
-     "descrizione": "Schivare, parare, resistere, sopravvivere."},
-    {"nome": "Artigianato", "alias": ["Craft"], "descrizione": "Creare e lavorare oggetti, cibo, pozioni."},
-    {"nome": "Raccolta", "alias": ["Gathering"], "descrizione": "Raccogliere materiali e risorse."},
-    {"nome": "Conoscenza", "alias": ["Knowledge", "Percezione e conoscenza"],
-     "descrizione": "Sapere, riconoscere, analizzare, percepire."},
-    {"nome": "Lingua", "alias": ["Language"], "descrizione": "Le lingue parlate e scritte."},
-    {"nome": "Sociale", "alias": ["Social"], "descrizione": "Parlare, convincere, trattare."},
-    {"nome": "Classe", "alias": ["Passiva di classe"], "descrizione": "Abilità che vengono dalla classe."},
-    {"nome": "Sfera della magia", "alias": [], "descrizione": "La conoscenza di una sfera della magia (D3)."},
-]
 CATEGORIA_SFERE = "Sfera della magia"
 # D36: la skill di sfera scritta «Gravità» è Spatium. {codice della sfera: altri nomi della sua conoscenza}
 ALIAS_CONOSCENZE = {"Spatium": ["Gravità"]}
@@ -1442,69 +1424,10 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
                 creata_da=creata_da, **extra)
 
 
-# ---------------------------------------------------------------- valori di partenza
-
-# I miracoli di partenza (D16: uno solo, «Cura», a = 50, b = 0,1, c = 1; un solo effetto: cura = 100% della potenza).
-# `dio` è la chiave del dio che lo concede (app/dei.py, `Dio.chiave`): «Cura» è un miracolo di **Luxor** (D61), e il
-# tipo di danno viene dal suo dominio. `assicura_miracoli` lo crea al primo avvio su un DB nuovo; la revisione 0022 lo
-# scrive nei DB esistenti con gli stessi valori (contratto provato da un test). Valori provvisori (D26). Il tipo
-# «magico» della formula è quello che la 0022 ha scritto quando era il valore predefinito: una cura non lo legge (D127).
-SEED_MIRACOLI = [
-    {"nome": "Cura", "dio": "luxor", "potenza_a": 50.0, "potenza_b": 0.1, "potenza_c": 1.0,
-     "descrizione": "Il dio chiude le ferite di un alleato.",
-     "mech": {"v": 1, "tipo": "miracolo", "tiro_colpire": False,
-              "effetti": [{"bersaglio": {"lato": "alleato"}, "azione": {"op": "cura"},
-                           "formula": {"base": "potenza", "pct": 100, "tipo": "magico"}}]}},
-]
-
-
-def assicura_miracoli(db: Session, seed: Iterable[Mapping] | None = None) -> list[Abilita]:
-    """Crea i miracoli di partenza che hanno un dio indicato e non esistono ancora. Uno senza dio (`dio` vuoto) si
-    salta: non si inventa chi lo concede. Un dio indicato che non è nel catalogo è un errore del seed."""
-    nati = []
-    for s in SEED_MIRACOLI if seed is None else seed:
-        if not s.get("dio") or per_nome(db, "miracolo", s["nome"]) is not None:
-            continue
-        g = dei.per_chiave(db, s["dio"])
-        if g is None:
-            raise AbilitaNonValida(f"Seed dei miracoli: il dio «{s['dio']}» di «{s['nome']}» non è nel catalogo.")
-        nati.append(crea(db, "miracolo", s["nome"], descrizione=s.get("descrizione"), mech=s.get("mech"),
-                         dio_id=g.voce_id, potenza_a=s.get("potenza_a"), potenza_b=s.get("potenza_b"),
-                         potenza_c=s.get("potenza_c")))
-    return nati
-
-
-# «Incantatore» (D83): la passiva di partenza che porta il flag `incantatore`. La concede «Mago» (app/classi.py); il
-# Master può concederla da qualunque altra fonte, o crearne altre con lo stesso flag. Il programma chiede il flag, mai
-# questo nome. Gli stessi valori li scrive la revisione 0026 nei DB esistenti (contratto provato da un test).
-SEED_INCANTATORE = {"nome": "Incantatore", "descrizione": "Chi la possiede è un incantatore.",
-                    "flags": [FLAG_INCANTATORE]}
-
-
 def con_flag(db: Session, flag: str) -> list[Abilita]:
     """Le abilità del catalogo che portano quel flag, dalla più vecchia."""
     ids = catalogo.con_flag(db, "abilita", flag)
     return [a for a in (db.get(Abilita, i) for i in ids) if a is not None]
-
-
-def assicura_incantatore(db: Session) -> Abilita:
-    """La passiva di partenza con il flag `incantatore`: una che il catalogo ha già (con quel flag), altrimenti nasce
-    «Incantatore». DB di sviluppo o di test; la revisione 0026 fa lo stesso sui DB esistenti."""
-    gia = con_flag(db, FLAG_INCANTATORE)
-    if gia:
-        return gia[0]
-    s = SEED_INCANTATORE
-    return crea(db, TIPO_CON_FLAG, s["nome"], descrizione=s["descrizione"], flags=s["flags"])
-
-
-def assicura_seed(db: Session) -> None:
-    """Le categorie di partenza, se l'elenco è vuoto, e la conoscenza di ogni sfera che non ce l'ha ancora (D3: ne
-    esiste una per sfera). DB di sviluppo o di test appena svuotato; la revisione 0013 fa lo stesso sui DB esistenti."""
-    if db.scalar(select(func.count()).select_from(CategoriaSkill)) == 0:
-        for c in SEED_CATEGORIE:
-            crea_categoria(db, c["nome"], descrizione=c["descrizione"], alias=c["alias"])
-    assicura_conoscenze(db)
-    assicura_miracoli(db)
 
 
 def assicura_conoscenze(db: Session) -> list[Abilita]:

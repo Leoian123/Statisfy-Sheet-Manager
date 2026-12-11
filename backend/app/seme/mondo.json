@@ -1,0 +1,1849 @@
+{
+ "nota": "Ciò che un DB nuovo ha e che l'export del catalogo non porta (app/catalogo_json.py, FUORI), tranne i dati di esempio: i regni con le loro righe, i possedimenti, gli ambiti dei preset che li indicano, le fasce della vita e i mezzi di viaggio. Lo legge app/mondo.py. Una voce si indica con tipo e nome, un possedimento con il nome, un seggio con [regno, seggio].",
+ "voci": [
+  {
+   "nome": "Valeria",
+   "descrizione": "Regno feudale d'oro e grano: un re, le corone, la capitale Lumengarde.",
+   "stato": "definita",
+   "alias": [
+    "Regno di Valeria"
+   ]
+  },
+  {
+   "nome": "Frostland",
+   "descrizione": "Confederazione di clan umani, città naniche, clan di orchi e congreghe di streghe nei ghiacci del nord. Si commercia a baratto. Nemici naturali di Valeria, alleati temporanei di Qadesh.",
+   "stato": "definita",
+   "alias": [
+    "Le Frostland"
+   ]
+  },
+  {
+   "nome": "Qadesh",
+   "descrizione": "Impero del sole e della sabbia: la corte dell'imperatrice, manifestazione di Solaria, a Solaris Magna. Occupa Tilea, strappata a Valeria.",
+   "stato": "definita",
+   "alias": [
+    "Impero delle Sabbie Dorate"
+   ]
+  },
+  {
+   "nome": "Mysteria",
+   "descrizione": "Città-stato dei Metadrakon, governata dalle dodici casate draconiche. Vi corre ogni moneta e vi sta il più grande deposito bancario del continente occidentale. La casata Aureus, un tempo dominante, è in esilio dopo il colpo di stato fallito del 1743: non ha seggio nel consiglio.",
+   "stato": "definita",
+   "alias": [
+    "Libera Città-Stato di Mysteria"
+   ]
+  },
+  {
+   "nome": "Boudicca",
+   "descrizione": "Città-stato di una gilda mercantile, nata su una nave che si sposta lungo la costa.",
+   "stato": "definita",
+   "alias": []
+  },
+  {
+   "nome": "Libertaria",
+   "descrizione": "Federazione piratesca di navi che si scompongono e si ricompongono; il re dei pirati è eletto.",
+   "stato": "definita",
+   "alias": []
+  },
+  {
+   "nome": "Eldermoor",
+   "descrizione": "La grande foresta degli elfi, governata dal Consiglio degli Alberi Antichi e dai suoi druidi.",
+   "stato": "definita",
+   "alias": [
+    "Confederazione Silvana"
+   ]
+  },
+  {
+   "nome": "Valheim",
+   "descrizione": "Città-stato dell'alchimia nei Liberi Confini, in neutralità perenne. La governa il consiglio dei 7: ogni torre elegge il suo arcialchimista, ogni 7 anni.",
+   "stato": "definita",
+   "alias": [
+    "Libera Città-Stato di Valheim"
+   ]
+  },
+  {
+   "nome": "Abyssos",
+   "descrizione": "Il regno in fondo al mare.",
+   "stato": "definita",
+   "alias": [
+    "Regno Profondo di Abyssos"
+   ]
+  },
+  {
+   "nome": "Raijin",
+   "descrizione": "L'isola oltre il mare delle nebbie, l'Arcipelago delle Tempeste: uno shogunato.",
+   "stato": "definita",
+   "alias": [
+    "Impero di Raijin"
+   ]
+  },
+  {
+   "nome": "Impero Celeste",
+   "descrizione": "L'impero del continente orientale. Il Trono di Giada è vuoto; dieci seggi hanno le loro capitali.",
+   "stato": "definita",
+   "alias": [
+    "Tianlong Diguo"
+   ]
+  },
+  {
+   "nome": "Accademia di Traysimos",
+   "descrizione": "L'accademia volante dei tre arcimaghi.",
+   "stato": "definita",
+   "alias": [
+    "Traysimos"
+   ]
+  }
+ ],
+ "tabelle": {
+  "regno": [
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "valeria",
+    "opportunita": "Uno start semplice e frugale: il regno più comune per iniziare. Moneta: la corona.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Corte Regia"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Corona"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "frostland",
+    "opportunita": "Ghiacci del nord e popoli duri: clan, forza e baratto.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Confederazione"
+    },
+    "baratto": true,
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "qadesh",
+    "opportunita": "Terre sconfinate ed esotiche: sole, sabbia e rotte carovaniere.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Corte Imperiale"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Solare"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "mysteria",
+    "opportunita": "Essere buttato nella mischia: potere, segreti e dodici casate.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Consiglio"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Corona"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Boudicca"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "boudicca",
+    "opportunita": "I commerci lungo la costa, su una città che naviga.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Gilda mercantile"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Corona"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Libertaria"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "libertaria",
+    "opportunita": "La vita dei pirati: navi, bottini e un re eletto.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Federazione piratesca"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "eldermoor",
+    "opportunita": "Foreste verde e oro, tradizioni antiche.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Consiglio"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "valheim",
+    "opportunita": "L'alchimia e le sue torri, in una città che non prende parte.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Consiglio"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Aurum"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Abyssos"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "abyssos",
+    "opportunita": "Il regno sotto il mare.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Corte Regia"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Perla di corrente"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Raijin"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "raijin",
+    "opportunita": "L'isola oltre le nebbie, e il suo shogun.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Shogunato"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Impero Celeste"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "impero_celeste",
+    "opportunita": "Il wuxia: le arti marziali e le Tre Vie del continente orientale.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Corte Imperiale"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Tael"
+    },
+    "accesso": "aperto"
+   },
+   {
+    "voce_id": {
+     "tipo": "regno",
+     "nome": "Accademia di Traysimos"
+    },
+    "tipo_id": {
+     "tipo": "tipo_organizzazione",
+     "nome": "Regno"
+    },
+    "chiave": "traysimos",
+    "opportunita": "Lo studio della magia, in un'accademia che vola.",
+    "forma_governo_id": {
+     "tipo": "forma_governo",
+     "nome": "Accademia"
+    },
+    "accesso": "aperto"
+   }
+  ],
+  "regno_popolo": [
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Umano"
+    },
+    "quota": 85
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Umano"
+    },
+    "quota": 70
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Nano"
+    },
+    "quota": 25
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Umano"
+    },
+    "quota": 80
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Elementale minore"
+    },
+    "quota": 15
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Elfo"
+    },
+    "quota": 60
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Umano"
+    },
+    "quota": 30
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    },
+    "razza_id": {
+     "tipo": "razza",
+     "nome": "Halfling"
+    },
+    "quota": 10
+   }
+  ],
+  "regno_culto": [
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "dio_id": {
+     "tipo": "dio",
+     "nome": "Luxor"
+    },
+    "quota": 100
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "dio_id": {
+     "tipo": "dio",
+     "nome": "Solaria"
+    },
+    "quota": 100
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "dio_id": {
+     "tipo": "dio",
+     "nome": "Ferrum"
+    },
+    "quota": 100
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Abyssos"
+    },
+    "dio_id": {
+     "tipo": "dio",
+     "nome": "Verdania"
+    },
+    "quota": 100
+   }
+  ],
+  "regno_mercato": [
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Cibo e bevande"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Risorse grezze"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "verso": "cerca",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Armi"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Risorse grezze"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "verso": "cerca",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Cibo e bevande"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Essenze elementali"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "verso": "cerca",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Risorse grezze"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Contratti"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "verso": "cerca",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Artefatti antichi"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Pozioni"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "verso": "produce",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Tinture alchemiche"
+    }
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "verso": "cerca",
+    "categoria_id": {
+     "tipo": "categoria_oggetto",
+     "nome": "Componenti arcane"
+    }
+   }
+  ],
+  "regno_cambio": [
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Solare"
+    },
+    "in_moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Corona"
+    },
+    "tasso": 1.0
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Aurum"
+    },
+    "in_moneta_id": {
+     "tipo": "oggetto",
+     "nome": "Corona"
+    },
+    "tasso": 1.1
+   }
+  ],
+  "regno_relazione": [
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "altro_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "tipo_id": {
+     "tipo": "tipo_relazione",
+     "nome": "Inimicizia"
+    },
+    "dall_ora": 0,
+    "pubblica": true,
+    "vista": true,
+    "nota": "Nemici naturali."
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "altro_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "tipo_id": {
+     "tipo": "tipo_relazione",
+     "nome": "Alleanza temporanea"
+    },
+    "dall_ora": 0,
+    "pubblica": true,
+    "vista": true
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "altro_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "tipo_id": {
+     "tipo": "tipo_relazione",
+     "nome": "Occupazione"
+    },
+    "dall_ora": 0,
+    "pubblica": true,
+    "vista": true,
+    "nota": "Tilea."
+   }
+  ],
+  "seggio": [
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "nome": "Re",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Re di Valeria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "nome": "Capo dei clan",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capo dei clan delle Frostland"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "nome": "Imperatrice",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Imperatrice di Qadesh"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Nocturn",
+    "descrizione": "Signori dell'Ombra, una dei Tre Supremi: spionaggio, intelligence, diplomazia.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Argentum",
+    "descrizione": "I Banchieri, una dei Tre Supremi: il sistema bancario e il commercio internazionale.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 2,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Carmesinus",
+    "descrizione": "La Forza Militare, una dei Tre Supremi: l'esercito cittadino e l'industria bellica.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 3,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Viridian",
+    "descrizione": "Maestri dell'Alchimia: medicina, alchimia avanzata, ricerca magica.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 4,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Nix",
+    "descrizione": "Signori del Ghiaccio: conservazione, trasporti, la logistica del freddo.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 5,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Electrum",
+    "descrizione": "Le Comunicazioni: la rete delle comunicazioni magiche della città.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 6,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata Obsidian",
+    "descrizione": "Gli Architetti: costruzioni, infrastrutture, monumenti.",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 7,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata da nominare I",
+    "descrizione": "Una delle dodici casate: il nome lo darà l'autore (D317).",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 8,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata da nominare II",
+    "descrizione": "Una delle dodici casate: il nome lo darà l'autore (D317).",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 9,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata da nominare III",
+    "descrizione": "Una delle dodici casate: il nome lo darà l'autore (D317).",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 10,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "nome": "Casata da nominare IV",
+    "descrizione": "Una delle dodici casate: il nome lo darà l'autore (D317).",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capofamiglia di Mysteria"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 11,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Boudicca"
+    },
+    "nome": "Capo della gilda",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Capo della gilda di Boudicca"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Libertaria"
+    },
+    "nome": "Re dei pirati",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Re dei pirati"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Acclamazione dei capitani"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    },
+    "nome": "Gran druido",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Gran druido di Eldermoor"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre I",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre II",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 2,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre III",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 3,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre IV",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 4,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre V",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 5,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre VI",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 6,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "nome": "Arcialchimista della torre VII",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcialchimista di Valheim"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione della torre"
+    },
+    "mandato_s": 217728000,
+    "ordine": 7,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Abyssos"
+    },
+    "nome": "Sovrano",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Sovrano di Abyssos"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Raijin"
+    },
+    "nome": "Shogun",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Shogun di Raijin"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Impero Celeste"
+    },
+    "nome": "Trono di Giada",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Imperatore Celeste"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Successione ereditaria"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Accademia di Traysimos"
+    },
+    "nome": "Arcimago I",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcimago di Traysimos"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione"
+    },
+    "ordine": 1,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Accademia di Traysimos"
+    },
+    "nome": "Arcimago II",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcimago di Traysimos"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione"
+    },
+    "ordine": 2,
+    "facolta": [
+     "estende_missioni"
+    ]
+   },
+   {
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Accademia di Traysimos"
+    },
+    "nome": "Arcimago III",
+    "titolo_id": {
+     "tipo": "titolo",
+     "nome": "Arcimago di Traysimos"
+    },
+    "legge_id": {
+     "tipo": "legge_successione",
+     "nome": "Elezione"
+    },
+    "ordine": 3,
+    "facolta": [
+     "estende_missioni"
+    ]
+   }
+  ],
+  "possedimento": [
+   {
+    "nome": "Liberi Confini",
+    "descrizione": "Terre di nessuno fra i regni: nessun governo le tiene, e chi può se le prende (D304).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Regione"
+    }
+   },
+   {
+    "nome": "Lumengarde",
+    "descrizione": "La capitale di Valeria.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Alba Chiara",
+    "descrizione": "Un villaggio di Valeria.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    }
+   },
+   {
+    "nome": "Tilea",
+    "descrizione": "Provincia strappata da Qadesh a Valeria, che la rivendica.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Provincia"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    }
+   },
+   {
+    "nome": "Ironhold",
+    "descrizione": "La capitale delle Frostland.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Solaris Magna",
+    "descrizione": "La corte dell'imperatrice.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Mysteria",
+    "descrizione": "La città delle dodici famiglie.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Boudicca",
+    "descrizione": "La nave su cui è nata la città-stato.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Nave"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Boudicca"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Ammiraglia del re dei pirati",
+    "descrizione": "La nave di chi siede come re.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Nave"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Libertaria"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Heartwood",
+    "descrizione": "Il cuore della foresta.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Valheim",
+    "descrizione": "La città delle sette torri dell'alchimia.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "contenitore_id": "Liberi Confini",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Pelagios",
+    "descrizione": "La capitale in fondo al mare.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Abyssos"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Fujigakure",
+    "descrizione": "La capitale dello shogun.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Raijin"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "L'Accademia volante",
+    "descrizione": "L'accademia dei tre arcimaghi, nel cielo.",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Accademia di Traysimos"
+    },
+    "capitale": true
+   },
+   {
+    "nome": "Torre I",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre I"
+    ]
+   },
+   {
+    "nome": "Torre II",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre II"
+    ]
+   },
+   {
+    "nome": "Torre III",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre III"
+    ]
+   },
+   {
+    "nome": "Torre IV",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre IV"
+    ]
+   },
+   {
+    "nome": "Torre V",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre V"
+    ]
+   },
+   {
+    "nome": "Torre VI",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre VI"
+    ]
+   },
+   {
+    "nome": "Torre VII",
+    "descrizione": "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li darà l'autore (D309).",
+    "tipo_id": {
+     "tipo": "tipo_possedimento",
+     "nome": "Torre"
+    },
+    "contenitore_id": "Valheim",
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    },
+    "amm_seggio_id": [
+     "Valheim",
+     "Arcialchimista della torre VII"
+    ]
+   }
+  ],
+  "possedimento_misura": [
+   {
+    "possedimento_id": "Lumengarde",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 500000.0
+   },
+   {
+    "possedimento_id": "Alba Chiara",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 2000.0
+   },
+   {
+    "possedimento_id": "Ironhold",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 200000.0
+   },
+   {
+    "possedimento_id": "Solaris Magna",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 800000.0
+   },
+   {
+    "possedimento_id": "Mysteria",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 147000.0
+   },
+   {
+    "possedimento_id": "Heartwood",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 150000.0
+   },
+   {
+    "possedimento_id": "Valheim",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 284000.0
+   },
+   {
+    "possedimento_id": "Pelagios",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 400000.0
+   },
+   {
+    "possedimento_id": "Fujigakure",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Abitanti"
+    },
+    "valore": 300000.0
+   },
+   {
+    "possedimento_id": "Torre I",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   },
+   {
+    "possedimento_id": "Torre II",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   },
+   {
+    "possedimento_id": "Torre III",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   },
+   {
+    "possedimento_id": "Torre IV",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   },
+   {
+    "possedimento_id": "Torre V",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   },
+   {
+    "possedimento_id": "Torre VI",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   },
+   {
+    "possedimento_id": "Torre VII",
+    "misura_id": {
+     "tipo": "misura",
+     "nome": "Produzione giornaliera"
+    },
+    "valore": 0.0
+   }
+  ],
+  "preset_ambito": [
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Valeria"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valeria"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Frostland"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Frostland"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Qadesh"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Qadesh"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Eldermoor"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Eldermoor"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Mysteria"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Mysteria · fabbro (metropoli)"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Mysteria · cittadino (metropoli)"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Mysteria"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Valheim"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Valheim"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Abyssos"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Abyssos"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Impero celeste"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Impero Celeste"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Raijin"
+    },
+    "regno_id": {
+     "tipo": "regno",
+     "nome": "Raijin"
+    }
+   },
+   {
+    "preset_id": {
+     "tipo": "preset",
+     "nome": "Alba Chiara"
+    },
+    "possedimento_id": "Alba Chiara"
+   }
+  ],
+  "fascia_vita": [
+   {
+    "nome": "Illeso",
+    "soglia": 100.0
+   },
+   {
+    "nome": "Ferito",
+    "soglia": 50.0
+   },
+   {
+    "nome": "Gravemente ferito",
+    "soglia": 0.0
+   }
+  ],
+  "mezzo_viaggio": [
+   {
+    "nome": "A piedi"
+   },
+   {
+    "nome": "A cavallo"
+   }
+  ]
+ }
+}

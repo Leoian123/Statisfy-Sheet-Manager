@@ -41,9 +41,7 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
 """
 from __future__ import annotations
 
-import importlib.util
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, or_, select
@@ -2214,47 +2212,3 @@ def per_generatore(db: Session) -> dict[str, dict]:
                          "moneta": moneta["nome"] if moneta else None, "culto": culto["nome"] if culto else None,
                          "popoli": popoli or None}
     return out
-
-
-# ---------------------------------------------------------------- il seme
-
-def _revisione_0067():
-    """La revisione 0067, che porta il mondo di partenza: un dato e un caricatore soli per i DB nuovi e per quelli
-    migrati (scelta 4002)."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0067_regni.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0067", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def _revisione(file: str):
-    """Una revisione, da file (scelta 4002): la 0070 per i tipi di organizzazione di partenza (D329)."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / file
-    spec = importlib.util.spec_from_file_location(f"statisfy_revisione_{file[:4]}", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def _revisione_0069():
-    """La revisione 0069, che dà le facoltà ai seggi del seme (D322): lo stesso caricatore per il DB nuovo."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0069_facolta_e_moneta_di_conto.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0069", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
-def assicura_seed(db: Session) -> dict:
-    """Il mondo di partenza (D289) su un DB che non ha ancora un regno: lo stesso della revisione 0067
-    (`semina_mondo`), sulla connessione della sessione, con le facoltà dei seggi della 0069 (D322). Dopo le razze, gli
-    dei e le monete."""
-    db.flush()
-    tipi = _revisione("0070_organizzazioni.py").semina_tipi(db.connection())  # D329: i tipi, prima dei regni
-    memo.dimentica(db)
-    if db.scalar(select(func.count()).select_from(Regno)):
-        return {}
-    fatte = _revisione_0067().semina_mondo(db.connection(), tipo_regno=tipi["Regno"])
-    _revisione_0069().semina_facolta(db.connection())
-    return fatte

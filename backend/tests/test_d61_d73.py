@@ -14,7 +14,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import abilita as AB
-from app import rules, titoli
+from app import rules
 from app import engine as E
 from app import mech as MECH
 from app import pg_abilita as PA
@@ -496,7 +496,7 @@ def test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing(client, mast
     t = re_dei_giochi(client, master)
     dai_titolo(client, master, 1, t["id"])
     all_in = next(a for a in scheda(client, p1)["abilita"] if a["nome"] == "All In")
-    assert all_in["mech"]["cooldown"] == {"valore": 1, "unita": "giorni"} == titoli.SEED_RICARICA_ALL_IN
+    assert all_in["mech"]["cooldown"] == {"valore": 1, "unita": "giorni"}
     assert all_in["mech"]["costi"] == [] and "CD 1 giorno" in all_in["mech_testo"]
     prima = scheda(client, p1)["resources"]
     r = client.post("/api/characters/1/abilita", json={"istanza_id": all_in["id"]}, headers=p1)

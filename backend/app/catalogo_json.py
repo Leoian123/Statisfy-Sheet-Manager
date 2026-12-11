@@ -1147,4 +1147,10 @@ def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = F
     return rapporto
 
 
-__all__ = ["CATALOGO", "FUORI", "FORMATO", "VERSIONE", "FileNonValido", "esporta", "importa", "uguali"]
+def lettore(db: Session) -> _Importa:
+    """Chi legge i valori di un altro file del seme (app/mondo.py) con i riferimenti per nome di questo formato:
+    `lettore(db).valore(colonna, x)`."""
+    return _Importa(db, {"formato": FORMATO, "versione": VERSIONE}, "aggiorna", None)
+
+
+__all__ = ["CATALOGO", "FUORI", "FORMATO", "VERSIONE", "FileNonValido", "esporta", "importa", "lettore", "uguali"]

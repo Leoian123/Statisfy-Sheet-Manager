@@ -23,7 +23,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import quadro
 from .models import TabellaNomi
 
 RIGHE_MAX = 200
@@ -100,16 +99,6 @@ def righe_valide(chiave: Any, righe: Any) -> list[dict]:
                                            or r["up"] + r["same"] + r["down"] > 100 for r in out):
         raise TabellaNonValida("«profili_bottino»: up, same e down sono da 0 in su e insieme al più 100 (un d100).")
     return out
-
-
-def semina(db: Session) -> int:
-    """Gli elenchi del seme che mancano (per chiave). Ritorna quanti ne ha scritti."""
-    presenti = set(db.scalars(select(TabellaNomi.chiave)))
-    nuove = [TabellaNomi(chiave=t["chiave"], nome=t["nome"], righe=righe_valide(t["chiave"], t["righe"]))
-             for t in quadro.sezione("tabelle") or [] if t["chiave"] not in presenti]
-    db.add_all(nuove)
-    db.flush()
-    return len(nuove)
 
 
 def imposta(db: Session, chiave: str, dati: dict) -> str:

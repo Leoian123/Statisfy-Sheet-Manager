@@ -79,7 +79,6 @@ def test_gods_have_no_original_flag_the_domain_tree_says_it(client, master):
     forgia = client.get("/api/forge/meta", headers=master).json()["gods"]
     assert all("origin" not in g for g in forgia)
     assert {g["name"] for g in forgia if g["domain_root"] == g["domain"]} == {"Luxor", "Umbranis"}
-    assert all("origin" not in g for g in dei.SEED_DEI)
     chiedi(client, master, "POST", f"{C}/dei", 422, nome="Nessuno", dominio="Vuoto", originario=True)
 
 

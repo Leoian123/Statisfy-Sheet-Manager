@@ -1,7 +1,7 @@
 {
  "formato": "statisfy-catalogo",
  "versione": 1,
- "nota": "Il catalogo di partenza di un DB nuovo (D414): voci, combinazioni fra status, regole, rarità, derivate e tabelle di nomi, nel formato dell'import JSON (D355). Regole, rarità, derivate e tabelle di nomi sono la fonte del seed e delle revisioni 0101 e 0106; voci e combinazioni fra status le riscrive `python -m scripts.seme_json` dal seed del codice, e un test controlla che coincidano.",
+ "nota": "Il catalogo di partenza di un DB nuovo (D414, D529): voci, combinazioni fra status, regole, rarità, derivate e tabelle di nomi, nel formato dell'import JSON (D355). È la fonte: si modifica qui, poi `python -m scripts.seme_json` lo controlla e lo rimette in ordine.",
  "regole": {
   "abilita_usi_per_ricarica": 1.0,
   "abilita_x_predefinito": 10.0,

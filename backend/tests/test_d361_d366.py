@@ -12,7 +12,6 @@ import pytest
 from sqlalchemy import select
 
 from app import engine as E
-from app import maledizioni as MAL
 from app import dei, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import Statistica, VoceFlag
@@ -94,8 +93,7 @@ def _aura(db, tipo: str, resiste_a: str) -> float:
 
 def test_d363_il_maleficium_e_un_dominio_come_gli_altri():
     with SessionLocal() as db:
-        ids = MAL.assicura_seed(db)
-        mal = TD.rif_voce(ids["maleficium"])
+        mal = TD.rif_voce(_dominio(db, "Maleficium"))
         luce = TD.rif_voce(_dominio(db, "Luce"))
         # una resistenza al Maleficium lo riduce come ogni resistenza; una a un altro dominio no, e viceversa
         assert _aura(db, mal, mal) == 5

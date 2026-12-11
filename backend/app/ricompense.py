@@ -190,7 +190,7 @@ def _contati(db: Session, s: Scontro, scelti: list[dict] | None) -> list[dict]:
 
 def bonus_exp(c: Character) -> float:
     """Il Bonus EXP del PG, in % (D527): la derivata della sua scheda, con i modificatori di adesso. 0 se non c'è."""
-    d = next((x for x in rules.derived(serialize.rules_input(c)) if x["key"] == modificatori.SEED_DERIVATA_EXP), None)
+    d = next((x for x in rules.derived(serialize.rules_input(c)) if x["key"] == modificatori.DERIVATA_EXP), None)
     return rules.num(d["value"]) if d is not None else 0.0
 
 

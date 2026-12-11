@@ -10,10 +10,10 @@ from alembic import command
 import pytest
 from sqlalchemy import inspect, select
 
-from app import classi, concessioni, config, oggetti, regole, rules
+from app import concessioni, config, oggetti, regole, rules
 from app.db import SessionLocal, engine
 from app.models import Character, CreaturaIstanza, Ricompensa, Scontro, SessionePresenza
-from conftest import con_bonus_exp, ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
+from conftest import con_bonus_exp, semina_revisioni, ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
 from migrations.runner import _config, prepara, verifica
 
 C = "/api/calendario"
@@ -113,8 +113,8 @@ def test_le_classi_concedono_la_loro_abilita_di_partenza(client, master, p2):
         assert not (set(ABILITA_PARTENZA) - {nome}) & set(sue)
     # il seme è uno solo: rieseguirlo non aggiunge nulla, e gli id sono quelli del catalogo
     with SessionLocal() as db:
-        ids = classi.assicura_partenza(db)
-        assert ids == classi.assicura_partenza(db)
+        ids = semina_revisioni(db, "0100")
+        assert ids == semina_revisioni(db, "0100")
         assert set(ids["abilita"]) == set(ABILITA_PARTENZA) and set(ids["specie"]) == set(BESTIARIO_SEED)
 
 
@@ -258,7 +258,7 @@ def test_revisione_0100_avanti_e_indietro(client, master, p2, caplog):
     with SessionLocal() as db:
         db.add(Ricompensa(pg_id=aria, exp_pct=1.0, sessione=15))
         db.commit()
-        prima = classi.assicura_partenza(db)
+        prima = semina_revisioni(db, "0100")
         db.commit()
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
@@ -274,5 +274,5 @@ def test_revisione_0100_avanti_e_indietro(client, master, p2, caplog):
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0099"
     assert verifica(engine) == []
     with SessionLocal() as db:
-        assert classi.assicura_partenza(db) == prima
+        assert semina_revisioni(db, "0100") == prima
         assert db.scalar(select(SessionePresenza.id)) is None

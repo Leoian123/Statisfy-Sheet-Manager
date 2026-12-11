@@ -9,7 +9,6 @@ from pathlib import Path
 from conftest import login
 
 from app import calendari as CAL
-from app.db import SessionLocal
 
 C = "/api/calendari"
 CASI = json.loads((Path(__file__).resolve().parents[2] / "frontend" / "tests" / "calendario.casi.json")
@@ -52,8 +51,6 @@ def test_i_calendari_di_partenza_e_l_orologio(client, master):
     # solo il Master vede gli archiviati e cambia i calendari
     assert client.get(f"{C}?archiviati=true", headers=p1).status_code == 403
     assert client.patch(f"{C}/{aeth['id']}", json={"nome": "X"}, headers=p1).status_code == 403
-    with SessionLocal() as db:
-        assert CAL.assicura_seed(db) == 0  # il seme non rifà ciò che c'è
 
 
 def test_il_master_cambia_i_mesi_e_gli_id_restano(client, master):

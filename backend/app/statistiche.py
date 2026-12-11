@@ -82,11 +82,6 @@ def trova_o_crea(db: Session, codice: str, nome: str | None = None, *, creata_da
     return st
 
 
-def assicura_sistema(db: Session) -> list[Statistica]:
-    """Le quattro statistiche di sistema, create se mancano (DB appena svuotato)."""
-    return [trova_o_crea(db, codice) for codice in rules.BASE_STATS]
-
-
 def _sessione(c: Character) -> Session:
     db = object_session(c)
     if db is None:
