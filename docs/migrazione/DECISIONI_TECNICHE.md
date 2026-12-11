@@ -2122,6 +2122,8 @@ revisione: bastano le colonne che ci sono.
 - *Si trova solo dove si trova*: la catena vale per chi ci vive, come dice D525; chi si trova nel quartiere non si trova
   anche nella città. Alternativa: la catena anche per «si trova». Costo: una riga in `fonti_mondo._luoghi` e i due
   `_detentori_in`.
+> La seconda voce qui sotto è superata da D527: titolo, descrizione e finali restano com'erano al rifiuto.
+
 - *Ciò che non ha un'ora non si ferma*: titolo, descrizione, rarità e finali del modello si leggono come sono adesso,
   perché né la missione né `missione_finale` ne tengono la storia (un finale aggiunto al modello dopo il rifiuto si
   vede). Alternativa: un'istantanea della missione scritta al rifiuto. Costo: una colonna JSON su
