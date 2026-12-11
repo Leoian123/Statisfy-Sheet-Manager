@@ -84,7 +84,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import event, select
+from sqlalchemy import event, inspect, select
 from sqlalchemy.orm import Session
 
 from . import avvisi, creature, memo, rules
@@ -93,8 +93,8 @@ from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import (_VEICOLI_STATUS, Appartenenza, Character, CreaturaIstanza, Npc, PgAbilita, Regno, Scontro,
-                     Status, StatusIstanza, StatusIstanzaAggiunta, TrattoScatto, Voce)
+from .models import (_VEICOLI_STATUS, Appartenenza, Character, CreaturaIstanza, Npc, PgAbilita, PgRisorsa, Regno,
+                     Scontro, Status, StatusIstanza, StatusIstanzaAggiunta, TrattoScatto, Voce)
 
 log = logging.getLogger("statisfy.status")
 
@@ -1653,6 +1653,52 @@ def _segna_immuni(session: Session) -> None:
         session.info.pop(CHIAVE_IMMUNI, None)
 
 
+# ---------------------------------------------------------------- D527: le aure fuori dagli scontri
+
+CHIAVE_AURE = "statisfy_aure"  # i portatori il cui gruppo riapplica le sue aure; TUTTI = ogni gruppo
+
+
+def _segna_aure(session: Session) -> None:
+    """**Il solo punto in cui si osserva che un'aura può ricominciare** (D527): un'abilità passiva nuova (imparata o
+    concessa), una risorsa che risale da zero (chi era a terra si rialza), uno scontro che si chiude, chi entra
+    in un gruppo. Chi perde l'aura o se ne va lo vede `controlla_mantenuti`."""
+    segnati = session.info.setdefault(CHIAVE_AURE, set())
+    for o in session.new:
+        if isinstance(o, PgAbilita) and o.creatura_id is None and _da_passiva(session, o.abilita_id):
+            segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+        elif isinstance(o, Appartenenza) and (o.pg_id is not None or o.npc_id is not None):
+            segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+    for o in session.dirty:
+        if isinstance(o, PgRisorsa) and o.creatura_id is None:
+            h = inspect(o).attrs.attuale.history
+            if h.deleted and h.deleted[0] is not None and h.deleted[0] <= 0 and (o.attuale is None or o.attuale > 0):
+                segnati.add(("pg_id", o.pg_id) if o.pg_id is not None else ("npc_id", o.npc_id))
+        elif isinstance(o, Scontro) and inspect(o).attrs.active.history.has_changes() and not o.active:
+            segnati.add(TUTTI)
+    if not segnati:
+        session.info.pop(CHIAVE_AURE, None)
+
+
+def _riapplica_aure(db: Session) -> None:
+    """Le aure dei gruppi segnati si riapplicano da sole (D527), con `gruppi.allinea`, che non somma ciò che c'è già.
+    Un gruppo con un membro nello scontro aperto no: lì le applica il motore."""
+    segnati = db.info.pop(CHIAVE_AURE, None)
+    if not segnati:
+        return
+    from . import gruppi  # import locale: gruppi usa questo modulo
+    modello = {"pg_id": Character, "npc_id": Npc}
+    if TUTTI in segnati:
+        scelti = gruppi.tutti(db)
+    else:
+        portatori = [p for p in (db.get(modello[c], i) for c, i in sorted(segnati)) if p is not None]
+        scelti = list({g.voce_id: g for g in (gruppi.gruppo_di(db, p) for p in portatori) if g is not None}.values())
+    stato = scontro_attivo(db)
+    for g in scelti:
+        if stato is None or not any(in_scontro(stato, p) for p in gruppi.membri(db, g)):
+            gruppi.allinea(db, g)
+    db.info.pop(CHIAVE_AURE, None)  # ciò che le aure stesse hanno dato non le fa ripartire
+
+
 @event.listens_for(Session, "after_flush")
 def _dopo_flush(session: Session, _ctx) -> None:
     """Un'abilità, un portatore o un gruppo tolti, un membro aggiunto: prima del commit si controlla chi mantiene che
@@ -1661,6 +1707,7 @@ def _dopo_flush(session: Session, _ctx) -> None:
     if any(isinstance(o, _TOCCANO) for o in session.deleted) or any(isinstance(o, Appartenenza) for o in session.new):
         session.info[CHIAVE_CONTROLLO] = True
     _segna_immuni(session)
+    _segna_aure(session)
 
 
 @event.listens_for(Session, "before_commit")
@@ -1671,11 +1718,12 @@ def _prima_del_commit(session: Session) -> None:
     if session.new or session.dirty or session.deleted:
         session.flush()  # ciò che non è ancora scritto passa da `_dopo_flush` prima di decidere
     for _ in range(5):
-        if not session.info.get(CHIAVE_CONTROLLO) and not session.info.get(CHIAVE_IMMUNI):
+        if not any(session.info.get(k) for k in (CHIAVE_CONTROLLO, CHIAVE_IMMUNI, CHIAVE_AURE)):
             return
         session.flush()
         if session.info.pop(CHIAVE_CONTROLLO, None):
             controlla_mantenuti(session)
         for p in _immuni_da_controllare(session):
             togli_per_immunita(session, p)
+        _riapplica_aure(session)
         session.flush()

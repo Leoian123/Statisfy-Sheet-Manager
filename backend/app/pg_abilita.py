@@ -1949,10 +1949,11 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     (`rimuovi_particolarita`)."""
     a = _puo_chiudere(db, r)
     chi = _concedente(concessa_da)
+    p = portatore_di(db, r)
     data = concedibile(db, abilita_id, ramo_di=a)
     nodo = matura_progresso(data)  # D396: un nodo dell'albero, con i suoi gradi
-    p = portatore_di(db, r)
-    if nodo and rami_liberi(r, x_di(a), len(_figli(db, r))) <= 0:
+    gia = data.voce_id in {x.abilita_id for x in specializzazioni_di(db, p)}  # D527: un altro ciclo l'ha già data
+    if nodo and not gia and rami_liberi(r, x_di(a), len(_figli(db, r))) <= 0:
         raise IstanzaNonValida(f"Questa istanza di «{a.voce.nome}» ha già aperto il suo ramo in questo ciclo: un ramo "
                                "per ciclo (D2). La specializzazione può concedere un'abilità passiva o attiva.")
     part = Particolarita(istanza_id=r.id, tipo="specializzazione", mech=copy.deepcopy(VUOTA),
@@ -1968,6 +1969,12 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
         # gradi come ogni ramo (il Master concede gli avanzamenti, D392)
         dai(db, p, data.voce_id, madre_id=r.id)
     allinea_specializzazioni(db, p)
+    if gia:
+        # D527: ciò che la seconda chiusura non può dare due volte diventa un insight (D88): un grado intero sul ramo
+        # concesso o, se è un'abilità senza gradi, sul percorso nuovo dell'abilità che ha chiuso il ciclo
+        from . import insight  # import locale: insight usa questo modulo
+        insight.ricevuta(db, p, concessione_id=None, abilita_id=data.voce_id if nodo else a.voce_id, grado=1,
+                         fonte=f"la chiusura di un ciclo di «{a.voce.nome}»")
     return part
 
 

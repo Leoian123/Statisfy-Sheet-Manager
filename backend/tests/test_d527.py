@@ -1,6 +1,9 @@
 """D527: le risposte alle ipotesi di DA_RIVEDERE."""
 import pytest
 
+from test_passo7b import API, BONUS, concessa_nuova, conosciute, dai, imposta, nuova
+from test_passo7c import FENDENTE
+from test_d61_d73 import riapprendi
 from app import engine, modificatori, portatore_motore, regni, ricompense, risorse, rules, serialize, tempo
 from app import status as ST
 from app.db import SessionLocal
@@ -72,3 +75,22 @@ def test_usando_una_sfera_vale_per_chi_lancia_con_un_suo_nodo():
     c = {"id": "pg:1", "status": [], "modificatori": []}
     assert engine.usi_per_ricarica(None, c, ab) == 1
     assert engine.usi_per_ricarica(None, c, engine.con_uso(ab, {"attivi": [40, 77]})) == 2
+
+
+def test_la_seconda_chiusura_con_la_stessa_abilita_da_un_insight(client, master):
+    spada = nuova(client, master, "skill", "Spada", mech=FENDENTE)
+    iid = dai(client, master, spada, grado=10)["id"]
+    r = client.post(f"{API}/istanze/{iid}/specializzazioni", json=concessa_nuova(iid, BONUS, nome="Lama"), headers=master)
+    assert r.status_code == 201, r.text
+    from app import abilita
+    with SessionLocal() as db:
+        lama = abilita.per_nome(db, "passiva", "Lama").voce_id
+    seconda = riapprendi(client, master, iid)["id"]
+    imposta(client, master, seconda, grado=10)
+    r = client.post(f"{API}/istanze/{seconda}/specializzazioni", json={"abilita_id": lama}, headers=master)
+    assert r.status_code == 201, r.text
+    from app.models import Insight
+    with SessionLocal() as db:
+        [ins] = db.scalars(select(Insight))
+        assert ins.abilita_id == spada and ins.istanza_nata  # la passiva non ha gradi: un percorso nuovo della Spada
+        assert (ins.grado_prima, ins.grado_dopo) == (1, 2)

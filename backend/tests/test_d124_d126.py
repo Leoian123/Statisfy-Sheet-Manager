@@ -214,7 +214,7 @@ def test_the_initial_group_has_all_the_characters(client, master):
 def test_aura_with_two_companions_in_the_same_group_out_of_a_fight(client, master):
     """D125: paladino con «Aura» e due compagni nello stesso gruppo, fuori dallo scontro → i tre hanno lo status."""
     aura(client, master)
-    assert not any(con_aura(client, master, i) for i in (1, 2, 3))  # la passiva da sola, fuori dagli scontri, non agisce
+    assert all(len(con_aura(client, master, i)) == 1 for i in (1, 2, 3, 4))  # D527: imparata, agisce da sola nel gruppo
     out = gruppo(client, master, "Scorta", [1, 2, 3])
     assert {x["nome"] for x in out["spostati"]} == {"Kelvin", "Eric", "Corax"}  # erano nel gruppo di partenza
     assert all(len(con_aura(client, master, i)) == 1 for i in (1, 2, 3))
