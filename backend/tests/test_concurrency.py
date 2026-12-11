@@ -15,7 +15,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.models import Roll
 from app.routers import table
-from conftest import login
+from conftest import con_bonus_exp, login
 
 
 def cid(client, h, name):
@@ -136,6 +136,7 @@ def test_double_close_encounter(client, master, monkeypatch):
          "creatures": [{"name": "Lupo", "level": 110, "rarity": "Leggendario", "size": "Normale", "count": 2}]}
     eid = client.post("/api/forge/entries", headers=master, json={"kind": "encounters", "draft": d}).json()["entry"]["id"]
     before = client.get(f"/api/characters/{eric['id']}", headers=master).json()
+    atteso = round(con_bonus_exp(eric["id"], 216), 2)  # prima di salire di livello: l'INT cambia il bonus
     from app.routers import forge as forge_router
     barrier_wrap(monkeypatch, forge_router, "_exp_rows")
     url = f"/api/forge/encounters/{eid}/close"
@@ -146,7 +147,7 @@ def test_double_close_encounter(client, master, monkeypatch):
     assert codes == [200, 409], [r.text for r in res]
     after = client.get(f"/api/characters/{eric['id']}", headers=master).json()
     gained = (after["level"] - before["level"]) * 100 + after["exp_pct"] - before["exp_pct"]
-    assert gained == 216  # una sola volta, non 432
+    assert gained == atteso  # una sola volta, non 432
 
 
 def test_sqlite_concurrent_writes(client):

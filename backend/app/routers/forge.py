@@ -729,7 +729,8 @@ def _exp_rows(db: Session, e: ForgeEntry, mode: str) -> list[dict]:
     creatures += forge.righe_exp_png(nemici)
     pcs = [c for c in (db.get(Character, int(i)) for i in (e.data or {}).get("party") or []) if c is not None]
     full = {c.id: rules.exp_for(c.level, creatures, regole.exp(db))["pct"] for c in pcs}
-    share = rules.exp_share(full, mode)
+    from .. import ricompense  # D527: il Bonus EXP, come alla chiusura di uno scontro
+    share = {c.id: ricompense.con_bonus(c, v) for c in pcs for v in [rules.exp_share(full, mode)[c.id]]}
     rows = []
     for c in pcs:
         g = rules.gain_exp(c.level, c.exp_pct, share[c.id])

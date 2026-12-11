@@ -465,6 +465,12 @@ def origine_di(st: Mapping) -> dict:
     return {k: st[k] for k in CHIAVI_ORIGINE if k in st}
 
 
+def ha_origine(o: Mapping) -> bool:
+    """C'è qualcuno, fra chi ha causato l'istanza, che può mantenere lo status che ne prende il posto (D124, D131)?"""
+    return bool(o.get("usata_da") or o.get("usata_da_pg") is not None or o.get("fonte")
+                or (o.get("finche_origine") or {}).get("chi") or (o.get("finche_origine") or {}).get("cb"))
+
+
 def alla_scadenza(tab: Mapping, scadute: Iterable[Mapping], rimaste: Iterable[Mapping] = (),
                   riesce: Callable[[int, int, float], bool] | None = None) -> list[dict]:
     """**«Alla scadenza applica» (D113 §6, D131), un solo calcolo per lo scontro e per il tempo fuori dagli scontri.**
@@ -498,7 +504,10 @@ def alla_scadenza(tab: Mapping, scadute: Iterable[Mapping], rimaste: Iterable[Ma
         nuovo = dopo.get("status_id")
         if nuovo is None or not definizione(tab, nuovo):
             continue
-        secondi, mantenuto = AP.durata(dopo, definizione(tab, nuovo).get("durata_suggerita_s"))
+        suggerita = definizione(tab, nuovo).get("durata_suggerita_s")
+        secondi, mantenuto = AP.durata(dopo, suggerita)
+        if mantenuto and not ha_origine(origine):  # D527: nessuno che lo mantenga, vale la durata suggerita
+            secondi, mantenuto = AP.durata({}, suggerita)
         passaggi += 1
         if passaggi > MAX_SCADENZE:
             log.warning("«Alla scadenza applica»: più di %s passaggi in una volta (status %s → %s): il resto non si "

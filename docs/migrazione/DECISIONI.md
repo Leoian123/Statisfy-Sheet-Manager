@@ -540,4 +540,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D524 | Un vocabolario, una fonte: il tema T2 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
 | D525 | Le conferme del 10 dicembre | [game design](DECISIONI_GAME_DESIGN.md) |
 | D526 | Le precisazioni di D523 | [tecniche](DECISIONI_TECNICHE.md) |
-| D527 | Le risposte alle ipotesi di DA_RIVEDERE | [game design](DECISIONI_GAME_DESIGN.md) |
+| D527 | Le risposte alle ipotesi di DA_RIVEDERE | [game design](DECISIONI_GAME_DESIGN.md) + D527-T ([tecniche](DECISIONI_TECNICHE.md)) |

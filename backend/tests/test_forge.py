@@ -4,7 +4,7 @@ import random
 import pytest
 
 from app import forge, regole, rules
-from conftest import sfere_seed
+from conftest import con_bonus_exp, sfere_seed
 from test_api import kelvin_id
 
 
@@ -219,16 +219,19 @@ def test_encounter_close_full_and_split(client, master):
     r = save(client, master, "encounters", d)
     assert r.status_code == 201, r.text
     eid = r.json()["entry"]["id"]
+    piena = {i: con_bonus_exp(i, 216) for i in party}  # D527: il Bonus EXP moltiplica
     rows = client.get(f"/api/forge/encounters/{eid}/exp?mode=divisa", headers=master).json()["rows"]
-    assert {x["pct"] for x in rows} == {108} and all(x["ups"] == 1 for x in rows)
+    assert {x["id"]: x["pct"] for x in rows} == {i: pytest.approx(v / 2) for i, v in piena.items()}
     eric_before = char(client, master, by["Eric"]["id"])
     r = client.post(f"/api/forge/encounters/{eid}/close", json={"mode": "intera"}, headers=master)
     assert r.status_code == 200, r.text
     assert r.json()["entry"]["closed"]["mode"] == "intera"
     eric = char(client, master, by["Eric"]["id"])
-    assert eric["level"] == 112 and eric["exp_pct"] == 16
-    assert eric["totals"]["STR"] == eric_before["totals"]["STR"] + 2
-    assert eric["free_points"]["total"] == eric_before["free_points"]["total"] + 20
+    atteso = rules.gain_exp(eric_before["level"], eric_before["exp_pct"], piena[eric["id"]])
+    ups = atteso["ups"]
+    assert (eric["level"], eric["exp_pct"]) == (atteso["level"], atteso["exp_pct"]) and ups >= 2
+    assert eric["totals"]["STR"] == eric_before["totals"]["STR"] + ups
+    assert eric["free_points"]["total"] == eric_before["free_points"]["total"] + 10 * ups
     assert client.post(f"/api/forge/encounters/{eid}/close", json={"mode": "intera"}, headers=master).status_code == 409
 
 

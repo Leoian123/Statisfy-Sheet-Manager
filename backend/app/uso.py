@@ -495,8 +495,9 @@ def usi_ricarica_per_motore(fissi: Iterable[Mapping], abilita_id: int, catena: I
     2331); vuoto se nessuna riga la riguarda. Quelle degli status addosso le legge il motore, dal vivo. È la sola via,
     per l'abilità conosciuta (`per_motore`) e per l'uso di un oggetto (`oggetti.usi_per_motore`)."""
     usi = [m for m in fissi if m.get("bersaglio_tipo") == calcolo.USI_RICARICA]
+    # una riga «usando» un nodo arriva lo stesso: la legge il motore, che al lancio sa quali nodi sono scelti (D527)
     suoi = [m for m in calcolo.per_usi_ricarica(calcolo.nel_contesto(usi, list(catena)), abilita_id)
-            if not m.get("tace")]
+            if not m.get("tace") or m.get("condizione")]
     return {"usi_ricarica": {"mods": suoi}} if suoi else {}
 
 

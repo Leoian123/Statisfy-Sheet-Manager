@@ -12,7 +12,7 @@ from sqlalchemy import inspect, select
 from app import classi, concessioni, config, oggetti, regole, rules
 from app.db import SessionLocal, engine
 from app.models import Character, CreaturaIstanza, Ricompensa, Scontro, SessionePresenza
-from conftest import ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
+from conftest import con_bonus_exp, ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
 from migrations.runner import _config, prepara, verifica
 
 C = "/api/calendario"
@@ -162,7 +162,7 @@ def test_lo_scontro_chiuso_da_exp_e_bottino_una_volta(client, master, p2, monkey
     pv = _ok(client.get(f"{S}/{sid}/ricompense", headers=master))
     # contato solo il topo (sconfitto): livello 1 contro 1 → 3% con la regola cambiata
     assert [(n["nome"], n["contato"]) for n in pv["nemici"]] == [("Topo gigante", True), ("Lupo di prateria", False)]
-    assert [(r["pg_id"], r["pct"]) for r in pv["exp"]] == [(aria, 3)]
+    assert [(r["pg_id"], r["pct"]) for r in pv["exp"]] == [(aria, con_bonus_exp(aria, 3))]
     pelle = next(x for x in pv["bottino"] if x["nome"] == "Pelle di topo")
     assert {x["nome"] for x in pv["bottino"]} == {"Pelle di topo"}  # il lupo non è caduto: la sua borsa resta sua
     # i presenti: chi non è al tavolo e non ha combattuto non prende il bottino; D434: Aria non è al tavolo ma ha
@@ -176,14 +176,15 @@ def test_lo_scontro_chiuso_da_exp_e_bottino_una_volta(client, master, p2, monkey
     assert aria in [d["id"] for d in _ok(client.get(f"{S}/{sid}/ricompense", headers=master))["destinatari"]]
     out = _ok(client.post(f"{S}/{sid}/ricompense", json=corpo, headers=master))
     # topo 3% + lupo inerme (3 + 2 livelli = 5%, metà) 2,5% = 5,5%
-    assert [(r["pg_id"], r["pct"]) for r in out["exp"]] == [(aria, 5.5)]
+    preso = con_bonus_exp(aria, 5.5)
+    assert [(r["pg_id"], r["pct"]) for r in out["exp"]] == [(aria, preso)]
     assert sorted((b["oggetto"], b["quantita"]) for b in out["bottino"]) == [("Carne", 2), ("Pelle di topo", 1)]
     a = _ok(client.get(f"/api/characters/{aria}", headers=master))
-    assert a["exp_pct"] == 5.5
+    assert a["exp_pct"] == round(preso, 2)
     with SessionLocal() as db:
         righe = db.scalars(select(Ricompensa).where(Ricompensa.scontro_id == sid).order_by(Ricompensa.id)).all()
         assert [(r.pg_id, r.exp_pct, r.quantita, r.sessione) for r in righe] == [
-            (aria, 5.5, None, 15), (aria, None, 1, 15), (aria, None, 2, 15)]
+            (aria, preso, None, 15), (aria, None, 1, 15), (aria, None, 2, 15)]
         borsa = {x["nome"]: x["quantita"] for x in oggetti.di(db, db.get(Character, aria))}
         assert borsa.get("Pelle di topo") == 1 and borsa.get("Carne", 0) >= 2
     # una volta sola; e solo il Master
@@ -200,7 +201,7 @@ def test_la_forgia_chiusa_scrive_la_ricompensa(client, master):
     _ok(client.post(f"/api/forge/encounters/{eid}/close", json={"mode": "intera"}, headers=master))
     with SessionLocal() as db:
         (r,) = db.scalars(select(Ricompensa).where(Ricompensa.incontro_id == eid)).all()
-        assert (r.pg_id, r.exp_pct, r.scontro_id, r.sessione) == (eric, 0.5, None, 15)  # 110 = 110: 2% × ¼
+        assert (r.pg_id, r.exp_pct, r.scontro_id, r.sessione) == (eric, con_bonus_exp(eric, 0.5), None, 15)  # 110 = 110: 2% × ¼
 
 
 # ================================================================ D409: il racconto della serata
@@ -230,7 +231,7 @@ def test_il_racconto_della_sessione(client, master, p1, p2):
     (s,) = m["scontri"]
     assert (s["esito"], s["sconfitti"], s["fuggiti"], s["in_piedi"]) == ("vittoria", ["Topo gigante"], [], [])
     assert s["ora_fine"] is not None and s["ora_inizio"] is not None
-    assert [(r["pg"], r["exp_pct"]) for r in m["ricompense"]] == [("Aria", 2)]
+    assert [(r["pg"], r["exp_pct"]) for r in m["ricompense"]] == [("Aria", con_bonus_exp(aria, 2))]
     assert {d["titolo"] for d in m["diario"]} == {"Il granaio"}  # il Master non legge la pagina privata altrui
     # il giocatore di Aria vede ciò che riguarda i suoi PG; l'altro giocatore no
     g2 = _ok(client.get(f"{C}/sessioni/15/racconto", headers=p2))

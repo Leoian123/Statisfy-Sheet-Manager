@@ -55,7 +55,7 @@ from typing import Callable
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session, object_session
 
-from . import memo, oggetti, ricariche, risorse, rules, serialize, status_istanze
+from . import memo, oggetti, portatore_motore, ricariche, risorse, rules, serialize, status_istanze
 from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc, TempoVissuto
 
 
@@ -70,6 +70,8 @@ MAX_SCATTI = 20000
 
 
 def _rigenerazione(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
+    if portatore_motore.morto(p, ri):  # D527: un morto non rigenera finché non rinasce
+        return {}
     return risorse.rigenera(p, ri, secondi, contesto_id)
 
 
@@ -106,6 +108,7 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
     if sc is None:
         return None
     ri = serialize.bearer_input(p)
+    morto = portatore_motore.morto(p, ri)  # D527
     valori = dict(rules.resource_values(ri))
     partenza = dict(valori)
     regen: dict[str, dict] = {}
@@ -115,7 +118,7 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
     while t < secondi:
         prossimo = sc.prossimo()
         pezzo = min(secondi - t, prossimo) if prossimo is not None else secondi - t
-        for k, g in rules.regenerate(ri, pezzo, contesto_id, valori).items():
+        for k, g in ({} if morto else rules.regenerate(ri, pezzo, contesto_id, valori)).items():
             valori[k] = g["value"]
             regen[k] = {"gain": regen.get(k, {}).get("gain", 0) + g["gain"], "value": g["value"], "label": g["label"]}
         # le risorse dopo gli scatti e gli inneschi (pacchetto F: un innesco cambia anche MP, SP e le altre)

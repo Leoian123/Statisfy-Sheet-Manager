@@ -32,7 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import libreria_forgia as LF
-from . import oggetti, regole, risorse, rules, sessioni, statistiche, tempo
+from . import modificatori, oggetti, regole, risorse, rules, serialize, sessioni, statistiche, tempo
 from . import status as ST
 from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
@@ -188,6 +188,17 @@ def _contati(db: Session, s: Scontro, scelti: list[dict] | None) -> list[dict]:
     return out
 
 
+def bonus_exp(c: Character) -> float:
+    """Il Bonus EXP del PG, in % (D527): la derivata della sua scheda, con i modificatori di adesso. 0 se non c'è."""
+    d = next((x for x in rules.derived(serialize.rules_input(c)) if x["key"] == modificatori.SEED_DERIVATA_EXP), None)
+    return rules.num(d["value"]) if d is not None else 0.0
+
+
+def con_bonus(c: Character, pct: float) -> float:
+    """L'EXP che il PG prende davvero: quella guadagnata, moltiplicata dal suo Bonus EXP (D527)."""
+    return rules.clean(round(max(0.0, pct * (1 + bonus_exp(c) / 100)), 6))
+
+
 def righe_exp(db: Session, pcs: Iterable[Character], contati: list[dict], modo: str) -> list[dict]:
     """L'EXP di ogni PG (ricalcolata sul suo livello di adesso), intera o divisa, con chi sale di livello."""
     if modo not in MODI:
@@ -198,11 +209,12 @@ def righe_exp(db: Session, pcs: Iterable[Character], contati: list[dict], modo: 
               "fuggito": n.get("fuggito", False)} for n in contati]
     full = {c.id: rules.exp_for(c.level, righe, reg) for c in pcs}
     share = rules.exp_share({k: v["pct"] for k, v in full.items()}, modo)
+    share = {c.id: con_bonus(c, share[c.id]) for c in pcs}
     out = []
     for c in pcs:
         g = rules.gain_exp(c.level, c.exp_pct, share[c.id], reg)
         out.append({"pg_id": c.id, "nome": c.name, "livello": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)),
-                    "piena": full[c.id]["pct"], "parti": full[c.id]["parts"], "pct": share[c.id],
+                    "piena": full[c.id]["pct"], "parti": full[c.id]["parts"], "pct": share[c.id], "bonus_exp": bonus_exp(c),
                     "livello_dopo": g["level"], "exp_dopo": g["exp_pct"], "saliti": g["ups"]})
     return out
 

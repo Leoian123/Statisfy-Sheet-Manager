@@ -261,7 +261,7 @@ def _tipo_possedimento(db: Session, vid) -> TipoPossedimento:
 def pezzi(db: Session) -> dict:
     """I pezzi del catalogo, per tipo: {tipo: [{id, nome, descrizione, archiviato, …}]}. Il tipo di possedimento ha
     `emerge_da_id`, `emerge_soglia`, `portata`; la legge di successione i suoi `flag`; ogni pezzo i `modificatori` che
-    fa a un dominio (oggi li porta la forma di governo)."""
+    fa a un dominio (la forma di governo e i tipi di possedimento, D527)."""
     voci = list(db.scalars(select(Voce).where(Voce.tipo.in_(PEZZI)).order_by(Voce.tipo, Voce.nome_norm)))
     ids = [v.id for v in voci]
     flag = catalogo.flag_di(db, ids)
@@ -1375,11 +1375,12 @@ def vassallaggi(db: Session) -> list[dict]:
 # ---------------------------------------------------------------- il dominio (D292, D293, D294)
 
 def pezzi_del_titolare(db: Session, tipo: str, x: Any) -> list[int]:
-    """**I pezzi di un titolare che agiscono sul suo dominio** (D290): per un regno la sua forma di governo. Un PG o un
-    PNG oggi non ne ha: è il punto in cui entreranno (un titolo nobiliare, un casato) senza cambiare `dominio`."""
-    if tipo == "regno" and x.forma_governo_id is not None:
-        return [x.forma_governo_id]
-    return []
+    """**I pezzi di un titolare che agiscono sul suo dominio** (D290, D527): per un regno la sua forma di governo; per
+    ogni titolare i tipi dei suoi possedimenti, una volta per possedimento. Non quelli dei vassalli."""
+    out = [x.forma_governo_id] if tipo == "regno" and x.forma_governo_id is not None else []
+    eid = x.voce_id if tipo == "regno" else x.id
+    return out + list(db.scalars(select(Possedimento.tipo_id).where(getattr(Possedimento, f"{tipo}_id") == eid)
+                                 .order_by(Possedimento.id)))
 
 
 def dominio(db: Session, tipo: str, eid: int, *, _visti: set | None = None) -> dict:
@@ -1428,8 +1429,12 @@ def _dominio(db: Session, tipo: str, eid: int, visti: set) -> dict:
     for numeri in misure_di(db, tutti_ids).values():
         for mid, val in numeri.items():
             base[mid] = base.get(mid, 0.0) + val
-    mods = list(db.scalars(select(MisuraModificatore).where(
-        MisuraModificatore.fonte_id.in_(pezzi_del_titolare(db, tipo, x))).order_by(MisuraModificatore.id)))
+    pezzi_suoi = pezzi_del_titolare(db, tipo, x)
+    per_fonte: dict[int, list[MisuraModificatore]] = {}
+    for m in db.scalars(select(MisuraModificatore).where(MisuraModificatore.fonte_id.in_(set(pezzi_suoi)))
+                        .order_by(MisuraModificatore.id)):
+        per_fonte.setdefault(m.fonte_id, []).append(m)
+    mods = [m for fid in pezzi_suoi for m in per_fonte.get(fid, [])]  # ogni possedimento porta i suoi (D527)
     statistiche = []
     for mid in sorted(set(base) | {m.misura_id for m in mods}, key=lambda i: nome_regno(db, i)):
         suoi = [m for m in mods if m.misura_id == mid]

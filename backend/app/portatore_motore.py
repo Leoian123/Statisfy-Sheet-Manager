@@ -473,7 +473,8 @@ def _scrivi_ricariche(db: Session, state: dict, c: Caricato, cb: dict) -> None:
         visti.add(ku)
         cd = E.mech_of(ab).cooldown.model_dump()
         for _ in range(usate[ku]):
-            ricariche.usa(db, p, ab["abilita_id"], cd, E.usi_per_ricarica(state, cb, ab))
+            ricariche.usa(db, p, ab["abilita_id"], cd,
+                          (cb.get("usi_max") or {}).get(ku) or E.usi_per_ricarica(state, cb, ab))
     lunghe, prima_l = cb.get("ricarica_lunga") or {}, foto.get("ricarica_lunga") or {}
     for ku in set(lunghe) | set(prima_l):
         aid = USO.abilita_di_chiave(ku)

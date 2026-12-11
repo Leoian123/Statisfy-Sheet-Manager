@@ -2146,6 +2146,24 @@ L'utente (10/12), sulle forme generali di D523:
 
 ---
 
+## D527-T — Le risposte alle ipotesi di DA_RIVEDERE (parte tecnica)
+
+Realizza D527 (game design). Prima parte, senza revisioni dello schema:
+- **Bonus EXP**: `ricompense.con_bonus` moltiplica l'EXP di ogni PG per la derivata `bonusExp` della sua scheda, dopo
+  l'eventuale divisione nel gruppo; vale alla chiusura di uno scontro e di un incontro della Forgia. La stima
+  dell'incontro nel wizard mostra ancora l'EXP senza il bonus.
+- **Il morto** (`portatore_motore.morto`: la morte segnata dal Master e 0 HP) non rigenera, in scontro e fuori. Chi è
+  solo a terra rigenera come prima.
+- **«Finché l'origine lo mantiene» senza origine**: lo decide `status.alla_scadenza`, per lo scontro e per il tempo.
+- **I tipi di possedimento nel dominio**: i modificatori del tipo contano una volta per ogni possedimento del titolare.
+- **«Usando» una sfera**: gli usi per ricarica si leggono con i nodi scelti al lancio (`engine.attivi_di`); ciò che
+  lo schermo mostra prima di scegliere i nodi non li conta ancora.
+
+**Da fare**: le aure che si riapplicano, «Incantatore» vincolata, la partenza da un luogo, l'insight della seconda
+chiusura, la dotazione, l'istantanea della missione rifiutata.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

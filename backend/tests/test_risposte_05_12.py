@@ -27,7 +27,7 @@ from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, Npc, PgAbilita, UsoAbilita
-from conftest import login
+from conftest import con_bonus_exp, login
 from migrations.runner import _config, prepara, verifica
 from test_backlash import _dardo, _seme
 from test_d344_d350 import lega, specie
@@ -111,12 +111,12 @@ def test_d430_un_nemico_fuggito_da_una_parte_dell_exp(client, master, p2):
         "Topo gigante": (True, False), "Lupo di prateria": (True, True)}
     lv = {n["nome"]: n["livello"] for n in pv["nemici"]}
     atteso = rules.exp_gain(1, lv["Topo gigante"])["pct"] + rules.exp_gain(1, lv["Lupo di prateria"])["pct"] * reg["fuggiti_fattore"]
-    assert [r["pct"] for r in pv["exp"]] == [atteso] and any("(fuggito)" in x for x in pv["exp"][0]["parti"])
+    assert [r["pct"] for r in pv["exp"]] == [con_bonus_exp(aria, atteso)] and any("(fuggito)" in x for x in pv["exp"][0]["parti"])
     # il Master dice a mano chi è fuggito: il lupo conta intero
     r = _ok(client.post(f"{S}/{sc['id']}/ricompense", headers=master, json={"nemici": [
         {"cid": nem["Topo gigante"]}, {"cid": nem["Lupo di prateria"], "fuggito": False}]}))
     pieno = rules.exp_gain(1, lv["Topo gigante"])["pct"] + rules.exp_gain(1, lv["Lupo di prateria"])["pct"]
-    assert [x["pct"] for x in r["exp"]] == [pieno]
+    assert [x["pct"] for x in r["exp"]] == [con_bonus_exp(aria, pieno)]
 
 
 # ================================================================ D431: il level up

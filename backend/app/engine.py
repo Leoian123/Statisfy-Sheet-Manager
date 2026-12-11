@@ -769,7 +769,9 @@ def rigenera(c: dict, secondi: int) -> list[str]:
     """Reazione al tempo «rigenerazione» (D15, D29, D38): ogni risorsa che il combattente possiede e che ha una regola
     per il turno di scontro cambia di quanto dice la regola, mai oltre il massimo né sotto zero, con i decimali. Vale
     per PG, PNG e creature. Le regole sono quelle dei dati (calcolate da app/risorse.per_scontro) e il calcolo è lo
-    stesso usato fuori dagli scontri (`rules.regen_gain` e `rules.regen_step`)."""
+    stesso usato fuori dagli scontri (`rules.regen_gain` e `rules.regen_step`). Un morto non rigenera (D527)."""
+    if c.get("morto"):
+        return []
     for e in (c.get("risorse") or {}).values():
         g = e.get("regen")
         if not g:
@@ -857,10 +859,12 @@ def usi_per_ricarica(s: dict | None, c: dict, ab: dict) -> int:
     """**Quante volte il combattente usa quell'abilità per ricarica** (D86), dalla funzione unica dei
     modificatori (`calcolo.usi_per_ricarica`): 1, finché un modificatore non lo cambia. Quelli che lo scontro non
     ricalcola (le passive) arrivano con l'abilità (`ab["usi_ricarica"]["mods"]`); quelli degli status addosso si
-    leggono qui dallo stato, dal vivo."""
-    aid = ab.get("abilita_id")
-    fissi = (ab.get("usi_ricarica") or {}).get("mods") or []
-    vivi = calcolo.per_usi_ricarica(vivi_con(s, c, voci_di(ab)), aid)  # si leggono usando quell'abilità (2331)
+    leggono qui dallo stato, dal vivo. Una riga con una condizione d'uso vale se è vera con ciò che è in uso: al
+    lancio, anche i nodi scelti (D527: «usando» una sfera vale per un incantesimo lanciato con un suo nodo)."""
+    aid, attivi = ab.get("abilita_id"), attivi_di(ab)
+    fissi = [m for m in (ab.get("usi_ricarica") or {}).get("mods") or []
+             if calcolo.condizione_vera(m.get("condizione"), attivi)]
+    vivi = calcolo.per_usi_ricarica(vivi_con(s, c, attivi), aid)  # si leggono usando quell'abilità (2331)
     return calcolo.usi_per_ricarica([*fissi, *vivi])["usi"]
 
 
@@ -2694,6 +2698,10 @@ def segna_uso(ctx: Ctx, c: dict, ab: dict, m: Mech) -> None:
         quanti = usi_per_ricarica(ctx.s, c, ab)
         fatti, parte = calcolo.conta_uso((c.get("usi_ricarica") or {}).get(ku), quanti, in_ricarica(c, ku))
         c.setdefault("usi_ricarica", {})[ku] = fatti
+        if quanti > 1:  # chi salva la ricarica non conosce più i nodi del lancio (D527)
+            c.setdefault("usi_max", {})[ku] = quanti
+        else:
+            (c.get("usi_max") or {}).pop(ku, None)
         if parte:
             if cd_lunga(m.cooldown):  # D73: si conta in secondi di tempo di gioco, anche dopo lo scontro
                 c.setdefault("ricarica_lunga", {})[ku] = cd_secondi(m.cooldown)

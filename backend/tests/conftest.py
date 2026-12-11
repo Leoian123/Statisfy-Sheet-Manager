@@ -689,3 +689,12 @@ def tipo_legame(chiave: str) -> int:
     nome = TL._revisione_0129().BASE[chiave][0]
     with SessionLocal() as db:
         return db.scalar(select(Voce.id).where(Voce.tipo == TL.TIPO, Voce.nome_norm == norm(nome)))
+
+
+def con_bonus_exp(pg_id: int, pct: float) -> float:
+    """L'EXP che un PG prende davvero: quella guadagnata per il suo Bonus EXP (D527), letto dalla scheda."""
+    from app import ricompense
+    from app.db import SessionLocal
+    from app.models import Character
+    with SessionLocal() as db:
+        return ricompense.con_bonus(db.get(Character, pg_id), pct)

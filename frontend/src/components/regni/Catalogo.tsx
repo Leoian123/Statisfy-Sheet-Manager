@@ -113,7 +113,7 @@ function PezzoForm({ p, tipo, dati, busy, onSalva }: { p: Pezzo; tipo: TipoPezzo
   const [portata, setPortata] = useState(p.portata != null ? String(p.portata) : "");
   const [flag, setFlag] = useState<string[]>(p.flag ?? []);
   const [mods, setMods] = useState<RigaMod[]>(p.modificatori.map((m) => ({ misura: m.misura_id, tipo: m.tipo, valore: String(m.valore) })));
-  const tp = tipo === "tipo_possedimento", legge = tipo === "legge_successione", governo = tipo === "forma_governo" || p.modificatori.length > 0;
+  const tp = tipo === "tipo_possedimento", legge = tipo === "legge_successione", governo = tipo === "forma_governo" || tp || p.modificatori.length > 0;
   const so = Number(soglia), pt = numero(portata);
   const errMod = mods.findIndex((m) => m.misura == null || numero(m.valore) == null || numero(m.valore) === undefined);
   const errore = !nome.trim() ? "Dai un nome."
