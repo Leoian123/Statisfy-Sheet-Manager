@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rapporto_razze`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
 
 ## `abilita`
 
@@ -106,6 +106,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_aggiunta_status_abilita_id`: `abilita_id`
 - INDEX `ix_aggiunta_status_aggiunge_status_id`: `aggiunge_status_id`
 - INDEX `ix_aggiunta_status_status_id`: `status_id`
+
+## `ambiente`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `ordine` | INTEGER | no | 0 |  |
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
 
 ## `appartenenza`
 
@@ -228,6 +235,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `moneta_conto_id` | INTEGER | sì |  | → `oggetto.voce_id` ON DELETE SET NULL |
 | `categoria_monete_id` | INTEGER | sì |  | → `categoria_oggetto.voce_id` ON DELETE SET NULL |
 
+## `categoria_bottino`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `ordine` | INTEGER | no | 0 |  |
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
 ## `categoria_oggetto`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -249,6 +263,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `primo_grado` | TEXT | sì |  |  |
 
 ## `characters`
 
@@ -1160,6 +1175,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_modificatore_tipo`: `tipo IN ('imposta', 'somma', 'aumenta', 'tetto')`
 - INDEX `ix_modificatore_voce_id`: `voce_id`
 
+## `modo_acquisizione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `ordine` | INTEGER | no | 0 |  |
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
 ## `novita`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -1710,6 +1732,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_rango_regno_id`: `regno_id`
 - INDEX `ix_rango_seggio_id`: `seggio_id`
 
+## `rapporto_razze`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `ordine` | INTEGER | no | 0 |  |
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+
 ## `rarita`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -1736,6 +1765,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `di_partenza` | BOOLEAN | no | 0 |  |
+
+- UNIQUE INDEX `uq_razza_di_partenza`: `di_partenza`
 
 ## `regno`
 
@@ -2227,7 +2259,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `tipo_organizzazione_id` | INTEGER | sì |  | → `voce.id` ON DELETE CASCADE |
 | `portata` | INTEGER | no |  |  |
 
-- CHECK `ck_scala_reputazione_bersaglio`: `bersaglio IN ('png', 'dio', 'organizzazione')`
+- CHECK `ck_scala_reputazione_bersaglio`: `bersaglio IN ('png', 'dio', 'organizzazione', 'affinita')`
 - CHECK `ck_scala_reputazione_portata`: `portata >= 1`
 - CHECK `ck_scala_reputazione_tipo`: `tipo_organizzazione_id IS NULL OR bersaglio = 'organizzazione'`
 - UNIQUE `uq_scala_reputazione_bersaglio_tipo_organizzazione_id`: `bersaglio`, `tipo_organizzazione_id`
@@ -2832,7 +2864,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto', 'tipo_legame', 'dotazione', 'rarita', 'slot')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto', 'tipo_legame', 'dotazione', 'rarita', 'slot', 'ambiente', 'categoria_bottino', 'modo_acquisizione', 'rapporto_razze')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 

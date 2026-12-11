@@ -19,13 +19,14 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import derivate as DV
-from .. import errors, rarita, regole, riferimenti, slot
+from .. import elenchi, errors, rarita, regole, riferimenti, slot
 from ..auth import require_master
 from ..db import get_db
 from ..models import User
 from . import abilita as R_abilita
 from . import catalogo as R_catalogo
 from . import classi as R_classi
+from . import elenchi as R_elenchi
 from . import oggetti as R_oggetti
 from . import razze as R_razze
 from . import status as R_status
@@ -68,6 +69,8 @@ TIPI: dict[str, _Tipo] = {
     "dio": _Tipo(R_catalogo.DioIn, R_catalogo.crea_dio, "dei", "dio", chiede=("dominio",)),  # D158, D475
     "dominio": _Tipo(R_catalogo.DominioIn, R_catalogo.crea_dominio, "domini", "dominio"),
     "etichetta": _Tipo(R_catalogo.EtichettaIn, R_catalogo.crea_etichetta, "etichette", "etichetta"),
+    # D535: gli elenchi del mondo (ambienti, categorie di bottino, modi di acquisizione, rapporti fra razze)
+    **{t: _Tipo(R_elenchi.ElencoVoceIn, R_elenchi.crea, "voci", t, tipo=t) for t in elenchi.TIPI},
 }
 # Le voci con una chiave al posto dell'id (D412, D413): le scrive il loro servizio, come l'import JSON
 CON_CHIAVE = ("rarita", "slot", "derivata")

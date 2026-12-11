@@ -3,11 +3,14 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import risorse, rules
+from .. import elenchi, risorse, rules
 from .base import Forma, campo, forse
 from .comuni import Breve, Polarita, RaritaDef, TipoPossessore
 from .modificatori import Modificatore
 from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta
+
+
+type TipoElenco = Literal[*elenchi.TIPI]
 
 
 class RigaDaCompletare(Forma):
@@ -58,6 +61,23 @@ class EtichettaDef(VoceCatalogo):
 class SezEtichette(Forma):
     id: int = forse()
     etichette: list[EtichettaDef]
+
+
+class ElencoVoce(Forma):
+    """D535: una voce di un elenco del mondo (ambiente, categoria di bottino, modo di acquisizione, rapporto fra razze)."""
+    id: int
+    tipo: TipoElenco
+    nome: str
+    descrizione: str
+    abbozzo: bool
+    archiviata: bool
+
+
+class Elenchi(Forma):
+    """Gli elenchi del mondo, ognuno nel suo ordine; `tipi` = quali sono."""
+    id: int = forse()
+    tipi: list[TipoElenco]
+    voci: list[ElencoVoce]
 
 
 class DotazioneDef(Forma):

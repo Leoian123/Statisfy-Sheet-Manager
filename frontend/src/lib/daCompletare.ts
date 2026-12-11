@@ -11,6 +11,7 @@ const SEZIONE: Record<string, string> = {
   statistica: "statistiche", risorsa: "risorse", contesto: "risorse", sfera: "magia", dio: "magia", dominio: "magia",
   status: "status", titolo: "titoli", talento: "talenti", classe: "classi", razza: "razze", oggetto: "oggetti",
   categoria_oggetto: "categorie-oggetti", creatura: "bestiario", etichetta: "etichette", dotazione: "dotazioni",
+  ambiente: "elenchi", categoria_bottino: "elenchi", modo_acquisizione: "elenchi", rapporto_razze: "elenchi",
 };
 /** I tipi che hanno una pagina loro, fuori dal catalogo. */
 const PAGINA: Record<string, string> = {

@@ -110,6 +110,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 ### Razze
 
 - Una razza è una voce del catalogo; PG e PNG hanno una razza del catalogo, per id (D6). — test: `test_passo11.py::test_race_is_one_per_bearer_and_its_traits_count`, `test_passo11.py::test_npc_race_is_a_catalog_entry`, `test_d113_c.py::test_an_npc_with_a_race_that_gives_stats`
+- Ogni PG nasce umano: ha la razza che il Master segna come razza di partenza, una sola, con ciò che concede. La razza cambia solo in gioco, con la ricompensa di una missione o per mano del Master (D538). — test: `test_0136_razza_di_partenza.py::test_un_pg_nasce_con_la_razza_di_partenza_e_con_cio_che_concede`, `test_0136_razza_di_partenza.py::test_una_missione_cambia_la_razza`
 - Cambiare razza non toglie ciò che è stato consegnato; le concessioni vincolate della razza lasciata smettono di valere (D81). — test: `test_passo11.py::test_race_is_one_per_bearer_and_its_traits_count`
 - Per chi crea una razza: ciò che è natura della razza (caratteristiche fisiche, immunità di stirpe) va dichiarato vincolato; ciò che è bagaglio di chi vi è cresciuto (una lingua, un'abilità appresa) non vincolato. Il predefinito resta «non vincolata» (D81). — test: `test_passo11.py::test_race_is_one_per_bearer_and_its_traits_count`
 

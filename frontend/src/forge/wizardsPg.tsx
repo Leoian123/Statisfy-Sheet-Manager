@@ -7,6 +7,7 @@ import { MechStep } from "./MechStep";
 import { nomeDi, ScegliConcessa, ScegliConcesse } from "./Concesse";
 import { idsDi } from "../lib/forgiaConcessioni";
 import { regolaTesto } from "../lib/vocabolari";
+import { nomeVoce, opzioniElenco, primaVoce } from "../lib/forgiaElenchi";
 
 // Le statistiche proposte vengono dalle API (meta.stats): le quattro di sistema più tutte le emergenti del catalogo
 const statName = (meta: ForgeMeta, k: string) => meta.stats.find((s) => s.code === k)?.name;
@@ -20,15 +21,14 @@ const DEC_GRADE = "ogni skill ha i suoi valori per Grado, scelti qui: non c'è u
 /** «+2% precisione e +1% danno per Grado»: le regole `skill_arma_…` (D528). */
 const armaPerGrado = () => `+${regolaTesto("skill_arma_precisione")}% precisione e +${regolaTesto("skill_arma_danno")}% danno per Grado`;
 const emptyRow = () => ({ what: "", unit: "%", vals: Array(10).fill("") });
-const rowsKey = (rows: Draft[]) => JSON.stringify(rows.map((r) => [r.what, r.unit, (r.vals || []).map(Number)]));
 
-function skillTypePick(x: WCtx, t: string) {
+/** Scelta la categoria (D535), il suo «come si ottiene il Grado I» si propone se il campo è vuoto o è la proposta di
+    un'altra categoria. */
+function scegliCategoria(x: WCtx, id: number) {
   x.upd((d) => {
-    const weapon = rowsKey(d.rows) === rowsKey(x.meta.weapon_grade_rows);
-    const blank = d.rows.length === 1 && !filled(d.rows[0].what) && d.rows[0].vals.every((v: unknown) => v === "");
-    if (weapon || blank || !d.rows.length) d.rows = t === "Combat" ? clone(x.meta.weapon_grade_rows) : [emptyRow()];
-    if (!filled(d.grade1) || Object.values(x.meta.grade1_rule).includes(d.grade1)) d.grade1 = x.meta.grade1_rule[t] || "";
-    d.type = t;
+    const cat = x.meta.categorie_skill;
+    if (!filled(d.grade1) || cat.some((c) => c.primo_grado && c.primo_grado === d.grade1)) d.grade1 = cat.find((c) => c.id === id)?.primo_grado ?? "";
+    d.categoria_id = id;
   });
 }
 
@@ -37,13 +37,14 @@ const skill: WizardDef = {
   desc: "Passiva o attiva, con un valore per ognuno dei 10 Gradi, passiva del Grado X e come si ottiene il Grado I.",
   heading: "Nuova skill",
   intro: "Le skill crescono per Gradi I–X (Progressione, Sezione 4). Al Grado X chi la usa crea la propria passiva; oltre il X nasce una scuola personale.",
-  fresh: (meta) => ({ name: "", type: "Combat", mode: "passiva", res: "SP", cost: "", cd: "", effect: "",
-    rows: clone(meta.weapon_grade_rows), costRed: 0, passiveX: "", school: false, schoolName: "",
-    grade1: meta.grade1_rule.Combat || "", method: "Level up", charId: "", mech: null }),
+  fresh: (meta) => ({ name: "", categoria_id: "", mode: "passiva", res: "SP", cost: "", cd: "", effect: "",
+    rows: [emptyRow()], costRed: 0, passiveX: "", school: false, schoolName: "",
+    grade1: "", metodo_id: primaVoce(meta.elenchi.modo_acquisizione), charId: "", mech: null }),
   steps: [
     { render: (x) => <>
       <TextF path="name" label="Nome della skill" req max={40} ph="es. Lancia, Conciatura, Comando: Ritirata" />
-      <Picks path="type" label="Tipo" opts={x.meta.skill_types} onPick={(v) => skillTypePick(x, String(v))} />
+      <Picks path="categoria_id" label="Categoria" req opts={x.meta.categorie_skill.map((c) => ({ v: c.id, l: c.nome }))} onPick={(v) => scegliCategoria(x, Number(v))}
+        hint="Le categorie si curano in Mondo → Abilità." />
       <Picks path="mode" label="Natura" opts={[{ v: "passiva", l: "Passiva", sub: "sempre attiva, migliora con l'uso" }, { v: "attiva", l: "Attiva", sub: "si usa, costa MP o SP" }]} />
     </> },
     { render: (x) => x.d.mode === "attiva" ? <>
@@ -69,7 +70,7 @@ const skill: WizardDef = {
         </>} />
         <div className="row">
           <button type="button" className="btn" onClick={() => x.upd((d) => { d.rows.push(emptyRow()); })}>＋ Aggiungi riga</button>
-          {x.d.type === "Combat" && !x.c.weapon_rule && <button type="button" className="btn ghost" onClick={() => x.set("rows", clone(x.meta.weapon_grade_rows))}>Usa la regola delle armi</button>}
+          {!x.c.weapon_rule && <button type="button" className="btn ghost" onClick={() => x.set("rows", clone(x.meta.weapon_grade_rows))}>Usa la regola delle armi</button>}
         </div>
         <span className="hint">Un valore per Grado, cumulativo (quanto vale la skill a quel Grado). «Lineare dal I» moltiplica il valore del Grado I. Regola per le skill d'arma: {armaPerGrado()}.</span>
       </GroupF>
@@ -82,7 +83,7 @@ const skill: WizardDef = {
       <TextF path="grade1" label="Condizione per il Grado I" req area rows={2}
         after={x.c.grade1_rule && x.d.grade1 === x.c.grade1_rule ? <RuleChip src="Progressione, Sezione 3: primo Grado di una nuova abilità" /> : null}
         hint="Regola: armi al primo uso vero in combattimento; mestieri dopo un lavoro completo sotto la guida di un PNG del mestiere." />
-      <SelF path="method" label="Come si acquisisce" opts={x.meta.acquire.map((a) => ({ v: a.v, l: a.l }))} hint="Metodi di acquisizione della Progressione, Sezione 3." />
+      <SelF path="metodo_id" label="Come si acquisisce" opts={opzioniElenco(x.meta.elenchi.modo_acquisizione, x.d.metodo_id)} hint="L'elenco si cura in Mondo → Catalogo → Elenchi." />
     </> },
     { render: () => <MechStep kind={(x) => (x.d.mode === "attiva" ? "skill" : "passiva")}
       launch={(x) => (x.d.mode === "attiva" && Number(x.d.cost) > 0 ? { risorsa: x.d.res === "MP" ? "MP" : "SP", valore: Number(x.d.cost) } : null)} /> },
@@ -100,7 +101,7 @@ const skill: WizardDef = {
     const att = d.mode === "attiva";
     return (
       <PvWin tag="SKILL" head={<NameOr s={d.name} ph="Skill senza nome" />}>
-        <PvRow label="Tipo"><span className="chip violet">{d.type}</span></PvRow>
+        <PvRow label="Categoria">{c.categoria ? <span className="chip violet">{c.categoria}</span> : DASH}</PvRow>
         <PvRow label="Natura">{att ? "Attiva" : "Passiva"}</PvRow>
         {att && <PvRow label="Costo" tip={c.cost_x != null ? [`Grado I: ${ni(d.cost)} ${d.res}`, `Grado X: ${nf(c.cost_x)} ${d.res}`, `= ${d.cost} × (1 − ${nf(d.costRed)}% × 9)`] : undefined}>
           {Number(d.cost) ? <span className="num">{ni(d.cost)} {d.res}</span> : DASH}</PvRow>}
@@ -114,7 +115,7 @@ const skill: WizardDef = {
         <PvRow label="Oltre il X" tip="Al Grado X la skill evolve in una scuola personale con i suoi Gradi I–X (Progressione, Sezione 5).">{d.school && filled(d.schoolName) ? d.schoolName : DASH}</PvRow>
         <PvSec label="Ottenimento" />
         <PvText label="Grado I" text={d.grade1} />
-        <PvRow label="Metodo">{d.method}</PvRow>
+        <PvRow label="Metodo">{c.metodo ?? DASH}</PvRow>
         <PvRow label="Assegnata a">{charName(meta, d.charId) ?? DASH}</PvRow>
       </PvWin>
     );
@@ -219,14 +220,7 @@ const razza: WizardDef = {
     mods: ["STR", "DEX", "VIT", "INT"].map((code) => ({ code, val: 0 })), life: "", rel: [], _nuove: [] }),
   steps: [
     { render: (x) => <>
-      <GroupF label="Parti da una razza dell'ambientazione">
-        <div className="wz-picks">{x.meta.race_templates.map((t) => (
-          <button key={t.name} type="button" className="btn ghost" onClick={() => x.upd((d) => {
-            d.name = t.name; d.origin = t.origin; if (t.desc) d.desc = t.desc; if (t.rel) d.rel = clone(t.rel);
-          })}>{t.name}</button>))}</div>
-        <span className="hint">Riempie nome, origine e descrizione da Ambientazione.txt. Talenti e numeri restano da decidere.</span>
-      </GroupF>
-      <TextF path="name" label="Nome" req max={120} hint="Basta il nome: il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Razze." />
+      <TextF path="name" label="Nome" req max={120} hint="Basta il nome: il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Razze, dove ci sono già le razze dell'ambientazione." />
       <div className="wz-grid2">
         <SelF path="origin" label="Origine o regno" opts={[{ v: "", l: "Non definita" }, ...x.meta.kingdoms, ...x.meta.race_origins_extra]} />
         <TextF path="originNote" label="Dettaglio del luogo" ph="es. Heartwood, foreste del nord" />
@@ -262,9 +256,9 @@ const razza: WizardDef = {
       <GroupF label="Rapporti con le altre razze">
         <Lines what="il rapporto" items={x.d.rel as Draft[]} onRemove={(i) => x.upd((d) => { d.rel.splice(i, 1); })} render={(_, i) => <>
           <TextF path={`rel.${i}.race`} label="Razza" cls="wz-grow" ph="es. Nani" />
-          <SelF path={`rel.${i}.rel`} label="Rapporto" opts={x.meta.relations} />
+          <SelF path={`rel.${i}.rapporto_id`} label="Rapporto" opts={opzioniElenco(x.meta.elenchi.rapporto_razze, x.d.rel[i].rapporto_id)} />
         </>} />
-        <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.rel.push({ race: "", rel: "Neutrali" }); })}>＋ Aggiungi rapporto</button></div>
+        <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.rel.push({ race: "", rapporto_id: "" }); })}>＋ Aggiungi rapporto</button></div>
         <span className="hint">Dall'ambientazione: i Nani sono alleati tradizionali degli umani.</span>
       </GroupF>
     </> },
@@ -293,7 +287,7 @@ const razza: WizardDef = {
         <PvSec label="Vita e rapporti" />
         <PvText label="Lingue" text={lingue.join(", ")} />
         <PvRow label="Durata della vita">{Number(d.life) >= 1 ? <><span className="num">{ni(d.life)}</span> anni</> : DASH}</PvRow>
-        {(d.rel as Draft[]).filter((r) => filled(r.race)).map((r, i) => <PvRow key={i} label={r.race.trim()}>{r.rel}</PvRow>)}
+        {(d.rel as Draft[]).filter((r) => filled(r.race)).map((r, i) => <PvRow key={i} label={r.race.trim()}>{nomeVoce(meta.elenchi.rapporto_razze, r.rapporto_id) || DASH}</PvRow>)}
       </PvWin>
     );
   },

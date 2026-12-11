@@ -192,6 +192,7 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     statistiche.salva(db, c, copy.deepcopy(data["stats"]))
     db.flush()
     _titoli_di_esempio(db, c, data.get("titles") or [])  # prima delle risorse: i loro massimi ne tengono conto
+    razze.alla_nascita(db, c)  # D538: ogni PG ha la razza di partenza
     # Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): la classe scritta nell'esempio è una
     # classe del catalogo (nasce se non c'è) e il PG la possiede.
     classe = classi.trova_o_crea(db, data["classe"])[0]

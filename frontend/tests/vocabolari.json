@@ -260,7 +260,11 @@
   "tipo_legame": "Tipo di legame",
   "dotazione": "Dotazione",
   "rarita": "Rarità",
-  "slot": "Slot"
+  "slot": "Slot",
+  "ambiente": "Ambiente",
+  "categoria_bottino": "Categoria di bottino",
+  "modo_acquisizione": "Modo di acquisizione",
+  "rapporto_razze": "Rapporto fra razze"
  },
  "tipi_abilita": [
   {

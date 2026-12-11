@@ -113,6 +113,13 @@ def fascia(db: Session, s: ScalaReputazione | None, valore: int) -> str:
     return next((f.nome for f in reversed(fs) if valore >= f.da), fs[0].nome)
 
 
+def fasce_affinita(db: Session) -> list[dict]:
+    """Le parole dell'affinità di un PNG (D535): le fasce della scala con bersaglio `affinita`, dalla più bassa; senza
+    scala, nessuna."""
+    s = db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "affinita"))
+    return [{"nome": f.nome, "da": f.da} for f in fasce(db, s)]
+
+
 def scala_api(db: Session, s: ScalaReputazione) -> dict:
     return {"id": s.voce_id, "nome": catalogo.nome(db, s.voce_id), "bersaglio": s.bersaglio,
             "tipo_organizzazione": OR.tipo_breve(db, s.tipo_organizzazione_id) if s.tipo_organizzazione_id else None,

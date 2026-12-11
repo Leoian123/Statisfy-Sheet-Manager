@@ -62,7 +62,7 @@ def test_a_new_character_has_only_catalog_data(client, master, p1):
                                              "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}}, headers=p1)
     assert r.status_code == 201, r.text
     c = r.json()
-    assert c["classe"] == "Guerriero" and c["razza"] is None and "razza" not in c["profile"]
+    assert c["classe"] == "Guerriero" and c["razza"]["nome"] == "Umano" and "razza" not in c["profile"]
     assert not {"titles", "skills", "active_skills", "talents", "classe_vecchia"} & set(c)
 
 

@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, exists, select
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, exists, select
 from sqlalchemy.orm import Mapped, column_property, declared_attr, mapped_column, object_session, relationship, synonym
 
 from . import estremi
@@ -29,7 +29,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D527 (revisione 0131): una dotazione, la fonte che ogni PG ha dalla nascita
               "dotazione",
               # D523, D534 (revisione 0134): un gradino della scala delle rarità e uno slot dove si indossa un oggetto
-              "rarita", "slot")
+              "rarita", "slot",
+              # D535 (revisione 0135): gli elenchi del mondo che il Master cura (app/elenchi.py)
+              "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -1454,11 +1456,48 @@ class OggettoIstanza(Base):
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
 
 class CategoriaSkill(Base):
-    """Categoria delle skill (D60): voce del catalogo senza altri campi, in un elenco curato dal Master. Serve a
-    raggruppare e a filtrare; non ha effetti sulle regole. Solo app/abilita.py la legge e la scrive."""
+    """Categoria delle skill (D60): voce del catalogo in un elenco curato dal Master. Serve a raggruppare e a filtrare;
+    non ha effetti sulle regole. `primo_grado` (D535, revisione 0135) = il testo che la Forgia propone per «come si
+    ottiene il Grado I» di una skill nuova; vuoto = nessuna proposta. Solo app/abilita.py la legge e la scrive."""
     __tablename__ = "categoria_skill"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    primo_grado: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class _ElencoDelMondo:
+    """Una voce di un elenco del mondo che il Master cura (D535, revisione 0135): nome e descrizione sono della voce,
+    `ordine` è il posto nell'elenco. Solo app/elenchi.py legge e scrive queste tabelle."""
+
+    @declared_attr
+    def voce_id(cls) -> Mapped[int]:
+        return mapped_column(ForeignKey("voce.id"), primary_key=True)
+
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+    @declared_attr
+    def voce(cls) -> Mapped["Voce"]:
+        return relationship(lazy="joined")
+
+
+class Ambiente(_ElencoDelMondo, Base):
+    """Dove si svolge un incontro (foresta, rovine…)."""
+    __tablename__ = "ambiente"
+
+
+class CategoriaBottino(_ElencoDelMondo, Base):
+    """Una categoria di oggetti che il profilo di drop pesca (arma, consumabile…)."""
+    __tablename__ = "categoria_bottino"
+
+
+class ModoAcquisizione(_ElencoDelMondo, Base):
+    """Come si acquisisce una skill (level up, libro…). La descrizione è il testo esteso che la Forgia mostra."""
+    __tablename__ = "modo_acquisizione"
+
+
+class RapportoRazze(_ElencoDelMondo, Base):
+    """Il rapporto di una razza con un'altra (alleati, ostili…)."""
+    __tablename__ = "rapporto_razze"
 
 
 class Abilita(Base):
@@ -2420,11 +2459,16 @@ class Classe(ConRarita, Base):
 
 
 class Razza(Base):
-    """Una razza del catalogo (D6): nessuna colonna oltre alla voce (nome, descrizione, altri nomi). Ciò che fa sono
-    i suoi tratti: righe di `modificatore` e di `concessione`. Solo app/razze.py la legge e la scrive."""
+    """Una razza del catalogo (D6). Ciò che fa sono i suoi tratti: righe di `concessione`. `di_partenza` (D538,
+    revisione 0136) = la razza con cui nasce ogni PG: al più una, lo impone l'indice. Solo app/razze.py la legge e la
+    scrive."""
     __tablename__ = "razza"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    di_partenza: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+Index("uq_razza_di_partenza", Razza.di_partenza, unique=True, sqlite_where=Razza.di_partenza.is_(True))
 
 
 class PgClasse(Base):
@@ -3261,7 +3305,8 @@ class RequisitoIngresso(Base):
 # ---------- La reputazione (D333–D336, revisione 0071) ----------
 # Solo app/reputazione.py legge e scrive queste tabelle (app/missioni.py la chiama alla chiusura).
 
-_BERSAGLI_REPUTAZIONE = ("png", "dio", "organizzazione")
+# `affinita` (D535, revisione 0135): non un bersaglio della reputazione di un PG, ma le parole dell'affinità di un PNG
+_BERSAGLI_REPUTAZIONE = ("png", "dio", "organizzazione", "affinita")
 _ORIGINI_REPUTAZIONE = ("master", "missione", "innesco", "conversione")
 _UN_BERSAGLIO = "(npc_id IS NOT NULL) + (dio_id IS NOT NULL) + (regno_id IS NOT NULL) = 1"
 

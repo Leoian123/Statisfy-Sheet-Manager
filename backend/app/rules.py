@@ -1095,20 +1095,8 @@ def rules_config() -> dict:
 
 
 # Skill (Progressione, Sezioni 3–4). Deciso: ogni skill ha i suoi valori per Grado, scelti nel wizard (uno per Grado).
-SKILL_TYPES = ["Combat", "Craft", "Utility", "Gathering", "Defense", "Knowledge", "Language", "Social", "Classe"]
+# Le categorie fra cui scegliere, la proposta per il Grado I e i modi di acquisizione sono voci del catalogo (D535).
 SKILL_GRADES = 10
-GRADE1_RULE = {
-    "Combat": "Al primo uso vero in combattimento.",
-    "Craft": "Dopo un lavoro completo fatto sotto la guida di un PNG che pratica il mestiere.",
-    "Gathering": "Dopo un lavoro completo fatto sotto la guida di un PNG che pratica il mestiere.",
-}
-ACQUIRE = [
-    {"v": "Level up", "l": "Level up (abilità di classe ogni 5 livelli)"},
-    {"v": "Libro", "l": "Libro (tomi rari)"},
-    {"v": "Quest training", "l": "Quest training con un PNG Maestro"},
-    {"v": "Titolo", "l": "Inclusa in un titolo"},
-    {"v": "Sviluppo organico", "l": "Sviluppo organico (rarissimo)"},
-]
 
 
 def linear_grades(v1: float) -> list[float]:
@@ -1149,18 +1137,8 @@ def talent_levels() -> list[int]:
     return [e * i for i in range(1, 5)]
 
 # Razze (Ambientazione, Razze e popolazioni). Deciso: statistiche e talenti razziali liberi, senza limiti fissi.
-RACE_TEMPLATES = [
-    {"name": "Elfi di Eldermoor", "origin": "Eldermoor", "desc": "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle faccende dei mortali."},
-    {"name": "Nani delle Montagne", "origin": "Montagne", "desc": "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati sull'onore.", "rel": [{"race": "Umani", "rel": "Alleati"}]},
-    {"name": "Dragonborn dei Vulcani", "origin": "Regioni vulcaniche", "desc": "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano l'elemento del loro lignaggio."},
-    {"name": "Drow", "origin": "Profondità", "desc": "Elfi corrotti dall'oscurità, esiliati nelle caverne: una società crudele e raffinata."},
-    {"name": "Svirfneblin", "origin": "Profondità", "desc": "Gnomi delle profondità, minatori che comunicano con vibrazioni nella roccia."},
-    {"name": "Duergar", "origin": "Profondità", "desc": "Nani grigi con poteri psionici, forgiano metalli impossibili alla luce dei funghi."},
-    {"name": "Halfling", "origin": "Eldermoor", "desc": ""},
-    {"name": "Elementali minori", "origin": "Qadesh", "desc": ""},
-]
+# Le razze dell'ambientazione sono voci del catalogo (D535).
 RACE_ORIGINS_EXTRA = ["Montagne", "Regioni vulcaniche", "Profondità", "Altro"]
-RELATIONS = ["Alleati", "Cordiali", "Neutrali", "Diffidenti", "Ostili"]
 RACE_PREVIEW_KEYS = ["hp", "mp", "sp", "evasione", "precisione", "carico"]
 
 
@@ -1210,8 +1188,6 @@ from .models import _TAGLIE as TAGLIE  # noqa: E402  (una fonte sola: il CHECK d
 def sizes() -> list[dict]:
     """Le taglie con il loro moltiplicatore della vita: [{v, m}] (regole `taglia_fragile`…)."""
     return [{"v": t, "m": clean(regola(f"taglia_{t.lower()}"))} for t in TAGLIE]
-ENVIRONMENTS = ["Foresta", "Montagna", "Grotta o dungeon", "Città", "Deserto", "Ghiacci", "Mare o costa", "Palude",
-                "Sottosuolo", "Rovine", "Piano oscuro"]
 
 
 def rarity_info(name: str | None) -> dict:
@@ -1532,8 +1508,7 @@ def top_rarity(creatures: list[dict]) -> str:
 
 # Bottino (deciso: lo decide il Master). Il wizard genera al momento un profilo di drop generico:
 # un tiro d100 per creatura (max 6). I tipi di profilo e le loro soglie sono dati (D462: la tabella `profili_bottino`,
-# `drop_kinds()`).
-DROP_CATEGORIES = ["Arma", "Armatura", "Accessorio", "Consumabile", "Materiale raro", "Pergamena o libro"]
+# `drop_kinds()`), le categorie degli oggetti sono voci del catalogo (D535, `categoria_bottino`).
 
 
 def rarity_step(name: str, d: int) -> str:
@@ -1542,22 +1517,33 @@ def rarity_step(name: str, d: int) -> str:
     return nomi[max(0, min(len(nomi) - 1, i + d))]
 
 
-def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> dict:
+def _categorie_pescate(categorie, rng) -> list[dict | None]:
+    """Tre categorie di bottino a caso, una per riga del profilo, senza ripetizioni. Se il Master ne tiene meno di tre
+    si ripetono; se non ne tiene nessuna le righe restano senza."""
+    pescate = rng.sample(list(categorie), min(3, len(categorie)))
+    return [pescate[i % len(pescate)] if pescate else None for i in range(3)]
+
+
+def make_drop_profile(creatures: list[dict], rng, kind: str | None = None, categorie: list[dict] | tuple = ()) -> dict:
     """Profilo di drop generato al momento: tabella d100 con soglie del tipo di profilo, rarità a partire dalla
-    creatura più rara; monete = Corone numero × grado² / divisore, per un fattore a caso, più gli Scellini; materiali
-    per creatura. I numeri sono le regole `bottino_…` (D528; nel seme grado²/4, ±50%, 0–19 Scellini)."""
+    creatura più rara, categorie pescate fra `categorie` ([{id, nome}], nell'ordine del catalogo); monete = Corone
+    numero × grado² / divisore, per un fattore a caso, più gli Scellini; materiali per creatura. I numeri sono le regole `bottino_…` (D528; nel seme grado²/4, ±50%, 0–19 Scellini)."""
     top = top_rarity(creatures)
     profili = drop_kinds()
     k = next((x for x in profili if x["name"] == kind), None) or rng.choice(profili)
-    cats = rng.sample(DROP_CATEGORIES, 3)
+    cats = _categorie_pescate(categorie, rng)
+
+    def riga(da: int, fino: int, rarita: str, cat: dict | None) -> dict:
+        return {"from": da, "to": fino, "what": f"Oggetto {rarita}" + (f" ({cat['nome']})" if cat else ""),
+                "rarity": rarita, "categoria_id": cat["id"] if cat else None}
     a = k["up"]
     b = a + k["same"]
     c = b + k["down"]
     rows = [
-        {"from": 1, "to": a, "what": f"Oggetto {rarity_step(top, 1)} ({cats[0]})", "rarity": rarity_step(top, 1)},
-        {"from": a + 1, "to": b, "what": f"Oggetto {top} ({cats[1]})", "rarity": top},
-        {"from": b + 1, "to": c, "what": f"Oggetto {rarity_step(top, -1)} ({cats[2]})", "rarity": rarity_step(top, -1)},
-        {"from": c + 1, "to": 100, "what": "Solo monete e materiali", "rarity": ""},
+        riga(1, a, rarity_step(top, 1), cats[0]),
+        riga(a + 1, b, top, cats[1]),
+        riga(b + 1, c, rarity_step(top, -1), cats[2]),
+        {"from": c + 1, "to": 100, "what": "Solo monete e materiali", "rarity": "", "categoria_id": None},
     ]
     coins = sum(int(num(x.get("count"))) * rarity_info(x.get("rarity"))["grade"] ** 2 / regola("bottino_corone_divisore")
                 * rng.uniform(regola("bottino_corone_min"), regola("bottino_corone_max")) for x in creatures)
@@ -2044,13 +2030,11 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
     metamagie di sfera del catalogo (sfere.per_forgia); `gods` = gli dei del catalogo (dei.pubblici)."""
     return {
         "stats": [{"code": s["code"], "name": s["name"]} for s in stats],
-        "skill_types": list(SKILL_TYPES), "acquire": copy.deepcopy(ACQUIRE), "grade1_rule": dict(GRADE1_RULE),
         "weapon_grade_rows": weapon_grade_rows(),
         "class_types": copy.deepcopy(CLASS_TYPES), "talent_levels": talent_levels(),
-        "race_templates": copy.deepcopy(RACE_TEMPLATES), "race_origins_extra": list(RACE_ORIGINS_EXTRA),
-        "relations": list(RELATIONS),
+        "race_origins_extra": list(RACE_ORIGINS_EXTRA),
         "title_acq": dict(TITLE_ACQ), "title_examples": dict(TITLE_EX), "title_effects": list(TITLE_EFFECTS),
-        "sizes": sizes(), "environments": list(ENVIRONMENTS),
+        "sizes": sizes(),
         "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in difficulty_bands()],
         "drop_kinds": drop_kinds(), "exp_modes": list(EXP_MODES),
         "spheres": copy.deepcopy(magia["spheres"]), "spell_roles": list(SPELL_ROLES),

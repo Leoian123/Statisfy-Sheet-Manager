@@ -2304,8 +2304,6 @@ due difetti in fondo.
 - **Difetti trovati e corretti**: la chiusura di una missione mandava come `nuova` la riga del database della missione
   successiva; il dettaglio di un regno mandava un campo interno (`_possedimenti`).
 
----
-
 ## D533 — I riferimenti tipati e il tempo: i temi T3 e T7 della mappa A001
 
 Chiude i temi T3 (riferimenti per stringa o senza chiave esterna) e T7 (tempo) della mappa A001
@@ -2354,6 +2352,54 @@ riga nel registro della migrazione. Tornando indietro si perdono i legami con un
 - i giocatori scelgono un esemplare per un legame solo se compare già in un legame che vedono, come per i PNG;
 - l'autore di un tiro o di una pagina il cui utente non c'è più resta vuoto. L'alternativa è toglierli;
 - `contatto_tempo.ora_gioco` si può togliere con una revisione se lo studio del tempo asincrono vorrà altro.
+
+## D535 — Gli elenchi del mondo escono dal codice
+
+Le scelte sono dell'autore (11/12/2026). Realizza il principio del [CLAUDE.md](../../CLAUDE.md) (§2): un vocabolario del
+mondo sta nel catalogo. Revisione 0135.
+
+- **Quattro tipi di voce nuovi**: `ambiente` (dove si svolge un incontro), `categoria_bottino` (ciò che il profilo di
+  drop pesca), `modo_acquisizione` (come si acquisisce una skill), `rapporto_razze`. Ognuno ha una tabella con il solo
+  `ordine`, un modulo unico (`app/elenchi.py`) e una schermata, Mondo → Catalogo → Elenchi. Viaggiano nell'import JSON e
+  i valori di partenza, quelli di prima, sono nel file del seme. Chi li usa indica l'id, dentro `forge_entries.data` come
+  già `oggetto_id`.
+- **Le categorie delle skill** prendono il posto dei tipi di skill del wizard, per id. La proposta per il Grado I è
+  `categoria_skill.primo_grado`, un testo del Master (Mondo → Abilità).
+- **Nessuna categoria è speciale** (D112): il wizard non parte più da «Combat» con le righe delle armi già scritte; la
+  regola delle armi è un pulsante, per ogni skill. La meccanica di una skill nuova porta come etichetta la sua
+  categoria: quella del catalogo che ha il nome, o un altro nome, della categoria, se c'è.
+- **Le razze dell'ambientazione** sono voci del catalogo. Nel seme Drow, Svirfneblin, Duergar e Halfling prendono la
+  descrizione che mancava; le altre quattro sono quelle che il catalogo ha già (Elfo, Nano, Dragonide, Elementale
+  minore: D538), con la descrizione dell'ambientazione dove la loro è vuota. Origine e rapporti stanno nella
+  descrizione. In un DB che c'era già la revisione aggiunge, come abbozzi, solo le prime quattro, se nessuna voce ha
+  quel nome o altro nome.
+- **Le parole dell'affinità** di un PNG sono le fasce di una scala della reputazione, con il bersaglio nuovo `affinita`:
+  si cambiano dove si cambiano le altre scale. Il PG non ne ha righe di reputazione.
+- **Il profilo di drop** pesca come prima, nell'ordine dell'elenco. Con meno di tre categorie si ripetono; senza, la
+  riga dice solo la rarità.
+- **Ciò che è scritto prima** si apre ancora: una bozza con il testo prende l'id della voce con quel nome o altro nome,
+  e la revisione converte la libreria. Un testo che non è nessuna voce resta com'è.
+- Test: `test_0135_elenchi.py`, `frontend/tests/forgiaElenchi.test.ts`.
+
+---
+
+## D538-T — La razza di partenza e la razza che non si chiede più
+
+Realizza D538. Revisione 0136.
+
+- **`razza.di_partenza`** (vero o falso): la razza con cui nasce ogni PG. Al più una: la scelta la fa `app/razze.py`
+  (segnarne una la toglie alle altre, archiviarla la toglie) e un indice parziale la impone. Si spunta in Mondo →
+  Catalogo → Razze; nel seme è «Umano». Il codice non nomina nessuna razza. Nell'import JSON quella del file prende il
+  posto di quella di prima.
+- **La nascita di un PG** dà quella razza con `razze.assegna`, quindi con ciò che concede; l'anteprima della creazione
+  fa lo stesso. Senza razza di partenza si nasce senza.
+- **I PG che c'erano**: la revisione segna «Umano» (nome o altro nome, non archiviata; se non c'è, nessuna) e dà la
+  razza di partenza ai PG senza razza, non ai PNG. Scrive solo la razza: se questa concede qualcosa, le consegne non
+  arrivano e il registro lo dice. Nel seme «Umano» non concede nulla.
+- **La richiesta**: un tipo di voce dice se la chiede anche il giocatore (`TipoVoce.la_chiede_il_giocatore`); la razza
+  no. La rotta risponde 422 e il tipo non compare fra quelli proponibili. Le richieste aperte si decidono ancora.
+- Nessun pezzo nuovo per la missione: la sua ricompensa con una razza la dà già (D262).
+- Test: `test_0136_razza_di_partenza.py`.
 
 ---
 
@@ -2935,7 +2981,7 @@ Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](archivio/AUD
 916. **I testi di prima non si scrivono più**: `characters.classe` e `npcs.race` nascono vuoti; `profile.razza` resta quello salvato qualunque profilo arrivi. `classe` è passato dai campi bloccati ai campi del Master, per dare 403 al giocatore e 422 al Master come per i titoli.
 917. **Nelle risposte `classe` è il nome della classe attuale**, letto dal catalogo; `classe_vecchia` è il testo di prima. Per un PNG `race` è il nome della razza del catalogo e `race_vecchia` il testo di prima. Così gli elenchi restano come sono.
 918. **La razza di un PNG nato dai preset** viene dalla chiave del suo preset (`umano`, `elementale_minore`), tradotta in un punto solo (`razze.per_preset`): è un nome arrivato da un file scritto a mano. Nella scheda resta la chiave, che è lo strato del preset. I preset non sono stati toccati.
-919. **La richiesta `voce_catalogo` vale per classi e razze**, i due tipi che un giocatore sceglie per il suo personaggio. Il contenuto ha `voce_id` (una voce che c'è) oppure `nome` e `descrizione` (una voce da creare), `parent_id`, `pg_id`, `livello`.
+919. *(Precisata da D538: il giocatore non chiede una razza.)* **La richiesta `voce_catalogo` vale per classi e razze**, i due tipi che un giocatore sceglie per il suo personaggio. Il contenuto ha `voce_id` (una voce che c'è) oppure `nome` e `descrizione` (una voce da creare), `parent_id`, `pg_id`, `livello`.
 920. **«La collega a una voce esistente» (D6) è «accetta con modifiche»** con `voce_id` al posto del nome.
 921. **Un nome proposto che è già nel catalogo è rifiutato** quando si propone e quando si esegue: quella voce si sceglie.
 922. **La voce nata da una richiesta** è definita se ha una descrizione, abbozzo altrimenti; l'ha creata chi l'ha proposta.

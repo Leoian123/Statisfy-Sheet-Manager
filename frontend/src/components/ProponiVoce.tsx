@@ -1,7 +1,7 @@
 /* Proponi una voce del catalogo (D6, pacchetto B): un titolo, un talento, una statistica, un oggetto, una specie…
    Ogni tipo passa per la stessa richiesta `voce_catalogo`; quali campi servono lo dicono i pezzi del tipo, che manda il
    server (`GET /richieste-catalogo/tipi`): nessun caso per nome di tipo qui. Il Master la accetta, la collega a una
-   voce esistente o la rifiuta, dalla pagina della richiesta. Classi e razze si propongono anche dalla scheda. */
+   voce esistente o la rifiuta, dalla pagina della richiesta. Le classi si propongono anche dalla scheda. */
 import { useEffect, useState, type FormEvent } from "react";
 import { errorText } from "../api/client";
 import { richiesteCatalogoApi, type TipoProponibile } from "../api/classi";

@@ -277,9 +277,9 @@ def test_revisione_0133_avanti_indietro_avanti(client, master, p1):
     with engine.connect() as conn:
         checks_nuovi = _checks(conn)
         modelli = {n: {c.name for c in x.constraints if isinstance(c, sa.CheckConstraint)}
-                   for n, x in Base.metadata.tables.items()}
+                   for n, x in Base.metadata.tables.items() if n in checks_nuovi}
         assert {n: {c[0] for c in v} for n, v in checks_nuovi.items() if n in modelli} == modelli  # quelli dei modelli
-    assert verifica(engine) == []
+    assert verifica(engine, schema=False) == []
     _a("0132", command.downgrade)
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0132"
     assert verifica(engine) == []
@@ -323,8 +323,8 @@ def test_revisione_0133_i_riferimenti_rotti(client, master, p1):
         metti("novita_vista", user_id=2, pg_id=1, istantanea={}, at=at + "~")
         disposizioni = conn.scalar(select(func.count()).select_from(t["mappa_disposizioni"])) - 4
         legami = conn.scalar(select(func.count()).select_from(t["legami"])) - 3
-    _a("head", command.upgrade)
-    assert verifica(engine) == []
+    _a("0133", command.upgrade)
+    assert verifica(engine, schema=False) == []
     with engine.connect() as conn:
         t = Base.metadata.tables
         conta = lambda n: conn.scalar(select(func.count()).select_from(t[n]))  # noqa: E731

@@ -24,7 +24,7 @@ from ..png import controlla as K
 from ..png import dati as D
 from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
-from .. import fonti_mondo, modificatori, preset, risorse, rules, statistiche
+from .. import fonti_mondo, modificatori, preset, reputazione, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
 from . import crea_in_blocco as CB
 from .. import in_blocco as IB
@@ -213,7 +213,8 @@ def catalogo(db: Session = Depends(get_db)):
             "zone": [{"id": zone[k].ambiti_id[0][1] if k in zone else None, "chiave": k, "nome": (v or {}).get("nome") or k,
                       "regno": (v or {}).get("regno"), "insediamento": (v or {}).get("insediamento")}
                      for k, v in (cat.zone.dati or {}).items()],
-            "modello_numeri": (cat.regole.dati or {}).get("modello_numeri_png")}
+            "modello_numeri": (cat.regole.dati or {}).get("modello_numeri_png"),
+            "fasce_affinita": reputazione.fasce_affinita(db)}  # D535
 
 
 def _nome_tipo(cat: D.Catalogo, k: str) -> str:

@@ -37,7 +37,7 @@ export interface AbilitaCorpo {
 /** Un'abilità da creare: il corpo di `POST /abilita`. È anche ciò che si manda per «crea e concedi» chiudendo un
  *  ciclo (D112): nasce nel catalogo e la specializzazione la concede, in una sola richiesta. */
 export type AbilitaNuova = AbilitaCorpo & { tipo: TipoAbilita; nome: string };
-export interface CategoriaSkillCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
+export interface CategoriaSkillCorpo { nome?: string; descrizione?: string | null; alias?: string[]; primo_grado?: string | null }
 
 export const abilitaApi = {
   catalogo: () => request<CatalogoAbilita>("GET", "/abilita"),

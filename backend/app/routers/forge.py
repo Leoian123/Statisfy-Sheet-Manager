@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..accesso import per_id
-from .. import abilita, backlash, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, regole, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, backlash, catalogo, classi, concessioni, creature, dei, elenchi, incontri, forge, gruppi, razze, regni, regole, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -163,13 +163,13 @@ def _png_potenza(db: Session):
 
 def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
     """Il contesto dei wizard (app/forge.py). `library` = le voci come si mostrano (con i nomi letti ora dal catalogo);
-    `categorie_skill` = la categoria del catalogo di ogni tipo di skill del wizard, per id."""
+    `categorie_skill` = le categorie delle skill, `elenchi` = gli elenchi del mondo (D535), per id."""
     return {"chars": [_char_ctx(c) for c in _chars(db)], "library": LF.per_contesto(db),
             "npc_names": sorted(archivio.nomi_usati(db)),
             # D515: il wizard PNG compone dai preset del catalogo (letti solo se serve)
             "png_catalogo": lambda: preset.per_motore(db),
             "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
-            "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
+            "categorie_skill": LF.categorie_del_wizard(db), "elenchi": elenchi.per_forgia(db),
             "titoli_catalogo": _titoli_catalogo(db),
             # D68: una riga di creature di un incontro è completata dal Bestiario (specie per id, livello e rarità
             # proposti); un id che non è di una specie si ignora e conta il nome
@@ -224,6 +224,9 @@ def meta(db: Session = Depends(get_db)):
     codes = [s["code"] for s in stats]
     return {
         **rules.forge_config(stats, sfere.per_forgia(db), dei.pubblici(dei.definizioni(db))),
+        # D535: le categorie delle skill e gli elenchi del mondo, per id
+        "categorie_skill": [{k: c[k] for k in ("id", "nome", "primo_grado", "nomi")} for c in LF.categorie_del_wizard(db)],
+        "elenchi": elenchi.per_forgia(db),
         "kinds": [{"key": k, "label": v} for k, v in forge.KIND_LABEL.items()],
         "steps": {k: list(w["steps"]) for k, w in forge.WIZARDS.items()},
         # D68: ciò che ogni specie del Bestiario propone a una riga di creature di un incontro
@@ -440,14 +443,14 @@ def delete_entry(entry_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/drop-profile", responses=RISP.forma(RISP.DropProfile))
-def drop_profile(data: DropProfileIn):
+def drop_profile(data: DropProfileIn, db: Session = Depends(get_db)):
     """Profilo di drop generato al momento (tabella d100) per le creature indicate."""
     cs = forge.valid_creatures({"creatures": data.creatures})
     if not cs:
         raise HTTPException(422, "Servono creature valide (nome, livello 1–999, numero 1–99) per il profilo di drop.")
     if data.kind is not None and data.kind not in [k["name"] for k in rules.drop_kinds()]:
         raise HTTPException(422, f"Tipo di profilo sconosciuto: {data.kind}.")
-    return rules.make_drop_profile(cs, _rng(data.seed), data.kind)
+    return rules.make_drop_profile(cs, _rng(data.seed), data.kind, elenchi.attive(db, "categoria_bottino"))
 
 
 @router.post("/drop-roll", responses=RISP.forma(RISP.ForgeDropRollNuovoEsito))

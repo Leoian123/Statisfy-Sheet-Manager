@@ -1,6 +1,6 @@
 """La richiesta di decisione `voce_catalogo` (passo 11 della migrazione a entità; pacchetto B; D6, D13).
 
-«Solo il Master crea; i giocatori scelgono o propongono» (D6). Un giocatore, per un suo personaggio, **sceglie** una voce
+«Solo il Master crea; i giocatori scelgono o propongono» (D6); non una razza, che si cambia solo in gioco (D538). Un giocatore, per un suo personaggio, **sceglie** una voce
 che il catalogo ha già (`voce_id`) oppure ne **propone** una nuova (`nome`, con la descrizione). Il Master la approva (la
 voce nasce, e il personaggio la riceve se la voce si dà a un personaggio), **la collega a una voce esistente** (accetta
 «con modifiche» indicando `voce_id` al posto del nome) oppure la rifiuta. Finché non decide non esiste nulla e il gioco
@@ -60,7 +60,8 @@ class TipoVoce:
     - `durata_da_chiedere(db, voce_id)` → il motivo per cui chi la dà come ricompensa deve scrivere la durata (D284:
       uno status che dura «finché l'origine lo mantiene», e una ricompensa non ha chi lo mantenga); vuoto = no;
     - `togli(db, pg, voce_id, *, applicata_da)` → le note: la voce si toglie a un personaggio (D342: una missione che
-      toglie uno status, e con lui i suoi derivati); vuoto = una ricompensa non la toglie."""
+      toglie uno status, e con lui i suoi derivati); vuoto = una ricompensa non la toglie;
+    - `la_chiede_il_giocatore`: falso = la propone solo il Master (D538: una razza si ottiene solo in gioco)."""
     nome: str
     femminile: bool
     crea: Callable
@@ -73,6 +74,7 @@ class TipoVoce:
     durata: bool = False
     durata_da_chiedere: Callable | None = None
     togli: Callable | None = None
+    la_chiede_il_giocatore: bool = True
 
 
 TIPI_VOCE: dict[str, TipoVoce] = {}
@@ -233,6 +235,9 @@ def proponi(db: Session, user: User, contenuto: dict, motivazione: str = "") -> 
             and TIPI_VOCE[contenuto["tipo"]].dai is not None:
         raise RichiestaNonValida("Indica per quale dei tuoi personaggi la proponi.")
     c = _valida(contenuto)
+    if user.role != "master" and not TIPI_VOCE[c.tipo].la_chiede_il_giocatore:
+        nome_tipo = TIPI_VOCE[c.tipo].nome.lower()
+        raise RichiestaNonValida(f"Un{'a' if TIPI_VOCE[c.tipo].femminile else ''} {nome_tipo} non si chiede: si ottiene in gioco.")
     if c.nome is not None:
         c.nome = " ".join(c.nome.split())
     if c.codice is not None:
@@ -289,10 +294,10 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoVoceCatalogo) -> dict:
 decisioni.registra(TIPO, ContenutoVoceCatalogo, _esegui)
 
 
-def tipi() -> list[dict]:
-    """I tipi di voce che si possono proporre, con i loro pezzi: [{tipo, nome, si_da, madre, codice, livello}]."""
+def tipi(user: User) -> list[dict]:
+    """I tipi di voce che `user` può proporre, con i loro pezzi: [{tipo, nome, si_da, madre, codice, livello}]."""
     return [{"tipo": k, "nome": t.nome, "si_da": t.dai is not None, "madre": t.madre, "codice": t.codice,
-             "livello": t.livello} for k, t in TIPI_VOCE.items()]
+             "livello": t.livello} for k, t in TIPI_VOCE.items() if user.role == "master" or t.la_chiede_il_giocatore]
 
 
 def contesto(db: Session, tk: Ticket) -> dict:
@@ -412,7 +417,7 @@ def _registra_tipi() -> None:
         lambda db, n, d, *, parent_id, codice, creata_da, stato: razze.crea(
             db, n, descrizione=descr(d), creata_da=creata_da, stato=stato),
         dai=lambda db, pg, vid, *, livello, applicata_da: razze.assegna(db, pg, vid, applicata_da=applicata_da),
-        possiede=lambda db, pg, vid: pg.razza_id == vid))
+        possiede=lambda db, pg, vid: pg.razza_id == vid, la_chiede_il_giocatore=False))
     registra("titolo", TipoVoce(
         "Titolo", False,
         lambda db, n, d, *, parent_id, codice, creata_da, stato: titoli.crea(db, n, descrizione=descr(d),
