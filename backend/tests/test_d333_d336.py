@@ -1,16 +1,11 @@
 """D333–D336: la reputazione di un PG verso un'entità, per id (revisione 0071, docs/migrazione/REGOLE/
 reputazione.md)."""
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import MetaData, Table, inspect, select, update
+from sqlalchemy import select
 
-from app import config
-from app.db import SessionLocal, engine
-from app.models import Character, Npc, Reputazione
+from app.db import SessionLocal
+from app.models import Npc
 from conftest import id_regno, login
-from migrations.runner import _config, prepara, verifica
 
 P, M = "/api/reputazione", "/api/missioni"
 KELVIN, ERIC = 1, 2
@@ -149,50 +144,3 @@ def test_d336_il_giocatore_vede_fascia_e_numero(client, master, p1):
     _ok(client.get(f"{P}/pg/{KELVIN}/storia", headers=p1), 403)  # i motivi sono del Master
     _ok(client.post(f"{P}/pg/{KELVIN}", json={"bersaglio": {"tipo": "npc", "id": npc()}, "delta": 1}, headers=p1),
         403)
-
-
-@pytest.mark.revisione
-def test_revisione_0071_converte_la_scheda_e_torna_indietro(client, master, caplog):
-    rettifica(client, master, "npc", npc(), valore=-3)
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0070")
-    with engine.begin() as conn:
-        assert not {"reputazione", "scala_reputazione"} & set(inspect(conn).get_table_names())
-        ch = Table("characters", MetaData(), autoload_with=conn)
-        kelvin = conn.execute(select(ch.c.reputation, ch.c.gilda).where(ch.c.id == KELVIN)).one()
-        assert {r["target"]: (r["value"], r["label"]) for r in kelvin.reputation}["Marta la Locandiera"] == (
-            -3, "Diffidente")
-        eric = conn.execute(select(ch.c.gilda).where(ch.c.id == ERIC)).scalar()
-        assert eric == {"nome": "Eclissi", "ruolo": "Capo"}
-        # dati che il programma non sa collegare: un bersaglio che non c'è, una gilda che non è un'organizzazione
-        conn.execute(update(ch).where(ch.c.id == ERIC).values(
-            gilda={"nome": "Atlantidei", "ruolo": "Ombra"},
-            reputation=[{"scope": "Regionale", "target": "Atlantide", "value": 12, "range": 100, "label": "Noto"},
-                        {"scope": "Gruppo", "target": "Gilda dei Conciatori", "value": 42, "range": 100, "label": "A"},
-                        {"scope": "PNG", "target": "Marta la Locandiera", "value": 4, "range": 10, "label": "X"}]))
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0070"
-    assert "reputazioni 4 convertite, 2 da collegare; gilde 1 convertite, 1 da collegare" in caplog.text
-    assert "1 annotazioni di gruppi non più validi tolte (D339)" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        eric = db.get(Character, ERIC)
-        assert "Reputazione (da collegare): Atlantide — Regionale 12/100 Noto" in eric.profile["alleanze"]
-        assert "Gilda (da collegare): Atlantidei — Ombra" in eric.profile["alleanze"]
-        assert "Conciatori" not in eric.profile["alleanze"]  # D339: un gruppo non più valido si toglie
-        assert db.scalar(select(Reputazione.valore).where(Reputazione.pg_id == ERIC,
-                                                          Reputazione.npc_id == npc())) == 4
-    # e indietro ancora: le annotazioni tornano righe e lasciano il profilo
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0070")
-    with engine.connect() as conn:
-        ch = Table("characters", MetaData(), autoload_with=conn)
-        e = conn.execute(select(ch.c.reputation, ch.c.gilda, ch.c.profile).where(ch.c.id == ERIC)).one()
-        assert {r["target"] for r in e.reputation} == {"Atlantide", "Marta la Locandiera"}
-        assert e.gilda == {"nome": "Atlantidei", "ruolo": "Ombra"} and "da collegare" not in (e.profile or {}).get(
-            "alleanze", "")
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)

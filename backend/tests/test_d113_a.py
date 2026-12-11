@@ -18,8 +18,7 @@ docs/migrazione/archivio/D113_A.md).
 import random
 
 import pytest
-from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, func, pool, select
+from sqlalchemy import create_engine, func, pool, select, text
 
 from app import catalogo, config, creature, seed, status, titoli
 from app import engine as E
@@ -28,7 +27,7 @@ from app import status_istanze as SI
 from app import uso as USO
 from app.db import Base, SessionLocal, engine
 from app.models import Abilita, Character, Concessione, Consegna, Modificatore, Status, VoceFlag
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import prepara, verifica
 from test_d112_b import c as combattente
 from test_d112_b import scontro as scontro_pg
 from test_d112_c import dello_status, sid
@@ -44,10 +43,6 @@ FLAG_0033 = 33               # i comportamenti che tornano sugli status
 
 
 # ---------------------------------------------------------------- aiuti
-
-def revisione(n: str = "0036"):
-    return ScriptDirectory.from_config(_config()).get_revision(n).module
-
 
 def su() -> None:
     engine.dispose()
@@ -66,10 +61,6 @@ def conti(db) -> dict:
             "concessioni_da_status": db.scalar(select(func.count()).select_from(Concessione).where(Concessione.fonte_id.in_(ids)))}
 
 
-def autoincrement(conn) -> bool:
-    return revisione().ha_autoincrement(conn)
-
-
 # ================================================================ la revisione 0036
 
 
@@ -78,7 +69,7 @@ def test_the_models_create_voce_with_autoincrement(tmp_path):
     try:
         Base.metadata.create_all(eng)
         with eng.connect() as c:
-            assert autoincrement(c)
+            assert "AUTOINCREMENT" in c.execute(text("SELECT sql FROM sqlite_master WHERE name = 'voce'")).scalar()
     finally:
         eng.dispose()
 

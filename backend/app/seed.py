@@ -10,7 +10,7 @@ from . import (catalogo, catalogo_json, classi, concessioni, config, consegne, f
                statistiche, tempo, titoli)
 from .auth import hash_password
 from .db import SessionLocal
-from .models import Campaign, Character, Issue, Npc, User
+from .models import Campaign, Character, Issue, Npc, User, Voce
 from .serialize import rules_input
 
 # D516: il nome del mondo della campagna di esempio, come la revisione 0128 lo scrive sui DB esistenti (seme provvisorio)
@@ -259,6 +259,12 @@ def semina_catalogo(db: Session, file: dict | None = None) -> None:
         raise RuntimeError(f"Il file del seme non si importa: {esito.get('errori')}")
 
 
+def catalogo_se_manca(db: Session) -> None:
+    """Il catalogo di un DB senza nessuna voce (D539: le revisioni fanno solo lo schema)."""
+    if db.scalar(select(Voce.id).limit(1)) is None:
+        semina_catalogo(db)
+
+
 def seed(db: Session) -> None:
     """I dati di partenza di un DB nuovo (D529): il catalogo dal file del seme (`semina_catalogo`), il mondo dal suo
     file (app/mondo.py), e qui i dati di esempio: utenti, PG, PNG, gruppo, campagna, missioni."""
@@ -307,6 +313,7 @@ def seed_if_empty(db: Session) -> bool:
         # Mai gli utenti di sviluppo (password = nome utente) in produzione: il Master si crea da terminale
         print("STATISFY: database vuoto in produzione, nessun dato di esempio creato. "
               "Crea il Master con: python -m app.users create <nome> --role master", flush=True)
+        catalogo_se_manca(db)
         return False
     seed(db)
     return True

@@ -17,6 +17,7 @@ from sqlalchemy import select
 from . import accounts
 from .db import SessionLocal
 from .models import User
+from .seed import catalogo_se_manca
 
 MIN_PASSWORD = accounts.PASSWORD_MIN
 
@@ -46,6 +47,7 @@ def cmd_create(args) -> int:
             print(f"Esiste già un account '{name}' (anche con maiuscole diverse).")
             return 1
         pw = ask_password(name)
+        catalogo_se_manca(db)  # D539: un DB nuovo in produzione nasce qui, senza i dati di esempio
         user = accounts.create(db, name, pw, args.role, args.display or name)
         accounts.log(db, None, "crea", user.username, f"ruolo {args.role}")
         db.commit()

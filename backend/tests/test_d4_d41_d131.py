@@ -9,7 +9,6 @@
 import random
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 
 from app import engine as E
@@ -20,7 +19,6 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import AbilitaDato, Character
 from conftest import status_seed
-from migrations.runner import _config
 from test_d112_b import c, scontro
 from test_d112_e import nuovo_status, vincolata
 from test_passo7a import crea
@@ -219,35 +217,3 @@ def test_an_empty_duration_is_the_suggested_one_and_the_probability_is_rolled_li
           tiri={"proc:a.0:n1": 40}, reactions=False)
     [st] = s["combattenti"]["n1"]["status"]
     assert st["durata_s"] == 30
-
-
-# ================================================================ la revisione 0052
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0052").module
-
-
-def test_revision_0052_converts_there_and_back_and_keeps_the_behaviour():
-    rev = revisione()
-    vecchia = {"effetti": [{"azione": {"op": "status_applica", "status": "voce:7", "stack": 2, "turni": 3, "stat": "",
-                                       "valore": 5.0}, "probabilita": 40.0,
-                            "figli": [{"azione": {"op": "status_applica", "status": "voce:8", "stack": 1, "turni": 0,
-                                                  "valore": 0.0}, "probabilita": 100.0}]},
-                           {"azione": {"op": "danno"}, "probabilita": 30.0}],
-               "interazioni": [{"effetto": {"azione": {"op": "status_applica", "status": "voce:9",
-                                                       "finche_origine": True}}}]}
-    nuova_, n = rev.avanti(vecchia)
-    assert n == 3
-    e = nuova_["effetti"][0]
-    assert e["azione"]["applicazione"] == {"durata_s": 18, "perenne": False, "stack": 2, "valore": 5.0, "status_id": 7,
-                                           "finche_origine": False, "probabilita": 40.0} and e["probabilita"] == 100.0
-    assert e["figli"][0]["azione"]["applicazione"]["perenne"] and nuova_["effetti"][1]["probabilita"] == 30.0
-    assert nuova_["interazioni"][0]["effetto"]["azione"]["applicazione"]["finche_origine"]
-    assert rev.avanti(nuova_) == (nuova_, 0)  # idempotente
-    # la meccanica convertita è quella che il programma salva: si rilegge senza errori, uguale
-    m, errori = MECH.parse({"v": 1, "tipo": "skill", "effetti": nuova_["effetti"][:1]})
-    assert not errori
-    indietro, n, vuote = rev.indietro(nuova_)
-    assert (n, vuote) == (3, 0) and indietro["effetti"][0]["azione"]["status"] == "voce:7"
-    assert (indietro["effetti"][0]["azione"]["turni"], indietro["effetti"][0]["probabilita"]) == (3, 40.0)
-    assert rev.avanti(indietro)[0]["effetti"] == nuova_["effetti"]  # andata e ritorno: la stessa meccanica

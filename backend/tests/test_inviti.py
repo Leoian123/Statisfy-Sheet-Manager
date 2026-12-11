@@ -2,7 +2,6 @@
 password e l'account nasce giocatore; il link vale una volta sola e scade; il Master lo può ritirare."""
 from datetime import datetime, timedelta, timezone
 
-import pytest
 
 from app import config, inviti
 from app.db import SessionLocal
@@ -174,24 +173,3 @@ def test_l_account_nato_da_un_invito_crea_il_suo_pg(client, master):
     r = usa(client, invita(client, master)["segreto"], "nina")
     h = H(r.json()["token"])
     assert client.get("/api/characters", headers=h).json() == []  # nessun PG: il frontend lo porta a /crea
-
-
-@pytest.mark.revisione
-def test_revisione_0111_avanti_e_indietro(client, master):
-    """Indietro la tabella degli inviti si toglie (gli account nati da un invito restano); avanti torna vuota e lo
-    schema coincide con i modelli."""
-    from alembic import command
-    from sqlalchemy import inspect
-    from app.db import engine
-    from migrations.runner import _config, prepara, verifica
-    assert usa(client, invita(client, master)["segreto"], "resto").status_code == 201
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0110")
-    with engine.begin() as conn:
-        assert "invito" not in set(inspect(conn).get_table_names())
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0110"
-    assert verifica(engine) == []
-    login(client, "resto", "una-bella-frase")
-    assert client.get(f"{A}/inviti?tutti=true", headers=master).json() == []

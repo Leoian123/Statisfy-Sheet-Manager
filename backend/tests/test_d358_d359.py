@@ -1,16 +1,11 @@
 """D358: un innesco solo per tutti i sistemi; D359: sciogliere un party lo archivia (revisione 0075,
 docs/migrazione/REGOLE/regni.md, reputazione.md, associazioni.md)."""
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import MetaData, Table, inspect, select
 
-from app import config, gruppi, inneschi
-from app.db import SessionLocal, engine
-from app.models import Character, Innesco
+from app import gruppi, inneschi
+from app.db import SessionLocal
+from app.models import Character
 from conftest import id_regno
-from migrations.runner import _config, prepara, testa as _testa, verifica
 
 I, R = "/api/inneschi", "/api/regni"
 KELVIN, ERIC = 1, 2
@@ -172,50 +167,3 @@ def test_d359_sciogliere_un_party_lo_archivia(client, master):
     assert gid in {x["id"] for x in _ok(client.get("/api/gruppi", headers=master))["gruppi"]}
     with SessionLocal() as db:
         assert gruppi.insieme(db, db.get(Character, KELVIN), db.get(Character, ERIC))
-
-
-# ================================================================ la revisione 0075
-
-@pytest.mark.revisione
-def test_revisione_0075_converte_gli_inneschi_e_torna_indietro(client, master, caplog):
-    t = torneo(client, master)
-    r = tempio(client, master)
-    orologio(client, master, ora(client, master) + ANNO)
-    _ok(client.post(f"{I}/{t['id']}/registra", json={"nota": "fatto"}, headers=master))
-    solo_pg = crea(client, master, azione="avviso", proprietario={"tipo": "pg", "id": ERIC}, ogni_s=10)
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0074")
-    assert f"l'innesco {solo_pg['id']}" in caplog.text and "1 inneschi persi" in caplog.text
-    with engine.begin() as conn:
-        tab = set(inspect(conn).get_table_names())
-        assert "innesco" not in tab and {"innesco_regno", "innesco_reputazione"} <= tab
-        ir = Table("innesco_regno", MetaData(), autoload_with=conn)
-        rp = Table("innesco_reputazione", MetaData(), autoload_with=conn)
-        assert [(x.id, x.regno_id, x.testo) for x in conn.execute(select(ir)).all()] == \
-            [(t["id"], id_regno("valeria"), "Il torneo del re")]
-        assert [(x.pg_id, x.dio_id, x.delta) for x in conn.execute(select(rp)).all()] == \
-            [(KELVIN, r["bersaglio"]["id"], -3)]
-        assert {f["referred_table"] for f in inspect(conn).get_foreign_keys("regno_evento")
-                if f["constrained_columns"] == ["innesco_id"]} == {"innesco_regno"}
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0074"
-    assert "1 inneschi di regni, 0 contratti di vassallaggio e 1 inneschi di reputazione" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        righe = list(db.scalars(select(Innesco).order_by(Innesco.id)))
-        assert [(x.id, x.azione) for x in righe][0] == (t["id"], "avviso")  # lo stesso id: la storia lo indica
-        assert [x.azione for x in righe] == ["avviso", "reputazione"]
-    storia = _ok(client.get(f"{R}/storia?regno_id={id_regno('valeria')}", headers=master))
-    assert storia[-1]["innesco_id"] == t["id"]
-    # una seconda volta non cambia nulla; andata e ritorno di nuovo
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == _testa()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0074")
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []

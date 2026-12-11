@@ -9,7 +9,6 @@
 """
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import abilita, catalogo, classi
@@ -17,7 +16,6 @@ from app import pg_abilita as PA
 from app.db import SessionLocal
 from app.models import Classe, Npc, Voce, VoceFlag
 from conftest import id_classe, id_regno
-from migrations.runner import _config
 from test_passo7b import dai as dai_abilita
 from test_passo7b import nuova, scheda
 from test_passo8 import pg_id
@@ -223,9 +221,3 @@ def test_creation_choice_is_a_property_of_the_class(client, master, p2):
     client.patch(f"{K}/{druido}", json={"scelta_creazione": True}, headers=master)
     client.post(f"{K}/{druido}/archivia", headers=master)
     assert "Druido" not in nomi()
-
-
-# ---------------------------------------------------------------- la revisione 0026
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0026").module

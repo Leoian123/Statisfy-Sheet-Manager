@@ -3,18 +3,14 @@
 - D407: Guerriero, Ladro e Chierico concedono la loro abilità di partenza; il bestiario della Valle con ciò che lascia.
 - D408: lo scontro chiuso dà l'EXP (la regola del canone, numeri nella tabella `regola`) e il bottino ai presenti.
 - D409: il racconto della sessione, filtrato dalla visione per il giocatore."""
-import logging
 import random
 
-from alembic import command
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import concessioni, config, oggetti, regole, rules, sessioni
-from app.db import SessionLocal, engine
-from app.models import Character, CreaturaIstanza, Ricompensa, Scontro, SessionePresenza
-from conftest import con_bonus_exp, semina_revisioni, ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
-from migrations.runner import _config, prepara, verifica
+from app import concessioni, oggetti, regole, rules
+from app.db import SessionLocal
+from app.models import Character, CreaturaIstanza, Ricompensa, Scontro
+from conftest import con_bonus_exp, ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
 
 C = "/api/calendario"
 S = "/api/scontri"
@@ -111,11 +107,6 @@ def test_le_classi_concedono_la_loro_abilita_di_partenza(client, master, p2):
         sue = {a["nome"]: a for a in _ok(client.get(f"/api/characters/{pid}", headers=master))["abilita"]}
         assert nome in sue and sue[nome]["grado"] == 1, (classe, list(sue))
         assert not (set(ABILITA_PARTENZA) - {nome}) & set(sue)
-    # il seme è uno solo: rieseguirlo non aggiunge nulla, e gli id sono quelli del catalogo
-    with SessionLocal() as db:
-        ids = semina_revisioni(db, "0100")
-        assert ids == semina_revisioni(db, "0100")
-        assert set(ids["abilita"]) == set(ABILITA_PARTENZA) and set(ids["specie"]) == set(BESTIARIO_SEED)
 
 
 def test_le_creature_della_valle_portano_cio_che_lasciano(client, master):
@@ -245,34 +236,3 @@ def test_il_racconto_della_sessione(client, master, p1, p2):
     assert len(g1["scontri"]) == 1 and g1["ricompense"] == [] and "regole" not in g1
     assert {d["titolo"] for d in g1["diario"]} == {"Il granaio"}
     _ok(client.get(f"{C}/sessioni/99/racconto", headers=p1), 404)
-
-
-# ================================================================ la revisione 0100
-
-@pytest.mark.revisione
-def test_revisione_0100_avanti_e_indietro(client, master, p2, caplog):
-    """Indietro: presenze e ricompense si perdono (con un avviso), la taglia delle specie anche. Avanti di nuovo: le
-    tabelle tornano, il seme non nasce due volte."""
-    aria = _aria(client, p2)
-    _ok(client.put(f"{C}/sessioni/15/presenti", json={"pg_ids": [aria]}, headers=master))
-    with SessionLocal() as db:
-        db.add(Ricompensa(pg_id=aria, exp_pct=1.0, sessione_id=sessioni.id_di(db, 15)))
-        db.commit()
-        prima = semina_revisioni(db, "0100")
-        db.commit()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0099")
-    assert "ricompense registrate si perdono" in caplog.text
-    with engine.begin() as conn:
-        tabelle = set(inspect(conn).get_table_names())
-        assert not {"ricompensa", "sessione_presenza"} & tabelle
-        assert "taglia" not in {c["name"] for c in inspect(conn).get_columns("creatura")}
-        assert "sessione" not in {c["name"] for c in inspect(conn).get_columns("scontri")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0099"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert semina_revisioni(db, "0100") == prima
-        assert db.scalar(select(SessionePresenza.id)) is None

@@ -8,15 +8,11 @@
 - la revisione 0131 avanti, indietro e di nuovo avanti.
 """
 import pytest
-import sqlalchemy as sa
-from alembic import command
 from sqlalchemy import select
 
-from app import config
-from app.db import SessionLocal, engine
-from app.models import Character, Concessione, Consegna, MissioneOffertaPng, PgAbilita, Voce
+from app.db import SessionLocal
+from app.models import Character, Concessione, MissioneOffertaPng, Voce
 from conftest import KIT_COMUNE, id_classe, id_regno
-from migrations.runner import _config, prepara, verifica
 from test_blocco3_oggetti import _nuovo_pg
 from test_d525 import _offri_e_rifiuta, _vista
 from test_d83 import ha, mago, passiva_incantatore
@@ -191,67 +187,3 @@ def test_la_riga_del_master_vince_sull_istantanea(client, master, p1, monkeypatc
                             lambda self, chiave, eid, p: gradi.get(eid) if chiave == "obiettivo_id" else None)
         v = MI.per_giocatore(db, mis, [pg])
     assert [o["testo"] for o in v["obiettivi"]] == ["Tornare", "Restare"]
-
-
-# ================================================================ la revisione
-
-def _indietro():
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0130")
-
-
-def _avanti():
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0130"
-    assert verifica(engine) == []
-
-
-def test_revisione_0131_avanti_indietro_avanti(client, master, p2):
-    inc, did, kel = passiva_incantatore(), pg_id(client, master, "Dante"), pg_id(client, master, "Kelvin")
-    nato = _nuovo_pg(client, p2, "Odo", "Ladro")["id"]
-    dai_classe(client, master, did, classe_id=id_classe("Mago"))
-    dai_classe(client, master, kel, classe_id=id_classe("Mago"))
-    mia = _ok(client.post(D, json={"nome": "Dono"}, headers=master), 201)["id"]
-    prima = _borse(client, master)
-    _indietro()
-    with SessionLocal() as db:
-        assert db.scalar(select(Voce.id).where(Voce.tipo == "dotazione")) is None and db.get(Voce, mia) is None
-        assert not db.scalar(select(Concessione.vincolata).where(Concessione.oggetto_id == inc))
-        pa = sa.table("pg_abilita", sa.column("abilita_id"), sa.column("concessione_id"))  # lo schema di allora (D522)
-        assert set(db.scalars(sa.select(pa.c.concessione_id).where(pa.c.abilita_id == inc))) == {None}
-        guerriero = id_classe("Guerriero")
-        # la classe attuale di Kelvin non è più del ramo del Mago: la sua passiva resta com'è
-        pc = sa.table("pg_classe", *(sa.column(c) for c in ("pg_id", "classe_id", "livello_ottenuta", "acquisita_at")))
-        db.execute(pc.insert().values(pg_id=kel, classe_id=guerriero, livello_ottenuta=2, acquisita_at=""))
-        db.commit()
-    for nome in QUATTRO:
-        assert set(KIT_COMUNE) <= set(_kit(id_classe(nome))), nome
-    _avanti()
-    assert _kit(_comune()) == sorted(KIT_COMUNE)
-    with SessionLocal() as db:
-        for n in QUATTRO:
-            assert not set(_kit(id_classe(n))) & set(KIT_COMUNE)
-        cid = db.scalar(select(Concessione.id).where(Concessione.oggetto_id == inc))
-        assert db.get(Concessione, cid).vincolata
-        [a] = db.scalars(select(PgAbilita).where(PgAbilita.pg_id == did, PgAbilita.abilita_id == inc))
-        [b] = db.scalars(select(PgAbilita).where(PgAbilita.pg_id == kel, PgAbilita.abilita_id == inc))
-        assert (a.concessione_id, b.concessione_id) == (cid, None)
-        # ogni PG che c'è già risulta servito da ogni concessione della dotazione, una volta
-        for c in db.scalars(select(Concessione).where(Concessione.fonte_id == _comune())):
-            righe = list(db.scalars(select(Consegna).where(Consegna.concessione_id == c.id)))
-            assert {r.pg_id for r in righe if r.pg_id} == set(prima) and nato in prima
-            assert len({(r.pg_id, r.npc_id, r.creatura_id) for r in righe}) == len(righe)
-    assert _borse(client, master) == prima
-    # riletta, riscritta, archiviata e riportata: nessuno riceve il kit un'altra volta
-    com = _comune()
-    _ok(client.post(f"{D}/{com}/archivia", headers=master))
-    _ok(client.post(f"{D}/{com}/ripristina", headers=master))
-    dai_classe(client, master, nato, classe_id=id_classe("Chierico"))
-    dopo = _borse(client, master)
-    for k in prima:
-        assert all(dopo[k].get(n) == prima[k].get(n) for n in KIT_COMUNE), k
-    # di nuovo indietro e avanti: niente si raddoppia
-    _indietro()
-    _avanti()
-    assert _kit(_comune()) == sorted(KIT_COMUNE)

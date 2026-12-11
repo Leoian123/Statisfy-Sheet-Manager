@@ -15,18 +15,16 @@ import json
 import random
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, select
+from sqlalchemy import select
 
-from app import calcolo, config
+from app import calcolo
 from app import engine as E
 from app import modificatori as MOD
 from app import pg_abilita as PA
 from app import regni as RG
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Character, Concessione, Modificatore, Oggetto, PgAbilita, Rarita, Regno, Voce
 from conftest import id_regno
-from migrations.runner import _config, prepara, verifica
 from test_blocco3_oggetti import _copia, _nuovo_pg, _scheda
 from test_d489_regno_nascosto import ERIC, _nascondi, _vede
 from test_engine import TPL, ab as eab, base_state
@@ -205,30 +203,3 @@ def test_d521_il_valore_di_un_oggetto_per_rarita_ha_un_seme(client, master):
     grimorio = next(x for x in _ok(client.get("/api/catalogo/oggetti", headers=master))["oggetti"]
                     if x["nome"] == "Grimorio Basilare")
     assert grimorio["effettivi"]["valore"] == seme[grimorio["rarita"]] and "valore" in grimorio["dalla_regola"]
-
-
-# ================================================================ la revisione
-
-@pytest.mark.revisione
-def test_revisione_0130_avanti_indietro_avanti(client, master):
-    seme = _seme_rarita()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0129")
-    with engine.begin() as conn:  # alla 0129 una rarità non è ancora una voce (D534)
-        t = Table("rarita", MetaData(), autoload_with=conn)
-        assert all(v is None for v in conn.scalars(select(t.c.valore_oggetto)))
-        conn.execute(t.update().where(t.c.chiave == "raro").values(valore_oggetto=7))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0129"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        valori = {r.chiave: r.valore_oggetto for r in db.scalars(select(Rarita))}
-        assert valori["raro"] == 7 and valori["comune"] == seme["comune"]  # quello del Master resta suo
-        # idempotente: nessuna voce doppia
-        for tipo, nome in (("abilita", "Simbolo Sacro"), ("abilita", "Notte alla locanda"),
-                           ("oggetto", "Buono per una notte alla locanda")):
-            assert len(list(db.scalars(select(Voce).where(Voce.tipo == tipo, Voce.nome == nome)))) == 1
-        passiva = db.scalar(select(Voce.id).where(Voce.tipo == "abilita", Voce.nome == "Vesti di Stoffa"))
-        assert len([m for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == passiva))
-                    if m.derivata == "difesaMag"]) == 1

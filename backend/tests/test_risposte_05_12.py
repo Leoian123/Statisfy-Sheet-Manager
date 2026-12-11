@@ -12,23 +12,20 @@ revisione 0103). Un test per ogni punto.
 - D443: l'intensità di partenza; D444: la presenza.
 """
 import json
-import logging
 import random
 
 import pytest
-from alembic import command
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from app import calcolo, config, improvvisati, regole, risorse, rules, sessioni, tempo
 from app import engine as E
 from app import portatore_motore as PM
 from app import tipi_danno as TD
 from app import uso as USO
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, Npc, PgAbilita, UsoAbilita
 from conftest import con_bonus_exp, login
-from migrations.runner import _config, prepara, verifica
 from test_backlash import _dardo, _seme
 from test_d344_d350 import lega, specie
 from test_d401_d405 import _def, _gesto
@@ -459,30 +456,6 @@ def test_d444_nessuno_al_tavolo_e_il_pg_nuovo_entra_fra_i_presenti(client, maste
 
 
 # ================================================================ la revisione e le decisioni
-
-@pytest.mark.revisione
-def test_revisione_0103_avanti_e_indietro(client, master, caplog):
-    with SessionLocal() as db:
-        from app.models import SessioneTavolo
-        r = db.scalar(select(SessioneTavolo).order_by(SessioneTavolo.numero.desc()))
-        db.add(__import__("app.models", fromlist=["SessionePresenza"]).SessionePresenza(sessione_id=r.id, pg_id=1))
-        r.presenza_dichiarata = True
-        db.commit()
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0102")
-    with engine.begin() as conn:
-        assert "presenza_dichiarata" not in {c["name"] for c in inspect(conn).get_columns("sessione_tavolo")}
-        assert not any("tempo_lancio" in str(c.get("sqltext")) for c in inspect(conn).get_check_constraints("modificatore"))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0102"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert sessioni.presenza(db) == [1]  # la presenza scritta prima resta dichiarata
-        # D506 (revisione 0121, rieseguita da `prepara`): chi fugge non dà EXP
-        assert regole.valore(db, "exp_fuggiti_fattore") == 0.0
-
 
 def test_le_decisioni_sono_scritte(client):
     testo = "".join((config.BACKEND_DIR.parent / "docs" / "migrazione" / f).read_text(encoding="utf-8") for f in ("DECISIONI_GAME_DESIGN.md", "DECISIONI_TECNICHE.md"))

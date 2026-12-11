@@ -1,19 +1,14 @@
 """D489, risposte dell'autore del 7 dicembre dopo la revisione 0113: un regno nascosto resta «????» per chi non ne
 conosce l'esistenza, anche fuori dalla creazione; chi la conosce lo vede. Conoscerlo è la visione (D354, D373): il
 regno è un dato narrativo sì/no (revisione 0114, `visione.di_regno_id`)."""
-import logging
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, inspect, select
 
-from app import config
 from app import regni as RG
 from app import visione as V
-from app.db import SessionLocal, engine
-from app.models import Character, Regno, Visione
+from app.db import SessionLocal
+from app.models import Character, Regno
 from conftest import id_regno
-from migrations.runner import _config, prepara, verifica
 
 KELVIN, ERIC = 1, 2  # di p1 e di p2, cittadini di Valeria
 R, VIS = "/api/regni", "/api/visione"
@@ -242,32 +237,3 @@ def test_maschera(client):
         "a": {"id": None, "nome": "????", "nascosto": True, "archiviato": False}, "b": {"id": 7, "nome": "Altro"},
         "t": ["Fra Valeria e ????", "Frostlandia resta", "Ironhold (????)"], "n": 7}
     assert RG.maschera(x, {}) is x
-
-
-# ---------------------------------------------------------------- la revisione 0114
-
-@pytest.mark.revisione
-def test_revisione_0114_avanti_e_indietro(client, master, caplog):
-    _nascondi(client, master)
-    _visione(client, master, KELVIN, V.ESATTO)
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0113")
-    assert any("0114" in r.getMessage() for r in caplog.records)
-    with engine.begin() as conn:
-        assert "di_regno_id" not in {c["name"] for c in inspect(conn).get_columns("visione")}
-        v = Table("visione", MetaData(), autoload_with=conn)
-        assert "di_regno_id" not in str(v.c.keys())
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0113"
-    assert verifica(engine) == []
-    with engine.begin() as conn:
-        assert "di_regno_id" in {c["name"] for c in inspect(conn).get_columns("visione")}
-        assert "ix_visione_di_regno_id" in {i["name"] for i in inspect(conn).get_indexes("visione")}
-    # una seconda volta avanti non fa nulla (idempotente): si parte dall'ultima revisione
-    assert prepara(config.DATABASE_URL, copia=False)["da"] >= "0114"
-    # la riga di prima non c'è più: Kelvin non lo conosce
-    with SessionLocal() as db:
-        assert db.scalar(select(Visione).where(Visione.di_regno_id.is_not(None))) is None
-        assert not V.Lettore(db, db.get(Character, KELVIN)).conosce(db.get(Regno, id_regno("frostland")))

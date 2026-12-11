@@ -8,7 +8,6 @@
 - la revisione 0049 toglie inventario, bonus a mano e monete dalla scheda, avanti e indietro (D161, D59)."""
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -17,7 +16,6 @@ from app import oggetti as OG
 from conftest import voci_seme
 from app.db import SessionLocal
 from app.models import Character, CreaturaIstanza, OggettoIstanza
-from migrations.runner import _config
 from test_passo7b import npc_id
 from test_passo8 import pg_id
 
@@ -354,9 +352,3 @@ def test_preview_refuses_item_fields(client, master):
     for extra in ({"inventory": []}, {"item_bonus": {}}, {"equip": {}}, {"classe_id": 1}):
         assert client.post("/api/rules/preview", json={"stats": righe, **extra}, headers=master).status_code == 422
     assert client.post("/api/rules/preview", json={"stats": righe}, headers=master).status_code == 200
-
-
-# ---------------------------------------------------------------- revisione 0049
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0049").module

@@ -15,7 +15,6 @@ import random
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import risorse
@@ -26,7 +25,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, Particolarita, PgAbilita, Ticket
 from app.routers.scontri import pg_combatant, uso_azione
-from migrations.runner import _config, prepara
+from migrations.runner import prepara
 from test_api import kelvin_id
 from test_d61_d73 import riapprendi, usa
 from test_engine import ab
@@ -594,19 +593,14 @@ def test_the_specialization_request_carries_the_ability(client, master, p1):
 
 # ================================================================ la revisione 0034
 
-FILE_REVISIONE = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0034_d112_specializzazione_fonte.py"
 TABELLA_LEGAMI = "status_istanza_specializzazione"
-
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0034").module
 
 
 def test_the_words_of_d112_only(client):
     """Ciò che questo pacchetto scrive usa solo «abilità passiva», «abilità attiva», «specializzazione»."""
     radice = Path(__file__).resolve().parent.parent
     vietate = ("passiva generale", "passive generali", "passiva di nodo", "passive di nodo", "passiva di fine ciclo")
-    suoi = [FILE_REVISIONE, radice.parent / "docs" / "migrazione" / "archivio" / "D112_B.md",
+    suoi = [radice.parent / "docs" / "migrazione" / "archivio" / "D112_B.md",
             *(radice / "app" / f for f in ("pg_abilita.py", "uso.py", "engine.py", "richieste_abilita.py", "modificatori.py",
                                            "calcolo.py", "status_istanze.py", "concessioni.py", "models.py")),
             *(radice / "app" / "routers" / f for f in ("pg_abilita.py", "richieste_abilita.py", "scontri.py", "combat.py"))]

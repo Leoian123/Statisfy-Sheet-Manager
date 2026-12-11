@@ -7,12 +7,10 @@
 - la revisione 0046 avanti e indietro."""
 from pathlib import Path
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app.db import SessionLocal
 from app.models import Devozione, DonoStatistica
-from migrations.runner import _config
 from test_passo7a import cat as cat_abilita
 from test_passo7b import conosciute, npc_id, nuova, scheda
 from test_passo8 import pg_id, stat_id
@@ -251,9 +249,3 @@ def test_only_the_devotion_module_writes_the_table():
     for f in app.rglob("*.py"):
         if f.name not in ("models.py", "devozione.py"):
             assert "Devozione(" not in f.read_text(encoding="utf-8") and "select(Devozione" not in f.read_text(encoding="utf-8"), f.name
-
-
-# ---------------------------------------------------------------- la revisione 0046
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0046").module

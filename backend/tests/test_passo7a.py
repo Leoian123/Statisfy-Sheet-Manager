@@ -9,7 +9,6 @@
 - la Forgia scrive le definizioni nel catalogo; le abilità di oggi sulle schede non si convertono (D59);
 - la revisione 0013 su un DB di prima di Alembic, su uno alla 0012 e ritorno, su uno vuoto."""
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
@@ -19,16 +18,11 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, CategoriaSkill, Dio, IncantesimoSfera, Sfera
 from conftest import ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO, ABILITA_PARTENZA, ABILITA_OGGETTI, ABILITA_PRESET, voci_seme
-from migrations.runner import _config
 from test_forge import SKILL, save
 from test_passo6c3 import usa
 from test_scontri import give
 
 API = "/api/abilita"
-
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0013").module
 
 
 def cat(client, h) -> dict:

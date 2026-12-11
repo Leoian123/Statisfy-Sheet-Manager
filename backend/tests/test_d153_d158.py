@@ -8,18 +8,13 @@
 - D156: dio e dominio si archiviano separati;
 - D157: un dio nuovo deriva da «Luce» se c'è e non è archiviata, altrimenti da un'altra radice non archiviata;
 - D158: senza il nome del dominio il dio non si salva."""
-import logging
 
 import pytest
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, inspect, select
+from sqlalchemy import inspect, select
 
 from app import dei
 from app.db import SessionLocal, engine
 from app.models import Dominio
-from migrations.runner import _config, prepara, verifica
-from app import config
 from test_d145_d151 import _grado, _richieste
 from test_passo7b import dai as dai_abilita
 from test_passo7b import imposta, nuova
@@ -80,37 +75,6 @@ def test_gods_have_no_original_flag_the_domain_tree_says_it(client, master):
     assert all("origin" not in g for g in forgia)
     assert {g["name"] for g in forgia if g["domain_root"] == g["domain"]} == {"Luxor", "Umbranis"}
     chiedi(client, master, "POST", f"{C}/dei", 422, nome="Nessuno", dominio="Vuoto", originario=True)
-
-
-def _revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0048").module
-
-
-@pytest.mark.revisione
-def test_revision_0048_goes_back_and_forth(client, master, caplog):
-    rev = _revisione()
-    assert (rev.revision, rev.down_revision) == ("0048", "0047")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    # Solaria staccata da Luce: tornando indietro è originaria anche lei, perché lo dice l'albero
-    m = chiedi(client, master, "GET", f"{C}/magia", 200)
-    sole = una(m["domini"], nome="Sole")["id"]
-    chiedi(client, master, "PATCH", f"{C}/domini/{sole}", 200, genitore_id=None)
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0047")
-    dio = Table("dio", MetaData(), autoload_with=engine)
-    with engine.connect() as c:
-        flag = dict(c.execute(select(dio.c.chiave, dio.c.originario)).all())
-    assert {k for k, v in flag.items() if v} == {"luxor", "umbranis", "solaria"} and len(flag) == 8
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0047" and verifica(engine) == []
-    assert "l'albero dice lo stesso" in caplog.text
-    assert "originario" not in {c["name"] for c in inspect(engine).get_columns("dio")}
-    with SessionLocal() as db:
-        assert db.get(Dominio, sole).genitore_id is None and len(dei.definizioni(db)) == 8
 
 
 # ================================================================ D156

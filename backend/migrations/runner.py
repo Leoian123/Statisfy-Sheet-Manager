@@ -24,6 +24,8 @@ from sqlalchemy.exc import SAWarning
 
 HERE = Path(__file__).resolve().parent
 INI = HERE.parent / "alembic.ini"
+# D539: la prima revisione su disco, che riassume le precedenti, e l'ultimo commit che le aveva ancora tutte.
+PRIMA, COMMIT_DELLA_CATENA = "0136", "1d40634"
 
 
 class MigrazioneFallita(RuntimeError):
@@ -96,9 +98,14 @@ def backup(url: str, etichetta: str) -> Path | None:
     return dst
 
 
+def _conosciuta(rev: str | None) -> bool:
+    """La revisione è fra quelle su disco? (D539: la prima è la 0136, che riassume le precedenti)."""
+    return rev in {s.revision for s in ScriptDirectory.from_config(_config()).walk_revisions()}
+
+
 def prepara(url: str | None = None, *, copia: bool = True) -> dict:
-    """Porta il DB all'ultima revisione. DB vuoto: crea lo schema. DB senza Alembic (creato prima del passo 1):
-    la revisione iniziale lo adotta (aggiunge solo ciò che manca). Ritorna {da, a, copia}."""
+    """Porta il DB all'ultima revisione. DB vuoto: crea lo schema. Un DB di prima della revisione 0136 (o di un
+    programma più nuovo) si ferma qui, senza toccarlo (D539). Ritorna {da, a, copia}."""
     if url is None:
         from app import config
         url = config.DATABASE_URL
@@ -111,6 +118,11 @@ def prepara(url: str | None = None, *, copia: bool = True) -> dict:
         with eng.connect() as c:
             dati = bool(set(inspect(c).get_table_names()) - {"alembic_version"})
         salvata = None
+        if dati and not _conosciuta(prima):
+            raise MigrazioneFallita(
+                f"DB alla revisione {prima or 'iniziale'}, che questo programma non conosce. Se è più vecchio della "
+                f"{PRIMA}, prima va portato alla {PRIMA} con il programma del commit {COMMIT_DELLA_CATENA}. "
+                "Il DB non è stato toccato.")
         if dati:
             guasti = verifica(eng, schema=False)
             if guasti:

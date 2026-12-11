@@ -1,18 +1,10 @@
 """D486: come una classe si presenta a chi la sceglie (ruolo, frase d'atmosfera, «adatto a», colore, icona) e
 l'anteprima della creazione che è il PG che nascerebbe (revisione 0110)."""
-from conftest import id_classe, revisione, voci_seme
+from conftest import id_classe
 
 from app import classi
 
 K = "/api/classi"
-
-
-def test_la_revisione_0110_scrive_gli_stessi_valori_del_seme():
-    dalla_revisione = revisione("0110").SEME
-    campi = list(next(iter(dalla_revisione.values())))
-    seme = {v["nome"]: {k: v["dati"][k] for k in campi} for v in voci_seme("classe") if v["dati"]["icona"]}
-    assert dalla_revisione == seme
-    assert all(v["icona"] in classi.ICONE for v in seme.values())
 
 
 def test_la_creazione_mostra_come_la_classe_si_presenta(client, p1):

@@ -5,7 +5,6 @@ import random
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import status
@@ -18,7 +17,6 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import AbilitaDato, Character, Scontro, Status, StatusIstanzaAggiunta, VoceFlag
 from conftest import dai_abilita
-from migrations.runner import _config
 from test_scontri import start
 from test_status import sid
 from test_status_istanze import T, addosso, azione, dai, decisioni_aperte, scheda
@@ -28,10 +26,6 @@ PASSIVA_VUOTA = {"v": 1, "tipo": "passiva"}
 
 # D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
 pytestmark = pytest.mark.usefixtures("senza_maledizioni")
-
-
-def revisione(quale: str):
-    return ScriptDirectory.from_config(_config()).get_revision(quale).module
 
 
 def catalogo(client, master) -> dict:
@@ -239,11 +233,6 @@ def test_old_passives_without_datum_are_listed_and_do_not_act(client, master):
         db.add(VoceFlag(voce_id=aid, flag="resistenza", valore=None))
         db.commit()
         assert DC.senza_dato(db) == [{"id": aid, "nome": "Vecchia resistenza", "comportamento": "resistenza"}]
-    with engine.connect() as conn:
-        assert revisione("0041").elenca(conn) == [(aid, "Vecchia resistenza", "resistenza")]
-        # D127, D128 (revisione 0044): danno a turno e danno riflesso chiedono anche loro il dato
-        # D127 (0044) aggiunge i comportamenti con un tipo solo, D4/D41 (0052) l'immunità, D372 (0082) percepire e celare
-    assert revisione("0041").RICHIEDONO_DATO == tuple(f for f in DC.RICHIESTI if f not in DC.UN_SOLO and f not in ("immunita", "portata", "percepire", "celare"))
     a = next(x for x in catalogo(client, master)["abilita"] if x["id"] == aid)
     assert a["senza_dato"] == ["resistenza"]
     assert {"id": aid, "nome": "Vecchia resistenza", "comportamento": "resistenza"} in catalogo(client, master)["senza_dato"]

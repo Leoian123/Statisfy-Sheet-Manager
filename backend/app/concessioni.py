@@ -556,7 +556,7 @@ def _fonte(db: Session, fonte: Voce | int | FonteEsterna) -> Voce | FonteEsterna
     return v
 
 
-def _valide(db: Session, fonte: Voce | FonteEsterna, righe: Any) -> list[dict]:
+def valide(db: Session, fonte: Voce | FonteEsterna, righe: Any) -> list[dict]:
     if righe is None:
         return []
     solo_vincolate = _fonti_registrate()[fonte.tipo].solo_vincolate
@@ -877,7 +877,7 @@ def imposta(db: Session, fonte: Voce | int | FonteEsterna, righe: Any, *, applic
     Ritorna ciò che il Master è bene sappia. `fonte` può essere una fonte fuori dal catalogo (D264, `fonte_esterna`)."""
     v = _fonte(db, fonte)
     col = _colonna(v)
-    volute = _valide(db, v, righe)
+    volute = valide(db, v, righe)
     attuali = {c.id: c for c in db.scalars(select(Concessione).where(getattr(Concessione, col) == v.id)
                                            .order_by(Concessione.id))}
     tenute: set[int] = set()

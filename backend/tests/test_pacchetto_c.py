@@ -3,7 +3,6 @@ portata (D192); la formula legge una statistica di chi usa (D193); l'effetto a t
 scontri (D198); l'effetto aggiunto a un miracolo usa la sua potenza (D199); i tipi di danno ammessi in un miracolo
 (D200); la variante di un miracolo è una fonte come le altre (fine della scelta 3391); la revisione 0054."""
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 
 from app import gruppi, risorse
@@ -16,7 +15,6 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, M
 from app.models import Abilita, Character, Particolarita, PgAbilita
 from conftest import dai_abilita
-from migrations.runner import _config
 from test_d112_e import vincolata
 from test_d124_d126 import NOME, aura, con_aura, gruppo, nello_stato
 from test_passo7a import cat, crea, dio
@@ -327,9 +325,3 @@ def test_an_effect_added_to_a_miracle_in_use_uses_the_power_of_that_miracle(clie
     E.act(s, {"attore": "a", "abilita": "Preghiera", "bersagli": [], "forza": True})
     assert s["combattenti"]["a"]["hp"] == 10
     assert any("nessun miracolo in uso" in r["t"] for r in s["registro"])
-
-
-# ================================================================ la revisione 0054
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0054").module

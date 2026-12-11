@@ -39,8 +39,41 @@ HP_KELVIN, HP_MAX = 2410, 2890  # i punti vita di Kelvin nel seed di prova e il 
 pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0011").module
+DURATE = {"Veleno": 18,
+ "Bruciatura": 18,
+ "Sanguinamento": 18,
+ "Rigenerazione": 18,
+ "Gelo": 18,
+ "Congelato": 6,
+ "Stordito": 6,
+ "Sonno": 18,
+ "Immobilizzato": 12,
+ "Silenzio": 12,
+ "Disarmato": 12,
+ "Provocato": 12,
+ "Charme": 12,
+ "Confuso": 12,
+ "Invisibile": 18,
+ "Inafferrabile": 6,
+ "Rivelato": 18,
+ "Invulnerabile": 6,
+ "Marchio": 18,
+ "Vulnerabile": 18,
+ "Resistente": 18,
+ "Ferita grave": 18,
+ "Potenziato": 18,
+ "Indebolito": 18,
+ "Furto di vita": 18,
+ "Spine": 18,
+ "Scudo": 18,
+ "Legame": 18,
+ "Azione extra": 6,
+ "Reazione extra": 6,
+ "Lancio doppio": 6,
+ "Modifica": 18,
+ "Bagnato": 30,
+ "Debolezza post-mortem": 3600,
+ "Slancio di rinascita": 1800}
 
 
 def hp(client, master, i=1):
@@ -108,7 +141,7 @@ def test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_defau
     assert cat["turno_secondi"] == 6
     # «All In» (passo 9) ha la sua durata, 10 turni: si prova in tests/test_passo9.py
     durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI}
-    assert {k: v for k, v in durate.items() if v is not None} == revisione().DURATE
+    assert {k: v for k, v in durate.items() if v is not None} == DURATE
     assert [k for k, v in durate.items() if v is None] == ["Neutrale", "Salvavita", "Forma"]
     assert (durate["Stordito"], durate["Veleno"], durate["Scudo"], durate["Silenzio"]) == (6, 18, 18, 12)
     assert (durate["Debolezza post-mortem"], durate["Slancio di rinascita"]) == (3600, 1800)
@@ -676,6 +709,3 @@ def test_resource_values_are_written_rounded_down_and_kept_exact(client, master,
     assert [r["t"] for r in s["registro"]] == ["Prova subisce 10 danni puro. HP 89.", "Prova recupera 5 HP. HP 94."]
     assert cb["hp"] == pytest.approx(94.8)
     assert rules.resource_errors({"hp": 3000.7}, {"hp": 2890}) == ["HP oltre il massimo (3.000 su 2.890)."]
-
-
-# ================================================================ revisione 0011

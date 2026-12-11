@@ -1,21 +1,17 @@
 """D361–D364, D366: togliere una maledizione sola, le maledizioni di PNG ed esemplari, il Maleficium senza regole sue,
 il controllo dei pet con l'Autorità, il giocatore che rinomina il suo pet (revisione 0076;
 docs/migrazione/REGOLE/maledizioni.md e famigli.md)."""
-import logging
 import math
 import random
 import re
 from pathlib import Path
 
-from alembic import command
-import pytest
 from sqlalchemy import select
 
 from app import engine as E
 from app import dei, status, tipi_danno as TD
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Statistica, VoceFlag
-from migrations.runner import _config, verifica
 from test_d340_d343 import BRACCIO, PG, maledizioni, nuova, scheda
 from test_d344_d350 import FAM, famigli, lega, specie
 from test_missioni import ERIC, KELVIN
@@ -136,23 +132,6 @@ def test_d364_il_controllo_cresce_con_l_autorita(client, master):
     with SessionLocal() as db:
         aut_id = db.scalar(select(Statistica.voce_id).where(Statistica.codice == "AUT"))
         assert db.get(VoceFlag, (aut_id, "autorita")) is not None
-
-
-@pytest.mark.revisione
-def test_revisione_0076_da_il_flag_all_autorita_e_torna_indietro(client, caplog):
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0075")
-    with SessionLocal() as db:
-        assert db.scalars(select(VoceFlag).where(VoceFlag.flag == "autorita")).first() is None
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"), engine.connect() as conn:
-        command.upgrade(_config(conn), "head")
-    assert "Revisione 0076" in caplog.text
-    with SessionLocal() as db:
-        [f] = db.scalars(select(VoceFlag).where(VoceFlag.flag == "autorita")).all()
-        assert db.get(Statistica, f.voce_id).codice == "AUT"
-    assert verifica(engine) == []
 
 
 # ================================================================ D366

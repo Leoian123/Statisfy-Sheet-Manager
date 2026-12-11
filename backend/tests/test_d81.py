@@ -10,7 +10,6 @@
 - la revisione 0023 avanti e indietro, su un database vuoto, rieseguita."""
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import concessioni
@@ -18,7 +17,6 @@ from app import pg_abilita as PA
 from app import status_istanze as SI
 from app.db import SessionLocal
 from app.models import Character, Concessione, Npc, PgAbilita, UsoAbilita, UsoNodo
-from migrations.runner import _config
 from test_d61_d73 import riapprendi, storico, usa
 from test_passo7b import dai as dai_abilita
 from test_passo7b import imposta, nuova, scheda
@@ -406,9 +404,3 @@ def test_giving_a_granted_skill_makes_it_personal_beside_the_grant(client, maste
     dai_abilita(client, master, spada, atteso=422)                     # ora la conosce già di suo
     togli_titolo(client, master, 1, tid)
     assert [(a["id"], a["grado"], a["usi"], a["provvisoria"]) for a in di(client, master, spada)["sue"]] == [(sua["id"], 2, 1, False)]
-
-
-# ================================================================ la revisione 0023
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0023").module

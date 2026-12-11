@@ -1,5 +1,6 @@
 """Passo 1 della migrazione a entità (D5): Alembic, foreign key attive, copie datate, verificatore, catalogo `voce`."""
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app import catalogo
 from app.db import SessionLocal, engine
 from app.models import Character, Voce
-from conftest import pre_alembic
+from migrations import runner
 from migrations.runner import MigrazioneFallita, corrente, prepara, testa, verifica
 
 MIGRAZIONI = Path(__file__).resolve().parents[1] / "migrations"
@@ -43,79 +44,54 @@ def test_empty_db_gets_full_schema_without_copy(tmp_path):
     eng.dispose()
 
 
-def test_pre_alembic_db_is_adopted_with_a_dated_copy(tmp_path):
-    url = _url(tmp_path)
+@pytest.fixture
+def revisione_nuova(tmp_path, monkeypatch):
+    """Le migrazioni come le avrà il programma alla prossima revisione: quelle di oggi, più una che non fa nulla."""
+    vecchia, nuova = testa(), "9999"
+    qui = tmp_path / "migrazioni"
+    shutil.copytree(MIGRAZIONI, qui, ignore=shutil.ignore_patterns("__pycache__"))
+    (qui / "versions" / f"{nuova}_prova.py").write_text(
+        f"revision = {nuova!r}\ndown_revision = {vecchia!r}\n\n\ndef upgrade():\n    pass\n", encoding="utf-8")
+
+    def attiva() -> tuple[str, str]:
+        monkeypatch.setattr(runner, "HERE", qui)
+        return vecchia, nuova
+    return attiva
+
+
+def _db_con_dati(url: str):
     prepara(url)
-    pre_alembic(url)
     eng = create_engine(url)
     with eng.begin() as c:
         c.execute(text("INSERT INTO users (username, password_hash, display_name, role) VALUES ('m', 'h', 'M', 'master')"))
-    esito = prepara(url)
-    assert esito["da"] is None and esito["a"] == testa()
-    copia = Path(esito["copia"])
-    assert re.fullmatch(r"db-backup-\d{4}-\d{2}-\d{2}-\d{6}-pre-" + testa() + r"\.db", copia.name) and copia.exists()
-    assert "alembic_version" not in inspect(create_engine(f"sqlite:///{copia.as_posix()}")).get_table_names()
-    with eng.connect() as c:  # i dati restano
-        assert c.execute(text("SELECT username FROM users")).scalars().all() == ["m"]
-    assert verifica(eng) == []
-    eng.dispose()
-
-
-def _vecchi_legami(url, segreto="NULL", rivelato="'[]'"):
-    """Un DB di prima di Alembic con le colonne dei segreti ancora nei legami (come il DB reale)."""
-    prepara(url)
-    pre_alembic(url)
-    eng = create_engine(url)
-    with eng.begin() as c:
-        c.execute(text("ALTER TABLE legami ADD COLUMN segreto JSON"))
-        c.execute(text("ALTER TABLE legami ADD COLUMN rivelato_a JSON NOT NULL DEFAULT '[]'"))
-        c.execute(text("INSERT INTO users (username, password_hash, display_name, role) VALUES ('m', 'h', 'M', 'master')"))
-        for nome in ("Ada", "Ugo"):  # i due capi del legame: senza, la 0133 lo toglie
-            c.execute(text("INSERT INTO mappa_persone (nome, nota, created_at) VALUES (:n, '', '')"), {"n": nome})
-        c.execute(text("INSERT INTO legami (autore_id, da, a, tipo, nota, reciproco, visibilita, visibile_a, segreto, "
-                       f"rivelato_a, created_at, updated_at) VALUES (1, 'per:1', 'per:2', 'alleato', 'n', 0, 'tutti', '[]', "
-                       f"{segreto}, {rivelato}, '', '')"))
     return eng
 
 
-def test_old_secret_columns_are_dropped_when_empty(tmp_path):
-    url = _url(tmp_path)
-    eng = _vecchi_legami(url)
-    prepara(url)
-    cols = {c["name"] for c in inspect(eng).get_columns("legami")}
-    assert not {"segreto", "rivelato_a"} & cols
-    with eng.connect() as c:
-        assert c.execute(text("SELECT nota FROM legami")).scalars().all() == ["n"]
-    eng.dispose()
+def test_a_db_one_revision_behind_is_migrated_with_a_dated_copy(tmp_path, revisione_nuova):
+    eng = _db_con_dati(_url(tmp_path))
+    vecchia, nuova = revisione_nuova()
+    esito = prepara(_url(tmp_path))
+    assert (esito["da"], esito["a"]) == (vecchia, nuova)
+    copia = Path(esito["copia"])
+    assert re.fullmatch(r"db-backup-\d{4}-\d{2}-\d{2}-\d{6}-pre-" + nuova + r"\.db", copia.name) and copia.exists()
+    prima = create_engine(f"sqlite:///{copia.as_posix()}")
+    assert corrente(prima) == vecchia
+    for e in (prima, eng):  # i dati restano, nella copia e nel DB
+        with e.connect() as c:
+            assert c.execute(text("SELECT username FROM users")).scalars().all() == ["m"]
+        e.dispose()
 
 
-def test_old_secret_columns_with_data_stop_the_migration(tmp_path):
-    url = _url(tmp_path)
-    eng = _vecchi_legami(url, segreto="'\"un segreto\"'")
-    with pytest.raises(RuntimeError, match="segreto"):
-        prepara(url)
-    # nulla è cambiato: niente revisione registrata, colonne e dati al loro posto
-    assert "alembic_version" not in inspect(eng).get_table_names() or corrente(eng) is None
-    assert {"segreto", "rivelato_a"} <= {c["name"] for c in inspect(eng).get_columns("legami")}
-    eng.dispose()
-
-
-def test_verifier_finds_broken_foreign_keys_and_blocks_migration(tmp_path):
-    url = _url(tmp_path)
-    prepara(url)
-    pre_alembic(url)
-    eng = create_engine(url)
+def test_verifier_finds_broken_foreign_keys_and_blocks_migration(tmp_path, revisione_nuova):
+    eng = _db_con_dati(_url(tmp_path))
     with eng.begin() as c:  # una riga orfana entrata quando le foreign key erano spente
         c.execute(text("PRAGMA foreign_keys=OFF"))
-        c.execute(text("INSERT INTO characters (owner_id, name, name_key, classe, level, exp_pct, regno, pvp, corone, "
-                       "scellini, gilda, stats, item_bonus, equip, magia, resources, titles, skills, active_skills, "
-                       "talents, inventory, pets, curses, quests, reputation, combat) VALUES (77, 'X', 'x', '', 1, 0, '', "
-                       "'Bianco', 0, 0, '{}', '[]', '{}', '{}', '{}', '{}', '[]', '[]', '[]', '[]', '[]', '[]', '[]', "
-                       "'[]', '[]', '{}')"))
+        c.execute(text("INSERT INTO voce_flag (voce_id, flag) VALUES (77, 'fede')"))
     assert any("foreign key violata" in p for p in verifica(eng, schema=False))
+    vecchia, _ = revisione_nuova()
     with pytest.raises(MigrazioneFallita, match="prima della migrazione"):
-        prepara(url)
-    assert not [p for p in tmp_path.iterdir() if "backup" in p.name]  # nessuna copia: non si è migrato nulla
+        prepara(_url(tmp_path))
+    assert corrente(eng) == vecchia and not [p for p in tmp_path.iterdir() if "backup" in p.name]
     eng.dispose()
 
 

@@ -7,7 +7,6 @@
 """
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -19,7 +18,6 @@ from app import ricariche as RIC
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Modificatore, Particolarita, PgAbilita, Ricarica
-from migrations.runner import _config
 from test_d61_d73 import riapprendi, usa
 from test_d81 import applica as applica_status
 from test_d81 import di as istanze_di
@@ -468,12 +466,3 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
             return False
         assert not rifiutata(voce_id=pid, abilita_id=dardo)
         assert rifiutata(voce_id=pid) and rifiutata(voce_id=pid, abilita_id=dardo, derivata_id=1)
-
-
-# ================================================================ la revisione 0029
-
-FILE_REVISIONE = "0029_ricariche_d96_d98.py"
-
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0029").module

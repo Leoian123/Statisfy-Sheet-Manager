@@ -9,20 +9,16 @@
 - D459: il kit comune alla creazione.
 - La revisione 0105 avanti e indietro.
 """
-import logging
 import random
 
-from alembic import command
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import concessioni, config
+from app import concessioni
 from app import engine as E
 from app import mech as MECH
-from app.db import SessionLocal, engine
-from app.models import Character, Concessione, Oggetto, Voce
+from app.db import SessionLocal
+from app.models import Character, Concessione, Voce
 from app.routers.scontri import pg_combatant
-from migrations.runner import _config, prepara, verifica
 from test_d410_d415 import _file, _importa
 from test_engine import base_state
 from test_oggetti_a import CAT, istanze, nuovo
@@ -206,26 +202,3 @@ def test_d458_monete_a_caso_e_drop_raro(client, master, monkeypatch):
         dente = db.scalar(select(Voce.id).where(Voce.tipo == "oggetto", Voce.nome == "Dente di topo"))
         c = db.scalar(select(Concessione).where(Concessione.fonte_id == topo, Concessione.oggetto_id == dente))
         assert c.parametri["probabilita"] == 10
-
-
-# ================================================================ la revisione
-
-@pytest.mark.revisione
-def test_revisione_0105_avanti_e_indietro(client, master, caplog):
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0104")
-    with engine.begin() as conn:
-        assert "danno_base" not in {c["name"] for c in inspect(conn).get_columns("oggetto")}
-        assert "valore_oggetto" not in {c["name"] for c in inspect(conn).get_columns("rarita")}
-    assert any("danno base di" in m for m in caplog.messages)
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0104"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        spada = db.scalar(select(Voce.id).where(Voce.tipo == "oggetto", Voce.nome == "Spada di Ferro"))
-        assert db.get(Oggetto, spada).danno_base == 20  # il seme riscrive ciò che la colonna aveva perso
-        n = db.scalar(select(Voce.id).where(Voce.tipo == "abilita", Voce.nome == "Colpo d'arma"))
-        assert db.get(Oggetto, spada).uso_id == n
-        assert len(list(db.scalars(select(Voce).where(Voce.nome == "Colpo d'arma")))) == 1  # idempotente

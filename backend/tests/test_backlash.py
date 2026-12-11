@@ -1,18 +1,14 @@
 """D391 (revisione 0095): il backlash dai dati. Il livello di lancio è il livello richiesto; lo scarto della sfera
 peggiore, la sfera pura e la coppia peggiore sono fattori con un peso che è una regola; i fattori situazionali sono
 modificatori (`rischio_backlash`) su status e passive; un solo d100 al lancio; le fasce sono regole e status."""
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import MetaData, Table, inspect, select
+from sqlalchemy import select
 
 from app import backlash as BL
-from app import calcolo, config, regole, rules, status_istanze as SI
-from app.db import SessionLocal, engine
-from app.models import Character, Modificatore, StatusIstanza, UsoAbilita, Voce
+from app import regole, rules, status_istanze as SI
+from app.db import SessionLocal
+from app.models import Character, StatusIstanza, UsoAbilita, Voce
 from app.richieste_abilita import ContenutoIncantesimo
-from migrations.runner import _config, prepara, verifica
 from test_passo7a import cat, crea, sfera, una
 from test_passo7b import dai
 from test_passo7c import API, DARDO, conoscenza
@@ -20,16 +16,20 @@ from test_sfere_dei import preview, sfere_di
 from test_forge import kelvin_id
 from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo
-from conftest import semina_revisioni, sfere_seed
+from conftest import sfere_seed
 
 SENZA_RICARICA = {"valore": 0, "unita": "turni"}  # D465: «nessuna ricarica» è uno 0 scritto
 
 
 def _seme() -> dict:
+    """Gli id di ciò che il catalogo di partenza ha per il backlash (D391)."""
     with SessionLocal() as db:
-        ids = semina_revisioni(db, "0095", "0096")  # idempotente: ritorna gli id di ciò che c'è già
-        db.commit()
-    return ids
+        def voce(tipo: str, nome: str) -> int:
+            return db.scalars(select(Voce.id).where(Voce.tipo == tipo, Voce.nome == nome)).one()
+        return {"fasce": {k: voce("status", f"Backlash {k}")
+                          for k in ("minore", "moderato", "maggiore", "grave", "catastrofico")},
+                "situazionali": {n: voce("status", n) for n in ("Fatica magica", "Concentrazione spezzata")},
+                "protezione": voce("abilita", "Protezione dal backlash"), "apoteosi": voce("status", "Apoteosi")}
 
 
 def _dardo(client, master, livello=5, grado_vis=2) -> int:
@@ -118,9 +118,6 @@ def test_modificatori_probabilita_e_rischio_della_meccanica():
     assert rules.backlash_esito(pezzi, {**R, "pct_per_punto": 0}, [], rischio=30)["probabilita"] == 0
     # senza regole (un'abilità fuori dal catalogo) conta solo il rischio della meccanica
     assert rules.backlash_esito(None, None, [], rischio=15)["probabilita"] == 15
-
-
-# ---------------------------------------------------------------- il seme e le regole
 
 
 # ---------------------------------------------------------------- al lancio
@@ -252,32 +249,6 @@ def test_la_forgia_stima_con_la_stessa_funzione(client, master):
     assert preview(client, master, "spells", {**d, "risk": {"fonti": [{"id": fatica, "n": 0}]}})["steps"][4] == "Fattori del backlash: ognuno da 1 a 99 volte."
 
 
-# ---------------------------------------------------------------- la revisione
-
-@pytest.mark.revisione
-def test_revisione_0095_avanti_e_indietro(client, master, caplog):
-    iid = _dardo(client, master)
-    uid = _lancia(client, master, iid, tiro=100)["uso"]["id"]
-    ids = _seme()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0094")
-    assert "modificatori sul rischio di backlash tolti" in caplog.text
-    with engine.begin() as conn:
-        assert "backlash" not in {c["name"] for c in inspect(conn).get_columns("uso_abilita")}
-        flag = Table("voce_flag", MetaData(), autoload_with=conn)
-        assert not conn.execute(select(flag).where(flag.c.flag.like("backlash_%"))).all()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0094"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.get(UsoAbilita, uid).backlash is None  # nessuna conversione
-        # le fasce tornano con il loro flag (gli status c'erano ancora); le righe sul rischio tolte non tornano
-        assert {f["chiave"]: f["status_id"] for f in BL.regole_di(db)["fasce"]} == ids["fasce"]
-        assert not db.scalars(select(Modificatore).where(Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)).all()
-
-
 # ---------------------------------------------------------------- 2026-12-04: la libertà della magia (revisione 0096)
 
 def test_le_sfere_di_un_incantesimo_sono_quante_si_vuole():
@@ -350,25 +321,3 @@ def test_la_forgia_stima_l_apoteosi_come_ogni_fonte(client, master):
     d["risk"] = {"fonti": [{"id": ids["apoteosi"], "n": 1}]}
     b = preview(client, master, "spells", d)["computed"]["backlash"]
     assert (b["punti"], b["probabilita"]) == (0, 0)
-
-
-@pytest.mark.revisione
-def test_revisione_0096_semina_l_apoteosi(client, master):
-    ids = _seme()
-    with SessionLocal() as db:  # lo status di prima cambia nome: è del Master, e la revisione ne semina uno nuovo
-        v = db.get(Voce, ids["apoteosi"])
-        v.nome, v.nome_norm = "Ascesa", "ascesa"
-        db.commit()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0095")
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0095"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        nuovo = db.scalar(select(Voce.id).where(Voce.tipo == "status", Voce.nome_norm == "apoteosi"))
-        assert nuovo is not None and nuovo != ids["apoteosi"]
-        assert [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
-            select(Modificatore).where(Modificatore.voce_id == nuovo))] == [(calcolo.RISCHIO_BACKLASH, "tetto", 0)]
-        assert db.get(Voce, ids["apoteosi"]).nome == "Ascesa"  # quello del Master non si tocca
-    assert _seme()["apoteosi"] == nuovo  # idempotente

@@ -221,39 +221,3 @@ def test_le_parti_viaggiano_con_il_catalogo(client, master):
     (riga,) = voce["righe"]["oggetto_parte"]
     assert (riga["testo"], riga["modo"], riga["grado_min"]) == (CHIARO, "sostituisce", 2)
     assert riga["abilita_id"]["nome"] == "Decifrare"
-
-
-@pytest.mark.revisione
-def test_revisione_0122_avanti_e_indietro(client, master, caplog):
-    """All'indietro le rivelazioni e le parti si tolgono; avanti tornano tabella, colonna e indice."""
-    import importlib.util
-    import logging
-    from pathlib import Path
-
-    from alembic import command
-    from sqlalchemy import inspect
-
-    from app import config
-    from app.db import engine
-    from migrations.runner import _config, prepara, verifica
-    f = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0122_testo_a_parti.py"
-    spec = importlib.util.spec_from_file_location("rev0122_test", f)
-    rev = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(rev)
-    oid = _lettera(client, master, [{"testo": "Uno."}])
-    _ok(_rivela(client, master, _parti(client, master, oid)[0]["id"]))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), rev.down_revision)
-    assert any("0122" in r.getMessage() for r in caplog.records)
-    with engine.begin() as conn:
-        assert "di_parte_id" not in {c["name"] for c in inspect(conn).get_columns("visione")}
-        assert "oggetto_parte" not in inspect(conn).get_table_names()
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []
-    with engine.begin() as conn:
-        assert "di_parte_id" in {c["name"] for c in inspect(conn).get_columns("visione")}
-        assert "ix_visione_di_parte_id" in {i["name"] for i in inspect(conn).get_indexes("visione")}
-        assert "oggetto_parte" in inspect(conn).get_table_names()

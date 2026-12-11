@@ -11,14 +11,12 @@
 
 import pytest
 from conftest import ABILITA_PARTENZA
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import pg_abilita as PA
 from app import progresso as PR
 from app.db import SessionLocal
 from app.models import Character, Insight, PgAbilita
-from migrations.runner import _config
 from test_d61_d73 import riapprendi
 from test_d81 import applica, di, nuovo_status, togli_status
 from test_d88_d90 import avanza, avvisi_master, blocca, consegna, sua, vicino
@@ -447,9 +445,3 @@ def test_a_grant_row_that_changes_object_is_a_new_grant(client, master):
                                                                       "parametri": {"grado": 3}}]}, headers=master)
     assert r.status_code == 200, r.text
     assert stato(client, master, lancia) == [(4, 0)] and stato(client, master, spada) == [(6, 24.41)] and _conto() == (2, [1])
-
-
-# ================================================================ la revisione 0028
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0028").module

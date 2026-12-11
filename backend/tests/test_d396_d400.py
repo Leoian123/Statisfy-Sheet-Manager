@@ -8,27 +8,22 @@
 - D399: una cura su un alleato a terra (non morto) lo rialza (i test del motore stanno in test_engine.py).
 - D400: un esemplare usa in combattimento le abilità della sua specie; ricariche e usi stanno su di lui.
 """
-import logging
 import random
 
-from alembic import command
-import pytest
-from sqlalchemy import JSON, Column, Integer, MetaData, Table, inspect, select
+from sqlalchemy import select
 
 from app import abilita as AB
-from app import catalogo, classi, famigli, regole, ricariche, risorse
+from app import catalogo, famigli, regole, ricariche, risorse
 from app import engine as E
 from app import pg_abilita as PA
 from app import portatore_motore as PM
 from app import serialize
 from app import status as ST
 from app import uso as USO
-from app import config
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, PgAbilita, Ricarica, UsoAbilita
-from conftest import semina_revisioni, id_classe, id_regno
-from migrations.runner import _config, prepara, verifica
+from conftest import id_classe, id_regno
 from test_d112_b import chiudi
 from test_d344_d350 import _ok, lega, specie
 from test_d61_d73 import riapprendi
@@ -133,27 +128,6 @@ def test_d397_il_mago_nasce_con_vis_e_il_dardo_arcano_e_lo_lancia_subito(client,
     assert s["combattenti"]["n1"]["hp"] < 1000 and s["combattenti"]["p1"]["mp"] == mp - 20
 
 
-def test_d397_il_seme_della_revisione_0098_e_idempotente(client):
-    """Il seme della revisione 0098, richiamato su un DB che lo ha già, non cambia nulla."""
-    with SessionLocal() as db:
-        prima = semina_revisioni(db, "0098")
-        assert semina_revisioni(db, "0098") == prima
-        dardo = AB.per_id(db, prima["dardo"])
-        assert dardo.voce.nome == "Dardo arcano" and dardo.livello_lancio == 1
-        assert dardo.mech["tiro_colpire"] is False and dardo.mech["cooldown"] == {"valore": 1, "unita": "turni"}
-        mago = classi.per_nome(db, "Mago")
-        assert "Dardo arcano" in mago.voce.descrizione and "Dardo Magico" not in mago.voce.descrizione
-        # un DB di prima: l'incantesimo si chiama ancora «Dardo Magico». La revisione lo rinomina per id, e il nome di
-        # prima resta un altro nome; nulla nasce due volte
-        dardo.voce.nome, dardo.voce.nome_norm = "Dardo Magico", "dardo magico"
-        db.flush()
-        assert semina_revisioni(db, "0098") == prima
-        db.expire_all()
-        assert AB.per_id(db, prima["dardo"]).voce.nome == "Dardo arcano"
-        assert catalogo.trova(db, "abilita", "Dardo Magico", "incantesimo").id == prima["dardo"]
-        db.rollback()
-
-
 # ================================================================ D398
 
 def test_d398_il_nucleo_magico_e_una_skill_con_gradi_che_abbassa_il_divisore(client, master):
@@ -230,52 +204,3 @@ def test_d400_una_concessione_nuova_della_specie_arriva_agli_esemplari(client, m
     _ok(client.patch(f"/api/catalogo/creature/{sid}", json={"concessioni": []}, headers=master))
     with SessionLocal() as db:
         assert PA._righe(db, db.get(CreaturaIstanza, eid)) == []
-
-
-# ================================================================ la revisione 0098
-
-@pytest.mark.revisione
-def test_revisione_0098_avanti_e_indietro(client, master, caplog):
-    """Indietro: `characters.magia` torna con il grado del nucleo, le ricariche degli esemplari si perdono. Avanti di
-    nuovo: il nucleo torna un'istanza, le colonne `creatura_id` tornano, il seme non nasce due volte."""
-    nid = dai(client, master, _nucleo(), pid=ERIC, grado=3)["id"]
-    morso = _morso(client, master)
-    sid = specie(client, master, concessioni=[{"oggetto_id": morso, "vincolata": True}])
-    eid = lega(client, master, specie_id=sid)["id"]
-    with SessionLocal() as db:
-        ricariche.imposta(db, db.get(CreaturaIstanza, eid), morso, 12)
-        db.commit()
-        prima = semina_revisioni(db, "0098")
-        db.commit()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0097")
-    assert "«ricarica» degli esemplari si perdono" in caplog.text
-    with engine.begin() as conn:
-        assert "creatura_id" not in {c["name"] for c in inspect(conn).get_columns("ricarica")}
-        magia = dict(conn.execute(text_select_magia()).all())
-        assert magia[ERIC] == {"nucleo": 3, "talenti": 0}
-        conn.execute(PgAbilitaT.delete().where(PgAbilitaT.c.id == nid))  # come prima di D398: solo il campo
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0097"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert serialize.magia_di(db, db.get(Character, ERIC)) == {"nucleo": 3}
-        assert semina_revisioni(db, "0098") == prima
-        e = db.get(CreaturaIstanza, eid)
-        assert [x.abilita_id for x in PA._righe(db, e)] == [morso]
-
-
-def _nucleo() -> int:
-    with SessionLocal() as db:
-        return AB.con_flag(db, AB.FLAG_NUCLEO_MAGICO)[0].voce_id
-
-
-_MD = MetaData()
-PgAbilitaT = Table("pg_abilita", _MD, Column("id", Integer, primary_key=True))
-_Characters = Table("characters", MetaData(), Column("id", Integer, primary_key=True), Column("magia", JSON))
-
-
-def text_select_magia():
-    return select(_Characters.c.id, _Characters.c.magia)

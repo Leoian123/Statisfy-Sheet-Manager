@@ -372,45 +372,6 @@ def test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta(client, master):
 
 # ---------------------------------------------------------------- la revisione 0108
 
-@pytest.mark.revisione
-def test_revisione_0108_avanti_e_indietro(client, master):
-    """Indietro: le tabelle nuove e i presenti dei PG si tolgono, con la regola e «Fermo nel tempo». Avanti di nuovo:
-    ogni PG ha il suo presente all'ora della campagna, lo status e la regola tornano; una seconda volta non cambia
-    nulla."""
-    from alembic import command
-    from sqlalchemy import MetaData, Table, inspect
-    from app import config
-    from app.db import engine
-    from migrations.runner import _config, prepara, verifica
-    _ok(client.put(f"{P}/{KELVIN}/fermo", json={"fermo": True}, headers=master))
-    passa(client, master, 3600, (ERIC,))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0107")
-    with engine.begin() as conn:
-        t = set(inspect(conn).get_table_names())
-        assert not {"tocco_tempo", "contatto_tempo", "evento_partecipante"} & t
-        assert "pg_id" not in {c["name"] for c in inspect(conn).get_columns("tempo_vissuto")}
-        rg = Table("regola", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(rg.c.chiave).where(rg.c.chiave == regole.TEMPO_SCARTO_MASSIMO)) is None
-        vf = Table("voce_flag", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(vf.c.voce_id).where(vf.c.flag == presenti.FLAG_FERMO)) is None
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0107"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        ore = dict(db.execute(select(TempoVissuto.pg_id, TempoVissuto.ora).where(TempoVissuto.pg_id.is_not(None))).all())
-        assert set(ore) == set(db.scalars(select(Character.id))) and set(ore.values()) == {T0 + 3600}
-        assert presenti.status_fermo(db) is not None and db.get(Regola, regole.TEMPO_SCARTO_MASSIMO).valore == 0
-        assert not presenti.fermi(db)
-    # idempotente: la semina di nuovo non scrive nulla
-    with engine.begin() as conn:
-        from conftest import revisione
-        r = revisione("0108")
-        sid = r.fermo(conn)
-        assert r.semina(conn) == sid and r.presenti(conn) == 0
-
-
 def test_le_decisioni_sono_scritte(client):
     from app import config
     testo = "".join((config.BACKEND_DIR.parent / "docs" / "migrazione" / f).read_text(encoding="utf-8") for f in ("DECISIONI_GAME_DESIGN.md", "DECISIONI_TECNICHE.md"))

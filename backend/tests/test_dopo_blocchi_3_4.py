@@ -23,8 +23,7 @@ from app import engine as E
 from app import risorse as RS
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import (Character, ContattoTempo, Dio, Dominio, Modificatore, Possedimento, ToccoTempo, Voce,
-                        VoceEtichetta)
+from app.models import Character, ContattoTempo, Dio, Modificatore, Possedimento, ToccoTempo, Voce, VoceEtichetta
 from app.tempo import ORA_DI_PARTENZA as T0
 from conftest import id_gruppo, id_regno, login
 from test_blocco3_oggetti import _copia, _nuovo_pg
@@ -348,48 +347,6 @@ def _cb_di(db, pid) -> dict:
 
 
 # ================================================================ la revisione 0109
-
-@pytest.mark.revisione
-def test_revisione_0109_avanti_e_indietro(client, master):
-    """Indietro: il dominio torna facoltativo, la rigenerazione e il «contro» si tolgono, i tocchi su un luogo e il modo
-    pure. Avanti di nuovo: un dio rimasto senza dominio ne riceve uno con il suo nome; il seme non si ripete."""
-    from alembic import command
-    from sqlalchemy import MetaData, Table, inspect, update
-    from app import config
-    from app.db import engine
-    from migrations.runner import _config, prepara, verifica
-    with SessionLocal() as db:
-        nm = db.scalar(select(Voce.id).where(Voce.tipo == "etichetta", Voce.nome == "Non-morto"))
-        n_mod = db.scalar(select(Modificatore.id).where(Modificatore.contro_etichetta_id == nm))
-        g = db.scalars(select(Dio).order_by(Dio.voce_id)).first()
-        gid, gnome = g.voce_id, g.voce.nome
-    assert n_mod is not None
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0108")
-    with engine.begin() as conn:
-        insp = inspect(conn)
-        assert "voce_etichetta" not in insp.get_table_names()
-        assert "contro_etichetta_id" not in {c["name"] for c in insp.get_columns("modificatore")}
-        assert "su_possedimento_id" not in {c["name"] for c in insp.get_columns("tocco_tempo")}
-        assert "modo" not in {c["name"] for c in insp.get_columns("contatto_tempo")}
-        assert next(c for c in insp.get_columns("dio") if c["name"] == "dominio_id")["nullable"]
-        d = Table("dio", MetaData(), autoload_with=conn)
-        conn.execute(update(d).where(d.c.voce_id == gid).values(dominio_id=None))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0108"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        g = db.get(Dio, gid)
-        assert g.dominio_id is not None and db.get(Dominio, g.dominio_id) is not None
-        assert gnome in g.dominio_rif.voce.nome
-        assert db.scalar(select(Voce.id).where(Voce.tipo == "etichetta", Voce.nome == "Non-morto")) == nm
-    with engine.begin() as conn:  # idempotente: la semina di nuovo ritrova le stesse voci
-        from conftest import revisione
-        r = revisione("0109")
-        primo = r.semina(conn)
-        assert primo["non_morto"] == nm and r.semina(conn) == primo
-
 
 def test_le_decisioni_sono_scritte(client):
     from app import config

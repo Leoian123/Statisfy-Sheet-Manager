@@ -1,7 +1,6 @@
 """D489: l'accesso ai regni alla creazione (aperto, consigliato, chiuso con il motivo, nascosto come «????») e la carta
 del regno. D490: gli avvisi per le combinazioni poco adatte, scritti dal Master e letti creando un PG (revisione
 0113)."""
-import pytest
 
 from conftest import id_classe, id_regno
 
@@ -205,36 +204,3 @@ def test_un_avviso_lega_due_voci_qualsiasi(client, master, p1):
 def test_gli_avvisi_non_sono_catalogo():
     from app import catalogo_json
     assert "avviso_combinazione" in catalogo_json.FUORI
-
-
-# ---------------------------------------------------------------- la revisione
-
-@pytest.mark.revisione
-def test_revisione_0113_avanti_e_indietro(client, master):
-    """Indietro le colonne dell'accesso e della carta e la tabella degli avvisi si tolgono; avanti tornano vuote (tutti
-    i regni aperti) e lo schema coincide con i modelli."""
-    from alembic import command
-    from sqlalchemy import inspect
-
-    from app import config
-    from app.db import engine
-    from migrations.runner import _config, prepara, verifica
-    accesso(client, master, "frostland", "chiuso", motivo="solo ghiaccio", stile="Gelo")
-    client.post(A, json={"classe_id": id_classe("Mago"), "testo": "x"}, headers=master)
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0112")
-    with engine.begin() as conn:
-        i = inspect(conn)
-        assert "avviso_combinazione" not in set(i.get_table_names())
-        colonne = {c["name"] for c in i.get_columns("regno")}
-        assert not colonne & {"accesso", "motivo", "stile", "atmosfera", "adatto_a", "colore", "icona"}
-        assert "opportunita" in colonne
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0112"
-    assert verifica(engine) == []
-    with engine.begin() as conn:
-        assert any(c["name"] == "ck_regno_accesso" for c in inspect(conn).get_check_constraints("regno"))
-    d = client.get(f"{R}/{id_regno('frostland')}", headers=master).json()
-    assert (d["accesso"], d["motivo"], d["stile"]) == ("aperto", "", "")
-    assert client.get(A, headers=master).json()["avvisi"] == []

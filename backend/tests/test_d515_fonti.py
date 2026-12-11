@@ -1,7 +1,6 @@
 """D515, blocco 2 dello studio dei preset (P-5, P-7): le fonti del mondo concedono per una strada sola (organizzazione,
 rango, possedimento, tipo di possedimento, contesto), le concessioni si scrivono per tipo e id, il ramo d'abilità si
 propone solo su richiesta e passa da una richiesta di decisione, con il contratto tutto o niente per un assistente."""
-from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -11,7 +10,6 @@ from app import concessioni as CN
 from app import fonti_mondo as FM
 from app import organizzazioni as OR
 from app import pg_abilita as PA
-from app import rami as RA
 from app import risorse, tempo
 from app.db import SessionLocal
 from app.models import Character, Concessione, Npc, Possedimento, Ticket, Voce
@@ -275,10 +273,3 @@ def test_in_blocco_mostra_cio_che_il_contesto_da(client, master):
                                                                "possedimento_id": pos}],
                                                      "prova": True}, headers=master))
     assert [d["oggetto"] for d in out["png"][0]["dal_contesto"]] == ["Sentiero di Rocca"]
-
-
-def test_revisione_0127_senza_import_dell_app():
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0127_fonti_del_mondo.py").read_text(
-        encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo and "text(" not in testo
-    assert RA.TIPO == "ramo"

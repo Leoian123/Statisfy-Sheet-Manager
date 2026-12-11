@@ -13,7 +13,6 @@
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -23,7 +22,6 @@ from app import uso as USO
 from app.db import SessionLocal
 from app.models import Abilita, Character, Concessione, Modificatore, Particolarita, PgAbilita
 from app.routers.scontri import uso_azione
-from migrations.runner import _config
 from test_passo7a import cat, crea, modifica, sid, una
 from test_passo7b import conosciute, dai, nuova, scheda
 from test_passo8 import derivata, ris_id, voc
@@ -307,20 +305,15 @@ def test_the_cost_and_status_intensity_selectors():
 
 def test_the_vocabulary_of_the_code_and_of_the_models_is_the_same():
     from app import models
-    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI) | {"contributo", "rischio_backlash", "tempo_lancio", "rigenerazione"}  # D113: la 0037 aggiunge `contributo`; D391: la 0095 `rischio_backlash`; D433: la 0103 `tempo_lancio`; D476: la 0109 `rigenerazione`
+    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE)
     assert set(calcolo.NOMI_BERSAGLI) == set(calcolo.BERSAGLI)
     assert set(MOD.RigaIn.model_fields["bersaglio_tipo"].annotation.__args__) == set(calcolo.BERSAGLI)
 
 
 # ================================================================ la revisione 0032
 
-FILE_REVISIONE = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0032_d112_fondamenta.py"
 NUOVE = {"abilita": "vale_usando_id", "particolarita": "abilita_id", "pg_abilita": "particolarita_id",
          "modificatore": "status_id"}
-
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0032").module
 
 
 def test_removing_a_specialization_removes_the_instance_it_grants(client, master):
@@ -355,7 +348,7 @@ def test_the_words_of_d112_only(client):
     """Ciò che questo pacchetto aggiunge usa solo «abilità passiva», «abilità attiva», «specializzazione»."""
     radice = Path(__file__).resolve().parent.parent
     vietate = ("passiva generale", "passiva di nodo", "passiva di fine ciclo")
-    for f in (FILE_REVISIONE, radice / "app" / "abilita.py", radice / "app" / "routers" / "abilita.py",
+    for f in (radice / "app" / "abilita.py", radice / "app" / "routers" / "abilita.py",
               radice.parent / "docs" / "migrazione" / "archivio" / "D112_A.md"):
         testo = f.read_text(encoding="utf-8").lower()
         assert not any(v in testo for v in vietate), f.name

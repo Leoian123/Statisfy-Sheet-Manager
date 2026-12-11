@@ -8,21 +8,16 @@ docs/migrazione/REGOLE/etichette.md).
 - rinominare un'etichetta non rompe nulla;
 - il motore confronta le etichette per id, e riconosce per nome quelle che scrive da sé (l'«Arma» dell'attacco base);
 - la revisione 0078 converte le etichette scritte come testo, è idempotente e torna indietro."""
-import logging
 import random
 
-from alembic import command
-import pytest
-from sqlalchemy import select, update
 
 from app import abilita as AB
 from app import catalogo, etichette
 from app import engine as E
 from app import tipi_danno as TD
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Voce
-from migrations.runner import _config, verifica
 from test_d105_d106 import del_catalogo, hp, passiva, usa
 from test_engine import base_state
 
@@ -147,69 +142,3 @@ def test_il_motore_confronta_le_etichette_per_id():
     E.act(s, {"attore": "p1", "abilita": "Attacco", "bersagli": ["n1"], "forza": True}, random.Random(1),
           mode="max", reactions=False)
     assert hp(s, "n1") == 1000 - 50
-
-
-@pytest.mark.revisione
-def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, caplog):
-    aid = _ok(client.post("/api/abilita", json={"tipo": "passiva", "nome": "Vecchia", "mech": M(
-        EFF("danno", F("fissa", min=1)), tipo="passiva")}, headers=master), 201)["id"]
-    with SessionLocal() as db:
-        vis = _vis(db)
-        esistente = etichette.crea(db, "Freccia", alias=["Dardo"]).id
-        db.commit()
-    # una meccanica salvata prima di D368: le etichette sono testo
-    a_nomi = M(EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "#Tuono"}), tipo="passiva",
-               etichette=["Tuono", "Vis", "dardo"], rider=[{"etichetta": "tuono", "grado": 1}],
-               interazioni=[{"dopo": "#Fulmine", "entro_turni": 1, "effetto": EFF("danno", F("fissa", min=2))}])
-    with SessionLocal() as db:
-        db.get(Abilita, aid).mech = a_nomi
-        db.commit()
-    # il registro torna alla 0077 senza toccare le voci: l'etichetta «Freccia» c'è già e si riusa
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0131")  # D522: prima delle colonne del portatore unico
-        command.stamp(_config(conn), "0077")
-        conn.commit()
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"), engine.connect() as conn:
-        command.upgrade(_config(conn), "head")
-    assert "Revisione 0078: " in caplog.text and "2 etichette nate abbozzo, 1 riusate" in caplog.text
-    with SessionLocal() as db:
-        m = db.get(Abilita, aid).mech
-        tuono, fulmine = _voce(db, "etichetta", "Tuono"), _voce(db, "etichetta", "Fulmine")
-        assert tuono.stato == fulmine.stato == "abbozzo"
-        assert AB.solo_riferimenti(m) == []
-    t = TD.rif_voce(tuono.id)
-    assert m["etichette"] == [t, TD.rif_voce(vis), TD.rif_voce(esistente)]
-    assert m["rider"][0]["etichetta"] == t and m["effetti"][0]["trigger"]["abilita"] == "#" + t
-    assert m["interazioni"][0]["dopo"] == "#" + TD.rif_voce(fulmine.id)
-    # idempotente: una seconda volta nulla da convertire, nessuna voce nuova
-    caplog.clear()
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"), engine.connect() as conn:
-        command.downgrade(_config(conn), "0077")
-        # all'indietro i riferimenti tornano nomi e le etichette lasciano il catalogo
-    with SessionLocal() as db:
-        giu = db.scalar(select(Abilita.mech).where(Abilita.voce_id == aid))
-        assert db.query(Voce).filter(Voce.tipo == "etichetta").count() == 0
-    assert giu["etichette"] == ["Tuono", TD.rif_voce(vis), "Freccia"] and giu["rider"][0]["etichetta"] == "Tuono"
-    assert giu["interazioni"][0]["dopo"] == "#Fulmine"
-    assert "Revisione 0078, all'indietro" in caplog.text
-    engine.dispose()
-    with engine.connect() as conn:
-        command.upgrade(_config(conn), "head")
-    caplog.clear()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0077")
-    engine.dispose()
-    with SessionLocal() as db:
-        db.execute(update(Abilita).where(Abilita.voce_id == aid).values(mech=m))  # già per id: nulla da fare
-        db.commit()
-    with SessionLocal() as db:
-        n_prima = db.query(Voce).count()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"), engine.connect() as conn:
-        command.upgrade(_config(conn), "head")
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.get(Abilita, aid).mech["etichette"][1:] == m["etichette"][1:]
-        assert db.query(Voce).count() >= n_prima

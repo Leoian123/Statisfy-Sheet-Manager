@@ -8,7 +8,6 @@
 - D404: consolidare un improvvisato con la pratica (una richiesta) o subito in uno slot del grimorio.
 - D405: stesso nome, altra idea → una variante collegata, mai la definizione dell'altro (B4).
 """
-import pytest
 from sqlalchemy import func, select
 
 from app import abilita as AB
@@ -374,16 +373,3 @@ def test_d405_stesso_nome_stessa_idea_vale_la_definizione_di_prima(client, maste
     assert orig in _istanze()
     with SessionLocal() as db:
         assert AB.per_nome(db, "incantesimo", "Scintilla (Kelvin)") is None
-
-
-# ================================================================ revisione 0099
-
-@pytest.mark.revisione
-def test_revisione_0099_seme_idempotente(client):
-    from conftest import semina_revisioni
-    from test_0134_un_concetto_un_posto import indietro
-    indietro()  # il seme della 0104 legge le rarità com'erano prima della 0134
-    with SessionLocal() as db:
-        prima = semina_revisioni(db, "0099", "0104")
-        assert prima["grimorio"] is not None and semina_revisioni(db, "0099", "0104") == prima
-        db.commit()

@@ -5,21 +5,18 @@
 - un momento è una data nel database e un testo ISO nelle risposte; ogni registro ha la forma `Quando`;
 - la revisione 0133 avanti, indietro e di nuovo avanti, con dati veri e riferimenti rotti.
 """
-import re
 from datetime import datetime
 
 import pytest
 import sqlalchemy as sa
-from alembic import command
 from sqlalchemy import func, select
 from sqlalchemy.schema import CreateTable
 
-from app import config, creature, derivate, estremi, modificatori, quando, sessioni, tipi_voce
-from app.db import SessionLocal, engine
+from app import creature, derivate, estremi, modificatori, quando, sessioni, tipi_voce
+from app.db import SessionLocal
 from app.models import (Base, Character, CreaturaIstanza, Derivata, Legame, MappaPersona, MappaPosizione, Modificatore,
                         Regno, SessioneTavolo, Voce)
 from conftest import tipo_legame
-from migrations.runner import _config, prepara, verifica
 
 KELVIN = 1
 
@@ -191,160 +188,6 @@ def test_una_sessione_mai_scritta_nasce_quando_serve(client):
 
 
 # ---------------------------------------------------------------- la revisione 0133
-
-def _vecchio(conn):
-    md = sa.MetaData()
-    md.reflect(conn)
-    return md.tables
-
-
-# ciò che lo schema di prima non diceva, e un giro all'indietro perde
-NUOVE = {**{n: ("sessione_id",) for n in ("rolls", "novita", "reputazione_evento", "missione_report", "regno_evento")},
-         "roll_rettifica": ("sessione_id", "ora_gioco"), "contatto_tempo": ("ora_gioco",), "mappa_posizione": ("id",)}
-
-
-def _righe() -> dict[str, list]:
-    """{tabella: le sue righe}, come sono scritte, senza le colonne che un giro all'indietro perde."""
-    with engine.connect() as conn:
-        return {n: sorted(str(sorted(r.items())) for r in conn.execute(sa.select(*(
-                    sa.type_coerce(c, sa.String).label(c.name) for c in t.c if c.name not in NUOVE.get(n, ())))).mappings())
-                for n, t in _vecchio(conn).items() if n != "alembic_version"}
-
-
-def _checks(conn) -> dict[str, set]:
-    insp = sa.inspect(conn)
-    return {n: {(c["name"], re.sub(r"\s+", " ", c["sqltext"])) for c in insp.get_check_constraints(n)}
-            for n in insp.get_table_names()}
-
-
-def _dati(client, master, p1) -> None:
-    """Un po' di ogni tabella che la revisione tocca."""
-    npc = _png(client, master)
-    m = _ok(client.get("/api/legami", headers=master))["scelte"]
-    org, pos = (next(s["key"] for s in m if s["key"].startswith(x)) for x in ("org:", "pos:"))
-    per = _ok(client.post("/api/legami/persone", json={"nome": "Il fabbro", "char_id": KELVIN}, headers=p1), 201)["key"]
-    lid = _legame(client, master, f"pg:{KELVIN}", f"png:{npc}", nota="un debito")
-    _legame(client, master, org, pos)
-    _legame(client, p1, f"pg:{KELVIN}", per, char_id=KELVIN)
-    _ok(client.post("/api/legami/segreti", json={"legame_id": lid, "tipo_id": tipo_legame("ostilita"), "nota": "lo odia"},
-                    headers=master), 201)
-    for h, vista in ((master, "master"), (master, f"come:{KELVIN}"), (p1, f"pg:{KELVIN}")):
-        _ok(client.put("/api/legami/disposizione", json={"vista": vista, "pos": {f"png:{npc}": {"x": 1.5, "y": 2}}},
-                       headers=h), 204)
-    r = _ok(client.post(f"/api/table/characters/{KELVIN}/rolls", json={"reason": "Prova", "call": "sopra"}, headers=p1),
-            201)
-    _ok(client.post(f"/api/table/rolls/{r['id']}/rettifiche", json={"mod": 5, "motivo": "Aiuto"}, headers=master), 201)
-    _ok(client.post("/api/journal", json={"title": "Pagina", "body": "x", "char_id": KELVIN}, headers=p1), 201)
-    _ok(client.put("/api/regole/turno_secondi", json={"valore": 10}, headers=master))
-    _ok(client.post("/api/calendario/porzioni", json={"nome": "La 15", "sessione": 15}, headers=master), 201)
-    _ok(client.post("/api/calendario/porzioni", json={"nome": "L'ultima", "sessione_ultima": True}, headers=master), 201)
-
-
-def _a(revisione: str, verso) -> None:
-    engine.dispose()
-    with engine.connect() as conn:
-        verso(_config(conn), revisione)
-    engine.dispose()
-
-
-@pytest.mark.revisione
-def test_revisione_0133_avanti_indietro_avanti(client, master, p1):
-    _dati(client, master, p1)
-    _a("0133", command.downgrade)  # la 0134 rifà voci con id nuovi: qui si guarda la 0133 sola
-    testa = _righe()
-    with engine.connect() as conn:
-        checks_nuovi = _checks(conn)
-    _a("0132", command.downgrade)
-    with engine.connect() as conn:
-        t = _vecchio(conn)
-        tipi = {(n, c.name): c.type for n, x in t.items() for c in x.c if c.name == "at" or c.name.endswith("_at")}
-        assert tipi and all(isinstance(x, sa.String) for x in tipi.values())
-        assert conn.scalar(select(t["rolls"].c.created_at)).endswith("+00:00")
-        assert {r.da for r in conn.execute(select(t["legami"].c.da))} >= {f"pg:{KELVIN}"}
-        assert {r.chiave for r in conn.execute(select(t["mappa_disposizioni"].c.chiave))} == {
-            "master", f"come:{KELVIN}", f"pg:{KELVIN}"}
-        assert conn.scalar(select(t["journal_entries"].c.session)) == 15
-        assert "derivata" in t["modificatore"].c and "mappa_posizione" not in t
-        assert not conn.exec_driver_sql("PRAGMA foreign_key_check").all()
-    indietro = _righe()
-    _a("0133", command.upgrade)
-    assert _righe() == testa                                      # gli stessi dati…
-    with engine.connect() as conn:
-        assert _checks(conn) == checks_nuovi                      # …e gli stessi vincoli,
-    _a("0132", command.downgrade)
-    assert _righe() == indietro
-    _a("head", command.upgrade)
-    with engine.connect() as conn:
-        checks_nuovi = _checks(conn)
-        modelli = {n: {c.name for c in x.constraints if isinstance(c, sa.CheckConstraint)}
-                   for n, x in Base.metadata.tables.items() if n in checks_nuovi}
-        assert {n: {c[0] for c in v} for n, v in checks_nuovi.items() if n in modelli} == modelli  # quelli dei modelli
-    assert verifica(engine, schema=False) == []
-    _a("0132", command.downgrade)
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0132"
-    assert verifica(engine) == []
-
-
-@pytest.mark.revisione
-def test_revisione_0133_i_riferimenti_rotti(client, master, p1):
-    _dati(client, master, p1)
-    _a("0132", command.downgrade)
-    at = "2026-01-02T03:04:05+00:00"
-    with engine.begin() as conn:
-        t = _vecchio(conn)
-
-        def metti(tabella, **campi):
-            return conn.execute(t[tabella].insert().values(**campi)).inserted_primary_key[0]
-        leg = dict(autore_id=1, tipo_id=conn.scalar(select(t["legami"].c.tipo_id)), nota="", reciproco=False,
-                   created_at=at, updated_at=at, version=1)
-        rotto = metti("legami", da="pg:1", a="pg:777", **leg)                # un capo che non c'è
-        metti("segreti_legami", legame_id=rotto, tipo_id=leg["tipo_id"], nota="", created_at=at, updated_at=at, version=1)
-        metti("segreti_legami", legame_id=888, tipo_id=leg["tipo_id"], nota="", created_at=at, updated_at=at, version=1)
-        metti("legami", da="pg:1", a="png:1", **leg, char_id=777)            # nella mappa di un PG che non c'è
-        via = metti("mappa_persone", char_id=777, nome="Sparita", nota="", created_at=at, version=1)
-        metti("legami", da="pg:1", a=f"per:{via}", **leg)                    # una persona che se ne va
-        resta = metti("mappa_persone", char_id=None, nome="Resta", nota="", npc_id=999, created_at="boh", version=1)
-        senza_autore = metti("legami", da="pg:1", a=f"per:{resta}", **{**leg, "autore_id": 999})
-        tiro = dict(reason="", tens=1, units=1, natural=11, mods=[], total=11, secret=False)
-        morto = metti("rolls", char_id=777, author_id=2, created_at=at, **tiro)
-        libero = metti("rolls", char_id=1, author_id=999, request_id=555, created_at="2026-01-02T04:04:05.5+01:00", **tiro)
-        abil = conn.scalar(select(t["pg_abilita"].c.id))
-        metti("roll_nodo", roll_id=morto, istanza_id=abil, mod=1)
-        metti("roll_requests", char_id=777, what="x", note="", status="aperta", created_at=at)
-        pagina = metti("journal_entries", author_id=2, char_id=777, title="x", body="", tags=[], attachments=[],
-                       visibility="privato", pinned=False, session=42, created_at=at, updated_at=at, version=1)
-        zero = metti("regola_cambio", chiave="turno_secondi", dopo=1.0, at="", sessione=0, ora_gioco=0)
-        for chiave, dopo in (("pg:1", "2026-01-01T00:00:00+00:00"), ("pg:777", at), ("boh", at)):
-            metti("mappa_disposizioni", user_id=1, chiave=chiave, pos={"pg:1": {"x": 0, "y": 0}}, updated_at=dopo)
-        metti("mappa_disposizioni", user_id=999, chiave="master", pos={}, updated_at=at)
-        scontro = metti("scontri", name="x", state={}, history=[], active=False, version=1, encounter_id=999, sessione=3,
-                        created_at=at)
-        conn.execute(t["novita_vista"].delete())
-        metti("novita_vista", user_id=2, pg_id=1, istantanea={}, at=at + "~")
-        disposizioni = conn.scalar(select(func.count()).select_from(t["mappa_disposizioni"])) - 4
-        legami = conn.scalar(select(func.count()).select_from(t["legami"])) - 3
-    _a("0133", command.upgrade)
-    assert verifica(engine, schema=False) == []
-    with engine.connect() as conn:
-        t = Base.metadata.tables
-        conta = lambda n: conn.scalar(select(func.count()).select_from(t[n]))  # noqa: E731
-        una = lambda n, i, *c: tuple(conn.execute(select(*(t[n].c[x] for x in c)).where(t[n].c.id == i)).one())  # noqa: E731
-        assert conta("legami") == legami and conta("segreti_legami") == 1
-        assert una("legami", senza_autore, "autore_id", "a_persona_id") == (None, resta)
-        assert una("mappa_persone", resta, "npc_id", "created_at") == (None, "")
-        assert una("rolls", libero, "author_id", "request_id", "at") == (None, None, "2026-01-02T03:04:05.500000+00:00")
-        assert conn.scalar(select(func.count()).select_from(t["rolls"]).where(t["rolls"].c.id == morto)) == 0
-        assert conn.scalar(select(func.count()).select_from(t["roll_nodo"]).where(t["roll_nodo"].c.roll_id == morto)) == 0
-        assert conta("roll_requests") == 0
-        sid = dict(conn.execute(select(t["sessione_tavolo"].c.id, t["sessione_tavolo"].c.numero)).all())
-        char, s, quando_ = una("journal_entries", pagina, "char_id", "sessione_id", "at")
-        assert (char, sid[s], quando_) == (None, 42, at)
-        assert una("regola_cambio", zero, "sessione_id", "at") == (None, "")
-        enc, s = una("scontri", scontro, "encounter_id", "sessione_id")
-        assert (enc, sid[s]) == (None, 3)
-        assert conta("mappa_disposizioni") == disposizioni
-        assert conn.scalar(select(t["novita_vista"].c.at)) == at
-
 
 def test_lo_schema_dei_modelli_si_scrive():
     """Le tabelle con i capi tipati hanno il loro vincolo «uno solo»."""

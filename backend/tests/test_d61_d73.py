@@ -10,7 +10,6 @@
 - la revisione 0022 avanti e indietro, su un database vuoto, rieseguita."""
 import pytest
 from conftest import ABILITA_PARTENZA
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import abilita as AB
@@ -23,7 +22,6 @@ from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, PgAbilita, Ricarica
-from migrations.runner import _config
 from test_engine import base_state, use
 from test_forge import preview
 from test_passo7a import cat, crea, dio, sfera
@@ -559,9 +557,3 @@ def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character(client,
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Ricarica)) == 1
     assert [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == aid] == []
-
-
-# ================================================================ la revisione 0022
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0022").module

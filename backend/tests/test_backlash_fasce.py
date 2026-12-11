@@ -2,20 +2,16 @@
 e porta i suoi effetti minimi (malus, danno a chi lancia, a terra) come dati dello status; il tipo di modificatore
 `tetto`, per ultimo; la protezione toglie l'intensità con cui è concessa; la correzione del Master sistema lo status
 della fascia; le reazioni tirano il backlash."""
-import logging
 import random
 
-from alembic import command
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from app import backlash as BL
-from app import calcolo, config, regole, rules, status_istanze as SI
+from app import calcolo, regole, rules, status_istanze as SI
 from app import engine as E
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import TEMPLATES
 from app.models import Character, Modificatore, StatusIstanza, VoceFlag
-from migrations.runner import _config, prepara, verifica
 from test_backlash import _dardo, _regola, _seme
 from test_engine import ab, base_state
 from test_forge import kelvin_id
@@ -291,25 +287,3 @@ def test_una_reazione_tira_il_backlash_e_la_fascia_la_fa_fallire():
     # il deflettore fallisce: il dardo arriva su Lupo B; chi ha reagito subisce la gravità
     assert any(e["t"] == "Deflettore fallisce: nessun effetto." for e in res["eventi"])
     assert s["combattenti"]["n2"]["hp"] < 1000 and s["combattenti"]["n1"]["hp"] == 1000 - 15
-
-
-# ---------------------------------------------------------------- la revisione
-
-@pytest.mark.revisione
-def test_revisione_0097_avanti_e_indietro(client, master, caplog):
-    ids = _seme()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0096")
-    assert "«tetto» tornano «imposta»" in caplog.text and "fattore dell'intensità" in caplog.text
-    with engine.begin() as conn:
-        assert "fattore_intensita" not in {c["name"] for c in inspect(conn).get_columns("modificatore")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0096"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        [a] = db.scalars(select(Modificatore).where(Modificatore.voce_id == ids["apoteosi"])).all()
-        [p] = db.scalars(select(Modificatore).where(Modificatore.voce_id == ids["protezione"])).all()
-        assert (a.tipo, a.valore) == ("tetto", 0) and (p.valore, p.fattore_intensita) == (None, -1)
-    assert _seme() == ids  # idempotente

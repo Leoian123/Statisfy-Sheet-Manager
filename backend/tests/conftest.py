@@ -213,15 +213,9 @@ def pytest_sessionstart(session) -> None:
 
 
 def pytest_configure(config) -> None:
-    """pytest-xdist di suo dà a ogni worker un blocco di test di fila (~33): le prove delle revisioni finirebbero tutte
-    allo stesso, e gli altri lo aspetterebbero. A blocchi di 2 il lavoro si divide bene."""
+    """pytest-xdist di suo dà a ogni worker un blocco di test di fila (~33): a blocchi di 2 il lavoro si divide bene."""
     if getattr(config.option, "maxschedchunk", 0) is None:
         config.option.maxschedchunk = 2
-
-
-def pytest_collection_modifyitems(items) -> None:
-    """Le prove delle revisioni, le più lunghe, per prime: in fondo terrebbero gli altri worker ad aspettare."""
-    items.sort(key=lambda t: t.get_closest_marker("revisione") is None)
 
 
 @pytest.fixture(scope="session")
@@ -241,39 +235,6 @@ def client(_db_modello):
     engine.dispose()
 
 
-def pre_alembic(url: str) -> None:
-    """Riporta un DB di test com'era prima del passo 1: schema della revisione iniziale e niente Alembic.
-    Serve a provare l'adozione dei DB vecchi.
-    Il ritorno a 0001 costa qualche secondo: se il DB è ancora la copia intatta di un modello (quello vuoto in testa
-    o quello del seed), il risultato si calcola una volta per giro e si copia."""
-    from migrations.runner import _file_sqlite
-    f = _file_sqlite(url)
-    modello = _copie_intatte.get(f) if f is not None else None
-    if modello is not None and _impronta(f) == modello[1]:
-        def costruisci(pre: Path) -> None:
-            _copia_db(modello[0], pre)
-            _pre_alembic_vero(f"sqlite:///{pre.as_posix()}")
-        _copia_db(_una_volta_per_giro(modello[0].with_name(modello[0].stem + "-pre-alembic.db"), costruisci), f)
-        _copie_intatte.pop(f, None)
-        return
-    _pre_alembic_vero(url)
-
-
-def _pre_alembic_vero(url: str) -> None:
-    from alembic import command
-    from sqlalchemy import MetaData, Table, create_engine, pool
-
-    from migrations.runner import _config
-    eng = create_engine(url, poolclass=pool.NullPool)
-    try:
-        with eng.connect() as c:
-            command.downgrade(_config(c), "0001")
-        with eng.begin() as c:
-            Table("alembic_version", MetaData(), autoload_with=c).drop(c)
-    finally:
-        eng.dispose()
-
-
 # Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.
 _ID_STAT = {"STR": 1, "DEX": 2, "VIT": 3, "INT": 4}
 CONTESTI_FINTI = {"combattimento": 201, "fuori": 202, "meditazione": 203}
@@ -289,25 +250,6 @@ def voci_seme(tipo: str) -> list[dict]:
 
 def flag_seme(voce: dict) -> list[str]:
     return [r["flag"] for r in (voce.get("righe") or {}).get("voce_flag", ())]
-
-
-def revisione(rid: str):
-    """Il modulo di una revisione, per confrontarlo con ciò che il programma fa."""
-    from alembic.script import ScriptDirectory
-    from migrations.runner import _config
-    return ScriptDirectory.from_config(_config()).get_revision(rid).module
-
-
-def semina_revisioni(db, *rid: str) -> dict:
-    """Riesegue il seme di quelle revisioni sul DB, nell'ordine: ritorna gli id di ciò che c'è già (sono idempotenti)."""
-    from app import memo
-    db.flush()
-    out: dict = {}
-    for r in rid:
-        out.update(revisione(r).semina(db.connection()) or {})
-    memo.dimentica(db)
-    db.expire_all()
-    return out
 
 
 def definizioni_seed() -> list[dict]:
@@ -822,15 +764,21 @@ def status_per_nome(voc: dict) -> dict:
                               for v in voc["status"].values()}}
 
 
+TIPI_LEGAME_DI_PARTENZA = {
+    "famiglia": "Famiglia", "amore": "Amore", "amicizia": "Amicizia", "alleanza": "Alleanza", "mentore": "Mentore di",
+    "conoscenza": "Conoscenza", "lavoro": "Lavoro", "debito": "Debito / favore", "rivalita": "Rivalità",
+    "ostilita": "Ostilità", "paura": "Paura"}
+
+
 def tipo_legame(chiave: str) -> int:
     """D519: l'id di un tipo di legame di partenza dalla chiave che aveva prima della revisione 0129 («amicizia»): il
-    nome viene dal seme della revisione, il solo elenco dei tipi di partenza."""
+    nome è quello che ha nel seme."""
     from sqlalchemy import select
     from app import tipi_legame as TL
     from app.catalogo import norm
     from app.db import SessionLocal
     from app.models import Voce
-    nome = revisione("0129").BASE[chiave][0]
+    nome = TIPI_LEGAME_DI_PARTENZA[chiave]
     with SessionLocal() as db:
         return db.scalar(select(Voce.id).where(Voce.tipo == TL.TIPO, Voce.nome_norm == norm(nome)))
 

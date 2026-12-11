@@ -17,7 +17,6 @@ no come ogni concessione (D80). Ciò che ha una condizione o cambia altro resta 
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import razze
@@ -25,7 +24,6 @@ from app import modificatori as MOD
 from app import statistiche_fonte as SF
 from app.db import SessionLocal
 from app.models import DonoStatistica, FonteStatistica, Npc, Status, Voce
-from migrations.runner import _config
 from test_passo7b import scheda
 from test_passo8 import pg_id, riga, stat_id
 
@@ -34,10 +32,6 @@ FONTI = {T: "titoli", TL: "talenti", K: "classi", R: "razze"}
 
 
 # ---------------------------------------------------------------- aiuti
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0038").module
-
 
 def crea(client, h, url, nome, atteso=201, **campi) -> dict:
     r = client.post(url, json={"nome": nome, **campi}, headers=h)

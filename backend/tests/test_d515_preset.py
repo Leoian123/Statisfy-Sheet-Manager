@@ -1,15 +1,12 @@
 """D515 (blocco 1 dello studio dei preset, P-1…P-4): i preset dei PNG come voci del catalogo, l'adattatore del motore,
 le prove di oggi uguali sul database, l'export e l'import, il PNG nato che riceve per id."""
 
-from alembic import command
-import pytest
 from sqlalchemy import func, select
 
-from app import catalogo_json, config, preset, regole
-from app.db import SessionLocal, engine
+from app import catalogo_json, preset, regole
+from app.db import SessionLocal
 from app.models import Npc, NpcPreset, NpcSpunto, PgAbilita, Preset, PresetAmbito, PresetPezzo, Voce
 from app.png import controlla as K
-from migrations.runner import _config, prepara, verifica
 
 
 def _ok(r, atteso=200):
@@ -111,20 +108,3 @@ def test_in_blocco_per_id(client, master):
         assert db.scalar(select(func.count()).select_from(NpcPreset).where(NpcPreset.npc_id == nid)) >= 4
     r = client.post("/api/png/in-blocco", json={"png": [{"rif": "x", "ruolo_id": 999999}]}, headers=master)
     assert r.status_code == 422 and "ruolo_id" in r.text
-
-
-@pytest.mark.revisione
-def test_revisione_0126_avanti_e_indietro(client, master):
-    with SessionLocal() as db:
-        n_preset = db.scalar(select(func.count()).select_from(Preset))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0125")
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0125"
-    assert verifica(engine) == []
-    with SessionLocal() as db:  # un DB con utenti: la revisione semina i preset, gli spunti e le regole
-        assert db.scalar(select(func.count()).select_from(Preset)) == n_preset
-        assert db.scalar(select(func.count()).select_from(PresetAmbito).where(PresetAmbito.regno_id.is_not(None))) == 11
-        r = K.controlla(cat=preset.per_motore(db))
-    assert r["errori"] == [] and r["prove_ok"]

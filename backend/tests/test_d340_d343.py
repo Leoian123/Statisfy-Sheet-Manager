@@ -1,16 +1,12 @@
 """D340–D343: il Maleficium e le maledizioni come status (revisione 0073, docs/migrazione/REGOLE/maledizioni.md)."""
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import MetaData, Table, inspect, select, update
+from sqlalchemy import select
 
-from app import config, dei
+from app import dei
 from app import status as ST
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, M
-from app.models import Dio, Dominio, StatusIstanza, Voce
-from migrations.runner import _config, prepara, testa as _testa, verifica
+from app.models import Dio
 from test_missioni import ERIC, KELVIN, apri, chiudi, crea, finale, part
 from test_passo6c3 import muori, riposo, usa
 from test_scontri import give
@@ -159,78 +155,3 @@ def test_d342_una_missione_toglie_la_maledizione(client, master):
     [c] = r["consegne"]
     assert c["consegnata"] is True and c["toglie"] is True and f"«{BRACCIO}»" in " ".join(c["note"])
     assert maledizioni(client, master) == []
-
-
-# ================================================================ la revisione 0073
-
-@pytest.mark.revisione
-def test_revisione_0073_converte_le_maledizioni_e_torna_indietro(client, master, caplog):
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0072")
-    with engine.begin() as conn:
-        t = set(inspect(conn).get_table_names())
-        ch = Table("characters", MetaData(), autoload_with=conn)
-        kelvin = conn.execute(select(ch.c.curses).where(ch.c.id == KELVIN)).scalar()
-        assert [(x["name"], x["bonus"], x["malus"]) for x in kelvin] == [
-            (BRACCIO, "+20% FOR nelle prove con il braccio posseduto",
-             "−2 livelli di skill nei lavori di precisione")]
-        assert "toglie" not in {c["name"] for c in inspect(conn).get_columns("missione_ricompensa")}
-        assert "missione_ricompensa" in t
-        # dati scritti a mano: lo stesso nome su due PG, uno doppio, uno senza nome, un nome già di uno status
-        conn.execute(update(ch).where(ch.c.id == ERIC).values(curses=[
-            {"name": BRACCIO, "desc": "", "bonus": "", "malus": "Trema"},
-            {"name": "  Sete   di sangue ", "desc": "Ha sempre sete.", "bonus": "", "malus": ""},
-            {"name": "Sete di sangue", "desc": "", "bonus": "", "malus": ""},
-            {"name": "", "desc": "vuota"},
-            {"name": "Veleno", "desc": "Il sangue avvelenato", "bonus": "", "malus": "PV −1"}]))
-    with SessionLocal() as db:
-        assert db.scalar(select(Voce.id).where(Voce.nome == "Maleficium")) is None
-        # a 0072 il modello (con le colonne nuove, come `modificatore.fattore_intensita` della 0097) non si carica
-        assert db.scalar(select(Voce.id).where(Voce.nome == "Maledizione")) is None
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0072"
-    assert "4 maledizioni convertite (3 status nuovi nel ramo Maledizione)" in caplog.text
-    assert "«Veleno» è già uno status fuori dal ramo Maledizione" in caplog.text
-    assert f"«{BRACCIO}» di Eric ha una descrizione diversa" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        defs = {d["nome"]: d for d in ST.definizioni(db)}
-        mal = db.scalar(select(Voce.id).where(Voce.nome == "Maleficium"))
-        assert db.get(Dominio, mal).genitore_id is None
-        for nome in (BRACCIO, "Sete di sangue", "Veleno (maledizione)"):
-            assert defs[nome]["parent_id"] == defs["Maledizione"]["id"] and "maledizione" in defs[nome]["flags"]
-            assert defs[nome]["dispellabile"] is False and "persiste_alla_morte" in defs[nome]["flags"]
-        assert defs["Veleno (maledizione)"]["descrizione"] == "Il sangue avvelenato\nMalus: PV −1"
-        assert "maledizione" not in defs["Veleno"]["flags"]
-        addosso = {(r.pg_id, db.get(Voce, r.status_id).nome, r.durata_s, r.visibile_al_giocatore)
-                   for r in db.scalars(select(StatusIstanza).where(StatusIstanza.status_id.in_(
-                       [defs[n]["id"] for n in (BRACCIO, "Sete di sangue", "Veleno (maledizione)")])))}
-        assert addosso == {(KELVIN, BRACCIO, None, True), (ERIC, BRACCIO, None, True),
-                           (ERIC, "Sete di sangue", None, True), (ERIC, "Veleno (maledizione)", None, True)}
-    with engine.connect() as conn:
-        assert "curses" not in {c["name"] for c in inspect(conn).get_columns("characters")}
-    assert maledizioni(client, master, ERIC) == [BRACCIO, "Sete di sangue", "Veleno (maledizione)"]
-    # una seconda volta non cambia nulla
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == _testa()
-    # indietro: le maledizioni tornano sulla scheda (la descrizione si riapre), una ricompensa che toglie è un testo
-    m = crea(client, master, titolo="Esorcismo")
-    finale(client, master, missione_id=m["id"], titolo="Fatto", ricompense=[{"voce_id": sid(BRACCIO), "toglie": True}])
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0072")
-    with engine.connect() as conn:
-        ch = Table("characters", MetaData(), autoload_with=conn)
-        eric = conn.execute(select(ch.c.curses).where(ch.c.id == ERIC)).scalar()
-        assert [(x["name"], x["desc"], x["malus"]) for x in eric] == [
-            (BRACCIO, "Il braccio destro è posseduto da uno spirito antico.",
-             "−2 livelli di skill nei lavori di precisione"),
-            ("Sete di sangue", "Ha sempre sete.", ""), ("Veleno (maledizione)", "Il sangue avvelenato", "PV −1")]
-        ric = Table("missione_ricompensa", MetaData(), autoload_with=conn)
-        assert conn.execute(select(ric.c.testo, ric.c.voce_id).where(ric.c.testo.like("Toglie%"))).all() == [
-            (f"Toglie: {BRACCIO}", None)]
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []

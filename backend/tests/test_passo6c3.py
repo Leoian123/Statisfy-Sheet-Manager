@@ -10,7 +10,6 @@
 - la revisione 0012 su un DB di prima di Alembic, su uno alla 0011 e su uno vuoto."""
 from conftest import id_classe, id_regno
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import delete, select
 
 from app import catalogo, models, risorse, status
@@ -19,7 +18,7 @@ from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Contesto, Npc, PgAbilita, Status, StatusIstanza, User, Voce, VoceFlag
 from conftest import chiave, istanza
-from migrations.runner import _config, verifica
+from migrations.runner import verifica
 from test_scontri import current, give, start
 from test_status import applica, regola, sid
 from test_status_istanze import addosso, chiudi, dai, fine_turno, passa, scheda
@@ -30,10 +29,6 @@ RIFIUTO = "Operazione riservata al Master."
 
 # D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
 pytestmark = pytest.mark.usefixtures("senza_maledizioni")
-
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0012").module
 
 
 def utente(nome: str) -> int:
@@ -254,7 +249,7 @@ def test_every_instance_records_where_it_comes_from(client, master, p1):
             raise AssertionError("veicolo sconosciuto accettato")
         except SI.IstanzaNonValida:
             db.rollback()
-        assert SI.VEICOLI == models._VEICOLI_STATUS == revisione().VEICOLI
+        assert SI.VEICOLI == models._VEICOLI_STATUS
 
 
 # ================================================================ D56: il riposo del gruppo fa passare il tempo

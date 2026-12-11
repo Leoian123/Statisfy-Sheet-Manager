@@ -5,19 +5,14 @@
 - un titolo unico resta unico fra PG e PNG insieme (lo ferma il servizio, e comunque il database);
 - il motore legge titoli e classi di un PNG come per un PG: le statistiche che danno e ciò che concedono;
 - la revisione 0066 avanti e indietro, con il registro."""
-import logging
 
 import pytest
-from alembic import command
-from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from app import concessioni as CN
-from app import config
 from app import modificatori as MOD
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Npc, PgTitolo
-from migrations.runner import _config, prepara, verifica
 from test_passo7b import conosciute, npc_id, nuova
 from test_passo8 import stat_id
 
@@ -111,30 +106,3 @@ def test_d282_un_png_riceve_una_classe_come_un_pg(client, master):
         from app import classi
         assert classi.nomi_attuali(db).get(nid) != "Mercante"
         assert classi.nome_attuale(db, db.get(Npc, nid)) == "Mercante"
-
-
-# ---------------------------------------------------------------- la revisione 0066
-
-@pytest.mark.revisione
-def test_revisione_0066_avanti_e_indietro(client, master, caplog):
-    nid = npc_id()
-    tid = _titolo(client, master, "Di un PNG")
-    _ok(client.post(f"/api/titoli/png/{nid}", json={"titolo_id": tid}, headers=master), 201)
-    _ok(client.post(f"/api/classi/png/{nid}", json={"nome": "Oste"}, headers=master), 201)
-    _ok(client.post(f"/api/titoli/pg/{KELVIN}", json={"titolo_id": tid}, headers=master), 201)
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0065")
-    assert "1 titoli dei PNG si perdono" in caplog.text and "1 classi dei PNG si perdono" in caplog.text
-    with engine.connect() as conn:
-        for tab in ("pg_titolo", "pg_classe"):
-            cols = {c["name"]: c for c in inspect(conn).get_columns(tab)}
-            assert "npc_id" not in cols and not cols["pg_id"]["nullable"]
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0065"
-    assert verifica(engine) == []
-    with SessionLocal() as db:  # il titolo del PG è rimasto; quello del PNG no
-        assert [(r.pg_id, r.npc_id) for r in db.scalars(select(PgTitolo).where(PgTitolo.titolo_id == tid))] == [
-            (KELVIN, None)]
-    _ok(client.post(f"/api/titoli/png/{nid}", json={"titolo_id": tid}, headers=master), 201)

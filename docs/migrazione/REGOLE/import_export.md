@@ -45,7 +45,7 @@ Fuori da questo file: che cos'è un abbozzo e come si completa → D6 e la vista
 
 ## Da fare nel programma
 
-- I controlli degli editor che non sono vincoli del database (cicli fra genitori, parametri delle concessioni, coerenza fra i flag e il tipo di abilità) non si ripetono nell'import: un ciclo fra genitori oggi si importa senza errore ([DA_RIVEDERE.md](../DA_RIVEDERE.md), P1).
+- Niente.
 
 ## Regole senza test
 

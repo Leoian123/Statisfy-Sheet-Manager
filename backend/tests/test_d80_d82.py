@@ -11,9 +11,6 @@ fonti sono provate: test_passo9.py, test_passo10.py, test_passo11.py.
 """
 from pathlib import Path
 
-from alembic.script import ScriptDirectory
-import pytest
-from sqlalchemy import MetaData, Table, inspect, select
 
 from app import concessioni, rules
 from app import engine as E
@@ -21,8 +18,6 @@ from app import modificatori as MOD
 from app.db import SessionLocal, engine
 from app.models import Character, Concessione
 from app.routers import scontri
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
 from test_passo7b import scheda
 from test_passo8 import applica, derivata, imposta_stat, pg_id
 from test_passo9 import nuovo_status
@@ -146,46 +141,6 @@ def test_the_cap_is_the_last_step_in_a_fight_too(client, master):
 
 
 # ---------------------------------------------------------------- la revisione 0021
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0021").module
-
-
-@pytest.mark.revisione
-def test_revision_0021_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        colonne = {x["name"]: x for x in inspect(c).get_columns("concessione")}
-        assert "modo" not in colonne and colonne["vincolata"]["nullable"] is False
-        assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa",  # D413 (0101): la rarità è una foreign key, non più un CHECK
-                                                                                           "ck_concessione_limite_consegne",  # D90, revisione 0024
-                                                                                           "ck_concessione_vale_se",  # D164, revisione 0050
-                                                                                           "ck_concessione_fonte"}  # D264, revisione 0061
-        assert any(fk["referred_table"] == "rarita" and fk["constrained_columns"] == ["rarita_id"]  # D464 (0107): per id
-                   for fk in inspect(c).get_foreign_keys("concessione"))
-        co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
-        # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)
-        # … e «Mago» concede «Incantatore», non vincolata (D83, revisione 0026)
-        # (gli status concedono le loro abilità passive: revisione 0033, tests/test_d112_c.py)
-        # (l'equipaggiamento iniziale delle classi, oggetti concessi dalla revisione 0050, D170, è a parte)
-        o = v.alias("o")
-        righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).join(o, o.c.id == co.c.oggetto_id)
-                          .where(v.c.tipo != "status", o.c.tipo != "oggetto").order_by(co.c.id)).all()
-        # … e, dalla revisione 0098 (D397), la conoscenza di Vis e «Dardo arcano»
-        # … e, dalla revisione 0100 (D407), l'abilità di partenza di Guerriero, Ladro e Chierico
-        # … e, dalla revisione 0105 (D455), le passive dei bonus della dotazione, vincolate a chi la indossa
-        assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False), ("Mago", False), ("Mago", False),
-                         ("Guerriero", False), ("Ladro", False), ("Chierico", False),
-                         ("Armatura di Cuoio Rinforzato", True), ("Vesti Sacre", True), ("Scudo di Legno", True),
-                         ("Armatura di Cuoio Morbido", True), ("Daga Affilata", True), ("Bastone di Frassino", True),
-                         ("Vesti di Stoffa", True), ("Mazza Benedetta", True),  # … e dalla 0109 (D476, D477)
-                         ("Simbolo Sacro", True)]  # … e dalla 0130 (D521): «Focus divino»
-    assert verifica(eng) == []
-    eng.dispose()
-
 
 def test_one_module_writes_the_grants_and_no_source_carries_modifiers():
     """Entità, non stringhe: `concessione` la scrive solo app/concessioni.py; nessun modulo delle fonti scrive più

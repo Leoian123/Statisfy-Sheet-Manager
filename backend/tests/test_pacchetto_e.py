@@ -5,14 +5,12 @@ divisa partono con tutte le cariche (D218); la revisione 0056."""
 
 import pytest
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 
 from app import ricariche
 from app import engine as E
 from app.db import SessionLocal, engine
 from app.models import Character, OggettoIstanza, PassivaSpesa, Ricarica
-from migrations.runner import _config
 from test_d112_b import SCHERMA, lancia, scontro, skill
 from test_d112_e import con_status, vincolata
 from test_d113_d import passiva_con
@@ -200,9 +198,3 @@ def test_the_copies_of_a_split_stack_start_with_all_their_charges(client, master
             select(OggettoIstanza).where(OggettoIstanza.oggetto_id == oid))} == {(0, None)}
     r = client.post(f"{PG}/1/oggetti/{pila}/usa", json={}, headers=master)
     assert r.status_code == 200, r.text
-
-
-# ================================================================ la revisione 0056
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0056").module

@@ -6,17 +6,14 @@
 - D414: il seme è un file JSON solo, app/seme/catalogo.json, e coincide con il seed di un DB nuovo.
 """
 import json
-import logging
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, inspect, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app import catalogo, catalogo_json, config, riferimenti, derivate, quadro, rarita, regole, rules
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Derivata, Rarita, Regola, Talento
-from migrations.runner import _config, prepara, verifica
 
 ANNOTAZIONE = "L'autore (04/12)"
 
@@ -144,41 +141,6 @@ def test_il_file_del_seme_si_importa_su_se_stesso_senza_cambiare_nulla(client, m
     c = _importa(client, master, quadro.file_del_seme(), applica=False)["contatori"]
     assert c["errori"] == 0 and c["crea"] == c["aggiorna"] == c["abbozzi"] == 0, c
     assert c["regole"] == c["rarita"] == c["derivate"] == c["combinazioni"] == 0, c
-
-
-# ================================================================ la revisione 0101
-
-@pytest.mark.revisione
-def test_revisione_0101_avanti_e_indietro(client, master, caplog):
-    """Indietro: tornano i CHECK delle otto rarità (una rarità nuova diventa vuota, con un avviso), si tolgono
-    `rarita`, `derivata` e le regole nuove. Avanti di nuovo: il seme non nasce due volte."""
-    with SessionLocal() as db:
-        rarita.imposta(db, "arcano", {"nome": "Arcano", "ordine": 9, "arma_base_min": 1, "arma_base_max": 2, "molt_creatura": 1})
-        v = catalogo.crea(db, "talento", "Talento arcano", stato="definita")
-        db.add(Talento(voce_id=v.id, rarita_id=db.scalar(select(Rarita.id).where(Rarita.chiave == "arcano"))))
-        db.commit()
-        tid = v.id
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0100")
-    assert "righe di talento" in caplog.text and "fuori dalla scala di prima" in caplog.text
-    with engine.begin() as conn:
-        tabelle = set(inspect(conn).get_table_names())
-        assert not {"rarita", "derivata"} & tabelle
-        assert "ck_talento_rarita" in {c["name"] for c in inspect(conn).get_check_constraints("talento")}
-        regole_dopo = {r[0] for r in conn.execute(select(Regola.chiave))}
-        assert not set(regole.NUMERI_DEL_GIOCO) & regole_dopo
-        t = Table("talento", MetaData(), autoload_with=conn)  # alla 0100 la colonna è `rarita` (D464: la 0107)
-        assert conn.execute(select(t.c.rarita).where(t.c.voce_id == tid)).scalar() is None
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0100"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.scalar(select(Rarita.chiave).where(Rarita.chiave == "comune")) == "comune"
-        assert len(db.scalars(select(Derivata)).all()) == len(quadro.sezione("derivate"))
-        assert {r.chiave: r.valore for r in db.scalars(select(Regola).where(Regola.chiave.in_(regole.NUMERI_DEL_GIOCO)))} \
-            == {k: float(v[0]) for k, v in regole.NUMERI_DEL_GIOCO.items()}
 
 
 # ================================================================ le decisioni

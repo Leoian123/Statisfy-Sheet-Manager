@@ -9,14 +9,12 @@
 - la revisione 0031 avanti e indietro, su un database vuoto, rieseguita."""
 from pathlib import Path
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 
 from app import rules, statistiche
 from app.db import SessionLocal, engine
 from app.models import Character, JournalEntry, Npc, PgStatistica
 from conftest import dai_abilita, id_classe, id_regno
-from migrations.runner import _config
 from test_journal import J
 from test_journal import new as pagina
 from test_passo8 import pg_id
@@ -165,17 +163,11 @@ def test_saved_attachments_are_snapshots_and_stay(client, master, p1):
 
 # ================================================================ la revisione 0031
 
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0031").module
-
-
 def _colonne(conn, tabella: str) -> dict[str, dict]:
     return {c["name"]: c for c in inspect(conn).get_columns(tabella)}
 
 
 # ================================================================ la revisione 0035: `pg_statistica.titoli`
-
-FILE_0035 = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0035_contrazione_titoli_scritti.py"
 
 
 def test_the_hand_written_titles_number_is_gone(client, master, p1):

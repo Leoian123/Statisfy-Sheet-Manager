@@ -11,7 +11,6 @@
 - la Forgia dei titoli, i titoli scritti sulle schede (D59), la revisione 0018 avanti e indietro."""
 import pytest
 from conftest import ABILITA_PARTENZA
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -20,7 +19,6 @@ from app import modificatori as MOD
 from app import status_istanze as SI
 from app.db import SessionLocal
 from app.models import Character, Concessione, Creatura, PgStatistica, PgTitolo, Status, Ticket, Titolo, Voce, VoceFlag
-from migrations.runner import _config
 from test_passo7b import dai as dai_abilita
 from test_passo7b import nuova, scheda
 from test_passo8 import applica, derivata, imposta_stat, pg_id, riga, stat_id, togli
@@ -493,9 +491,3 @@ def test_old_sheet_titles_are_gone(client, master):
     assert "titles" not in c and len(c["titoli"]) == 3
     r = client.patch("/api/characters/1", json={"titles": []}, headers=master)
     assert r.status_code == 422 and "catalogo" in r.json()["detail"]
-
-
-# ---------------------------------------------------------------- la revisione 0018
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0018").module

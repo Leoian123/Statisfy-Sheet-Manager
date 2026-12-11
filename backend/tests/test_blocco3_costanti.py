@@ -10,14 +10,11 @@ import json
 import logging
 import random
 
-from alembic import command
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from app import abilita, calcolo, catalogo_json, config, engine as E, mech as MECH, quadro, regole, rules, tabelle_nomi
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Regola, TabellaNomi
-from migrations.runner import _config, prepara, verifica
 
 ANNOTAZIONE = "L'autore (05/12)"
 # I valori che il codice aveva scritti prima di D461–D462 (scelta 5304)
@@ -162,33 +159,6 @@ def test_una_tabella_sbagliata_non_si_scrive(client, master):
     assert rules.power_ranks() == PRIMA_GRADI
     with SessionLocal() as db, quadro.con(db):
         assert rules.power_ranks() == PRIMA_GRADI
-
-
-# ================================================================ la revisione 0106
-
-@pytest.mark.revisione
-def test_revisione_0106_avanti_e_indietro(client, master, caplog):
-    """Indietro: si tolgono `tabella_nomi` e le regole nuove. Avanti di nuovo: tornano come nel seme, una volta."""
-    _ok(client.put("/api/regole/turno_secondi", json={"valore": 8}, headers=master))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0105")
-    with engine.begin() as conn:
-        assert "tabella_nomi" not in set(inspect(conn).get_table_names())
-        assert not set(regole.COSTANTI_COME_DATI) & {r[0] for r in conn.execute(select(Regola.chiave))}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0105"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert {t.chiave: t.righe for t in db.scalars(select(TabellaNomi))} == \
-            {t["chiave"]: t["righe"] for t in quadro.sezione("tabelle")}
-        assert {r.chiave: r.valore for r in db.scalars(select(Regola).where(Regola.chiave.in_(regole.COSTANTI_COME_DATI)))} \
-            == {k: float(v[0]) for k, v in regole.COSTANTI_COME_DATI.items()}
-    # idempotente: una seconda semina non scrive nulla
-    rev = __import__("alembic.script", fromlist=["ScriptDirectory"]).ScriptDirectory.from_config(_config()) \
-        .get_revision("0106").module
-    with engine.begin() as conn:
-        assert rev.semina(conn) == {"tabelle": 0, "regole": 0}
 
 
 # ================================================================ le decisioni

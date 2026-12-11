@@ -76,7 +76,7 @@ def test_andata_e_ritorno_su_un_db_senza_quel_catalogo(client, master, tmp_path)
 
     from migrations.runner import prepara
     url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    prepara(url, copia=False)  # solo lo schema e il catalogo delle revisioni: niente seed
+    prepara(url, copia=False)  # solo lo schema (D539): niente seed
     eng, db = _sessione(url)
     try:
         prima = db.scalar(select(func.count()).select_from(Voce))
@@ -142,10 +142,10 @@ def test_le_voci_che_mancano_nascono_abbozzi(client, master):
 
 
 def test_un_alias_vale_come_il_nome(client, master):
-    r = client.post("/api/talenti", json={"nome": "Occhio di falco", "alias": ["Vista acuta"]}, headers=master)
+    r = client.post("/api/abilita", json={"tipo": "passiva", "nome": "Occhio di falco", "alias": ["Vista acuta"]}, headers=master)
     assert r.status_code == 201, r.text
     f = _file({"tipo": "classe", "nome": "Arciere del nord",
-               "righe": {"concessione": [{"oggetto_id": _rif("talento", "vista ACUTA")}]}})
+               "righe": {"concessione": [{"oggetto_id": _rif("abilita", "vista ACUTA", sottotipo="passiva")}]}})
     r = _importa(client, master, f, applica=True)
     assert r["applicato"] and not r["abbozzi"]
     arciere = _voce(_esporta(client, master), "classe", "Arciere del nord")
@@ -177,6 +177,27 @@ def test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione(client, master):
     assert "serve una voce di tipo classe" in errori["Figlio6"][0]
     assert r["contatori"]["errori"] == 6
     assert CJ.uguali(_esporta(client, master), prima)  # nulla scritto
+
+
+def test_l_import_controlla_come_gli_editor(client, master):
+    """I controlli degli editor che non sono vincoli del database fermano anche l'import."""
+    casi = [
+        ("non può derivare da se stessa", [
+            {"tipo": "status", "nome": "Gelo A", "dati": {"parent_id": _rif("status", "Gelo B")}},
+            {"tipo": "status", "nome": "Gelo B", "dati": {"parent_id": _rif("status", "Gelo A")}}]),
+        ("Non può essere vincolata", [
+            {"tipo": "titolo", "nome": "Portatore d'acqua", "righe": {"concessione": [
+                {"oggetto_id": _rif("oggetto", "Carne"), "vincolata": True}]}}]),
+        ("chiede", [
+            {"tipo": "abilita", "sottotipo": "passiva", "nome": "Pelle dura",
+             "righe": {"voce_flag": [{"flag": "resistenza"}]}}]),
+        ("Solo un'abilità passiva", [
+            {"tipo": "abilita", "sottotipo": "attiva", "nome": "Grido",
+             "righe": {"voce_flag": [{"flag": "resistenza"}]}}]),
+    ]
+    for atteso, voci in casi:
+        r = _importa(client, master, _file(*voci))
+        assert any(atteso in e for e in r["errori"]), (atteso, r["errori"], r["voci"])
 
 
 def test_modo_salta_lascia_le_voci_che_ci_sono(client, master):

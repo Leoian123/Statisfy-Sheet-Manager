@@ -12,14 +12,12 @@
 - la revisione 0050 avanti e indietro."""
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 
 from app import oggetti as OG
 from app.db import SessionLocal
 from app.models import Character, Classe, PgAbilita
 from app.routers.scontri import pg_combatant
-from migrations.runner import _config
 from test_oggetti_a import CAT, O, dai, istanze, nuovo
 from test_passo7a import cat as cat_abilita, crea, dio
 from test_passo7b import dai as dai_abilita
@@ -322,9 +320,3 @@ def test_creation_delivers_the_class_starting_equipment(client, p2):
     assert next(x for x in oggetti if x["nome"] == "Grimorio Basilare")["indossata"] == []
     with SessionLocal() as db:
         assert not hasattr(Classe, "equip_iniziale")
-
-
-# ---------------------------------------------------------------- revisione 0050
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0050").module

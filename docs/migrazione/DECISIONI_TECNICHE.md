@@ -2453,6 +2453,32 @@ il testo nelle note. Le colonne che dicono la fonte di una concessione restano s
 
 ---
 
+## D539 — Le migrazioni in una revisione sola, e le scelte provvisorie confermate
+
+Realizza l'ultimo punto di D523 (la compattazione delle migrazioni). L'autore (11/12): «Sì, riavvio io», dopo aver portato il
+database vero alla 0136.
+
+- **La 0136 è la prima revisione** (`migrations/versions/0136_base.py`) e fa lo schema intero: un DB nuovo nasce da
+  lì, un DB già alla 0136 non cambia (il numero è lo stesso). La prossima è la 0137.
+- **Un DB più vecchio della 0136 si ferma senza essere toccato**, con un messaggio: va portato alla 0136 con il
+  programma del commit `1d40634`, l'ultimo con la catena intera. La copia di ripristino del 4 dicembre è stata
+  conservata e portata alla 0136 (`backend/statisfy-ripristino-0136.db`): il database vero resta quello di adesso.
+- **Il catalogo di un DB nuovo viene solo dal file del seme** (D414, D529): le revisioni non scrivono più dati. In
+  produzione, dove i dati di esempio non si creano, lo scrivono il primo avvio o `python -m app.users create`.
+- **Le prove delle revisioni tolte** se ne vanno con loro; `test_migrazioni.py` prova il meccanismo (copia datata,
+  foreign key rotte, DB troppo vecchio) con una revisione finta in più.
+- **L'import del catalogo controlla come gli editor** le concessioni (D80, D170) e i comportamenti con il loro dato
+  (D121), oltre ai cicli; un errore blocca l'import.
+
+**Confermate dall'autore (11/12)** le scelte che erano «Da confermare»: una spinta non toglie un PG da «Elevato» o
+«Coperto» (D524); una missione rifiutata la riprende solo se il Master la riofre (D525); la dotazione comune va ai PG
+nuovi, non a chi esiste già (D527) né ai PNG con una classe di partenza; gli esemplari combattono con i numeri del loro livello più ciò che
+ricevono dalle fonti, e uno scambio con un esemplare lo prepara il Master (D522); l'insight della seconda chiusura di un
+ciclo vale al grado 1; i registri di prima senza sessione restano senza (D533). Le altre
+voci «Da confermare», solo tecniche, restano come sono.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

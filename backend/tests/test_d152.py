@@ -10,7 +10,6 @@
 import random
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, pool, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -20,7 +19,6 @@ from app import engine as E
 from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Dio, Dominio
-from migrations.runner import _config
 
 pytestmark = pytest.mark.usefixtures("client")  # il DB di prova, in testa alle revisioni
 C = "/api/catalogo"
@@ -186,7 +184,3 @@ def test_the_seed_and_the_revisions_give_the_same_tree(tmp_path):
             assert (albero(db), [(d["nome"], len(d["catena"])) for d in dei.domini(db)]) == dalle_revisioni
     finally:
         dal_seed.dispose()
-
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0047").module

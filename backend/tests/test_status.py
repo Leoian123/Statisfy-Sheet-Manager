@@ -8,7 +8,6 @@ la richiesta di decisione `combinazione_status`; niente status liberi (D4)."""
 import random
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, delete, func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -17,7 +16,6 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Status, StatusCombinazione, Ticket, Voce
 from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, status_per_nome, voci_seme
-from migrations.runner import _config
 from test_scontri import give, start
 
 TABELLE = ("status", "status_combinazione")
@@ -59,10 +57,6 @@ MODIFICATORI_DI_PRIMA = {
 # Il passo 7d aveva aggiunto «potenza_miracoli»; dal passo 8 non è più un flag: è una riga di `modificatore` sulla
 # potenza (tests/test_passo8.py). L'elenco torna quello di prima.
 MODIFICATORI_DI_OGGI = dict(MODIFICATORI_DI_PRIMA)
-
-
-def revisione(quale="0008"):
-    return ScriptDirectory.from_config(_config()).get_revision(quale).module
 
 
 def meta_status(client, master):
@@ -110,9 +104,6 @@ def ctx(s):
 
 def nomi(c):
     return [x["nome"] for x in c["status"]]
-
-
-# ---------------------------------------------------------------- revisione 0008
 
 
 # ---------------------------------------------------------------- servizio: derivazione, nomi, regole

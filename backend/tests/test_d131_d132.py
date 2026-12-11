@@ -6,7 +6,6 @@ il portatore ha Debolezza al 20% per un'ora, in uno scontro e fuori (il tempo ch
 import random
 
 import pytest
-from alembic.script import ScriptDirectory
 
 from app import applicazione as AP
 from app import concessioni as CONC
@@ -19,7 +18,6 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, StatusAllaScadenza
 from conftest import dai_abilita
-from migrations.runner import _config
 from test_d113_d import arriva, passa, tab_a_mano, ALL_IN, SFORTUNA
 from test_status import sid
 from test_status_istanze import azione
@@ -28,10 +26,6 @@ from test_scontri import start
 S = "/api/status"
 ORA = 3600
 PIENA = {"perenne": False, "finche_origine": False, "stack": 1, "valore": 0.0, "probabilita": 100.0}
-
-
-def revisione(quale: str):
-    return ScriptDirectory.from_config(_config()).get_revision(quale).module
 
 
 def nuovo(client, master, nome: str, **campi) -> int:

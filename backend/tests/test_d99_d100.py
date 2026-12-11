@@ -9,7 +9,6 @@
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -24,7 +23,6 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import AbilitaGenitore, Character, PgAbilita, UsoAbilita
 from app.routers.scontri import uso_azione
-from migrations.runner import _config
 from test_d61_d73 import MANICHINO, riapprendi, stima, storico, usa
 from test_d84_d86 import rider
 from test_passo7a import cat, sfera
@@ -492,10 +490,6 @@ def test_d99_a_two_parent_definition_is_valid_where_either_parent_is_required_an
 
 
 # ================================================================ la revisione 0027
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0027").module
-
 
 def test_only_the_ability_modules_touch_the_new_structures():
     """Un modulo per tabella: `abilita_genitore` la legge e la scrive solo app/abilita.py; `fuso_in_id` lo scrive solo

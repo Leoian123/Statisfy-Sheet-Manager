@@ -15,21 +15,13 @@ I test riscritti al passo 1b (D256–D267) lo dicono nel loro testo; le decision
 - La revisione 0060: avanti e indietro, le quest si perdono senza conversione (D59).
 Al passo 3 (D275: la rarità è necessaria) `crea` manda la rarità «comune» se il test non ne dice una, e la proposta di
 D254 porta la sua; il rifiuto senza rarità è in test_missioni_3.py."""
-import logging
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
-from alembic.script import ScriptDirectory
-import pytest
-from sqlalchemy import MetaData, Table, inspect, select, update
 
-from app import config, missioni
+from app import missioni
 from app.tempo import ORA_DI_PARTENZA as T0
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Missione, Npc
 from conftest import id_gruppo, login
-from migrations.runner import _config, prepara, verifica
 
 M = "/api/missioni"
 KELVIN, ERIC = 1, 2
@@ -441,39 +433,3 @@ def test_d255_il_diario_allega_una_missione_per_id(client, master, p1):
                                                        "attachments": [{"kind": "quest", "ref": str(m["id"])}]},
                       headers=p1)
     assert r2.status_code == 200, r2.text
-
-
-# ---------------------------------------------------------------- la revisione 0060
-
-@pytest.mark.revisione
-def test_revisione_0060_avanti_e_indietro(client, master, caplog):
-    rev = ScriptDirectory.from_config(_config()).get_revision("0060").module
-    assert (rev.revision, rev.down_revision) == ("0060", "0059")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0059")
-    assert "missioni si perdono" in caplog.text
-    with engine.begin() as conn:
-        t = inspect(conn).get_table_names()
-        assert "missione" not in t and "capogruppo" not in {c["name"] for c in inspect(conn).get_columns("gruppo_membro")}
-        pg = Table("characters", MetaData(), autoload_with=conn)
-        assert all(q == [] for q in conn.scalars(select(pg.c.quests)))  # tornano vuote
-        # il programma di prima scrive delle quest: tornando avanti si perdono, con il registro (D59)
-        conn.execute(update(pg).where(pg.c.id == KELVIN).values(quests=[{"name": "Vecchia"}]))
-    engine.dispose()
-    caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0059"
-    assert "si perdono 1 quest scritte sulle schede" in caplog.text
-    assert verifica(engine) == []
-    with engine.connect() as conn:
-        assert "quests" not in {c["name"] for c in inspect(conn).get_columns("characters")}
-        with Operations.context(MigrationContext.configure(conn)):  # rieseguita: nulla da fare
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

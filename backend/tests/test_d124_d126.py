@@ -6,7 +6,6 @@ status (D123)."""
 import copy
 import random
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import engine as E
@@ -17,15 +16,10 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, M
 from app.models import Appartenenza, Character, Scontro
 from conftest import dai_abilita
-from migrations.runner import _config
 from test_scontri import start
 from test_status_istanze import chiudi, fine_turno
 
 NOME = "Aura di luce"
-
-
-def revisione(quale: str):
-    return ScriptDirectory.from_config(_config()).get_revision(quale).module
 
 
 def aura(client, master, pg: int = 1) -> dict:
@@ -357,6 +351,3 @@ def test_an_evocation_maintains_only_inside_the_fight(client, master):
         E.fine_scontro(state, lambda c, x: False)
         assert cb["status"] == []
         db.rollback()
-
-
-# ================================================================ revisione 0043

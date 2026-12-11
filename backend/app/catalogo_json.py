@@ -917,6 +917,7 @@ class _Importa:
                 riga["cambia"] = _differenze(prima.get(e["id"]), e)
                 riga["esito"] = "aggiorna" if riga["cambia"] else "invariata"
         self._cicli()
+        self._come_gli_editor(piano, ids)
         self.voce_in_corso = "combinazioni fra status"
         self._combinazioni()
         self._regole()
@@ -1016,6 +1017,28 @@ class _Importa:
                 nomi = self.db.scalars(select(v.c.nome).where(v.c.id.in_(in_ciclo)).order_by(v.c.nome)).all()
                 self.errori.append(f"{nome}: una voce non può derivare da se stessa, nemmeno passando da altre "
                                    f"({', '.join(nomi)}).")
+
+    def _come_gli_editor(self, piano: list, ids: dict[int, int]) -> None:
+        """Ciò che gli editor controllano e il database no, sulle voci che il file crea o cambia: le concessioni di una
+        fonte (D80, D170) e i comportamenti di un'abilità con il loro dato (D121)."""
+        from . import abilita as AB
+        from . import concessioni as CN
+        from . import dati_comportamento as DC
+        from .models import Voce
+        self.db.expire_all()
+        for d, riga, vid in piano:
+            if riga["errori"] or riga["esito"] not in ("crea", "aggiorna"):
+                continue
+            v = self.db.get(Voce, vid if vid is not None else ids[id(d)])
+            righe = d.get("righe") or {}
+            try:
+                if "concessione" in righe:
+                    CN.valide(self.db, v, CN.di_fonte(self.db, v))
+                if v.tipo == "abilita" and ("voce_flag" in righe or "abilita_dato" in righe):
+                    flags = [f for f in catalogo.flag_di(self.db, [v.id]).get(v.id, ()) if f in AB.FLAG]
+                    AB.valida_passiva_status(self.db, v.sottotipo, flags, DC.di(self.db, [v.id]).get(v.id, {}))
+            except (CN.ConcessioneNonValida, AB.AbilitaNonValida) as ex:
+                self.errori.append(f"{v.nome}: {ex}")
 
     def _regole(self) -> None:
         r = _t("regola")

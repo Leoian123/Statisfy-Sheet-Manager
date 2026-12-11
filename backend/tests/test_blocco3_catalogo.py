@@ -10,17 +10,14 @@
 """
 import copy
 
-from alembic import command
-import pytest
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, pool, select
+from sqlalchemy import create_engine, func, inspect, pool, select
 from sqlalchemy.orm import Session
 
 from app import abilita as AB
 from app import catalogo_json, config, creature, quadro, riferimenti, rules, seed, sfere, status
 from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Creatura, Rarita, Status, Titolo
-from migrations.runner import _config, prepara, verifica
+from app.models import Abilita, Creatura, Rarita, Titolo
 
 V = "/api/catalogo/voci"
 ANNOTAZIONE = "L'autore (05/12)"
@@ -228,38 +225,6 @@ def test_un_db_nuovo_ha_il_catalogo_del_file_e_anche_svuotato_e_riseminato(clien
     finally:
         altro.dispose()
     assert {t: (n, vuotato[t]) for t, n in nuovo.items() if n != vuotato[t]} == {}
-
-
-# ================================================================ la revisione 0107
-
-@pytest.mark.revisione
-def test_revisione_0107_avanti_e_indietro(client, master):
-    """Indietro: ogni id ridiventa la chiave nella colonna `rarita`, gli status neutri tornano «cattivo». Avanti di nuovo:
-    le stesse rarità. (Il dio senza dominio di D466 non c'è più: D475 ridà a ogni dio il suo, test_dopo_blocchi_3_4.py.)"""
-    with SessionLocal() as db:
-        quiete = status.crea(db, "Quiete")
-        db.commit()
-        qid = quiete.voce_id
-        prima = {c.voce_id: c.rarita for c in db.scalars(select(Creatura))}
-    assert any(prima.values())
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0106")
-    with engine.begin() as conn:
-        assert "rarita_id" not in {c["name"] for c in inspect(conn).get_columns("creatura")}
-        cr = Table("creatura", MetaData(), autoload_with=conn)
-        assert {r.voce_id: r.rarita for r in conn.execute(select(cr.c.voce_id, cr.c.rarita))} == \
-            prima
-        st = Table("status", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(st.c.polarita).where(st.c.voce_id == qid)) == "cattivo"
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0106"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert {c.voce_id: c.rarita for c in db.scalars(select(Creatura))} == prima
-        assert db.get(Status, qid).polarita == "cattivo"  # il dato tornato indietro resta quello
-        assert status.crea(db, "Quiete nuova").polarita == "neutro"
-        db.rollback()
 
 
 # ================================================================ le decisioni

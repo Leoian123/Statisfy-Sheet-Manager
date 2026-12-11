@@ -10,7 +10,6 @@ import re
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
@@ -23,7 +22,6 @@ from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Modificatore, Npc, PgAbilita, Ricarica, Status
-from migrations.runner import _config
 from test_d61_d73 import riapprendi, stima, storico, usa
 from test_d80_d82 import dai_talento, talento
 from test_engine import base_state, use
@@ -477,9 +475,3 @@ def test_only_the_cooldown_module_touches_its_table():
         if f.name not in ("ricariche.py", "models.py"):  # nessun altro importa il modello
             importati = " ".join(re.findall(r"from \.+models import (\([^)]*\)|[^\n]*)", testo))
             assert not re.search(r"\bRicarica\b", importati) and "models.Ricarica" not in testo, f.name
-
-
-# ================================================================ la revisione 0025
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0025").module

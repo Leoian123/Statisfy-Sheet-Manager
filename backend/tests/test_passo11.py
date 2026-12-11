@@ -9,7 +9,6 @@ personaggi e PNG, la richiesta `voce_catalogo`.
 """
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -17,7 +16,6 @@ from app import classi, razze
 from app.db import SessionLocal
 from app.models import Character, Classe, Concessione, Npc, PgClasse, Voce
 from conftest import id_classe, id_regno, id_razza, KIT_COMUNE, voci_seme
-from migrations.runner import _config
 from test_passo7b import nuova, scheda
 from test_passo8 import pg_id, stat_id
 from test_passo9 import nuovo_status, somma_stat
@@ -472,9 +470,3 @@ def test_the_master_links_a_proposal_to_an_existing_entry_or_refuses(client, mas
     assert (ris["creata"], ris["pg_id"]) == (True, None)
     with SessionLocal() as db:
         assert razze.per_nome(db, "Gnomo").voce.stato == "abbozzo"  # senza descrizione: da completare
-
-
-# ---------------------------------------------------------------- la revisione 0020
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0020").module

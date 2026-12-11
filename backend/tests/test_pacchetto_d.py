@@ -3,7 +3,6 @@ che si ha già (D203); le cariche si contano copia per copia (D204); la statisti
 «incantesimo» (D208); la revisione 0055."""
 import pytest
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 
 from app import status
@@ -14,7 +13,6 @@ from app import uso as USO
 from app.db import SessionLocal, engine
 from app.models import Character, Oggetto, Ricarica
 from conftest import dai_abilita
-from migrations.runner import _config
 from test_d112_e import nuovo_status, vincolata
 from test_d113_d import passiva_con
 from test_d4_d41_d131 import ST_PG, addosso, immune_kelvin, immunita, veleno_forte
@@ -303,9 +301,3 @@ def test_a_reach_with_a_usage_condition_gives_no_reach(client, master):
     with SessionLocal() as db:
         assert not SI.raggiunto_da(db, db.get(Character, 2), invoca)
         assert SI.raggiunto_da(db, db.get(Character, 3), invoca)
-
-
-# ================================================================ la revisione 0055
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0055").module

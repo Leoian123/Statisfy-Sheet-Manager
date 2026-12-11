@@ -2,15 +2,11 @@
 rapporti fra razze, categorie delle skill, razze dell'ambientazione, parole dell'affinità)."""
 import random
 
-from alembic import command
 import pytest
-from sqlalchemy import MetaData, Table, insert, select, update
 
-from app import config, elenchi, rules
-from app.db import SessionLocal, engine
-from app.models import ForgeEntry, ScalaReputazione, Voce
-from conftest import revisione
-from migrations.runner import _config, prepara, verifica
+from app import elenchi, rules
+from app.db import SessionLocal
+from app.models import ForgeEntry
 from test_forge import SKILL, encounter_draft, save
 
 E = "/api/catalogo/elenchi"
@@ -32,9 +28,45 @@ def _id(tipo, nome):
 
 # ---------------------------------------------------------------- gli elenchi
 
+ELENCHI = {'ambiente': ['Foresta',
+              'Montagna',
+              'Grotta o dungeon',
+              'Città',
+              'Deserto',
+              'Ghiacci',
+              'Mare o costa',
+              'Palude',
+              'Sottosuolo',
+              'Rovine',
+              'Piano oscuro'],
+ 'categoria_bottino': ['Arma', 'Armatura', 'Accessorio', 'Consumabile', 'Materiale raro', 'Pergamena o libro'],
+ 'modo_acquisizione': [('Level up', 'Level up (abilità di classe ogni 5 livelli)'),
+                       ('Libro', 'Libro (tomi rari)'),
+                       ('Quest training', 'Quest training con un PNG Maestro'),
+                       ('Titolo', 'Inclusa in un titolo'),
+                       ('Sviluppo organico', 'Sviluppo organico (rarissimo)')],
+ 'rapporto_razze': ['Alleati', 'Cordiali', 'Neutrali', 'Diffidenti', 'Ostili']}
+RAZZE = {'Drow': "Elfi corrotti dall'oscurità, esiliati nelle caverne: una società crudele e raffinata.\n"
+         'Origine: Profondità',
+ 'Svirfneblin': 'Gnomi delle profondità, minatori che comunicano con vibrazioni nella roccia.\nOrigine: Profondità',
+ 'Duergar': 'Nani grigi con poteri psionici, forgiano metalli impossibili alla luce dei funghi.\n'
+            'Origine: Profondità',
+ 'Halfling': 'Origine: Eldermoor',
+ 'Elfo': "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle faccende dei "
+         'mortali.\n'
+         'Origine: Eldermoor',
+ 'Nano': "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati sull'onore.\n"
+         'Origine: Montagne\n'
+         'Rapporti: Umani (Alleati)',
+ 'Dragonide': "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano l'elemento del "
+              'loro lignaggio.\n'
+              'Origine: Regioni vulcaniche',
+ 'Elementale minore': 'Origine: Qadesh'}
+
+
 def test_i_valori_di_partenza_sono_quelli_di_prima(client, master):
     d = _ok(client.get(E, headers=master))
-    for tipo, valori in revisione("0135").ELENCHI.items():
+    for tipo, valori in ELENCHI.items():
         attesi = [x if isinstance(x, tuple) else (x, "") for x in valori]
         assert [(v["nome"], v["descrizione"]) for v in d["voci"] if v["tipo"] == tipo] == attesi
 
@@ -136,8 +168,7 @@ def test_il_grado_i_di_una_categoria_e_un_testo_del_master(client, master):
 
 def test_le_razze_dell_ambientazione_sono_nel_catalogo(client, master):
     razze = {r["nome"]: r for r in _ok(client.get("/api/razze", headers=master))["razze"]}
-    m = revisione("0135")
-    for nome, descr in (*m.RAZZE, *m.DESCRIZIONI.items()):
+    for nome, descr in RAZZE.items():
         assert razze[nome]["descrizione"] == descr and not razze[nome]["abbozzo"]
     assert "Elfi di Eldermoor" not in razze  # D538: niente doppioni
 
@@ -157,53 +188,3 @@ def test_le_parole_dell_affinita_sono_fasce(client, master):
                      headers=master))
     assert _ok(client.get("/api/png/catalogo", headers=master))["fasce_affinita"] == [{"nome": "no", "da": -10},
                                                                                      {"nome": "sì", "da": 0}]
-
-
-# ---------------------------------------------------------------- la revisione
-
-@pytest.mark.revisione
-def test_revisione_0135_avanti_indietro_avanti(client, master):
-    pg = [c["id"] for c in _ok(client.get("/api/characters", headers=master))][:1]
-    inc = _ok(save(client, master, "encounters", encounter_draft(pg)), 201)["entry"]["id"]
-    sk = _ok(save(client, master, "skills", SKILL), 201)["entry"]["id"]
-    ra = _ok(save(client, master, "races", {"name": "Uomini lupo", "rel": [{"race": "Umani", "rel": "Ostili"}]}),
-             201)["entry"]["id"]
-    _ok(client.patch(f"{E}/{_id('ambiente', 'Foresta')}", json={"nome": "Bosco"}, headers=master))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0134")
-    with engine.begin() as conn:
-        fe = Table("forge_entries", MetaData(), autoload_with=conn)
-        voce = Table("voce", MetaData(), autoload_with=conn)
-        dati = dict(conn.execute(select(fe.c.id, fe.c.data)).all())
-        assert dati[inc]["env"] == "Bosco" and "ambiente_id" not in dati[inc]
-        assert dati[sk]["method"] == "Level up" and dati[sk]["type"] == "Combattimento"
-        assert dati[ra]["relations"] == [{"race": "Umani", "rel": "Ostili"}]
-        assert not conn.scalar(select(voce.c.id).where(voce.c.tipo.in_(elenchi.TIPI)))
-        # il programma di prima: un incontro in una foresta, uno in un luogo che nessun elenco conosce; una razza in meno
-        conn.execute(update(fe).where(fe.c.id == inc).values(data={**dati[inc], "env": "Foresta"}))
-        altro = conn.execute(insert(fe).values(kind="encounters", name="B", summary="", data={**dati[inc], "env": "Luna"},
-                                               version=1)).inserted_primary_key[0]
-        conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Halfling")
-                     .values(nome="Mezzuomo", nome_norm="mezzuomo"))
-        conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Elfo").values(descrizione=None))
-        conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Nano").values(descrizione="Del Master"))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0134"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.get(ForgeEntry, inc).data["ambiente_id"] == _id("ambiente", "Foresta")
-        assert db.get(ForgeEntry, altro).data["env"] == "Luna"
-        assert db.get(Voce, db.get(ForgeEntry, sk).data["metodo_id"]).nome == "Level up"
-        assert db.get(Voce, db.get(ForgeEntry, ra).data["relations"][0]["rapporto_id"]).nome == "Ostili"
-        assert db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "affinita")).portata == 10
-        def razza(nome):
-            return db.scalar(select(Voce).where(Voce.tipo == "razza", Voce.nome == nome))
-        assert razza("Elfo").descrizione == revisione("0135").DESCRIZIONI["Elfo"]
-        assert razza("Nano").descrizione == "Del Master" and razza("Nani delle Montagne") is None
-        h = razza("Halfling")
-        assert h.created_at.endswith("+00:00")
-        assert h.stato == "abbozzo" and h.descrizione == "Origine: Eldermoor"
-        # idempotente
-        assert not any(revisione("0135").semina(db.connection()).values())
-    test_i_valori_di_partenza_sono_quelli_di_prima(client, master)

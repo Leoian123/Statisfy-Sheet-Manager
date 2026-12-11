@@ -1,14 +1,10 @@
 """D344–D350: specie e famigli, passo 1 (revisione 0074, docs/migrazione/REGOLE/famigli.md)."""
-import logging
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, inspect, select, update
 
-from app import config, regole
-from app.db import SessionLocal, engine
+from app import regole
+from app.db import SessionLocal
 from app.models import CreaturaIstanza
-from migrations.runner import _config, prepara, testa as _testa, verifica
 from test_missioni import ERIC, KELVIN
 
 BEST = "/api/catalogo/creature"
@@ -171,56 +167,6 @@ def test_d350_chi_ne_ha_gia_di_piu_li_tiene(client, master):
 
 
 # ================================================================ la revisione 0074
-
-@pytest.mark.revisione
-def test_revisione_0074_converte_i_famigli_e_torna_indietro(client, master, caplog):
-    # un pet legato con un'abilità sua torna sulla scheda tornando indietro
-    sid = specie(client, master, nome="Lupo grigio")
-    z = lega(client, master, KELVIN, specie_id=sid, nome="Zanna", livello=4, descrizione="Passiva: Fiuto")
-    ab = [a["id"] for a in _ok(client.get("/api/abilita", headers=master))["abilita"] if a["tipo"] == "skill"][0]
-    _ok(client.post(f"{FAM}/{KELVIN}/{z['id']}/abilita", json={"abilita_id": ab, "grado": 3, "pct": 20}, headers=master), 201)
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0073")
-    with engine.begin() as conn:
-        assert "specie_statistica" not in set(inspect(conn).get_table_names())
-        ch = Table("characters", MetaData(), autoload_with=conn)
-        [zanna] = conn.execute(select(ch.c.pets).where(ch.c.id == KELVIN)).scalar()
-        assert (zanna["name"], zanna["species"], zanna["lvl"], zanna["passive"]) == ("Zanna", "Lupo grigio", 4, "Fiuto")
-        assert [(s["lvl"], s["pct"]) for s in zanna["skills"]] == [(3, 20)]
-        # i famigli come li hanno i dati veri, più dati scritti a mano: un pet senza nome, un'abilità al massimo
-        conn.execute(update(ch).where(ch.c.id == KELVIN).values(pets=[
-            {"name": "Celsius", "species": "Topo dei Ghiacci", "lvl": 56, "passive": "Aura di gelo",
-             "skills": [{"name": "Morso glaciale", "lvl": 6, "pct": 30}, {"name": "Mimetismo nella neve", "lvl": 4, "pct": 10}]},
-            {"name": "Fahrenheit", "species": "Wyrm del Fuoco", "lvl": 3, "passive": "Immunità alla lava",
-             "skills": [{"name": "Ignis", "lvl": 9, "pct": 0}]}]))
-        conn.execute(update(ch).where(ch.c.id == ERIC).values(pets=[
-            {"name": "Ombra", "species": "Gatto nero", "lvl": 2, "passive": "", "skills": [
-                {"name": "Graffio", "lvl": 1, "pct": "MAX"}]},
-            {"name": "", "species": "", "lvl": 1}]))
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0073"
-    assert "3 famigli convertiti (3 specie nuove, 4 abilità date, " in caplog.text
-    assert "un famiglio di Eric senza nome né specie si salta" in caplog.text
-    assert verifica(engine) == []
-    with engine.connect() as conn:
-        assert "pets" not in {c["name"] for c in inspect(conn).get_columns("characters")}
-    eric = {e["nome"]: e for e in famigli(client, master, ERIC)["esemplari"]}
-    assert eric["Ombra"]["specie"]["nome"] == "Gatto nero" and eric["Ombra"]["specie"]["abbozzo"]
-    assert [(a["nome"], a["pct"]) for a in eric["Ombra"]["abilita"]] == [("Graffio", 100)]
-    kel = {e["nome"]: e for e in famigli(client, master, KELVIN)["esemplari"]}
-    assert (kel["Celsius"]["livello"], kel["Celsius"]["descrizione"]) == (56, "Passiva: Aura di gelo")
-    # una seconda volta non cambia nulla
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == _testa()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0073")
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []
-
 
 @pytest.mark.parametrize("rarita", sorted(regole.CRESCITA_SEED))
 def test_d345_ogni_rarita_ha_la_sua_crescita(client, rarita):

@@ -8,10 +8,8 @@
   valore derivato, scritto in codice o come dato; l'Evasione con due termini; il divisore 0;
 - **D116**: il tetto di critico e blocco lo cambia chiunque (un titolo, uno status, una specializzazione).
 """
-from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
@@ -19,7 +17,7 @@ from app import calcolo, rules
 from app import modificatori as MOD
 from app.db import SessionLocal, engine
 from app.models import Modificatore, Statistica, Status, Voce
-from migrations.runner import _config, prepara
+from migrations.runner import prepara
 from test_passo7b import dai, nuova, scheda
 from test_passo8 import (applica, derivata, imposta_stat, nuovo_status, pg_id, skill_al_grado_x, specializza, stat_id,
                          togli)
@@ -27,7 +25,6 @@ from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo
 
 A = "/api/abilita"
-FILE_0037 = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0037_effetti_e_contributo.py"
 LCK = 9  # l'id della Fortuna nei test senza database
 
 
@@ -158,10 +155,6 @@ def test_the_eight_d17_cases_live_with_a_title_and_a_status(client, master):
 
 
 # ---------------------------------------------------------------- la revisione 0037
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0037").module
-
 
 def _colonne(conn, tabella: str) -> set[str]:
     return {c["name"] for c in inspect(conn).get_columns(tabella)}

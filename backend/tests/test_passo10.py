@@ -12,7 +12,6 @@
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -20,7 +19,6 @@ from app import catalogo, concessioni, models, riferimenti, rules, talenti
 from app import modificatori as MOD
 from app.db import SessionLocal, engine
 from app.models import Character, Concessione, Npc, PgTalento, RollTalento, Talento, Voce
-from migrations.runner import _config
 from test_journal import new as pagina
 from test_passo7b import nuova, scheda
 from test_passo8 import derivata, div, pg_id, riga, stat_id
@@ -467,9 +465,3 @@ def test_one_module_writes_each_table():
     # e nessun punto del programma legge più i talenti scritti sulla scheda per farne qualcosa
     for nome in ("routers/table.py", "routers/scontri.py", "routers/journal.py", "engine.py", "uso.py"):
         assert ".talents" not in (app / nome).read_text(encoding="utf-8"), nome
-
-
-# ---------------------------------------------------------------- la revisione 0019
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0019").module

@@ -13,7 +13,6 @@
 from pathlib import Path
 
 import pytest
-from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 
 from app import progresso as PR
@@ -21,7 +20,6 @@ from app import regole
 from app.db import SessionLocal
 from app.models import Consegna, Insight, Regola, StatusIstanza, Ticket, UsoAbilita
 from conftest import consegne_senza_oggetti
-from migrations.runner import _config
 from test_d61_d73 import riapprendi, usa
 from test_d81 import applica, di, nuovo_status, spada_concessa, togli_status
 from test_passo7a import cat, sfera
@@ -552,10 +550,6 @@ def test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuse
 
 
 # ================================================================ la revisione 0024
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0024").module
-
 
 def test_each_new_table_has_one_module():
     """Entità, non stringhe: una tabella, un modulo che la legge e la scrive."""

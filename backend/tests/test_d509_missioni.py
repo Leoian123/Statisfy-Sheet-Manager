@@ -5,16 +5,12 @@
   «Rifiuta» la toglie e il Master vede il rifiuto; il Master la offre di nuovo.
 - Gli obiettivi aperti alla chiusura: non fatti, fatti, o in una missione nuova.
 - La revisione 0123 avanti e indietro."""
-from alembic import command
-from alembic.script import ScriptDirectory
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, regole, rules
-from app.db import SessionLocal, engine
+from app import regole, rules
+from app.db import SessionLocal
 from app.models import Character, Ricompensa
 from conftest import id_gruppo, login
-from migrations.runner import _config, prepara, verifica
 from test_missioni import ERIC, KELVIN, M, _ok, apri, chiudi, crea, dettaglio, finale, obiettivo, part, spunta
 
 
@@ -227,31 +223,3 @@ def test_una_condizione_mandata_altrove_non_chiude_il_finale(client, master):
     chiudi(client, master, pid, fid, atteso=409, obiettivi_aperti=[{"obiettivo_id": oid, "esito": "nuova"}])
     r = chiudi(client, master, pid, fid, obiettivi_aperti=[{"obiettivo_id": oid, "esito": "fatto"}])
     assert part(r, pid)["stato"] == "chiusa"
-
-
-# ---------------------------------------------------------------- la revisione 0123
-
-@pytest.mark.revisione
-def test_revisione_0123_avanti_e_indietro(client, master):
-    rev = ScriptDirectory.from_config(_config()).get_revision("0123").module
-    assert rev.revision == "0123"
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo and "sa.text(" not in testo
-    m = crea(client, master, titolo="Con EXP")
-    finale(client, master, missione_id=m["id"], titolo="Fatto", exp_pct=10)
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    with engine.connect() as conn:
-        ins = inspect(conn)
-        assert "missione_offerta_png" not in ins.get_table_names()
-        assert "exp_pct" not in {c["name"] for c in ins.get_columns("missione_finale")}
-        assert "partecipazione_id" not in {c["name"] for c in ins.get_columns("ricompensa")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == rev.down_revision
-    assert verifica(engine) == []
-    # i finali restano (senza EXP), e gli id nuovi non riusano quelli di prima
-    m2 = dettaglio(client, master, m["id"])
-    assert [(f["titolo"], f["exp_pct"]) for f in m2["finali"]] == [("Fatto", None)]
-    f2 = finale(client, master, missione_id=m["id"], titolo="Dopo", exp_pct=5)
-    assert max(f["id"] for f in f2["finali"]) > m2["finali"][0]["id"]

@@ -1,15 +1,13 @@
 """D538, revisione 0136: ogni PG nasce con la razza di partenza; la razza si cambia solo in gioco, con una missione, e
 il giocatore non la chiede."""
-from alembic import command
 import pytest
-from sqlalchemy import MetaData, Table, inspect, select, update
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo_json, config, decisioni, razze
-from app.db import SessionLocal, engine
-from app.models import Character, Razza, User, Voce
-from conftest import id_classe, id_razza, id_regno, revisione
-from migrations.runner import _config, prepara, verifica
+from app import catalogo_json, decisioni, razze
+from app.db import SessionLocal
+from app.models import Razza, User, Voce
+from conftest import id_classe, id_razza, id_regno
 from test_missioni import KELVIN, _ok, apri, chiudi, crea, finale, part
 
 R = "/api/razze"
@@ -122,53 +120,3 @@ def test_una_missione_cambia_la_razza(client, master, p1):
     r = chiudi(client, master, pid, part(d, pid)["finali"][0]["id"], ricompense=[{"voce_id": id_razza("Dragonide")}])
     assert [x["consegnata"] for x in r["consegne"]] == [True]
     assert _ok(client.get(f"/api/characters/{KELVIN}", headers=p1))["razza"]["nome"] == "Dragonide"
-
-
-# ---------------------------------------------------------------- la revisione
-
-def _giu():
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0135")
-    engine.dispose()
-    with engine.connect() as conn:
-        assert "di_partenza" not in {c["name"] for c in inspect(conn).get_columns("razza")}
-
-
-@pytest.mark.revisione
-def test_revisione_0136_avanti_indietro_avanti(client, master):
-    altro = _ok(client.get("/api/characters", headers=master))[1]["id"]
-    _ok(client.put(f"{R}/pg/{altro}", json={"razza_id": id_razza("Nano")}, headers=master))
-    npc = _ok(client.post("/api/npcs", json={"name": "Brog"}, headers=master), 201)["id"]
-    _giu()
-    with engine.begin() as conn:
-        t = Table("characters", MetaData(), autoload_with=conn)
-        conn.execute(update(t).where(t.c.id == KELVIN).values(razza_id=None))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0135"
-    assert verifica(engine) == []
-    assert _segnate(client, master) == ["Umano"]
-    with SessionLocal() as db:
-        assert db.get(Character, KELVIN).razza_id == id_razza("Umano")
-        assert db.get(Character, altro).razza_id == id_razza("Nano")
-        assert revisione("0136").semina(db.connection()) == 0
-    assert next(n for n in _ok(client.get("/api/npcs", headers=master)) if n["id"] == npc)["razza"] is None
-
-
-@pytest.mark.revisione
-def test_revisione_0136_senza_umano(client, master):
-    _giu()
-    with engine.begin() as conn:
-        v = Table("voce", MetaData(), autoload_with=conn)
-        conn.execute(update(v).where(v.c.id == id_razza_umano(conn, v)).values(stato="archiviata"))
-        t = Table("characters", MetaData(), autoload_with=conn)
-        conn.execute(update(t).where(t.c.id == KELVIN).values(razza_id=None))
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == [] and _segnate(client, master) == []
-    with SessionLocal() as db:
-        assert razze.di_partenza(db) is None and db.get(Character, KELVIN).razza_id is None
-
-
-def id_razza_umano(conn, voce) -> int:
-    return conn.scalar(select(voce.c.id).where(voce.c.tipo == "razza", voce.c.nome == "Umano"))

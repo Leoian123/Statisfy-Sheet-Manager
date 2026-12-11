@@ -4,17 +4,12 @@
 - Scelta 3928: `GET /api/missioni/destinatari` dice a chi si può offrire una missione (i PG degli altri, i gruppi).
 - Scelta 3929: l'ora dell'orologio della campagna arriva anche al giocatore.
 - La revisione 0064: avanti (la missione senza rarità prende «comune», con il registro) e indietro."""
-import logging
 
-from alembic import command
-from alembic.script import ScriptDirectory
-import pytest
-from sqlalchemy import MetaData, Table, inspect, insert, select
+from sqlalchemy import select
 
-from app import config, decisioni
-from app.db import SessionLocal, engine
-from app.models import Missione, User
-from migrations.runner import _config, prepara, verifica
+from app import decisioni
+from app.db import SessionLocal
+from app.models import User
 from test_missioni import ERIC, KELVIN, M, _ok, apri, crea, per_titolo
 
 
@@ -102,41 +97,3 @@ def test_3928_a_chi_si_offre(client, master, p1):
 def test_3929_l_orologio_anche_al_giocatore(client, master, p1):
     ora = _ok(client.get("/api/tempo/orologio", headers=master))["ora_gioco"]
     assert _ok(client.get(M, headers=p1))["ora_gioco"] == ora
-
-
-# ---------------------------------------------------------------- la revisione 0064
-
-@pytest.mark.revisione
-def test_revisione_0064_avanti_e_indietro(client, master, caplog):
-    rev = ScriptDirectory.from_config(_config()).get_revision("0064").module
-    assert (rev.revision, rev.down_revision) == ("0064", "0063")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    m = crea(client, master, titolo="Rara", rarita="mitico")
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0063")
-    with engine.begin() as conn:
-        col = next(c for c in inspect(conn).get_columns("missione") if c["name"] == "rarita")
-        assert col["nullable"]
-        t = Table("missione", MetaData(), autoload_with=conn)
-        conn.execute(insert(t).values(titolo="Da stimare, di prima", rarita=None, origine_nome="", pubblica=False,
-                                      creata_at=""))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0063"
-    assert "senza rarità prendono «comune»" in caplog.text and "Da stimare, di prima" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.scalar(select(Missione).where(Missione.titolo == "Da stimare, di prima")).rarita == "comune"
-        assert db.get(Missione, m["id"]).rarita == "mitico"
-    with engine.begin() as conn:  # alla testa la colonna è `rarita_id` (D464, revisione 0107)
-        col = next(c for c in inspect(conn).get_columns("missione") if c["name"] == "rarita_id")
-        assert not col["nullable"]
-    # rieseguita non fa nulla; il nuovo id non riusa quelli di prima (AUTOINCREMENT tenuto). Riscritto con la 0065:
-    # rieseguita parte dalla testa, qualunque sia (prima diceva «0064», che era la testa)
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == ScriptDirectory.from_config(_config()).get_current_head()
-    nuova = crea(client, master, titolo="Dopo")
-    assert nuova["id"] > m["id"] + 1

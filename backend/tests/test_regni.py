@@ -1,17 +1,13 @@
 """I regni, passo 1 (D289–D308, revisione 0067; scelte tecniche 4000–4099). Un test (almeno) per ogni decisione che ha
 codice; D303 e D305 sono contratti (nessun codice). Le regole sono in docs/migrazione/REGOLE/regni.md."""
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import func, inspect, select, update
+from sqlalchemy import select
 
-from app import config, inneschi, mondo
+from app import inneschi
 from app import regni as RG
-from app.db import SessionLocal, engine
-from app.models import Character, Npc, Possedimento, Regno, Voce
-from conftest import id_classe, id_regno, revisione
-from migrations.runner import _config, prepara, verifica
+from app.db import SessionLocal
+from app.models import Character, Npc, Voce
+from conftest import id_classe, id_regno
 
 R = "/api/regni"
 I = "/api/inneschi"  # D358: gli inneschi unici
@@ -452,37 +448,6 @@ def test_passo2_d310_le_missioni_del_regno_note_al_cittadino(client, master, p1,
     assert _ok(client.get(f"{R}/pg/{KELVIN}", headers=p1))["missioni"] == []  # Kelvin è di Valeria
 
 
-# ---------------------------------------------------------------- la revisione 0067
-
-@pytest.mark.revisione
-def test_revisione_0067_avanti_e_indietro_con_i_regni_scritti(client, master, caplog):
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0066")
-    assert "regni" in caplog.text
-    with engine.connect() as conn:
-        cols = {c["name"] for c in inspect(conn).get_columns("characters")}
-        assert "regno" in cols and "cittadinanza_id" not in cols and "regno" not in inspect(conn).get_table_names()
-    import sqlalchemy as sa
-    chars = sa.table("characters", sa.column("id", sa.Integer), sa.column("regno", sa.String))
-    with engine.begin() as conn:
-        assert dict(conn.execute(sa.select(chars.c.id, chars.c.regno)).all())[KELVIN] == "Valeria"
-        conn.execute(update(chars).where(chars.c.id == ERIC).values(regno="Atlantide"))
-        conn.execute(update(chars).where(chars.c.id == 3).values(regno="Impero delle Sabbie Dorate"))  # un altro nome
-    engine.dispose()
-    caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0066"
-    assert verifica(engine) == [] and "Atlantide" in caplog.text
-    with SessionLocal() as db:
-        assert db.scalar(select(Regno).where(Regno.chiave == "valeria")) is not None
-        kel, eric, terzo = (db.get(Character, i) for i in (KELVIN, ERIC, 3))
-        assert db.get(Voce, kel.cittadinanza_id).nome == "Valeria" == db.get(Voce, kel.regno_di_partenza_id).nome
-        assert eric.cittadinanza_id is None and db.get(Voce, terzo.cittadinanza_id).nome == "Qadesh"
-        assert db.scalar(select(Possedimento).where(Possedimento.nome == "Liberi Confini")).regno_id is None
-
-
 # ---------------------------------------------------------------- D309–D318: le risposte del 02/12 (revisione 0068)
 
 def test_d309_le_torri_di_valheim_sono_possedimenti_con_la_produzione_al_giorno(client, master):
@@ -644,78 +609,6 @@ def test_d317_d318_i_seggi_di_mysteria_sono_delle_casate_e_restano_vuoti(client,
     assert "Aureus" in mys["descrizione"]  # in esilio: nessun seggio
     # D318: il seme non insedia nessuno
     assert all(s["occupante"] is None for r in _ok(client.get(R, headers=master)) for s in r["seggi"])
-
-
-# ---------------------------------------------------------------- la revisione 0068
-
-@pytest.mark.revisione
-def test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro(client, master, caplog):
-    import sqlalchemy as sa
-    from test_missioni import crea, finale
-    from test_missioni import apri as apri_missione
-    v = regno(client, master, "valeria")
-    luxor, solaria = v["culti"][0]["dio_id"], regno(client, master, "qadesh")["culti"][0]["dio_id"]
-    _ok(client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 60}, {"dio_id": solaria, "quota": 30}],
-                   headers=master))
-    m = crea(client, master, titolo="Del regno")
-    finale(client, master, missione_id=m["id"], titolo="F")
-    pid = apri_missione(client, master, m["id"], tipo="regno", tid=v["id"])["partecipazione_id"]
-    il_npc = npc()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0067")
-    assert "culti non maggioritari" in caplog.text and "partecipazioni di un regno" in caplog.text
-    md = sa.MetaData()
-    mys, val = id_regno("mysteria"), id_regno("valheim")
-    with engine.begin() as conn:
-        reg, seg, voce, ogg, camb, poss, pm, part_ = (sa.Table(t, md, autoload_with=conn) for t in (
-            "regno", "seggio", "voce", "oggetto", "regno_cambio", "possedimento", "possedimento_misura",
-            "missione_partecipazione"))
-        assert conn.scalar(sa.select(reg.c.culto_id).where(reg.c.voce_id == v["id"])) == luxor  # il maggioritario
-        assert conn.scalar(sa.select(part_.c.stato).where(part_.c.id == pid)) == "chiusa"
-        # il seme di prima: Mysteria con la sua corona e dodici capofamiglia, gli anni da 365 giorni, nessuna torre
-        corona = conn.scalar(sa.select(reg.c.moneta_id).where(reg.c.voce_id == v["id"]))
-        cdm = conn.execute(voce.insert().values(tipo="oggetto", sottotipo="", nome="Corona di Mysteria",
-                                                nome_norm="corona di mysteria", stato="definita", created_at="",
-                                                updated_at="", version=1)).inserted_primary_key[0]
-        conn.execute(ogg.insert().values(voce_id=cdm, valore=2.3, impilabile=True))
-        conn.execute(sa.update(reg).where(reg.c.voce_id == mys).values(moneta_id=cdm))
-        conn.execute(camb.insert().values(regno_id=mys, moneta_id=cdm, in_moneta_id=corona, tasso=2.3))
-        ids = conn.execute(sa.select(seg.c.id).where(seg.c.regno_id == mys).order_by(seg.c.ordine)).scalars().all()
-        primo = conn.execute(sa.select(seg).where(seg.c.id == ids[0])).first()
-        romani = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
-        for s, r in zip(ids, romani):
-            conn.execute(sa.update(seg).where(seg.c.id == s).values(nome=f"Capofamiglia {r}", descrizione=""))
-        conn.execute(seg.insert().values(regno_id=mys, nome="Capofamiglia XII", descrizione="",
-                                         titolo_id=primo.titolo_id, legge_id=primo.legge_id, ordine=12))
-        # il Master ha già messo qualcuno nel quinto: quel seggio resta com'è
-        conn.execute(sa.update(seg).where(seg.c.id == ids[4]).values(npc_id=il_npc))
-        conn.execute(sa.update(seg).where(seg.c.regno_id == val).values(mandato_s=7 * 365 * 86400))
-        torri = sa.select(poss.c.id).where(poss.c.regno_id == val, poss.c.nome.like("Torre %"))
-        conn.execute(sa.delete(pm).where(pm.c.possedimento_id.in_(torri)))
-        conn.execute(sa.delete(poss).where(poss.c.id.in_(torri)))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0067"
-    assert verifica(engine) == []
-    mys_ = regno(client, master, "mysteria")
-    assert mys_["moneta"]["nome"] == "Corona" and mys_["cambi"] == []
-    assert [s["nome"] for s in mys_["seggi"]] == ["Casata Nocturn", "Casata Argentum", "Casata Carmesinus",
-                                                   "Casata Viridian", "Capofamiglia V", "Casata Electrum",
-                                                   "Casata Obsidian", "Casata da nominare I", "Casata da nominare II",
-                                                   "Casata da nominare III", "Casata da nominare IV"]
-    with SessionLocal() as db:
-        assert db.scalar(select(Voce.stato).where(Voce.nome == "Corona di Mysteria")) == "archiviata"
-    assert all(s["mandato_s"] == 7 * 360 * 86400 for s in regno(client, master, "valheim")["seggi"])
-    assert len([p for p in _ok(client.get(f"{R}/possedimenti?tipo=regno&id={val}", headers=master))
-                if p["tipo"]["nome"] == "Torre"]) == 7
-    assert regno(client, master, "frostland")["baratto"] and not regno(client, master, "libertaria")["moneta_definita"]
-    assert regno(client, master, "valeria")["culti"] == [{"dio_id": luxor, "nome": "Luxor", "quota": 100}]
-    with SessionLocal() as db:  # il mondo non si semina due volte
-        quanti = db.scalar(select(func.count()).select_from(Regno)), db.scalar(select(func.count()).select_from(Possedimento))
-        mondo.semina(db)
-        assert quanti == (db.scalar(select(func.count()).select_from(Regno)),
-                          db.scalar(select(func.count()).select_from(Possedimento)))
 
 
 # ---------------------------------------------------------------- D319–D323 (revisione 0069)
@@ -914,27 +807,3 @@ def test_d326_la_moneta_di_conto_vale_sempre_uno_e_non_si_scrive_a_mano(client, 
     _ok(client.put(C, json={"moneta_id": scellino}, headers=master))
     _ok(client.patch(ogg(corona), json={"valore": 10}, headers=master))
     assert "vale sempre 1" in _ok(client.patch(ogg(scellino), json={"valore": 5}, headers=master), 422)["detail"]
-
-
-@pytest.mark.revisione
-def test_revisione_0069_avanti_e_indietro(client, master, caplog):
-    ciambellano = _ok(client.post(f"{R}/{id_regno('valeria')}/seggi",
-                                  json={"nome": "Ciambellano", "facolta": [RG.ESTENDE_MISSIONI]}, headers=master), 201)
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0068")
-    assert "facoltà di 1 seggi" in caplog.text
-    with engine.connect() as conn:
-        assert "facolta" not in {c["name"] for c in inspect(conn).get_columns("seggio")}
-        assert "moneta_conto_id" not in {c["name"] for c in inspect(conn).get_columns("campaigns")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0068"
-    assert verifica(engine) == []
-    x = _ok(client.get("/api/catalogo/moneta-di-conto", headers=master))
-    assert x["moneta"]["nome"] == "Corona" and x["categoria"]["nome"] == "Valori"
-    seggi = {s["nome"]: s for s in regno(client, master, "valeria")["seggi"]}
-    assert seggi["Re"]["facolta"] == [RG.ESTENDE_MISSIONI]
-    assert seggi[ciambellano["nome"]]["facolta"] == []  # un seggio del Master non la riceve
-    with engine.begin() as conn:  # idempotente: una seconda volta non cambia nulla
-        assert revisione("0069").semina_facolta(conn) == 0

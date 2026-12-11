@@ -5,7 +5,6 @@ agisce, e le righe degli inneschi tornano con «Il tempo passa» (D198, D202, D2
 
 import pytest
 
-from alembic.script import ScriptDirectory
 from sqlalchemy import select
 
 from app import rules
@@ -13,7 +12,6 @@ from app import engine as E
 from app.db import SessionLocal, engine
 from app.models import Character, TrattoScatto
 from app.serialize import maxes_of, rules_input
-from migrations.runner import _config
 from test_d112_b import scontro
 from test_d112_e import vincolata
 from test_d113_d import passiva_con
@@ -292,9 +290,3 @@ def test_the_trigger_lines_come_back_with_time_passing(client, master):
     assert r.status_code == 200, r.text
     log = r.json()["combat"]["log"]
     assert any("Carne che si richiude" in str(x) for x in log)
-
-
-# ================================================================ la revisione 0057
-
-def revisione():
-    return ScriptDirectory.from_config(_config()).get_revision("0057").module

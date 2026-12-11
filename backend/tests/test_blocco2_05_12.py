@@ -6,17 +6,12 @@
   «Grimorio Basilare» è Epico.
 - D448: al X il giocatore propone la sua specializzazione a parole; il Master la contestualizza.
 """
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, regole
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Oggetto, PgAbilita, SlotGrimorio, Ticket, Voce
-from migrations.runner import _config, prepara, verifica
 from test_d401_d405 import _grimorio
 from test_passo7a import cat, crea, sfera
 from test_passo7b import BONUS, concessa_nuova, dai, nuova
@@ -175,23 +170,3 @@ def test_d448_al_x_il_giocatore_propone_la_specializzazione_e_il_master_la_conte
                    contenuto={"istanza_id": iid, **concessa_nuova(iid, BONUS, nome="Fra le maglie")})
     r = fatta["esito"]["risultato"]
     assert r["ciclo"] == 1 and r["definizione_creata"] is True
-
-
-# ================================================================ la revisione
-
-@pytest.mark.revisione
-def test_revisione_0104_avanti_e_indietro(client, master, caplog):
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0103")
-    with engine.begin() as conn:
-        assert "rarita" not in {c["name"] for c in inspect(conn).get_columns("oggetto")}
-    assert any("rarità di" in m for m in caplog.messages)
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0103"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        gid = db.scalar(select(Voce.id).where(Voce.tipo == "oggetto", Voce.nome == "Grimorio Basilare"))
-        assert db.get(Oggetto, gid).rarita == "epico"
-        assert regole.valore(db, regole.FUSIONE_FONTI_BASE) == 2

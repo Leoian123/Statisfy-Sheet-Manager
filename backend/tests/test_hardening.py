@@ -22,7 +22,7 @@ def test_production_never_seeds_dev_users(tmp_path, monkeypatch):
     from sqlalchemy.orm import Session
 
     from app import config, seed
-    from app.models import User
+    from app.models import User, Voce
     from migrations.runner import prepara
     monkeypatch.setattr(config, "PRODUCTION", True)
     url = f"sqlite:///{(tmp_path / 'prod.db').as_posix()}"
@@ -31,6 +31,7 @@ def test_production_never_seeds_dev_users(tmp_path, monkeypatch):
     with Session(eng) as db:
         assert seed.seed_if_empty(db) is False
         assert db.scalar(select(User).limit(1)) is None
+        assert db.scalar(select(Voce).where(Voce.tipo == "razza").limit(1)) is not None  # D539: il catalogo sì
 
 
 # 2 — surrogati isolati: rifiutati prima di arrivare al database

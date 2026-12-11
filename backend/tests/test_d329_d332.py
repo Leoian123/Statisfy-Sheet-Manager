@@ -1,18 +1,15 @@
 """D329–D332: regni, associazioni, casati e party sono una sola entità (revisione 0070, docs/migrazione/REGOLE/
 associazioni.md)."""
-import logging
 
 import pytest
-from alembic import command
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
-from app import config, gruppi
+from app import gruppi
 from app import organizzazioni as OR
-from app.db import SessionLocal, engine
-from app.models import Appartenenza, Character, Npc, Rango, Regno, SeggioElettore, Voce
+from app.db import SessionLocal
+from app.models import Appartenenza, Character, Npc, Regno, SeggioElettore
 from conftest import id_gruppo, id_regno, login
-from migrations.runner import _config, prepara, verifica
 
 O, R, M = "/api/organizzazioni", "/api/regni", "/api/missioni"
 KELVIN, ERIC = 1, 2
@@ -215,28 +212,3 @@ def test_d332_un_associazione_titolare_che_conosce_elegge_e_non_viaggia_insieme(
         db.flush()
         assert gruppi.insieme(db, k, n, None)
         db.rollback()
-
-
-@pytest.mark.revisione
-def test_revisione_0070_il_gruppo_diventa_un_party_e_torna_indietro(client, master, caplog):
-    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
-    torre = org(client, master, "Torre persa")
-    entra(client, master, torre["id"], "pg", KELVIN)
-    with SessionLocal() as db:
-        membri = sorted(a.pg_id for a in db.scalars(select(Appartenenza).where(Appartenenza.regno_id == id_gruppo())))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0069")
-    assert "organizzazioni che non sono né regni né party tolte" in caplog.text
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0069"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        [g] = gruppi.tutti(db)
-        assert g.voce.nome == "Gruppo di Alba Chiara"
-        assert sorted(a.pg_id for a in OR.righe(db, g)) == membri
-        assert OR.capo(db, g).id == ERIC and db.scalar(select(Rango.nome).where(Rango.regno_id == g.voce_id)) == \
-            "Capogruppo"
-        assert db.scalar(select(Voce.id).where(Voce.nome == "Torre persa")) is None
-        assert all(OR.ha(db, r, OR.CITTADINANZA) for r in db.scalars(select(Regno)) if r.voce_id != g.voce_id)

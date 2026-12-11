@@ -14,19 +14,14 @@
 - Le correzioni (scelte tecniche 5360–5369): il PG tornato in vita, le creature dalla scala, gli MP a chi non ne ha,
   la bozza senza sfere riconosciute, l'attacco base nel registro, i messaggi 422 leggibili.
 """
-import logging
 
-from alembic import command
-import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import abilita as AB
 from app import config, rarita, regole, rules, serialize, tempo
 from app import portatore_motore as PM
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, RegolaCambio, UsoAbilita
-from migrations.runner import _config, prepara, verifica
 from test_backlash import _dardo, _seme
 from test_backlash_fasce import _lancia
 from test_d401_d405 import VIS_DANNO, _def, _gesto, _rivela
@@ -251,25 +246,6 @@ def test_d422_la_stima_vale_anche_senza_mana_e_dice_il_backlash(client, master):
 
 
 # ================================================================ la revisione 0102
-
-@pytest.mark.revisione
-def test_revisione_0102_avanti_e_indietro(client, master, caplog):
-    _regola(client, master, "rapporto_gradi", 2)
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0101")
-    assert "cambi di regola" in caplog.text
-    with engine.begin() as conn:
-        assert "regola_cambio" not in set(inspect(conn).get_table_names())
-        assert "costo_dalla_regola" not in {c["name"] for c in inspect(conn).get_columns("abilita")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0101"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        dardo = db.scalar(select(Abilita).join(Abilita.voce).where(AB.Voce.nome == "Dardo arcano"))
-        assert dardo.costo_dalla_regola and dardo.ricarica_dalla_regola  # il seme, come in un DB nuovo
-
 
 def test_le_decisioni_sono_scritte(client):
     testo = "".join((config.BACKEND_DIR.parent / "docs" / "migrazione" / f).read_text(encoding="utf-8") for f in ("DECISIONI_GAME_DESIGN.md", "DECISIONI_TECNICHE.md"))
