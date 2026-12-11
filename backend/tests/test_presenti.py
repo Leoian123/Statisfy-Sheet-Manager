@@ -372,6 +372,7 @@ def test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta(client, master):
 
 # ---------------------------------------------------------------- la revisione 0108
 
+@pytest.mark.revisione
 def test_revisione_0108_avanti_e_indietro(client, master):
     """Indietro: le tabelle nuove e i presenti dei PG si tolgono, con la regola e «Fermo nel tempo». Avanti di nuovo:
     ogni PG ha il suo presente all'ora della campagna, lo status e la regola tornano; una seconda volta non cambia

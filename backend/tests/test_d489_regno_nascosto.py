@@ -246,6 +246,7 @@ def test_maschera(client):
 
 # ---------------------------------------------------------------- la revisione 0114
 
+@pytest.mark.revisione
 def test_revisione_0114_avanti_e_indietro(client, master, caplog):
     _nascondi(client, master)
     _visione(client, master, KELVIN, V.ESATTO)

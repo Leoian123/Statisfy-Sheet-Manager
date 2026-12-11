@@ -9,6 +9,7 @@
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select
 
 from app import config, regole
@@ -178,6 +179,7 @@ def test_d448_al_x_il_giocatore_propone_la_specializzazione_e_il_master_la_conte
 
 # ================================================================ la revisione
 
+@pytest.mark.revisione
 def test_revisione_0104_avanti_e_indietro(client, master, caplog):
     engine.dispose()
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):

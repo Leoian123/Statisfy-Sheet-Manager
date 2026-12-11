@@ -4,6 +4,7 @@ modificatori (`rischio_backlash`) su status e passive; un solo d100 al lancio; l
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import MetaData, Table, inspect, select
 
 from app import backlash as BL
@@ -253,6 +254,7 @@ def test_la_forgia_stima_con_la_stessa_funzione(client, master):
 
 # ---------------------------------------------------------------- la revisione
 
+@pytest.mark.revisione
 def test_revisione_0095_avanti_e_indietro(client, master, caplog):
     iid = _dardo(client, master)
     uid = _lancia(client, master, iid, tiro=100)["uso"]["id"]
@@ -350,6 +352,7 @@ def test_la_forgia_stima_l_apoteosi_come_ogni_fonte(client, master):
     assert (b["punti"], b["probabilita"]) == (0, 0)
 
 
+@pytest.mark.revisione
 def test_revisione_0096_semina_l_apoteosi(client, master):
     ids = _seme()
     with SessionLocal() as db:  # lo status di prima cambia nome: è del Master, e la revisione ne semina uno nuovo

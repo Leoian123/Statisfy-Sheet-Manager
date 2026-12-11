@@ -1,6 +1,8 @@
 """D489: l'accesso ai regni alla creazione (aperto, consigliato, chiuso con il motivo, nascosto come «????») e la carta
 del regno. D490: gli avvisi per le combinazioni poco adatte, scritti dal Master e letti creando un PG (revisione
 0113)."""
+import pytest
+
 from conftest import id_classe, id_regno
 
 R = "/api/regni"
@@ -190,6 +192,7 @@ def test_gli_avvisi_non_sono_catalogo():
 
 # ---------------------------------------------------------------- la revisione
 
+@pytest.mark.revisione
 def test_revisione_0113_avanti_e_indietro(client, master):
     """Indietro le colonne dell'accesso e della carta e la tabella degli avvisi si tolgono; avanti tornano vuote (tutti
     i regni aperti) e lo schema coincide con i modelli."""

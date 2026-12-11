@@ -3,6 +3,7 @@ codice; D303 e D305 sono contratti (nessun codice). Le regole sono in docs/migra
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select, update
 
 from app import config, inneschi
@@ -453,6 +454,7 @@ def test_passo2_d310_le_missioni_del_regno_note_al_cittadino(client, master, p1,
 
 # ---------------------------------------------------------------- la revisione 0067
 
+@pytest.mark.revisione
 def test_revisione_0067_avanti_e_indietro_con_i_regni_scritti(client, master, caplog):
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
@@ -648,6 +650,7 @@ def test_d317_d318_i_seggi_di_mysteria_sono_delle_casate_e_restano_vuoti(client,
 
 # ---------------------------------------------------------------- la revisione 0068
 
+@pytest.mark.revisione
 def test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro(client, master, caplog):
     import sqlalchemy as sa
     from test_missioni import crea, finale
@@ -912,6 +915,7 @@ def test_d326_la_moneta_di_conto_vale_sempre_uno_e_non_si_scrive_a_mano(client, 
     assert "vale sempre 1" in _ok(client.patch(ogg(scellino), json={"valore": 5}, headers=master), 422)["detail"]
 
 
+@pytest.mark.revisione
 def test_revisione_0069_avanti_e_indietro(client, master, caplog):
     ciambellano = _ok(client.post(f"{R}/{id_regno('valeria')}/seggi",
                                   json={"nome": "Ciambellano", "facolta": [RG.ESTENDE_MISSIONI]}, headers=master), 201)

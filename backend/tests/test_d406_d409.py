@@ -7,6 +7,7 @@ import logging
 import random
 
 from alembic import command
+import pytest
 from sqlalchemy import inspect, select
 
 from app import classi, concessioni, config, oggetti, regole, rules
@@ -248,6 +249,7 @@ def test_il_racconto_della_sessione(client, master, p1, p2):
 
 # ================================================================ la revisione 0100
 
+@pytest.mark.revisione
 def test_revisione_0100_avanti_e_indietro(client, master, p2, caplog):
     """Indietro: presenze e ricompense si perdono (con un avviso), la taglia delle specie anche. Avanti di nuovo: le
     tabelle tornano, il seme non nasce due volte."""

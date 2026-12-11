@@ -83,7 +83,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Si toglie da solo, con `rimuovi`, quando l'origine (D124):
   - muore — test: `test_d124_d126.py::test_the_paladin_falls_and_the_aura_leaves_the_companions`, `test_d124_d126.py::test_a_real_fall_in_the_engine_ends_what_the_fallen_maintained`;
   - perde l'abilità che lo mantiene — test: `test_d124_d126.py::test_the_paladin_loses_the_ability_and_the_aura_leaves_everyone`;
-  - smette volontariamente di mantenerlo, dentro o fuori da uno scontro — test: `test_d124_d126.py::test_the_origin_stops_maintaining_voluntarily_in_and_out_of_a_fight`;
+  - smette volontariamente di mantenerlo, dentro o fuori da uno scontro — test: `test_d124_d126.py::test_the_origin_stops_maintaining_voluntarily_out_of_a_fight`;
   - non è più insieme al portatore (D126) — test: `test_d124_d126.py::test_a_companion_removed_from_the_group_loses_the_status`, `test_d124_d126.py::test_a_combatant_leaves_the_fight_and_what_it_maintained_on_others_goes`.
 - La fine di uno scontro non lo toglie di per sé: se origine e portatore restano insieme, continua (D124, D126). — test: `test_d124_d126.py::test_the_fight_ends_and_the_aura_stays_on_the_three`
 - Morte e riposo del portatore valgono come per ogni altro status (D124). Vedi status.

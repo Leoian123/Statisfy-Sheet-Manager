@@ -349,6 +349,7 @@ def _cb_di(db, pid) -> dict:
 
 # ================================================================ la revisione 0109
 
+@pytest.mark.revisione
 def test_revisione_0109_avanti_e_indietro(client, master):
     """Indietro: il dominio torna facoltativo, la rigenerazione e il «contro» si tolgono, i tocchi su un luogo e il modo
     pure. Avanti di nuovo: un dio rimasto senza dominio ne riceve uno con il suo nome; il seme non si ripete."""

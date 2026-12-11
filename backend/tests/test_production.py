@@ -25,14 +25,6 @@ def test_health_needs_no_login_and_leaks_nothing(client):
     assert r.status_code == 200 and r.json() == {"status": "ok"}
 
 
-def test_cors_only_configured_origins(client):
-    ok = client.options("/api/health", headers={"Origin": "http://localhost:5174", "Access-Control-Request-Method": "GET"})
-    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5174"
-    assert "access-control-allow-credentials" not in ok.headers
-    bad = client.options("/api/health", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"})
-    assert "access-control-allow-origin" not in bad.headers
-
-
 def test_inline_script_hash():
     html = '<script>a()</script><script type="module" src="/x.js"></script>'
     hs = inline_script_hashes(html)

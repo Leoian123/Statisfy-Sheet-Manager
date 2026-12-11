@@ -460,6 +460,7 @@ def test_d444_nessuno_al_tavolo_e_il_pg_nuovo_entra_fra_i_presenti(client, maste
 
 # ================================================================ la revisione e le decisioni
 
+@pytest.mark.revisione
 def test_revisione_0103_avanti_e_indietro(client, master, caplog):
     with SessionLocal() as db:
         from app.models import SessioneTavolo

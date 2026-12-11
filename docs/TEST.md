@@ -8,36 +8,28 @@ Dalla cartella `backend/`, con il venv del progetto:
 # veloce: in parallelo su tutti i core (pytest-xdist, in requirements.txt)
 .venv\Scripts\python -m pytest -q -n auto
 
+# senza le prove delle revisioni
+.venv\Scripts\python -m pytest -q -n auto -m "not revisione"
+
 # un solo processo (per un file o un test, o per leggere l'output in ordine)
 .venv\Scripts\python -m pytest -q
 .venv\Scripts\python -m pytest -q tests/test_admin.py::test_deactivate_blocks_login_and_tokens
 ```
 
 - `-n auto` avvia un worker per core logico; `-n 8` ne fissa il numero. Ogni worker paga una volta l'avvio
-  (import dell'app e costruzione del DB modello, qualche secondo): per un solo file conviene il processo singolo.
-- Tempi misurati su questa macchina Windows (8 core, 1328 test): prima 51–55 min in un processo; ora ~14,5 min in
-  un processo e ~3,5 min con `-n auto` o `-n 8` (16 worker non fanno meglio di 8).
+  (import dell'app e raccolta dei test, qualche secondo): per un solo file conviene il processo singolo.
+- **Tempi** (11/12, `-n auto` con 16 worker, 8 core, nessun'altra serie in corso): ~2:50 tutta la serie (2139 test), ~2:25 senza `revisione`.
+  Con altri lavori sulla macchina i tempi salgono anche del 30%. Prima dello stesso giorno: ~5,3 min.
+- **Marcatore `revisione`**: le 38 prove che scendono e risalgono la catena delle revisioni. Stanno nella serie
+  normale; chi ne scrive una nuova la segna con `@pytest.mark.revisione`.
 - `--durations=30` elenca i test più lenti (con `setup` e `call` separati).
 - **Prove delle migrazioni** (D520): `test_migrazioni.py` prova il meccanismo e la catena intera delle revisioni, e
   ogni revisione recente ha le sue prove nella serie normale. Le prove su DB vecchi delle revisioni fino alla 0094,
   che il DB vero ha già passato, sono state ritirate il 10/12: facevano girare codice di revisioni vecchie sullo schema
   e sul seme di oggi, e si rompevano a ogni cambio (47 su 142 non passavano più). Non c'è più una serie `storico` a
   parte.
-- Con poca CPU: `-n 2`. Misure del 02/12 (dopo la revisione 0071): serie normale 1514 test, da ~6,5–7,8 min a
-  ~5,6 min; storiche 140 test, da ~9 min a ~7,5 min. Cosa resta: nella serie normale ~85% del tempo sono le
-  richieste all'app (in media ~45 ms l'una, ~12 000 richieste: `GET /api/characters/{id}`, `POST /api/abilita`,
-  `POST /api/tempo/avanza` le più care); nelle storiche ogni prova scende e risale la catena delle revisioni
-  (5–10 s, quasi tutto lettura dello schema da parte di SQLAlchemy e di Alembic, anche su un DB vuoto).
-  Giro TRIZ 5 (scelte 4450–4456: la memoria del catalogo che resiste alle scritture dello stato, `app/memo.py`):
-  istruzioni SQL −12% sulle rotte misurate (fino a −43% su `POST /api/tempo/avanza`), serie normale da 374 s a
-  353 s di pytest con `-n 2` (1541 test); storiche 140 test, 549 s.
-  D367 (scelte 4750–4758: la memoria del catalogo resta fra le richieste, con `PRAGMA data_version`): istruzioni SQL
-  7985 → 6489 (−19%) sulle 313 richieste misurate. Serie normale con `-n 2`, prima e dopo una dietro l'altra:
-  393 s → 364 s di pytest (1572 test, +7 in `test_memo.py`); una prima coppia, con altro lavoro sulla macchina, aveva
-  dato 428 s → 467 s: con altri processi in corso le misure oscillano di ±10%. Storiche: 140 test, 592 s (la catena
-  delle revisioni, non le richieste). Nei test la memoria fra richieste vale poco per costruzione: ogni `client`
-  chiude le connessioni e copia il modello, e la connessione nuova la butta.
-  **Prove della memoria fra richieste** (`test_memo.py`): scrivono il DB anche da fuori dall'app (una connessione
+- Con poca CPU: `-n 2`. Quasi tutto il tempo sono le richieste all'app e i loro calcoli (il processore, non il disco).
+- **Prove della memoria fra richieste** (`test_memo.py`): scrivono il DB anche da fuori dall'app (una connessione
   `sqlite3` grezza, `_copia_db` del modello sopra `_DB` senza `engine.dispose()`), sempre e solo sul DB temporaneo.
 - Se manca il frontend compilato, `STATISFY_FRONTEND_DIST` indica la cartella `frontend/dist` da servire.
 
@@ -46,12 +38,25 @@ Dalla cartella `backend/`, con il venv del progetto:
 **Isolamento.** All'import, `conftest.py` crea una cartella temporanea per processo (`statisfy-test-…`) e imposta
 `STATISFY_DB_URL`, `STATISFY_SECRET_FILE` e `STATISFY_BCRYPT_ROUNDS=4` prima di importare l'app. Un `assert`
 controlla che l'engine dell'app punti a quel file: il DB reale (`backend/statisfy.db`) non è raggiungibile.
-Con pytest-xdist ogni worker è un processo a sé, con la sua cartella e il suo DB: i test non condividono nulla.
-La cartella si cancella alla fine del processo.
+Con pytest-xdist ogni worker è un processo a sé, con la sua cartella e il suo DB. Le cartelle dei worker stanno
+dentro quella del processo che coordina (`STATISFY_TEST_COMUNE`), che alla fine le cancella tutte; lì stanno anche
+i DB modello, gli unici file in comune.
+
+**DB modello, uno per giro.** I modelli (`modello.db`, `modello-vuoto.db`, `modello-senza-esempi.db`,
+`…-pre-alembic.db`) li costruisce una volta sola il primo che li chiede (`_una_volta_per_giro`, con una cartella come
+blocco); gli altri worker li aspettano e li copiano. Quello del seed lo prepara il processo che coordina mentre i
+worker si avviano. Prima ogni worker rifaceva la catena delle revisioni e il seed (~35 s ciascuno, in 16 insieme).
+
+**Bytecode.** Con `PYTHONDONTWRITEBYTECODE` (la shell di Claude Code lo imposta) ogni worker ricompilava l'app e
+riscriveva gli assert di 200 file. `conftest.py` in quel caso salva il bytecode in `%TEMP%/statisfy-pycache`, fuori
+dal progetto: la raccolta dei test passa da ~22 s a ~5 s.
+
+**Ordine.** Le prove `revisione` partono per prime e xdist distribuisce i test a blocchi di 2: le più lunghe non
+restano in fondo, né tutte allo stesso worker.
 
 **`client` (per test).** Prima ogni test ricostruiva il DB da capo (svuota, `prepara`, seed: ~1,4 s). Ora:
 
-1. `_db_modello` (una volta per processo) esegue il vero `app.seed.reset()` e salva il risultato come `modello.db`;
+1. `_db_modello` (una volta per giro) esegue il vero `app.seed.reset()` e salva il risultato come `modello.db`;
 2. `client` copia `modello.db` sopra il DB del test con l'API di backup di SQLite (pochi ms), azzera il limitatore
    dei login e avvia l'app con `TestClient(app)` (lifespan compresa).
 
@@ -61,16 +66,19 @@ crescevano da un test all'altro), quindi gli id non dipendono più dall'ordine d
 
 **Fixture di login:** `master`, `p1`, `p2` (header `Authorization`), sopra `client`.
 
-**Migrazioni.** Tre scorciatoie, solo nei test, che non cambiano ciò che il codice vede:
+**Migrazioni.** Quattro scorciatoie, solo nei test, che non cambiano ciò che il codice vede:
 
 - `ScriptDirectory.from_config` di Alembic si carica una volta per processo (le revisioni non cambiano durante i
   test): prima ogni `prepara`, `command.upgrade/downgrade` e `testa()` rileggeva e ricompilava tutte le revisioni.
-- `prepara(url)` su un file che non esiste (o vuoto) esegue davvero tutta la catena la prima volta in ogni processo,
+- `prepara(url)` su un file che non esiste (o vuoto) esegue davvero tutta la catena la prima volta in ogni giro,
   su `modello-vuoto.db`; le volte dopo copia quel modello e ritorna lo stesso esito. Un DB con tabelle o dati passa
   sempre dal `prepara` vero.
 - `pre_alembic(url)` su un DB che è ancora la copia intatta di un modello (stessa dimensione e stessa intestazione
   SQLite, che contiene il contatore delle modifiche) usa un risultato calcolato una volta; altrimenti esegue il
   downgrade vero.
+- Rileggere una tabella dal DB non rilegge anche quelle collegate dalle foreign key (`resolve_fks=False`): scendere e
+  risalire la catena costa meno della metà. Il DB che ne esce è lo stesso: confrontato il dump da otto revisioni
+  (0001, 0047, 0060, 0070, 0075, 0090, 0102, 0125), all'andata e al ritorno.
 
 **Revisione 0038.** `converti` rileggeva dal DB (con tutte le tabelle collegate) una tabella a ogni conteggio: ~36 s
 su un DB con il seed, pagati da ogni test che torna sotto la 0038 e risale. Ora durante `converti` le letture dello
@@ -79,7 +87,7 @@ del DB, in meno di un secondo.
 
 **«Senza esempi».** `senza_titoli_di_esempio` (la fixture `senza_esempi`, chiesta da ~400 test) costava ~0,2 s a
 test. Se il DB del test è ancora la copia intatta del modello del seed, il risultato è sempre lo stesso (non scrive
-orari né valori del momento: verificato confrontando il dump di due esecuzioni): la prima volta in ogni processo si
+orari né valori del momento: verificato confrontando il dump di due esecuzioni): la prima volta in ogni giro si
 calcola e si salva come `modello-senza-esempi.db`, le volte dopo si copia. Dopo un login o dati del test si esegue
 com'è.
 

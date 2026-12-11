@@ -12,6 +12,7 @@ fonti sono provate: test_passo9.py, test_passo10.py, test_passo11.py.
 from pathlib import Path
 
 from alembic.script import ScriptDirectory
+import pytest
 from sqlalchemy import MetaData, Table, inspect, select
 
 from app import concessioni, rules
@@ -150,6 +151,7 @@ def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0021").module
 
 
+@pytest.mark.revisione
 def test_revision_0021_on_an_empty_db(tmp_path):
     from sqlalchemy import create_engine
     url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"

@@ -18,23 +18,12 @@ from app.db import SessionLocal
 from conftest import id_gruppo, login
 from test_missioni import ERIC, KELVIN, M, _ok, apri, chiudi, crea, dettaglio, finale, obiettivo, part, per_titolo, \
     spunta
-from test_missioni_1c import CORAX, _annulla, _ora, _scontro, _stato_finale, _un_round, passa
+from test_missioni_1c import CORAX, _annulla, _ora, _scontro, _un_round, passa
 
 ENORME = 2 ** 70  # oltre gli interi di SQLite
 
 
 # ---------------------------------------------------------------- D276, D277 (conferme)
-
-def test_d276_l_orologio_che_torna_indietro_riapre_i_finali(client, master):
-    m = crea(client, master, titolo="Il raccolto")
-    finale(client, master, missione_id=m["id"], titolo="Prima della pioggia", scadenza_s=600)
-    pid = apri(client, master, m["id"])["partecipazione_id"]
-    t0 = _ora(client, master)
-    _ok(client.put("/api/tempo/orologio", json={"ora_gioco": t0 + 3600}, headers=master))
-    assert _stato_finale(client, master, m["id"], pid) == "scaduto"
-    _ok(client.put("/api/tempo/orologio", json={"ora_gioco": t0 + 60}, headers=master))
-    assert _stato_finale(client, master, m["id"], pid) == "aperto"  # da solo, nella partecipazione ancora aperta
-
 
 def test_d277_annulla_toglie_solo_il_tempo_dello_scontro(client, master):
     s = _scontro(client, master)

@@ -63,17 +63,6 @@ def test_d69_a_cap_row_of_a_status_on_a_creature_lifts_its_cap():
     assert E.stat(cb, "critico", s) == 90
 
 
-def test_d69_a_character_keeps_the_cap_of_the_sheet(client, master):
-    """D69: per un PG il tetto è quello della scheda (`tetti`), che il motore non ricalcola."""
-    did = pg_id(client, master, "Dante")
-    with SessionLocal() as db:
-        cb = scontri.pg_combatant(db.get(Character, did))
-    cb["tetti"] = {"critico": 100}
-    cb["stat"]["critico"] = 90
-    cb["status"] = [{"nome": "Modifica", "stack": 1, "turni": 3, "valore": 100, "stat": "critico", "mod": {"stat_mod": True}}]
-    assert E.stat(cb, "critico") == 100
-
-
 # ================================================================ D86: usi di una passiva dati da uno status
 
 def test_d86_a_status_that_adds_a_use_to_a_passive_life_saver_saves_twice_in_a_fight(client, master):

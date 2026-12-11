@@ -172,6 +172,7 @@ def test_d350_chi_ne_ha_gia_di_piu_li_tiene(client, master):
 
 # ================================================================ la revisione 0074
 
+@pytest.mark.revisione
 def test_revisione_0074_converte_i_famigli_e_torna_indietro(client, master, caplog):
     # un pet legato con un'abilità sua torna sulla scheda tornando indietro
     sid = specie(client, master, nome="Lupo grigio")

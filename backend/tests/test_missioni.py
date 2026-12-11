@@ -21,6 +21,7 @@ from alembic import command
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
+import pytest
 from sqlalchemy import MetaData, Table, inspect, select, update
 
 from app import config, missioni
@@ -444,6 +445,7 @@ def test_d255_il_diario_allega_una_missione_per_id(client, master, p1):
 
 # ---------------------------------------------------------------- la revisione 0060
 
+@pytest.mark.revisione
 def test_revisione_0060_avanti_e_indietro(client, master, caplog):
     rev = ScriptDirectory.from_config(_config()).get_revision("0060").module
     assert (rev.revision, rev.down_revision) == ("0060", "0059")

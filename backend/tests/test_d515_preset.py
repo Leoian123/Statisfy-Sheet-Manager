@@ -2,6 +2,7 @@
 le prove di oggi uguali sul database, l'export e l'import, il PNG nato che riceve per id."""
 
 from alembic import command
+import pytest
 from sqlalchemy import func, select
 
 from app import catalogo_json, config, preset, regole
@@ -112,6 +113,7 @@ def test_in_blocco_per_id(client, master):
     assert r.status_code == 422 and "ruolo_id" in r.text
 
 
+@pytest.mark.revisione
 def test_revisione_0126_avanti_e_indietro(client, master):
     with SessionLocal() as db:
         n_preset = db.scalar(select(func.count()).select_from(Preset))

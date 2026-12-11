@@ -3,6 +3,7 @@ docs/migrazione/REGOLE/regni.md, reputazione.md, associazioni.md)."""
 import logging
 
 from alembic import command
+import pytest
 from sqlalchemy import MetaData, Table, inspect, select
 
 from app import config, gruppi, inneschi
@@ -175,6 +176,7 @@ def test_d359_sciogliere_un_party_lo_archivia(client, master):
 
 # ================================================================ la revisione 0075
 
+@pytest.mark.revisione
 def test_revisione_0075_converte_gli_inneschi_e_torna_indietro(client, master, caplog):
     t = torneo(client, master)
     r = tempio(client, master)

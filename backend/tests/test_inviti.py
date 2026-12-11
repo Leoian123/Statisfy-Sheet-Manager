@@ -2,6 +2,8 @@
 password e l'account nasce giocatore; il link vale una volta sola e scade; il Master lo può ritirare."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from app import config, inviti
 from app.db import SessionLocal
 from app.models import Invito
@@ -174,6 +176,7 @@ def test_l_account_nato_da_un_invito_crea_il_suo_pg(client, master):
     assert client.get("/api/characters", headers=h).json() == []  # nessun PG: il frontend lo porta a /crea
 
 
+@pytest.mark.revisione
 def test_revisione_0111_avanti_e_indietro(client, master):
     """Indietro la tabella degli inviti si toglie (gli account nati da un invito restano); avanti torna vuota e lo
     schema coincide con i modelli."""
