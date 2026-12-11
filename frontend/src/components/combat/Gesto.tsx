@@ -12,6 +12,7 @@ import { alterna, chiaveEntita, latoProposto, serveBersaglio, testoFascia, testo
 import { fermaPerRicarica, quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import type { Definizione } from "../../api/improvvisati";
 import { ComponiImprovvisato } from "./ComponiImprovvisato";
+import { useToast } from "../Toast";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { useGuardaCome } from "../../lib/guardaCome";
 import "../../styles/use-ability.css";
@@ -40,6 +41,7 @@ interface Props {
 }
 
 export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "" }: Props) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [lista, setLista] = useState<ListaEntita | null>(null);
   const [chiScelto, setChiScelto] = useState<string>("");
@@ -108,7 +110,10 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
       .slice(max && max > 0 ? -max : 0)));
   }
   function tocca(b: BersaglioGesto) {
-    setScelti((prev) => alterna(prev, { ...b, lato: latoProposto(b.tipo, lato) }, ab?.max_bersagli));
+    const dopo = alterna(scelti, { ...b, lato: latoProposto(b.tipo, lato) }, ab?.max_bersagli);
+    const via = dopo.length < scelti.length + 1 && dopo.some((x) => chiaveEntita(x) === chiaveEntita(b)) ? scelti.find((x) => !dopo.some((y) => chiaveEntita(y) === chiaveEntita(x))) : undefined;
+    if (via) toast("BERSAGLI", [`Al massimo ${ab?.max_bersagli}: «${via.nome ?? "il primo scelto"}» non è più fra i bersagli.`]);
+    setScelti(dopo);
   }
   function giraLato(k: string) {
     setScelti((prev) => prev.map((b) => (chiaveEntita(b) === k ? { ...b, lato: b.lato === "alleato" ? "nemico" : "alleato" } : b)));

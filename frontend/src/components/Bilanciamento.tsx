@@ -6,16 +6,21 @@ import { errorText } from "../api/client";
 import { fasceVitaApi, type FasciaVita } from "../api/fasceVita";
 import type { Regola } from "../api/pgAbilita";
 import { InlineError } from "./Status";
+import { useToast } from "./Toast";
 
 const nf = (x: number) => (Math.round(x * 1000) / 1000).toLocaleString("it-IT");
 
 /** Un numero delle regole: si scrive e si salva uscendo dal campo (o con Invio); il seme e i limiti al passaggio. */
 function NumeroRegola({ r, busy, onCambia }: { r: Regola; busy: boolean; onCambia: (r: Regola, v: number) => void }) {
+  const toast = useToast();
   const [txt, setTxt] = useState(String(r.valore));
   useEffect(() => setTxt(String(r.valore)), [r.valore]);
   const v = Number(txt.replace(",", "."));
   const valido = txt.trim() !== "" && Number.isFinite(v) && v >= r.min && v <= r.max;
-  const salva = () => { if (valido && v !== r.valore) onCambia(r, v); else if (!valido) setTxt(String(r.valore)); };
+  const salva = () => { if (valido && v !== r.valore) onCambia(r, v); else if (!valido) {
+    toast("REGOLE", [`«${r.nome}»: ${txt.trim() || "vuoto"} non vale, serve un numero fra ${nf(r.min)} e ${nf(r.max)}. Resta ${nf(r.valore)}.`], { bad: true });
+    setTxt(String(r.valore));
+  } };
   return (
     <label className="small" title={`${r.descrizione}\nSeme ${nf(r.seed)} · fra ${nf(r.min)} e ${nf(r.max)}`}
       style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

@@ -43,7 +43,7 @@ export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco
             <li key={i.id} className="rg-blocco">
               <ul className="rg-righe">
                 <Riga titolo={i.testo || (i.dovuto ? `${i.dovuto.misura}` : "Innesco")} className={i.attivo ? undefined : "rg-finita"}
-                  sotto={`${i.attivo ? `prossimo ${quando(i.prossima_ora)}` : "fermo"}${i.ogni_s ? ` · ogni ${testoDurata(i.ogni_s)}` : " · una volta"}`}
+                  sotto={`${i.attivo ? `prossimo ${quando(i.prossima_ora)}` : i.ogni_s ? "fermo, «Riattiva» lo fa ripartire" : "fermo"}${i.ogni_s ? ` · ogni ${testoDurata(i.ogni_s)}` : " · una volta"}`}
                   dettaglio={[i.testo, `Prossimo: ${quando(i.prossima_ora)}`, i.ogni_s ? `Ricorre ogni ${testoDurata(i.ogni_s)}` : "Non ricorre",
                     i.misura ? `Si deve: ${i.percentuale != null ? `${i.percentuale}% del dominio del vassallo` : i.quantita} in ${i.misura.nome}` : "",
                     i.dovuto ? `Dovuto adesso: ${i.dovuto.totale} ${i.dovuto.misura} (${i.dovuto.per_volta} per volta)` : "",
