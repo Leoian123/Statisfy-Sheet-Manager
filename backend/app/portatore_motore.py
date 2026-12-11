@@ -323,9 +323,10 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     return cb, c
 
 
-def stato(db: Session, combattenti: list[dict]) -> dict:
-    """Uno stato del motore con i combattenti dati, i codici delle risorse e il catalogo degli status."""
-    st = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
+def stato(db: Session, combattenti: list[dict], tab: dict | None = None) -> dict:
+    """Uno stato del motore con i combattenti dati, i codici delle risorse e il catalogo degli status (`tab`, se chi
+    chiama lo ha già)."""
+    st = E.new_state(combattenti, risorse.codici(db), tab if tab is not None else status.per_scontro(db))
     st["ordine"] = [c["id"] for c in combattenti]
     return st
 

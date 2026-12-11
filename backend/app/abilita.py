@@ -51,7 +51,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import calcolo, catalogo, creature, dei, derivabili, etichette, mech as MECH, risorse, rules, sfere, statistiche, status
+from . import calcolo, catalogo, creature, dei, derivabili, etichette, mech as MECH, memo, risorse, rules, sfere, statistiche, status
 from . import dati_comportamento as DC
 from . import passive_status as PS
 from . import tipi_danno as TD
@@ -733,7 +733,12 @@ def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | Non
 def genitori(db: Session) -> dict[int, list[int]]:
     """{id dell'abilità: i suoi genitori} per tutto il catalogo: prima `deriva_da_id` (il primo genitore), poi gli
     altri (`abilita_genitore`, D99), per id. Chi non deriva da nulla ha un elenco vuoto. È l'unico punto che mette
-    insieme le due fonti: ogni funzione che risale gli antenati parte da qui."""
+    insieme le due fonti: ogni funzione che risale gli antenati parte da qui. Letta una volta finché nessuno scrive il
+    catalogo (app/memo.py): chi chiama riceve una copia."""
+    return {i: list(g) for i, g in memo.di_catalogo(db, "abilita.genitori", lambda: _genitori(db), copia=False).items()}
+
+
+def _genitori(db: Session) -> dict[int, list[int]]:
     out: dict[int, list[int]] = {vid: ([madre] if madre is not None else [])
                                  for vid, madre in db.execute(select(Abilita.voce_id, Abilita.deriva_da_id))}
     for vid, g in db.execute(select(AbilitaGenitore.abilita_id, AbilitaGenitore.genitore_id)
@@ -769,7 +774,8 @@ def discendenti(db: Session, abilita_id: int) -> set[int]:
 def con_piu_genitori(db: Session) -> bool:
     """C'è nel catalogo almeno una definizione con più di un genitore (D99)? Chi mostra gli alberi lo chiede prima di
     cercare i discendenti per le linee che non sono il primo genitore."""
-    return db.scalar(select(AbilitaGenitore.abilita_id).limit(1)) is not None
+    return memo.di_catalogo(db, "abilita.con_piu_genitori",
+                            lambda: db.scalar(select(AbilitaGenitore.abilita_id).limit(1)) is not None)
 
 
 def altri_genitori(db: Session, abilita_id: int) -> list[int]:
@@ -1028,6 +1034,11 @@ def nomi_presi(db: Session) -> dict[str, list[str]]:
 def per_id(db: Session, abilita_id) -> Abilita | None:
     """L'abilità con quell'id (archiviata compresa); None se l'id manca o non è di un'abilità."""
     return db.get(Abilita, abilita_id) if isinstance(abilita_id, int) and not isinstance(abilita_id, bool) else None
+
+
+def per_ids(db: Session, ids: Iterable[int]) -> list[Abilita]:
+    """Le abilità con quegli id, in una lettura sola: finché chi chiama le tiene, `per_id` le trova nella sessione."""
+    return list(db.scalars(select(Abilita).where(Abilita.voce_id.in_(set(ids)))))
 
 
 def per_nome(db: Session, tipo: str, nome) -> Abilita | None:

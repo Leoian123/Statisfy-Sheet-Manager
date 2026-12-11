@@ -211,3 +211,32 @@ def test_d243_a_player_sees_name_and_level_band_of_an_adversary(client, master):
     corpo = {"chi": {"tipo": "pg", "id": 1}, "abilita": k, "bersagli": [{"tipo": "creatura", "id": eid}], "modo": "stima"}
     assert gesto(client, p1, **corpo)["lanci"] is None
     assert gesto(client, master, **corpo)["lanci"] > 0
+
+
+def test_le_letture_della_stima_non_crescono_con_le_abilita(client, master):
+    """La stima di una sola abilità legge il DB quasi lo stesso numero di volte con 2 abilità o con 12 (la scheda di
+    chi agisce non costa letture per ogni abilità che conosce), e quella di tutte cresce in proporzione, non con il
+    quadrato: chi agisce si ricalcola una volta per richiesta."""
+    from sqlalchemy import event
+    from app.db import engine
+    chi, bersagli = {"tipo": "pg", "id": 1}, [{"tipo": "voce", "nome": "Golem"}]
+
+    def letture(**corpo) -> int:
+        n = [0]
+
+        def conta(*_):
+            n[0] += 1
+        gesto(client, master, chi=chi, bersagli=bersagli, **corpo)  # riscalda la memoria del catalogo
+        event.listen(engine, "before_cursor_execute", conta)
+        try:
+            gesto(client, master, chi=chi, bersagli=bersagli, **corpo)
+        finally:
+            event.remove(engine, "before_cursor_execute", conta)
+        return n[0]
+    k = [chiave(client, master, 1, f"Colpo {i}", COLPO) for i in range(2)][0]
+    una, tutte = letture(abilita=k), letture()
+    for i in range(2, 12):
+        chiave(client, master, 1, f"Colpo {i}", COLPO)
+    una_dopo, tutte_dopo = letture(abilita=k), letture()
+    assert una_dopo - una <= 10, (una, una_dopo)
+    assert tutte_dopo - tutte <= 10 * 30, (tutte, tutte_dopo)
