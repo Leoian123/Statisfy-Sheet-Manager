@@ -202,6 +202,8 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Da fare nel programma
 
+- I fatti di un PG datati al suo presente: usi delle abilità, ricompense, reputazione (D540).
+- Il recupero di chi è indietro: il giocatore chiede il salto a forfait (riposo o routine approvate), il Master approva (D541), con R-2 delle [routine](routine.md).
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
 
 ## Regole senza test

@@ -73,15 +73,16 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 
 ## Aperto
 
-**In pausa, con l'autore**
+**Ripresi il 12/12, con l'autore**
 - **Il tempo asincrono fra giocatori, dopo il primo passo** (D468–D474, D480–D484): il resto del registro delle
   osservazioni (oggi le letture di un regno, D481), le
   istantanee, le differite, l'aggregazione, il recupero scelto dal giocatore, gli annunci per presente, Tempus e i
-  portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2).
+  portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2, §8). Ripreso il 12/12:
+  i fatti di un PG al suo presente (D540) e il recupero con R-2 (D541) sono i prossimi passi.
 
 - **Le routine, passi R-2–R-6**: risolvere i blocchi (senza e con combattimento), l'esito accettato in blocco,
-  l'abitudine e la fonte che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). Ferme finché
-  il tempo asincrono non è ripreso, perché ne dipendono.
+  l'abitudine e la fonte che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). R-2 riparte
+  insieme al recupero di chi è indietro (D541, 12/12).
 
 **Da fare, con uno studio già scritto**
 - Il denaro: prezzi, stalle, entrate periodiche ([STUDIO_DENARO.md](migrazione/STUDIO_DENARO.md)).

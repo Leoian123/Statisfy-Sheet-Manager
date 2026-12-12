@@ -5171,3 +5171,31 @@ di cambio razza».
 - **Le razze doppie**: restano Elfo, Nano, Dragonide ed Elementale minore; «Elfi di Eldermoor», «Nani delle Montagne»,
   «Dragonborn dei Vulcani» ed «Elementali minori» non entrano nel catalogo. La loro descrizione va alla razza che resta,
   se la sua è vuota.
+
+---
+
+## D540 — I fatti di un PG portano il suo presente
+
+L'autore (12/12), sullo studio del tempo asincrono ([STUDIO_TEMPO_ASINCRONO.md](../STUDIO_TEMPO_ASINCRONO.md) §8.2,
+domanda 18; estende D472):
+
+- **Ogni fatto di un PG è datato al suo presente**, non all'ora del mondo: l'uso di un'abilità, una ricompensa, un
+  cambio di reputazione, come già il diario e i tiri. Se Brann è un giorno avanti, ciò che fa porta la data del suo
+  giorno.
+- Così si sa in che ordine sono successe le cose a chi è avanti e a chi è indietro: è la base per leggere il mondo a
+  una data (le istantanee).
+- I fatti del Master e del mondo restano all'ora del mondo.
+
+---
+
+## D541 — Il recupero di chi è indietro
+
+L'autore (12/12), domanda 9 dello studio del tempo asincrono (precisa il §2.7 dello studio):
+
+- **Chi è indietro recupera in due modi, a scelta**: giocando il tempo che gli manca, oppure saltando in avanti e
+  vivendo l'intervallo a forfait, riposando o con le sue routine approvate (D381). A forfait perde il gioco di quei
+  giorni e ne ha gli esiti.
+- **Il salto a forfait lo chiede il giocatore e lo approva il Master**: accetta, ritocca o rifiuta, come una routine
+  nuova. Non ha altri costi oltre al gioco perso.
+- **Riparte R-2** (D468): il recupero a forfait è il calcolo dei blocchi delle routine letto sul presente del PG, e si
+  fanno insieme.

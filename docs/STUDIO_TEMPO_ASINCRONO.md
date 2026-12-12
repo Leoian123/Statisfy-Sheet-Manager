@@ -367,6 +367,10 @@ file di REGOLE/ è aggiornato. Non lo è:
 fuori dal perimetro finché l'autore non lo dice), il mondo reale della finzione (D474 lo ha già risolto con gli
 avvisi).
 
+**Risposte del 12/12**: la domanda 18 e la 9 sono chiuse. D540: ogni fatto di un PG è datato al suo presente.
+D541: chi è indietro recupera giocando o a forfait, a scelta; il salto lo chiede il giocatore e lo approva il Master,
+senza altro costo; R-2 riparte insieme al recupero. Restano aperte la 6, la 7, la 12 e la seconda metà della 16.
+
 ### 8.4 L'ordine proposto
 
 1. **A**, subito: REGOLE/ e avvisi, senza codice; il primo passo diventa chiuso.
