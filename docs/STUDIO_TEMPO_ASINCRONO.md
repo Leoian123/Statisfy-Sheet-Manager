@@ -19,6 +19,9 @@ e Spatium (`statisfy/Magic.txt.txt`).
 **Stato (05/12)**: il primo passo (§5) è fatto, con le risposte dell'autore del 5 dicembre: D468–D474, revisione
 `0108`, codice in `app/presenti.py` e `/api/presenti`. Il resto dello studio resta un modello, ancora senza codice.
 
+**Stato (12/12)**: dopo Post_Migrazione_1 (D486–D539) e la pulizia del nucleo, lo studio è aggiornato nella §8: che
+cosa è cambiato sotto, che cosa manca per ripartire.
+
 ## 0. Il problema in parole semplici
 
 **Al tavolo.** La stagione 2024/25 si è fermata per questo. Ogni giocatore gioca nei giorni in cui può, e dopo qualche
@@ -308,3 +311,68 @@ Solo domande di regola e di modello. Le risposte vengono prima di qualunque codi
     la frontiera, o solo ai presenti dei PG? Sotto la frontiera la storia si consolida e le istantanee si buttano?
 17. **Il primo passo.** Va bene partire dal §5 (presente per PG, frontiera, contatto come avviso, nessuna istantanea),
     con R-2 che riparte subito dopo?
+
+## 8. Aggiornamento del 12/12: dopo Post_Migrazione_1
+
+Il primo passo (§5.1, §5.2) è nel codice e i suoi test passano (`test_presenti.py` e i test del tempo, 39 su 39 il
+12/12). Le decisioni D486–D539 non hanno toccato il modello del tempo asincrono: lo hanno lasciato aperto (D533) e
+gli hanno cambiato il terreno sotto.
+
+### 8.1 Che cosa è cambiato sotto lo studio
+
+| Cambio | Dove | Che cosa vuol dire per il tempo asincrono |
+|---|---|---|
+| **Il portatore unico** (D522, revisione 0132) | `tempo_vissuto.portatore_id` verso `portatore` (`backend/app/models.py:3628`) | il presente è già una marca di qualunque portatore: PNG ed esemplari pigri e PG stanno nella stessa tabella. Tocchi e contatti restano dalla parte di un PG (`pg_id` verso `characters`), con l'altro capo tipato (portatore, oggetto, regno). |
+| **Ogni registro dice quando allo stesso modo** (D533, T7) | `app/adesso.py:46`, `quando(db, ora_gioco)` | ogni riga ha sessione, ora vera e ora di gioco. Ma **l'ora di gioco è quasi ovunque l'orologio della campagna**, non il presente di chi agisce: usi delle abilità (`app/uso.py:679`, `:824`, `:858`), ricompense (`app/ricompense.py:92`, `:361`), reputazione (`app/reputazione.py:263`), eventi dei regni (`app/regni.py:1239`). Solo i tiri (`app/routers/table.py:241`, D504) e il diario (D472) prendono il presente del PG. È il dato da cui partono l'ordine dei fatti e le istantanee (§3, riga «Gesto e scontro»). |
+| **`contatto_tempo.ora_gioco`** | D533, «Da confermare» | è l'orologio, accanto ai due presenti: si può togliere con una revisione se lo studio vuole altro. |
+| **Il nucleo non importa il dominio** (commit `bb83acd`, scelte 5800–5802) | `app/adesso.py`, `app/catena.py`, `tests/test_architettura_import.py` | l'«adesso» del tavolo ha un modulo suo, sotto tutto il resto: è il punto unico dove insegnare al codice a leggere «a T». Rende più economiche le istantanee (§6, «Le istantanee costano»). |
+| **Le strade e la luna** (D510) | `app/viaggi.py`, `distanza` in ore | le distanze ci sono come dati, ma restano un contratto della mappa futura, **senza pezzi che ne dipendano**: il margine del contatto (§2.4) resta zero. |
+| **Una migrazione sola** (D539, revisione 0136) | `migrations/` | le revisioni dei prossimi passi partono dalla 0137; al rilascio i dati si azzerano (D59). |
+
+### 8.2 Che cosa è aperto, per numero di domanda (§7)
+
+Le risposte del 5/12 (D468–D474, D480–D484) chiudono le domande 1, 2, 3, 4, 5, 8, 10, 11, 13, 14, 15 e 17. Restano:
+
+| Domanda | Che cosa manca | Serve per |
+|---|---|---|
+| **6** | dove atterra una conseguenza differita (frontiera, oltre il presente più avanzato, data del Master), e se un evento del mondo scatta per ciascuno al suo presente | §5.2 punto 3 |
+| **7** | quali effetti si sommano e con che cadenza | §5.2 punto 4 |
+| **9** | il recupero: a forfait o giocato, chi lo sceglie, se costa | §5.2 punto 5 e R-2 |
+| **12** | gli annunci: quando arrivano a chi è indietro, se fissano la storia | §5.2 punto 6 |
+| **16**, seconda metà | il Master guarda il mondo a qualunque ora sopra la frontiera o solo ai presenti dei PG; sotto la frontiera le versioni si buttano | §5.2 punto 2 |
+| **nuova (18)** | l'ora di gioco dei registri di un PG (usi, ricompense, reputazione) è il suo presente? D472 lo dice per diario, calendario e inneschi; estenderlo agli altri registri per analogia va chiesto (guida §1, punto 7). **Raccomandata: sì.** Senza, le istantanee non sanno ordinare i fatti di chi è avanti. | §5.2 punti 1 e 2 |
+
+### 8.3 Che cosa manca per ripartire
+
+**A. Chiudere il primo passo (solo documenti, nessuna domanda).** Per la guida (§7) una decisione è chiusa quando il
+file di REGOLE/ è aggiornato. Non lo è:
+- `REGOLE/tempo_e_durate.md` non cita nessuna fra D468–D474 e D480–D484 e dice ancora «un orologio unico, l'"adesso"
+  del mondo, uguale per tutti» e «"Annulla" riporta indietro anche l'orologio»; mancano il presente, la frontiera, la
+  conta, il fermo, i contatti, gli eventi con i partecipanti, con i test di `test_presenti.py`;
+- D261, D270, D379 e D388 non portano l'avviso «precisata da D468/D469/D472»;
+- `REGOLE/routine.md` e `STATO_PRODOTTO.md` dicono R-2 ferma «finché il tempo asincrono non è ripreso», mentre D468
+  dice «poi riparte R-2». Va scritto quale delle due vale.
+
+**B. Le risposte dell'autore** della §8.2. Non servono tutte insieme: ogni passo ha la sua.
+
+**C. Due scelte di modello da chiedere prima del codice** (CLAUDE.md §3):
+- **Le istantanee**: quali entità hanno versioni datate (PNG, esemplari, oggetti, regni, possedimenti) e se la versione
+  è una copia intera dello stato o un registro dei cambi. È il pezzo più costoso e il «sottile equilibrio» (§6):
+  `portatore_motore` deve leggere a T.
+- **Il registro delle osservazioni esteso**: quali letture contano come osservazione (la scheda di un PNG, la visione,
+  il calendario, il forum). Oggi solo la scheda pubblica di un regno chiama `presenti.osserva`
+  (`app/routers/regni.py:113`); i tocchi arrivano da gesto, scontro, oggetti passati e regni.
+
+**D. Ciò che non serve per iniziare**: la mappa (il margine resta zero, D473), il modello linguistico e il forum (§6,
+fuori dal perimetro finché l'autore non lo dice), il mondo reale della finzione (D474 lo ha già risolto con gli
+avvisi).
+
+### 8.4 L'ordine proposto
+
+1. **A**, subito: REGOLE/ e avvisi, senza codice; il primo passo diventa chiuso.
+2. **Domanda 18 e il registro delle osservazioni** (§5.2 punto 1): registri al presente di chi agisce, le letture che
+   osservano. Piccolo, nessuna entità nuova; prepara tutto il resto.
+3. **Il recupero di chi è indietro con R-2** (domanda 9): il pezzo che il tavolo usa di più, perché ferma meno
+   persone; le routine lo aspettano dal 4/12.
+4. **Le istantanee** (domanda 16 e scelta C): il pezzo grosso, dopo che i registri sanno ordinare i fatti.
+5. Differite, aggregazione, annunci, Tempus e portali, paradosso nel backlash: ognuno con la sua domanda.
