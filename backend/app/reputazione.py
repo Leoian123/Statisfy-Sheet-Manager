@@ -260,7 +260,7 @@ def cambia(db: Session, pg: Character, tipo: str, bid, *, delta: int | None = No
     db.add(ReputazioneEvento(pg_id=pg.id, **{col: bid}, bersaglio_nome=nome_bersaglio(db, x)[:120],
                              delta=nuovo - prima, valore_dopo=nuovo, motivo=" ".join(str(motivo or "").split())[:MOTIVO_MAX],
                              origine=origine, partecipazione_id=partecipazione_id,
-                             **sessioni.quando(db)))
+                             **sessioni.quando_di(db, pg.id)))  # D540: al presente del PG
     db.flush()
     memo.dimentica(db)
     return riga_api(db, r)
@@ -276,7 +276,7 @@ def togli(db: Session, pg: Character, rid: int, motivo: str = "") -> None:
     from . import sessioni
     db.add(ReputazioneEvento(pg_id=pg.id, **{col: bid}, bersaglio_nome=nome_bersaglio(db, x)[:120], delta=-r.valore,
                              valore_dopo=0, motivo=(" ".join(str(motivo or "").split()) or "Tolta")[:MOTIVO_MAX],
-                             origine="master", **sessioni.quando(db)))
+                             origine="master", **sessioni.quando_di(db, pg.id)))  # D540
     db.delete(r)
     db.flush()
 

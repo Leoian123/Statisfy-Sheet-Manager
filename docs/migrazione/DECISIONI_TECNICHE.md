@@ -2485,6 +2485,22 @@ non c'è più resta con l'autore vuoto (D533).
 
 ---
 
+## D540-T — I fatti di un PG portano il suo presente (parte tecnica)
+
+Realizza **D540** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)); estende D472 e D504. Nessuna revisione: cambia
+il valore scritto in `ora_gioco`, non lo schema.
+
+- **Un punto solo**: `adesso.presente_di(db, pg_id)` legge la riga di `tempo_vissuto` del PG (all'orologio se non c'è
+  ancora, dove nascerebbe) e `adesso.quando_di(db, pg_id)` dà i campi `Quando` con quell'ora; `sessioni` li riesporta.
+  Stanno nel nucleo perché leggono solo i modelli: nessun import nuovo dal dominio.
+- **Chi li usa**: lo storico d'uso (`uso.registra`, `registra_improvvisato`, `registra_gesto`, se il portatore è un
+  PG), le ricompense (EXP e bottino), la reputazione (cambio e riga tolta), il report di missione (il presente di chi
+  lo manda). Le rettifiche di un tiro, gli eventi dei regni, i cambi di regola e i contatti restano all'ora del mondo:
+  sono fatti del Master o del mondo.
+- *Come è fatto.* Scelte tecniche 5820–5822.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
@@ -5815,6 +5831,19 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
 5802. **Il cricchetto** (`backend/tests/test_architettura_import.py`): il nucleo (`NUCLEO`, 23 moduli) importa solo
   sé stesso; il ciclo più grande non supera 55 moduli (erano 83); gli import dentro una funzione non superano 392
   (erano 398). Le soglie si abbassano quando un lavoro le migliora, non si alzano per far passare un cambiamento.
+
+### I fatti di un PG al suo presente (D540, 13/12) (5820–5829)
+
+5820. **La ricarica di un'idea improvvisata si conta sull'asse della data dell'uso**: per un PG il suo presente, per
+  un PNG o un esemplare l'orologio (`uso._adesso_di`). Prima si contava sull'orologio, che per un PG avanti o
+  indietro è un altro asse; resta il «più lungo» di D442 con i secondi vissuti. L'orologio che passa senza che il PG
+  lo viva non gli ricarica l'idea (D469, D472).
+5821. **I secondi vissuti dopo un lancio improvvisato (`vissuto_s`, D442) non fanno parte della definizione**:
+  `uso.definizione_di` li toglie quando l'API mostra l'uso e quando lo si consolida (con la pratica o nel grimorio).
+  Prima un PG che viveva del tempo con un'idea in ricarica non poteva più consolidarla («campo non ammesso») e la
+  lista dei suoi improvvisati non rispettava il suo modello di risposta.
+5822. **I test che facevano passare l'orologio per un PG** con `tempo.avanza_orologio` ora gli fanno vivere il tempo
+  («Il tempo passa» per lui, `test_d401_d405.vive`): è il tempo che conta per le sue ricariche.
 
 ---
 

@@ -569,7 +569,7 @@ def consolida_con_pratica(db: Session, user: User, uso_id: int, motivazione: str
     """**Consolidare con la pratica** (D404): dall'uso improvvisato nasce la proposta dell'incantesimo (Grado I,
     1%, quando il Master accetta), con l'uso citato."""
     u, pg = _uso_improvvisato(db, user, uso_id)
-    d = valida(db, u.definizione)
+    d = valida(db, USO.definizione_di(u))
     return RA.proponi_incantesimo(db, user, contenuto(db, pg, d, uso_id=u.id), motivazione)
 
 
@@ -647,6 +647,6 @@ def scrivi(db: Session, user: User, uso_id: int, oggetto_istanza_id: int, motiva
     improvvisato e avere uno slot libero (anche dalle richieste in attesa)."""
     u, pg = _uso_improvvisato(db, user, uso_id)
     ist = _copia_del_grimorio(db, pg, oggetto_istanza_id)
-    d = valida(db, u.definizione)
+    d = valida(db, USO.definizione_di(u))
     c = contenuto(db, pg, d, origine="grimorio", uso_id=u.id)
     return RA.proponi_incantesimo(db, user, {**c, "oggetto_istanza_id": ist.id}, motivazione)

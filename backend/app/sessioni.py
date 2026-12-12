@@ -24,7 +24,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import quando as Q
-from .adesso import _campagna, corrente, id_di, nella, ora_di_gioco, quando  # noqa: F401 (l'adesso del tavolo)
+from .adesso import (_campagna, corrente, id_di, nella, ora_di_gioco, presente_di, quando,  # noqa: F401 (l'adesso del tavolo)
+                     quando_di)
 from .models import Campaign, Character, SessionePresenza, SessioneTavolo
 
 

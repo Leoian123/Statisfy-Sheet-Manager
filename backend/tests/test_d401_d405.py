@@ -245,13 +245,18 @@ def _grimorio(client, master, pg_id=1) -> int:
 
 def _improvvisa(client, master, nome) -> int:
     uid = _gesto(client, master, _def(cat(client, master), nome=nome), modo="applica")["uso"]["id"]
-    # D416: la stessa idea ha la ricarica di un incantesimo del suo livello; passa un minuto di gioco fra un lancio e
-    # l'altro
-    with SessionLocal() as db:
-        from app import tempo
-        tempo.avanza_orologio(db, 60)
-        db.commit()
+    # D416: la stessa idea ha la ricarica di un incantesimo del suo livello; Kelvin vive un minuto di gioco fra un
+    # lancio e l'altro (D442, D540: la ricarica conta il tempo che vive lui)
+    vive(client, master, 60)
     return uid
+
+
+def vive(client, master, secondi, pg=1) -> None:
+    """«Il tempo passa» per un PG, con l'orologio del mondo (D469)."""
+    ctx = client.get("/api/tempo/contesti", headers=master).json()["contesti"][0]["id"]
+    r = client.post("/api/tempo/avanza", json={"char_ids": [pg], "secondi": secondi, "contesto_id": ctx,
+                                               "muove_orologio": True}, headers=master)
+    assert r.status_code == 200, r.text
 
 
 def _scrivi(client, h, uso_id, g, atteso=200) -> dict:

@@ -58,7 +58,9 @@ Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASI
 
 - **Gli inneschi, il calendario, i conti alla rovescia e il diario di un PG leggono il suo presente**: il suo innesco scatta nel suo giorno, il suo calendario dice «adesso» al suo presente, la sua pagina del diario prende la sua data. Il Master legge l'orologio (D472). — test: `test_presenti.py::test_d472_l_innesco_il_calendario_e_il_diario_di_un_pg_leggono_il_suo_presente`
 - La scadenza di una missione presa da un PG si conta sul suo presente; quella di un gruppo o di un regno resta sull'orologio (D482). Vedi [missioni](missioni.md). — test: `test_dopo_blocchi_3_4.py::test_d482_la_scadenza_di_un_pg_si_legge_al_suo_presente`
-- Un tiro di un PG prende come ora di gioco il suo presente (D504). — test: `test_d504_difetti.py::test_il_tiro_ricorda_l_ora_del_mondo`
+- Un tiro di un PG prende come ora di gioco il suo presente (D504).
+- **Ogni fatto di un PG è datato al suo presente**: l'uso di un'abilità, una ricompensa, un cambio di reputazione, un report di missione. I fatti dei PNG, degli esemplari, del Master e del mondo restano all'ora del mondo (D540). — test: `test_d540.py::test_d540_l_uso_di_un_pg_porta_il_suo_presente_quello_di_un_png_l_ora_del_mondo`, `test_d540.py::test_d540_ricompense_e_reputazione_di_un_pg_al_suo_presente`, `test_d540.py::test_d540_il_report_di_missione_al_presente_di_chi_lo_manda`
+- La ricarica di un'idea improvvisata di un PG scorre con il tempo che vive lui, non con l'orologio del mondo che passa senza di lui (D442, D540). — test: `test_prove_05_12.py::test_d416_l_improvvisato_ha_la_ricarica_del_suo_livello` — test: `test_d504_difetti.py::test_il_tiro_ricorda_l_ora_del_mondo`
 
 ### Il contatto
 
@@ -202,7 +204,6 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Da fare nel programma
 
-- I fatti di un PG datati al suo presente: usi delle abilità, ricompense, reputazione (D540).
 - Il recupero di chi è indietro: il giocatore chiede il salto a forfait (riposo o routine approvate), il Master approva (D541), con R-2 delle [routine](routine.md).
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
 

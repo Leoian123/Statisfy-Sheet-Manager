@@ -2702,7 +2702,7 @@ def manda_report(db: Session, user: User, p: MissionePartecipazione, dati: Repor
     foto = [{"id": o.id, "testo": o.testo, "spuntato": o.spuntato_at is not None, "conteggio": o.conteggio,
              "conteggio_totale": o.conteggio_totale, "segreto": o.segreto} for o in noti]
     r = MissioneReport(partecipazione_id=p.id, da_pg_id=da.id, da_nome=da.name[:120], a_pg_id=a.id, obiettivi=foto,
-                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], **sessioni.quando(db))
+                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], **sessioni.quando_di(db, da.id))  # D540
     db.add(r)
     db.flush()
     return r

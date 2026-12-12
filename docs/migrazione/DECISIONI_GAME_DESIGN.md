@@ -5185,6 +5185,7 @@ domanda 18; estende D472):
 - Così si sa in che ordine sono successe le cose a chi è avanti e a chi è indietro: è la base per leggere il mondo a
   una data (le istantanee).
 - I fatti del Master e del mondo restano all'ora del mondo.
+- *Come è fatto.* D540-T, scelte tecniche 5820–5822.
 
 ---
 

@@ -552,5 +552,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D536 | La fiducia dei PNG è una nota del Master | [game design](DECISIONI_GAME_DESIGN.md) |
 | D538 | Si nasce umani, e la razza si cambia in gioco | [game design](DECISIONI_GAME_DESIGN.md) + D538-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D539 | Le migrazioni in una revisione sola, e le scelte provvisorie confermate | [tecniche](DECISIONI_TECNICHE.md) |
-| D540 | I fatti di un PG portano il suo presente | [game design](DECISIONI_GAME_DESIGN.md) |
+| D540 | I fatti di un PG portano il suo presente | [game design](DECISIONI_GAME_DESIGN.md) + D540-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D541 | Il recupero di chi è indietro | [game design](DECISIONI_GAME_DESIGN.md) |

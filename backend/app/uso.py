@@ -676,7 +676,7 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
-                   backlash=_da_registrare(backlash), **sessioni.quando(db))
+                   backlash=_da_registrare(backlash), **_quando_di(db, r.pg_id))
     db.add(u)
     db.flush()
     for n in nodi:
@@ -719,13 +719,12 @@ def ricarica_improvvisata(db: Session, p: Portatore, d: Mapping) -> tuple[str, i
     allora contro la ricarica della definizione (quella delle regole al suo livello, come un incantesimo del catalogo:
     `improvvisati.valida`). Ritorna (la chiave, quanto resta, lunga): in turni per una ricarica a turni, in secondi per
     una lunga (D73); 0 = pronta. «Annulla» toglie l'uso, e con lui la ricarica."""
-    from . import tempo  # import locale: il tempo legge le ricariche
     chiave = chiave_idea(d)
     cd = (d.get("mech") or {}).get("cooldown")
     durata = MECH.cd_secondi(cd)
     if durata <= 0 or p is None or getattr(p, "id", None) is None:
         return chiave, 0, False
-    adesso = tempo.ora_di_gioco(db)
+    adesso = _adesso_di(db, p)  # D540: l'uso di un PG è datato al suo presente
     for u in db.scalars(select(UsoAbilita).where(UsoAbilita.portatore_id == p.portatore_id,
                                                  UsoAbilita.istanza_id.is_(None),
                                                  UsoAbilita.ora_gioco.is_not(None))
@@ -746,9 +745,22 @@ def ricarica_improvvisata(db: Session, p: Portatore, d: Mapping) -> tuple[str, i
 VISSUTO = "vissuto_s"
 
 
+def definizione_di(u: UsoAbilita) -> dict:
+    """La definizione in linea di un uso improvvisato com'è stata lanciata, senza il conto dei secondi vissuti dopo il
+    lancio (`VISSUTO`, D442), che è dello storico e non dell'incantesimo: la mostra l'API e la consolida chi la scrive."""
+    return {k: v for k, v in (u.definizione or {}).items() if k != VISSUTO}
+
+
+def _adesso_di(db: Session, p: Portatore) -> int:
+    """L'«adesso» di chi ha lanciato, sullo stesso asse della data del suo uso: il presente di un PG (D540), l'ora del
+    mondo per un PNG o un esemplare."""
+    pg_id = PA.chiave_di(p).get("pg_id")
+    return sessioni.presente_di(db, pg_id) if pg_id is not None else sessioni.ora_di_gioco(db)
+
+
 def _passato(u: UsoAbilita, adesso: int) -> int:
-    """Il tempo passato dal lancio per chi ha lanciato: il più lungo fra l'orologio del mondo e il tempo che ha vissuto
-    (D442). Il più lungo, non la somma: il Master che fa passare il tempo per tutti muove l'orologio e lo fa vivere."""
+    """Il tempo passato dal lancio per chi ha lanciato: il più lungo fra il suo adesso (`_adesso_di`) e il tempo che
+    ha vissuto (D442). Il più lungo, non la somma: il Master che fa passare il tempo per tutti muove l'orologio e lo fa vivere."""
     return max(0, adesso - int(u.ora_gioco or 0), int((u.definizione or {}).get(VISSUTO) or 0))
 
 
@@ -756,10 +768,9 @@ def passa_idee(db: Session, p: Portatore, secondi: int) -> list[str]:
     """**Il tempo vissuto scorre anche sulle ricariche delle idee improvvisate** (D442): ogni uso improvvisato del
     portatore ancora in ricarica conta i secondi vissuti. La chiama la reazione delle ricariche (`tempo._ricariche`).
     Ritorna i nomi delle idee tornate pronte."""
-    from . import tempo  # import locale: il tempo chiama questo modulo
     if secondi <= 0 or p is None or getattr(p, "id", None) is None:
         return []
-    adesso = tempo.ora_di_gioco(db)
+    adesso = _adesso_di(db, p)  # D540: l'uso di un PG è datato al suo presente
     pronte = []
     for u in db.scalars(select(UsoAbilita).where(UsoAbilita.portatore_id == p.portatore_id,
                                                  UsoAbilita.istanza_id.is_(None),
@@ -821,7 +832,7 @@ def registra_improvvisato(db: Session, p: Portatore, d: Mapping, par: Mapping, *
                    esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
-                   backlash=_da_registrare(backlash), **sessioni.quando(db))
+                   backlash=_da_registrare(backlash), **_quando_di(db, PA.chiave_di(p).get("pg_id")))
     db.add(u)
     db.flush()
     for n in nodi:
@@ -845,6 +856,12 @@ def e_improvvisato(u: UsoAbilita) -> bool:
     return u.istanza_id is None and not (u.definizione or {}).get(GESTO)
 
 
+def _quando_di(db: Session, pg_id: int | None) -> dict:
+    """D540: l'uso di un PG porta il suo presente; quello di un PNG o di un esemplare (`pg_id` None) l'ora del
+    mondo."""
+    return sessioni.quando_di(db, pg_id) if pg_id is not None else sessioni.quando(db)
+
+
 def registra_gesto(db: Session, p: Portatore, ab: Mapping, *, bersagli: Iterable[Mapping] = (),
                    esito: str | None = None, usata_da: int | None = None) -> UsoAbilita:
     """**L'uso di un gesto senza abilità del catalogo** (prova «Serata» del 05/12, B2): l'attacco base o l'uso di un
@@ -855,7 +872,7 @@ def registra_gesto(db: Session, p: Portatore, ab: Mapping, *, bersagli: Iterable
          **({"oggetto_istanza_id": oid} if oid is not None else {})}
     u = UsoAbilita(istanza_id=None, **PA.chiave_di(p), definizione=d, bersagli=[dict(b) for b in bersagli][:40],
                    insieme_a=[], esito=(str(esito)[:MAX_ESITO] or None) if esito else None, grado=0,
-                   usata_da=usata_da, **sessioni.quando(db))
+                   usata_da=usata_da, **_quando_di(db, PA.chiave_di(p).get("pg_id")))
     db.add(u)
     db.flush()
     return u
@@ -1252,7 +1269,7 @@ def _uso_out(db: Session, u: UsoAbilita, nomi: Mapping[int, str]) -> dict:
             **({"improvvisato": True} if e_improvvisato(u) else {}),
             # B2 del 05/12: l'attacco base o l'uso di un oggetto fuori dagli scontri
             **({"gesto": u.definizione[GESTO]} if u.istanza_id is None and not e_improvvisato(u) else {}),
-            **({"definizione": u.definizione,
+            **({"definizione": definizione_di(u),
                 "portatore": {k: v for k, v in (("pg_id", u.pg_id), ("npc_id", u.npc_id),
                                                 ("creatura_id", u.creatura_id)) if v is not None}}
                if u.istanza_id is None else {}),

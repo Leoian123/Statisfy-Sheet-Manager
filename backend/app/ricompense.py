@@ -89,7 +89,7 @@ def registra_exp(db: Session, c: Character, pct: float, *, scontro_id: int | Non
                  utente: int | None = None) -> Ricompensa:
     """La riga di ricompensa dell'EXP; `partecipazione_id` (D509) = viene dalla chiusura di una missione."""
     r = Ricompensa(pg_id=c.id, scontro_id=scontro_id, incontro_id=incontro_id, partecipazione_id=partecipazione_id,
-                   exp_pct=float(pct), assegnata_da=utente, **sessioni.quando(db))
+                   exp_pct=float(pct), assegnata_da=utente, **sessioni.quando_di(db, c.id))  # D540
     db.add(r)
     return r
 
@@ -358,7 +358,8 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
             raise RicompensaNonValida(str(e)) from None
         nome = db.get(Oggetto, oid).voce.nome
         db.add(Ricompensa(pg_id=c.id, scontro_id=s.id, oggetto_id=oid, quantita=int(q),
-                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id, **sessioni.quando(db)))
+                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id,
+                          **sessioni.quando_di(db, c.id)))  # D540
         combat = copy.deepcopy(c.combat or {})
         rules.add_log(combat, f"Bottino di «{s.name}»: «{nome}»" + (f" × {q}" if q > 1 else "") + ".")
         c.combat = combat

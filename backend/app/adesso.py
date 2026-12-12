@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import memo
 from . import quando as Q
-from .models import Campaign, SessioneTavolo
+from .models import Campaign, SessioneTavolo, TempoVissuto
 
 
 def _campagna(db: Session) -> Campaign | None:
@@ -48,6 +48,19 @@ def quando(db: Session, ora_gioco: int | None = None) -> dict:
     l'ora di gioco (`ora_gioco`, o quella dell'orologio della campagna)."""
     return {"sessione_id": id_di(db, corrente(db)), "at": Q.adesso(),
             "ora_gioco": ora_di_gioco(db) if ora_gioco is None else ora_gioco}
+
+
+def presente_di(db: Session, pg_id: int | None) -> int:
+    """**Il presente di un PG** (D468): fino a che ora del mondo ha vissuto. Un PG senza la sua riga è all'orologio,
+    dove la riga nascerebbe (app/presenti.py); senza PG, l'orologio."""
+    ora = db.scalar(select(TempoVissuto.ora).where(TempoVissuto.pg_id == pg_id)) if pg_id is not None else None
+    return int(ora) if ora is not None else ora_di_gioco(db)
+
+
+def quando_di(db: Session, pg_id: int | None) -> dict:
+    """**I campi `Quando` di un fatto di un PG** (D540): la sessione in corso, l'ora vera e il suo presente, non
+    l'ora del mondo. I fatti del Master e del mondo usano `quando`."""
+    return quando(db, presente_di(db, pg_id))
 
 
 def nella(modello, numero: int):
