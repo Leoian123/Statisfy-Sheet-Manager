@@ -1,8 +1,9 @@
-# Stato del prodotto — 5 dicembre 2026
+# Stato del prodotto — 12 dicembre 2026
 
-Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D486** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0110** (sul
-ramo `Post_Migrazione_1`).
+Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre; il
+lavoro dopo la migrazione (`Post_Migrazione_1`) è unito in `main` dal 12 dicembre.
+Decisioni dell'autore: **D1–D539** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0136**, la
+sola della catena (D539).
 
 ## In una riga
 
@@ -44,20 +45,30 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Le risposte del 5 dicembre, blocco 4: il tempo asincrono, il primo passo** | un presente per ogni PG (l'orologio resta l'ora del mondo); vivere tempo muove solo il presente di chi lo vive, e «Annulla» riporta indietro solo chi combatteva; la frontiera calcolata (il presente più indietro fra chi conta, la conta si toglie e rimette); «Fermo nel tempo» dal Master o oltre lo scarto massimo; inneschi, calendario e diario di un PG leggono il suo presente; il contatto è un avviso al Master (canone, paradosso o backlash di Tempus); gli eventi del mondo reale con i partecipanti; la plancia del Master mostra presenti, frontiera, fermo e avvisi (revisione 0108) | D468–D474 |
 | **Le risposte del 5 dicembre, dopo i blocchi 3 e 4** | ogni dio ha di nuovo il suo dominio, e il dominio figlio senza dio risponde al dio del padre (Luxor); «+3 Regen Mana» (la rigenerazione come bersaglio, sulle Vesti di Stoffa) e «+10% contro i non-morti» (un bonus contro un'etichetta del bersaglio, sulla Mazza Benedetta; le etichette che specie, razze e status portano); la rarità nuova copia anche la crescita; lo status nato al volo è neutro; chi entra in un gruppo indietro lo raggiunge, chi è avanti resta con un avviso; i contatti anche da regni, luoghi, oggetti passati e letture; le scadenze delle missioni di un PG al suo presente; il fermo non ferma uno scontro aperto; la dotazione di partenza della classe nasce indossata (revisione 0109) | D475–D485 |
 | **La scelta della classe, dalla partita di prova** | il passo 2 della creazione con le carte delle classi (colore, icona, ruolo) e, sotto, la classe scelta con l'illustrazione, la frase d'atmosfera, «Adatto a» e «Che cosa ricevi»; il Master scrive come ogni classe si presenta nell'editor delle classi; l'anteprima della creazione è il PG che nascerebbe (con la dotazione indossata); il regno di partenza non è più preselezionato (revisione 0110) | D486 |
+| **Ingresso e accesso** | si entra con un link d'invito; il Master decide in quali regni si può entrare, ognuno con una carta che racconta lo stile di gioco; la sessione resta aperta mentre si gioca, con un avviso prima della scadenza; chi ha perso la password riceve dal Master un link di rientro | D487, D489, D505 |
+| **Creazione e scheda** | avvisi del Master sulle combinazioni poco adatte; il primo dio del Chierico si guadagna; la Cura Minore cura chiunque; la scheda si apre su ciò che il PG può fare, con «Che cosa conta» dietro un pulsante; si nasce umani e la razza si cambia in gioco | D490–D494, D538 |
+| **Il lavoro del Master** | modificare più cose insieme; creare in blocco ciò che si racconta insieme; il lato del Master al tavolo; i PNG dell'archivio nel wizard Incontro | D495, D496, D502, D512 |
+| **Dopo la prima serata al tavolo** | le novità del giocatore; la scheda dell'oggetto e il suo testo a parti; il tiro che mostra il calcolo; l'offerta fra PG e PNG; il layout stabile; i difetti dello scontro e fuori; «per stordire», i nemici a fasce, gli oggetti come comando e la scheda Bilanciamento; le persone (custodia, alias, PNG che combatte); le missioni proposte dai PNG; il tempo, la luna e le strade; il nome noto ovunque; le conferme dentro la pagina | D497–D511, D513 |
+| **Preset dei PNG e mondo** | i preset sono voci del catalogo, con le abilità di contesto; il nome del mondo è un dato della campagna | D514–D516 |
+| **Il modello dei dati** | i dati che si perdevano (B3–B6); il portatore unico, che può avere tutto; un vocabolario, una fonte; gli ultimi numeri di regola e gli elenchi del mondo escono dal codice; il catalogo di un DB nuovo viene da un file solo; i tipi del frontend sono generati dal contratto del server; i riferimenti tipati; un concetto, un posto | D517–D520, D522–D524, D526, D528–D530, D533–D535 |
+| **Le risposte del 10 e 11 dicembre** | la dotazione comune come fonte di ogni PG; il turno, la morte e le organizzazioni del giocatore; gli usi al giorno e «Nuovo scontro»; la fiducia dei PNG come nota del Master; le scelte provvisorie confermate | D521, D525, D527, D531, D532, D536, D539 |
+| **La revisione unica** | le migrazioni compresse nella 0136, che fa lo schema intero; un DB più vecchio si ferma senza essere toccato | D539 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 1904 nella serie normale, serie intera in parallelo (`pytest -n auto`, circa 3 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 332, controllo dei tipi (`npx tsc -b`) e build puliti.
-- **Revisioni del database**: ognuna provata avanti e indietro su una copia; lo schema coincide con i modelli.
+- **Test backend**: 2181, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 393, controllo dei tipi (`npx tsc -b`) pulito.
+- **Revisione del database**: una sola, la 0136 (D539); `test_migrazioni.py` prova la copia di sicurezza, le foreign
+  key e il rifiuto di un DB troppo vecchio.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0094**: al prossimo avvio del server passerà da solo alla 0095 e
-  alla 0096, con la sua copia di sicurezza.
+- Il database vero (`backend/statisfy.db`) è alla **0136**. La copia di prima del 4 dicembre è conservata, portata alla
+  0136, in `backend/statisfy-ripristino-0136.db`.
+- Un DB più vecchio della 0136 si porta alla 0136 con il programma del commit `1d40634`, l'ultimo con la catena intera.
 - Al rilascio sul server i dati verranno azzerati (D59): le revisioni non convertono i dati vecchi.
 
 ## Aperto
@@ -68,9 +79,11 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
   istantanee, le differite, l'aggregazione, il recupero scelto dal giocatore, gli annunci per presente, Tempus e i
   portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2).
 
+- **Le routine, passi R-2–R-6**: risolvere i blocchi (senza e con combattimento), l'esito accettato in blocco,
+  l'abitudine e la fonte che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). Ferme finché
+  il tempo asincrono non è ripreso, perché ne dipendono.
+
 **Da fare, con uno studio già scritto**
-- Le routine, passi R-2–R-6: risolvere i blocchi (senza e con combattimento), l'esito accettato in blocco,
-  l'abitudine e la fonte che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)).
 - Il denaro: prezzi, stalle, entrate periodiche ([STUDIO_DENARO.md](migrazione/STUDIO_DENARO.md)).
 - La mappa dei luoghi e dei regni ([STUDIO_MAPPA.md](migrazione/STUDIO_MAPPA.md)).
 

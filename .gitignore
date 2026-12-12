@@ -21,3 +21,6 @@ dist/
 
 # Chiave JWT generata al primo avvio
 backend/.secret_key
+
+# archivi compressi delle sessioni del tavolo: la cartella accanto è la versione leggibile
+docs/sessioni/**/*.zip

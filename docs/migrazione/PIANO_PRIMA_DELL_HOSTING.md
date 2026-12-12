@@ -1,7 +1,10 @@
 # Piano: prima dell'hosting (D415)
 
 L'autore (04/12), dal rapporto TRIZ (C5b, C6): prima dell'hosting **una revisione base unica** e **una tabella
-`portatore` unica**. Questo documento è il piano; il codice non c'è ancora. Tutte e due si fanno **prima** dell'hosting
+`portatore` unica**.
+
+> **Realizzato (11/12/2026).** La tabella `portatore` è D522-T; la revisione base unica è la 0136 (D539). Il testo qui
+> sotto resta come storia del piano: quello che vale oggi sta nelle due decisioni. Tutte e due si fanno **prima** dell'hosting
 perché D59 azzera i dati: dopo, ogni cambio dovrebbe portarsi dietro dei dati veri, e costerebbe molto di più.
 
 L'ordine proposto: prima la tabella `portatore` (è una revisione come le altre, provata avanti e indietro); poi, per
