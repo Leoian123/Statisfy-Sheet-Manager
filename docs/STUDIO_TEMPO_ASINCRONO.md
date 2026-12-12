@@ -344,7 +344,7 @@ Le risposte del 5/12 (D468–D474, D480–D484) chiudono le domande 1, 2, 3, 4, 
 
 ### 8.3 Che cosa manca per ripartire
 
-**A. Chiudere il primo passo (solo documenti, nessuna domanda).** Per la guida (§7) una decisione è chiusa quando il
+**A. Chiudere il primo passo (solo documenti, nessuna domanda).** *Fatto il 12/12*: `REGOLE/tempo_e_durate.md` ha la sezione «Il presente di ciascuno», `REGOLE/missioni.md` la scadenza al presente (D482), D261, D270, D379 e D388 portano l'avviso «Precisata da». Resta la contraddizione su R-2, che è una domanda. Per la guida (§7) una decisione è chiusa quando il
 file di REGOLE/ è aggiornato. Non lo è:
 - `REGOLE/tempo_e_durate.md` non cita nessuna fra D468–D474 e D480–D484 e dice ancora «un orologio unico, l'"adesso"
   del mondo, uguale per tutti» e «"Annulla" riporta indietro anche l'orologio»; mancano il presente, la frontiera, la

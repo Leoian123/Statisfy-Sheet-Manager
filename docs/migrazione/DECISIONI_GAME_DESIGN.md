@@ -2906,6 +2906,8 @@ Domande del passo 1 delle missioni (01/12).
 
 ## D261 — Un orologio unico della campagna
 
+> **Precisata da D468, D482 e D484.** L'orologio resta l'ora del mondo, che il Master muove; ogni PG ha in più il suo presente. La scadenza di una missione presa da un PG si legge al suo presente.
+
 - La campagna ha un'ora di gioco; le scadenze dei finali si leggono da lì, uguali per tutti.
 - **Contratto**: un calendario unico (giorni, mesi, stagioni).
 
@@ -2957,6 +2959,8 @@ Domande del passo 1b delle missioni (01/12).
 ---
 
 ## D270 — «Annulla» riporta indietro anche l'orologio
+
+> **Precisata da D469.** «Annulla» riporta indietro, oltre all'orologio, solo i presenti di chi era nello scontro.
 
 - Coerente con D228: annullare un'azione dello scontro riporta l'ora del mondo com'era (e riapre un finale scaduto in quel round). Premere «Annulla» più volte non porta oltre ciò che la storia dello scontro tiene (caso negativo con un test).
 
@@ -3613,6 +3617,8 @@ L'autore (04/12), su D351:
 
 ## D379 — Il calendario: una lettura dell'orologio, eventi, porzioni, il tempo per tutti
 
+> **Precisata da D472.** Il calendario di un PG legge il suo presente; quello del Master legge l'orologio.
+
 L'autore (04/12), sullo studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)); chiude il contratto di D261 e il residuo di D205:
 
 - Il calendario è **una lettura dell'orologio della campagna** che raccoglie i fatti datati dei sistemi (scadenze, inneschi, mandati, storie), con la data detta da un calendario che è un dato del Master (seed: dodici mesi da 30, D315). Passato e futuro sullo stesso asse.
@@ -3688,6 +3694,8 @@ L'autore (04/12), sull'estensione agli esemplari di D385:
 ---
 
 ## D388 — Il calendario, passo 7: il tempo pigro
+
+> **Precisata da D468 e D473.** Vale per PNG ed esemplari, non per i PG, che hanno un presente; chi li legge li porta al proprio presente, e toccarli dopo un altro PG più avanti è un contatto.
 
 L'autore (04/12), sul passo 7 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)); chiude il residuo di D205 con D379:
 
