@@ -14,6 +14,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import memo
+from .catena import catena_di, genitori
 from . import tipi_voce  # noqa: F401 (il salvataggio controlla il tipo delle voci indicate)
 from .models import _STATI_VOCE, _TIPI_ABILITA, _TIPI_VOCE, Voce, VoceAlias, VoceFlag
 
@@ -274,15 +275,16 @@ def togli_flag(db: Session, voce: Voce, flag: str) -> None:
 
 def ha_flag(db: Session, voce_id: int, flag: str) -> bool:
     """La sola domanda che il motore fa su un flag. Uno status eredita i flag di quello da cui deriva: per gli status
-    la risposta risale la catena dei `parent_id` (app/status.py, D4)."""
+    la risposta risale la catena dei genitori (app/catena.py, D4 e D122)."""
     if flag not in FLAGS:
         raise VoceNonValida(f"Flag sconosciuto: {flag}.")
     if db.get(VoceFlag, (voce_id, flag)) is not None:
         return True
     voce = db.get(Voce, voce_id)
-    if voce is not None and voce.tipo == "status":
-        from . import status  # import locale: status.py usa questo modulo
-        return flag in status.flag_di(db, voce_id)
+    if voce is not None and voce.tipo == "status":  # i flag propri di ogni antenato (app/catena.py)
+        catena = catena_di(genitori(db), voce_id)
+        propri = flag_di(db, catena)
+        return any(flag in propri.get(i, ()) for i in catena)
     return False
 
 

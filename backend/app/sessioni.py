@@ -20,10 +20,11 @@ Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
-from sqlalchemy import insert, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import quando as Q
+from .adesso import _campagna, corrente, id_di, nella, ora_di_gioco, quando  # noqa: F401 (l'adesso del tavolo)
 from .models import Campaign, Character, SessionePresenza, SessioneTavolo
 
 
@@ -33,16 +34,6 @@ class SessioneNonValida(ValueError):
 
 class SessioneNonTrovata(LookupError):
     """Una sessione che il tavolo non ha ancora giocato (404)."""
-
-
-def _campagna(db: Session) -> Campaign | None:
-    return db.scalar(select(Campaign).order_by(Campaign.id))
-
-
-def corrente(db: Session) -> int:
-    """Il numero della sessione in corso."""
-    c = _campagna(db)
-    return max(1, c.session) if c is not None else 1
 
 
 def _righe(db: Session) -> dict[int, SessioneTavolo]:
@@ -63,7 +54,6 @@ def semina(db: Session, n: int, ora: int) -> None:
 def apri(db: Session, presenti: list[int] | None = None) -> Campaign:
     """«Nuova sessione»: il numero cresce di uno, e la sessione comincia all'ora di gioco di adesso. `presenti` = gli id
     dei PG al tavolo (D406); None = gli stessi della sessione prima (nessuno detto, se lei non lo diceva)."""
-    from . import tempo
     c = _campagna(db)
     if c is None:
         raise SessioneNonTrovata("Nessuna campagna.")
@@ -71,7 +61,7 @@ def apri(db: Session, presenti: list[int] | None = None) -> Campaign:
         _controlla_pg(db, presenti)
     prima = presenza(db, c.session)
     c.session += 1
-    ora = tempo.ora_di_gioco(db)
+    ora = ora_di_gioco(db)
     r = db.scalar(select(SessioneTavolo).where(SessioneTavolo.numero == c.session))
     if r is None:
         r = SessioneTavolo(numero=c.session, ora_inizio=ora)
@@ -99,31 +89,10 @@ def _riga(db: Session, numero: int) -> SessioneTavolo | None:
 
 # ---------------------------------------------------------------- il «quando» dei registri (D533)
 
-def id_di(db: Session, numero: int) -> int:
-    """L'id della riga di una sessione; una che non è mai stata scritta nasce adesso, senza ora d'inizio."""
-    if any(isinstance(o, SessioneTavolo) for o in db.new):
-        db.flush()
-    trovato = db.scalar(select(SessioneTavolo.id).where(SessioneTavolo.numero == numero))
-    return trovato if trovato is not None else db.execute(
-        insert(SessioneTavolo.__table__).values(numero=numero)).inserted_primary_key[0]
-
-
 def numero_di(db: Session, sessione_id: int | None) -> int | None:
     r = db.get(SessioneTavolo, sessione_id) if sessione_id is not None else None
     return r.numero if r is not None else None
 
-
-def quando(db: Session, ora_gioco: int | None = None) -> dict:
-    """I campi `Quando` (app/quando.py) di una riga di registro scritta adesso: la sessione in corso, l'ora vera e
-    l'ora di gioco (`ora_gioco`, o quella dell'orologio della campagna)."""
-    from . import tempo
-    return {"sessione_id": id_di(db, corrente(db)), "at": Q.adesso(),
-            "ora_gioco": tempo.ora_di_gioco(db) if ora_gioco is None else ora_gioco}
-
-
-def nella(modello, numero: int):
-    """La condizione «è di quella sessione» per un modello con `sessione_id`."""
-    return modello.sessione_id == select(SessioneTavolo.id).where(SessioneTavolo.numero == numero).scalar_subquery()
 
 
 def _scrivi_presenti(db: Session, r: SessioneTavolo, ids: list[int] | None) -> None:
@@ -215,14 +184,13 @@ def finestra(db: Session, numero: int) -> tuple[int, int] | None:
     """[da, a] della sessione: dal suo inizio a un secondo prima dell'inizio della successiva (che ha un'ora), o ad
     adesso. None se la sessione non ha un'ora d'inizio. Se l'orologio è tornato indietro, la finestra non è mai
     più corta di un istante."""
-    from . import tempo
     n = corrente(db)
     righe = _righe(db)
     r = righe.get(numero)
     if r is None or r.ora_inizio is None or not 1 <= numero <= n:
         return None
     dopo = _fine(righe, numero, n)
-    a = dopo - 1 if dopo is not None else tempo.ora_di_gioco(db)
+    a = dopo - 1 if dopo is not None else ora_di_gioco(db)
     return r.ora_inizio, max(r.ora_inizio, a)
 
 

@@ -463,7 +463,7 @@ def test_the_branch_rule_also_where_a_status_is_applied_without_the_engine(clien
 def test_only_one_module_reads_and_writes_each_new_table():
     app = Path(__file__).resolve().parent.parent / "app"
     padroni = {"AbilitaDato": "dati_comportamento.py", "AggiuntaStatus": "passive_status.py",
-               "EccezioneStatus": "passive_status.py", "StatusGenitore": "status.py",
+               "EccezioneStatus": "passive_status.py", "StatusGenitore": "catena.py",
                "StatusIstanzaAggiunta": "status_istanze.py"}
     for f in app.rglob("*.py"):
         if f.name == "models.py":

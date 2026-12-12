@@ -50,7 +50,8 @@ from . import catalogo, decisioni, dei, etichette, memo, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from . import rules
-from .models import (_POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, StatusGenitore, Ticket, User,
+from .catena import altri_genitori, catena_di, genitori, scrivi_altri_genitori  # noqa: F401 (D4, D99, D122: app/catena.py)
+from .models import (_POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, Ticket, User,
                      VoceAlias)
 
 log = logging.getLogger("statisfy.status")
@@ -107,27 +108,6 @@ class StatusNonValido(ValueError):
 
 
 # ---------------------------------------------------------------- funzioni pure (usate anche dal motore)
-
-def catena_di(genitori: Mapping, sid) -> list:
-    """Lo status e i suoi antenati, dal più vicino: [lui, il genitore, il nonno…]. È l'unica funzione che risale i
-    `parent_id` (D4): flag ereditati, «un derivato è anche il suo genitore», regole di combinazione passano tutti da
-    qui. `genitori` = {id: id del genitore o None}. Uno status che non c'è non ha catena.
-    **Più genitori (D99)**: il valore può essere anche un elenco di id (le abilità: una sintesi ha due genitori). Si
-    risale per livelli, dal più vicino, e **un antenato comune a più rami compare una volta sola**. Con un solo
-    genitore l'esito è quello di sempre."""
-    out: list = []
-    livello = [sid]
-    while livello:
-        dopo: list = []
-        for cur in livello:
-            if cur is None or cur not in genitori or cur in out:
-                continue
-            out.append(cur)
-            g = genitori[cur]
-            dopo += list(g) if isinstance(g, (list, tuple, set, frozenset)) else [g]
-        livello = dopo
-    return out
-
 
 def risolvi(tab: Mapping, rif) -> int | None:
     """**L'unico punto in cui il nome di uno status diventa un id** (D4). `rif` è ciò che una meccanica o una API
@@ -503,23 +483,6 @@ def _tutti(db: Session) -> list[Status]:
     return list(db.scalars(select(Status).order_by(Status.voce_id)))
 
 
-def genitori(db: Session) -> dict[int, list[int]]:
-    """{id dello status: i suoi genitori}: prima `parent_id` (il primo genitore), poi gli altri (`status_genitore`,
-    D122), per id. Chi non deriva da nulla ha un elenco vuoto. È ciò che serve a `catena_di`, e l'unico punto che
-    mette insieme le due fonti (come `abilita.genitori` per le abilità, D99)."""
-    return memo.di_catalogo(db, "status.genitori", lambda: _genitori(db))
-
-
-def _genitori(db: Session) -> dict[int, list[int]]:
-    out: dict[int, list[int]] = {vid: ([madre] if madre is not None else [])
-                                 for vid, madre in db.execute(select(Status.voce_id, Status.parent_id))}
-    for vid, g in db.execute(select(StatusGenitore.status_id, StatusGenitore.genitore_id)
-                             .order_by(StatusGenitore.status_id, StatusGenitore.genitore_id)):
-        if vid in out and g not in out[vid]:
-            out[vid].append(g)
-    return out
-
-
 def definizioni(db: Session) -> list[dict]:
     """Tutti gli status del catalogo come dict, nell'ordine del catalogo, archiviati compresi (chi ne ha uno addosso
     lo conserva). Un derivato eredita dal genitore i flag, i modificatori e i campi che lascia vuoti (durata
@@ -809,12 +772,6 @@ def _ramo_dichiarato(unibile, priorita, eccezione) -> tuple:
     return unibile, priorita, eccezione
 
 
-def altri_genitori(db: Session, status_id: int) -> list[int]:
-    """I genitori in più di uno status (D122), per id: quelli oltre `parent_id`."""
-    return list(db.scalars(select(StatusGenitore.genitore_id).where(StatusGenitore.status_id == status_id)
-                           .order_by(StatusGenitore.genitore_id)))
-
-
 def imposta_genitori(db: Session, status_id: int, genitori_ids: Iterable[int]) -> list[int]:
     """**I genitori in più di uno status diventano quelli indicati** (D122, come `abilita.imposta_genitori` di D99:
     «Ustione da freddo» deriva da «Assiderato» e da «Scottato»). Il primo genitore resta `parent_id`. Regole:
@@ -838,14 +795,7 @@ def imposta_genitori(db: Session, status_id: int, genitori_ids: Iterable[int]) -
                 raise StatusNonValido("Uno status non può derivare da se stesso, nemmeno passando da altri status.")
             if g == s.parent_id:
                 raise StatusNonValido(f"«{madre.voce.nome}» è già lo status da cui deriva: non si indica due volte.")
-    attuali = {r.genitore_id: r for r in db.scalars(select(StatusGenitore).where(StatusGenitore.status_id == s.voce_id))}
-    for g, riga in attuali.items():
-        if g not in voluti:
-            db.delete(riga)
-    for g in voluti:
-        if g not in attuali:
-            db.add(StatusGenitore(status_id=s.voce_id, genitore_id=g))
-    db.flush()
+    scrivi_altri_genitori(db, s.voce_id, voluti)
     return voluti
 
 
