@@ -2258,7 +2258,7 @@ export interface components {
             stack?: number;
         };
         /** @enum {string} */
-        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo";
+        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine";
         /** @description Un incantesimo dato al momento (D401): le sfere per id, il livello richiesto lo conferma il Master. */
         Definizione: {
             nome: string;
@@ -5792,6 +5792,54 @@ export interface components {
             id: number;
             nome: string;
             alias: string[];
+        };
+        RecuperoBlocco: {
+            routine_id: number;
+            nome: string;
+            inizio: number;
+            fine: number;
+            /** @description i giri interi del ciclo dei passi */
+            giri: number;
+            /** @description i secondi vissuti dai passi; il resto del blocco è routine senza passi o, dopo uno stop, riposo */
+            vissuto: number;
+            usi: components["schemas"]["RecuperoUso"][];
+            /** @description la condizione di stop che ha fermato la routine */
+            fermata: string | null;
+            avvisi: string[];
+        };
+        RecuperoEsito: {
+            pg_id: number;
+            da: number;
+            /** @description dove è arrivato il presente del PG */
+            a: number;
+            routine: components["schemas"]["RecuperoBlocco"][];
+            riposo_s: number;
+            /** @description gli status tolti dal riposo (non i nascosti) */
+            tolti: string[];
+            avvisi: string[];
+            /** @description la richiesta di progresso per il Master, se le routine hanno usato abilità */
+            richiesta_progresso_id: number | null;
+        };
+        RecuperoMeta: {
+            nome: string;
+            ora: number;
+            calendario: string;
+        };
+        /** @description D541: dove è il PG e fin dove può chiedere di saltare. */
+        RecuperoMete: {
+            presente: components["schemas"]["QuadroPresentiOrologio"];
+            mete: components["schemas"]["RecuperoMeta"][];
+            /** @description la richiesta di recupero ancora aperta */
+            in_attesa: number | null;
+        };
+        /** @description D541: il giocatore apre una richiesta (`richiesta_id`); il Master salta subito (`esito`). */
+        RecuperoRisposta: {
+            richiesta_id: number | null;
+            esito: components["schemas"]["RecuperoEsito"] | null;
+        };
+        RecuperoUso: {
+            istanza_id: number;
+            volte: number;
         };
         RegniPossedimentiModificaEsito: {
             id: number;

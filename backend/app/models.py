@@ -38,10 +38,13 @@ _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 # D519 (revisione 0129): il tono di un tipo di legame, cioè il colore della sua freccia nella mappa
 _TONI_LEGAME = ("positivo", "neutro", "teso", "negativo")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up", "incantesimo", "missione", "evento", "routine", "ramo")  # D6, D13 (revisione 0053): anche
+                   "class_up", "incantesimo", "missione", "evento", "routine", "ramo", "recupero",
+                   "progresso_routine")  # D6, D13 (revisione 0053): anche
 # la proposta di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088):
 # l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare;
 # D515 (P-7, revisione 0127): il ramo d'abilità che il Master (o un assistente) propone per una fonte
+# D541 (revisione 0137): il salto a forfait che un giocatore chiede per un PG indietro, e il progresso che le routine
+# vissute nel salto propongono al Master
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")

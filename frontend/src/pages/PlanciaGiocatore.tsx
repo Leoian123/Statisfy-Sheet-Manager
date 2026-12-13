@@ -34,6 +34,7 @@ import { BattleBanner } from "../components/combat/BattleBanner";
 import { MissioniPlancia } from "../components/missioni/Giocatore";
 import { Offerte } from "../components/offerte/Offerte";
 import { Prossimamente } from "../components/calendario/Prossimamente";
+import { Recupero } from "../components/presenti/Recupero";
 import "../styles/tavolo.css";
 import "../styles/gioco.css";
 
@@ -337,6 +338,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
           <Win title="Offerte" className="pg-sec sec-tiro"><Offerte pg={c} onCambio={reload} /></Win>
           {/* D379: il calendario di ciò che il PG sa, le prossime voci (passo 4) */}
           <Prossimamente master={user?.role === "master"} pgId={c.id} />
+          {/* D541: chi è indietro chiede di saltare a forfait */}
+          <Recupero pgId={c.id} onCambio={reload} />
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
             {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
             <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px" insight={c.insight}

@@ -377,6 +377,6 @@ senza altro costo; R-2 riparte insieme al recupero. Restano aperte la 6, la 7, l
 2. **Domanda 18 e il registro delle osservazioni** (§5.2 punto 1). *D540 fatta il 13/12 (D540-T)*; il registro delle osservazioni resta: registri al presente di chi agisce, le letture che
    osservano. Piccolo, nessuna entità nuova; prepara tutto il resto.
 3. **Il recupero di chi è indietro con R-2** (domanda 9): il pezzo che il tavolo usa di più, perché ferma meno
-   persone; le routine lo aspettano dal 4/12.
+   persone; le routine lo aspettano dal 4/12. *Fatto il 13/12 (D541-T, revisione 0137).*
 4. **Le istantanee** (domanda 16 e scelta C): il pezzo grosso, dopo che i registri sanno ordinare i fatti.
 5. Differite, aggregazione, annunci, Tempus e portali, paradosso nel backlash: ognuno con la sua domanda.

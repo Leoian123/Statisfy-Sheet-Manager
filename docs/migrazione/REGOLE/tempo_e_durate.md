@@ -62,6 +62,13 @@ Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASI
 - **Ogni fatto di un PG è datato al suo presente**: l'uso di un'abilità, una ricompensa, un cambio di reputazione, un report di missione. I fatti dei PNG, degli esemplari, del Master e del mondo restano all'ora del mondo (D540). — test: `test_d540.py::test_d540_l_uso_di_un_pg_porta_il_suo_presente_quello_di_un_png_l_ora_del_mondo`, `test_d540.py::test_d540_ricompense_e_reputazione_di_un_pg_al_suo_presente`, `test_d540.py::test_d540_il_report_di_missione_al_presente_di_chi_lo_manda`
 - La ricarica di un'idea improvvisata di un PG scorre con il tempo che vive lui, non con l'orologio del mondo che passa senza di lui (D442, D540). — test: `test_prove_05_12.py::test_d416_l_improvvisato_ha_la_ricarica_del_suo_livello` — test: `test_d504_difetti.py::test_il_tiro_ricorda_l_ora_del_mondo`
 
+### Il recupero di chi è indietro
+
+- Chi è indietro recupera **giocando o a forfait**, a scelta. Il salto lo chiede il giocatore per il suo PG e lo approva il Master, anche cambiando fin dove; il Master lo fa anche da sé. Una richiesta nuova ritira quella di prima (D541). — test: `test_d541_recupero.py::test_d541_il_giocatore_chiede_il_salto_e_il_master_lo_approva`
+- Il salto muove il presente del PG, non l'orologio; va oltre il presente, e chi è fermo nel tempo non salta (D541, D471). — test: `test_d541_recupero.py::test_d541_il_giocatore_chiede_il_salto_e_il_master_lo_approva`, `test_d541_recupero.py::test_d541_chi_e_fermo_non_salta`
+- Nel salto il PG vive i blocchi delle sue routine approvate (vedi [routine](routine.md)) e riposa nel resto: il tempo fra un blocco e l'altro si vive come un riposo (D541). — test: `test_d541_recupero.py::test_d541_nel_salto_si_vivono_le_routine_e_il_master_scrive_il_progresso`
+- Il giocatore vede da dove parte e fin dove può arrivare: l'ora del mondo e il presente del suo gruppo (D541, D470). — test: `test_d541_recupero.py::test_d541_il_giocatore_chiede_il_salto_e_il_master_lo_approva`
+
 ### Il contatto
 
 - **Un contatto** è un PG al presente T che agisce su un'entità condivisa (un PG, un PNG, un esemplare, un oggetto, un regno, un luogo) che un altro PG ha già vissuto più avanti di T. Senza la mappa ogni entità condivisa toccata conta (D473). — test: `test_presenti.py::test_d473_il_contatto_e_solo_un_avviso_per_il_master`, `test_presenti.py::test_d473_nello_scontro_un_contatto_e_un_avviso`
@@ -199,12 +206,11 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Non deciso
 
-- **Il tempo asincrono oltre il primo passo**: le istantanee, le conseguenze differite, l'aggregazione alla frontiera, il recupero di chi è indietro, gli annunci globali, Tempus che sposta il proprio presente, il paradosso nel backlash ([studio](../../STUDIO_TEMPO_ASINCRONO.md) §8). Oggi il Master decide i contatti a voce, con l'avviso.
+- **Il tempo asincrono oltre il primo passo**: le istantanee, le conseguenze differite, l'aggregazione alla frontiera, gli annunci globali, Tempus che sposta il proprio presente, il paradosso nel backlash ([studio](../../STUDIO_TEMPO_ASINCRONO.md) §8). Oggi il Master decide i contatti a voce, con l'avviso.
 - **I dati della specie** (D205, da progettare): oggi la specie del bestiario ha solo livello e rarità (D68). Quali dati ha (statistiche o massimi) e come crescono con livello e rarità si decide in un passo suo. Fino ad allora vale la scelta 3352 (il massimo dell'ultimo scontro), e il tempo passa solo per gli esemplari che il Master fa scorrere (il gruppo, `portatori`).
 
 ## Da fare nel programma
 
-- Il recupero di chi è indietro: il giocatore chiede il salto a forfait (riposo o routine approvate), il Master approva (D541), con R-2 delle [routine](routine.md).
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
 
 ## Regole senza test

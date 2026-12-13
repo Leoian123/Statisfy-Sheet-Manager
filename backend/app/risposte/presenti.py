@@ -101,3 +101,53 @@ class QuadroPresenti(Forma):
     eventi: list[QuadroPresentiEventi]
     avvisi_eventi: list[AvvisoEvento]
     contatti: list[Contatto]
+
+
+class RecuperoUso(Forma):
+    istanza_id: int
+    volte: int
+
+
+class RecuperoBlocco(Forma):
+    routine_id: int
+    nome: str
+    inizio: int
+    fine: int
+    giri: int = campo("i giri interi del ciclo dei passi")
+    vissuto: int = campo("i secondi vissuti dai passi; il resto del blocco è routine senza passi o, dopo uno stop, "
+                         "riposo")
+    usi: list[RecuperoUso]
+    fermata: str | None = campo("la condizione di stop che ha fermato la routine")
+    avvisi: list[str]
+
+
+class RecuperoEsito(Forma):
+    pg_id: int
+    da: int
+    a: int = campo("dove è arrivato il presente del PG")
+    routine: list[RecuperoBlocco]
+    riposo_s: int
+    tolti: list[str] = campo("gli status tolti dal riposo (non i nascosti)")
+    avvisi: list[str]
+    richiesta_progresso_id: int | None = campo("la richiesta di progresso per il Master, se le routine hanno usato "
+                                               "abilità")
+
+
+class RecuperoRisposta(Forma):
+    """D541: il giocatore apre una richiesta (`richiesta_id`); il Master salta subito (`esito`)."""
+    richiesta_id: int | None
+    esito: RecuperoEsito | None
+
+
+class RecuperoMeta(Forma):
+    nome: str
+    ora: int
+    calendario: str
+
+
+class RecuperoMete(Forma):
+    """D541: dove è il PG e fin dove può chiedere di saltare."""
+    presente: QuadroPresentiOrologio
+    mete: list[RecuperoMeta]
+    in_attesa: int | None = campo("la richiesta di recupero ancora aperta")
+

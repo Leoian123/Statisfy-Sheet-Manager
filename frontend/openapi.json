@@ -5599,6 +5599,36 @@
     }
    }
   },
+  "/api/presenti/{pg_id}/recupero": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecuperoMete"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecuperoRisposta"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/preset": {
    "get": {
     "responses": {
@@ -18240,7 +18270,9 @@
      "missione",
      "evento",
      "routine",
-     "ramo"
+     "ramo",
+     "recupero",
+     "progresso_routine"
     ]
    },
    "Definizione": {
@@ -34701,6 +34733,218 @@
      "id",
      "nome",
      "alias"
+    ]
+   },
+   "RecuperoBlocco": {
+    "properties": {
+     "routine_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "inizio": {
+      "type": "integer"
+     },
+     "fine": {
+      "type": "integer"
+     },
+     "giri": {
+      "type": "integer",
+      "description": "i giri interi del ciclo dei passi"
+     },
+     "vissuto": {
+      "type": "integer",
+      "description": "i secondi vissuti dai passi; il resto del blocco è routine senza passi o, dopo uno stop, riposo"
+     },
+     "usi": {
+      "items": {
+       "$ref": "#/components/schemas/RecuperoUso"
+      },
+      "type": "array"
+     },
+     "fermata": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la condizione di stop che ha fermato la routine"
+     },
+     "avvisi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "routine_id",
+     "nome",
+     "inizio",
+     "fine",
+     "giri",
+     "vissuto",
+     "usi",
+     "fermata",
+     "avvisi"
+    ]
+   },
+   "RecuperoEsito": {
+    "properties": {
+     "pg_id": {
+      "type": "integer"
+     },
+     "da": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer",
+      "description": "dove è arrivato il presente del PG"
+     },
+     "routine": {
+      "items": {
+       "$ref": "#/components/schemas/RecuperoBlocco"
+      },
+      "type": "array"
+     },
+     "riposo_s": {
+      "type": "integer"
+     },
+     "tolti": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "gli status tolti dal riposo (non i nascosti)"
+     },
+     "avvisi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "richiesta_progresso_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la richiesta di progresso per il Master, se le routine hanno usato abilità"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pg_id",
+     "da",
+     "a",
+     "routine",
+     "riposo_s",
+     "tolti",
+     "avvisi",
+     "richiesta_progresso_id"
+    ]
+   },
+   "RecuperoMeta": {
+    "properties": {
+     "nome": {
+      "type": "string"
+     },
+     "ora": {
+      "type": "integer"
+     },
+     "calendario": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "nome",
+     "ora",
+     "calendario"
+    ]
+   },
+   "RecuperoMete": {
+    "properties": {
+     "presente": {
+      "$ref": "#/components/schemas/QuadroPresentiOrologio"
+     },
+     "mete": {
+      "items": {
+       "$ref": "#/components/schemas/RecuperoMeta"
+      },
+      "type": "array"
+     },
+     "in_attesa": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la richiesta di recupero ancora aperta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "presente",
+     "mete",
+     "in_attesa"
+    ],
+    "description": "D541: dove è il PG e fin dove può chiedere di saltare."
+   },
+   "RecuperoRisposta": {
+    "properties": {
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "esito": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RecuperoEsito"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "richiesta_id",
+     "esito"
+    ],
+    "description": "D541: il giocatore apre una richiesta (`richiesta_id`); il Master salta subito (`esito`)."
+   },
+   "RecuperoUso": {
+    "properties": {
+     "istanza_id": {
+      "type": "integer"
+     },
+     "volte": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "istanza_id",
+     "volte"
     ]
    },
    "RegniPossedimentiModificaEsito": {

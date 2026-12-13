@@ -5200,3 +5200,4 @@ L'autore (12/12), domanda 9 dello studio del tempo asincrono (precisa il §2.7 d
   nuova. Non ha altri costi oltre al gioco perso.
 - **Riparte R-2** (D468): il recupero a forfait è il calcolo dei blocchi delle routine letto sul presente del PG, e si
   fanno insieme.
+- *Come è fatto.* D541-T, scelte tecniche 5823–5829.

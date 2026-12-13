@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { backlashApi, type FasciaBacklash } from "../../api/backlash";
 import { presentiApi, type Contatto, type QuadroPresenti, type SceltaContatto } from "../../api/presenti";
-import { posizioni, scartoBreve, testoContatto } from "../../lib/presenti";
+import { posizioni, scartoBreve, testoContatto, testoRecupero } from "../../lib/presenti";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
@@ -76,6 +76,13 @@ export function Presenti() {
               <button type="button" className="btn ghost xs" disabled={busy} onClick={() => run(() => presentiApi.fermo(x.id, !x.fermo))}
                 title={x.fermo ? "Toglie «Fermo nel tempo»" : "Concede «Fermo nel tempo»: non vivrà tempo finché non lo sblocchi"}>
                 {x.fermo ? "Sblocca" : "Ferma"}</button>
+              {x.ora < q.orologio.ora && !x.fermo && (
+                <button type="button" className="btn ghost xs" disabled={busy} onClick={() => run(async () => {
+                  const out = await presentiApi.recupero(x.id, q.orologio.ora);
+                  if (out.esito) toast("RECUPERO", [`${x.nome}:`, ...testoRecupero(out.esito)]);
+                  return null;
+                })} title="D541: salta a forfait fino all'ora del mondo, riposando e con le sue routine approvate">Recupera</button>
+              )}
             </li>
           ))}
         </ul>

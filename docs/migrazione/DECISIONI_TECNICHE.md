@@ -2499,6 +2499,30 @@ il valore scritto in `ora_gioco`, non lo schema.
   sono fatti del Master o del mondo.
 - *Come è fatto.* Scelte tecniche 5820–5822.
 
+## D541-T — Il recupero di chi è indietro, con R-2 (parte tecnica)
+
+Realizza **D541** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)) e il passo R-2 dello studio delle routine
+(il risolutore dei quanti senza combattimento, D381, D390), con le risposte dell'autore del 12/12. Revisione **0137**:
+due tipi di richiesta nuovi, `recupero` e `progresso_routine`, nel vincolo dei tipi di decisione.
+
+- **Il salto** (`app/recupero.py`): `chiedi` apre una richiesta `recupero` {pg_id, fino_a} quando chiede il
+  giocatore, e la richiesta nuova ritira quella aperta di prima; il Master salta subito. Accettata (anche con un altro
+  `fino_a`), `salta` fa vivere al PG il tempo da dove è a `fino_a`, a pezzi: i blocchi delle sue routine approvate che
+  cadono nell'intervallo, e il riposo nei buchi. Muove il presente del PG, mai l'orologio (D261, D468). Un PG fermo
+  nel tempo non salta (D471); l'arrivo va oltre il presente.
+- **Il risolutore** (`recupero.blocchi_fra`, `recupero.vivi_blocco`; sta sopra `routine` per non allargare il ciclo degli import): un blocco si vive solo nel salto, non con il tempo
+  del tavolo, che prevale (risposta del 12/12). I passi si ripetono in ciclo finché il blocco ha tempo: a ogni passo
+  il PG usa l'abilità con il gesto unico (D224) e vive la durata del passo nel contesto della routine; dopo ogni passo
+  si guardano le condizioni di stop. Un passo con una preda salta con un avviso, finché non c'è R-4.
+- **Il progresso**: gli usi del salto diventano una richiesta `progresso_routine` per il Master, una riga per
+  abilità con le volte; il Master scrive i punti e accetta tutto insieme (risposta del 12/12). Nessun numero nuovo:
+  i punti si danno come al tavolo (D66, D89).
+- **Rotte**: `GET /api/presenti/{pg}/recupero` (il presente e le mete: l'ora del mondo, il gruppo) e
+  `POST /api/presenti/{pg}/recupero` {fino_a, motivazione}, per il giocatore del PG e il Master. L'interfaccia: il
+  riquadro «Tempo da recuperare» sulla plancia del giocatore, «Recupera» sui presenti del Master, i punti nel modulo
+  della richiesta.
+- *Come è fatto.* Scelte tecniche 5823–5829.
+
 ---
 
 ## Processo
@@ -5844,6 +5868,22 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
   lista dei suoi improvvisati non rispettava il suo modello di risposta.
 5822. **I test che facevano passare l'orologio per un PG** con `tempo.avanza_orologio` ora gli fanno vivere il tempo
   («Il tempo passa» per lui, `test_d401_d405.vive`): è il tempo che conta per le sue ricariche.
+5823. **Il tempo fra un blocco e l'altro è riposo** (risposta del 12/12): si vive nel contesto con il flag del riposo;
+  gli status con `rimosso_dal_riposo` cadono solo se quel tratto dura almeno quanto il riposo che il contesto propone
+  (D56). Senza un contesto di riposo nel catalogo il salto è rifiutato.
+5824. **Il tempo di un blocco che i passi non riempiono** (l'ultimo giro che non ci sta) resta nel contesto della
+  routine; dopo una condizione di stop, il resto del blocco è riposo.
+5825. **Un'abilità che va su un nemico, senza una preda, non si usa**: il passo vive il suo tempo e lo dice un avviso.
+  Le altre abilità si usano su di sé, con il gesto preparato e applicato per conto del Master che decide il salto.
+5826. **Gli usi portano il presente del PG nel salto** (D540): ogni uso è all'ora in cui il PG lo fa, dentro il
+  blocco.
+5827. **La richiesta di progresso** ha una riga per istanza (id dell'istanza, dell'abilità, il nome solo per
+  mostrarla, le volte, i punti vuoti); accettarla senza punti è rifiutato, una riga vuota non avanza. Destinatario:
+  il giocatore del PG, che la vede.
+5828. **Il salto scrive una riga nel resoconto** del PG (da quando a quando, le routine vissute) e il suo esito resta
+  nella richiesta accettata; nessuna tabella nuova.
+5829. **Le mete proposte al giocatore** sono l'ora del mondo e il presente più avanti del suo gruppo, se diverso; non i
+  presenti degli altri PG uno per uno, che sono del Master (D470). `fino_a` resta libero per il Master.
 
 ---
 
