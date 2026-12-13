@@ -361,7 +361,9 @@ file di REGOLE/ è aggiornato. Non lo è:
   `portatore_motore` deve leggere a T.
 - **Il registro delle osservazioni esteso**: quali letture contano come osservazione (la scheda di un PNG, la visione,
   il calendario, il forum). Oggi solo la scheda pubblica di un regno chiama `presenti.osserva`
-  (`app/routers/regni.py:113`); i tocchi arrivano da gesto, scontro, oggetti passati e regni.
+  (`app/routers/regni.py:113`); i tocchi arrivano da gesto, scontro, oggetti passati e regni. *Deciso e fatto il
+  13/12 (D542)*: osservano le letture che mostrano lo stato (la scheda di un regno o di un luogo, la visione rivelata
+  dal Master), non elenchi e mappe.
 
 **D. Ciò che non serve per iniziare**: la mappa (il margine resta zero, D473), il modello linguistico e il forum (§6,
 fuori dal perimetro finché l'autore non lo dice), il mondo reale della finzione (D474 lo ha già risolto con gli
@@ -374,7 +376,9 @@ senza altro costo; R-2 riparte insieme al recupero. Restano aperte la 6, la 7, l
 ### 8.4 L'ordine proposto
 
 1. **A**, subito: REGOLE/ e avvisi, senza codice; il primo passo diventa chiuso.
-2. **Domanda 18 e il registro delle osservazioni** (§5.2 punto 1). *D540 fatta il 13/12 (D540-T)*; il registro delle osservazioni resta: registri al presente di chi agisce, le letture che
+2. **Domanda 18 e il registro delle osservazioni** (§5.2 punto 1). *D540 fatta il 13/12 (D540-T); le letture che
+   osservano decise e fatte il 13/12 (D542: ciò che mostra lo stato, cioè la scheda di un regno o di un luogo e la
+   visione rivelata dal Master; non elenchi e mappe).* Registri al presente di chi agisce, le letture che
    osservano. Piccolo, nessuna entità nuova; prepara tutto il resto.
 3. **Il recupero di chi è indietro con R-2** (domanda 9): il pezzo che il tavolo usa di più, perché ferma meno
    persone; le routine lo aspettano dal 4/12. *Fatto il 13/12 (D541-T, revisione 0137).*

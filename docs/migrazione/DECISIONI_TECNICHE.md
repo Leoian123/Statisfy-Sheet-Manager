@@ -5884,6 +5884,16 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
   nella richiesta accettata; nessuna tabella nuova.
 5829. **Le mete proposte al giocatore** sono l'ora del mondo e il presente più avanti del suo gruppo, se diverso; non i
   presenti degli altri PG uno per uno, che sono del Master (D470). `fino_a` resta libero per il Master.
+5830. **D542: la visione scritta dal Master osserva** (`presenti.osserva_dato`, chiamata da `PUT /api/visione`): se
+  chi guarda è un PG e il grado non è «nulla», il PG legge al suo presente l'entità del dato. Vale per ogni fonte
+  scritta da quella rotta (il Master, saperlo da un altro). Le visioni scritte da altri moduli (l'autore di un
+  legame, chi conosce una missione, chi propone un evento) sono narrativo senza un'entità condivisa e non osservano.
+5831. **L'entità di un dato** (`presenti.entita_del_dato`): un portatore sé stesso, un'istanza di status il suo
+  portatore, un altro nome di un PNG il PNG, la posizione di un possedimento il luogo, un regno sé stesso; il resto del
+  narrativo nulla. Chi guarda e non è un PG (un PNG, un'organizzazione) non ha un presente: nessun segno.
+5832. **La scheda di un luogo** non ha oggi una lettura del giocatore (la rotta `GET /api/regni/possedimenti/{id}` è
+  del Master): il giocatore vede i luoghi dentro la scheda del regno, che osserva già (D481). Quando il giocatore
+  avrà la scheda di un luogo, la sua lettura chiamerà `presenti.osserva`.
 
 ---
 

@@ -5201,3 +5201,17 @@ L'autore (12/12), domanda 9 dello studio del tempo asincrono (precisa il §2.7 d
 - **Riparte R-2** (D468): il recupero a forfait è il calcolo dei blocchi delle routine letto sul presente del PG, e si
   fanno insieme.
 - *Come è fatto.* D541-T, scelte tecniche 5823–5829.
+
+---
+
+## D542 — Le letture che osservano
+
+L'autore (13/12), sul registro delle osservazioni (studio del tempo asincrono §5.2 punto 1, §8.3 C; completa D481):
+
+- **Contano come osservazione le letture che mostrano lo stato di un'entità**: la scheda di un regno o di un luogo, e
+  ciò che il Master rivela a un PG con la visione (un dato di un PNG, di un esemplare, di un PG). Il PG osserva
+  l'entità al suo presente: chi è indietro e la cambia, o la guarda dopo che un altro l'ha già cambiata più avanti,
+  dà al Master lo stesso avviso di contatto di D481.
+- **Non contano gli elenchi e le mappe** che mostrano solo nomi e presenza: la mappa dei legami, il calendario, i
+  bersagli del gesto. Pochi contatti, tutti significativi.
+- *Come è fatto.* Scelte tecniche 5830–5832.

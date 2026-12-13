@@ -38,8 +38,8 @@ from sqlalchemy.orm import Session
 from . import portatore as PT
 from . import memo, regole, rules
 from .mech import CD_SECONDI
-from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, OggettoIstanza,
-                     Possedimento, Regno, TempoVissuto, ToccoTempo)
+from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, Npc, OggettoIstanza,
+                     PngAlias, Possedimento, PossedimentoPosizione, Regno, StatusIstanza, TempoVissuto, ToccoTempo)
 
 FLAG_FERMO = "fermo_nel_tempo"
 GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
@@ -449,6 +449,33 @@ def osserva(db: Session, pg: Character, entita: list) -> list[ContattoTempo]:
     """D481: **il PG guarda** le entità (legge un regno, un luogo, la scheda di un altro): come `tocca`, in modo
     «lettura». Chi guarda al suo presente ciò che un altro ha già cambiato più avanti vede il futuro: un avviso."""
     return tocca(db, pg, entita, modo=LETTURA)
+
+
+def entita_del_dato(db: Session, dat) -> list:
+    """D542: **l'entità di cui un dato della visione mostra lo stato**: un portatore è sé stesso; un'istanza di status
+    il suo portatore; un altro nome di un PNG il PNG; la posizione di un possedimento il luogo; un regno sé stesso. Il
+    resto del narrativo (legami, missioni, fatti nel tempo, parti di un testo) non è un'entità condivisa: niente."""
+    if _colonna(dat) is not None:
+        return [dat]
+    if isinstance(dat, StatusIstanza):
+        p = PT.entita(db, dat.portatore_id)
+        return [p] if p is not None else []
+    if isinstance(dat, PngAlias):
+        p = db.get(Npc, dat.npc_id)
+        return [p] if p is not None else []
+    if isinstance(dat, PossedimentoPosizione):
+        p = db.get(Possedimento, dat.possedimento_id)
+        return [p] if p is not None else []
+    return []
+
+
+def osserva_dato(db: Session, oss, dat, grado: int) -> list[ContattoTempo]:
+    """D542: **ciò che il Master mostra a un PG con la visione** è un'osservazione: se il grado non è «nulla», il PG
+    osserva al suo presente l'entità di cui il dato mostra lo stato (`entita_del_dato`). Chi guarda e non è un PG (un
+    PNG, un'organizzazione) non ha un presente: niente."""
+    if not isinstance(oss, Character) or not grado:
+        return []
+    return osserva(db, oss, entita_del_dato(db, dat))
 
 
 def _contatto(db: Session, pg: Character, t: int, altro: int, ora: int, col: str, eid: int,
