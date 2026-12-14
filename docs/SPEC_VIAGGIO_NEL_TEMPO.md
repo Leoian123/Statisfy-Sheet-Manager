@@ -180,7 +180,7 @@ ipotetico, si smentisce senza costo e lo conferma la frontiera.
 |---|---|---|
 | I1 | D544 contro il socket su un fatto con condizioni già visto | Sciolta da C2 |
 | I2 | Un ramo aperto superato dalla frontiera | Sciolta da C1 |
-| I3 | Un PG rimesso nella conta sotto la frontiera (D470 e D549) | Aperta, §9 domanda 1 |
+| I3 | Un PG rimesso nella conta sotto la frontiera (D470 e D549) | Sciolta: rientra alla frontiera, il recupero tocca solo la scheda (§9, 1) |
 | I4 | Conferma con l'ora del mondo invece che con la frontiera | Sciolta: conferma l'osservazione di un altro PG (effetto garante, §6.1), altrimenti la frontiera |
 | I5 | L'annuncio della riapertura (D548) | Sciolta: la riapertura si scopre guardando |
 
@@ -212,17 +212,20 @@ G5. **La finestra di chi osserva un nodo che dipende da altri.** Jermaine osserv
 
 **Il modello dei dati, da chiedere prima del codice (CLAUDE.md §3):**
 
-1. **Il rientro nella conta (I3).** Un PG rimesso nella conta sotto la frontiera rientra alla frontiera con il
-   recupero (D541), o il rientro vale come un viaggio con la passiva? Ipotesi: rientra alla frontiera.
-2. **Le relazioni fra persone come fatto del mondo** (§11.1). Manca una relazione fra due portatori, vera nel mondo,
-   con un tipo del catalogo e un inizio e una fine sull'orologio della campagna. (a) una tabella gemella di
-   `regno_relazione` (D296) fra portatori; (b) i legami del Master diventano la verità del mondo con le date;
-   (c) un'organizzazione «casato» o «coppia». Ipotesi: (a).
-2b. **La successione al consorte**: un flag nuovo delle leggi di successione, cioè grammatica. Ipotesi: solo quando
-    una campagna lo usa; nell'esempio vale come regola narrata.
-3. **Il nodo e il legame come entità**, con in più lo stato garantito e le finestre degli osservatori: nodo = (entità,
-   che cosa, data); legame = (evento, nodo, richiede o produce, valore atteso); finestra = (nodo, osservatore, scade
-   alla data del nodo). Ipotesi: sì.
+Risposte del 14/12, da registrare **[detto 14/12]**:
+
+1. **Il rientro nella conta (I3): alla frontiera, con il recupero di D541.** Il recupero dei giorni sotto la frontiera
+   tocca solo la scheda del PG (riposo, rigenerazione, ricariche, risorse), non il mondo: ciò che è successo nel
+   frattempo resta com'è, altrimenti il recupero scriverebbe nella storia fissata senza passiva (D549). Motivo:
+   un'assenza non è un viaggio nel tempo e non va punita, e il Master non decide caso per caso.
+2. **Le relazioni fra personaggi: gemelle delle relazioni fra regni (D296).** Tipo del catalogo, dal giorno e al
+   giorno sull'orologio della campagna, pubblica o no; chi conosce una relazione non pubblica lo decide la visione
+   (D354). I legami della mappa restano percezione: la differenza fra ciò che un PG crede e ciò che è vero è gioco.
+   I casati come organizzazioni restano un pezzo a parte, per le dinastie.
+2b. **La successione al consorte** si aggiunge solo quando una campagna la usa; fino ad allora, nell'esempio, è una
+    regola narrata.
+3. **Nodo e legame: sì.** Nodo = (entità per id, che cosa, data); legame = (evento, nodo, richiede o produce, valore
+   atteso). Le finestre degli osservatori dipendono da G1–G5.
 
 **Le regole del gioco:**
 
