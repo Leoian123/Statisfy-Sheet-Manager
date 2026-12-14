@@ -92,7 +92,8 @@ motore (§10).
 
 | Stato | Quando |
 |---|---|
-| Ipotetico | La sua data è sopra la frontiera |
+| Ipotetico | La sua data è sopra la frontiera e nessun altro PG l'ha osservato |
+| Garantito | Un altro PG l'ha osservato (visione, D354): è confermato per effetto garante (§6.1), e chi l'ha osservato ha una finestra per impedirlo **[detto 14/12]** |
 | In attesa | La frontiera ha passato la data, ma un ramo aperto ha un arco che vi scrive |
 | Confermato | Letto: il mondo di quel giorno ha il valore atteso |
 | Divergente | Letto: il valore è un altro; gli archi che lo richiedevano cadono |
@@ -111,7 +112,9 @@ Il programma reagisce a cinque momenti, e in ognuno fa solo calcoli.
 4. **Chi ha la passiva scende sotto la frontiera.** I nodi in cui scrive si riaprono e il loro contatore di riaperture
    sale; si rifà la cascata. Il paradosso è il numero di nodi che cambiano esito, moltiplicato per riapertura (seme
    D26) e pesato da chi li aveva visti (D545).
-5. **Un giocatore guarda.** Il suo diario si aggiorna con gli stati attuali dei nodi che lo riguardano. Solo ora scopre
+5. **Un altro PG osserva un nodo ipotetico** (visione, D354). Il nodo diventa garantito; sul calendario
+   dell'osservatore si apre una finestra che si chiude quando il suo presente arriva alla data del nodo **[detto 14/12]**.
+6. **Un giocatore guarda.** Il suo diario si aggiorna con gli stati attuali dei nodi che lo riguardano. Solo ora scopre
    una divergenza o una riapertura, a meno che abbia un innesco di allarme (§9 domanda 6).
 
 La frontiera globale continua ad avanzare per le copie e per il recupero: aspettano solo i nodi toccati da un ramo
@@ -132,6 +135,21 @@ Con C2 non serve una precedenza fra socket e D544. Due futuri incompatibili per 
 puntano allo stesso nodo: è un ruolo conteso, e vince uno solo.
 
 ## 6. Conflitti e paradosso
+
+### 6.1 L'effetto garante (detto 14/12, risposta alla domanda «chi conferma il futuro»)
+
+- Un fatto ipotetico si conferma **appena un altro PG lo osserva**, cioè ne ha visione (D354).
+- Chi l'ha osservato ha sul suo calendario **una finestra per impedirlo**; se lo impedisce, crea un paradosso temporale
+  per il mago che ha causato la divergenza (§9 domanda G1).
+- Chi non sa del fatto non ha la finestra (§9 domanda G2).
+- La finestra si chiude alla data del fatto: quando il presente dell'osservatore arriva a quella data.
+- Se nessuno osserva il fatto, lo conferma la frontiera; da lì nessuno lo impedisce senza la passiva per scendere sotto
+  la frontiera.
+
+Così ci sono due regimi: un fatto **osservato** è garantito e impedirlo costa; un fatto **non osservato** resta
+ipotetico, si smentisce senza costo e lo conferma la frontiera.
+
+### 6.2 Il resto
 
 - Il paradosso pesa per chi l'ha visto, per la fatica temporale e per quanto cambia **[D545]**. «Quanto cambia» è il
   numero di nodi che cambiano esito a cascata **[detto 14/12]**.
@@ -163,49 +181,63 @@ puntano allo stesso nodo: è un ruolo conteso, e vince uno solo.
 | I1 | D544 contro il socket su un fatto con condizioni già visto | Sciolta da C2 |
 | I2 | Un ramo aperto superato dalla frontiera | Sciolta da C1 |
 | I3 | Un PG rimesso nella conta sotto la frontiera (D470 e D549) | Aperta, §9 domanda 1 |
-| I4 | Conferma con l'ora del mondo invece che con la frontiera | Sciolta dal modello: conferma la frontiera (§4 passo 2) |
+| I4 | Conferma con l'ora del mondo invece che con la frontiera | Sciolta: conferma l'osservazione di un altro PG (effetto garante, §6.1), altrimenti la frontiera |
 | I5 | L'annuncio della riapertura (D548) | Sciolta: la riapertura si scopre guardando |
 
 ## 9. Domande per l'autore
 
-Ricalcolate dopo il modello a grafo. Chiuse dal modello: frontiera o ora del mondo (I4), chi stabilisce la smentita
+Ricalcolate dopo l'effetto garante (§6.1). Chiuse: chi conferma il futuro (effetto garante), chi stabilisce la smentita
 (§3.3), il ramo aperto superato (C1), la precedenza fra socket e D544 (C2).
+
+**L'effetto garante, da chiudere per primo (cambiano il modello):**
+
+G1. **Chi paga il paradosso quando un osservatore impedisce un fatto garantito?** «Il mago che ha causato la
+    divergenza»: chi impedisce (Jermaine, che sapeva e ha agito), o il viaggiatore il cui fatto diverge (Erica)?
+    Ipotesi: chi impedisce, perché ha scelto di agire dentro la sua finestra.
+G2. **Un PG che non sa del fatto agisce contro un fatto garantito** (Brann, che non l'ha mai visto, sposa Valeric il
+    315). Non ha la finestra, ma un'azione non si vieta mai (D473). Che cosa succede?
+    (a) l'azione avviene, il nodo diverge, e il paradosso lo paga il viaggiatore che aveva scritto quel futuro;
+    (b) l'azione avviene, il nodo diverge, senza paradosso per nessuno: chi non sapeva non è colpevole;
+    (c) l'azione avviene e diventa un conflitto per il Master.
+    Ipotesi: (a). La (c) riapre la porta all'arbitrio di chi conduce.
+G3. **Che cosa vuol dire osservare.** Basta una visione di qualunque grado (D354), o serve un grado minimo? Se Erica lo
+    racconta a Jermaine, Jermaine l'ha osservato? Il compagno portato nel futuro dalla passiva è un osservatore?
+    Ipotesi: serve una visione sul fatto, di qualunque grado; il racconto di Erica no (è una voce, non una visione);
+    il compagno sì.
+G4. **Si osserva un nodo o un socket intero?** Jermaine vede il matrimonio del 320: diventa garantito solo quel nodo, o
+    tutto il viaggio di Erica? Ipotesi: solo il nodo, come vuole il grafo; i nodi da cui dipende restano ipotetici.
+G5. **La finestra di chi osserva un nodo che dipende da altri.** Jermaine osserva il matrimonio (320), che richiede
+    «amante il 320 = Erica». Può impedire il matrimonio agendo su quel nodo (la seduzione), che non ha osservato?
+    Ipotesi: sì; impedire un nodo garantito per via indiretta costa come impedirlo direttamente.
 
 **Il modello dei dati, da chiedere prima del codice (CLAUDE.md §3):**
 
-1. **Il rientro nella conta (I3).** Un PG rimesso nella conta con il presente sotto la frontiera rientra alla frontiera
-   con il recupero (D541), o il rientro vale come un viaggio con la passiva? Ipotesi: rientra alla frontiera.
-2. **Le relazioni fra persone come fatto del mondo.** Verificato nel codice (§11.1): il sovrano esiste (il seggio, con
-   la storia degli insediamenti), consorte e amante no. Il legame della mappa non basta: è la percezione di chi lo
-   prova, non ha date del gioco e può avere un segreto. Il pezzo che manca è **una relazione fra due portatori, vera
-   nel mondo, con un tipo del catalogo e un inizio e una fine sull'orologio della campagna**. Tre strade:
-   (a) una tabella gemella di `regno_relazione` (D296), ma fra portatori; (b) i legami del Master (senza PG) diventano
-   la verità del mondo e prendono le date; (c) un'organizzazione di tipo «casato» o «coppia», con membri e ranghi.
-   Ipotesi: (a), che ha il precedente di D296 e non tocca il significato dei legami.
-2b. **La successione al consorte.** Le leggi di successione di oggi conoscono solo l'elezione (`rieleggibile`,
-   `candidati_elettori`). «La corona va al consorte» richiede un flag nuovo delle leggi di successione, che è
-   grammatica. Ipotesi: si aggiunge solo quando una campagna lo usa; nell'esempio vale come regola narrata.
-3. **Il nodo e il legame come entità.** Nodo = (entità, che cosa, data), con l'entità indicata per id; legame = (evento,
-   nodo, richiede o produce, valore atteso). Ipotesi: sì.
+1. **Il rientro nella conta (I3).** Un PG rimesso nella conta sotto la frontiera rientra alla frontiera con il
+   recupero (D541), o il rientro vale come un viaggio con la passiva? Ipotesi: rientra alla frontiera.
+2. **Le relazioni fra persone come fatto del mondo** (§11.1). Manca una relazione fra due portatori, vera nel mondo,
+   con un tipo del catalogo e un inizio e una fine sull'orologio della campagna. (a) una tabella gemella di
+   `regno_relazione` (D296) fra portatori; (b) i legami del Master diventano la verità del mondo con le date;
+   (c) un'organizzazione «casato» o «coppia». Ipotesi: (a).
+2b. **La successione al consorte**: un flag nuovo delle leggi di successione, cioè grammatica. Ipotesi: solo quando
+    una campagna lo usa; nell'esempio vale come regola narrata.
+3. **Il nodo e il legame come entità**, con in più lo stato garantito e le finestre degli osservatori: nodo = (entità,
+   che cosa, data); legame = (evento, nodo, richiede o produce, valore atteso); finestra = (nodo, osservatore, scade
+   alla data del nodo). Ipotesi: sì.
 
 **Le regole del gioco:**
 
-4. **Che cosa fanno gli altri PG nella proiezione del futuro**: seguono la loro routine approvata (D381), restano fermi,
-   o non compaiono? Ipotesi: la routine approvata.
-5. **L'effetto come nodo prodotto, sul ruolo**: «la corona va al consorte», non «Erica è regina», così chi occupa il
-   ruolo eredita senza che nessuno decida. Ipotesi: sì.
-6. **L'allarme**: un innesco «quando un nodo di un mio socket viene riaperto» è grammatica nuova (`mech.EVENTS`). Si
-   aggiunge? Ipotesi: no finché non serve; chi è stato corretto se ne accorge guardando.
-7. **Mentre un fatto naturale aspetta il Master**, i nodi che ne dipendono restano «in attesa» come per un ramo aperto?
-   Ipotesi: sì; il mondo intanto resta senza il ramo.
-8. **Una regola cambiata dal Master** vale da quando la cambia o da sempre? Decide con quali regole si rileggono i nodi.
-   Ipotesi: da sempre, A e B con le stesse regole.
-9. **L'esperienza guadagnata in un futuro che diverge** resta (tempo proprio), quindi si può «farmare». Basta la fatica
-   temporale, o serve un freno in più? Ipotesi: basta la fatica.
-10. **Il giocato dei fatti naturali**: conta l'entità vista o il valore visto (D542)? Per i fatti con socket la
-    risposta la dà il nodo. Ipotesi: l'entità.
-11. **La portata ottenuta dopo** vale da quando la si ha e non recupera copie già buttate. Basta una conferma.
-12. **Il nome**: «viaggio nell'ipotetico» per il viaggio oltre tutti.
+4. **Che cosa fanno gli altri PG nella proiezione del futuro**: la loro routine approvata (D381), fermi, o assenti?
+   Ipotesi: la routine approvata.
+5. **L'effetto come nodo prodotto, sul ruolo** («il seggio va a chi la legge indica», non «Erica è regina»).
+   Ipotesi: sì.
+6. **L'allarme**: un innesco «quando un nodo di un mio socket viene impedito o riaperto» è grammatica nuova. Con
+   l'effetto garante, il viaggiatore deve saperlo subito o quando guarda? Ipotesi: quando guarda.
+7. **Mentre un fatto naturale aspetta il Master**, i nodi che ne dipendono restano «in attesa»? Ipotesi: sì.
+8. **Una regola cambiata dal Master** vale da quando la cambia o da sempre? Ipotesi: da sempre.
+9. **L'esperienza guadagnata in un futuro che diverge** resta: basta la fatica temporale come freno? Ipotesi: basta.
+10. **Il giocato dei fatti naturali**: l'entità vista o il valore visto (D542)? Ipotesi: l'entità.
+11. **La portata ottenuta dopo** vale da quando la si ha. Basta una conferma.
+12. **I nomi**: «viaggio nell'ipotetico» per il viaggio oltre tutti; «effetto garante» resta il nome dell'autore.
 
 ## 10. Che cosa prendiamo da Petri, e che cosa no
 
