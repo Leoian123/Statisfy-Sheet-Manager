@@ -539,3 +539,15 @@ paradosso di «Ritorno al futuro». Con le decisioni del 14/12 si scompone così
    come prima (D263, ciò che è chiuso resta come storia), corretti, o come due versioni?
 4. **Il viaggiatore e la sua storia** (Marty che svanisce dalla foto): un cambio che toglie la ragione del viaggio o la
    storia di chi viaggia.
+
+### 10.3 La radice 4 chiusa: ogni viaggio è un ramo (D549)
+
+La contraddizione era nel modello: la frontiera è una misura (il presente più indietro) e il canone la usava come muro
+per chi la misura; chi viaggiava sotto la portava con sé. La risposta dell'autore la stratifica: la frontiera va solo
+avanti, ogni viaggio apre un ramo che non la sposta, e attraversarla lo concede una passiva (D112). Il ramo si fonde al
+ritorno con il merge a tre vie (D544-T); i rami annidati si fondono a catena; la cronaca tiene il segno delle fusioni.
+La memoria si tiene fino alla portata più lunga fra le passive (domanda 16 chiusa).
+
+Da costruire, in ordine: la frontiera a cricchetto; lo stato di un ramo che dura più sessioni (la strada più
+economica: copie legate al ramo, con lo stesso giro di `leggi_a` per ogni gesto); la fusione; la pulizia delle copie
+sotto la portata. Nessuna domanda di regola aperta sul tempo asincrono, salvo i dettagli che il codice farà emergere.

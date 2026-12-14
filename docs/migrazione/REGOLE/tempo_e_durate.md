@@ -213,11 +213,11 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Non deciso
 
-- **Viaggiare nella storia fissata**, sotto la frontiera: ritocca la cronaca giocata o apre una linea parallela? Con esso la seconda metà della domanda 16 (i ricordi sotto la frontiera si buttano?). Da discutere a parte ([studio](../../STUDIO_TEMPO_ASINCRONO.md) §10).
 - **I dati della specie** (D205, da progettare): oggi la specie del bestiario ha solo livello e rarità (D68). Quali dati ha (statistiche o massimi) e come crescono con livello e rarità si decide in un passo suo. Fino ad allora vale la scelta 3352 (il massimo dell'ultimo scontro), e il tempo passa solo per gli esemplari che il Master fa scorrere (il gruppo, `portatori`).
 
 ## Da fare nel programma
 
+- Ogni viaggio nel tempo è un ramo, con la frontiera che va solo avanti, la portata come dato della passiva e la fusione al ritorno (D549): deciso, non ancora costruito. Il pezzo nuovo più grande è lo stato del ramo che dura più sessioni.
 - Tempus e lo scrivere nel passato, deciso e non ancora costruito: il merge a tre vie (D544, D544-T), il tempo proprio di chi viaggia, il paradosso nel backlash e la fatica temporale (D545), il registro della crescita dei PNG e le date di regni e luoghi (D546, D546-T), la condizione «vede chi attacca» per le reazioni (D547), le conseguenze differite, le somme senza conflitto e gli annunci al presente di ciascuno (D548). Finché non c'è, vale «nessuno cambia il passato» qui sopra.
 - Il mondo a un'ora (D543-T, scelta 5838): le letture del giocatore (gesto, visione, vista dello scontro) dalla copia; «Annulla» che toglie le copie del round; la vista del Master «il mondo a un'ora».
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.

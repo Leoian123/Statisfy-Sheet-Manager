@@ -4460,6 +4460,8 @@ L'autore (05/12), domande 1, 8 e 15:
 
 ## D470 — La frontiera e chi conta
 
+> **Precisata da D549.** La frontiera va solo avanti: chi viaggia nel passato non la sposta.
+
 L'autore (05/12), domande 11 e 16:
 
 - **La frontiera è il minimo dei presenti** di chi conta: sotto, la storia è fissata; sopra, è ancora in movimento.
@@ -5222,6 +5224,7 @@ L'autore (13/12), sul registro delle osservazioni (studio del tempo asincrono §
 
 > **Precisata da D544.** Si può scrivere nel passato, con il merge: «nessuno cambia il passato» vale finché il cambio
 > non passa da lì.
+> **Precisata da D549.** Il viaggio è un ramo; sotto la frontiera lo concede una passiva.
 
 L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima metà (studio §9; precisa D388 e D473):
 
@@ -5303,6 +5306,8 @@ L'autore (14/12), sul dardo di Erica (studio §9):
 
 ## D548 — Conseguenze differite, somme e annunci
 
+> **Precisata da D549.** Il viaggio nella storia fissata è un ramo, concesso da una passiva.
+
 L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste con il merge (D544):
 
 - **Una conseguenza differita atterra subito dopo l'ultima volta che un PG ha visto o toccato l'entità**: nessuno ha
@@ -5313,3 +5318,31 @@ L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste co
 - **Un annuncio arriva a ciascuno al suo presente**, quando ci arriva, e solo da allora conta come visto da lui.
 - Resta aperto, da discutere a parte: viaggiare nella storia fissata, sotto la frontiera (ritocca la cronaca giocata o
   apre una linea parallela?), e con esso la seconda metà della domanda 16.
+
+---
+
+## D549 — Ogni viaggio nel tempo è un ramo
+
+L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D543, D544, D548):
+
+- **La frontiera va solo avanti.** Resta il presente più indietro fra chi conta, ma non torna mai indietro: chi viaggia
+  nel passato non la sposta. Sotto la frontiera la storia è fissata.
+- **Ogni viaggio nel tempo apre un ramo**, come in git: ciò che chi viaggia vive e cambia nel passato sta nel suo ramo,
+  che parte dall'ora a cui torna. Sopra la frontiera il ramo si apre con Tempus; **attraversare la frontiera**, nella
+  storia fissata, lo concede solo una passiva (D112, D113).
+- **Quanto indietro** è un dato della passiva, che altre passive possono cambiare. Il mondo ricorda com'erano le cose
+  fino alla portata più lunga fra le passive della campagna; sotto non ricorda nulla (chiude la seconda metà della
+  domanda 16).
+- **Il ramo si fonde nel mondo quando il viaggio finisce**: al ritorno al proprio presente, o se chi viaggia muore o
+  resta nel passato. Non si abbandona. La fusione è il merge di D544: pulita se non tocca il giocato, al Master se lo
+  tocca.
+- **Chi entra nel ramo**: chi ha la passiva, e chi viaggia con lui se la passiva lo concede. PNG e oggetti del passato
+  toccati nel ramo ci entrano com'erano, e tornano nel mondo solo con la fusione.
+- **Un ramo dentro un ramo si può**: si fondono a catena, il più interno per primo. Ogni viaggio aggiunge fatica
+  temporale e paradosso (D545).
+- **Chi vede il ramo prima della fusione**: il Master e chi è nel ramo. Gli altri lo scoprono quando la fusione arriva
+  al loro presente, come un annuncio (D548).
+- **La cronaca resta com'era, con il segno della fusione** (D263): il diario di Lyra dice ancora «morto», con «fuso dal
+  ramo di Erica, giorno 10» e il rimando a com'è ora. Una cronaca sola, con la storia delle fusioni.
+- **La storia di chi viaggia è giocato**: ciò che ha vissuto dopo l'ora a cui torna l'ha visto lui. Cambiarlo è un
+  conflitto per il Master, e il paradosso pesa (D545).
