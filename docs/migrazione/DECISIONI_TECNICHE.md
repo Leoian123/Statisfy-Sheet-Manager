@@ -2523,6 +2523,26 @@ due tipi di richiesta nuovi, `recupero` e `progresso_routine`, nel vincolo dei t
   della richiesta.
 - *Come è fatto.* Scelte tecniche 5823–5829.
 
+## D543-T — Il seme delle istantanee (parte tecnica)
+
+Realizza **D543** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), l'MVP chiesto dall'autore il 14/12 sullo
+studio di fattibilità (artefatto A005, studio del tempo asincrono §9, con TRIZ su ogni tensione). Revisione **0138**: la
+tabella `istantanea`.
+
+- **La copia** (`app/istantanee.py`): lo stato di un PNG o di un esemplare (le righe di risorse, status addosso con le
+  loro aggiunte, ricariche, scudo speso, scatti, oggetti posseduti, più dove si trova, la scheda, vivo, esperienza)
+  per un intervallo **[da, a)**. Ciò che cambia solo con la progressione non c'è.
+- **Il seme** nasce nel tempo pigro (`tempo.vivi`, e `tempo.avanza_tempo` per chi vive un tempo scelto dal Master),
+  prima che il portatore viva oltre la frontiera; con tutti i presenti uguali non nasce. Vive e muore con la transazione:
+  una lettura che non salva non lascia nulla. Due copie consecutive uguali diventano una.
+- **La lettura a un'ora** (`tempo.leggi_a`): in un punto di salvataggio si rimette la copia che vale a quell'ora, il
+  tempo pigro la porta fino all'ora chiesta, si fotografa e si annulla. Fonte «vera» oltre la marca, «copia», o «buco»
+  se nessuna copia copre l'ora (si legge l'entità vera, com'è).
+- **Fuori dall'MVP**: le letture del giocatore (gesto, visione, vista dello scontro) non passano ancora dalla copia;
+  regni e luoghi; «Annulla» che toglie le copie del round; la rotta del Master «il mondo a un'ora».
+- **Gli scenari** (`scripts/istantanee_scenari.py`) misurano la perdita contro un riferimento giocato in ordine di tempo.
+- *Come è fatto.* Scelte tecniche 5833–5839.
+
 ---
 
 ## Processo
@@ -5894,6 +5914,34 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
 5832. **La scheda di un luogo** non ha oggi una lettura del giocatore (la rotta `GET /api/regni/possedimenti/{id}` è
   del Master): il giocatore vede i luoghi dentro la scheda del regno, che osserva già (D481). Quando il giocatore
   avrà la scheda di un luogo, la sua lettura chiamerà `presenti.osserva`.
+5833. **D543-T: il seme nasce dove si legge, non in un ascoltatore del salvataggio** (studio §9.2, tensioni 3 e 5):
+  ogni regola legge un PNG prima di cambiarlo (`serialize.bearer_input`, `status_istanze._righe` chiamano
+  `tempo.vivi`), quindi la copia presa lì vede ogni cambio, anche quelli scritti fuori dalla sessione; e non si somma
+  agli ascoltatori che ci sono. Si prende anche quando la marca salta senza vivere (un morto, chi è nello scontro
+  aperto): lo stato non cambia, ma l'intervallo resta senza buchi. Restano buchi dove la marca si sposta fuori dal
+  tempo pigro (`tempo.ha_vissuto` dopo uno scontro): la lettura lo dice («buco»).
+5834. **La frontiera del seme** (`istantanee.frontiera`) è il presente più indietro fra i PG in conta, letto con una
+  sola istruzione e senza scrivere: si chiede dentro il tempo pigro a ogni lettura, quindi niente memoria da tenere
+  in pari. Non toglie chi è fuori conta durante un evento (D474): al più una copia in più, mai una in meno.
+5835. **La lettura a un'ora** rimette la copia sulle righe vere dentro un punto di salvataggio e lo annulla (come
+  l'import del catalogo, `catalogo_json.py`): il tempo pigro resta uno solo e va solo avanti. Dentro la lettura non
+  nascono semi. Senza una copia che copra l'ora, «buco»: l'entità vera senza tempo pigro.
+5836. **La copia tratta le righe come dati, a livello di schema**: le tabelle per nome (`Base.metadata`), come
+  `persone._ripunta`, senza importare i modelli che hanno un modulo padrone (ricariche, status_istanze); le regole
+  di ogni tabella restano al suo modulo. Le copie hanno la colonna verso `portatore`: la promozione di un esemplare a
+  PNG le ripunta con le altre.
+5837. **Da confermare: le copie sotto la frontiera non si buttano** finché la seconda metà della domanda 16 è aperta
+  (la scelta più economica da disfare: buttarle dopo è una riga, ricrearle impossibile). Alternativa: buttare le
+  copie con `a` sotto la frontiera quando la frontiera si muove; costo: una funzione e un test.
+5838. **Fuori dall'MVP, con il loro passo** (studio §9.3, artefatto A005): le letture del giocatore passano dalla
+  copia (passo 2); «Annulla» toglie le copie del round annullato, e la marca di PNG ed esemplari che oggi non torna
+  indietro è un difetto da correggere a parte (passo 3); la rotta del Master «il mondo a un'ora» (passo 4); regni e
+  luoghi, che hanno già pezzi datati, si chiedono prima (passo 5).
+5839. **Gli scenari** (`python -m scripts.istantanee_scenari gioca --cartella …`, fuori da `backend/`): ogni scenario
+  si gioca in ordine di gioco e in ordine di tempo su due copie dello stesso DB seminato; il secondo è il
+  riferimento. Il rapporto conta i campi diversi per tre letture: oggi (senza seme), seme subito, seme alla fine.
+  Restano nella cartella un DB per scenario e i comandi `leggi` e `linea` per leggerli avanti e indietro. Al
+  14/12: 82 campi, 29 diversi oggi, 2 col seme, entrambi voluti (contatto, correzione del Master).
 
 ---
 

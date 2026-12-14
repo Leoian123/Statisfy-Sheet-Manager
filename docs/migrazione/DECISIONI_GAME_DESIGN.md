@@ -5215,3 +5215,19 @@ L'autore (13/12), sul registro delle osservazioni (studio del tempo asincrono §
 - **Non contano gli elenchi e le mappe** che mostrano solo nomi e presenza: la mappa dei legami, il calendario, i
   bersagli del gesto. Pochi contatti, tutti significativi.
 - *Come è fatto.* Scelte tecniche 5830–5832.
+
+---
+
+## D543 — Il mondo a un'ora: chi è indietro trova le cose com'erano
+
+L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima metà (studio §9; precisa D388 e D473):
+
+- **Il Master guarda il mondo a qualunque ora sopra la frontiera**, anche a un'ora in cui non c'è nessun PG.
+- **Chi è indietro trova un PNG o un esemplare com'era al suo presente**, non come lo ha lasciato chi è più avanti: se
+  Brann colpisce Teodoro al giorno 12, Lyra al giorno 10 lo trova sano.
+- **Si ricorda com'era prima di ogni cambio**, e il tempo fra un cambio e la lettura passa come sempre (il tempo pigro,
+  D388). Nessuno cambia il passato: chi è indietro agisce sull'entità vera, ed è un contatto (D473).
+- **Il viaggio nel tempo** resta nella zona in movimento, sopra la frontiera: sotto, la storia è fissata (studio
+  §2.10).
+- Resta aperta la seconda metà della domanda 16: sotto la frontiera le versioni si buttano?
+- *Come è fatto.* D543-T, scelte tecniche 5833–5839.
