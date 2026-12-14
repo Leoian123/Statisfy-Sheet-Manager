@@ -5220,6 +5220,9 @@ L'autore (13/12), sul registro delle osservazioni (studio del tempo asincrono §
 
 ## D543 — Il mondo a un'ora: chi è indietro trova le cose com'erano
 
+> **Precisata da D544.** Si può scrivere nel passato, con il merge: «nessuno cambia il passato» vale finché il cambio
+> non passa da lì.
+
 L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima metà (studio §9; precisa D388 e D473):
 
 - **Il Master guarda il mondo a qualunque ora sopra la frontiera**, anche a un'ora in cui non c'è nessun PG.
@@ -5231,3 +5234,82 @@ L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima met
   §2.10).
 - Resta aperta la seconda metà della domanda 16: sotto la frontiera le versioni si buttano?
 - *Come è fatto.* D543-T, scelte tecniche 5833–5839.
+
+---
+
+## D544 — Scrivere nel passato: il merge
+
+L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande su Tempus; precisa D473 e D543):
+
+- **Si può scrivere nel passato** (il dardo che colpisce due ore fa, il lupo salvato al giorno 10), **come in un merge**:
+  se il cambio non tocca il giocato dei giocatori si applica da solo; se lo tocca, decide il Master caso per caso
+  (canone, paradosso, backlash di Tempus, conseguenza differita: D473, D548).
+- **Il giocato** è ciò che un PG ha visto o toccato (D481, D542), dopo l'ora del cambio.
+- **Si controllano l'entità cambiata e i fatti che la citano** dopo quell'ora (l'uccisione del lupo, la ricompensa di
+  chi l'ha ucciso). Le conseguenze più lontane (il branco disperso) le racconta il Master.
+- **L'effetto del cambio è solo ciò che il gesto cambia**: il mondo cresciuto o il catalogo cambiato fra quell'ora e
+  oggi non contano come conflitto.
+- **Il bersaglio reagisce a quell'ora**, con ciò che aveva allora (ricariche, usi per turno, risorse). A reagire sceglie
+  chi reagisce: il Master per un PNG, il giocatore per un PG (D13). Scartata la regola «ciò che arriva dal passato non
+  si reagisce»: farebbe di Tempus l'arma contro ogni parata e dipenderebbe da come arriva il colpo (D112, D121).
+- Fuori dagli scontri non cambia nulla: lì le reazioni non ci sono già oggi.
+- *Come è fatto.* D544-T.
+
+---
+
+## D545 — Il costo del viaggio nel tempo
+
+L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
+
+- **Il tempo proprio di chi viaggia va solo avanti**: ricariche, durate dei propri status, rigenerazione e risorse spese
+  seguono il tempo che ha vissuto lui, non il suo presente. Tornare indietro non rimborsa niente, saltare avanti non
+  ricarica niente.
+- **Il paradosso pesa nel backlash di Tempus** (D391) per tre fattori: **chi l'ha visto** (quanti PG hanno osservato o
+  toccato ciò che il cambio contraddice), **quanto cambia** (solo i cambi in conflitto, con un peso per genere di cambio
+  che è una regola del Master, valori di partenza provvisori: D26) e **la fatica temporale**.
+- **La fatica temporale è uno status**, con le regole di ogni status: **+10% al costo degli incantesimi**, un valore che
+  le passive di chi la porta possono cambiare (D112). Si toglie passando un turno intero al presente da cui era partito
+  il primo dei viaggi che la porta (l'istanza più vecchia).
+
+---
+
+## D546 — Chi è indietro non vede ciò che è cresciuto dopo
+
+L'autore (14/12), sul seme delle istantanee (studio §9; estende D540 e D543):
+
+- **La crescita di un PNG è un fatto datato**, con com'era prima e com'è dopo (livello, gradi, statistiche, titoli,
+  talenti, classi), come i fatti di un PG (D540).
+- **Chi è indietro vede un PNG senza la crescita successiva al suo presente**: se al giorno 10 si insegna a Orsino
+  «Parata III», Lyra al giorno 9 lo trova con «Parata II».
+- **La crescita dopo l'ora di un cambio è giocato** (D544): una scrittura nel passato che la contraddice va al Master.
+  Insegnare una mossa nel passato vale per gli scontri non ancora giocati; se tocca uno scontro già giocato, decide il
+  Master.
+- **Regni e luoghi ricordano con le date**: ogni loro dato che cambia nel tempo ha l'ora da cui vale e quella fino a
+  cui vale, come già le relazioni fra regni e la posizione dei luoghi. Una storia sola per ciascuno.
+- *Come è fatto.* D546-T.
+
+---
+
+## D547 — A un gesto non si reagisce se la reazione non lo permette
+
+L'autore (14/12), sul dardo di Erica (studio §9):
+
+- **Quando si può reagire lo dice la condizione della reazione**, non il gesto che arriva: per esempio «solo se vede chi
+  attacca», con la visione (D354). Un agguato o un colpo alle spalle funziona perché chi è colpito non vede, nel
+  presente come nel passato.
+- Se la condizione «vede chi attacca» non esiste ancora, è quello il pezzo che manca (D119).
+
+---
+
+## D548 — Conseguenze differite, somme e annunci
+
+L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste con il merge (D544):
+
+- **Una conseguenza differita atterra subito dopo l'ultima volta che un PG ha visto o toccato l'entità**: nessuno ha
+  giocato quel tratto, quindi il cambio è pulito per costruzione.
+- **Si sommano senza conflitto**, qualunque sia l'ordine in cui arrivano: le misure di regni e luoghi (popolazione,
+  ricchezza…), la reputazione, il denaro e i mercati. Ciò che è unico non si somma: l'ultima spada in vendita la prende
+  chi arriva primo, e chi arriva secondo trova un conflitto.
+- **Un annuncio arriva a ciascuno al suo presente**, quando ci arriva, e solo da allora conta come visto da lui.
+- Resta aperto, da discutere a parte: viaggiare nella storia fissata, sotto la frontiera (ritocca la cronaca giocata o
+  apre una linea parallela?), e con esso la seconda metà della domanda 16.

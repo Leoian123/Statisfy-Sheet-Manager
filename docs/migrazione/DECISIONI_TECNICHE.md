@@ -2545,6 +2545,41 @@ tabella `istantanea`.
 
 ---
 
+## D544-T — Il merge a tre vie (parte tecnica, da costruire)
+
+Realizzerà **D544** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)) quando ci sarà Tempus. Scelta di costruzione
+(D31), proposta il 14/12 e accettata dall'autore insieme alla risposta.
+
+- **Come git**: la **base** è la copia dell'entità all'ora del cambio (D543-T); **A** è la base fatta vivere fino a oggi
+  senza il gesto, **B** con il gesto. L'effetto del gesto è **B − A**: le regole cambiate fra quell'ora e oggi
+  (crescita, catalogo) valgono per tutte e due e si annullano.
+- **Pulito** se nessun campo di B − A, né un fatto che cita l'entità dopo quell'ora, è stato visto o toccato da un PG
+  (`tocco_tempo`, D481, D542): si applica B − A allo stato vero. Altrimenti è un conflitto e va al Master, con B − A
+  come anteprima e come misura di «quanto cambia» (D545).
+- Due passaggi del tempo pigro nello stesso punto di salvataggio annullato di `tempo.leggi_a`.
+- La reazione del bersaglio si valuta sulla base, all'ora del cambio (le ricariche sono nella copia).
+- **Da verificare prima del codice**: che dentro un punto di salvataggio annullato le pulizie fatte prima del
+  salvataggio (`status_istanze._prima_del_commit`) diano lo stesso stato del salvataggio vero; lo stesso vale già per
+  `leggi_a`.
+
+---
+
+## D546-T — Il registro della crescita dei PNG, le date di regni e luoghi (parte tecnica, da costruire)
+
+Realizzerà **D546** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)); modello deciso dall'autore il 14/12.
+
+- **Un registro nuovo**, accanto agli undici che restano intatti: ogni cambio di crescita di un PNG (livello, gradi,
+  statistiche, titoli, talenti, classi) è un fatto datato al presente di chi lo fa (D540), con prima e dopo.
+- **`leggi_a` disfa i fatti di crescita successivi all'ora chiesta** nello stesso punto di salvataggio in cui rimette la
+  copia. La crescita resta fuori dalla copia; livello ed esperienza degli esemplari restano dentro (li cambiano i colpi).
+- **Da verificare prima del codice**: tutti i punti che cambiano la crescita di un PNG devono scrivere il fatto (con un
+  test che li conti); se le concessioni derivate (abilità date da titoli e classi, D113) si ricalcolano da sole dopo
+  aver disfatto i fatti, o sono salvate.
+- **Regni e luoghi**: ogni dato che cambia nel tempo prende l'ora da cui vale e quella fino a cui vale, come
+  `regno_relazione` e `possedimento_posizione`; niente copie per loro.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

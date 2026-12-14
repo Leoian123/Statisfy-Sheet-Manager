@@ -498,3 +498,44 @@ Sul ramo `Post_Migrazione_1_istantanee`: la tabella delle copie, il seme nel tem
 riferimento, col seme 2, entrambi voluti (il contatto e la correzione del Master). Nessuna perdita da arrotondamento
 negli scenari giocati: il riposo porta presto le risorse al massimo, e la domanda 2 resta da provare con scenari più
 lunghi senza riposo. Il passo dopo: le letture del giocatore dalla copia (scelta 5838).
+
+## 10. Le risposte del 14/12 e la radice 4
+
+### 10.1 Che cosa è deciso
+
+Tesi e antitesi sull'idea presa da Versu (anteprima della riscrittura, grandezza del paradosso, fatti che dipendono da
+fatti), poi le domande all'autore ordinate per radici. Le risposte sono **D544–D548**:
+
+- **D544**: si scrive nel passato con un merge: pulito se non tocca il giocato (ciò che un PG ha visto o toccato), al
+  Master se lo tocca; si controllano l'entità e i fatti che la citano; il bersaglio reagisce a quell'ora. Si costruisce
+  a tre vie (D544-T): base = la copia, A = base senza gesto, B = base con il gesto, effetto = B − A.
+- **D545**: il tempo proprio di chi viaggia va solo avanti; il paradosso pesa per chi l'ha visto, quanto cambia (solo i
+  conflitti, con un peso per genere) e la fatica temporale, uno status a +10% sul costo degli incantesimi.
+- **D546**: la crescita dei PNG diventa un fatto datato con prima e dopo; chi è indietro non la vede; regni e luoghi
+  ricordano con le date (D546-T).
+- **D547**: quando si può reagire lo dice la condizione della reazione («vede chi attacca»).
+- **D548**: la differita atterra dopo l'ultima osservazione (domanda 6); si sommano misure di regni e luoghi,
+  reputazione, denaro e mercati, ma non ciò che è unico (domanda 7); un annuncio arriva al presente di ciascuno e conta
+  come visto da allora (domanda 12).
+- **Correzione**: la tensione 9 della §9.2 e l'artefatto A005 dicono «domanda 2 aperta». È sbagliato: D38 (24/11) l'ha
+  chiusa. La rigenerazione è un ritmo sul tempo trascorso, con i decimali (`rules.regen_gain`), e vivere a pezzi o
+  tutto insieme dà lo stesso risultato. I conflitti finti del merge vengono invece dalle regole cambiate fra l'ora del
+  cambio e oggi, e il merge a tre vie li toglie.
+- **Fatti che dipendono da fatti**: accantonati; li sostituisce «l'entità e i fatti che la citano» (D544).
+
+### 10.2 La radice 4: viaggiare nella storia fissata
+
+La domanda dell'autore: se viaggio nella storia fissata, ritocco gli eventi giocati o narro una fase parallela? È il
+paradosso di «Ritorno al futuro». Con le decisioni del 14/12 si scompone così:
+
+1. **Il confine si sposta da solo.** La frontiera è il presente più indietro fra chi conta (D470): un PG che viaggia
+   sotto la frontiera, se conta, la porta con sé, e la storia fissata torna in movimento. La domanda vera è se chi
+   viaggia lì conta.
+2. **Il merge vale anche lì?** Sopra la frontiera il giocato è ciò che un PG ha visto o toccato (D544). Sotto, tutti
+   hanno vissuto tutto, ma non tutti hanno visto tutto: il merge permetterebbe cambi puliti anche lì. Il costo è che per
+   leggere com'era un'entità sotto la frontiera servirebbero ricordi di ogni cambio, anche con i presenti uguali: la
+   «storia bitemporale per tutto» che la §4 aveva scartato.
+3. **La cronaca.** Quando il Master accetta un cambio che contraddice il giocato, il diario e i registri lo raccontano
+   come prima (D263, ciò che è chiuso resta come storia), corretti, o come due versioni?
+4. **Il viaggiatore e la sua storia** (Marty che svanisce dalla foto): un cambio che toglie la ragione del viaggio o la
+   storia di chi viaggia.
