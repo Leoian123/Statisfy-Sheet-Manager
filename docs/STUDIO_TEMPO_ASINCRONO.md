@@ -551,3 +551,82 @@ La memoria si tiene fino alla portata più lunga fra le passive (domanda 16 chiu
 Da costruire, in ordine: la frontiera a cricchetto; lo stato di un ramo che dura più sessioni (la strada più
 economica: copie legate al ramo, con lo stesso giro di `leggi_a` per ogni gesto); la fusione; la pulizia delle copie
 sotto la portata. Nessuna domanda di regola aperta sul tempo asincrono, salvo i dettagli che il codice farà emergere.
+
+## 11. Il viaggio nel futuro (studio del 14/12)
+
+Il passato è deciso (D544–D549). Il futuro no: questa sezione lo ricava dalle stesse regole e lo confronta con i giochi
+che ci hanno già provato. Niente qui è deciso: le domande sono in §11.5.
+
+### 11.1 Che cosa hanno fatto altri
+
+| Gioco | Che cosa fa | Che cosa ci serve |
+|---|---|---|
+| **Achron** (strategia in tempo reale) | Le unità viaggiano avanti e indietro (*chronoport*). I cambi nel passato arrivano al presente con le **onde del tempo**, a velocità fissa; il futuro è una proiezione che si può ancora cambiare finché l'onda non passa. Ogni viaggio costa energia. | L'annuncio che arriva al presente di ciascuno (D548) è la nostra onda; il costo di ogni viaggio è la fatica temporale (D545). |
+| **Continuum** (gioco di ruolo, 1999) | Nessun mondo parallelo. Il paradosso (*frag*) colpisce chi cambia il proprio passato **o il futuro che ha già visto** (il suo *Yet*). La distanza percorribile dipende dal livello (*Span*). | Ciò che hai visto ti vincola: è la nostra osservazione che fissa (D542, D544), estesa al futuro. Lo *Span* è la portata come dato (D549). |
+| **TimeWatch** (GUMSHOE) | Ogni viaggio consuma un po' di stabilità cronale, «abbastanza da impedire salto dopo salto»; il paradosso ne consuma di più. | Uguale alla fatica temporale più il paradosso (D545). |
+| **Tavoli aperti e West Marches** | Ogni personaggio ha la sua data e la porta in pari prima di unirsi a una spedizione; il tempo saltato si riassume con prove o attività di riposo. | È il presente di ciascuno (D468) e il recupero (D541). |
+
+Nessuno dei quattro ha un mondo condiviso e persistente in cui **ciò che un viaggiatore vede nel futuro vincola chi ci
+arriverà dopo**: Continuum lo fa solo per il viaggiatore stesso. È il punto in cui il nostro modello è nuovo.
+
+### 11.2 Il futuro, in tre tratti
+
+Dal presente P di chi viaggia:
+
+1. **Da P fino al presente più avanzato** (Erica che salta fino a Brann). È tempo già vissuto da altri, non da lei.
+   Andarci non riscrive nulla: arrivata lì, Erica è allo stesso presente di Brann e agisce come chiunque, con i contatti
+   di sempre. Ci sono già due modi di arrivarci: il **recupero** (D541), che fa vivere il tempo (riposo, routine) e
+   quindi muove il tempo proprio, e un **salto** con Tempus, che sposta il presente senza farlo vivere. Per D545 il salto
+   non ricarica né rigenera nulla: si arriva com'eri. Il tratto saltato non ha fatti: dov'era Erica lo racconta il
+   Master.
+2. **Oltre il presente più avanzato** (il futuro che nessuno ha vissuto). Chi ci arriva diventa il più avanzato, come
+   oggi Brann quando vive più degli altri: PNG ed esemplari vivono fino al suo presente (D388), il calendario e gli
+   inneschi scattano al suo presente (D472). Il punto delicato: **ciò che vede e tocca è giocato** (D542, D544), quindi
+   fissa quel futuro per chi ci arriverà dopo. È lo *Yet* di Continuum, ma per tutto il tavolo. Il secondo punto
+   delicato: il Master può non aver ancora preparato il mondo lì (gli eventi che muove all'ora del mondo).
+3. **Il ritorno dal futuro.** Tornare al punto di partenza è un viaggio nel passato, dentro la zona in movimento: un
+   ramo (D549). Ciò che ha fatto nel futuro l'ha vissuto lui, quindi è giocato: contraddirlo tornando indietro è un
+   conflitto, come il caso di Marty (D549). Ciò che sa non è una scrittura: lo porta con sé senza costo.
+
+### 11.3 La simmetria
+
+Con il passato, la zona naturale di Tempus è la **zona in movimento**, fra la frontiera e il presente più avanzato: lì
+il mondo è vissuto almeno da qualcuno. Fuori ci sono due margini, e il passato ne ha già regolato uno:
+
+| Margine | Che cosa c'è | Regola |
+|---|---|---|
+| Sotto la frontiera | la storia fissata, vissuta da tutti | solo con una passiva, fino alla sua portata (D549) |
+| Oltre il presente più avanzato | il futuro che nessuno ha vissuto | da decidere: la simmetria suggerisce una passiva, con la sua portata |
+
+Con la simmetria Tempus resta un pezzo solo: di base si muove dove qualcuno ha vissuto, e le passive aprono i due
+margini.
+
+### 11.4 Ramo o no
+
+D549 dice che ogni viaggio apre un ramo, che si fonde quando il viaggio finisce. Per il futuro ci sono due letture:
+
+- **Il salto di sola andata** finisce appena arrivato: il ramo si fonde subito, cioè non c'è. Erica è semplicemente più
+  avanti.
+- **L'andata e ritorno** è un ramo solo: ciò che Erica fa nel futuro resta nel ramo e diventa vero quando torna. Finché
+  è lì, chi è allo stesso presente non la incontra nel mondo comune. È coerente con D549, ma strano al tavolo: Brann e
+  Erica allo stesso giorno 12 non si vedrebbero.
+
+La prima lettura è più semplice e non chiede pezzi nuovi oltre al ramo del ritorno (§11.2, punto 3).
+
+### 11.5 Le domande per l'autore
+
+1. **Fino a chi è più avanti**: oltre al recupero (D541), Tempus può far saltare il presente senza vivere il tempo?
+2. **Oltre tutti**: di base no e lo apre una passiva con la sua portata (la simmetria), oppure basta Tempus, oppure non
+   si può?
+3. **Ciò che chi è nel futuro vede e tocca** fissa il futuro per chi arriva dopo (giocato, D544), resta una possibilità
+   che si può ancora cambiare (come la proiezione di Achron), o diventa vero solo quando torna?
+4. **L'andata e ritorno**: il salto di sola andata non è un ramo e il ritorno è un ramo nel passato (§11.4, prima
+   lettura), oppure tutto il viaggio è un ramo solo?
+5. **L'ora del mondo**: chi va oltre tutti può superare l'ora del mondo, cioè arrivare dove il Master non ha ancora
+   mosso il mondo?
+
+Fonti: [Achron](https://en.wikipedia.org/wiki/Achron), [Continuum](https://en.wikipedia.org/wiki/Continuum_(role-playing_game)),
+[TimeWatch](https://pelgranepress.com/2016/09/21/an-overview-of-timewatch-for-gumshoe-gms-part-one-characters/),
+[il presente di ciascuno nei tavoli aperti](https://thealexandrian.net/?p=49681). Le regole di Continuum e la meccanica
+delle onde di Achron vengono da riassunti, non dai manuali.
+
