@@ -175,8 +175,16 @@ Ricalcolate dopo il modello a grafo. Chiuse dal modello: frontiera o ora del mon
 
 1. **Il rientro nella conta (I3).** Un PG rimesso nella conta con il presente sotto la frontiera rientra alla frontiera
    con il recupero (D541), o il rientro vale come un viaggio con la passiva? Ipotesi: rientra alla frontiera.
-2. **I ruoli esistono?** Le condizioni leggono ruoli («l'amante di Valeric», «il consorte»). Se nel catalogo non c'è un
-   pezzo per i ruoli fra entità, è il pezzo che manca (D119). Ipotesi: da proporre dopo la verifica del codice (§11).
+2. **Le relazioni fra persone come fatto del mondo.** Verificato nel codice (§11.1): il sovrano esiste (il seggio, con
+   la storia degli insediamenti), consorte e amante no. Il legame della mappa non basta: è la percezione di chi lo
+   prova, non ha date del gioco e può avere un segreto. Il pezzo che manca è **una relazione fra due portatori, vera
+   nel mondo, con un tipo del catalogo e un inizio e una fine sull'orologio della campagna**. Tre strade:
+   (a) una tabella gemella di `regno_relazione` (D296), ma fra portatori; (b) i legami del Master (senza PG) diventano
+   la verità del mondo e prendono le date; (c) un'organizzazione di tipo «casato» o «coppia», con membri e ranghi.
+   Ipotesi: (a), che ha il precedente di D296 e non tocca il significato dei legami.
+2b. **La successione al consorte.** Le leggi di successione di oggi conoscono solo l'elezione (`rieleggibile`,
+   `candidati_elettori`). «La corona va al consorte» richiede un flag nuovo delle leggi di successione, che è
+   grammatica. Ipotesi: si aggiunge solo quando una campagna lo usa; nell'esempio vale come regola narrata.
 3. **Il nodo e il legame come entità.** Nodo = (entità, che cosa, data), con l'entità indicata per id; legame = (evento,
    nodo, richiede o produce, valore atteso). Ipotesi: sì.
 
@@ -213,7 +221,22 @@ Rossi), le reti colorate (Jensen), i processi ramificati e le strutture di event
 
 ## 11. Verifiche nel codice
 
-- Esistono relazioni o ruoli fra entità (amante, consorte, sovrano)? Decide la domanda 2.
+### 11.1 Fatta il 14/12: le relazioni fra entità
+
+| Che cosa | Nel codice | Leggibile a una data? |
+|---|---|---|
+| Sovrano, carica | `Seggio` (`models.py:3188`): chi siede (`portatore_id`), il titolo che dà, la legge di successione, `insediato_ora` | Sì, dalla storia: `regno_evento` registra ogni insediamento con l'ora di gioco (`regni.py:1719`) |
+| Titolo posseduto | `PgTitolo` (`models.py:2345`): unico garantito dal database | No: `acquisito_at` è l'ora reale, non quella del gioco. Serve la data di D546-T |
+| Relazione fra regni | `RegnoRelazione` (`models.py:3012`): tipo del catalogo, `dall_ora` e `all_ora` sull'orologio della campagna | Sì: è il modello da imitare |
+| Legame fra persone | `Legame` (`models.py:485`): freccia della mappa, tipo del catalogo, di chi lo prova (`char_id`), con segreti a parte | No: nessuna data di gioco, ed è percezione, non verità |
+| Consorte, amante | Non esistono | — |
+| Successione | `legge_successione` con i flag `rieleggibile` e `candidati_elettori` (`catalogo.py:454`) | Solo elezione: nessuna eredità |
+
+Le copie del seme D543 (`istantanee.TABELLE`) non contengono seggi, titoli né legami: per leggerli a una data passata
+servono le loro storie datate, non le copie.
+
+### 11.2 Ancora da fare
+
 - Le routine e la vita pigra dei PNG tirano dadi? Se sì, serve C6.
 - Durante un ricalcolo (una lettura passata, una verifica di nodo) possono partire inneschi, annunci o righe di cronaca?
   Compreso `status_istanze._prima_del_commit` dentro un punto di salvataggio annullato.
