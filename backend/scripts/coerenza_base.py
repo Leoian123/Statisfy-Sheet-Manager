@@ -34,6 +34,8 @@ INDICE = MIGRAZIONE / "DECISIONI.md"
 SCELTE_DIR = MIGRAZIONE / "scelte"          # le scelte tecniche, un file per blocco (dopo /rime)
 CLAUDE_MD = RADICE / "CLAUDE.md"
 GUIDA = MIGRAZIONE / "GUIDA_PER_LE_CONVERSAZIONI.md"
+# Testi che non si riscrivono (CLAUDE.md §3): un percorso di codice che non c'è più, lì, è storia.
+IMMUTABILI = (GD, TEC, MIGRAZIONE / "INVENTARI.md")
 
 # Budget (seme provvisorio: si cambiano qui). Fonte: le pratiche di Anthropic sul CLAUDE.md (corto, solo ciò che vale
 # per ogni sessione, il resto per rimando) e la regola della guida stessa (§7: non oltre 100 righe).
@@ -56,6 +58,7 @@ RE_SEGUENTI = re.compile(r"D\d+ e seguent")
 RE_CITA_SCELTA = re.compile(r"[Ss]celt[ae](?: tecnic[ah]e)? ((?:\d{1,4}(?:[–-]\d{1,4})?)(?:(?:, | e |,)\d{1,4}(?:[–-]\d{1,4})?)*)")
 RE_LINK = re.compile(r"\]\(([^)#\s]+?)(?:#[^)]*)?\)")
 RE_CODICE = re.compile(r"`((?:backend/)?app/[\w/]+\.py)(?::(\d+))?")
+RE_PERCORSO = re.compile(r"`((?:docs|backend|frontend|\.claude)/[^`*?<>…{}]+\.(?:md|py|ts|tsx|json|html))`")
 
 
 @dataclass
@@ -72,6 +75,10 @@ def _rel(p: pathlib.Path) -> str:
 
 def _storia(rel: str) -> bool:
     return rel.startswith(STORIA)
+
+
+def _immutabile(p: pathlib.Path) -> bool:
+    return p in IMMUTABILI or (p.parent == SCELTE_DIR and p.name != "INDICE.md")
 
 
 def _riga(testo: str, pos: int) -> int:
@@ -183,7 +190,15 @@ def controlla() -> list[Riga]:
     for n, dove in scelte.items():
         if len(dove) > 1:
             righe.append(Riga("rotto", "scelta_doppia", dove[1], f"scelta {n} anche in {dove[0]}"))
+    noti = set()
+    if (SCELTE_DIR / "INDICE.md").exists():
+        t = _leggi(SCELTE_DIR / "INDICE.md")
+        k = t.find("\n## Numeri riusati")
+        if k >= 0:
+            noti = {int(x) for x in re.findall(r"(?m)^\| (\d{1,4}) \|", t[k:])}
     for n, dove in sorted(RIUSATI.items()):
+        if n in noti:
+            continue      # documentato nell'indice delle scelte: i rimandi dicono di quale blocco parlano
         righe.append(Riga("rotto", "numero_riusato", dove[1], f"scelta {n} anche in {dove[0]}, con un altro testo"))
 
     # 2. I rimandi, in ogni testo della base.
@@ -221,7 +236,7 @@ def controlla() -> list[Riga]:
                     continue
                 if not (p.parent / dest).exists():
                     righe.append(Riga(livello, "link_rotto", f"{rel}:{_riga(t, m.start())}", dest))
-            liv_codice = "avviso" if p in (GD, TEC) or storia else "rotto"
+            liv_codice = "avviso" if _immutabile(p) or storia else "rotto"
             for m in RE_CODICE.finditer(t):
                 cam = m.group(1)
                 f = RADICE / (cam if cam.startswith("backend/") else "backend/" + cam)
@@ -230,6 +245,12 @@ def controlla() -> list[Riga]:
                 elif m.group(2) and int(m.group(2)) > _leggi(f).count("\n") + 1:
                     righe.append(Riga(liv_codice, "riga_inesistente", f"{rel}:{_riga(t, m.start())}",
                                       f"{cam}:{m.group(2)}"))
+
+        if p.suffix in (".md", ".py", ".ts", ".tsx"):
+            for m in RE_PERCORSO.finditer(t):
+                if not (RADICE / m.group(1)).exists():
+                    liv = "avviso" if _immutabile(p) or storia else "rotto"
+                    righe.append(Riga(liv, "percorso_inesistente", f"{rel}:{_riga(t, m.start())}", m.group(1)))
 
     # 3. I budget.
     n = _leggi(CLAUDE_MD).count("\n")
