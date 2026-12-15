@@ -6,8 +6,8 @@
 > (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. Quelle della sezione «Dopo D113–D122» hanno risposta in D123–D132. **Nessuna domanda aperta adesso** (in DA_RIVEDERE «D123–D132», punto 8, un possibile pezzo mancante).
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
-cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
-[DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
+cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma nelle
+[scelte tecniche](scelte/INDICE.md) e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
 
 ## Passo 4 — Risorse e tempo
 
@@ -982,7 +982,7 @@ Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è s
 
 ## Dal riordino del 10/12/2026: domande rimaste solo fra le scelte tecniche
 
-Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e da D460, dove restano. Fino al riordino esistevano solo lì: qui stanno perché si vedano.
+Copiate senza cambiarle dalle [scelte tecniche](scelte/INDICE.md) e da D460, dove restano. Fino al riordino esistevano solo lì: qui stanno perché si vedano.
 
 5422. **Risposta: D521.** **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
 
