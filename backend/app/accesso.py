@@ -1,4 +1,4 @@
-"""**Chi può toccare quale personaggio** (TRIZ giro 2, D3960): l'unico punto che lo dice, per tutte le rotte.
+"""**Chi può toccare quale personaggio** (TRIZ giro 2, scelta 3960): l'unico punto che lo dice, per tutte le rotte.
 
 La regola è una: **il Master ogni portatore, il giocatore solo i suoi PG** (`vede`). Ciò che un giocatore non può
 toccare per lui non esiste: le rotte rispondono 404 «Personaggio non trovato.», come per un id che non c'è.

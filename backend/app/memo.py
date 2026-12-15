@@ -1,4 +1,4 @@
-"""**Ciò che si calcola una volta per sessione del database** (TRIZ giro 2, D3950): un'unica memoria per le letture
+"""**Ciò che si calcola una volta per sessione del database** (TRIZ giro 2, scelta 3950): un'unica memoria per le letture
 pesanti che non cambiano finché nessuno scrive (il catalogo degli status, delle risorse, le fonti di un portatore).
 
 `di_sessione(db, chiave, calcola)` restituisce il risultato di `calcola()` e lo ricorda in `db.info`, sotto `chiave`.

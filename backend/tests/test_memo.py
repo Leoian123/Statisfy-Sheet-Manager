@@ -1,4 +1,4 @@
-"""La memoria per sessione (app/memo.py, D3950): un calcolo si ripete solo quando qualcuno ha scritto, e chi usa la
+"""La memoria per sessione (app/memo.py, scelta 3950): un calcolo si ripete solo quando qualcuno ha scritto, e chi usa la
 stessa sessione non legge mai un dato vecchio."""
 from sqlalchemy import select, update
 

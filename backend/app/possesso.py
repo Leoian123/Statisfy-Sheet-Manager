@@ -1,4 +1,4 @@
-"""**Dare e togliere una fonte a un portatore** (TRIZ giro 2, D3970): lo scheletro comune a un titolo, una classe, una
+"""**Dare e togliere una fonte a un portatore** (TRIZ giro 2, scelta 3970): lo scheletro comune a un titolo, una classe, una
 devozione e un talento. Ogni modulo dice soltanto ciò che è suo (la riga da scrivere, i controlli in più, le parole
 dei rifiuti); il percorso è uno:
 
