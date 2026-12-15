@@ -75,7 +75,9 @@ ritrova da solo.
 ## Il giro, passo per passo
 
 1. **Il ramo.** `git switch -c rime <ramo di partenza>`. Senza indicazioni dell'utente, il ramo di partenza è quello
-   con più commit non uniti (`git rev-list --count`), e va detto nel resoconto.
+   con più commit non uniti (`git rev-list --count`), e va detto nel resoconto. Elenca anche i rami e i worktree
+   aperti (`git worktree list`, `git branch -vv`) che toccano i file che sposterai: dopo uno spostamento grande
+   faranno conflitto all'unione, e il resoconto deve dirlo.
 2. **La misura di prima.**
    - Lancia i test backend completi e salva il risultato.
    - Lancia `coerenza_base --json > <scratch>/prima.json`, fuori dal repo.
@@ -100,12 +102,15 @@ ritrova da solo.
    - Ogni rimando punta a `file:riga` o a un file, non copia.
    - Non si toglie una regola che vale per ogni sessione solo per stare nel budget.
 8. **La misura di dopo.**
-   - `coerenza_base --json > <scratch>/dopo.json` e confronto per categoria.
+   - `coerenza_base --json > <scratch>/dopo.json` e confronto per categoria. Se nel giro lo strumento è cambiato,
+     rifai anche la misura di prima con lo strumento finale sul commit di partenza (`git worktree add`), altrimenti
+     il confronto mescola due righelli.
    - I test backend completi: gli stessi fallimenti di prima o meno. Se serve, anche `npx tsc -b` da `frontend/`.
    - Per ogni spostamento, la prova che non si è perso testo. Per esempio: la concatenazione dei file nuovi uguale
      alla sezione vecchia, a meno dei rimandi corretti.
    - `git diff --stat` dal ramo di partenza.
-9. **Il registro del giro.** Aggiungi una sezione a `docs/migrazione/RIME.md` con:
+9. **Il registro del giro.** `RIME.md` è un documento di storia per lo strumento: può citare i rimandi rotti che ha
+   corretto. Aggiungi una sezione a `docs/migrazione/RIME.md` con:
    - data, ramo di partenza e commit;
    - la tabella prima e dopo;
    - le correzioni ai rimandi dentro testi immutabili, una riga ciascuna;
@@ -136,6 +141,19 @@ ritrova da solo.
 | `decisione_fuori_indice`, `indice_senza_decisione` | L'indice `DECISIONI.md` non è stato aggiornato | Aggiungi o correggi la riga dell'indice. Per due intestazioni con lo stesso numero, chiedi. |
 | registro che cresce senza fine | Ogni lavoro aggiunge e nessuno toglie (`scelta_lunga`, file sopra i 200 KB) | Un indice corto più un file per blocco in `docs/migrazione/scelte/`. Le scelte nuove sono una riga. Le scelte non si cancellano: un blocco chiuso resta nel suo file. |
 | `budget_claude_md`, `budget_guida` | Regole buone ma non universali | Spostale in `.claude/rules/` con `paths:` o in una skill, e lascia un rimando di una riga. |
+
+## Le insidie già incontrate
+
+- **Le prenotazioni di numeri.** Un documento può riservare «Dn e seguenti» per decisioni ancora da scrivere. Se il
+  giro prende un numero nuovo (una decisione di processo), la prenotazione va spostata. Lo strumento la segnala come
+  `prenotazione_occupata`.
+- **Le intestazioni che mentono.** L'intervallo scritto nel titolo di un blocco può essere più stretto dei numeri che
+  contiene (il blocco 5820 «5820–5829» arriva a 5839). Non si corregge il titolo: l'indice riporta l'intervallo vero.
+- **I testi immutabili.** Sono decisioni, scelte e `INVENTARI.md`. Un percorso di codice che lì non esiste più è storia,
+  non un errore. Un rimando che punta al posto sbagliato (un prefisso, un file spostato) invece si corregge.
+- **I falsi positivi dello strumento.** Prima di correggere cento righe uguali, guardane tre. Per esempio: link con
+  `%20`, titoli di blocco che cominciano con «D354, …», esempi nella skill stessa. Se è lo strumento a sbagliare,
+  correggi lui.
 
 ## Quando fermarsi e chiedere
 

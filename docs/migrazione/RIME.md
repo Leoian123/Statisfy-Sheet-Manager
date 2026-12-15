@@ -22,7 +22,7 @@ strumento finale (`scripts/coerenza_base.py`) sul commit di partenza.
 
 **Rimandi corretti dentro testi immutabili** (il contenuto non cambia):
 - scelte 4450, 4453 e 4607, e nove commenti del codice: «D3950», «D3960», «D3970», «D3971» erano le scelte 3950–3971;
-- `DECISIONI_TECNICHE.md`, D415-T e scelta 5340: il piano dell'hosting ora sta in `archivio/`;
+- `DECISIONI_TECNICHE.md`, D415 e scelta 5340: il piano dell'hosting ora sta in `archivio/`;
 - `SCHEMA.md` §3.6, nei passaggi «Com'era»: `app/passive.py`, tolto con D113, non è più un rimando vivo.
 
 **Spostamenti.**

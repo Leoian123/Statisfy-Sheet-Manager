@@ -45,7 +45,8 @@ BUDGET_SCELTA_CARATTERI = 600
 
 # Documenti di storia: i loro rimandi rotti sono voluti (D263: ciò che è chiuso resta come storia).
 STORIA = ("docs/migrazione/archivio/", "docs/artefatti/", "docs/sessioni/", "reports/", "research_notes/",
-          "docs/proposte/", "statisfy/", "mockup/", ".claude/worktrees/")
+          "docs/proposte/", "statisfy/", "mockup/", ".claude/worktrees/",
+          "docs/migrazione/RIME.md")   # il registro dei giri cita di proposito i rimandi che ha corretto
 # La skill che usa questo controllo cita di proposito esempi di rimandi rotti.
 ESCLUSI = (".claude/skills/rime/",)
 
@@ -209,7 +210,11 @@ def controlla() -> list[Riga]:
         livello = "avviso" if storia else "rotto"
         for m in RE_CITA_D.finditer(t):
             if RE_SEGUENTI.match(t, m.start()):
-                continue          # «D550 e seguenti»: il posto per le decisioni future, voluto
+                # «D551 e seguenti»: il posto per decisioni future. Rotto se quel numero è già stato preso.
+                if int(m.group(1)) <= massimo:
+                    righe.append(Riga(livello, "prenotazione_occupata", f"{rel}:{_riga(t, m.start())}",
+                                      f"D{m.group(1)} e seguenti, ma D{massimo} esiste già"))
+                continue
             n, suff = int(m.group(1)), m.group(2) or ""
             d = f"D{n}"
             if n == 0 or n > massimo + 0:
