@@ -44,3 +44,19 @@ base si misura con un programma e un numero riusato non si rinumera.
 - 143 scelte più lunghe di un paragrafo: non si riscrivono.
 - Il `CLAUDE.md` insieme alla guida importata fa 255 righe, sopra le 200 consigliate. Il resto è universale: va
   deciso con l'autore che cosa spostare.
+
+## Fra un giro e l'altro — 16/12/2026
+
+Correzioni chieste dall'utente dopo l'unione del giro 1, sul ramo `Post_Migrazione_1_istantanee` (da `f1270fb`).
+Due categorie nuove nello strumento, tutte e due «rotto»:
+
+| Categoria | Prima | Dopo |
+|---|---|---|
+| documento omonimo | 1 | 0 |
+| domande fuori dal registro | 11 | 0 |
+
+- Lo studio del 14/12 sulla visione si chiama `STUDIO_VISIONE_NEL_TEMPO.md`; `STUDIO_VISIONE.md` resta quello di D354,
+  citato dalle decisioni.
+- `DOMANDE_IN_SOSPESO.md` ha una riga per ogni spec e studio, con lo stato; la guida li indica.
+- L'ipotesi della domanda 10 della spec ora è quella dello studio. Nessuna delle due è decisa.
+- Le note di ricerca sulla visione sono in `research_notes/La visione nel tempo/`.

@@ -2,7 +2,8 @@
 
 Stato al 14/12/2026, seconda stesura. Documento di specifica, non di decisione: raccoglie ciò che l'autore ha deciso,
 ciò che ha detto o approvato in discussione e non è ancora registrato, e ciò che resta aperto. La fonte di verità restano
-le decisioni (`docs/migrazione/DECISIONI_GAME_DESIGN.md`); lo studio è `docs/STUDIO_TEMPO_ASINCRONO.md` §10–§11; il
+le decisioni (`docs/migrazione/DECISIONI_GAME_DESIGN.md`); lo studio è `docs/STUDIO_TEMPO_ASINCRONO.md` §10–§11; la
+visione, da cui dipendono l'effetto garante e il giocato, è in `docs/STUDIO_VISIONE_NEL_TEMPO.md`; il
 confronto con la letteratura è `reports/Viaggio nel tempo analogie e giochi.md`.
 
 Ogni punto porta uno di questi segni:
@@ -238,7 +239,9 @@ Risposte del 14/12, da registrare **[detto 14/12]**:
 7. **Mentre un fatto naturale aspetta il Master**, i nodi che ne dipendono restano «in attesa»? Ipotesi: sì.
 8. **Una regola cambiata dal Master** vale da quando la cambia o da sempre? Ipotesi: da sempre.
 9. **L'esperienza guadagnata in un futuro che diverge** resta: basta la fatica temporale come freno? Ipotesi: basta.
-10. **Il giocato dei fatti naturali**: l'entità vista o il valore visto (D542)? Ipotesi: l'entità.
+10. **Il giocato dei fatti naturali**: l'entità vista o il valore visto (D542)? Ipotesi: il valore visto, al suo grado
+    (studio della visione nel tempo, §4.1 e R6). Dipende dalla memoria delle osservazioni (M1); senza, resta l'entità,
+    come oggi.
 11. **La portata ottenuta dopo** vale da quando la si ha. Basta una conferma.
 12. **I nomi**: «viaggio nell'ipotetico» per il viaggio oltre tutti; «effetto garante» resta il nome dell'autore.
 

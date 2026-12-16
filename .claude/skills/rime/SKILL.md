@@ -139,6 +139,8 @@ ritrova da solo.
 | `codice_inesistente`, `riga_inesistente` | Il codice è cambiato dopo il documento | In un documento vivo, leggi il codice e punta al file che oggi fa la cosa. In un passaggio «Com'era» togli i backtick: per convenzione un percorso fra backtick è un rimando vivo. Nelle decisioni è solo un avviso (testo immutabile). |
 | documento chiuso fuori da `archivio/` | Un piano o uno studio «Realizzato» o «Superato» | Spostalo in `archivio/` con `git mv` e aggiorna chi lo cita (passo 6). |
 | `decisione_fuori_indice`, `indice_senza_decisione` | L'indice `DECISIONI.md` non è stato aggiornato | Aggiungi o correggi la riga dell'indice. Per due intestazioni con lo stesso numero, chiedi. |
+| `documento_omonimo` | Uno studio nuovo con il nome di uno già chiuso | Rinomina il più recente con `git mv`, se il vecchio è citato nelle decisioni, e aggiorna chi lo cita. |
+| `domande_fuori_registro` | Una spec o uno studio nuovo, e le sue domande restano solo lì | Aggiungi una riga nella sezione «Spec e studi» di `DOMANDE_IN_SOSPESO.md`: documento, domande aperte, stato. Le domande non si copiano. Se sono chiuse, scrivi da quali decisioni. |
 | registro che cresce senza fine | Ogni lavoro aggiunge e nessuno toglie (`scelta_lunga`, file sopra i 200 KB) | Un indice corto più un file per blocco in `docs/migrazione/scelte/`. Le scelte nuove sono una riga. Le scelte non si cancellano: un blocco chiuso resta nel suo file. |
 | `budget_claude_md`, `budget_guida` | Regole buone ma non universali | Spostale in `.claude/rules/` con `paths:` o in una skill, e lascia un rimando di una riga. |
 

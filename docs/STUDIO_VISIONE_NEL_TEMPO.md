@@ -347,8 +347,8 @@ Perché questo valga, percepire deve dipendere dall'esserci (L10): oggi chi ha l
 
 ## 5. I precedenti
 
-Ricerca del 14/12/2026 in tre filoni; le note complete, con ciò che non è stato verificato, sono fuori dal repo (note
-di lavoro della sessione). Qui solo ciò che pesa sulla proposta. **[P]** primaria, **[S]** secondaria, **[SEP]**
+Ricerca del 14/12/2026 in tre filoni; le note complete, con ciò che non è stato verificato, sono in
+`research_notes/La visione nel tempo/`. Qui solo ciò che pesa sulla proposta. **[P]** primaria, **[S]** secondaria, **[SEP]**
 Stanford Encyclopedia of Philosophy, **[n.v.]** non verificato su fonte.
 
 **Il risultato principale: non c'è un precedente diretto.** Nessun progetto trovato salva insieme osservatore, campo,
@@ -555,7 +555,7 @@ spec.
 
 **R6. Il «giocato» è il valore visto al suo grado (spec, domanda 10)?**
 *Al tavolo:* chi ha visto «Ferito» non blocca un cambio da 40 a 38; chi ha visto 40 sì.
-*Ipotesi:* sì. Sostituisce l'ipotesi «l'entità» scritta nella spec.
+*Ipotesi:* sì, la stessa della spec. Senza la memoria (M1) resta l'entità, come oggi.
 
 **R7. Chi ascolta vede l'età e la fonte? E fin dove risale la catena?**
 *Al tavolo:* «me l'ha detto Jermaine, è del giorno 300». Se vede anche da chi l'ha saputo Jermaine, gli informatori

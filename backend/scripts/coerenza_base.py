@@ -9,7 +9,8 @@ backend:
 
 Due livelli:
 - **rotto**: un rimando che non porta a nulla (una decisione, una scelta, un file, una riga di codice che non
-  esistono), un numero usato due volte, l'indice che non coincide con le intestazioni. `tests/test_coerenza_base.py`
+  esistono), un numero usato due volte, l'indice che non coincide con le intestazioni, due documenti vivi con lo
+  stesso nome, uno studio o una spec che il registro delle domande non collega. `tests/test_coerenza_base.py`
   li vuole a zero, tranne quelli che stanno nei documenti di storia (archivio, artefatti, sessioni, report).
 - **avviso**: ciò che regge ma costa: un CLAUDE.md oltre il budget, una scelta tecnica lunga più di un paragrafo.
 
@@ -34,6 +35,7 @@ INDICE = MIGRAZIONE / "DECISIONI.md"
 SCELTE_DIR = MIGRAZIONE / "scelte"          # le scelte tecniche, un file per blocco (dopo /rime)
 CLAUDE_MD = RADICE / "CLAUDE.md"
 GUIDA = MIGRAZIONE / "GUIDA_PER_LE_CONVERSAZIONI.md"
+DOMANDE = MIGRAZIONE / "DOMANDE_IN_SOSPESO.md"    # il registro delle domande, studi e spec compresi (D460)
 # Testi che non si riscrivono (CLAUDE.md §3): un percorso di codice che non c'è più, lì, è storia.
 IMMUTABILI = (GD, TEC, MIGRAZIONE / "INVENTARI.md")
 
@@ -60,6 +62,9 @@ RE_CITA_SCELTA = re.compile(r"[Ss]celt[ae](?: tecnic[ah]e)? ((?:\d{1,4}(?:[–-]
 RE_LINK = re.compile(r"\]\(([^)#\s]+?)(?:#[^)]*)?\)")
 RE_CODICE = re.compile(r"`((?:backend/)?app/[\w/]+\.py)(?::(\d+))?")
 RE_PERCORSO = re.compile(r"`((?:docs|backend|frontend|\.claude)/[^`*?<>…{}]+\.(?:md|py|ts|tsx|json|html))`")
+
+RE_STUDIO = re.compile(r"^(?:SPEC|STUDIO)_.+\.md$")
+RE_TITOLO_DOMANDE = re.compile(r"^#{2,3} .*\bdomande per l'autore\b", re.M | re.I)
 
 
 @dataclass
@@ -161,6 +166,29 @@ def testo_delle_scelte() -> list[tuple[str, int, str]]:
     return out
 
 
+def documenti_vivi() -> list[pathlib.Path]:
+    """I markdown di docs/ che non sono storia."""
+    return [p for p in sorted((RADICE / "docs").glob("**/*.md")) if not _storia(_rel(p))]
+
+
+def omonimi(documenti: list[pathlib.Path]) -> list[Riga]:
+    """Due documenti vivi con lo stesso nome: citati per nome, non si sa quale dei due."""
+    per_nome: dict[str, list[pathlib.Path]] = defaultdict(list)
+    for p in documenti:
+        per_nome[p.name.lower()].append(p)
+    return [Riga("rotto", "documento_omonimo", p.as_posix(), f"stesso nome di {ps[0].as_posix()}")
+            for ps in per_nome.values() for p in ps[1:]]
+
+
+def fuori_registro(documenti: dict[pathlib.Path, str], registro: pathlib.Path, testo: str) -> list[Riga]:
+    """Gli studi, le spec e i documenti con «Domande per l'autore» che il registro delle domande non collega."""
+    collegati = {(registro.parent / urllib.parse.unquote(m.group(1))).resolve() for m in RE_LINK.finditer(testo)}
+    return [Riga("rotto", "domande_fuori_registro", p.as_posix(), f"manca in {registro.name}")
+            for p, t in documenti.items()
+            if p != registro and (RE_STUDIO.match(p.name) or RE_TITOLO_DOMANDE.search(t))
+            and p.resolve() not in collegati]
+
+
 def controlla() -> list[Riga]:
     righe: list[Riga] = []
     gd, tec, ind = _leggi(GD), _leggi(TEC), _leggi(INDICE)
@@ -257,7 +285,14 @@ def controlla() -> list[Riga]:
                     liv = "avviso" if _immutabile(p) or storia else "rotto"
                     righe.append(Riga(liv, "percorso_inesistente", f"{rel}:{_riga(t, m.start())}", m.group(1)))
 
-    # 3. I budget.
+    # 3. I documenti vivi: un nome solo, e le loro domande nel registro.
+    vivi = documenti_vivi()
+    for x in omonimi(vivi) + fuori_registro({p: _leggi(p) for p in vivi}, DOMANDE, _leggi(DOMANDE)):
+        x.dove = _rel(pathlib.Path(x.dove))
+        x.cosa = x.cosa.replace(RADICE.as_posix() + "/", "")
+        righe.append(x)
+
+    # 4. I budget.
     n = _leggi(CLAUDE_MD).count("\n")
     if n > BUDGET_CLAUDE_MD_RIGHE:
         righe.append(Riga("avviso", "budget_claude_md", "CLAUDE.md", f"{n} righe (budget {BUDGET_CLAUDE_MD_RIGHE})"))
