@@ -1098,7 +1098,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 7. La riga «Master: ultima azione annullata.» la leggono i giocatori? (9)
 
-> **Risposta il 17/12: sì, resta visibile a tutti.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì, resta visibile a tutti (D551).**
 
 - **Oggi:** sì, a tutti. Un giocatore sa che il Master ha annullato qualcosa.
 - **Senza risposta:** resta visibile. Nasconderla lascerebbe i giocatori con un registro che cambia senza
@@ -1106,7 +1106,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 8. «Annulla ultima azione» rifà il tiro? (32)
 
-> **Risposta il 17/12: conserva i tiri: la stessa azione ripetuta riusa gli stessi dadi.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: conserva i tiri: la stessa azione ripetuta riusa gli stessi dadi (D552).**
 
 - **Oggi:** annullare e ripetere ritira il dado: chi annulla può ritentare l'esito.
 - **Alternativa:** l'annullamento conserva i tiri, e la stessa azione ripetuta li riusa. Cambia se Annulla serve a

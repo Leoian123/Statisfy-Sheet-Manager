@@ -2559,6 +2559,20 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D552-T — I tiri dell'azione annullata (parte tecnica)
+
+Realizza **D552**. Nessuna revisione: i tiri stanno nello stato dello scontro (JSON).
+
+- **Dove stanno**: `routers/scontri._lancia` scrive nello stato di prima dell'azione, quello che va nella storia,
+  `tiri_annullati` = {firma, tiri} (i tiri usati dal motore, `tiri_usati`), solo se l'azione è stata eseguita (una
+  finestra di reazione non ha ancora tirato). «Annulla» ripristina quello stato, e i tiri con lui.
+- **La firma** (`_firma`): attore, abilità, bersagli, nodi del paradigma, grado di lancio, forza, «per stordire»,
+  improvvisato. Se l'azione dopo ha la stessa firma, `engine.act(…, riusa=…)` usa quei valori al posto dei dadi del
+  server (`Ctx.riusa`, dopo i tiri dati a mano, senza segnarli «a mano») e scrive «Stessi dadi dell'azione
+  annullata.». Ogni altra mossa salvata (`_salva`) toglie `tiri_annullati` dallo stato.
+- **Nessuno li legge prima**: `out` toglie `tiri_annullati` dallo stato che manda ai client.
+- Test: `test_d552.py`.
+
 ## D546-T — Il mostro e le concessioni della specie (parte tecnica)
 
 Realizza **D546**. Nessuna revisione: il motore lo faceva già (D346, D400), mancava che il Master lo vedesse dove

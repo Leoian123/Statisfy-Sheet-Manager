@@ -5319,3 +5319,21 @@ senza causa nel registro):
 - **Il registro dello scontro lo mostra** in coda alla riga della correzione, a chi legge quella riga: il Master e i
   giocatori. Il motivo non nasconde e non rivela nulla di più della riga: chi non vede un valore legge la riga senza
   il numero, con il motivo (D354).
+
+## D551 — I giocatori leggono che il Master ha annullato
+
+L'autore (17/12), sulla domanda 7 del tavolo di gruppo del 16/12 («Sì, visibile»):
+
+- **La riga «Master: ultima azione annullata.» la leggono tutti**, nello scontro: chi gioca sa che il registro è
+  tornato indietro, invece di vederlo cambiare senza spiegazione. Il programma lo faceva già.
+
+## D552 — «Annulla» conserva i tiri
+
+L'autore (17/12), sulla domanda 8 del tavolo di gruppo del 16/12 («Conserva i tiri»):
+
+- **Annullare serve a correggere un errore di mano, non a ritentare un esito.** I dadi dell'azione annullata restano:
+  se subito dopo si ripete la stessa azione (chi agisce, l'abilità, i bersagli e le scelte), vale lo stesso esito, e
+  il registro dice «Stessi dadi dell'azione annullata.».
+- **Un'azione diversa tira di nuovo**, e così la stessa azione dopo un'altra mossa (un fine turno, una correzione). I
+  tiri dati a mano dal tavolo valgono sempre per primi.
+- *Come è fatto.* D552-T.

@@ -169,6 +169,9 @@ class Ctx:
         self.mode = mode  # real | min | max
         self.used: dict[str, float] = {}
         self.a_mano: list[str] = []  # i tiri presi da `tiri` (dati a mano) invece che fatti dal server, in ordine
+        # D552: i tiri dell'azione che il Master ha annullato, riusati se la stessa azione si ripete (non sono a mano)
+        self.riusa: dict[str, float] = {}
+        self.riusati: list[str] = []
         self.requests: list[dict] = []
         self.steps: list[str] = []
         # D354: i passi che nominano un valore di un altro combattente: {indice in `steps`: {di, campo, alt}} (`passi`)
@@ -292,6 +295,10 @@ class Ctx:
             v = max(lo, min(hi, v))
             if key not in self.a_mano:
                 self.a_mano.append(key)
+        elif key in self.riusa:  # D552: lo stesso dado dell'azione annullata
+            v = max(lo, min(hi, num(self.riusa[key])))
+            if key not in self.riusati:
+                self.riusati.append(key)
         else:
             r = self.rng or random.Random()
             v = r.randint(int(math.ceil(lo)), int(math.floor(hi))) if hi - lo >= 1 else lo
@@ -3025,11 +3032,13 @@ def reaction_candidates(s: dict, actor: dict, targets: list[str], kind: str = ""
 
 
 def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict | None = None,
-        mode: str = "real", reactions: bool = True) -> dict:
+        mode: str = "real", reactions: bool = True, riusa: dict | None = None) -> dict:
     """Usa un'abilità. azione = {attore, abilita (la chiave: `kid`), bersagli[], forza?, uso?}. `uso` = il grado
-    scelto all'uso, già verificato da chi chiama (app/uso.py): {grado, efficacia, note[]}. Modifica `state` e
-    restituisce {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
+    scelto all'uso, già verificato da chi chiama (app/uso.py): {grado, efficacia, note[]}. `riusa` (D552) = i tiri
+    dell'azione annullata, se è la stessa: valgono al posto dei dadi del server, dopo quelli dati a mano. Modifica
+    `state` e restituisce {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
     ctx = Ctx(state, tiri, rng, mode)
+    ctx.riusa = {str(k): v for k, v in (riusa or {}).items()}
     actor = C(state, str(azione.get("attore") or ""))
     ab = ability(actor, str(azione.get("abilita") or ""))
     if not ab:
@@ -3057,6 +3066,8 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
                     "richieste": ctx.requests, "totali": ctx.totals}
     cast(ctx, actor, ab, m, chosen, False, force)
     ctx.segna_a_mano()
+    if ctx.riusati:  # D552: si vede che i dadi sono quelli dell'azione annullata
+        ctx.log("Stessi dadi dell'azione annullata.", "avviso")
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
             "totali": ctx.totals, "tiri_usati": ctx.used, "tiri_a_mano": list(ctx.a_mano), "backlash": ctx.backlash}
 

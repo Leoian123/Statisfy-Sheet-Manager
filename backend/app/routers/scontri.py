@@ -30,6 +30,7 @@ abilità che concedono. L'azione indica l'abilità con la sua chiave (`abilita`,
 from __future__ import annotations
 
 import copy
+import json
 import random
 from datetime import datetime, timezone
 from typing import Any, Callable, Literal
@@ -409,6 +410,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
     st = E.public(state, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
+    st.pop(TIRI_ANNULLATI, None)  # D552: i dadi da riusare restano del server, nessuno li legge prima del tiro
     _effetti_degli_status(db, st)
     mine = _mine(state, user, db)
     if result is not None:
@@ -523,6 +525,7 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
         hist.append(voce if tabelle is not None or passati else before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
+    state.pop(TIRI_ANNULLATI, None)  # D552: dopo un'altra mossa i dadi dell'azione annullata non valgono più
     s.state = tidy(state)
     flag_modified(s, "state")
 
@@ -874,6 +877,16 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     return out(s, user, db, _result(res), come=data.attore)
 
 
+TIRI_ANNULLATI = "tiri_annullati"  # D552: nello stato di prima di un'azione, i suoi tiri e la sua firma
+
+
+def _firma(data: ActionIn) -> str:
+    """D552: che cosa rende «la stessa azione»: chi agisce, con che cosa, su chi e con quali scelte."""
+    return json.dumps({"attore": data.attore, "abilita": data.abilita, "bersagli": list(data.bersagli),
+                       "nodi": list(data.nodi or []), "grado": data.grado_lancio, "forza": data.forza,
+                       "stordire": data.stordire, "improvvisato": data.improvvisato}, sort_keys=True, default=str)
+
+
 def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
     """L'azione sullo stato dello scontro, senza salvarla: la usano la rotta dell'azione e l'esecutore della richiesta
     `improvvisato` (D543), che salva nella transazione della decisione. Ritorna (stato, stato di prima, caricati,
@@ -885,9 +898,16 @@ def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
     abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
                                             data.grado_lancio)
     vite = _vite(state, data.bersagli)
+    # D552: «Annulla» conserva i tiri; la stessa azione ripetuta subito dopo riusa gli stessi dadi, un'altra tira
+    firma = _firma(data)
+    annullata = state.pop(TIRI_ANNULLATI, None) or {}
+    riusa = annullata.get("tiri") if annullata.get("firma") == firma else None
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, "stordire": data.stordire,  # D506
-                                 **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
+                                 **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri, riusa=riusa)
+    if res.get("esito") == "ok":  # nella storia, perché «Annulla» li riporti con lo stato di prima
+        before.pop(TIRI_ANNULLATI, None)
+        before[TIRI_ANNULLATI] = {"firma": firma, "tiri": dict(res.get("tiri_usati") or {})}
     _azione_fatta(db, state, data.attore)
     _tocca(db, state, data.attore, data.bersagli)
     u = None

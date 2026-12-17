@@ -563,3 +563,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D548 | L'effetto di un talento è uno, e vale per chi lo ha | [game design](DECISIONI_GAME_DESIGN.md) + D548-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D549 | Razze e oggetti danno effetti e resistenze come i talenti; un costo può essere in ogni risorsa | [game design](DECISIONI_GAME_DESIGN.md) + D549-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D550 | Una correzione del Master porta un motivo facoltativo | [game design](DECISIONI_GAME_DESIGN.md) + D550-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D551 | I giocatori leggono che il Master ha annullato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D552 | «Annulla» conserva i tiri | [game design](DECISIONI_GAME_DESIGN.md) + D552-T ([tecniche](DECISIONI_TECNICHE.md)) |
