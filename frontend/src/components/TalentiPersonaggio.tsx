@@ -5,13 +5,13 @@
    scheda del PG, `TalentiPng` la pagina del PNG: tutti e due sono `TalentiPortatore`. */
 import type { TipoPossessore } from "../lib/portatori";
 import { useEffect, useState } from "react";
-import type { RaritaDef } from "../api/catalogo";
-import { errorText } from "../api/client";
-import { talentiApi, type EsitoTalento, type TalentoDef, type TalentoPosseduto } from "../api/talenti";
+import { api, errorText } from "../api/client";
+import { talentiApi, type EsitoTalento, type SezTalenti, type TalentoPosseduto } from "../api/talenti";
+import { EffettiTalento } from "./EffettiTalento";
 import type { Character } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { rarityKey } from "../lib/format";
-import { motivoNonDare, raritaAmmesse } from "../lib/talenti";
+import { NESSUNA_AGGIUNTA, corpoAggiunte, erroreAggiunte, motivoNonDare, raritaAmmesse, vuote, type Aggiunte } from "../lib/talenti";
 import { bonusDi, bonusTesti } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
@@ -31,7 +31,10 @@ export function TalentiPersonaggio({ c, master, onChange }: { c: Character; mast
     <div className="og-tab">
       <SysMsg lines={[`Prossimo talento al Lv ${c.next_talent_level}${every ? ` (ogni ${every} livelli)` : ""}.`]} />
       <TalentiPortatore tipo="pg" id={c.id} nome={c.name} talenti={c.talenti} master={master}
-        onEsito={(r) => { if (r.character) onChange(r.character); }} />
+        onEsito={async (r) => {
+          if (r.character) onChange(r.character);
+          else onChange(await api.character(c.id));  // D548: cambiato il talento, i numeri della scheda si rileggono
+        }} />
     </div>
   );
 }
@@ -57,7 +60,10 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
   const toast = useToast();
   const { busy, error, run } = useBusy();
   const { tip, tipId, bind } = useOgTip<number>();
-  const [catalogo, setCatalogo] = useState<{ talenti: TalentoDef[]; rarita: RaritaDef[] } | null>(null);
+  const [catalogo, setCatalogo] = useState<SezTalenti | null>(null);
+  // D548: ciò che il Master aggiunge a ciò che il talento dà; `effettiDi` = il talento posseduto di cui si apre il pannello
+  const [agg, setAgg] = useState<Aggiunte>(NESSUNA_AGGIUNTA);
+  const [effettiDi, setEffettiDi] = useState<number | null>(null);
   const [aperto, setAperto] = useState(false);
   const [scelto, setScelto] = useState<number | null>(null);
   const [rarita, setRarita] = useState(DELLA_DEFINIZIONE);
@@ -66,24 +72,39 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
 
   async function carica() {
     const r = await run(() => talentiApi.catalogo());
-    if (r) setCatalogo({ talenti: r.talenti, rarita: r.rarita });
+    if (r) setCatalogo(r);
     return r;
   }
   async function apri() {
     setAperto(true);
     setRarita(DELLA_DEFINIZIONE);
+    setAgg(NESSUNA_AGGIUNTA); setEffettiDi(null);
     const r = await carica();
     // rilievo 30 del 16/12: nessun talento scelto in partenza, così «Dai» senza una scelta non assegna il primo
     if (r) setScelto(null);
   }
   async function dai() {
-    if (scelto == null) return;
+    if (scelto == null || !sceltoDef) return;
+    // D548: ciò che si è aggiunto va prima sulla definizione, così vale anche per chi lo ha già
+    if (!vuote(agg) && !await run(() => talentiApi.modifica(scelto, corpoAggiunte(sceltoDef, agg)))) return;
     const r = await run(() => talentiApi.dai(tipo, id, scelto, rarita === DELLA_DEFINIZIONE ? undefined : rarita));
     if (!r) return;
     onEsito(r);
-    setAperto(false);
+    setAperto(false); setAgg(NESSUNA_AGGIUNTA);
+    if (!vuote(agg)) await carica();  // D548: il talento è cambiato, «Che cosa dà» deve leggerlo nuovo
     const t = r.talenti.find((x) => x.talento_id === scelto);
     toast("TALENTO", [`${nome} riceve il talento «${t?.nome ?? ""}».`, ...r.note], { gold: true });
+  }
+  /** D548: aggiunge a ciò che un talento posseduto dà; vale per tutti i suoi portatori */
+  async function salvaEffetti(talentoId: number) {
+    const def = catalogo?.talenti.find((x) => x.id === talentoId);
+    if (!def || vuote(agg)) return;
+    if (!await run(() => talentiApi.modifica(talentoId, corpoAggiunte(def, agg)))) return;
+    const r = await run(() => talentiApi.di(tipo, id));
+    if (r) onEsito(r);
+    await carica();
+    setAgg(NESSUNA_AGGIUNTA); setEffettiDi(null);
+    toast("TALENTO", [`«${def.nome}» aggiornato: vale per chiunque lo abbia.`], { gold: true });
   }
   async function cambiaRarita(t: TalentoPosseduto, chiave: string) {
     if (!chiave) return;
@@ -130,12 +151,33 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
                   <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Cambia la rarità a cui possiede ${t.nome}`}
                     title="Cambia la rarità a cui lo possiede" onClick={carica}>{t.rarita_nome || "rarità"}</button>
                 )}
+                <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Che cosa dà il talento ${t.nome}`}
+                  title="Che cosa dà: aggiungerlo vale per chiunque abbia il talento" onClick={async () => {
+                    if (effettiDi === t.talento_id) { setEffettiDi(null); return; }
+                    if (!catalogo && !await carica()) return;
+                    setAgg(NESSUNA_AGGIUNTA); setAperto(false); setEffettiDi(t.talento_id);
+                  }}>Che cosa dà</button>
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Togli il talento ${t.nome}`}
                   title="Toglie il talento: smette di valere ciò che concede in modo vincolato; ciò che ha consegnato resta" onClick={() => togli(t)}>Togli</button>
               </li>
             ))}
           </ul>
         )}
+        {master && effettiDi != null && catalogo && (() => {
+          const def = catalogo.talenti.find((x) => x.id === effettiDi);
+          if (!def) return null;
+          const err = erroreAggiunte(agg);
+          return (
+            <div className="stack">
+              <EffettiTalento t={def} cat={catalogo} a={agg} onChange={setAgg} disabled={busy} />
+              <div className="row">
+                <span className="hint bad">{err}</span>
+                <button type="button" className="btn primary" disabled={busy || vuote(agg) || !!err} onClick={() => salvaEffetti(def.id)}>Salva sul talento</button>
+                <button type="button" className="btn ghost" onClick={() => { setEffettiDi(null); setAgg(NESSUNA_AGGIUNTA); }}>Chiudi</button>
+              </div>
+            </div>
+          );
+        })()}
         {master && !aperto && <div className="row"><button type="button" className="btn ghost tv-mini" disabled={busy} onClick={apri}>+ Dai talento</button></div>}
         {master && aperto && (
           !catalogo ? <p className="small muted">{error ? "" : "Caricamento del catalogo…"}</p>
@@ -143,12 +185,12 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
             <div className="row tl-dai">
               {/* A: si cerca scrivendo; un nome nuovo crea il talento nel catalogo come abbozzo (D6), poi «Dai» */}
               <SceltaRicerca label="Talento del catalogo" placeholder="Cerca un talento, o scrivine uno nuovo…" value={scelto == null ? "" : String(scelto)}
-                onChange={(v) => { setScelto(v ? Number(v) : null); setRarita(DELLA_DEFINIZIONE); }}
+                onChange={(v) => { setScelto(v ? Number(v) : null); setRarita(DELLA_DEFINIZIONE); setAgg(NESSUNA_AGGIUNTA); }}
                 opzioni={catalogo.talenti.filter((t) => !t.archiviata && !motivoNonDare(t, tipo, id))
                   .map((t) => ({ value: String(t.id), nome: `${t.nome}${t.rarita_nome ? ` (${t.rarita_nome})` : ""}`, alias: [t.nome, ...t.alias], dettaglio: t.descrizione || undefined }))}
                 crea={{ etichetta: (t) => `+ Crea il talento «${t}»`, fai: async (nome) => {
                   const r = await talentiApi.crea({ nome, abbozzo: true });
-                  setCatalogo({ talenti: r.talenti, rarita: r.rarita });
+                  setCatalogo(r);
                   toast("CATALOGO", [`«${nome}» è nel catalogo come abbozzo, senza rarità: scegli qui a quale lo possiede, e completalo in Mondo → Catalogo → Talenti.`], { gold: true });
                   return r.id != null ? String(r.id) : undefined;
                 } }} />
@@ -161,11 +203,12 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
                 {raritaAmmesse(catalogo.rarita, sceltoDef?.rarita ?? null)
                   .filter((r) => r.chiave !== sceltoDef?.rarita).map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
               </select>
-              <button type="button" className="btn primary" disabled={busy || scelto == null || (!sceltoDef?.rarita && rarita === DELLA_DEFINIZIONE)} onClick={dai}>Dai</button>
+              <button type="button" className="btn primary" disabled={busy || scelto == null || (!sceltoDef?.rarita && rarita === DELLA_DEFINIZIONE) || !!erroreAggiunte(agg)} onClick={dai}>Dai</button>
               <button type="button" className="btn ghost" onClick={() => setAperto(false)}>Annulla</button>
             </div>
           )
         )}
+        {master && aperto && catalogo && sceltoDef && <EffettiTalento t={sceltoDef} cat={catalogo} a={agg} onChange={setAgg} disabled={busy} />}
         <InlineError message={error} />
         <p className="footnote">Passa sopra un talento per leggerne l'effetto. Un talento è la sua descrizione: cambia i numeri o concede qualcosa solo se la sua definizione lo dice.{master ? " Il catalogo dei talenti è in Mondo → Catalogo → Talenti." : ""}</p>
       </Win>

@@ -5277,3 +5277,20 @@ un'abilità, non una mossa base»):
 - **Intercettare** è una reazione con l'operazione «reindirizza»: il colpo diretto a un alleato prende chi reagisce.
   **Provocare** è l'applicazione dello status «Provocazione» (D123): il provocato deve bersagliare chi lo ha
   provocato. Entrambi i pezzi esistono: un personaggio li ha se una sua fonte gli concede l'abilità.
+
+## D548 — L'effetto di un talento è uno, e vale per chi lo ha
+
+L'autore (17/12), sulla domanda 4 del tavolo di gruppo del 16/12 e nelle precisazioni dello stesso giorno:
+
+- **Un talento è uno solo per tutti.** Ciò che dà sta nella sua definizione: le abilità attive e passive che concede,
+  gli status, gli effetti sui numeri. Lo stesso talento posseduto da due personaggi dà loro la stessa cosa.
+- **Si scrive dove il Master lo incontra.** Alla creazione del talento e alla sua assegnazione, anche quando il
+  talento nasce come abbozzo nel momento in cui lo si dà. Se un talento che esiste non dà ancora nulla, il Master
+  glielo aggiunge lì.
+- **Un cambio vale per chi lo ha già.** Se il Master decide che «Mente ampia» dà anche +5 all'Intelligenza, lo
+  ricevono tutti quelli che hanno Mente ampia, PG e PNG. Non si separa un talento dal suo effetto: la centralizzazione
+  di portatore, concessione e abilità esiste per questo.
+- **D82 resta.** Il talento concede, l'abilità passiva agisce: un effetto sui numeri («MP massimi +10%», «Subisce −20%
+  da Fuoco») è una passiva che il talento concede. Il Master non deve saperlo: la scrive come effetto del talento.
+- **Caso separato, non deciso.** Un talento che evolve potrebbe derivare da un altro («Mente ampia: Amplificata»),
+  con un'ereditarietà fra talenti, se servirà.

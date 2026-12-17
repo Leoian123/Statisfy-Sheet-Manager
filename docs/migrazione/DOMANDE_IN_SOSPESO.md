@@ -1064,7 +1064,13 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 4. Tre effetti scritti che non diventano numeri (5)
 
-> **Risposta il 17/12: sì a tutti e tre: bonus % su una derivata, costo in PF a ogni uso, resistenza a un tipo di danno data da razza o oggetto.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì a tutti e tre: bonus % su una derivata, costo in PF a ogni uso, resistenza a un tipo di danno data da razza o oggetto.** *(D548 per i talenti. Restano la resistenza data da razza o oggetto e il costo in PF, da portare nei loro editor.)*
+
+> **Precisazione dell'autore (17/12).** L'effetto di un talento si scrive alla sua creazione e alla sua assegnazione,
+> ed è sempre il dato della definizione: cambiarlo (per esempio aggiungere +5 INT a Mente ampia) vale per tutti i
+> portatori, PG e PNG, senza disaccoppiare portatore, concessione e abilità. D82 resta: il talento concede, la
+> passiva agisce. **Caso separato, non ancora deciso:** un talento che evolve potrebbe derivare da un altro
+> («Mente ampia: Amplificata»), con l'ereditarietà fra talenti, se servirà.
 
 - **a. Bonus in percentuale su una statistica derivata.** Oggi `aumenta` vale sulle statistiche; su una derivata
   (Regen, Iniziativa) no. Va esteso?

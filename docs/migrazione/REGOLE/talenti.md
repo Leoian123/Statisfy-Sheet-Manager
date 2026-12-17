@@ -42,6 +42,8 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 - Il bonus di un talento entra nel totale della statistica e nella spiegazione del numero, con il nome del talento; la colonna «Titoli» conta solo i titoli (D21, D82). — test: `test_passo10.py::test_talent_modifiers_enter_the_single_calculation_as_passive`
 - Il tetto di critico e blocco non guarda la fonte: un'abilità concessa da un talento lo cambia come la stessa abilità concessa da un'altra fonte. Riservarlo ai talenti è un'indicazione di design del Master (D116). Vedi modificatori. — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`
 
+- Ciò che un talento dà è uno per tutti e sta nella sua definizione: si scrive alla creazione e all'assegnazione, anche dalla scheda di chi lo riceve, e un cambio vale subito per chi lo ha già, PG e PNG. Un effetto sui numeri resta una passiva concessa (D548, D82). — test: `test_d548.py::test_d548_cambiare_il_talento_vale_per_chi_lo_ha_gia_pg_e_png`
+
 ## Il modello a cui tendere (solo contratto)
 
 D18 lo prevede nel contratto e lo mette fra le cose da non fare adesso. Il programma non ne ha nulla.
@@ -63,6 +65,7 @@ D18 lo prevede nel contratto e lo mette fra le cose da non fare adesso. Il progr
 ## Non deciso
 
 - **Punti talento, mercato, evoluzione, assegnazione per livello, libri abilità** (D18): decisi come contratto; nel programma non ci sono.
+- **Un talento che evolve da un altro** («Mente ampia: Amplificata»), con un'ereditarietà fra talenti (D548): un caso separato, se servirà.
 - **Un talento che concede classi, razze o titoli.** D18 lo prevede come contratto; un talento concede abilità, status e oggetti, come ogni fonte. Oggetti e denaro sì (D161, D170): «Wealthy» concede 500 Corone, una concessione di oggetti non vincolata. Vedi fonti e concessioni, «Una fonte che concede un'altra fonte», e [oggetti](oggetti.md).
 
 ## Da fare nel programma

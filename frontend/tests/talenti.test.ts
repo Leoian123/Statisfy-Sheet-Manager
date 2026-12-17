@@ -47,3 +47,14 @@ test("D76: un talento si possiede dalla rarità della definizione in su", () => 
   assert.deepEqual(raritaAmmesse(scala, "raro").map((r) => r.chiave), ["raro", "epico"]);
   assert.deepEqual(raritaAmmesse(scala, null).map((r) => r.chiave), ["comune", "raro", "epico"]);
 });
+
+test("D548: ciò che si aggiunge dalla scheda va sulla definizione, vincolato, con le concessioni di prima", async () => {
+  const { corpoAggiunte, vuote, NESSUNA_AGGIUNTA } = await import("../src/lib/talenti.ts");
+  const prima = { id: 11, oggetto_id: 40, oggetto_tipo: "abilita", oggetto: "Mente ampia", vincolata: true, parametri: null, modificatori: [], testo: "" };
+  const t = { id: 3, nome: "Mente ampia", concessioni: [prima] } as unknown as Parameters<typeof corpoAggiunte>[0];
+  assert.ok(vuote(NESSUNA_AGGIUNTA));
+  assert.deepEqual(corpoAggiunte(t, NESSUNA_AGGIUNTA), {});
+  const c = corpoAggiunte(t, { nuove: ["s:9"], mods: [] });
+  assert.deepEqual(c.concessioni?.map((x) => [x.id ?? null, x.oggetto_id, x.vincolata]), [[11, 40, true], [null, 9, true]]);
+  assert.equal(c.bonus, undefined);
+});

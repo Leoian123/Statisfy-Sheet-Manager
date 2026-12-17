@@ -2572,6 +2572,24 @@ crea i mostri.
   Attacca e Passa», con il collegamento alla specie nel Bestiario (`?voce=<id>`, in una scheda nuova perché la bozza
   dell'incontro resti). Un nome che non è ancora una specie dice che le abilità si daranno nel Bestiario.
 
+## D548-T — L'effetto di un talento dalla scheda (parte tecnica)
+
+Realizza **D548**. Nessuna revisione: la propagazione c'era già (la passiva è una voce sola, indicata per id; le
+concessioni vincolate seguono la definizione, D80; i PNG hanno i talenti con le regole dei PG, D143).
+
+- **Nella scheda**, PG o PNG (`TalentiPortatore`): nella finestra «Dai talento», scelto o creato il talento, il
+  pannello `EffettiTalento` dice che cosa dà già e a chi lo ha («Lo hanno già: …»), e lascia aggiungere un'abilità o
+  uno status del catalogo e un effetto sui numeri. A «Dai» le aggiunte vanno prima sulla definizione
+  (`PATCH /api/talenti/{id}`: le concessioni di prima più le nuove, e `bonus`), poi il talento si dà. Per un talento
+  già posseduto il pulsante «Che cosa dà» apre lo stesso pannello, con «Salva sul talento»; la scheda del PG si
+  rilegge, perché i numeri cambiano.
+- **Vincolato**: ciò che si aggiunge dalla scheda nasce vincolato, e il bonus del catalogo dei talenti parte
+  vincolato. Solo così un cambio successivo arriva a chi lo ha già: una concessione non vincolata si consegna una volta.
+- Il corpo lo compone `corpoAggiunte` (`frontend/src/lib/talenti.ts`). Nel catalogo dei talenti la sezione si chiama
+  «Effetto sui numeri».
+- Test: `test_d548.py` (il cambio vale per due PG e un PNG che lo hanno già, e cambiando i numeri della passiva cambia
+  per tutti), `frontend/tests/talenti.test.ts` (`corpoAggiunte`).
+
 ---
 
 ## Processo
