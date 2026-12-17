@@ -184,6 +184,7 @@ class AdjustIn(VersionIn):
     rimuovi_istanza: int | None = None
     vivo: bool | None = None
     interrompi: bool = False  # D433: il Master interrompe ciò che il combattente canalizza o sta lanciando
+    motivo: str | None = Field(None, max_length=200)  # D550: facoltativo; il registro lo mostra in coda alla riga
 
 
 def now() -> str:
@@ -1218,20 +1219,23 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             c["hp"] = 1
         parts.append("in piedi" if data.vivo else "a terra")
     if parts:
+        motivo = " ".join((data.motivo or "").split()).rstrip(".")  # D550: una riga sola, senza il punto finale
+        coda = f" Motivo: {motivo}." if motivo else ""
+
         def con_riserva(riga: dict, quali: list[str]) -> dict:
             if not any(x in senza_valori for x in quali):
                 return riga
             campo = "vita" if data.hp is not None else "risorse"
-            alt = f"Master: {c['nome']} — {', '.join(senza_valori.get(x, x) for x in quali)}."
+            alt = f"Master: {c['nome']} — {', '.join(senza_valori.get(x, x) for x in quali)}.{coda}"
             return {**riga, "ris": {"di": [cid], "campo": campo, "alt": alt}}
 
-        riga = {"r": state.get("round", 1), "k": "master", "t": f"Master: {c['nome']} — {', '.join(parts)}."}
+        riga = {"r": state.get("round", 1), "k": "master", "t": f"Master: {c['nome']} — {', '.join(parts)}.{coda}"}
         pubbliche = [x for x in parts if x not in riservate]
         if riservate:
             state.setdefault("registro", []).append({**riga, "per": "master"})
             if pubbliche:
                 state["registro"].append(con_riserva(
-                    {**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"}, pubbliche))
+                    {**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.{coda}", "per": "giocatori"}, pubbliche))
         else:
             state.setdefault("registro", []).append(con_riserva(riga, parts))
     _commit(db, s, state, before, user.id, cs)

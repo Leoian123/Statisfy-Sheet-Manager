@@ -84,6 +84,12 @@ interface Props {
 export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust, onLeave, mantiene, onSmetti, onStatus }: Props) {
   const [edit, setEdit] = useState(false);
   const [hp, setHp] = useState("");
+  // D550: il motivo facoltativo della correzione; vale per la prossima e poi si svuota
+  const [motivo, setMotivo] = useState("");
+  const correggi = (patch: AdjustPatch) => {
+    onAdjust?.(motivo.trim() ? { ...patch, motivo: motivo.trim() } : patch);
+    setMotivo("");
+  };
   const [esce, setEsce] = useState(false);
   const sh = shieldOf(c);
   const ally = c.lato === "alleati";
@@ -146,11 +152,14 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       </div>
       {edit && master && onAdjust && (
         <div className="cb-adj">
+          <input className="input cb-motivo" maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)}
+            placeholder="Motivo (facoltativo)" aria-label={`Motivo della correzione di ${c.nome}`}
+            title="Si legge nel registro dello scontro, in coda alla riga della correzione" />
           <label className="cb-sr" htmlFor={`adj-${c.id}`}>Vita di {c.nome}</label>
           <input id={`adj-${c.id}`} className="input num" type="number" inputMode="numeric" min={0} placeholder={nRes(c.hp)}
             value={hp} onChange={(e) => setHp(e.target.value)} />
-          <button type="button" className="btn" disabled={hp === ""} onClick={() => { onAdjust({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
-          <button type="button" className="btn" onClick={() => onAdjust({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
+          <button type="button" className="btn" disabled={hp === ""} onClick={() => { correggi({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
+          <button type="button" className="btn" onClick={() => correggi({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
           {onLeave && !c.uscito && (esce ? (
             // D503: la conferma sta nella pagina, non nella finestra del browser
             <span className="row" role="group" aria-label={`Conferma: ${c.nome} esce dallo scontro`}>
@@ -162,7 +171,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
             title="Fuga o uscita: non è più insieme agli altri combattenti; ciò che manteneva su di loro finisce, e perde ciò che loro mantenevano su di lui"
             onClick={() => setEsce(true)}>Esce dallo scontro</button>)}
           {c.status.map((s, i) => (
-            <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>
+            <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => correggi(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>
           ))}
           {onStatus && !c.evocazione && <MettiStatus c={c} onStatus={onStatus} />}
         </div>

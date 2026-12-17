@@ -5308,3 +5308,14 @@ oggetti»):
   con cui la fonte la concede (D112).
 - **Un'abilità può costare ogni risorsa**, Punti Ferita compresi («10 PF a ogni cura»): le risorse fra cui si sceglie
   il costo sono quelle del catalogo, non un elenco fisso.
+
+## D550 — Una correzione del Master porta un motivo facoltativo
+
+L'autore (17/12), sulla domanda 5 del tavolo di gruppo del 16/12 (rilievo 19: «Imposta HP» è un valore assoluto,
+senza causa nel registro):
+
+- Quando il Master corregge un combattente in uno scontro (vita, risorse, a terra o in piedi, uno status tolto, un
+  lancio interrotto) può scrivere **un motivo**. È facoltativo: senza, la correzione resta com'era.
+- **Il registro dello scontro lo mostra** in coda alla riga della correzione, a chi legge quella riga: il Master e i
+  giocatori. Il motivo non nasconde e non rivela nulla di più della riga: chi non vede un valore legge la riga senza
+  il numero, con il motivo (D354).

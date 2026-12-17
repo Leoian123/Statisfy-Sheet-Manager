@@ -2609,6 +2609,17 @@ Realizza **D549**. Nessuna revisione.
 - Test: `test_d549.py` (la resistenza di una razza riduce il danno di chi ne è; l'oggetto la concede con la sua
   percentuale; una skill della Forgia costa PF), `frontend/tests/talenti.test.ts` (resistenza nel corpo e suoi errori).
 
+## D550-T — Il motivo della correzione (parte tecnica)
+
+Realizza **D550**. Nessuna revisione: il motivo vive solo nella riga del registro, che sta nello stato dello scontro.
+
+- `AdjustIn.motivo` (`routers/scontri.py`, al più 200 caratteri, facoltativo): spazi ridotti a uno e punto finale
+  tolto, poi « Motivo: ….» in coda a ogni variante della riga (quella del Master, quella dei giocatori senza le parti
+  riservate, e il testo `alt` per chi non vede il valore).
+- Nel pannello «Correggi» della scheda del combattente (`CombatantCard`) c'è il campo «Motivo (facoltativo)»: vale
+  per la correzione che segue (Imposta HP, A terra o Rialza, Togli, Esce dallo scontro) e poi si svuota.
+- Test: `test_d550.py`.
+
 ---
 
 ## Processo

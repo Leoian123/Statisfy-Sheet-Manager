@@ -166,3 +166,4 @@ button.cb-st { font-family: inherit; cursor: pointer; }
 .cb-side-list { --scroll-max: min(46vh, 420px); display: flex; flex-direction: column; gap: 8px; }
 .cb-log.scroll-y { --scroll-max: min(70vh, 640px); }
 @media (max-width: 760px) { .cb-side-list { --scroll-max: none; } }
+.cb-adj .input.cb-motivo { width: auto; flex: 1 1 100%; min-width: 0; }  /* D550 */

@@ -40,6 +40,8 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - Fuori da uno scontro, quando uno status si applica (a mano, da una concessione, alla scadenza), agiscono tutte le passive del portatore, come in scontro: l'immunità, «rivelato» che ferma l'invisibilità e ogni altro comportamento (D202). Lo status che una concessione consegna passa dalle stesse regole: si somma a quello che il portatore ha già. — test: `test_pacchetto_d.py::test_a_status_given_by_a_grant_takes_the_same_path_as_a_fight`
 - Il Master che applica a mano segue le stesse regole di uno scontro: regola di ramo, combinazioni, stack (D52, D122). — test: `test_status_istanze.py::test_same_rules_as_in_a_fight_when_the_master_applies`, `test_d120_d122.py::test_the_master_applying_by_hand_follows_the_branch_rule`
 
+- Una correzione del Master in uno scontro (vita, risorse, a terra, uno status tolto) può portare un motivo facoltativo, che il registro dello scontro mostra in coda alla riga, al Master e ai giocatori (D550). — test: `test_d550.py::test_d550_il_motivo_della_correzione_sta_nel_registro`
+
 ### Chi tocca gli status
 
 - `applica`, `rimuovi` e `modifica` a mano, senza un veicolo, sono solo del Master, su qualsiasi portatore (D4, D55). — test: `test_status_istanze.py::test_master_modifies_and_removes`

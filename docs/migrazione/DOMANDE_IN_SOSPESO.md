@@ -1082,7 +1082,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 5. Una correzione del Master porta un motivo? (19)
 
-> **Risposta il 17/12: sì, un motivo facoltativo che il registro mostra.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì, un motivo facoltativo che il registro mostra (D550).**
 
 - **Oggi:** «Imposta HP» è un valore assoluto, senza causa nel registro; rialzare con una correzione non scrive
   «si rialza».
