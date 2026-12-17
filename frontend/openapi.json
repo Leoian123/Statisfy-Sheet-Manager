@@ -6944,6 +6944,22 @@
     }
    }
   },
+  "/api/scontri/{sid}/bersagli": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BattleTargets"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/scontri/{sid}/chiudi": {
    "post": {
     "responses": {
@@ -9389,6 +9405,13 @@
         "type": "null"
        }
       ]
+     },
+     "bersagli": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per una cura (D399)."
      },
      "usi_per_ricarica": {
       "type": "integer",
@@ -12037,6 +12060,21 @@
      "turni",
      "fonte",
      "lato"
+    ]
+   },
+   "BattleTargets": {
+    "properties": {
+     "bersagli": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`)."
+     }
+    },
+    "type": "object",
+    "required": [
+     "bersagli"
     ]
    },
    "BersaglioMod": {
@@ -15091,6 +15129,13 @@
         "type": "null"
        }
       ]
+     },
+     "bersagli": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per una cura (D399)."
      },
      "usi_per_ricarica": {
       "type": "integer",

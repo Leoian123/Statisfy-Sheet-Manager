@@ -144,6 +144,12 @@ class PreviewIn(_ConAbilita):
     stordire: bool = False  # D506
 
 
+class TargetsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attore: str = Id
+    improvvisato: dict[str, Any]  # D401
+
+
 class ReactIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
@@ -801,6 +807,21 @@ def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi:
     cb.setdefault("abilita", []).append(ab)
     par["_uso"] = G.uso_azione(db, p, par)
     return ab["id"], None, par, d
+
+
+@router.post("/{sid}/bersagli", responses=RISP.forma(RISP.BattleTargets))
+def targets(sid: int, data: TargetsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D224, D401: chi l'incantesimo improvvisato può scegliere come bersaglio adesso. Le abilità di sempre portano
+    l'elenco nello stato dello scontro (`CombatAbility.bersagli`); un improvvisato nasce nel client, e il client lo
+    chiede qui invece di ricalcolarlo."""
+    state = copy.deepcopy(_get(db, sid).state)
+    _owns(state, user, db, data.attore)
+    pull(db, state)
+    chiave, _, _, _ = _improvvisato(db, state, data.attore, data.improvvisato, [], "")
+    cb = state["combattenti"][data.attore]
+    m = E.mech_of(next(a for a in cb["abilita"] if E.kid(a) == chiave))
+    sceglie = m.effetti and m.effetti[0].bersaglio.lato != "se"  # «se» non sceglie: va su chi lancia
+    return {"bersagli": [c["id"] for c in E.bersagli_possibili(state, cb, m.effetti[0])] if sceglie else []}
 
 
 @router.post("/{sid}/anteprima", responses=RISP.forma(RISP.BattlePreview))

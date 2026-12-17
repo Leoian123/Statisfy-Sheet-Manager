@@ -67,6 +67,7 @@ export type Battle = Risposte["Battle"];
 export type RollRequestSpec = Risposte["RollRequestSpec"];
 export type ParadigmCheck = Risposte["ParadigmCheck"];
 export type BattlePreview = Risposte["BattlePreview"];
+export type BattleTargets = Risposte["BattleTargets"];
 export type BattleCandidates = Risposte["BattleCandidates"];
 /** D508: un PNG dell'archivio che entra nello scontro, dalla parte indicata. */
 export interface PngScontro { id: number; lato: "alleati" | "nemici" }
@@ -120,6 +121,10 @@ export const battleApi = {
     request<Battle>("POST", `/scontri/${enc(id)}/azione`,
       { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}) }),
   /** D401: un incantesimo dato al momento, al posto di `abilita`. L'anteprima è di tutti; l'azione la fa il Master. */
+  /** D224, D401: chi l'improvvisato può scegliere come bersaglio adesso (lo dice il motore; le altre abilità lo
+   *  portano in `CombatAbility.bersagli`). */
+  targetsImp: (id: number, attore: string, improvvisato: Definizione) =>
+    request<BattleTargets>("POST", `/scontri/${enc(id)}/bersagli`, { attore, improvvisato }),
   previewImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
     request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, improvvisato, bersagli }),
   actImp: (id: number, version: number, attore: string, improvvisato: Definizione, bersagli: string[],

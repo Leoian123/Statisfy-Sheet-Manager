@@ -5910,6 +5910,29 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
     riquadro in basso a destra.
 
   Nessuna regola cambia.
+5834. **I bersagli che un'abilità può scegliere li dice il nucleo** (D224; tavolo di gruppo del 16/12, Sessione 01,
+  rilievo 1). Il client ricopiava la regola (`targetPool`) e teneva solo chi è in piedi: una cura non sceglieva
+  l'alleato a terra che il motore rialza (D399). Ora la regola sta in un punto solo, `engine.bersagli_possibili`, che
+  `pick_targets` usa. Ciò che entra:
+  - il lato dell'effetto;
+  - i propri pet (D378);
+  - lo scambio dei lati sotto charme;
+  - la resurrezione fra gli alleati a terra;
+  - chi è «non bersagliabile», escluso dal bersaglio singolo, di catena o a caso;
+  - gli alleati a terra rialzabili per una cura (D399).
+
+  Come arriva al client:
+  - lo stato dello scontro la manda con ogni abilità (`CombatAbility.bersagli`, dal primo effetto come `bersaglio`;
+    vuoto per «se»);
+  - un improvvisato (D401), che nasce nel client, la chiede a `POST /api/scontri/{id}/bersagli`.
+
+  Il client mostra quell'elenco e non lo ricalcola. Provocazione e confusione restano fuori dall'elenco: non cambiano
+  chi si può scegliere, ma chi viene colpito, e lo dice il registro.
+
+  Un giocatore che vede un nemico non selezionabile ne deduce uno status «non bersagliabile» anche se gli è nascosto
+  (D53). Lo deduceva già prima dal rifiuto del motore («non può essere scelto come bersaglio»).
+
+  Nessuna regola cambia.
 
 ---
 

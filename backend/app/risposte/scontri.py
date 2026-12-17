@@ -216,6 +216,10 @@ class CombatAbility(Forma):
     costi: list[MechCost]
     cd: CombatAbilityCd
     bersaglio: MechTarget | None
+    bersagli: list[str] = forse("D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal "
+                                "primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore "
+                                "(`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per "
+                                "una cura (D399).")
     usi_per_ricarica: int = forse("Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e "
                                   "quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi "
                                   "l'abilità si usa anche mentre scorre.")
@@ -509,6 +513,11 @@ class RollRequestSpec(Forma):
     min: int
     max: int
     soglia: int | None
+
+
+class BattleTargets(Forma):
+    bersagli: list[str] = campo("D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come "
+                                "bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`).")
 
 
 class BattlePreview(Forma):

@@ -237,6 +237,8 @@ export interface components {
             costi: components["schemas"]["MechCost"][];
             cd: components["schemas"]["CombatAbilityCd"];
             bersaglio: components["schemas"]["MechTarget"] | null;
+            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per una cura (D399). */
+            bersagli?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
             usi_disponibili?: number;
@@ -846,6 +848,10 @@ export interface components {
             turni: number;
             fonte: string;
             lato: components["schemas"]["Side"];
+        };
+        BattleTargets: {
+            /** @description D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`). */
+            bersagli: string[];
         };
         /** @enum {string} */
         BersaglioMod: "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo" | "rischio_backlash" | "tempo_lancio" | "rigenerazione";
@@ -1521,6 +1527,8 @@ export interface components {
             costi: components["schemas"]["MechCost"][];
             cd: components["schemas"]["CombatAbilityCd"];
             bersaglio: components["schemas"]["MechTarget"] | null;
+            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per una cura (D399). */
+            bersagli?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
             usi_disponibili?: number;

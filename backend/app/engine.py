@@ -2136,13 +2136,44 @@ def propri_pet(s: dict, src: dict) -> list[dict]:
             or (evoca and (c.get("evocazione") or {}).get("fonte") == src["id"]))]
 
 
+def ostile(src: dict, eff) -> bool:
+    """L'effetto colpisce chi sta dall'altra parte: il lato «nemico», o «alleato» per chi è sotto charme."""
+    lato = eff.bersaglio.lato
+    return lato == ("alleato" if has(src, "charme") else "nemico")
+
+
+def bersagli_possibili(s: dict, src: dict, eff) -> list[dict]:
+    """**Chi l'effetto può scegliere come bersaglio** adesso (D224: lo dice il nucleo, il client lo riceve con
+    l'abilità e non lo ricalcola). Dal bersaglio dell'effetto e dallo stato dello scontro: «se» è chi agisce; «pet» i
+    suoi pet (D378); sotto charme alleati e nemici si scambiano; la resurrezione sceglie fra gli alleati a terra; chi
+    è «non bersagliabile» non si sceglie come bersaglio singolo, di catena o a caso; una cura raggiunge anche un
+    alleato a terra e non morto (D399). Provocazione e confusione non cambiano chi si può scegliere: cambiano chi
+    viene colpito, e lo dice il registro."""
+    b = eff.bersaglio
+    if b.lato == "se":
+        return [src]
+    if b.lato == "pet":
+        return propri_pet(s, src)
+    hostile = ostile(src, eff)
+    side_allies = b.lato == ("nemico" if has(src, "charme") else "alleato")
+    if eff.azione.op == "resuscita":
+        return [c for c in s["combattenti"].values() if c["lato"] == src["lato"] and not c.get("vivo", True)]
+    pool = enemies_of(s, src) if hostile else allies_of(s, src) if side_allies else alive(s)
+    if hostile and b.forma in ("singolo", "catena", "casuale"):
+        pool = [c for c in pool if not has(c, "non_bersagliabile")]
+    if eff.azione.op == "cura" and not hostile:  # D399: una cura raggiunge anche un alleato a terra, e lo rialza
+        pool = pool + [c for c in s["combattenti"].values()
+                       if c["lato"] == src["lato"] and rialzabile(c) and c not in pool]
+    return pool
+
+
 def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list[dict]:
     s = ctx.s
     b = eff.bersaglio
     if b.lato == "se":
         return [src]
     if b.lato == "pet":  # D378: solo fra i propri pet; senza, l'abilità si rifiuta
-        pool = propri_pet(s, src)
+        pool = bersagli_possibili(s, src, eff)
         if not pool:
             raise EngineError(f"{src['nome']} non ha pet da comandare.")
         picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"] and s["combattenti"][x] in pool]
@@ -2159,20 +2190,11 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
             i = int(ctx.value(f"caso:{path}:{k}", "Pet a caso", 1, len(rest))) - 1
             out.append(rest.pop(max(0, min(len(rest) - 1, i))))
         return out
-    hostile = b.lato == "nemico"
-    side_allies = b.lato == "alleato"
-    if has(src, "charme"):
-        hostile, side_allies = side_allies, hostile
-    pool = enemies_of(s, src) if hostile else allies_of(s, src) if side_allies else alive(s)
+    hostile = ostile(src, eff)
+    pool = bersagli_possibili(s, src, eff)
     if eff.azione.op == "resuscita":  # la resurrezione sceglie tra gli alleati a terra
-        pool = [c for c in s["combattenti"].values() if c["lato"] == src["lato"] and not c.get("vivo", True)]
         picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"] and s["combattenti"][x] in pool]
         return (picked or pool)[:1]
-    if hostile and b.forma in ("singolo", "catena", "casuale"):
-        pool = [c for c in pool if not has(c, "non_bersagliabile")]
-    if eff.azione.op == "cura" and not hostile:  # D399: una cura raggiunge anche un alleato a terra, e lo rialza
-        pool = pool + [c for c in s["combattenti"].values()
-                       if c["lato"] == src["lato"] and rialzabile(c) and c not in pool]
     picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"]
               and (s["combattenti"][x].get("vivo", True) or s["combattenti"][x] in pool)]
     picked = [c for c in picked if c in pool]
@@ -3759,7 +3781,11 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
                         "nome": ab["nome"], "grado": ab.get("grado"), "tipo": m.tipo, "timing": m.timing,
                         "azione": m.azione, "durata": m.durata.tipo, "etichette": mostra.get("etichette", m.etichette),
                         "costi": costi, "cd": m.cooldown.model_dump(),
-                        "bersaglio": first, "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
+                        "bersaglio": first,
+                        # D224: chi può scegliere adesso, lo dice il nucleo (dal primo effetto, come `bersaglio`; «se» non sceglie)
+                        "bersagli": ([x["id"] for x in bersagli_possibili(state, state["combattenti"][cid], m.effetti[0])]
+                                     if m.effetti and m.tipo != "passiva" and m.effetti[0].bersaglio.lato != "se" else []),
+                        "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
                         "testo": bool(ab.get("testo")),
                         # D506: l'uso di un oggetto (il comando «Oggetti» dello scontro)
                         "oggetto": ab.get("oggetto_istanza_id") is not None,

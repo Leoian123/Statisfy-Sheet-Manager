@@ -85,7 +85,19 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   // D401: i bersagli dell'improvvisato li dice il primo effetto della sua meccanica
   const abImp = useMemo(() => (cmd === "improvvisa" && imp ? ({ bersaglio: imp.mech.effetti[0]?.bersaglio } as unknown as CombatAbility) : null), [cmd, imp]);
   const abT = ab ?? abImp;
-  const pool = useMemo(() => (actor ? targetPool(battle, actor, abT) : []), [battle, actor, abT]);
+  // D224: chi si può scegliere lo dice il motore; per l'improvvisato lo si chiede al server a ogni cambio
+  const [impPool, setImpPool] = useState<{ per: string; ids: string[] }>({ per: "", ids: [] });
+  const impPer = abImp && actor ? `${battle.version}:${actor.id}:${JSON.stringify(imp)}` : "";
+  useEffect(() => {
+    if (!impPer || !actor || !imp) return;
+    let alive = true;
+    battleApi.targetsImp(battle.id, actor.id, imp)
+      .then((r) => { if (alive) setImpPool({ per: impPer, ids: r.bersagli }); })
+      .catch(() => { if (alive) setImpPool({ per: impPer, ids: [] }); });  // l'errore lo dice l'anteprima
+    return () => { alive = false; };
+  }, [impPer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pool = useMemo(() => (!actor ? [] : ab ? targetPool(battle, ab.bersagli) : abImp && impPool.per === impPer ? targetPool(battle, impPool.ids) : []),
+    [battle, actor, ab, abImp, impPool, impPer]);
   const maxT = maxTargets(abT);
   const chosen = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
   const why = actor && ab ? blocked(actor, ab, myTurn, forza) : null;
@@ -125,7 +137,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     setNodi([]);
     setGradoTxt("");
     setVals({});
-    const p = targetPool(battle, actor, a);
+    const p = targetPool(battle, a.bersagli);
     const keep = sel.filter((id) => p.some((x) => x.id === id)).slice(0, maxTargets(a) || 20);
     setSel(!keep.length && p.length === 1 ? [p[0].id] : keep);
   }
