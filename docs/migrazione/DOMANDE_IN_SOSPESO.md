@@ -1148,7 +1148,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 13. Un PNG ha la vita fuori dallo scontro? I PNG incontrati compaiono nei Legami? (23, 27)
 
-> **Risposta il 17/12: sì a entrambe: un PNG ha risorse correnti anche fuori dallo scontro, e un PNG visto entra nei Legami di chi lo vede.** *(La prima è D556; la seconda aspetta che cosa vuol dire «visto».)*
+> **Risposta il 17/12: sì a entrambe: un PNG ha risorse correnti anche fuori dallo scontro, e un PNG visto entra nei Legami di chi lo vede.** *(La prima è D556; la seconda aspetta che cosa vuol dire «visto»: domanda 16.)*
 
 - **Oggi:** un PNG fuori dallo scontro non ha HP correnti: curarlo fa 0 ma spende PM. I Legami del giocatore
   mostrano solo ciò che il Master collega.
@@ -1171,3 +1171,15 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
   (41–66) sono piccole rispetto ai colpi (450–950).
 - **Domande:** ogni quanti livelli arriva un talento, e lo sceglie il giocatore o il Master? La Fede di partenza di
   un Chierico è un valore del seme da cambiare (D26: lo cambio io come seme, se mi dici di farlo)?
+
+### 16. Che cosa vuol dire «un PNG visto», per i Legami? (da 13; D556)
+
+- **Oggi:** un PNG compare nei Legami di un PG solo se c'è un legame che lo nomina e che il PG vede. Il nome di ogni
+  PNG lo conosce ogni PG di partenza (regola `visione_partenza_entita`, D354, D371; `app/png_nomi.py`): la visione da
+  sola metterebbe in ogni mappa tutti i PNG del mondo. Lo studio della visione (STUDIO_VISIONE.md) dà quattro fonti
+  di una visione (il Master rivela, un'abilità percepisce, esserne parte, saperlo da un altro), ma nessuna dice
+  «l'ho incontrato»: il programma non registra chi ha visto chi.
+- **Domanda:** che cosa conta come «visto»? Proposte, anche insieme: (a) essere nello stesso scontro; (b) averlo
+  come bersaglio di un gesto, o esserlo di un suo gesto; (c) un «Presenta» del Master (una riga di visione «il Master
+  rivela»). Il dato nuovo sarebbe una riga per PG e PNG, con il momento e la fonte.
+- **Senza risposta:** i Legami restano come oggi.
