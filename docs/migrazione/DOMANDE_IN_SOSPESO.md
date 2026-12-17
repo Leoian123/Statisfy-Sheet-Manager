@@ -1101,6 +1101,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 10. Status e ricariche di uno scontro restano dopo la chiusura? (29)
 
+> **Risposta il 17/12: li consuma il tempo (D545).**
+
 - **Oggi:** gli status a turni («Scudo, 1 turno») restano addosso dopo la chiusura, e scalano col tempo che passa.
 - **Domanda:** alla chiusura finiscono gli status a turni, o il tempo li consuma (D15)?
 

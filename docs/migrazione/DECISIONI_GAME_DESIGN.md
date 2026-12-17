@@ -606,6 +606,8 @@ Veleno, Bruciatura, Sanguinamento e Rigenerazione agiscono per il tempo trascors
 
 Stordito, Sonno, Congelato, Silenzio, Provocato… restano addosso; il Master fa passare il tempo o li toglie a mano.
 
+*Precisata da D545* (vale per ogni status: la chiusura non consuma le durate).
+
 ---
 
 ## D50 — Morte e rinascita
@@ -5242,3 +5244,13 @@ L'autore (17/12), «Sì, anche il gesto». Estende D543 al gesto, l'azione fuori
 - **Vale l'ultima**: una nuova richiesta dello stesso personaggio sostituisce quella ancora aperta.
 - *Come è fatto.* D544-T.
 
+## D545 — La chiusura di uno scontro non consuma le durate
+
+L'autore (17/12), sulla domanda 10 del tavolo di gruppo del 16/12 («Li consuma il tempo»). Estende D49 a ogni status:
+
+- **Uno status a turni resta addosso dopo lo scontro** con la durata che gli resta: la chiusura non fa passare tempo,
+  e un turno sono 6 secondi di tempo di gioco come ogni altro (D15).
+- **Lo consuma il tempo che passa**: «Il tempo passa», il riposo, il turno di un incontro o lo scontro seguente. Se
+  nessun tempo passa fra due scontri, lo status entra nel secondo così com'era.
+- **Alla chiusura finiscono solo** gli status che finiscono con lo scontro (D51) e quelli che chi li mantiene non
+  segue più (D126). Il Master può sempre toglierne uno a mano (D49).
