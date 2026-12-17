@@ -1047,11 +1047,15 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 2. Abilità e status propri dei mostri nella Forgia? (8)
 
+> **Risposta il 17/12: sì, sul modello della creatura: valgono per tutti i suoi esemplari.** *(Da registrare come decisione.)*
+
 - **Oggi:** una creatura dell'incontro ha solo ciò che le dà il suo modello; il Master applica il resto a mano.
 - **Proposta:** l'esemplare (o il modello della creatura) concede abilità e status del catalogo come ogni fonte
   (D113). È un campo nuovo della creatura. Cambia che cosa sa fare un mostro senza che il Master intervenga.
 
 ### 3. Proteggere, provocare, intercettare: quale pezzo manca? (13)
+
+> **Risposta il 17/12: sì, l'operazione «reindirizza»; deve essere la funzione di un'abilità, non una mossa base dello scontro.** *(Da registrare come decisione.)*
 
 - **Oggi:** non esistono. La provocazione al tavolo è stata decisa a voce.
 - **Il pezzo che propongo:** un'operazione di `mech` «reindirizza» (chi colpisce un alleato colpisce invece me),
@@ -1059,6 +1063,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
   chiuso: va aggiunta una voce.
 
 ### 4. Tre effetti scritti che non diventano numeri (5)
+
+> **Risposta il 17/12: sì a tutti e tre: bonus % su una derivata, costo in PF a ogni uso, resistenza a un tipo di danno data da razza o oggetto.** *(Da registrare come decisione.)*
 
 - **a. Bonus in percentuale su una statistica derivata.** Oggi `aumenta` vale sulle statistiche; su una derivata
   (Regen, Iniziativa) no. Va esteso?
@@ -1070,11 +1076,15 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 5. Una correzione del Master porta un motivo? (19)
 
+> **Risposta il 17/12: sì, un motivo facoltativo che il registro mostra.** *(Da registrare come decisione.)*
+
 - **Oggi:** «Imposta HP» è un valore assoluto, senza causa nel registro; rialzare con una correzione non scrive
   «si rialza».
 - **Proposta:** un campo facoltativo «motivo» che il registro mostra. È un campo nuovo della correzione.
 
 ### 6. «A terra» del Master tiene gli HP che aveva?
+
+> **Risposta il 17/12: no, sono due cose diverse: «A terra» non porta gli HP a 0. Diventa uno status del catalogo, con la sua durata e ciò che lo toglie.** *(Da registrare come decisione.)*
 
 - **Oggi:** «A terra» mette il combattente a terra con gli HP di prima; una cura poi lo rialza senza la riga «si
   rialza», perché la sua vita non era a 0. Con «Imposta HP 0» invece la cura lo rialza come dice D399.
@@ -1082,17 +1092,23 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 7. La riga «Master: ultima azione annullata.» la leggono i giocatori? (9)
 
+> **Risposta il 17/12: sì, resta visibile a tutti.** *(Da registrare come decisione.)*
+
 - **Oggi:** sì, a tutti. Un giocatore sa che il Master ha annullato qualcosa.
 - **Senza risposta:** resta visibile. Nasconderla lascerebbe i giocatori con un registro che cambia senza
   spiegazione.
 
 ### 8. «Annulla ultima azione» rifà il tiro? (32)
 
+> **Risposta il 17/12: conserva i tiri: la stessa azione ripetuta riusa gli stessi dadi.** *(Da registrare come decisione.)*
+
 - **Oggi:** annullare e ripetere ritira il dado: chi annulla può ritentare l'esito.
 - **Alternativa:** l'annullamento conserva i tiri, e la stessa azione ripetuta li riusa. Cambia se Annulla serve a
   correggere un errore di mano o anche a ritentare.
 
 ### 9. Come si chiude uno scontro: esiti ed EXP (11)
+
+> **Risposta il 17/12: servono gli esiti «allenamento» e «resa», con la loro EXP; il bottino dell'incontro arriva da solo alla vittoria, e il Master lo può distribuire.** *(Da registrare come decisione.)*
 
 - **Oggi:** lo scontro si chiude solo dal Master (ora con una proposta in alto quando un lato non ha nessuno in
   piedi); senza un esito l'EXP è 0; il bottino scritto nell'incontro non arriva.
@@ -1108,12 +1124,16 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 11. Le offerte che non sono oggetti: razza, patto, «Rimanda» (22)
 
+> **Risposta il 17/12: sì a tutti e tre: un'offerta può dare una fonte (razza, titolo…), c'è l'esito «Rimanda», e il cambio di razza lascia una riga di storia.** *(Da registrare come decisione.)*
+
 - **Oggi:** una scelta di trama si offre come un oggetto («Dà: 1 × Simbolo Sacro»); l'offerta ha due esiti,
   Accetta e Rifiuta. La razza si cambia a mano e la vecchia non lascia storia (D538).
 - **Domande:** un'offerta può dare una razza (o un'altra fonte)? Serve l'esito «Rimanda» (D13 dice tre esiti per
   una richiesta)? Il cambio di razza lascia una riga di storia?
 
 ### 12. Missioni: chi chiude e chi spunta (14)
+
+> **Risposta il 17/12: sì a tutti e tre: il programma propone al Master di chiudere quando i passi sono fatti, chiudere ritira le offerte aperte, e il giocatore propone un passo fatto come richiesta.** *(Da registrare come decisione.)*
 
 - **Oggi:** una missione con tutti i passi fatti resta aperta; le offerte aperte non si ritirano con la missione; un
   passo rinominato non cambia le partecipazioni aperte; i passi li spunta solo il Master.
@@ -1122,6 +1142,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 13. Un PNG ha la vita fuori dallo scontro? I PNG incontrati compaiono nei Legami? (23, 27)
 
+> **Risposta il 17/12: sì a entrambe: un PNG ha risorse correnti anche fuori dallo scontro, e un PNG visto entra nei Legami di chi lo vede.** *(Da registrare come decisione.)*
+
 - **Oggi:** un PNG fuori dallo scontro non ha HP correnti: curarlo fa 0 ma spende PM. I Legami del giocatore
   mostrano solo ciò che il Master collega.
 - **Domande:** il PNG ha risorse correnti come un PG fuori scontro? Un PNG incontrato entra nei Legami di chi l'ha
@@ -1129,11 +1151,15 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 14. Vita dei nemici e probabilità nell'anteprima (10, 17)
 
+> **Risposta il 17/12: sì a entrambe: l'anteprima include i critici, e i tiri si salvano e si mostrano nel Registro.** *(Da registrare come decisione.)*
+
 - **Oggi:** i giocatori vedono la vita dei nemici secondo la visione (D354); i d100 tirati non si salvano.
 - **Domande:** la percentuale «di colpire» deve includere i critici? I tiri fatti si salvano e si mostrano (per
   verificare la «sfortuna»)?
 
 ### 15. Talenti e Fede del Chierico (16; talenti ai turni T90–T93)
+
+> **Risposta il 17/12: il talento lo sceglie il Master, con un promemoria del programma su a chi spetta (il ritmo è un valore del seme); la Fede resta com'è, la sblocca il dio, e va solo resa visibile.** *(Da registrare come decisione.)*
 
 - **Oggi:** il ritmo dei talenti e chi li sceglie non è scritto; la Fede di un Chierico nuovo resta 0, e le sue cure
   (41–66) sono piccole rispetto ai colpi (450–950).
