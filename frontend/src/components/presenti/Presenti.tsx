@@ -68,7 +68,9 @@ export function Presenti() {
             <li key={x.id} className="pr-riga" title={[`${x.nome}: ${x.calendario}`, x.gruppo ? `Gruppo: ${x.gruppo.nome}` : "",
               x.escluso_da ? `Non conta durante «${x.escluso_da.testo || "l'evento"}» (non partecipa)` : ""].filter(Boolean).join("\n")}>
               <span className="small pr-nome">{x.nome}</span>
-              <span className="xs muted mono">{scartoBreve(x.scarto)}</span>
+              {/* rilievo 12 del 16/12: lo scarto dice rispetto a che cosa */}
+              <span className="xs muted mono" title="Distanza dalla frontiera: il presente più indietro fra chi conta (D470)">
+                {x.scarto != null && scartoBreve(x.scarto) !== "—" ? `${scartoBreve(x.scarto)} ${x.scarto < 0 ? "dietro" : "oltre"} la frontiera` : scartoBreve(x.scarto)}</span>
               {x.fermo && <span className="chip violet" title="Fermo nel tempo: non vive tempo (D471)">fermo</span>}
               {x.escluso_da && <span className="chip muted">evento</span>}
               <label className="xs row" title="Conta per la frontiera (D470): togli chi è assente a lungo">

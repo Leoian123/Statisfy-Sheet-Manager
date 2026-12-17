@@ -1029,3 +1029,109 @@ Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Sce
   (un id con la sua chiave esterna); (3) la dotazione come classe madre comune alle classi di partenza: nessun pezzo
   nuovo, ma oggi una madre vincola soltanto (D80) e non consegna, e «classe» cambierebbe significato.
 - **Cosa cambia al tavolo:** il Master scrive il kit una volta sola, e vale anche per le classi nuove.
+
+## Dal tavolo di gruppo del 16/12/2026 (Sessione 01)
+
+Rilievi del Supervisor in `docs/sessioni/Gruppo/Sessione_01/supervisor-fine-100.md` (il numero fra parentesi). Le
+correzioni di sola costruzione sono la scelta tecnica 5835. Qui restano le scelte che cambiano una regola o il modello
+dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché non rispondi.
+
+### 1. L'Improvvisa del giocatore diventa una richiesta al Master? (4, 25)
+
+- **Oggi:** il giocatore compone l'incantesimo, ma «Lancia» è solo del Master (D401: il livello lo conferma lui), e
+  al Master non arriva niente. Il Master lo ricompone da zero.
+- **Proposta:** un tipo nuovo di richiesta (D13), «incantesimo improvvisato», con la composizione del giocatore; il
+  Master la apre già compilata e la lancia o la rifiuta. È un tipo nuovo nel vocabolario delle richieste.
+
+### 2. Abilità e status propri dei mostri nella Forgia? (8)
+
+- **Oggi:** una creatura dell'incontro ha solo ciò che le dà il suo modello; il Master applica il resto a mano.
+- **Proposta:** l'esemplare (o il modello della creatura) concede abilità e status del catalogo come ogni fonte
+  (D113). È un campo nuovo della creatura. Cambia che cosa sa fare un mostro senza che il Master intervenga.
+
+### 3. Proteggere, provocare, intercettare: quale pezzo manca? (13)
+
+- **Oggi:** non esistono. La provocazione al tavolo è stata decisa a voce.
+- **Il pezzo che propongo:** un'operazione di `mech` «reindirizza» (chi colpisce un alleato colpisce invece me),
+  con una condizione; la provocazione sarebbe uno status con quella operazione. Il vocabolario delle operazioni è
+  chiuso: va aggiunta una voce.
+
+### 4. Tre effetti scritti che non diventano numeri (5)
+
+- **a. Bonus in percentuale su una statistica derivata.** Oggi `aumenta` vale sulle statistiche; su una derivata
+  (Regen, Iniziativa) no. Va esteso?
+- **b. Un costo in PF «a ogni cura».** Oggi il costo di un'abilità è in risorse; il «sangue» del Chierico l'ha
+  tolto il Master a mano. Un costo in HP è una risorsa come le altre?
+- **c. Resistenza a un tipo di danno data da una razza o da un oggetto.** Oggi le resistenze stanno sul
+  combattente; una concessione di razza o di oggetto non le dà. Serve una concessione «resistenza (tipo, valore)».
+- **Senza risposta:** restano descrizioni, e il Master le applica a mano.
+
+### 5. Una correzione del Master porta un motivo? (19)
+
+- **Oggi:** «Imposta HP» è un valore assoluto, senza causa nel registro; rialzare con una correzione non scrive
+  «si rialza».
+- **Proposta:** un campo facoltativo «motivo» che il registro mostra. È un campo nuovo della correzione.
+
+### 6. «A terra» del Master tiene gli HP che aveva?
+
+- **Oggi:** «A terra» mette il combattente a terra con gli HP di prima; una cura poi lo rialza senza la riga «si
+  rialza», perché la sua vita non era a 0. Con «Imposta HP 0» invece la cura lo rialza come dice D399.
+- **Domanda:** «A terra» deve portare gli HP a 0 (come un colpo che abbatte), o sono due cose diverse?
+
+### 7. La riga «Master: ultima azione annullata.» la leggono i giocatori? (9)
+
+- **Oggi:** sì, a tutti. Un giocatore sa che il Master ha annullato qualcosa.
+- **Senza risposta:** resta visibile. Nasconderla lascerebbe i giocatori con un registro che cambia senza
+  spiegazione.
+
+### 8. «Annulla ultima azione» rifà il tiro? (32)
+
+- **Oggi:** annullare e ripetere ritira il dado: chi annulla può ritentare l'esito.
+- **Alternativa:** l'annullamento conserva i tiri, e la stessa azione ripetuta li riusa. Cambia se Annulla serve a
+  correggere un errore di mano o anche a ritentare.
+
+### 9. Come si chiude uno scontro: esiti ed EXP (11)
+
+- **Oggi:** lo scontro si chiude solo dal Master (ora con una proposta in alto quando un lato non ha nessuno in
+  piedi); senza un esito l'EXP è 0; il bottino scritto nell'incontro non arriva.
+- **Domande:** servono esiti come «allenamento» o «resa», con quale EXP? Il bottino dell'incontro arriva da solo
+  alla vittoria, o lo distribuisce il Master?
+
+### 10. Status e ricariche di uno scontro restano dopo la chiusura? (29)
+
+- **Oggi:** gli status a turni («Scudo, 1 turno») restano addosso dopo la chiusura, e scalano col tempo che passa.
+- **Domanda:** alla chiusura finiscono gli status a turni, o il tempo li consuma (D15)?
+
+### 11. Le offerte che non sono oggetti: razza, patto, «Rimanda» (22)
+
+- **Oggi:** una scelta di trama si offre come un oggetto («Dà: 1 × Simbolo Sacro»); l'offerta ha due esiti,
+  Accetta e Rifiuta. La razza si cambia a mano e la vecchia non lascia storia (D538).
+- **Domande:** un'offerta può dare una razza (o un'altra fonte)? Serve l'esito «Rimanda» (D13 dice tre esiti per
+  una richiesta)? Il cambio di razza lascia una riga di storia?
+
+### 12. Missioni: chi chiude e chi spunta (14)
+
+- **Oggi:** una missione con tutti i passi fatti resta aperta; le offerte aperte non si ritirano con la missione; un
+  passo rinominato non cambia le partecipazioni aperte; i passi li spunta solo il Master.
+- **Domande:** la missione si chiude da sola quando tutti i passi sono fatti, o lo propone al Master? Chiuderla
+  ritira le sue offerte? Il giocatore può spuntare un passo (come proposta al Master)?
+
+### 13. Un PNG ha la vita fuori dallo scontro? I PNG incontrati compaiono nei Legami? (23, 27)
+
+- **Oggi:** un PNG fuori dallo scontro non ha HP correnti: curarlo fa 0 ma spende PM. I Legami del giocatore
+  mostrano solo ciò che il Master collega.
+- **Domande:** il PNG ha risorse correnti come un PG fuori scontro? Un PNG incontrato entra nei Legami di chi l'ha
+  visto (con la visione di D354)?
+
+### 14. Vita dei nemici e probabilità nell'anteprima (10, 17)
+
+- **Oggi:** i giocatori vedono la vita dei nemici secondo la visione (D354); i d100 tirati non si salvano.
+- **Domande:** la percentuale «di colpire» deve includere i critici? I tiri fatti si salvano e si mostrano (per
+  verificare la «sfortuna»)?
+
+### 15. Talenti e Fede del Chierico (16; talenti ai turni T90–T93)
+
+- **Oggi:** il ritmo dei talenti e chi li sceglie non è scritto; la Fede di un Chierico nuovo resta 0, e le sue cure
+  (41–66) sono piccole rispetto ai colpi (450–950).
+- **Domande:** ogni quanti livelli arriva un talento, e lo sceglie il giocatore o il Master? La Fede di partenza di
+  un Chierico è un valore del seme da cambiare (D26: lo cambio io come seme, se mi dici di farlo)?

@@ -92,3 +92,25 @@ def test_l_improvvisato_chiede_i_suoi_bersagli_al_server(client, master, p1):
     altro = next(k for k in alleati if k != "p1")
     r = client.post(f"/api/scontri/{sc['id']}/bersagli", json={"attore": altro, "improvvisato": _def(c)}, headers=p1)
     assert r.status_code == 403, r.text
+
+
+def test_la_correzione_del_master_non_dice_ai_giocatori_la_vita_che_non_vedono(client, master, p1):
+    """Rilievo 9 del 16/12 (D354): «Master: Lupo — HP 1234» arrivava a tutti. Chi non vede esatta la vita del nemico
+    legge la correzione senza il numero; il Master e chi vede la vita (il proprio PG) la leggono intera."""
+    sc = start(client, master)
+    r = client.post(f"/api/scontri/{sc['id']}/combattenti/n1", json={"version": sc["version"], "hp": 37}, headers=master)
+    assert r.status_code == 200, r.text
+    sc = r.json()
+    r = client.post(f"/api/scontri/{sc['id']}/combattenti/p1", json={"version": sc["version"], "hp": 5}, headers=master)
+    assert r.status_code == 200, r.text
+
+    def righe(h):
+        st = client.get("/api/scontri/attivo", headers=h).json()["scontro"]["state"]
+        return [x["t"] for x in st["registro"] if x["t"].startswith("Master:")]
+
+    nome = sc["state"]["combattenti"]["n1"]["nome"]
+    assert any(f"{nome} — HP 37" in t for t in righe(master))
+    del_giocatore = righe(p1)
+    assert not any("HP 37" in t for t in del_giocatore)
+    assert any(f"{nome} — HP corretti" in t for t in del_giocatore)
+    assert any("— HP 5" in t for t in del_giocatore)  # la vita del proprio PG la vede

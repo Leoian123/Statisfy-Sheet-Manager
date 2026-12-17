@@ -15,7 +15,7 @@ import { gradoScelto, puoFrazionare } from "../../lib/lancio";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
 import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
-import { ni, shieldOf, statusTip } from "./CombatantCard";
+import { durataChip, ni, shieldOf, statusTip } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
 type Cmd = "attacca" | "magia" | "abilita" | "oggetti" | "mantieni" | "pet" | "improvvisa";
@@ -186,7 +186,9 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
         <span className="b1-tn">{c.nome}</span>
         <span className="b1-hp"><i style={{ width: `${vitaPct(c)}%` }} /></span>
         {/* Scelta 5833: il segno ha sempre il suo posto, vuoto o pieno, così il gettone non si allunga */}
-        <span className={`b1-mark${!on && !c.vivo ? " down" : ""}`}>{on ? "bersaglio" : !c.vivo ? "a terra" : ""}</span>
+        {/* rilievo 6 del 16/12: gli status si vedono anche sul campo, non solo nella scheda (il dettaglio nel title) */}
+        <span className={`b1-mark${!on && !c.vivo ? " down" : !on && c.status.length ? " st" : ""}`}>
+          {on ? "bersaglio" : !c.vivo ? "a terra" : c.status.length ? `✦ ${c.status.length} status` : ""}</span>
       </button>
     );
   };
@@ -231,6 +233,16 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                   <small>MP {nRes(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
                 </span>
               )}
+              {/* rilievo 6 del 16/12: status e scudo nella riga del compagno, con la durata; il dettaglio nel title */}
+              {(c.status.length > 0 || shieldOf(c) > 0) && (
+                <span className="b1-schips">
+                  {shieldOf(c) > 0 && <span className="chip good" title={`Scudo: assorbe ${nRes(shieldOf(c))}`}>⛨ {nRes(shieldOf(c))}</span>}
+                  {c.status.filter((x) => !x.mod?.scudo).map((x) => (
+                    <span key={x.istanza ?? x.nome} className={`chip${x.polarita === "cattivo" ? " bad" : x.polarita === "buono" ? " good" : ""}`}
+                      title={statusTip(x)}>{x.nome} · {durataChip(x)}</span>
+                  ))}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -244,6 +256,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                   const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" ? 1 : usable.filter((a) => ofCmd(a, c)).length;
                   return (
                     <button key={c} type="button" role="menuitem" className={`b1-ci${cmd === c ? " on" : ""}`} disabled={!n || !!reazioni}
+                      title={!n ? `${actor.nome} non ha nulla da usare con «${CMD_LABEL[c]}».` : undefined}
                       onClick={() => chooseCmd(c)}>{cmd === c ? "▶ " : ""}{CMD_LABEL[c]}</button>
                   );
                 })}
@@ -300,7 +313,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
               <button key={a.id} type="button" className={`b1-si${abName === a.id ? " on" : ""}${no ? " off" : ""}`}
                 onClick={() => pickAb(a)} title={[a.descrizione, testoUsi(a, scorre), no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>
                 <span>{abName === a.id ? "▶ " : ""}{a.nome}</span>
-                <small className="muted">{cd ? `⏳${cd}${restano ? ` · ${quantiUsi(restano)}` : ""}` : restano ? `⏳ · ${quantiUsi(restano)}` : costText(a).replace("gratis", "")}</small>
+                {/* rilievo 7 del 16/12: il motivo di un'abilità che ora non si usa si legge accanto, non solo nel title */}
+                <small className={no ? "warn" : "muted"}>{no ? no : cd ? `⏳${cd}${restano ? ` · ${quantiUsi(restano)}` : ""}` : restano ? `⏳ · ${quantiUsi(restano)}` : costText(a).replace("gratis", "")}</small>
               </button>
             );
           })}
@@ -364,7 +378,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                   ))}
                 </div>
               )}
-              {ab.bersaglio?.lato !== "se" && !ab.oggetto && (
+              {/* «Per stordire» vale per un colpo: si offre quando l'anteprima dice un danno (non per una cura) */}
+              {ab.bersaglio?.lato !== "se" && !ab.oggetto && (!pv || Object.values(pv.stima).some((x) => "danno" in x)) && (
                 <label className="row small" style={{ gap: 6 }}
                   title="D506: il colpo che lo porterebbe a 0 Vita lo lascia a 0, «Privo di sensi» fino alla fine dello scontro (o finché il Master lo toglie); alla chiusura parte «catturato»">
                   <input type="checkbox" checked={stordire} onChange={(e) => setStordire(e.target.checked)} />

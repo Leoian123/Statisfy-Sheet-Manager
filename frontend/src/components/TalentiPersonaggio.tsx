@@ -73,7 +73,8 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
     setAperto(true);
     setRarita(DELLA_DEFINIZIONE);
     const r = await carica();
-    if (r) setScelto(r.talenti.find((t) => !motivoNonDare(t, tipo, id))?.id ?? null);
+    // rilievo 30 del 16/12: nessun talento scelto in partenza, così «Dai» senza una scelta non assegna il primo
+    if (r) setScelto(null);
   }
   async function dai() {
     if (scelto == null) return;

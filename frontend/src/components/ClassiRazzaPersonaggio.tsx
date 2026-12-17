@@ -4,6 +4,7 @@
    creandola al volo** scrivendone il nome; il giocatore propone una classe, e la proposta arriva al Master fra le
    richieste. La razza non si chiede: si cambia solo in gioco (D538).
    Sotto, in grigio, classe e razza scritte sulla scheda prima del catalogo: dato di prima, solo da leggere. */
+import { TipRow } from "./TipRow";
 import { useId, useState } from "react";
 import { classiApi, razzeApi, richiesteCatalogoApi, type ClassePosseduta, type Quale, type TipoVoce } from "../api/classi";
 import type { Character } from "../api/types";
@@ -117,8 +118,13 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
           </ul>
         )}
         <div className="og-info">
-          <Kv k="Razza"><span title={c.razza ? [c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)].filter(Boolean).join("\n") : undefined}>
-            {c.razza ? `${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}` : "nessuna"}</span></Kv>
+          {/* rilievo 21 del 16/12: la descrizione della razza in un tooltip vero (mouse e tastiera), non nel solo title */}
+          {c.razza && [c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)].some(Boolean) ? (
+            <TipRow className="cr-razza" tip={[c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)]
+              .filter(Boolean).map((t, i) => <p key={i} className="xs">{t}</p>)}>
+              <Kv k="Razza">{`${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}`}</Kv>
+            </TipRow>
+          ) : <Kv k="Razza">{c.razza ? `${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}` : "nessuna"}</Kv>}
         </div>
         {!aperto && (
           <div className="row">

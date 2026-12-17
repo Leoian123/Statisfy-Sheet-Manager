@@ -52,7 +52,8 @@ export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" 
   if (ta.length) groups.push({ label: "Talenti", items: ta });
   // D499: le copie che porta (per id), con il bonus 0 come titoli e talenti: lo propone il giocatore
   const og: AttachItem[] = (c.oggetti || []).map((o) => ({ key: "og:" + o.id, kind: "Oggetto", istanza_id: o.id, name: o.nome,
-    sub: o.indossata.length ? "indossato" : "nella borsa", mod: 0, text: o.descrizione || "Oggetto posseduto" }));
+    // rilievo 20 del 16/12: di una pila si legge quanti ne ha (Aurum × 120), non solo dove sta
+    sub: `${o.quantita > 1 ? `× ${o.quantita.toLocaleString("it-IT")} · ` : ""}${o.indossata.length ? "indossato" : "nella borsa"}`, mod: 0, text: o.descrizione || "Oggetto posseduto" }));
   if (og.length) groups.push({ label: "Oggetti", items: og });
   const st: AttachItem[] = [];
   if (luck != null) {

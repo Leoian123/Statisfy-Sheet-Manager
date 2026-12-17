@@ -82,16 +82,21 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
     refreshChars();
   }
 
+  // rilievo 31 del 16/12: la conferma resta accanto al pulsante (l'avviso in basso a destra a volte non si vedeva,
+  // o copriva i «+»), finché non si distribuisce di nuovo
+  const [fatto, setFatto] = useState<string | null>(null);
   async function confirm() {
     const alloc = Object.fromEntries(Object.entries(pending).filter(([, v]) => v > 0));
     const res = await run(() => api.distribute(c.id, alloc));
     if (!res) return;
     onChange(res);
     setPending({});
-    toast("SISTEMA", ["Distribuzione confermata.", Object.entries(alloc).map(([k, v]) => `${k} +${v}`).join(" · ")]);
+    const riga = Object.entries(alloc).map(([k, v]) => `${k} +${v}`).join(" · ");
+    setFatto(riga);
+    toast("SISTEMA", ["Distribuzione confermata.", riga]);
   }
 
-  const inc = (code: string) => { if (left > 0) setPending((p) => ({ ...p, [code]: (p[code] || 0) + 1 })); };
+  const inc = (code: string) => { if (left > 0) { setFatto(null); setPending((p) => ({ ...p, [code]: (p[code] || 0) + 1 })); } };
   const dec = (code: string) => setPending((p) => ((p[code] || 0) > 0 ? { ...p, [code]: p[code] - 1 } : p));
 
   const L = rules?.level;
@@ -171,6 +176,7 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
       <div className="row">
         <button type="button" className="btn primary" disabled={pend <= 0 || busy} onClick={confirm}>Conferma distribuzione</button>
         <button type="button" className="btn ghost" disabled={pend <= 0 || busy} onClick={() => setPending({})}>Annulla</button>
+        {fatto && <span className="hint good" role="status">Distribuzione confermata: {fatto}</span>}
       </div>
       <InlineError message={error} />
     </Win>

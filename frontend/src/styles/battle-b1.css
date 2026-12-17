@@ -143,3 +143,10 @@
   .b1-actions .btn { flex: 1; }
   .b1-ci, .b1-si, .b1-actions .btn, .b1-tab, .b1-tok { min-height: 44px; }
 }
+
+/* Rilievo 6 del tavolo di gruppo del 16/12: status e scudo nella riga del compagno */
+.b1-schips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.b1-schips .chip { font-size: var(--fs-xs); padding: 0 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b1-mark.st { color: var(--violet); font-weight: 500; }
+.b1-si small.warn { color: var(--warn); font-family: var(--font-body); }
+.b1-fine { flex: none; margin-left: auto; white-space: nowrap; padding-inline: 10px; }

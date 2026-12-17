@@ -90,6 +90,21 @@ export function Scontro() {
   usePolling(load, 3000, [load]);
   useEffect(() => { load(); }, [guarda, load]);
 
+  /** «Passa» (tavolo di gruppo del 16/12, rilievo 2): se intanto lo scontro è cambiato altrove (il Master ha corretto
+   *  qualcosa: il server risponde 409) ma il turno è ancora lo stesso, si ripete con lo stato nuovo invece di perdere
+   *  il clic. Se il turno è cambiato, l'errore resta: il turno l'ha chiuso qualcun altro. */
+  async function passa(b: Battle): Promise<Battle> {
+    try {
+      return await battleApi.endTurn(b.id, b.version);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 409) throw e;
+      const ora = (await battleApi.active(come.current, guardaRef.current)).scontro;
+      const stesso = !!ora && ora.id === b.id && ora.state.round === b.state.round && ora.state.turno === b.state.turno;
+      if (!stesso) throw e;
+      return battleApi.endTurn(ora.id, ora.version);
+    }
+  }
+
   async function run(fn: () => Promise<Battle>) {
     mutations.current += 1;
     setBusy(true);
@@ -143,6 +158,8 @@ export function Scontro() {
     { k: "det", label: "Dettaglio" }, { k: "log", label: "Registro" }, ...(b.master ? [{ k: "master" as const, label: "Master" }] : []),
   ];
   const tabOn = tab === "master" && !b.master ? "det" : tab;
+  const inPiedi = (lato: string) => Object.values(st.combattenti).some((c) => c.lato === lato && c.vivo && !c.uscito);
+  const finito = !inPiedi("nemici") ? "Nessun nemico in piedi" : !inPiedi("alleati") ? "Nessun alleato in piedi" : null;
 
   return (
     <div className="b1-root">
@@ -150,6 +167,11 @@ export function Scontro() {
       <div className="b1-top">
         <span className="b1-round">Round {st.round}</span>
         <TurnStrip battle={b} />
+        {/* rilievo 11 del 16/12: quando un lato non ha più nessuno in piedi, la chiusura si propone (la decide il Master) */}
+        {b.master && finito && (
+          <button type="button" className="btn danger b1-fine" onClick={() => { setTab("master"); setChiudi(true); }}
+            title={`${finito}: apre la conferma di chiusura nel pannello Master`}>Chiudi lo scontro</button>
+        )}
       </div>
       <Pending battle={b} onInterrompi={b.master ? (cid) => { void run(() => battleApi.adjust(b.id, b.version, cid, { interrompi: true })); } : undefined} />
 
@@ -158,7 +180,7 @@ export function Scontro() {
           onAct={(ab, tg, tiri, forza, nodi, grado, stordire) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onImprovvisa={(d, tg, tiri, forza) => actor ? run(() => battleApi.actImp(b.id, b.version, actor.id, d, tg, tiri, forza)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
-          onEndTurn={() => run(() => battleApi.endTurn(b.id, b.version))}
+          onEndTurn={() => run(() => passa(b))}
           onPet={(chiama, esemplareId, cid, oltre) => {
             if (!actor) return;
             run(() => (chiama ? battleApi.chiamaPet(b.id, b.version, actor.id, esemplareId, oltre)

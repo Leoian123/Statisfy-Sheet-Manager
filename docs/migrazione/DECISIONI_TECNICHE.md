@@ -5934,6 +5934,36 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
 
   Nessuna regola cambia.
 
+5835. **Correzioni di costruzione dal tavolo di gruppo del 16/12** (Sessione 01; numeri dei rilievi del Supervisor in
+  `docs/sessioni/Gruppo/Sessione_01/supervisor-fine-100.md`). Nessuna regola cambia, nessun dato nuovo.
+  - **Rilievo 9, la correzione del Master e la visione (D354).** «Master: Lupo — HP 230» arrivava a ogni lettore.
+    Ora la riga di `adjust` porta la riserva del registro (`ris`, già usata dal motore): chi non vede esatto il campo
+    di quel combattente legge «HP corretti» senza il numero. Il campo è «vita» se la correzione tocca gli HP,
+    altrimenti «risorse». Se la stessa correzione tocca HP e MP, la riserva segue la vita: chi vede la vita ma non
+    le risorse legge anche l'MP. Caso raro, accettato. La riga «Master: ultima azione annullata.» resta a tutti: se
+    nasconderla è una domanda all'autore (DOMANDE_IN_SOSPESO, «Dal tavolo di gruppo del 16/12»).
+  - **Rilievo 2, «Passa» perso.** Se il server risponde 409 perché lo scontro è cambiato nel frattempo (una
+    correzione del Master), il client rilegge lo scontro e, se è ancora lo stesso round e lo stesso turno, ripete
+    «Passa» con la versione nuova. Se il turno è cambiato, l'errore resta. La causa del rilievo è un'ipotesi: il 409
+    era l'unico modo di perdere il clic che il codice mostra.
+  - **Rilievo 6.** La riga di ogni compagno nella finestra di stato mostra scudo e status con la durata (il dettaglio
+    nel title); sul campo, il gettone dice «✦ n status» quando non dice «bersaglio» o «a terra».
+  - **Rilievo 7.** Accanto a un'abilità che ora non si usa si legge il motivo che `blocked()` già calcolava; un
+    comando spento dice perché nel title.
+  - **Rilievo 11.** Quando un lato non ha nessuno in piedi, il Master vede «Chiudi lo scontro» nella barra in alto:
+    apre la stessa conferma del pannello Master. Lo scontro non si chiude da solo (D10: il Master giudica).
+  - **Rilievo 12.** Lo scarto dei Presenti dice «oltre la frontiera» o «dietro la frontiera».
+  - **Rilievo 20.** In Gioca una pila mostra la quantità («× 120 · nella borsa»).
+  - **Rilievo 21.** La descrizione della razza sta in un tooltip che si apre anche con la tastiera (`TipRow`).
+  - **Rilievo 24.** Il modulo del Diario non usa più il controllo del browser: il titolo vuoto lo dice il messaggio
+    accanto al pulsante, e il cursore torna sul titolo.
+  - **Rilievo 30.** «+ Dai talento» si apre senza un talento scelto.
+  - **Rilievo 31.** Dopo «Conferma distribuzione» la conferma resta accanto al pulsante, oltre all'avviso.
+  - «Per stordire» (D506) si offre solo quando l'anteprima stima un danno, non per una cura.
+  - **Rilievo 26 non toccato.** «Il tempo passa» parte già da chi è al tavolo (D510: la sessione in corso, o chi conta
+    nel tempo); al tavolo i sei PG del seme contavano nel tempo, e senza una sessione aperta venivano proposti. È un
+    dato (chi conta), non un difetto del pannello.
+
 ---
 
 ## Domande aperte

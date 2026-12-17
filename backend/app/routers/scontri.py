@@ -1048,6 +1048,9 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     cs = pull(db, state)
     parts = []
     riservate = []  # le parti che nominano uno status nascosto: il registro le mostra solo al Master (D53)
+    # D354 (tavolo di gruppo del 16/12, rilievo 9): le parti che dicono un valore; chi non vede esatto quel campo del
+    # combattente legge la stessa riga senza il numero
+    senza_valori: dict[str, str] = {}
     for k in ("hp", "mp", "sp"):
         v = getattr(data, k)
         if v is None:
@@ -1058,6 +1061,7 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
         c[k] = min(massimo, v)
         parts.append(f"{k.upper()} {rules.fmt_res(c[k])}" + (
             f" (chiesti {rules.fmt_res(v)}: il massimo è {rules.fmt_res(massimo)})" if v > massimo else ""))
+        senza_valori[parts[-1]] = f"{k.upper()} corretti"
     if data.rimuovi_istanza is not None:
         via = [x for x in c.get("status") or [] if x.get("istanza") == data.rimuovi_istanza]
         if not via:
@@ -1094,14 +1098,22 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             c["hp"] = 1
         parts.append("in piedi" if data.vivo else "a terra")
     if parts:
+        def con_riserva(riga: dict, quali: list[str]) -> dict:
+            if not any(x in senza_valori for x in quali):
+                return riga
+            campo = "vita" if data.hp is not None else "risorse"
+            alt = f"Master: {c['nome']} — {', '.join(senza_valori.get(x, x) for x in quali)}."
+            return {**riga, "ris": {"di": [cid], "campo": campo, "alt": alt}}
+
         riga = {"r": state.get("round", 1), "k": "master", "t": f"Master: {c['nome']} — {', '.join(parts)}."}
         pubbliche = [x for x in parts if x not in riservate]
         if riservate:
             state.setdefault("registro", []).append({**riga, "per": "master"})
             if pubbliche:
-                state["registro"].append({**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"})
+                state["registro"].append(con_riserva(
+                    {**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"}, pubbliche))
         else:
-            state.setdefault("registro", []).append(riga)
+            state.setdefault("registro", []).append(con_riserva(riga, parts))
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 
