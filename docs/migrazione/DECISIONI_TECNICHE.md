@@ -2530,8 +2530,8 @@ due tipi di richiesta nuovi, `recupero` e `progresso_routine`, nel vincolo dei t
 Realizza **D543** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)). Revisione **0138**: il tipo di richiesta
 `improvvisato` nel vincolo dei tipi di decisione.
 
-- **La richiesta** (`app/routers/scontri.py`, `POST /api/scontri/{id}/improvvisato/chiedi`): il giocatore di quel
-  il turno manda la definizione (D401), i bersagli, i gradi del paradigma e il grado di lancio. Il server la prova
+- **La richiesta** (`app/routers/scontri.py`, `POST /api/scontri/{id}/improvvisato/chiedi`): il giocatore del
+  personaggio manda la definizione (D401), i bersagli, i gradi del paradigma e il grado di lancio. Il server la prova
   come un'anteprima (una definizione che non si può lanciare non diventa richiesta) e apre la richiesta con il
   contenuto `ContenutoImprovvisato` {scontro_id, combattente_id, pg_id, definizione, bersagli, nodi, grado_lancio}.
   Un'altra richiesta aperta dello stesso combattente nello stesso scontro si ritira: vale l'ultima.
