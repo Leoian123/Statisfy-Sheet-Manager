@@ -556,3 +556,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D541 | Il recupero di chi è indietro | [game design](DECISIONI_GAME_DESIGN.md) + D541-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D542 | Le letture che osservano | [game design](DECISIONI_GAME_DESIGN.md) |
 | D543 | L'improvvisato del giocatore è una richiesta al Master | [game design](DECISIONI_GAME_DESIGN.md) + D543-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D544 | Anche fuori dagli scontri l'improvvisato del giocatore è una richiesta | [game design](DECISIONI_GAME_DESIGN.md) + D544-T ([tecniche](DECISIONI_TECNICHE.md)) |

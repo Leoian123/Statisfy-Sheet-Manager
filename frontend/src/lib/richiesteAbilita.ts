@@ -161,6 +161,6 @@ export function testoRisultato(tipo: string | null | undefined, risultato: unkno
   if (tipo === "specializzazione") return `La specializzazione del ciclo ${r.ciclo ?? ""} è assegnata${r.definizione_creata ? ": l'abilità che concede è nata nel catalogo" : ""}. Il personaggio ha l'abilità che concede, il ciclo è chiuso e l'abilità del ciclo resta al grado X, padroneggiata. Per un nuovo ciclo si torna ai fondamentali.`.replace("  ", " ");
   if (tipo === "miracolo") return r.istanza_id != null ? "Il miracolo è nel catalogo e il personaggio lo conosce dal grado I." : "Il miracolo è nel catalogo.";
   // D543: l'improvvisato è partito nello scontro; il registro dice che cosa è successo
-  if (tipo === "improvvisato") return ["Lanciato nello scontro.", ...(Array.isArray(r.eventi) ? (r.eventi as string[]) : [])].join(" ");
+  if (tipo === "improvvisato") return [r.scontro_id != null ? "Lanciato nello scontro." : "Lanciato fuori dagli scontri.", ...(Array.isArray(r.eventi) ? (r.eventi as string[]) : [])].join(" ");
   return "";
 }

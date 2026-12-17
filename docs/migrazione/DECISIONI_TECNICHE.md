@@ -2544,6 +2544,23 @@ Realizza **D543** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)). Revisi
 
 ---
 
+## D544-T — L'improvvisato del giocatore come richiesta nel gesto (parte tecnica)
+
+Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisato` di D543-T, con un secondo luogo.
+
+- **Il contenuto** (`IMP.ContenutoImprovvisato`) indica lo scontro (`scontro_id`, `combattente_id`, `bersagli`)
+  oppure il gesto (`chi` = {tipo, id} di chi lancia, `bersagli_gesto` = le entità del gesto, per id o «a voce»):
+  uno dei due, mai entrambi né nessuno (validato nel modello).
+- **La richiesta** (`app/routers/gesto.py`, `POST /api/gesto/improvvisato/chiedi`): il server la prova come una
+  stima (`G.prepara` + `G.stima`, con i controlli di chi può agire con chi) e ritira l'altra richiesta aperta dello
+  stesso portatore nel gesto.
+- **L'esecutore** è lo stesso di D543-T: senza `scontro_id` applica come il gesto del Master (`G.prepara` +
+  `G.applica`, i tiri del server); un errore del gesto lascia la richiesta aperta con il motivo.
+- **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
+  «Applica»; il Master decide dalla pagina delle richieste.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

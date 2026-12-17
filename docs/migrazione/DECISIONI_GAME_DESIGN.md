@@ -5230,4 +5230,15 @@ L'autore (17/12), sulla domanda 1 del tavolo di gruppo del 16/12 («Sì, come ri
   il Master per quel personaggio (D401: stesse funzioni di ogni lancio). Modificata, il Master cambia il livello
   richiesto, che resta suo da giudicare. Rifiutata, non succede nulla.
 - *Come è fatto.* D543-T.
+- *Precisata da D544* (vale anche fuori dagli scontri).
+
+## D544 — Anche fuori dagli scontri l'improvvisato del giocatore è una richiesta
+
+L'autore (17/12), «Sì, anche il gesto». Estende D543 al gesto, l'azione fuori dagli scontri (D224):
+
+- **Il giocatore che improvvisa un incantesimo fuori dagli scontri lo chiede al Master**, come nello scontro: la
+  richiesta porta chi lancia, la definizione e i bersagli, e il Master la accetta, la accetta modificata (il livello
+  richiesto) o la rifiuta.
+- **Vale l'ultima**: una nuova richiesta dello stesso personaggio sostituisce quella ancora aperta.
+- *Come è fatto.* D544-T.
 

@@ -7,7 +7,8 @@
   senza `abilita` stima ogni abilità di chi agisce: il Simulatore) oppure «applica» (il motore esegue, il nucleo
   riscrive i portatori; con un PG che agisce la risposta porta la sua scheda). `ipotesi` (grado, bonus ai danni,
   risorse piene) vale solo per la stima, ed è del Master. `improvvisato` (D401) = un incantesimo improvvisato, la
-  definizione in linea al posto di `abilita` (app/improvvisati.py): chiunque lo stima, lo applica il Master.
+  definizione in linea al posto di `abilita` (app/improvvisati.py): chiunque lo stima, lo applica il Master;
+  il giocatore lo chiede con `POST /api/gesto/improvvisato/chiedi` (D544).
 """
 from __future__ import annotations
 
@@ -16,14 +17,16 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from .. import decisioni
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import uso as USO
 from .. import risposte as RISP
 from ..auth import current_user
 from ..db import get_db
-from ..models import Character, User
+from ..models import Character, Ticket, User
 from ..serialize import character_out
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/gesto", tags=["gesto"])
@@ -118,3 +121,46 @@ def gesto(data: GestoIn, user: User = Depends(current_user), db: Session = Depen
         db.refresh(g.attore)
         out["character"] = character_out(g.attore, master=user.role == "master")
     return out
+
+
+class ChiediIn(BaseModel):
+    """D543: la richiesta di lanciare un improvvisato nel gesto, fuori dagli scontri."""
+    model_config = ConfigDict(extra="forbid")
+    chi: EntitaIn
+    improvvisato: dict[str, Any]
+    nodi: list[int] = Field(default_factory=list, max_length=USO.MAX_NODI)
+    grado_lancio: int | None = Field(None, ge=1, le=10000)
+    bersagli: list[EntitaIn] = Field(default_factory=list, max_length=G.MAX_BERSAGLI)
+
+
+@router.post("/improvvisato/chiedi", responses=RISP.forma(RISP.GestoRichiesta))
+def chiedi_improvvisato(data: ChiediIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**D543**: il giocatore chiede al Master di lanciare l'incantesimo improvvisato che ha composto nel gesto. Si
+    prova come una stima (ciò che non si potrebbe lanciare non diventa richiesta); un'altra richiesta aperta dello
+    stesso personaggio nel gesto si ritira, perché vale l'ultima."""
+    chi = data.chi.model_dump()
+    bersagli = [b.model_dump() for b in data.bersagli]
+    g = fai(G.prepara, db, user, chi, None, bersagli, data.nodi, None, data.improvvisato, data.grado_lancio)
+    fai(G.stima, db, g, user.role == "master")
+    pg = g.attore if isinstance(g.attore, Character) else None
+    rif = {"tipo": chi["tipo"], "id": chi["id"]}
+    aperte = db.scalars(select(Ticket).where(Ticket.kind == decisioni.KIND, Ticket.decisione_tipo == IMP.TIPO_DECISIONE,
+                                             Ticket.status.in_(decisioni.APERTE))).all()
+    for t in aperte:
+        c = t.contenuto or {}
+        if c.get("scontro_id") is None and {"tipo": (c.get("chi") or {}).get("tipo"), "id": (c.get("chi") or {}).get("id")} == rif:
+            decisioni.ritira(db, t, "Ne è arrivata un'altra dello stesso personaggio.")
+    nome = str(data.improvvisato.get("nome") or "Improvvisato")
+    try:
+        tk = decisioni.proponi(db, IMP.TIPO_DECISIONE, {
+            "chi": rif, "pg_id": pg.id if pg is not None else None, "definizione": data.improvvisato,
+            "bersagli_gesto": bersagli, "nodi": data.nodi, "grado_lancio": data.grado_lancio},
+            autore_tipo="master" if user.role == "master" else "giocatore", autore_id=user.id,
+            titolo=f"{getattr(g.attore, 'name', None) or getattr(g.attore, 'nome', None) or 'Chi lancia'}: lanciare «{nome}»",
+            testo="Incantesimo improvvisato fuori dagli scontri (il gesto).",
+            char_id=pg.id if pg is not None else None)
+    except decisioni.DecisioneNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return {"ticket_id": tk.id}
+

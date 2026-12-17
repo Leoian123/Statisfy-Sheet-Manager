@@ -974,7 +974,10 @@ def chiedi_improvvisato(sid: int, data: ChiediImpIn, user: User = Depends(curren
 
 def _esegui_improvvisato(db: Session, tk, c: IMP.ContenutoImprovvisato) -> dict:
     """Esecutore della richiesta `improvvisato` (D543): lancia come l'azione del Master, nella transazione della
-    decisione. Se non si può (scontro chiuso, combattente uscito, azione già usata) la richiesta resta aperta."""
+    decisione. Se non si può (scontro chiuso, combattente uscito, azione già usata) la richiesta resta aperta.
+    Una richiesta nata nel gesto, fuori dagli scontri, si applica come il gesto del Master."""
+    if c.scontro_id is None:
+        return _esegui_improvvisato_gesto(db, tk, c)
     s = db.get(Scontro, c.scontro_id)
     if s is None or not s.active:
         raise decisioni.DecisioneNonValida("Lo scontro è chiuso: l'incantesimo non si può più lanciare, rifiuta la richiesta.")
@@ -992,6 +995,19 @@ def _esegui_improvvisato(db: Session, tk, c: IMP.ContenutoImprovvisato) -> dict:
     _salva(db, s, state, before, tk.deciso_da, cs)
     return {"scontro_id": s.id, "combattente_id": c.combattente_id, "esito": res.get("esito"),
             "eventi": [r["t"] for r in E.righe(res.get("eventi") or [], True)][:12]}
+
+
+def _esegui_improvvisato_gesto(db: Session, tk, c: IMP.ContenutoImprovvisato) -> dict:
+    """D543 nel gesto: il Master che decide applica l'improvvisato come farebbe dal gesto (app/gesto.py); i tiri li
+    fa il server."""
+    decisore = db.get(User, tk.deciso_da)
+    try:
+        g = G.prepara(db, decisore, dict(c.chi or {}), None, [dict(b) for b in c.bersagli_gesto], c.nodi, None,
+                      c.definizione, c.grado_lancio)
+        esito = G.applica(db, decisore, g, None)
+    except (G.NonTrovato, G.Vietato, G.GestoNonValido) as ex:
+        raise decisioni.DecisioneNonValida(f"Così com'è non si può lanciare: {ex}") from None
+    return {"chi": c.chi, "esito": "applicato", "eventi": list(esito.get("eventi") or [])[:12]}
 
 
 decisioni.registra(IMP.TIPO_DECISIONE, IMP.ContenutoImprovvisato, _esegui_improvvisato)

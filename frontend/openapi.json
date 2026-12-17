@@ -3483,6 +3483,22 @@
     }
    }
   },
+  "/api/gesto/improvvisato/chiedi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GestoRichiesta"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/gruppi": {
    "get": {
     "responses": {
@@ -23611,6 +23627,18 @@
      "nome",
      "tipo",
      "id"
+    ]
+   },
+   "GestoRichiesta": {
+    "properties": {
+     "ticket_id": {
+      "type": "integer",
+      "description": "D543: la richiesta `improvvisato` aperta per il Master."
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticket_id"
     ]
    },
    "Giudizio": {

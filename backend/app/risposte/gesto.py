@@ -158,3 +158,8 @@ class Applicato(Forma):
     tiri_a_mano: list[str]
     richieste: list[Richiesta]
     contatti: list[Contatto] = forse()
+
+
+class GestoRichiesta(Forma):
+    ticket_id: int = campo("D543: la richiesta `improvvisato` aperta per il Master.")
+

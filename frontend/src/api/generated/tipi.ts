@@ -3474,6 +3474,10 @@ export interface components {
             tipo: string;
             id: number | null;
         };
+        GestoRichiesta: {
+            /** @description D543: la richiesta `improvvisato` aperta per il Master. */
+            ticket_id: number;
+        };
         /** @enum {string} */
         Giudizio: "S" | "N" | "W" | "D";
         /** @description `domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»). */

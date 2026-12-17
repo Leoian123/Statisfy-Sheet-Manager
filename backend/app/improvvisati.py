@@ -39,7 +39,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -658,16 +658,29 @@ TIPO_DECISIONE = "improvvisato"
 
 
 class ContenutoImprovvisato(BaseModel):
-    """Il contenuto della richiesta `improvvisato` (D543): tutto ciò che serve per lanciarlo nello scontro, per id.
+    """Il contenuto della richiesta `improvvisato` (D543): tutto ciò che serve per lanciarlo, per id. Due luoghi:
+    - **nello scontro**: `scontro_id`, `combattente_id` e `bersagli` (le chiavi nello stato);
+    - **nel gesto**, fuori dagli scontri: `chi` ({tipo, id} di chi lancia) e `bersagli_gesto` (le entità del gesto,
+      app/gesto.py: per id, oppure un bersaglio «a voce» descritto).
     `definizione` è la definizione in linea di D401 (`Definizione`): il Master, accettandola modificata, ne cambia il
     livello richiesto; l'esecutore la rivalida al lancio."""
     model_config = ConfigDict(extra="forbid")
-    scontro_id: int
-    combattente_id: str = Field(min_length=1, max_length=40)
+    scontro_id: int | None = None
+    combattente_id: str | None = Field(None, min_length=1, max_length=40)
+    chi: dict[str, Any] | None = None
     pg_id: int | None = None
     definizione: dict[str, Any]
     bersagli: list[str] = Field(default_factory=list, max_length=20)
+    bersagli_gesto: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
     nodi: list[int] = Field(default_factory=list, max_length=50)
     grado_lancio: int | None = Field(None, ge=1, le=10000)
     stordire: bool = False
+
+    @model_validator(mode="after")
+    def _un_luogo(self):
+        scontro = self.scontro_id is not None and self.combattente_id is not None
+        gesto = self.chi is not None
+        if scontro == gesto:
+            raise ValueError("Indica lo scontro e il combattente, oppure chi lancia nel gesto.")
+        return self
 

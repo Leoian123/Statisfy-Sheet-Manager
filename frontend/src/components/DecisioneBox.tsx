@@ -208,7 +208,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {improvvisato && defImp && <>
           <span className="small rq-pre"><span className="muted">Incantesimo</span> {defImp.nome ?? "—"} · livello richiesto {defImp.livello_lancio ?? "—"} · {(defImp.sfere ?? []).length} {(defImp.sfere ?? []).length === 1 ? "sfera" : "sfere"}</span>
           {defImp.descrizione && <span className="small rq-pre"><span className="muted">Descrizione</span> {defImp.descrizione}</span>}
-          <span className="small muted">Accettata, parte subito nello scontro come se lo lanciassi tu.</span>
+          <span className="small muted">Accettata, parte subito {((t.contenuto ?? {}) as { scontro_id?: number | null }).scontro_id != null ? "nello scontro" : "fuori dagli scontri"} come se lo lanciassi tu.</span>
         </>}
         {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>

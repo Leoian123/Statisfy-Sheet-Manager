@@ -121,6 +121,8 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
     setScelti((prev) => prev.map((b) => (chiaveEntita(b) === k ? { ...b, lato: b.lato === "alleato" ? "nemico" : "alleato" } : b)));
   }
 
+  // D543: l'improvvisato del giocatore non si applica: si chiede al Master
+  const chiede = !ab && impMode && !master;
   async function go() {
     if (!corpo) return;
     const tiri: Record<string, number> = {};
@@ -128,6 +130,12 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
     setLavoro(true);
     let lines: string[] = [];
     try {
+      if (chiede && corpo.improvvisato) {  // D543: il giocatore lo chiede al Master, che lo lancia o lo rifiuta
+        await gestoApi.chiediImp({ chi: corpo.chi, improvvisato: corpo.improvvisato, bersagli: corpo.bersagli });
+        setLast([`«${corpo.improvvisato.nome}»: richiesta mandata al Master. La trovi fra le tue richieste.`]);
+        setKid(null); setVals({}); setImpMode(false); setImp(null);
+        return;
+      }
       if (apply && chi?.tipo === "pg") {
         const out = await apply(async () => { const r = await gestoApi.applica({ ...corpo, tiri }); lines = r.eventi; onDone?.(r); return r.character as Character; });
         if (!out) return;
@@ -178,7 +186,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
               <span className="label">Improvvisa</span>
               <button type="button" className="ua-it" onClick={() => { setImpMode(true); setImp(null); setVals({}); }}
                 title="Un incantesimo dato al momento: sfere, meccanica e livello richiesto. Nessuna abilità nasce (D401).">
-                <span>Improvvisa un incantesimo</span><small className="muted">lo applica il Master</small>
+                <span>Improvvisa un incantesimo</span><small className="muted">{master ? "lo applichi tu" : "lo chiedi al Master"}</small>
               </button>
             </div>
           )}
@@ -285,13 +293,14 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
               <ul className="xs mono scroll-y">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul></details>
           )}
           {ab && usiRimasti(ab) && <p className="xs muted">{usiRimasti(ab)}</p>}
-          {!ab && !master && <p className="xs muted">Il livello richiesto lo giudica il Master: la stima la vedi, il lancio lo applica lui.</p>}
+          {!ab && !master && <p className="xs muted">Il livello richiesto lo giudica il Master: la stima la vedi, «Chiedi al Master» gli manda la richiesta.</p>}
           <div className="ua-act">
-            {(lista?.tiri_a_mano ?? master) && (
+            {(lista?.tiri_a_mano ?? master) && !chiede && (
               <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setTiroIo((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
             )}
-            <button type="button" className="btn primary" disabled={busy || lavoro || !ready || (ab ? !!inRicarica(ab) : !master) || !!pvErr} onClick={go}>
-              {ab && inRicarica(ab) ? `In ricarica (${inRicarica(ab)})` : mine ? "Applica" : "Tira e applica"}
+            <button type="button" className="btn primary" disabled={busy || lavoro || !ready || (ab ? !!inRicarica(ab) : false) || !!pvErr} onClick={go}
+              title={chiede ? "Arriva al Master come richiesta: lui lo lancia, cambia il livello o lo rifiuta" : undefined}>
+              {ab && inRicarica(ab) ? `In ricarica (${inRicarica(ab)})` : chiede ? "Chiedi al Master" : mine ? "Applica" : "Tira e applica"}
             </button>
           </div>
           {master && !fisso && <p className="xs muted">Stima e applicazione sono la stessa operazione: «Applica» scrive sulle schede.</p>}
