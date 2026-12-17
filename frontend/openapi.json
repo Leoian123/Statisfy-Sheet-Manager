@@ -13949,6 +13949,13 @@
       ],
       "description": "La razza del catalogo (null finché il Master non la sceglie)."
      },
+     "razza_storia": {
+      "items": {
+       "$ref": "#/components/schemas/RazzaCambio"
+      },
+      "type": "array",
+      "description": "D554: i cambi di razza, dal più recente, con i nomi di allora."
+     },
      "level": {
       "type": "integer"
      },
@@ -14129,6 +14136,7 @@
      "classe",
      "classi",
      "razza",
+     "razza_storia",
      "level",
      "exp_pct",
      "regno_di_partenza",
@@ -19578,6 +19586,45 @@
      "conta",
      "soglia"
     ]
+   },
+   "DonoOfferta": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "voce_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tipo": {
+      "type": "string"
+     },
+     "tipo_nome": {
+      "type": "string"
+     },
+     "durata_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "voce_id",
+     "nome",
+     "tipo",
+     "tipo_nome",
+     "durata_s"
+    ],
+    "description": "D554: una voce del catalogo che l'offerta dà, oltre agli oggetti (razza, titolo, talento, status…)."
    },
    "DotazioneDef": {
     "properties": {
@@ -29677,6 +29724,23 @@
       },
       "type": "array"
      },
+     "doni": {
+      "items": {
+       "$ref": "#/components/schemas/DonoOfferta"
+      },
+      "type": "array"
+     },
+     "rimandata_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai"
+     },
      "missione": {
       "anyOf": [
        {
@@ -29727,6 +29791,7 @@
      "da",
      "a",
      "voci",
+     "doni",
      "missione",
      "nota",
      "stato",
@@ -30105,6 +30170,23 @@
       },
       "type": "array"
      },
+     "doni": {
+      "items": {
+       "$ref": "#/components/schemas/DonoOfferta"
+      },
+      "type": "array"
+     },
+     "rimandata_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai"
+     },
      "missione": {
       "anyOf": [
        {
@@ -30161,6 +30243,7 @@
      "da",
      "a",
      "voci",
+     "doni",
      "missione",
      "nota",
      "stato",
@@ -34793,6 +34876,77 @@
      "weapon_base"
     ],
     "description": "`chiave` = la chiave stabile della scala chiusa (passo 9); `name` e `key` sono quelli di prima."
+   },
+   "RazzaCambio": {
+    "properties": {
+     "prima_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prima": {
+      "type": "string"
+     },
+     "dopo_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "dopo": {
+      "type": "string"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sessione": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "prima_id",
+     "prima",
+     "dopo_id",
+     "dopo",
+     "at",
+     "sessione",
+     "ora_gioco"
+    ],
+    "description": "D554: un cambio della razza, con i nomi di allora (vuoti = senza razza)."
    },
    "RazzaDef": {
     "properties": {

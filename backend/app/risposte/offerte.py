@@ -45,11 +45,23 @@ class OffertaPuoi(Forma):
     ritirare: bool
 
 
+class DonoOfferta(Forma):
+    """D554: una voce del catalogo che l'offerta dà, oltre agli oggetti (razza, titolo, talento, status…)."""
+    id: int
+    voce_id: int
+    nome: str
+    tipo: str
+    tipo_nome: str
+    durata_s: int | None
+
+
 class Offerta(Forma):
     id: int
     da: OffertaDa
     a: OffertaA
     voci: list[VoceOfferta]
+    doni: list[DonoOfferta]
+    rimandata_at: str | None = forse("D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai")
     missione: OffertaMissioneBreve | None
     nota: str
     stato: StatoOfferta

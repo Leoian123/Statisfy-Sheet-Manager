@@ -27,6 +27,17 @@ class ClassePosseduta(Forma):
     concessioni: list[Concessione]
 
 
+class RazzaCambio(Forma):
+    """D554: un cambio della razza, con i nomi di allora (vuoti = senza razza)."""
+    prima_id: int | None
+    prima: str
+    dopo_id: int | None
+    dopo: str
+    at: str | None
+    sessione: int | None
+    ora_gioco: int | None
+
+
 class RazzaPosseduta(Forma):
     """La razza del catalogo di un personaggio (`Character.razza`)."""
     id: int

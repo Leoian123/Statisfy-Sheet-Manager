@@ -3482,6 +3482,22 @@ class Innesco(Base):
     avvisa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
 
 
+class RazzaEvento(Quando, Base):
+    """**La storia della razza di un portatore** (D554, revisione 0140): la razza di prima e quella dopo (vuote = senza
+    razza), per id e con i nomi di allora (D263), e chi l'ha cambiata (vuoto = il sistema). La scrive solo
+    app/razze.py `assegna`, a ogni cambio."""
+    __tablename__ = "razza_evento"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    prima_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
+    dopo_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
+    prima_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    dopo_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    utente_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+
+
 class RegnoEvento(Quando, Base):
     """**La storia dei regni** (D296, D301): un possedimento passa di mano, qualcuno siede in un seggio (successione o
     usurpazione), il Master registra un innesco scattato. Con i nomi di allora (`da_nome`, `a_nome`): tolte le entità,
@@ -3963,6 +3979,8 @@ class Offerta(Base):
     decisa_at: Mapped[str | None] = istante_o_nulla()
     partecipazione_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
                                                           nullable=True, default=None)
+    # D554 (revisione 0140): il destinatario l'ha rimandata (resta aperta: ci pensa); vuoto = mai rimandata
+    rimandata_at: Mapped[str | None] = istante_o_nulla()
 
 
 class OffertaVoce(Base):
@@ -3982,6 +4000,22 @@ class OffertaVoce(Base):
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
     quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     dal_catalogo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+
+
+class OffertaDono(Base):
+    """**Ciò che un'offerta dà dal catalogo, oltre agli oggetti** (D554, revisione 0140): una voce del catalogo per id
+    (una razza, un titolo, un talento, uno status…), che il destinatario, un PG, riceve accettando con il `dai` del suo
+    tipo di voce (`richieste_catalogo.dai_voce`), come le ricompense di una missione. `durata_s`: per uno status,
+    quanto dura (vuota = la durata suggerita). La offre il Master. Solo app/offerte.py la scrive."""
+    __tablename__ = "offerta_dono"
+    __table_args__ = (
+        CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata_s"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    offerta_id: Mapped[int] = mapped_column(ForeignKey("offerta.id", ondelete="CASCADE"), index=True)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 # ---------- I preset dei PNG (D515, revisione 0126; studio dei preset, docs/migrazione/STUDIO_PRESET_PNG.md) ----------

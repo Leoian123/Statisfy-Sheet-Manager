@@ -4,6 +4,7 @@
 .off-parti { display: flex; gap: 8px; flex-wrap: wrap; }
 .off-parti .field { flex: 1 1 12em; }
 .off-lato { display: flex; flex-direction: column; gap: 4px; }
+.off-lato > .sr { flex: 0 0 auto; }  /* D554: in colonna la base del campo con ricerca diventerebbe un'altezza */
 .off-voce { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .off-voce-n { flex: 1 1 10em; }
 .off-voce .input[type="number"] { width: 5.5em; }

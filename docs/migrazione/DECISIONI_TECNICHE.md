@@ -2559,6 +2559,26 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D554-T — Doni e «Rimanda» delle offerte, storia della razza (parte tecnica)
+
+Realizza **D554**. Revisione 0140 (solo aggiunte: due tabelle e una colonna).
+
+- **I doni** sono la tabella `offerta_dono` (offerta, `voce_id` con FK verso `voce`, `durata_s` per uno status), non
+  una seconda forma di `offerta_voce`, che resta degli oggetti con la quantità. `offerte._controlla_doni`: solo il
+  Master, a un PG; la voce c'è, non è archiviata, il suo tipo si dà (`richieste_catalogo.si_da`) e non è a quantità;
+  la durata solo per un tipo che dura. Accettando, `richieste_catalogo.dai_voce` (lo stesso `dai` delle ricompense di
+  missione, D262), senza casi per tipo; un errore annulla tutta l'accettazione.
+- **«Rimanda»** è un esito di `offerte.ESITI` (la sola fonte, che la rotta importa): scrive `offerta.rimandata_at` e
+  lascia lo stato «aperta», quindi gli stati delle offerte non cambiano.
+- **La storia della razza** è la tabella `razza_evento` (portatore, `prima_id` e `dopo_id` verso `razza`, i nomi di
+  allora, chi, `Quando` al presente del PG, D540). La scrive solo `razze.assegna`, a ogni cambio: chi passa da
+  nessuna razza a una senza averne mai avuta (la razza di partenza, D538, o un PNG che nasce) non la scrive. La
+  scheda la porta in `razza_storia`.
+- **Interfaccia**: nelle offerte del Master «Dà anche, dal catalogo» sceglie fra le voci dell'editor delle missioni
+  (`GET /api/missioni/voci`), tolte quelle a quantità e quelle che chiedono una durata scritta (D284); il destinatario
+  ha «Rimanda». Sulla scheda, sotto la razza, «Prima» con la storia nel tooltip.
+- Test: `test_d554.py`, `frontend/tests/d554.test.ts`.
+
 ## D553-T — Il bottino dell'incontro e gli esiti della chiusura (parte tecnica)
 
 Realizza **D553**. Revisione 0139.

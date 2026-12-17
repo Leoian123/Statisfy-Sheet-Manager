@@ -24,9 +24,9 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .portatore import Portatore
-from . import catalogo, concessioni, elenchi
+from . import adesso, catalogo, concessioni, elenchi
 from . import statistiche_fonte as SF
-from .models import Character, Npc, Razza, Voce
+from .models import Character, Npc, Razza, RazzaEvento, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
 
@@ -275,6 +275,7 @@ def assegna(db: Session, p: Portatore, razza_id: int | None, *, applicata_da: in
     if razza_id is None:
         if p.razza_id is None:
             return []
+        _storia(db, p, None, applicata_da)
         p.razza_id = None
         db.flush()
         return concessioni.persa(db, p)
@@ -283,9 +284,39 @@ def assegna(db: Session, p: Portatore, razza_id: int | None, *, applicata_da: in
         raise RazzaNonValida(f"{p.name} è già di razza «{r.voce.nome}».")
     if r.voce.stato == "archiviata":
         raise RazzaNonValida(f"«{r.voce.nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
+    _storia(db, p, r.voce_id, applicata_da)
     p.razza_id = r.voce_id
     db.flush()
     return concessioni.acquisita(db, p, r.voce_id, applicata_da=applicata_da)
+
+
+def _nome_razza(db: Session, razza_id: int | None) -> str:
+    return (db.scalar(select(Voce.nome).where(Voce.id == razza_id)) or "") if razza_id is not None else ""
+
+
+def _storia(db: Session, p: Portatore, dopo_id: int | None, utente_id: int | None) -> None:
+    """D554: ogni cambio di razza lascia una riga di storia (prima e dopo, con i nomi di allora). La prima razza di
+    chi non ne ha mai avuta (la nascita di un PG, D538, o di un PNG) non è un cambio: non la scrive."""
+    if p.portatore_id is None:
+        return
+    if p.razza_id is None and db.scalar(select(RazzaEvento.id).where(RazzaEvento.portatore_id == p.portatore_id)
+                                        .limit(1)) is None:
+        return
+    db.add(RazzaEvento(portatore_id=p.portatore_id, prima_id=p.razza_id, dopo_id=dopo_id,
+                       prima_nome=_nome_razza(db, p.razza_id)[:120], dopo_nome=_nome_razza(db, dopo_id)[:120],
+                       utente_id=utente_id,
+                       **adesso.quando_di(db, p.id if isinstance(p, Character) else None)))  # D540: al presente del PG
+
+
+def storia(db: Session, p: Portatore) -> list[dict]:
+    """D554: i cambi di razza del portatore, dal più recente: [{prima_id, prima, dopo_id, dopo, at, sessione,
+    ora_gioco}], con i nomi di allora."""
+    if p.portatore_id is None:
+        return []
+    righe = db.scalars(select(RazzaEvento).where(RazzaEvento.portatore_id == p.portatore_id)
+                       .order_by(RazzaEvento.id.desc()))
+    return [{"prima_id": e.prima_id, "prima": e.prima_nome, "dopo_id": e.dopo_id, "dopo": e.dopo_nome,
+             "at": e.at, "sessione": e.sessione, "ora_gioco": e.ora_gioco} for e in righe]
 
 
 def _possedute(db: Session, p: Any) -> list[dict]:

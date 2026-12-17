@@ -142,6 +142,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         # finché il Master non assegna classe e razza, la scheda resta senza
         "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "",
         "classi": le_classi, "razza": razze.di(object_session(c), c),
+        "razza_storia": razze.storia(object_session(c), c),  # D554
         "level": c.level, "exp_pct": num_out(c.exp_pct),
         # D330, D333 (revisione 0071): la gilda e la reputazione si leggono dalle loro righe, nella forma di sempre
         **_regni_di(c), "pvp": c.pvp, "gilda": reputazione.gilda_di(object_session(c), c),

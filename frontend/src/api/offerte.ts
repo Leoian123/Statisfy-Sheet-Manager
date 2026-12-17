@@ -14,11 +14,16 @@ export type VoceOfferta = Risposte["VoceOfferta"];
 export type StatoOfferta = Risposte["StatoOfferta"];
 export type Offerta = Risposte["Offerta"];
 export type DestinatariOfferta = Risposte["DestinatariOfferta"];
-export interface OffertaCorpo { da: Parte; a: Parte; voci: VoceOfferta[]; missione_id?: number | null; nota?: string }
+export type DonoOfferta = Risposte["DonoOfferta"];
+/** D554: una voce del catalogo che non è un oggetto, per id; `durata_s` per uno status */
+export interface DonoCorpo { voce_id: number; durata_s?: number | null }
+export interface OffertaCorpo { da: Parte; a: Parte; voci: VoceOfferta[]; doni?: DonoCorpo[]; missione_id?: number | null; nota?: string }
+/** gli esiti di una decisione (D554: anche «rimanda»), come li vuole la rotta */
+export type EsitoOfferta = "accetta" | "rifiuta" | "rimanda" | "ritira";
 
 export const offerteApi = {
   elenco: (pgId?: number | null) => request<Offerta[]>("GET", pgId != null ? `${O}?pg_id=${enc(pgId)}` : O),
   destinatari: (pgId?: number | null) => request<DestinatariOfferta>("GET", pgId != null ? `${O}/destinatari?pg_id=${enc(pgId)}` : `${O}/destinatari`),
   crea: (b: OffertaCorpo) => request<Offerta>("POST", O, b),
-  decidi: (id: number, esito: "accetta" | "rifiuta" | "ritira") => request<Risposte["OfferteNuovoEsito"]>("POST", `${O}/${enc(id)}`, { esito }),
+  decidi: (id: number, esito: EsitoOfferta) => request<Risposte["OfferteNuovoEsito"]>("POST", `${O}/${enc(id)}`, { esito }),
 };

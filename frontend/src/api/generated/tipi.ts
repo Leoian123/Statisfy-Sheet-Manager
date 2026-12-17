@@ -1272,6 +1272,8 @@ export interface components {
             classi: components["schemas"]["ClassePosseduta"][];
             /** @description La razza del catalogo (null finché il Master non la sceglie). */
             razza: components["schemas"]["RazzaPosseduta"] | null;
+            /** @description D554: i cambi di razza, dal più recente, con i nomi di allora. */
+            razza_storia: components["schemas"]["RazzaCambio"][];
             level: number;
             exp_pct: number;
             /** @description D291, D298 (revisione 0067): il regno di partenza (un'indicazione) e la cittadinanza, regni per id */
@@ -2535,6 +2537,15 @@ export interface components {
             da_tipo: string;
             conta: number;
             soglia: number;
+        };
+        /** @description D554: una voce del catalogo che l'offerta dà, oltre agli oggetti (razza, titolo, talento, status…). */
+        DonoOfferta: {
+            id: number;
+            voce_id: number;
+            nome: string;
+            tipo: string;
+            tipo_nome: string;
+            durata_s: number | null;
         };
         /**
          * @description ---------------------------------------------------------------- dotazioni (D527) Una dotazione: ciò che ogni PG
@@ -4809,6 +4820,9 @@ export interface components {
             da: components["schemas"]["OffertaDa"];
             a: components["schemas"]["OffertaA"];
             voci: components["schemas"]["VoceOfferta"][];
+            doni: components["schemas"]["DonoOfferta"][];
+            /** @description D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai */
+            rimandata_at?: string | null;
             missione: components["schemas"]["OffertaMissioneBreve"] | null;
             nota: string;
             stato: components["schemas"]["StatoOfferta"];
@@ -4888,6 +4902,9 @@ export interface components {
             da: components["schemas"]["OffertaDa"];
             a: components["schemas"]["OffertaA"];
             voci: components["schemas"]["VoceOfferta"][];
+            doni: components["schemas"]["DonoOfferta"][];
+            /** @description D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai */
+            rimandata_at?: string | null;
             missione: components["schemas"]["OffertaMissioneBreve"] | null;
             nota: string;
             stato: components["schemas"]["StatoOfferta"];
@@ -5802,6 +5819,16 @@ export interface components {
                 number,
                 number | null
             ];
+        };
+        /** @description D554: un cambio della razza, con i nomi di allora (vuoti = senza razza). */
+        RazzaCambio: {
+            prima_id: number | null;
+            prima: string;
+            dopo_id: number | null;
+            dopo: string;
+            at: string | null;
+            sessione: number | null;
+            ora_gioco: number | null;
         };
         RazzaDef: {
             id: number;

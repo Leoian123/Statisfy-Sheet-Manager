@@ -1130,7 +1130,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 11. Le offerte che non sono oggetti: razza, patto, «Rimanda» (22)
 
-> **Risposta il 17/12: sì a tutti e tre: un'offerta può dare una fonte (razza, titolo…), c'è l'esito «Rimanda», e il cambio di razza lascia una riga di storia.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì a tutti e tre: un'offerta può dare una fonte (razza, titolo…), c'è l'esito «Rimanda», e il cambio di razza lascia una riga di storia (D554).**
 
 - **Oggi:** una scelta di trama si offre come un oggetto («Dà: 1 × Simbolo Sacro»); l'offerta ha due esiti,
   Accetta e Rifiuta. La razza si cambia a mano e la vecchia non lascia storia (D538).

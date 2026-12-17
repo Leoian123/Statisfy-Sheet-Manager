@@ -14,6 +14,7 @@ import { NOME_TIPO, motivoNonDareClasse, riconosci, rigaClasse, type Scelta } fr
 import { rarityKey } from "../lib/format";
 import { NESSUNA_AGGIUNTA, bonusDi, bonusTesti, corpoAggiunte, erroreAggiunte, vuote, type Aggiunte } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
+import { cambioRazzaTesto } from "../lib/razzaStoria";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
@@ -146,6 +147,11 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
               <Kv k="Razza">{`${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}`}</Kv>
             </TipRow>
           ) : <Kv k="Razza">{c.razza ? `${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}` : "nessuna"}</Kv>}
+          {/* D554: ogni cambio di razza lascia una riga di storia, con i nomi di allora */}
+          {c.razza_storia.length > 0 && (
+            <TipRow className="cr-razza" tip={c.razza_storia.map((e, i) => <p key={i} className="xs">{cambioRazzaTesto(e)}</p>)}>
+              <Kv k="Prima">{c.razza_storia[0].prima || "nessuna"}</Kv>
+            </TipRow>)}
         </div>
         {!aperto && (
           <div className="row">

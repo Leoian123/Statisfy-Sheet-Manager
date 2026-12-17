@@ -101,7 +101,7 @@ def elenco(pg_id: int | None = Query(None), stato: Literal["aperta", "accettata"
 
 class DecisioneIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    esito: Literal["accetta", "rifiuta", "ritira"]
+    esito: Literal[*OF.ESITI]  # D554: anche «rimanda»
 
 
 @router.post("/{oid}", responses=RISP.forma(RISP.OfferteNuovoEsito))

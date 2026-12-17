@@ -5,11 +5,15 @@
  *
  * - Giocatore (`pg`): offre a nome del suo PG gli oggetti che ha, chiede valute; vede le offerte fatte e ricevute.
  * - Master: offre a nome di un PNG o di un PG, dal catalogo e con una missione; decide per i PNG.
+ * - D554: il Master può offrire a un PG anche voci del catalogo che non sono oggetti (una razza, un titolo…), e il
+ *   destinatario può rimandare: l'offerta resta aperta.
  */
 import { useCallback, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import { missioniApi } from "../../api/missioni";
-import { offerteApi, type DestinatariOfferta, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
+import { offerteApi, type DestinatariOfferta, type EsitoOfferta, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
+import { aggiungiDono, doniTesto, opzioniDoni, togliDono, type DonoScelto, type VoceDono } from "../../lib/offerteDoni";
+import { SceltaRicerca } from "../SceltaRicerca";
 import { oggettiApi } from "../../api/oggetti";
 import type { Character } from "../../api/types";
 import { usePolling } from "../../lib/usePolling";
@@ -33,14 +37,16 @@ function valoreDi(vv: VoceOfferta[]): number | null {
   return vv.reduce((s, v) => s + (v.valore ?? 0) * v.quantita, 0);
 }
 
-function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: "accetta" | "rifiuta" | "ritira") => void }) {
+function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: EsitoOfferta) => void }) {
   const dai = o.voci.filter((v) => v.lato === "dai"), chiedi = o.voci.filter((v) => v.lato === "chiedi");
   const vd = valoreDi(dai), vc = valoreDi(chiedi);
   return (
     <div className={`off-riga is-${o.stato}`}>
       <div className="off-chi small"><b>{o.da.nome}</b> → <b>{o.a.nome}</b>
-        {o.stato !== "aperta" && <span className={`chip ${o.stato === "accettata" ? "good" : "muted"}`}>{o.stato}</span>}</div>
+        {o.stato !== "aperta" && <span className={`chip ${o.stato === "accettata" ? "good" : "muted"}`}>{o.stato}</span>}
+        {o.stato === "aperta" && o.rimandata_at && <span className="chip muted" title="Il destinatario ci sta pensando: l'offerta resta aperta">rimandata</span>}</div>
       {dai.length > 0 && <div className="small">Dà: {vociTesto(dai)}{vd != null && <span className="xs muted"> · vale {nf(vd)}</span>}</div>}
+      {o.doni.length > 0 && <div className="small">Dà anche: {doniTesto(o.doni)}</div>}
       {o.missione && <div className="small">Missione: <b>{o.missione.titolo}</b></div>}
       {chiedi.length > 0 && <div className="small">Chiede: {vociTesto(chiedi)}{vc != null && <span className="xs muted"> · vale {nf(vc)}</span>}</div>}
       {o.nota && <div className="xs muted">«{o.nota}»</div>}
@@ -48,7 +54,8 @@ function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: "a
         <div className="row off-azioni">
           {o.puoi.decidere && <>
             <button type="button" className="btn primary tv-mini" onClick={() => onDecidi(o, "accetta")}>Accetta</button>
-            <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "rifiuta")}>Rifiuta</button></>}
+            <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "rifiuta")}>Rifiuta</button>
+            <button type="button" className="btn ghost tv-mini" title="Ci pensi: l'offerta resta aperta" onClick={() => onDecidi(o, "rimanda")}>Rimanda</button></>}
           {o.puoi.ritirare && <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "ritira")}>Ritira</button>}
         </div>)}
     </div>
@@ -92,6 +99,8 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
   const [dest, setDest] = useState<DestinatariOfferta | null>(null);
   const [catalogo, setCatalogo] = useState<Scelta[]>([]);
   const [missioni, setMissioni] = useState<Scelta[]>([]);
+  const [vociDono, setVociDono] = useState<VoceDono[]>([]);  // D554: le voci del catalogo che si danno e non sono oggetti
+  const [doni, setDoni] = useState<DonoScelto[]>([]);
   const [aperta, setAperta] = useState(false);
   const [da, setDa] = useState("");
   const [a, setA] = useState("");
@@ -113,9 +122,10 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
     try {
       setDest(await offerteApi.destinatari(master ? null : pg?.id));
       if (master) {
-        const [s, m] = await Promise.all([oggettiApi.sezione(), missioniApi.elenco()]);
+        const [s, m, v] = await Promise.all([oggettiApi.sezione(), missioniApi.elenco(), missioniApi.voci()]);
         setCatalogo(s.oggetti.filter((o) => o.stato !== "archiviata").map((o) => ({ id: o.id, nome: o.nome })));
         setMissioni(m.missioni.map((x) => ({ id: x.id, nome: x.titolo })));
+        setVociDono(v.voci);
       }
     } catch (e) { setErr(errorText(e)); }
   }
@@ -138,23 +148,24 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
     e.preventDefault();
     setErr(null);
     if (!daParte || !aParte) { setErr("Scegli chi offre e a chi."); return; }
-    if (!dai.length && !chiedi.length && !missione) { setErr("Scrivi che cosa dai, che cosa chiedi o quale missione offri."); return; }
+    if (!dai.length && !chiedi.length && !doni.length && !missione) { setErr("Scrivi che cosa dai, che cosa chiedi o quale missione offri."); return; }
     try {
       const o = await offerteApi.crea({ da: daParte, a: aParte, nota: nota.trim(),
         voci: [...dai, ...chiedi].map((v) => ({ lato: v.lato, oggetto_id: v.oggetto_id, quantita: v.quantita,
           dal_catalogo: v.lato === "dai" && daParte.tipo === "npc" && !!v.dal_catalogo })),
+        ...(doni.length && aParte.tipo === "pg" ? { doni: doni.map((d) => ({ voce_id: d.voce_id })) } : {}),
         ...(missione ? { missione_id: Number(missione) } : {}) });
       toast("OFFERTA", [`${o.da.nome} → ${o.a.nome}: inviata.`, o.a.tipo === "npc" ? "Per un PNG decide il Master." : "La vede sulla sua plancia."], { gold: true });
-      setDai([]); setChiedi([]); setMissione(""); setNota(""); setAperta(false);
+      setDai([]); setChiedi([]); setDoni([]); setMissione(""); setNota(""); setAperta(false);
       leggi();
     } catch (er) { setErr(errorText(er)); }
   }
 
-  async function decidi(o: Offerta, esito: "accetta" | "rifiuta" | "ritira") {
+  async function decidi(o: Offerta, esito: EsitoOfferta) {
     setErr(null);
     try {
       const r = await offerteApi.decidi(o.id, esito);
-      toast("OFFERTA", [`${o.da.nome} → ${o.a.nome}: ${r.stato}.`, ...r.note.slice(0, 4)], { gold: esito === "accetta" });
+      toast("OFFERTA", [esito === "rimanda" ? `${o.da.nome} → ${o.a.nome}: rimandata.` : `${o.da.nome} → ${o.a.nome}: ${r.stato}.`, ...r.note.slice(0, 4)], { gold: esito === "accetta" });
       leggi();
       if (esito === "accetta") onCambio?.();
     } catch (er) { setErr(errorText(er)); }
@@ -185,6 +196,17 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
           </div>
           <Righe titolo="Dà" lato="dai" righe={dai} scelte={sceltaDai} setRighe={setDai} catalogo={master && daParte?.tipo === "npc"} />
           <Righe titolo={master ? "Chiede in cambio" : "Chiede in cambio (valute)"} lato="chiedi" righe={chiedi} scelte={sceltaChiedi} setRighe={setChiedi} />
+          {master && aParte?.tipo === "pg" && (
+            <div className="off-lato">
+              <span className="label" title="Una razza, un titolo, un talento, uno status…: accettando, il PG la riceve">Dà anche, dal catalogo</span>
+              {doni.map((d) => (
+                <div key={d.voce_id} className="off-voce">
+                  <span className="small off-voce-n">{d.nome} <span className="xs muted">{d.tipo_nome}</span></span>
+                  <button type="button" className="btn ghost icon" aria-label={`Togli ${d.nome}`} onClick={() => setDoni(togliDono(doni, d.voce_id))}>✕</button>
+                </div>))}
+              <SceltaRicerca opzioni={opzioniDoni(vociDono, doni)} value="" label="Aggiungi una voce del catalogo" placeholder="Cerca una razza, un titolo…"
+                onChange={(v) => setDoni(aggiungiDono(doni, vociDono, v))} />
+            </div>)}
           {master && aParte?.tipo === "pg" && (
             <div className="field"><label className="label" htmlFor="off-m">Missione da prendere (facoltativa)</label>
               <select className="input" id="off-m" value={missione} onChange={(e) => setMissione(e.target.value)}>

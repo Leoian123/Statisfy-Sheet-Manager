@@ -35,6 +35,7 @@ OGNI_TIPO: dict[str, str] = {  # → perché
     "misura_modificatore.fonte_id": "ogni fonte",
     "concessione.fonte_id": "ogni fonte",
     "concessione.oggetto_id": "ogni cosa che si concede",
+    "offerta_dono.voce_id": "ogni voce che si dà a un personaggio, tranne gli oggetti (D554: lo controlla offerte._controlla_doni)",
     "fonte_statistica.fonte_id": "ogni fonte",
     "dono_statistica.fonte_id": "ogni fonte",
     "status_istanza.origine_voce_id": "ogni voce che applica uno status",

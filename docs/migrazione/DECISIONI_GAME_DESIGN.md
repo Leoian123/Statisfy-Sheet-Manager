@@ -5352,3 +5352,17 @@ Bottino dal Master»), e sul bottino («Sì, ma tieni il contratto del testo»):
   il Master lo distribuisce come vuole, o lo lascia all'incontro. Vince il gruppo che ha almeno un nemico abbattuto,
   catturato o arreso.
 - *Come è fatto.* D553-T.
+
+## D554 — Le offerte che non sono oggetti: razza, titolo, «Rimanda»; la storia della razza
+
+L'autore (17/12), sulla domanda 11 del tavolo di gruppo del 16/12 («sì a tutti e tre»):
+
+- **Un'offerta può dare una fonte o un'altra voce del catalogo** (una razza, un titolo, un talento, uno status…), non
+  solo oggetti. La offre il Master, a un PG; accettando, il PG la riceve come la riceverebbe da una ricompensa di
+  missione. Tutto passa insieme o niente: se una voce non si può dare (il PG è già di quella razza), l'offerta non si
+  accetta. Precisa D500 e D538 (la razza si cambia in gioco: anche con un patto).
+- **Il destinatario può rimandare.** «Rimanda» lascia l'offerta aperta: ci pensa, e chi offre vede che è stata
+  rimandata. Restano accetta, rifiuta e, per chi offre, ritira.
+- **Ogni cambio di razza lascia una riga di storia**, con la razza di prima e quella dopo, i nomi di allora, la
+  sessione e chi l'ha cambiata. La prima razza di chi non ne ha mai avuta (la nascita) non è un cambio.
+- *Come è fatto.* D554-T.

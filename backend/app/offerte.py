@@ -7,6 +7,10 @@ niente) o rifiuta; chi la fa la ritira.
   dalla borsa di chi le dà (prima quelle non indossate); un PNG può dare dal catalogo (`dal_catalogo`, solo il
   Master), come «Dai». Le monete sono oggetti (D161): pagare è chiedere Corona ×4.
 - **La missione** (solo il Master, a un PG): accettando, il PG la prende (nasce la sua partecipazione, D244).
+- **I doni** (D554, solo il Master, a un PG): voci del catalogo che non sono oggetti (una razza, un titolo, un talento,
+  uno status…), date accettando con il `dai` del loro tipo (`richieste_catalogo.dai_voce`), come le ricompense di una
+  missione. Tutto o niente: se un dono non si può dare (la razza è già quella), l'offerta non si accetta.
+- **Rimanda** (D554): il destinatario ci pensa; l'offerta resta aperta, con l'ora in cui è stata rimandata.
 La condivisione di una partecipazione fra giocatori resta `missione_offerta` (D267)."""
 from __future__ import annotations
 
@@ -21,11 +25,15 @@ from . import portatore as PT
 from . import missioni as MS
 from . import oggetti
 from .accesso import e_suo, ids_suoi
-from .models import Character, Missione, Offerta, OffertaVoce, Oggetto, OggettoIstanza, User, Voce
+from . import catalogo
+from . import richieste_catalogo as RC
+from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, OggettoIstanza, User, Voce
 
 NOTA_MAX = 300
 VOCI_MAX = 20
 APERTA = "aperta"
+# gli esiti di una decisione: i primi tre sono del destinatario (D554: anche «rimanda»), «ritira» di chi offre
+ESITI = ("accetta", "rifiuta", "rimanda", "ritira")
 
 
 class OffertaNonValida(ValueError):
@@ -54,11 +62,20 @@ class VoceIn(BaseModel):
     dal_catalogo: bool = False
 
 
+class DonoIn(BaseModel):
+    """D554: una voce del catalogo che non è un oggetto (razza, titolo, talento, status…), per id; `durata_s` per
+    uno status (vuota = la durata suggerita)."""
+    model_config = ConfigDict(extra="forbid")
+    voce_id: int
+    durata_s: int | None = Field(None, ge=1)
+
+
 class OffertaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     da: ParteIn
     a: ParteIn
     voci: list[VoceIn] = Field(default_factory=list, max_length=VOCI_MAX)
+    doni: list[DonoIn] = Field(default_factory=list, max_length=VOCI_MAX)
     missione_id: int | None = None
     nota: str = Field("", max_length=NOTA_MAX)
 
@@ -93,6 +110,10 @@ def _nome_oggetto(db: Session, oggetto_id: int) -> str:
     return db.scalar(select(Voce.nome).where(Voce.id == oggetto_id)) or "?"
 
 
+def _nome_voce(db: Session, voce_id: int) -> str:
+    return db.scalar(select(Voce.nome).where(Voce.id == voce_id)) or "?"
+
+
 def _nome(x: PT.Portatore) -> str:
     return x.name
 
@@ -103,8 +124,9 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
         raise OffertaNonPermessa("Offri solo a nome dei tuoi personaggi; per un PNG offre il Master.")
     if dati.da == dati.a:
         raise OffertaNonValida("Un'offerta va a qualcun altro.")
-    if not dati.voci and dati.missione_id is None:
+    if not dati.voci and not dati.doni and dati.missione_id is None:
         raise OffertaNonValida("Un'offerta dà o chiede qualcosa, o propone una missione.")
+    _controlla_doni(db, user, a, dati.doni)
     m = None
     if dati.missione_id is not None:
         if user.role != "master":
@@ -135,8 +157,41 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
     for v in dati.voci:
         db.add(OffertaVoce(offerta_id=o.id, lato=v.lato, oggetto_id=v.oggetto_id, quantita=v.quantita,
                            dal_catalogo=v.dal_catalogo))
+    for d in dati.doni:
+        db.add(OffertaDono(offerta_id=o.id, voce_id=d.voce_id, durata_s=d.durata_s))
     db.flush()
     return o
+
+
+def _controlla_doni(db: Session, user: User, a: PT.Portatore, doni: list[DonoIn]) -> None:
+    """D554: i doni li offre il Master, a un PG; ogni voce c'è, non è archiviata, si dà a un personaggio e non è un
+    oggetto (gli oggetti sono le voci con la quantità). La durata solo per un tipo che dura."""
+    if not doni:
+        return
+    if user.role != "master":
+        raise OffertaNonPermessa("Una razza, un titolo o un'altra voce del catalogo la offre il Master.")
+    if not isinstance(a, Character):
+        raise OffertaNonValida("Una voce del catalogo si offre a un PG.")
+    visti: set[int] = set()
+    for d in doni:
+        v = db.get(Voce, d.voce_id)
+        if v is None:
+            raise OffertaNonTrovata(f"La voce {d.voce_id} non è nel catalogo.")
+        if d.voce_id in visti:
+            raise OffertaNonValida(f"«{v.nome}» compare due volte.")
+        visti.add(d.voce_id)
+        if v.stato == "archiviata":
+            raise OffertaNonValida(f"«{v.nome}» è archiviata.")
+        if RC.a_quantita(v.tipo):
+            raise OffertaNonValida(f"«{v.nome}» è un oggetto: si offre fra gli oggetti, con la quantità.")
+        if not RC.si_da(v.tipo):
+            raise OffertaNonValida(f"«{v.nome}» non si dà a un personaggio.")
+        if d.durata_s is not None and not RC.a_durata(v.tipo):
+            raise OffertaNonValida(f"«{v.nome}» non dura un tempo: togli la durata.")
+
+
+def doni(db: Session, o: Offerta) -> list[OffertaDono]:
+    return list(db.scalars(select(OffertaDono).where(OffertaDono.offerta_id == o.id).order_by(OffertaDono.id)))
 
 
 def offerta(db: Session, oid: int) -> Offerta:
@@ -174,24 +229,36 @@ def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, 
         resta -= q
 
 
-def decidi(db: Session, user: User, o: Offerta, esito: Literal["accetta", "rifiuta", "ritira"]) -> list[str]:
-    """Accetta o rifiuta (chi decide per il destinatario), ritira (chi decide per chi offre). Accettando, ciò che
+def decidi(db: Session, user: User, o: Offerta, esito: str) -> list[str]:
+    """Accetta, rifiuta o rimanda (chi decide per il destinatario), ritira (chi decide per chi offre). Rimandata,
+    l'offerta resta aperta (D554). Accettando, ciò che
     chi offre dà passa al destinatario e ciò che chiede passa a chi offre, e la missione si apre per il PG: tutto o
     niente (chi chiama annulla la transazione all'errore). Ritorna le note degli oggetti."""
+    if esito not in ESITI:
+        raise OffertaNonValida(f"L'esito è uno fra {', '.join(ESITI)}.")
     if o.stato != APERTA:
         raise OffertaNonValida(f"L'offerta è già {o.stato}.")
     da, a = da_di(db, o), a_di(db, o)
-    chi = a if esito in ("accetta", "rifiuta") else da
+    chi = a if esito in ("accetta", "rifiuta", "rimanda") else da
     if not _decide(user, chi):
         raise OffertaNonPermessa("Non decidi tu per questa offerta." if isinstance(chi, Character)
                                  else "Per un PNG o un esemplare decide il Master.")
     note: list[str] = []
+    if esito == "rimanda":
+        o.rimandata_at = _ora()
+        db.flush()
+        return [f"{_nome(a)} ci pensa: l'offerta resta aperta."]
     if esito == "accetta":
         for v in voci(db, o):
             if v.lato == "dai":
                 _passa(db, da, a, v, note)
             else:
                 _passa(db, a, da, v, note)
+        for d in doni(db, o):  # D554: con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
+            try:
+                note += RC.dai_voce(db, a, d.voce_id, durata_s=d.durata_s, applicata_da=user.id)
+            except Exception as e:  # noqa: BLE001  ogni modulo ha i suoi errori: l'offerta non si accetta
+                raise OffertaNonValida(f"«{_nome_voce(db, d.voce_id)}» non si dà a {_nome(a)}: {e}") from None
         if o.missione_id is not None:
             m = db.get(Missione, o.missione_id)
             p = MS.apri(db, m, MS.TitolareIn(tipo="pg", id=a.id))
@@ -216,7 +283,13 @@ def out(db: Session, user: User, o: Offerta) -> dict:
                       "quantita": v.quantita, "dal_catalogo": v.dal_catalogo, "valore": valore})
     m = db.get(Missione, o.missione_id) if o.missione_id is not None else None
     aperta = o.stato == APERTA
-    return {"id": o.id, "da": _parte_out(da), "a": _parte_out(a), "voci": righe,
+    regali = []
+    for d in doni(db, o):
+        tipo = db.scalar(select(Voce.tipo).where(Voce.id == d.voce_id)) or ""
+        regali.append({"id": d.id, "voce_id": d.voce_id, "nome": _nome_voce(db, d.voce_id), "durata_s": d.durata_s,
+                       "tipo": tipo, "tipo_nome": catalogo.NOMI_TIPI_VOCE.get(tipo, tipo)})
+    return {"id": o.id, "da": _parte_out(da), "a": _parte_out(a), "voci": righe, "doni": regali,
+            "rimandata_at": o.rimandata_at,
             "missione": {"id": m.id, "titolo": m.titolo} if m else None, "nota": o.nota, "stato": o.stato,
             "creata_at": o.creata_at, "decisa_at": o.decisa_at, "partecipazione_id": o.partecipazione_id,
             "puoi": {"decidere": aperta and _decide(user, a), "ritirare": aperta and _decide(user, da)}}

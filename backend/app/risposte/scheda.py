@@ -5,7 +5,7 @@ from typing import Literal
 
 from .. import models, oggetti, risorse, rules, status_istanze
 from .base import Forma, campo, forse
-from .classi import ClassePosseduta, RazzaPosseduta
+from .classi import ClassePosseduta, RazzaCambio, RazzaPosseduta
 from .comuni import TipoPortatore, Breve, FonteTratto, Polarita, SlotKey
 from .devozione import Devozione
 from .modificatori import Contributo, Spiegazione
@@ -424,6 +424,7 @@ class Character(Forma):
     classi: list[ClassePosseduta] = campo("Le classi del catalogo che ha acquisito, dalla prima: l'ultima è la "
                                           "classe attuale.")
     razza: RazzaPosseduta | None = campo("La razza del catalogo (null finché il Master non la sceglie).")
+    razza_storia: list[RazzaCambio] = campo("D554: i cambi di razza, dal più recente, con i nomi di allora.")
     level: int
     exp_pct: float
     regno_di_partenza: RegnoBreve | None = campo("D291, D298 (revisione 0067): il regno di partenza "
