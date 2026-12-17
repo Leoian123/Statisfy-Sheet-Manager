@@ -2559,6 +2559,19 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D546-T — Il mostro e le concessioni della specie (parte tecnica)
+
+Realizza **D546**. Nessuna revisione: il motore lo faceva già (D346, D400), mancava che il Master lo vedesse dove
+crea i mostri.
+
+- **Il motore**: un esemplare detiene la sua specie (`famigli`, `concessioni.registra_fonte("creatura", …)`); nato
+  (`creature.nuovo_esemplare`) riceve le abilità e gli status che la specie concede, e `portatore_motore.carica` li
+  porta nello scontro come per un PG. Il test `test_d546.py` lo verifica per un nemico.
+- **Nella Forgia**: `creature.per_incontro` porta per ogni specie `concede` ({oggetto_id, nome, tipo}, solo abilità e
+  status; risposta `SpecieConcede`). La riga di una creatura dell'incontro dice che cosa la specie concede, o «Solo
+  Attacca e Passa», con il collegamento alla specie nel Bestiario (`?voce=<id>`, in una scheda nuova perché la bozza
+  dell'incontro resti). Un nome che non è ancora una specie dice che le abilità si daranno nel Bestiario.
+
 ---
 
 ## Processo

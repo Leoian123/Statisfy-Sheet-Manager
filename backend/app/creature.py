@@ -56,10 +56,16 @@ def _vuoto(v) -> bool:
 
 def per_incontro(db: Session) -> list[dict]:
     """Le specie che si propongono quando il Master aggiunge una creatura a un incontro (D68), archiviate escluse:
-    [{id, nome, alias, livello_base, rarita (chiave), rarita_nome, taglia (D407)}]. Livello, rarità e taglia vuoti =
-    la specie non propone nulla per quel campo."""
-    return [{k: d[k] for k in ("id", "nome", "alias", "livello_base", "rarita", "rarita_nome", "taglia")}
-            for d in definizioni(db) if not d["archiviata"]]
+    [{id, nome, alias, livello_base, rarita (chiave), rarita_nome, taglia (D407), concede}]. Livello, rarità e taglia
+    vuoti = la specie non propone nulla per quel campo. `concede` (D546): le abilità e gli status che la specie dà ai
+    suoi esemplari, [{oggetto_id, nome, tipo}], perché il Master veda nell'incontro che cosa sa fare un mostro."""
+    from . import concessioni  # import locale, come in `nuovo_esemplare`
+    defs = [d for d in definizioni(db) if not d["archiviata"]]
+    conc = concessioni.di_fonti(db, [d["id"] for d in defs])
+    return [{**{k: d[k] for k in ("id", "nome", "alias", "livello_base", "rarita", "rarita_nome", "taglia")},
+             "concede": [{"oggetto_id": c["oggetto_id"], "nome": c["oggetto"], "tipo": c["oggetto_tipo"]}
+                         for c in conc.get(d["id"], []) if c["oggetto_tipo"] in ("abilita", "status")]}
+            for d in defs]
 
 
 def riga_incontro(db: Session, riga: dict, *, rigida: bool = True) -> dict:

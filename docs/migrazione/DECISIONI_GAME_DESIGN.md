@@ -3424,6 +3424,7 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 ## D346 — Le abilità di un famiglio
 
 - Un esemplare riceve le abilità della specie e può **possedere abilità sue** che crescono di livello come quelle di un PG (un pezzo che oggi alle creature manca; supera la scelta 213).
+- *Precisata da D546* (vale anche per i mostri nemici, con gli status).
 
 ---
 
@@ -5254,3 +5255,25 @@ L'autore (17/12), sulla domanda 10 del tavolo di gruppo del 16/12 («Li consuma 
   nessun tempo passa fra due scontri, lo status entra nel secondo così com'era.
 - **Alla chiusura finiscono solo** gli status che finiscono con lo scontro (D51) e quelli che chi li mantiene non
   segue più (D126). Il Master può sempre toglierne uno a mano (D49).
+
+## D546 — Un mostro sa fare ciò che la sua specie concede
+
+L'autore (17/12), sulla domanda 2 del tavolo di gruppo del 16/12 («Sì, sul modello»). Precisa D346, che lo diceva per
+i famigli:
+
+- **Le abilità e gli status di un mostro sono quelli che la sua specie concede**, come per ogni fonte (D113): la
+  specie è il modello, e ciò che concede vale per ogni suo esemplare, famiglio o nemico in uno scontro.
+- **Il Master li scrive una volta, sulla specie**, e non li applica a mano a ogni scontro. Ciò che vale per un solo
+  esemplare resta una scelta del Master durante lo scontro (D49).
+- *Come è fatto.* D546-T.
+
+## D547 — Proteggere, provocare e intercettare sono abilità
+
+L'autore (17/12), sulla domanda 3 del tavolo di gruppo del 16/12 («Sì, reindirizza, ma deve essere funzione di
+un'abilità, non una mossa base»):
+
+- **Nessun comando di base dello scontro protegge un compagno.** Chi sa proteggere, intercettare o provocare lo fa con
+  un'abilità che lo descrive con i pezzi, concessa da una fonte come ogni altra (D113, D119).
+- **Intercettare** è una reazione con l'operazione «reindirizza»: il colpo diretto a un alleato prende chi reagisce.
+  **Provocare** è l'applicazione dello status «Provocazione» (D123): il provocato deve bersagliare chi lo ha
+  provocato. Entrambi i pezzi esistono: un personaggio li ha se una sua fonte gli concede l'abilità.

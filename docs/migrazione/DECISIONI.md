@@ -558,3 +558,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D543 | L'improvvisato del giocatore è una richiesta al Master | [game design](DECISIONI_GAME_DESIGN.md) + D543-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D544 | Anche fuori dagli scontri l'improvvisato del giocatore è una richiesta | [game design](DECISIONI_GAME_DESIGN.md) + D544-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D545 | La chiusura di uno scontro non consuma le durate | [game design](DECISIONI_GAME_DESIGN.md) |
+| D546 | Un mostro sa fare ciò che la sua specie concede | [game design](DECISIONI_GAME_DESIGN.md) + D546-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D547 | Proteggere, provocare e intercettare sono abilità | [game design](DECISIONI_GAME_DESIGN.md) |

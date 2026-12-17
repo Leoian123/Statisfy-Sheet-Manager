@@ -7097,6 +7097,12 @@ export interface components {
         SlotKey: string;
         /** @enum {string} */
         SourceKey: "iniziale" | "creazione" | "investiti" | "levelup" | "altro" | "titoli" | "oggetti";
+        /** @description D546: un'abilità o uno status che la specie concede (`tipo`: «abilita» o «status»). */
+        SpecieConcede: {
+            oggetto_id: number;
+            nome: string;
+            tipo: string;
+        };
         /**
          * @description Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel
          *     campo.
@@ -7109,6 +7115,8 @@ export interface components {
             rarita: string | null;
             rarita_nome: string;
             taglia: string | null;
+            /** @description D546: le abilità e gli status che la specie concede ai suoi esemplari, anche ai nemici di uno scontro */
+            concede: components["schemas"]["SpecieConcede"][];
         };
         Sphere: {
             key: string;

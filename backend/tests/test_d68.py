@@ -123,7 +123,7 @@ def test_candidates_carry_what_the_bestiary_proposes(client, master):
     r = chiedi(client, master, "GET", "/api/scontri/candidati", 200)
     assert [x for x in r["bestiario"] if x["nome"] not in BESTIARIO_SEED] == [
         {"id": lupo, "nome": "Lupo delle nevi", "alias": ["Lupo bianco"], "livello_base": 3, "rarita": "raro",
-         "rarita_nome": "Raro", "taglia": None}]  # una specie archiviata non si propone (D407: la taglia proposta)
+         "rarita_nome": "Raro", "taglia": None, "concede": []}]  # una specie archiviata non si propone (D407: la taglia proposta)
     assert r["rarita"] == rules.rarita_vocabolario()
 
 
@@ -143,7 +143,7 @@ def test_forge_encounter_rows(client, master):
     orso = specie(client, master, "Orso")
     meta = chiedi(client, master, "GET", "/api/forge/meta", 200)
     assert {"id": lupo, "nome": "Lupo delle nevi", "alias": [], "livello_base": 3, "rarita": "raro",
-            "rarita_nome": "Raro", "taglia": None} in meta["bestiario"]
+            "rarita_nome": "Raro", "taglia": None, "concede": []} in meta["bestiario"]
     assert [r["chiave"] for r in meta["rarities"]] == list(rules.rarita_chiavi())
     voce = salva(client, master,
                  {"creatura_id": lupo, "name": "Lupo delle nevi", "count": 2, "size": "Normale"},             # proposti

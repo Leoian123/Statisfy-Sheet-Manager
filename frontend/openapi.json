@@ -40820,6 +40820,26 @@
      "oggetti"
     ]
    },
+   "SpecieConcede": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tipo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "tipo"
+    ],
+    "description": "D546: un'abilità o uno status che la specie concede (`tipo`: «abilita» o «status»)."
+   },
    "SpecieProposta": {
     "properties": {
      "id": {
@@ -40866,6 +40886,13 @@
         "type": "null"
        }
       ]
+     },
+     "concede": {
+      "items": {
+       "$ref": "#/components/schemas/SpecieConcede"
+      },
+      "type": "array",
+      "description": "D546: le abilità e gli status che la specie concede ai suoi esemplari, anche ai nemici di uno scontro"
      }
     },
     "type": "object",
@@ -40876,7 +40903,8 @@
      "livello_base",
      "rarita",
      "rarita_nome",
-     "taglia"
+     "taglia",
+     "concede"
     ],
     "description": "Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel\ncampo."
    },

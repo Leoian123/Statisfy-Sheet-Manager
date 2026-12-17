@@ -1047,7 +1047,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 2. Abilità e status propri dei mostri nella Forgia? (8)
 
-> **Risposta il 17/12: sì, sul modello della creatura: valgono per tutti i suoi esemplari.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì, sul modello della creatura: valgono per tutti i suoi esemplari (D546).**
 
 - **Oggi:** una creatura dell'incontro ha solo ciò che le dà il suo modello; il Master applica il resto a mano.
 - **Proposta:** l'esemplare (o il modello della creatura) concede abilità e status del catalogo come ogni fonte
@@ -1055,7 +1055,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 3. Proteggere, provocare, intercettare: quale pezzo manca? (13)
 
-> **Risposta il 17/12: sì, l'operazione «reindirizza»; deve essere la funzione di un'abilità, non una mossa base dello scontro.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì, l'operazione «reindirizza»; deve essere la funzione di un'abilità, non una mossa base dello scontro (D547).**
 
 - **Oggi:** non esistono. La provocazione al tavolo è stata decisa a voce.
 - **Il pezzo che propongo:** un'operazione di `mech` «reindirizza» (chi colpisce un alleato colpisce invece me),

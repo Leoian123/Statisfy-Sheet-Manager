@@ -1,5 +1,6 @@
 /* Forgia · gruppo "Mondo": PNG (sul motore dei preset, come Mondo → PNG) e Incontro. */
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { errorText } from "../api/client";
 import { forgeApi, type DropProfile, type Draft } from "../api/forge";
 import type { Combattimento, Composizione, Scheda, Strati } from "../api/png";
@@ -7,7 +8,7 @@ import { Avvisi, ComposizioneView, StratiForm, useCatalogo } from "../components
 import { SceltaRicerca } from "../components/SceltaRicerca";
 import type { PngScontro } from "../api/scontri";
 import { PNG_MAX, aggiungiPng, latoPng, nomePng, opzioniPng, pngDaVoce, togliPng } from "../lib/pngIncontro";
-import { chiaveRarita, conNome, propostaTesto, specieDiProprio, type RigaCreatura } from "../lib/bestiario";
+import { chiaveRarita, concedeTesto, conNome, propostaTesto, specieDiProprio, type RigaCreatura } from "../lib/bestiario";
 import { SETTE, SETTE_HELP, SETTE_LABEL, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import {
   DASH, Decided, filled, Lines, NameOr, NumF, Picks, Proposal, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
@@ -182,6 +183,14 @@ function CreaturaF({ i }: { i: number }) {
         {specieDiProprio(riga, x.meta.bestiario) ? `Specie del Bestiario: ${specie.nome}` : "Dal Bestiario"}{propostaTesto(specie) ? ` · ${propostaTesto(specie)}` : " (senza livello né rarità)"}
         {specieDiProprio(riga, x.meta.bestiario) && <> · <button type="button" className="btn ghost tv-mini" title="Il nome che hai scritto è di un'altra creatura, non di questa specie"
           onClick={() => x.upd((d) => { d.creatures[i].creatura_id = null; })}>Stacca</button></>}</span>}
+      {/* D546: abilità e status del mostro sono quelli che la specie concede: qui si vedono, nel Bestiario si scrivono */}
+      {specie ? (
+        <span className="hint" title="Abilità e status che la specie concede a ogni suo esemplare, anche nemico. Si cambiano nel Bestiario e valgono per tutti i suoi esemplari.">
+          {concedeTesto(specie) || "Solo Attacca e Passa: la specie non concede abilità né status"} · <Link to={`/master/catalogo/bestiario?voce=${specie.id}`} target="_blank" rel="noopener">abilità nel Bestiario</Link>
+        </span>
+      ) : String(riga.name ?? "").trim() !== "" && (
+        <span className="hint">Specie nuova: nasce quando la creatura entra in uno scontro, con solo Attacca e Passa. Le sue abilità si danno poi nel Bestiario.</span>
+      )}
     </div>
   );
 }

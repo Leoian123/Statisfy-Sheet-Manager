@@ -435,6 +435,13 @@ class SezBestiario(Forma):
     taglie: list[str]
 
 
+class SpecieConcede(Forma):
+    """D546: un'abilità o uno status che la specie concede (`tipo`: «abilita» o «status»)."""
+    oggetto_id: int
+    nome: str
+    tipo: str
+
+
 class SpecieProposta(Forma):
     """Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel
     campo."""
@@ -445,3 +452,5 @@ class SpecieProposta(Forma):
     rarita: str | None
     rarita_nome: str
     taglia: str | None
+    concede: list[SpecieConcede] = campo("D546: le abilità e gli status che la specie concede ai suoi esemplari, "
+                                         "anche ai nemici di uno scontro")
