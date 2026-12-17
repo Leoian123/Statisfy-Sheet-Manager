@@ -7,11 +7,11 @@ import type { TipoPossessore } from "../lib/portatori";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api/client";
 import { talentiApi, type EsitoTalento, type SezTalenti, type TalentoPosseduto } from "../api/talenti";
-import { EffettiTalento } from "./EffettiTalento";
+import { EffettiFonte } from "./EffettiFonte";
 import type { Character } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { rarityKey } from "../lib/format";
-import { NESSUNA_AGGIUNTA, corpoAggiunte, erroreAggiunte, motivoNonDare, raritaAmmesse, vuote, type Aggiunte } from "../lib/talenti";
+import { NESSUNA_AGGIUNTA, corpoAggiunte, erroreAggiunte, motivoNonDare, possessoriTesto, raritaAmmesse, vuote, type Aggiunte } from "../lib/talenti";
 import { bonusDi, bonusTesti } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
@@ -86,7 +86,7 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
   async function dai() {
     if (scelto == null || !sceltoDef) return;
     // D548: ciò che si è aggiunto va prima sulla definizione, così vale anche per chi lo ha già
-    if (!vuote(agg) && !await run(() => talentiApi.modifica(scelto, corpoAggiunte(sceltoDef, agg)))) return;
+    if (!vuote(agg) && !await run(() => talentiApi.modifica(scelto, corpoAggiunte(sceltoDef.concessioni, agg)))) return;
     const r = await run(() => talentiApi.dai(tipo, id, scelto, rarita === DELLA_DEFINIZIONE ? undefined : rarita));
     if (!r) return;
     onEsito(r);
@@ -99,7 +99,7 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
   async function salvaEffetti(talentoId: number) {
     const def = catalogo?.talenti.find((x) => x.id === talentoId);
     if (!def || vuote(agg)) return;
-    if (!await run(() => talentiApi.modifica(talentoId, corpoAggiunte(def, agg)))) return;
+    if (!await run(() => talentiApi.modifica(talentoId, corpoAggiunte(def.concessioni, agg)))) return;
     const r = await run(() => talentiApi.di(tipo, id));
     if (r) onEsito(r);
     await carica();
@@ -169,7 +169,7 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
           const err = erroreAggiunte(agg);
           return (
             <div className="stack">
-              <EffettiTalento t={def} cat={catalogo} a={agg} onChange={setAgg} disabled={busy} />
+              <EffettiFonte id={`tl-${def.id}`} nome={`«${def.nome}»`} concessioni={def.concessioni} possessori={possessoriTesto(def)} concedibili={catalogo.concedibili} a={agg} onChange={setAgg} disabled={busy} />
               <div className="row">
                 <span className="hint bad">{err}</span>
                 <button type="button" className="btn primary" disabled={busy || vuote(agg) || !!err} onClick={() => salvaEffetti(def.id)}>Salva sul talento</button>
@@ -208,7 +208,7 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
             </div>
           )
         )}
-        {master && aperto && catalogo && sceltoDef && <EffettiTalento t={sceltoDef} cat={catalogo} a={agg} onChange={setAgg} disabled={busy} />}
+        {master && aperto && catalogo && sceltoDef && <EffettiFonte id={`tl-${sceltoDef.id}`} nome={`«${sceltoDef.nome}»`} concessioni={sceltoDef.concessioni} possessori={possessoriTesto(sceltoDef)} concedibili={catalogo.concedibili} a={agg} onChange={setAgg} disabled={busy} />}
         <InlineError message={error} />
         <p className="footnote">Passa sopra un talento per leggerne l'effetto. Un talento è la sua descrizione: cambia i numeri o concede qualcosa solo se la sua definizione lo dice.{master ? " Il catalogo dei talenti è in Mondo → Catalogo → Talenti." : ""}</p>
       </Win>

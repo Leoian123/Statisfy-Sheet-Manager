@@ -2590,6 +2590,25 @@ concessioni vincolate seguono la definizione, D80; i PNG hanno i talenti con le 
 - Test: `test_d548.py` (il cambio vale per due PG e un PNG che lo hanno già, e cambiando i numeri della passiva cambia
   per tutti), `frontend/tests/talenti.test.ts` (`corpoAggiunte`).
 
+## D549-T — Effetti e resistenze di razze e oggetti; il costo in ogni risorsa (parte tecnica)
+
+Realizza **D549**. Nessuna revisione.
+
+- **Il bonus di una fonte porta anche una resistenza** (`concessioni.BonusIn.resistenza` = {tipi_danno, valore}, 0 <
+  valore ≤ 100): `aggiungi_bonus` crea la passiva con il comportamento «resistenza» e i tipi come dato (D121), e la
+  concessione con `parametri.valore` = la percentuale (D112). Un bonus ha almeno un modificatore o una resistenza. Il
+  nome proposto dice che cosa fa («Umano: resistenza 20% a Ignis»). Vale per ogni fonte con un editor di bonus.
+- **Un pannello solo per ogni fonte**: `EffettiFonte` (era `EffettiTalento`, D548-T) dice che cosa la fonte dà e a chi,
+  e aggiunge abilità e status, un effetto sui numeri e una resistenza; `corpoAggiunte` e `erroreAggiunte` stanno in
+  `frontend/src/lib/titoli.ts`. Lo usano: i talenti della scheda (D548), la razza della scheda («Che cosa dà», «Salva
+  sulla razza»), l'editor dell'oggetto (sezione «Effetti», salvata con «Salva ciò che fa»). I tipi di danno arrivano
+  dal catalogo delle abilità, letti una volta; «puro» non si resiste.
+- **Il costo della skill nella Forgia** si sceglie fra le risorse del vocabolario del server (`mech.resources`, senza
+  le scelte speciali stack e cariche: `isResourceCost`), non più fra SP e MP scritti nel codice. La meccanica indica
+  la risorsa per id (`voce:<id>`, D368).
+- Test: `test_d549.py` (la resistenza di una razza riduce il danno di chi ne è; l'oggetto la concede con la sua
+  percentuale; una skill della Forgia costa PF), `frontend/tests/talenti.test.ts` (resistenza nel corpo e suoi errori).
+
 ---
 
 ## Processo

@@ -1,4 +1,5 @@
 /* Forgia · gruppo "Personaggi": Skill, Classe, Razza, Titolo (porting di mockup/screens/wizards-master.js). */
+import { isResourceCost } from "../api/mech";
 import type { Draft, ForgeMeta } from "../api/forge";
 import {
   CheckF, clone, DASH, Decided, filled, Lines, NameOr, NumF, Picks, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
@@ -45,11 +46,12 @@ const skill: WizardDef = {
       <TextF path="name" label="Nome della skill" req max={40} ph="es. Lancia, Conciatura, Comando: Ritirata" />
       <Picks path="categoria_id" label="Categoria" req opts={x.meta.categorie_skill.map((c) => ({ v: c.id, l: c.nome }))} onPick={(v) => scegliCategoria(x, Number(v))}
         hint="Le categorie si curano in Mondo → Abilità." />
-      <Picks path="mode" label="Natura" opts={[{ v: "passiva", l: "Passiva", sub: "sempre attiva, migliora con l'uso" }, { v: "attiva", l: "Attiva", sub: "si usa, costa MP o SP" }]} />
+      <Picks path="mode" label="Natura" opts={[{ v: "passiva", l: "Passiva", sub: "sempre attiva, migliora con l'uso" }, { v: "attiva", l: "Attiva", sub: "si usa, costa una risorsa" }]} />
     </> },
     { render: (x) => x.d.mode === "attiva" ? <>
       <div className="wz-grid2">
-        <Picks path="res" label="Risorsa" opts={[{ v: "SP", l: "Stamina (SP)" }, { v: "MP", l: "Mana (MP)" }]} />
+        {/* D549: ogni risorsa del catalogo, PF compresi; non le scelte speciali (stack, cariche) del vocabolario */}
+        <Picks path="res" label="Risorsa" opts={risorseCosto(x.meta)} />
         <div className="wz-grid2"><NumF path="cost" label="Costo" req min={1} ph="15" /><NumF path="cd" label="Cooldown (turni)" req min={0} max={99} ph="3" /></div>
       </div>
       <TextF path="effect" label="Effetto" req area ph="es. +50% danno fisico al prossimo colpo" />
@@ -86,7 +88,7 @@ const skill: WizardDef = {
       <SelF path="metodo_id" label="Come si acquisisce" opts={opzioniElenco(x.meta.elenchi.modo_acquisizione, x.d.metodo_id)} hint="L'elenco si cura in Mondo → Catalogo → Elenchi." />
     </> },
     { render: () => <MechStep kind={(x) => (x.d.mode === "attiva" ? "skill" : "passiva")}
-      launch={(x) => (x.d.mode === "attiva" && Number(x.d.cost) > 0 ? { risorsa: x.d.res === "MP" ? "MP" : "SP", valore: Number(x.d.cost) } : null)} /> },
+      launch={(x) => (x.d.mode === "attiva" && Number(x.d.cost) > 0 ? { risorsa: String(x.d.res || "SP"), valore: Number(x.d.cost) } : null)} /> },
     { render: (x) => <>
       <SelF path="charId" label="Assegna a un PG (facoltativo)" opts={charOpts(x.meta)}
         hint={x.d.mode === "attiva" ? "Finisce tra le Skill attive del PG, al Grado I e 0%." : "Finisce tra le Skill del PG, al Grado I e 0%."} />
@@ -394,3 +396,8 @@ const titolo: WizardDef = {
 };
 
 export const PG_WIZARDS = [skill, classe, razza, titolo];
+
+/** D549: le risorse che un costo può spendere, dal vocabolario del server (le risorse del catalogo, PF compresi). */
+function risorseCosto(meta: { mech?: { resources: Record<string, string> } | null }): { v: string; l: string }[] {
+  return Object.entries(meta.mech?.resources ?? { SP: "SP", MP: "MP" }).filter(([k]) => isResourceCost(k)).map(([k, n]) => ({ v: k, l: `${n} (${k})` }));
+}

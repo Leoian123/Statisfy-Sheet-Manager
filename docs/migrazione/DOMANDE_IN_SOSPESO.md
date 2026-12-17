@@ -1064,7 +1064,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 4. Tre effetti scritti che non diventano numeri (5)
 
-> **Risposta il 17/12: sì a tutti e tre: bonus % su una derivata, costo in PF a ogni uso, resistenza a un tipo di danno data da razza o oggetto.** *(D548 per i talenti. Restano la resistenza data da razza o oggetto e il costo in PF, da portare nei loro editor.)*
+> **Risposta il 17/12: sì a tutti e tre: bonus % su una derivata, costo in PF a ogni uso, resistenza a un tipo di danno data da razza o oggetto.** *(D548 per i talenti, D549 per razze, oggetti e il costo in PF.)*
 
 > **Precisazione dell'autore (17/12).** L'effetto di un talento si scrive alla sua creazione e alla sua assegnazione,
 > ed è sempre il dato della definizione: cambiarlo (per esempio aggiungere +5 INT a Mente ampia) vale per tutti i

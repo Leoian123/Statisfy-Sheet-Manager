@@ -121,3 +121,7 @@ select.input.tl-rarita { width: auto; flex: 0 1 11rem; min-width: 0; }
 .tl-dai > .input:first-child { flex: 1 1 12rem; min-width: 0; width: auto; }
 /* D548: in una colonna la base di 160px di `.sr` diventerebbe un'altezza */
 .tl-effetti > .sr { flex: 0 0 auto; }
+/* D549: la riga della resistenza nel pannello «Che cosa dà» */
+.ef-res { flex-wrap: wrap; gap: 6px; align-items: center; }
+.ef-res > .ef-pct { width: 5rem; flex: 0 0 auto; }
+.ef-res > select.input { flex: 1 1 10rem; min-width: 0; width: auto; }

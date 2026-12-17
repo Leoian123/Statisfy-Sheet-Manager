@@ -105,6 +105,7 @@ from . import pg_abilita as PA
 from . import rules
 from . import status as ST
 from . import status_istanze as SI
+from . import tipi_danno as TD
 from . import statistiche_fonte as SF
 from .models import Abilita, Character, Concessione, CreaturaIstanza, Npc, Status, Voce
 
@@ -164,8 +165,21 @@ class BonusIn(BaseModel):
     nome: str | None = Field(None, min_length=1, max_length=NOME_MAX)
     descrizione: str | None = Field(None, max_length=4000)
     vincolata: bool | None = None
-    modificatori: list[MOD.RigaIn] = Field(min_length=1, max_length=20)
+    modificatori: list[MOD.RigaIn] = Field(default_factory=list, max_length=20)
     vale_se: str | None = Field(None, max_length=20)  # D164, come per `RigaIn`
+    resistenza: "ResistenzaIn | None" = None  # D549: la passiva resiste anche a questi tipi di danno
+
+
+class ResistenzaIn(BaseModel):
+    """**Una resistenza scritta nell'editor di una fonte** (D549, «Subisce −20% da Fuoco»): la passiva del bonus ha il
+    comportamento «resistenza» con questi tipi di danno come dato (D121), e la percentuale è l'intensità della
+    concessione che la dà (`parametri.valore`, D112)."""
+    model_config = ConfigDict(extra="forbid")
+    tipi_danno: list[str] = Field(min_length=1, max_length=30)  # riferimenti a un tipo di danno (app/tipi_danno.py)
+    valore: float = Field(gt=0, le=100)
+
+
+BonusIn.model_rebuild()
 
 
 def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
@@ -960,8 +974,9 @@ def aggiungi_bonus(db: Session, fonte: Voce | int | FonteEsterna, bonus: Any, *,
     nuove: list[Concessione] = []
     col = _colonna(v)
     for b in bonus:
-        if not isinstance(b, Mapping) or not b.get("modificatori"):
-            raise ConcessioneNonValida("Bonus: indica almeno un modificatore.")
+        res = b.get("resistenza") if isinstance(b, Mapping) else None
+        if not isinstance(b, Mapping) or not (b.get("modificatori") or res):
+            raise ConcessioneNonValida("Bonus: indica almeno un modificatore o una resistenza.")
         vincolata = b.get("vincolata")
         if vincolata is None:  # D82: falsa per ogni fonte; D172: un oggetto propone «vincolata»
             vincolata = vincolata_proposta(v.tipo)
@@ -975,27 +990,41 @@ def aggiungi_bonus(db: Session, fonte: Voce | int | FonteEsterna, bonus: Any, *,
                      .offset(MAX_RIGHE - 1)) is not None:
             raise ConcessioneNonValida(f"Concessioni: al massimo {MAX_RIGHE} per fonte.")
         try:
-            nome = str(b.get("nome") or "").strip() or _nome_bonus(db, v, MOD.testi(db, b["modificatori"]))
+            mods = list(b.get("modificatori") or [])
+            testi = MOD.testi(db, mods) if mods else []
+            parametri = None
+            extra: dict = {}
+            if res:  # D549: il comportamento «resistenza» con i suoi tipi; la percentuale sulla concessione
+                if not isinstance(res, Mapping) or not res.get("tipi_danno") or not isinstance(res.get("valore"), (int, float)) \
+                        or not 0 < res["valore"] <= 100:
+                    raise ConcessioneNonValida("Resistenza: uno o più tipi di danno e una percentuale fra 0 e 100.")
+                extra = {"flags": ["resistenza"], "dati": {"resistenza": [{"tipo_danno": t} for t in res["tipi_danno"]]}}
+                parametri = {"valore": float(res["valore"])}
+                tab = ST.tipi_danno(db)
+                testi = testi + [f"resistenza {float(res['valore']):g}% a {', '.join(TD.nome(tab, t) for t in res['tipi_danno'])}"]
+            # D549: una resistenza si legge nel nome («Umano: resistenza 20% a Ignis»), non solo nel nome della fonte
+            nome = str(b.get("nome") or "").strip() or _nome_bonus(db, v, testi, breve=not res)
             a = AB.crea(db, MOD.ABILITA_CON_MODIFICATORI, nome,
                         descrizione=str(b.get("descrizione") or "").strip() or f"Bonus di «{v.nome}».",
-                        creata_da=creata_da)
-            MOD.imposta_di_voce(db, a.voce, b["modificatori"])
+                        creata_da=creata_da, **extra)
+            if mods:
+                MOD.imposta_di_voce(db, a.voce, mods)
         except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
             raise ConcessioneNonValida(str(e)) from None
-        c = Concessione(**{col: v.id}, oggetto_id=a.voce_id, vincolata=vincolata, parametri=None, vale_se=vale_se)
+        c = Concessione(**{col: v.id}, oggetto_id=a.voce_id, vincolata=vincolata, parametri=parametri, vale_se=vale_se)
         db.add(c)
         nuove.append(c)
     db.flush()
     return _propaga(db, v, [c for c in nuove if not c.vincolata], [], applicata_da=creata_da)
 
 
-def _nome_bonus(db: Session, fonte: Voce, testi: list[str]) -> str:
+def _nome_bonus(db: Session, fonte: Voce, testi: list[str], *, breve: bool = True) -> str:
     """Il nome proposto per la passiva di un bonus: quello della fonte («Amici dei Draghi», come la passiva «Re dei
     Giochi» del titolo omonimo); se è già di un'altra passiva, con il bonus («Amici dei Draghi: STR +5»), e poi con
     un numero in coda. Il Master lo cambia quando vuole da Mondo → Abilità. La revisione 0021 propone gli stessi."""
     from . import abilita as AB
     lungo = (f"{fonte.nome}: {', '.join(testi)}" if testi else fonte.nome)[:NOME_MAX - 6].rstrip()
-    candidati = [fonte.nome[:NOME_MAX], lungo]
+    candidati = [fonte.nome[:NOME_MAX], lungo] if breve else [lungo]
     n = 1
     while True:
         for nome in candidati:

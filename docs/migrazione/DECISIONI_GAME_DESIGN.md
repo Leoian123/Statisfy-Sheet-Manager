@@ -5294,3 +5294,17 @@ L'autore (17/12), sulla domanda 4 del tavolo di gruppo del 16/12 e nelle precisa
   da Fuoco») è una passiva che il talento concede. Il Master non deve saperlo: la scrive come effetto del talento.
 - **Caso separato, non deciso.** Un talento che evolve potrebbe derivare da un altro («Mente ampia: Amplificata»),
   con un'ereditarietà fra talenti, se servirà.
+
+## D549 — Razze e oggetti danno effetti e resistenze come i talenti; un costo può essere in ogni risorsa
+
+L'autore (17/12), sulla domanda 4 del tavolo di gruppo del 16/12 («sì a tutti e tre») e dopo D548 («Sì, razze e
+oggetti»):
+
+- **D548 vale anche per razze e oggetti.** Ciò che una razza o un oggetto dà sta nella sua definizione, si scrive dove
+  il Master li incontra (la scheda di chi è di quella razza, l'editor dell'oggetto) e un cambio vale per tutti quelli
+  che ne sono o che lo hanno, PG e PNG.
+- **Una resistenza è un effetto come un altro.** «Subisce −20% da Fuoco» si scrive come effetto della razza o
+  dell'oggetto; resta una passiva concessa (D82, D121): il tipo di danno è il suo dato, la percentuale è l'intensità
+  con cui la fonte la concede (D112).
+- **Un'abilità può costare ogni risorsa**, Punti Ferita compresi («10 PF a ogni cura»): le risorse fra cui si sceglie
+  il costo sono quelle del catalogo, non un elenco fisso.

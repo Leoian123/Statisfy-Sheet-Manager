@@ -561,3 +561,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D546 | Un mostro sa fare ciò che la sua specie concede | [game design](DECISIONI_GAME_DESIGN.md) + D546-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D547 | Proteggere, provocare e intercettare sono abilità | [game design](DECISIONI_GAME_DESIGN.md) |
 | D548 | L'effetto di un talento è uno, e vale per chi lo ha | [game design](DECISIONI_GAME_DESIGN.md) + D548-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D549 | Razze e oggetti danno effetti e resistenze come i talenti; un costo può essere in ogni risorsa | [game design](DECISIONI_GAME_DESIGN.md) + D549-T ([tecniche](DECISIONI_TECNICHE.md)) |
