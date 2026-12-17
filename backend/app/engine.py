@@ -315,6 +315,16 @@ class Ctx:
         self.log("Tiri dati a mano: " + ", ".join(f"{nomi.get(k) or 'tiro'} {fmt(self.used[k])}"
                                                  for k in self.a_mano if k in self.used) + ".", "avviso")
 
+    def segna_tiri(self):
+        """D555: una riga del registro con i d100 che il server ha tirato in quest'azione, perché chi gioca li possa
+        rileggere. Come `segna_a_mano`: il nome del tiro senza la soglia che dice un valore del bersaglio (D354)."""
+        d100 = [r for r in self.requests if r["tipo"] == "d100" and r["key"] in self.used
+                and r["key"] not in self.a_mano]
+        if not d100:
+            return
+        self.log("Dadi: " + ", ".join(f"{(r.get('_vista') or {}).get('alt') or r['label']} {fmt(self.used[r['key']])}"
+                                       for r in d100) + ".", "tiro")
+
     def log(self, text: str, kind: str = "azione", per: str | None = None, vita: dict | None = None,
             riserva: dict | None = None):
         """Una riga del registro. `per` = chi la legge quando nomina uno status nascosto (D53): "master" oppure
@@ -3066,6 +3076,7 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
                     "richieste": ctx.requests, "totali": ctx.totals}
     cast(ctx, actor, ab, m, chosen, False, force)
     ctx.segna_a_mano()
+    ctx.segna_tiri()
     if ctx.riusati:  # D552: si vede che i dadi sono quelli dell'azione annullata
         ctx.log("Stessi dadi dell'azione annullata.", "avviso")
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
@@ -3116,6 +3127,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         ctx.stordire = actor["id"] if w.get("stordire") else ""  # D506
         cast(ctx, actor, ab, mech_of(ab), chosen, False, True)
     ctx.segna_a_mano()
+    ctx.segna_tiri()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
             "totali": ctx.totals, "tiri_a_mano": list(ctx.a_mano), "backlash": ctx.backlash}
 
@@ -3136,8 +3148,17 @@ def preview(state: dict, azione: dict) -> dict:
     # D506: la probabilità di colpire ogni bersaglio (la soglia del motore sul d100), che il giocatore vede sempre
     colpire = {r["key"].removeprefix("colpo:"): r["soglia"] for r in hi["richieste"]
                if str(r.get("key") or "").startswith("colpo:") and r.get("soglia") is not None}
+    # D555: e la probabilità del critico su ognuno (la soglia più alta fra i suoi colpi, se ne ha più d'uno)
+    critico: dict[str, float] = {}
+    for r in hi["richieste"]:
+        k = str(r.get("key") or "")
+        if k.startswith("crit:") and r.get("soglia") is not None:
+            cid = k.rsplit(":", 1)[-1]
+            if cid not in (state.get("combattenti") or {}):  # un danno di rimbalzo (legame, riflesso) non è un colpo
+                continue
+            critico[cid] = max(critico.get(cid, 0.0), r["soglia"])
     return {"passi": hi["passi"], "passi_vista": hi["passi_vista"], "richieste": hi["richieste"], "stima": stima, "eventi": hi["eventi"],
-            "reazioni": reactors, "colpire": colpire}
+            "reazioni": reactors, "colpire": colpire, "critico": critico}
 
 
 def toggle_off(state: dict, attore: str, abilita: str) -> dict:

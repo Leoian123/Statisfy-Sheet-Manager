@@ -556,3 +556,5 @@ class BattlePreview(Forma):
     reazioni: list[WaitingCandidati]
     colpire: dict[str, int] = forse("D506: per bersaglio, la probabilità di colpirlo (la soglia del d100 del "
                                     "motore), sempre accanto al danno.")
+    critico: dict[str, int] = forse("D555: per bersaglio, la probabilità di un critico (la soglia del d100 del "
+                                    "critico), accanto a quella di colpire.")

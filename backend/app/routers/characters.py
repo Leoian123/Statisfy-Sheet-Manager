@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import (classi, fonti_mondo, modificatori, razze, regni, regole, risorse, rules, serialize, sessioni,
+from .. import (classi, fonti_mondo, modificatori, razze, regni, regole, ricompense, risorse, rules, serialize, sessioni,
                 statistiche)
 from .. import risposte as RISP
 from ..accesso import pg_visibile, pg_visibili
@@ -284,9 +284,7 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
     rules.add_log(combat, f"Level up: livello {rules.fmt_n(old)} → {rules.fmt_n(c.level)}. "
                           f"+{rules.level_up()['auto_per_level']} a ogni statistica, "
                           f"+{rules.level_up()['free_per_level']} punti liberi.")
-    if c.level % rules.level_up()["talent_every"] == 0:
-        rules.add_log(combat, f"Nuovo talento disponibile (livello {rules.fmt_n(c.level)}) — "
-                              "scelto dal Master in base allo stile di gioco.")
+    ricompense.talento_spetta(db, c, combat, [c.level])  # D557: il promemoria al Master
     set_json(c, "combat", combat)
     return save(db, c, user)
 

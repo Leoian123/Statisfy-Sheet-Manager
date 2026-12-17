@@ -26,13 +26,15 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 
 ## Il Master e il committente
 
-- Solo il Master apre, aggiunge, rivela, spunta e chiude; il giocatore legge ciò che conosce e propone (D246). — test: `test_missioni.py::test_d246_scrive_il_master_il_committente_giudica`, `test_security.py::test_master_only_endpoints`
+- Solo il Master apre, aggiunge, rivela, spunta e chiude; il giocatore legge ciò che conosce e propone (D246). Il giocatore che fa la missione dice fatto un passo con una richiesta; se il Master accetta, il passo si spunta (D558). — test: `test_missioni.py::test_d246_scrive_il_master_il_committente_giudica`, `test_security.py::test_master_only_endpoints`, `test_d558.py::test_d558_il_giocatore_dice_fatto_un_passo_e_il_master_lo_spunta`
 - Il committente di un finale è un PG, un PNG, il Mondo o nessuno (D246). — test: `test_missioni.py::test_d246_scrive_il_master_il_committente_giudica`
 
 ## Finali
 
 - Una missione può avere più finali, alternativi, ognuno con le sue condizioni (obiettivi da spuntare), il suo committente e le sue ricompense probabili, visibile o segreto (D247). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
 - Una partecipazione si chiude con un finale solo quando le sue condizioni sono tutte spuntate: il finale è «pronto», e la chiude il Master, che alla chiusura sceglie le ricompense vere (D247, D252, D257). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`, `test_missioni_1b.py::test_d257_pronto_e_chiude_il_master`
+- Quando le condizioni di un finale sono tutte fatte, il programma propone al Master di chiudere, con un avviso; non chiude da solo (D558). — test: `test_d558.py::test_d558_le_condizioni_fatte_propongono_la_chiusura`
+- Chiudere una partecipazione ritira le offerte rimaste aperte: le sue condivisioni e le offerte della stessa missione da parte di un PNG ai PG che l'hanno chiusa (D558). — test: `test_d558.py::test_d558_chiudere_ritira_le_offerte_aperte`
 - Anche il fallimento è un finale (D247). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`
 - Un finale può proporre la missione successiva (D247). Chiusa la partecipazione con quel finale, la successiva non si apre da sola: è un avviso per il Master («è pronta la missione successiva»), che la apre per lo stesso titolare, anche dopo averla ritoccata, o la scarta (D259). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`, `test_missioni_1b.py::test_d259_la_successiva_la_conferma_il_master`
 - Una partecipazione chiusa non cambia più (D252). — test: `test_missioni.py::test_d247_finali_condizioni_fallimento_e_catena`

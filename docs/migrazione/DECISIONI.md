@@ -567,3 +567,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D552 | «Annulla» conserva i tiri | [game design](DECISIONI_GAME_DESIGN.md) + D552-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D553 | Come si chiude uno scontro: allenamento, resa e il bottino dell'incontro | [game design](DECISIONI_GAME_DESIGN.md) + D553-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D554 | Le offerte che non sono oggetti: razza, titolo, «Rimanda»; la storia della razza | [game design](DECISIONI_GAME_DESIGN.md) + D554-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D555 | L'anteprima dice il critico; i dadi tirati restano nel registro | [game design](DECISIONI_GAME_DESIGN.md) + D555-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D556 | Un PNG ha la vita anche fuori dallo scontro | [game design](DECISIONI_GAME_DESIGN.md) |
+| D557 | Il talento lo sceglie il Master, con un promemoria; la Fede la sblocca il dio | [game design](DECISIONI_GAME_DESIGN.md) + D557-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D558 | Chiudere una missione: la proposta, le offerte ritirate, il passo detto dal giocatore | [game design](DECISIONI_GAME_DESIGN.md) + D558-T ([tecniche](DECISIONI_TECNICHE.md)) |

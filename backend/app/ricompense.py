@@ -31,6 +31,7 @@ from typing import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import avvisi
 from . import libreria_forgia as LF
 from . import modificatori, oggetti, regole, risorse, rules, serialize, sessioni, statistiche
 from . import status as ST
@@ -58,6 +59,24 @@ def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# ---------------------------------------------------------------- D557: il promemoria del talento
+
+def talento_spetta(db: Session, c: Character, combat: dict, livelli: Iterable[int]) -> list[int]:
+    """D557: i livelli appena raggiunti a cui spetta un talento (ogni `livello_talento_ogni`, un valore del seme). Il
+    talento lo sceglie il Master: il programma glielo ricorda con un avviso, e lo scrive nel registro del PG."""
+    ogni = rules.level_up()["talent_every"]
+    spetta = [lv for lv in livelli if lv % ogni == 0]
+    if spetta:
+        quali = ", ".join(rules.fmt_n(lv) for lv in spetta)
+        rules.add_log(combat, f"Nuovo talento disponibile (livello {quali}) — scelto dal Master in base allo stile di "
+                              "gioco.")
+        avvisi.avvisa_master(db, f"Talento per {c.name}"[:120],
+                             f"{c.name} è salito al livello {quali}: gli spetta un talento "
+                             f"({'uno' if len(spetta) == 1 else len(spetta)}), da scegliere in base a come ha giocato.",
+                             char_id=c.id)
+    return spetta
+
+
 # ---------------------------------------------------------------- l'EXP data a un PG (anche dalla Forgia)
 
 def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
@@ -77,10 +96,7 @@ def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
         statistiche.salva(db, c, stats)
         rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.level_up()['auto_per_level'] * g['ups']} a ogni "
                               f"statistica, +{rules.level_up()['free_per_level'] * g['ups']} punti liberi.")
-        talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.level_up()["talent_every"] == 0]
-        if talents:
-            rules.add_log(combat, f"Nuovo talento disponibile (livello {', '.join(map(str, talents))}) — "
-                                  "scelto dal Master in base allo stile di gioco.")
+        talento_spetta(db, c, combat, range(old + 1, c.level + 1))
         riga += f" · LEVEL UP → Lv {c.level}"
         risorse.piene(c)  # D431: si sale con le risorse piene al massimo nuovo
     c.combat = combat

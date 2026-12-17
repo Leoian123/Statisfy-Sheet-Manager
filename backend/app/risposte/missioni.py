@@ -328,7 +328,8 @@ class OffertaMissione(Forma):
     a: EntitaM
 
 
-type TipoAvviso = Literal["finale_scaduto", "nessun_finale_aperto", "committente_morto", "missione_successiva"]
+type TipoAvviso = Literal["finale_scaduto", "nessun_finale_aperto", "committente_morto", "missione_successiva",
+                          "finale_pronto"]
 
 
 class Avviso(Forma):

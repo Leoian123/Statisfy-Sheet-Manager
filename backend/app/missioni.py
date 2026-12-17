@@ -126,6 +126,7 @@ QUANTITA_MAX = 10 ** 6
 SCADENZA_MAX = 100 * 365 * 24 * 3600  # cento anni di gioco, in secondi
 EXP_MAX = 100_000  # D509: come «Dai EXP» (D502), un tetto contro i refusi, non una regola del gioco
 TIPO_DECISIONE = "missione"
+TIPO_PASSO = "passo_missione"  # D558: il passo che il giocatore dice fatto
 APERTA, CHIUSA = "aperta", "chiusa"
 TIPO_FONTE = "missione"  # D264: il tipo di fonte di concessioni fuori dal catalogo (app/concessioni.py)
 TIPO_FONTE_PARTECIPAZIONE = "partecipazione"  # D273: una sola partecipazione come fonte, accanto alla missione
@@ -1705,6 +1706,7 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
                    **({"exp": exp} if exp else {})}
     db.flush()
     _riallinea(db, chi, m.id, p.id)
+    ritirate = _ritira_offerte(db, p, m, chi_incassa, ora)
     nuova = _missione_nuova(db, p, m, [o for o, e in aperti if e == "nuova"], dati.apri_nuova)
     if aperti:
         p.resoconto = {**p.resoconto, "obiettivi_aperti": [
@@ -1712,6 +1714,8 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
             for o, e in aperti]}
         db.flush()
     note: list[str] = [n for c in consegne + reputazione for n in c["note"]] + [x["riga"] for x in exp]
+    if ritirate:
+        note.append(f"Ritirate le offerte ancora aperte della missione ({ritirate}).")
     if nuova is not None:
         note.append(f"Gli obiettivi rimasti aperti sono nella missione nuova «{nuova['titolo']}»"
                     + (f", aperta per {_nome_titolare(titolare(db, p))}." if nuova["partecipazione_id"] else
@@ -1724,6 +1728,26 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
                     "ritoccata.")
     return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva, "exp": exp,
             "nuova": nuova}
+
+
+def _ritira_offerte(db: Session, p: MissionePartecipazione, m: Missione, chi_incassa: list[dict], ora: str) -> int:
+    """La chiusura ritira le offerte rimaste aperte: le condivisioni di questa partecipazione (D267) e le offerte della
+    stessa missione da parte di un PNG ai PG che l'hanno appena chiusa (D509). Restano come storia, «ritirata»."""
+    n = 0
+    for o in db.scalars(select(MissioneOfferta).where(MissioneOfferta.partecipazione_id == p.id,
+                                                      MissioneOfferta.stato == "aperta")):
+        o.stato, o.decisa_at = "ritirata", ora
+        n += 1
+    pg = [x["id"] for x in chi_incassa if x["tipo"] == "pg" and x["id"] is not None]
+    if pg:
+        for o in db.scalars(select(MissioneOffertaPng).where(MissioneOffertaPng.missione_id == m.id,
+                                                             MissioneOffertaPng.a_pg_id.in_(pg),
+                                                             MissioneOffertaPng.stato == "aperta")):
+            o.stato, o.decisa_at = "ritirata", ora
+            n += 1
+    if n:
+        db.flush()
+    return n
 
 
 def _esiti_aperti(db: Session, p: MissionePartecipazione, righe: list[ObiettivoApertoIn]
@@ -2168,6 +2192,12 @@ def avvisi(db: Session) -> list[dict]:
             if f.scaduto_at and not f.scadenza_vista:
                 out.append({**base, "tipo": "finale_scaduto", "evidente": False, "finale_id": f.id,
                             "testo": f"«{m.titolo}» ({chi}): il finale «{f.titolo}» è scaduto."})
+        for f in aperti:  # D558: le condizioni del finale sono fatte, il Master può chiudere (non si chiude da sola)
+            conds = _condizioni(db, f)
+            if conds and all(o.spuntato_at is not None for o in conds):
+                out.append({**base, "tipo": "finale_pronto", "evidente": True, "finale_id": f.id,
+                            "testo": f"«{m.titolo}» ({chi}): le condizioni del finale «{f.titolo}» sono fatte. "
+                                     "Chiudila con questo finale?"})
         if not aperti:
             out.append({**base, "tipo": "nessun_finale_aperto", "evidente": bool(fins), "finale_id": None,
                         "testo": f"«{m.titolo}» ({chi}): nessun finale aperto. Aggiungine uno o falla fallire."})
@@ -3012,3 +3042,50 @@ def seed(db: Session, pg: dict[str, Character], png: Npc | None = None) -> None:
                                  ricompense=[RicompensaIn(testo="La taglia", rarita="epico", per_ciascuno=False)]))
     imposta_conoscenza(db, ConoscenzaIn(pg_id=pg["Dante"].id, missione_id=taglia.id, conosce=False))
     db.flush()
+
+
+# ---------------------------------------------------------------- D558: il giocatore dice fatto un passo
+
+class ContenutoPasso(BaseModel):
+    """D558: il PG (`pg_id`) che tiene la partecipazione dice fatto l'obiettivo `obiettivo_id`. Se il Master accetta,
+    l'obiettivo si spunta come dalla sua plancia; i passi li spunta sempre lui."""
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    obiettivo_id: int
+
+
+def proponi_passo(db: Session, user: User, oid: int, pg_id: int, nota: str = "") -> Ticket:
+    """La richiesta (D13): la apre il giocatore che tiene la partecipazione, su un obiettivo che conosce e non ancora
+    fatto. Non blocca nulla: la missione va avanti, e il Master decide."""
+    pg = accesso.per_id(db, Character, pg_id)
+    if pg is None or not accesso.vede(user, pg):
+        raise MissioneNonTrovata("Personaggio non trovato.")
+    o = db.get(MissioneObiettivo, oid)
+    p = db.get(MissionePartecipazione, o.partecipazione_id) if o is not None and o.partecipazione_id else None
+    let = _Lettore(db, [pg])
+    if p is None or not let.tiene(pg, p) or not let.conosce_obiettivo(pg, o, db.get(Missione, p.missione_id)):
+        raise MissioneNonTrovata("Obiettivo non trovato.")  # per lui non esiste
+    if p.stato != APERTA:
+        raise MissioneInConflitto("La partecipazione è chiusa.")
+    if o.spuntato_at is not None:
+        raise MissioneInConflitto(f"«{o.testo}» è già fatto.")
+    titolo_m = db.get(Missione, p.missione_id).titolo
+    testo = (f"{pg.name} dice fatto il passo «{o.testo}» della missione «{titolo_m}»."
+             + (f"\n\n{nota.strip()}" if nota.strip() else "")
+             + "\n\nSe accetti, il passo si spunta.")
+    return decisioni.proponi(db, TIPO_PASSO, {"pg_id": pg.id, "obiettivo_id": o.id},
+                             autore_tipo="master" if user.role == "master" else "giocatore", autore_id=user.id,
+                             titolo=f"Passo fatto: {o.testo} ({pg.name})"[:120], testo=testo[:5000], char_id=pg.id)
+
+
+def _esegui_passo(db: Session, _tk: Ticket, c: ContenutoPasso) -> dict:
+    o = db.get(MissioneObiettivo, c.obiettivo_id)
+    p = db.get(MissionePartecipazione, o.partecipazione_id) if o is not None and o.partecipazione_id else None
+    if p is None or p.stato != APERTA:
+        raise decisioni.DecisioneNonValida("La missione non è più aperta.")
+    if o.spuntato_at is None:
+        modifica_obiettivo(db, o, ObiettivoModifica(spuntato=True))
+    return {"obiettivo_id": o.id, "partecipazione_id": p.id, "spuntato": True}
+
+
+decisioni.registra(TIPO_PASSO, ContenutoPasso, _esegui_passo)

@@ -5366,3 +5366,45 @@ L'autore (17/12), sulla domanda 11 del tavolo di gruppo del 16/12 («sì a tutti
 - **Ogni cambio di razza lascia una riga di storia**, con la razza di prima e quella dopo, i nomi di allora, la
   sessione e chi l'ha cambiata. La prima razza di chi non ne ha mai avuta (la nascita) non è un cambio.
 - *Come è fatto.* D554-T.
+
+## D555 — L'anteprima dice il critico; i dadi tirati restano nel registro
+
+L'autore (17/12), sulla domanda 14 del tavolo di gruppo del 16/12 («sì a entrambe»):
+
+- **L'anteprima di un'azione dice, accanto alla probabilità di colpire, quella di un critico**, per ogni bersaglio.
+- **I d100 che il programma tira restano nel registro dello scontro**, in una riga «Dadi: …» dopo l'azione, e li
+  legge chi gioca: si può verificare la «sfortuna». La riga non mostra le soglie che direbbero un valore del bersaglio
+  (D354); i tiri dati a mano dal tavolo hanno già la loro riga.
+- *Come è fatto.* D555-T.
+
+## D556 — Un PNG ha la vita anche fuori dallo scontro
+
+L'autore (17/12), sulla domanda 13 del tavolo di gruppo del 16/12 («sì», la prima delle due):
+
+- **Un PNG ha risorse correnti come un PG**: fuori dallo scontro un colpo lo ferisce, una cura lo rimette in piedi, e
+  il valore resta. Il programma lo faceva già (D224, D233): la decisione lo conferma, con un test.
+- *La seconda domanda* (un PNG visto entra nei Legami di chi lo vede) resta aperta: manca che cosa vuol dire «visto»
+  (DOMANDE_IN_SOSPESO, domanda 13).
+
+## D557 — Il talento lo sceglie il Master, con un promemoria; la Fede la sblocca il dio
+
+L'autore (17/12), sulla domanda 15 del tavolo di gruppo del 16/12:
+
+- **Il talento lo sceglie il Master**, in base a come il PG ha giocato. Il programma gli ricorda a chi spetta: quando
+  un PG sale a un livello multiplo di `livello_talento_ogni` (5 nel seme, un valore che il Master cambia), il Master
+  riceve un avviso.
+- **La Fede resta com'è** (D16): la sblocca il dio, e la dà il Master. Si rende solo visibile: un miracolo con la Fede
+  a 0 lo dice sulla scheda, e dice chi la sblocca.
+- *Come è fatto.* D557-T.
+
+## D558 — Chiudere una missione: la proposta, le offerte ritirate, il passo detto dal giocatore
+
+L'autore (17/12), sulla domanda 12 del tavolo di gruppo del 16/12 («sì a tutti e tre»):
+
+- **Il programma propone al Master di chiudere** quando le condizioni di un finale sono tutte fatte: un avviso fra
+  quelli delle missioni. Non chiude da solo (D257).
+- **Chiudere ritira le offerte rimaste aperte**: le condivisioni di quella partecipazione e le offerte della stessa
+  missione, da parte di un PNG, ai PG che l'hanno chiusa. Restano come storia.
+- **Il giocatore dice fatto un passo** come richiesta al Master (D13): se il Master accetta, il passo si spunta. I
+  passi li spunta sempre il Master (D246).
+- *Come è fatto.* D558-T.

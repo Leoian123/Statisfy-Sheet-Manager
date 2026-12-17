@@ -814,6 +814,10 @@ export interface components {
             colpire?: {
                 [key: string]: number;
             };
+            /** @description D555: per bersaglio, la probabilità di un critico (la soglia del d100 del critico), accanto a quella di colpire. */
+            critico?: {
+                [key: string]: number;
+            };
         };
         BattleResult: {
             /** @enum {string} */
@@ -2279,7 +2283,7 @@ export interface components {
             stack?: number;
         };
         /** @enum {string} */
-        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato";
+        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato" | "passo_missione";
         /** @description Un incantesimo dato al momento (D401): le sfere per id, il livello richiesto lo conferma il Master. */
         Definizione: {
             nome: string;
@@ -7813,7 +7817,7 @@ export interface components {
         /** @enum {string} */
         TipoAbilita: "incantesimo" | "miracolo" | "skill" | "passiva" | "attiva";
         /** @enum {string} */
-        TipoAvviso: "finale_scaduto" | "nessun_finale_aperto" | "committente_morto" | "missione_successiva";
+        TipoAvviso: "finale_scaduto" | "nessun_finale_aperto" | "committente_morto" | "missione_successiva" | "finale_pronto";
         /** @enum {string} */
         TipoBersaglio: "npc" | "dio" | "organizzazione";
         TipoBreve: {

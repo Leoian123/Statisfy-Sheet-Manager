@@ -4382,6 +4382,22 @@
     }
    }
   },
+  "/api/missioni/obiettivi/{oid}/fatto": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ticket"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/missioni/offerte": {
    "get": {
     "responses": {
@@ -11943,6 +11959,13 @@
       },
       "type": "object",
       "description": "D506: per bersaglio, la probabilità di colpirlo (la soglia del d100 del motore), sempre accanto al danno."
+     },
+     "critico": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "description": "D555: per bersaglio, la probabilità di un critico (la soglia del d100 del critico), accanto a quella di colpire."
      }
     },
     "type": "object",
@@ -18403,7 +18426,8 @@
      "ramo",
      "recupero",
      "progresso_routine",
-     "improvvisato"
+     "improvvisato",
+     "passo_missione"
     ]
    },
    "Definizione": {
@@ -44251,7 +44275,8 @@
      "finale_scaduto",
      "nessun_finale_aperto",
      "committente_morto",
-     "missione_successiva"
+     "missione_successiva",
+     "finale_pronto"
     ]
    },
    "TipoBersaglio": {

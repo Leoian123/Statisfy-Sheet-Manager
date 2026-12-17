@@ -191,6 +191,14 @@ export function testoPotenza(a: AbilitaConosciuta): string {
   return mod.length ? `${base} = ${dec(p.modificatori!.base)} → ${dec(p.valore)} (${mod.map((r) => r.testo).join("; ")})` : `${base} = ${dec(p.valore)}`;
 }
 
+/** D557: con la Fede a 0 la potenza di un miracolo resta quella di base. La Fede la sblocca il dio (statistica
+ *  emergente, D16): il Master la dà sulla scheda. Stringa vuota se la Fede c'è o se il miracolo non ne dipende. */
+export function avvisoFede(a: AbilitaConosciuta): string {
+  const p = a.potenza;
+  if (!p || !p.b || Number(p.fede) > 0) return "";
+  return "Fede 0: la potenza resta quella di base. La Fede la sblocca il dio, e il Master la dà sulla scheda.";
+}
+
 /** D112: l'abilità che una specializzazione concede, con ciò che di lei si sa: dal server (`abilita`), oppure
  *  dall'istanza che il personaggio ne ha (`lista`). null per una variante o se l'abilità non è indicata. */
 export function abilitaConcessa(p: Particolarita, lista: AbilitaConosciuta[] = []): { id: number | null; nome: string; tipo: string; testo: string } | null {

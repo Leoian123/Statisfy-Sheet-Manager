@@ -1139,7 +1139,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 12. Missioni: chi chiude e chi spunta (14)
 
-> **Risposta il 17/12: sì a tutti e tre: il programma propone al Master di chiudere quando i passi sono fatti, chiudere ritira le offerte aperte, e il giocatore propone un passo fatto come richiesta.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì a tutti e tre: il programma propone al Master di chiudere quando i passi sono fatti, chiudere ritira le offerte aperte, e il giocatore propone un passo fatto come richiesta (D558).**
 
 - **Oggi:** una missione con tutti i passi fatti resta aperta; le offerte aperte non si ritirano con la missione; un
   passo rinominato non cambia le partecipazioni aperte; i passi li spunta solo il Master.
@@ -1148,7 +1148,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 13. Un PNG ha la vita fuori dallo scontro? I PNG incontrati compaiono nei Legami? (23, 27)
 
-> **Risposta il 17/12: sì a entrambe: un PNG ha risorse correnti anche fuori dallo scontro, e un PNG visto entra nei Legami di chi lo vede.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì a entrambe: un PNG ha risorse correnti anche fuori dallo scontro, e un PNG visto entra nei Legami di chi lo vede.** *(La prima è D556; la seconda aspetta che cosa vuol dire «visto».)*
 
 - **Oggi:** un PNG fuori dallo scontro non ha HP correnti: curarlo fa 0 ma spende PM. I Legami del giocatore
   mostrano solo ciò che il Master collega.
@@ -1157,7 +1157,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 14. Vita dei nemici e probabilità nell'anteprima (10, 17)
 
-> **Risposta il 17/12: sì a entrambe: l'anteprima include i critici, e i tiri si salvano e si mostrano nel Registro.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: sì a entrambe: l'anteprima include i critici, e i tiri si salvano e si mostrano nel Registro (D555).**
 
 - **Oggi:** i giocatori vedono la vita dei nemici secondo la visione (D354); i d100 tirati non si salvano.
 - **Domande:** la percentuale «di colpire» deve includere i critici? I tiri fatti si salvano e si mostrano (per
@@ -1165,7 +1165,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 15. Talenti e Fede del Chierico (16; talenti ai turni T90–T93)
 
-> **Risposta il 17/12: il talento lo sceglie il Master, con un promemoria del programma su a chi spetta (il ritmo è un valore del seme); la Fede resta com'è, la sblocca il dio, e va solo resa visibile.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: il talento lo sceglie il Master, con un promemoria del programma su a chi spetta (il ritmo è un valore del seme); la Fede resta com'è, la sblocca il dio, e va solo resa visibile (D557).**
 
 - **Oggi:** il ritmo dei talenti e chi li sceglie non è scritto; la Fede di un Chierico nuovo resta 0, e le sue cure
   (41–66) sono piccole rispetto ai colpi (450–950).

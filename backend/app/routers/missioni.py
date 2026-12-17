@@ -483,3 +483,24 @@ def proponi(data: PropostaIn, user: User = Depends(current_user), db: Session = 
             raise HTTPException(422, str(ex)) from None
         db.commit()
         return _out(tk, _names(db), _chars(db), user)
+
+
+class PassoFattoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    nota: str = Field("", max_length=2000)
+
+
+@router.post("/obiettivi/{oid}/fatto", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
+def passo_fatto(oid: int, data: PassoFattoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D558: il giocatore dice fatto un passo della missione che il suo PG tiene: una richiesta di decisione
+    `passo_missione`. Se il Master accetta, il passo si spunta."""
+    with _CREATE_LOCK:
+        if user.role != "master":
+            check_limits(db, user)
+        try:
+            tk = MS.proponi_passo(db, user, oid, data.pg_id, _clean_text(data.nota).strip())
+        except ERRORI as e:
+            raise _errore(e) from None
+        db.commit()
+        return _out(tk, _names(db), _chars(db), user)

@@ -17,7 +17,7 @@ export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
   specializzazione: "Specializzazione di fine ciclo", voce_catalogo: "Voce del catalogo", miracolo: "Miracolo", class_up: "Cambio di classe",
   incantesimo: "Incantesimo", missione: "Missione proposta", evento: "Evento proposto", routine: "Routine",
   ramo: "Ramo d'abilità", recupero: "Recupero a forfait", progresso_routine: "Progresso dalle routine",
-  improvvisato: "Incantesimo improvvisato",
+  improvvisato: "Incantesimo improvvisato", passo_missione: "Passo di una missione fatto",
 };
 /** L'etichetta del tipo di una richiesta: per una decisione, il suo tipo. */
 export const kindLabel = (t: Pick<Ticket, "kind" | "decisione_tipo">): string =>

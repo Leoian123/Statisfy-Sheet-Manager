@@ -207,6 +207,10 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const colpire = pv?.colpire ? Object.entries(pv.colpire) : [];
   const hit = colpire.length > 1 ? null : colpire.length === 1 ? colpire[0][1] : pv?.richieste.find((r) => r.key.startsWith("colpo:"))?.soglia;
   const hitMolti = colpire.length > 1 ? colpire.map(([cid, p]) => `${st.combattenti[cid]?.nome ?? cid} ${p}%`).join(", ") : "";
+  // D555: e quella del critico, accanto
+  const critici = pv?.critico ? Object.entries(pv.critico) : [];
+  const crit = critici.length === 1 ? critici[0][1] : null;
+  const critMolti = critici.length > 1 ? critici.map(([cid, p]) => `${st.combattenti[cid]?.nome ?? cid} ${p}%`).join(", ") : "";
   const est = pv ? Object.entries(pv.stima).map(([cid, s]) => {
     const parts = Object.entries(s).map(([k, [lo, hi]]) => `${lo === hi ? ni(lo) : `${ni(lo)}–${ni(hi)}`} ${k}`);
     return `${st.combattenti[cid]?.nome ?? cid}: ${parts.join(", ")}`;
@@ -365,6 +369,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                   {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
                   {hit != null && <> · {hit}% di colpire</>}
                   {hitMolti && <> · di colpire: {hitMolti}</>}
+                  {crit != null && <> · {crit}% di critico</>}
+                  {critMolti && <> · di critico: {critMolti}</>}
                 </span>
               </div>
               <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />

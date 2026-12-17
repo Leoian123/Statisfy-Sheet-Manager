@@ -2559,6 +2559,41 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D558-T — La proposta di chiusura, le offerte ritirate e il passo fatto (parte tecnica)
+
+Realizza **D558**. Revisione 0141.
+
+- **La proposta**: `missioni.avvisi` aggiunge il tipo `finale_pronto` (evidente) per ogni finale aperto le cui
+  condizioni sono tutte spuntate; il pannello del Master lo mostra con «Vedi».
+- **Le offerte ritirate**: `missioni.chiudi` chiama `_ritira_offerte`: `missione_offerta` della partecipazione e
+  `missione_offerta_png` della missione verso i PG che incassano passano a «ritirata», con `decisa_at`. Le note della
+  chiusura lo dicono.
+- **Il passo fatto**: un tipo di decisione nuovo, `passo_missione` (revisione 0141 allarga il CHECK di
+  `tickets.decisione_tipo`), con contenuto {pg_id, obiettivo_id}. Lo apre `POST /api/missioni/obiettivi/{id}/fatto`
+  per un PG che tiene la partecipazione e conosce l'obiettivo; l'esecutore lo spunta come la plancia del Master. Nella
+  pagina del giocatore ogni obiettivo non fatto ha «Fatto?».
+- Test: `test_d558.py`.
+
+## D557-T — Il promemoria del talento e la Fede visibile (parte tecnica)
+
+Realizza **D557**. Nessuna revisione.
+
+- `ricompense.talento_spetta` (il solo punto): la riga nel registro del PG, come prima, e un avviso al Master
+  (`avvisi.avvisa_master`, «Talento per …»). Lo chiamano il level up per EXP (`dai_exp`) e quello a mano.
+- La Fede: `avvisoFede` (frontend/src/lib/pgAbilita.ts), sotto la potenza di un miracolo che dipende dalla Fede
+  (b ≠ 0) quando la Fede è 0.
+- Test: `test_d557.py`, `pgAbilita.test.ts`.
+
+## D555-T — Il critico nell'anteprima e la riga dei dadi (parte tecnica)
+
+Realizza **D555**. Nessuna revisione.
+
+- `engine.preview` dà `critico` {bersaglio: soglia}, accanto a `colpire` (la soglia più alta fra i colpi di
+  quell'azione sullo stesso bersaglio; un danno di rimbalzo non conta). La barra dello scontro la mostra.
+- `Ctx.segna_tiri`: dopo un'azione o una reazione, una riga «Dadi: …» (tipo `tiro`) con i d100 tirati dal server, con
+  il nome alternativo del tiro (D354), come `segna_a_mano`.
+- Test: `test_d555.py`. D556 (nessun codice nuovo): `test_d556.py`.
+
 ## D554-T — Doni e «Rimanda» delle offerte, storia della razza (parte tecnica)
 
 Realizza **D554**. Revisione 0140 (solo aggiunte: due tabelle e una colonna).
