@@ -26,8 +26,8 @@ class NemicoChiusura(Forma):
     contato: bool
     inerme: bool
     privo_di_sensi: bool = forse("D506: privo di sensi alla chiusura (parte «catturato»)")
-    esito: EsitoNemico | None = forse("D506: come è finito; il Master lo cambia. Catturato e arreso valgono come "
-                                      "abbattuto, fuggito 0 EXP.")
+    esito: EsitoNemico | None = forse("D506, D553: come è finito; il Master lo cambia. Ogni esito vale la parte "
+                                      "dell'EXP che dice `esiti`.")
     fuggito: bool
 
 
@@ -60,6 +60,21 @@ class BottinoDisponibile(Forma):
     da: BottinoDisponibileDa
 
 
+class BottinoIncontro(Forma):
+    """D553: un oggetto del bottino dell'incontro della Forgia."""
+    oggetto_id: int
+    nome: str
+    quantita: int
+
+
+class EsitoNemicoChiusura(Forma):
+    """D506, D553: un esito di un nemico, con la parte dell'EXP che vale e se è una vittoria."""
+    esito: EsitoNemico
+    nome: str
+    fattore: float
+    vinto: bool
+
+
 class AnteprimaRicompense(Forma):
     """D408: ciò che la chiusura di uno scontro darebbe (GET /api/scontri/{id}/ricompense)."""
     scontro_id: int
@@ -71,6 +86,9 @@ class AnteprimaRicompense(Forma):
     nemici: list[NemicoChiusura]
     exp: list[RigaExp]
     bottino: list[BottinoDisponibile]
+    bottino_incontro: list[BottinoIncontro]
+    vittoria: bool
+    esiti: list[EsitoNemicoChiusura]
     destinatari: list[Breve]
 
 

@@ -82,9 +82,6 @@ export const conGrado = (grado_lancio: number | null | undefined): { grado_lanci
 export type RigaExp = Risposte["RigaExp"];
 export type NemicoChiusura = Risposte["NemicoChiusura"];
 export type EsitoNemico = Risposte["EsitoNemico"];
-export const ESITI_NEMICO: { v: EsitoNemico; t: string }[] = [
-  { v: "abbattuto", t: "Abbattuto" }, { v: "catturato", t: "Catturato" }, { v: "arreso", t: "Si è arreso" }, { v: "fuggito", t: "Fuggito" },
-];
 export type BottinoDisponibile = Risposte["BottinoDisponibile"];
 export type AnteprimaRicompense = Risposte["AnteprimaRicompense"];
 export interface RigaBottino { a: number; istanza_id?: number; oggetto_id?: number; quantita?: number | null }

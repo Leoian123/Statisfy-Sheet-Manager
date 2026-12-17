@@ -29,7 +29,9 @@ Le regole:
   livello di differenza aggiunge o toglie `exp_per_livello` (seed 1), fra `exp_minimo` (0) e `exp_massimo` (10); un
   bersaglio inerme o inattivo vale `exp_inermi_fattore` (0,5); dal livello `exp_scalino1_livello` (10) ogni guadagno
   vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25); un nemico
-  fuggito vale `exp_fuggiti_fattore` (D506: 0, chi fugge non dà EXP; era 0,5 con D430). Li legge `exp` e li usa
+  fuggito vale `exp_fuggiti_fattore` (D506: 0, chi fugge non dà EXP; era 0,5 con D430); uno arreso
+  `exp_arresi_fattore` (D553: 1, come abbattuto), l'avversario di un allenamento `exp_allenamento_fattore` (D553: 0,5,
+  seme provvisorio). Li legge `exp` e li usa
   `rules.exp_gain`.
 - `fusione_fonti_base` (seed 2, D446): quante fonti fonde un personaggio senza la capacità «fusione_ampia».
 - La vita vista a parole (D371) non è più la regola `stato_grave_sotto`: sono le fasce del Master (D506, revisione
@@ -84,7 +86,9 @@ MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "m
 # D408: i numeri dell'EXP (Progressione_Personaggio_Completo.txt, Sezione 2). Gli stessi della revisione 0100
 EXP = {"exp_pari_livello": 2.0, "exp_per_livello": 1.0, "exp_minimo": 0.0, "exp_massimo": 10.0,
        "exp_inermi_fattore": 0.5, "exp_scalino1_livello": 10.0, "exp_scalino1_fattore": 0.5,
-       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.0}
+       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.0,
+       # D553: la resa (1: come abbattuto, D506) e l'allenamento (0,5: seme provvisorio, D26) hanno la loro parte
+       "exp_arresi_fattore": 1.0, "exp_allenamento_fattore": 0.5}
 _NOMI_EXP = {
     "exp_pari_livello": ("EXP: nemico di pari livello", "Quanta EXP (in % del livello) dà un nemico del proprio livello."),
     "exp_per_livello": ("EXP: per livello di differenza",
@@ -100,6 +104,10 @@ _NOMI_EXP = {
     "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP "
                                                    "(D506: 0, chi fugge non dà EXP; catturato o arreso vale come "
                                                    "abbattuto)."),
+    "exp_arresi_fattore": ("EXP: nemici arresi", "Un nemico che si arrende vale questa parte dell'EXP (D553; 1 = come "
+                                                 "abbattuto, D506)."),
+    "exp_allenamento_fattore": ("EXP: allenamento", "Un avversario di un allenamento, che chiude lo scontro in piedi, "
+                                                    "vale questa parte dell'EXP (D553)."),
 }
 # D515 (studio dei preset dei PNG, risposta 5): i numeri del generatore dei PNG che erano in backend/png/regole.yaml
 # (FONTE o PROPOSTA), con il valore di oggi. {chiave: (seed, min, max, nome, descrizione, sì/no)}. Le affinità sotto

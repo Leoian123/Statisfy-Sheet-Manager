@@ -101,6 +101,9 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Il giocatore passa un oggetto del suo personaggio, o una parte della pila, a qualunque altro PG, anche fuori dal gruppo, e lo butta. Dare dal catalogo e spostare o togliere oggetti di altri portatori resta del Master (D180, D188). — test: `test_oggetti_d.py::test_the_player_passes_and_throws_away_the_items_of_their_own_pg`, `test_oggetti_a.py::test_player_cannot_give_from_the_catalog_or_use_the_master_routes`
 - Il Master toglie un'istanza o una parte della pila: a zero l'istanza sparisce (D166, D168). — test: `test_oggetti_a.py::test_remove_part_of_a_stack_or_the_whole_instance`
 - Ogni gesto che cambia chi ha l'oggetto o se è indossato cambia subito ciò che l'oggetto concede (D164). — test: `test_oggetti_b.py::test_a_grant_while_possessed_holds_from_the_bag_with_a_warning`
+- Il bottino di un incontro è un elenco di oggetti del catalogo con la quantità; il testo libero del bottino resta accanto e il programma non lo legge (D553). — test: `test_d553.py::test_d553_il_bottino_dell_incontro_e_fatto_di_oggetti_e_tiene_il_testo`, `test_d553.py::test_d553_un_oggetto_che_non_e_nel_catalogo_non_entra`
+- Alla vittoria (un nemico abbattuto, catturato o arreso) la chiusura dello scontro propone il bottino dell'incontro già dato a un PG; il Master lo distribuisce o lo lascia (D553). — test: `test_d553.py::test_d553_alla_vittoria_la_chiusura_propone_il_bottino_dell_incontro`, `d553.test.ts`
+- Un nemico chiude lo scontro abbattuto, catturato, arreso, fuggito o in allenamento; arreso, fuggito e allenamento valgono la parte dell'EXP di una regola del Master (seme 1, 0 e 0,5) (D506, D553). — test: `test_d553.py::test_d553_arreso_e_allenamento_valgono_la_parte_della_loro_regola`
 - **Contratto, dopo**: il bottino tirato che produce oggetti veri, e i negozi (D168). — test: nessuno
 
 ## Fonti che concedono oggetti

@@ -5337,3 +5337,18 @@ L'autore (17/12), sulla domanda 8 del tavolo di gruppo del 16/12 («Conserva i t
 - **Un'azione diversa tira di nuovo**, e così la stessa azione dopo un'altra mossa (un fine turno, una correzione). I
   tiri dati a mano dal tavolo valgono sempre per primi.
 - *Come è fatto.* D552-T.
+
+## D553 — Come si chiude uno scontro: allenamento, resa e il bottino dell'incontro
+
+L'autore (17/12), sulla domanda 9 del tavolo di gruppo del 16/12 («Esiti allenamento e resa, Bottino automatico,
+Bottino dal Master»), e sul bottino («Sì, ma tieni il contratto del testo»):
+
+- **Un nemico può finire in allenamento.** Accanto ad abbattuto, catturato, arreso e fuggito (D506), l'avversario di
+  un allenamento chiude lo scontro in piedi e dà una parte dell'EXP. Anche chi si arrende ha la sua parte. Le due
+  parti sono numeri del Master: la resa parte da 1 (come abbattuto, D506), l'allenamento da 0,5.
+- **Il bottino dell'incontro è fatto di oggetti del catalogo**, ognuno con la sua quantità. Il testo libero del
+  bottino resta accanto: il programma non lo trasforma in oggetti.
+- **Alla vittoria il bottino dell'incontro arriva da solo**: la chiusura dello scontro lo propone già dato a un PG, e
+  il Master lo distribuisce come vuole, o lo lascia all'incontro. Vince il gruppo che ha almeno un nemico abbattuto,
+  catturato o arreso.
+- *Come è fatto.* D553-T.

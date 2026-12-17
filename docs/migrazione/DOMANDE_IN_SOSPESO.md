@@ -1114,7 +1114,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 9. Come si chiude uno scontro: esiti ed EXP (11)
 
-> **Risposta il 17/12: servono gli esiti «allenamento» e «resa», con la loro EXP; il bottino dell'incontro arriva da solo alla vittoria, e il Master lo può distribuire.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: servono gli esiti «allenamento» e «resa», con la loro EXP; il bottino dell'incontro arriva da solo alla vittoria, e il Master lo può distribuire (D553).** Il bottino è un elenco di oggetti del catalogo; il testo libero resta accanto.
 
 - **Oggi:** lo scontro si chiude solo dal Master (ora con una proposta in alto quando un lato non ha nessuno in
   piedi); senza un esito l'EXP è 0; il bottino scritto nell'incontro non arriva.

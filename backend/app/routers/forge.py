@@ -141,7 +141,9 @@ def oggetti_ctx(db: Session) -> dict:
     return {"categorie": {c["id"]: c["archiviata"] for c in oggetti.categorie(db)},
             "statistiche": {s["id"]: s["codice"] for s in statistiche.definizioni(db) if not s["archiviata"]},
             "slot": [s["key"] for s in rules.slots()], "presi": sorted({catalogo.norm(n) for d in defs for n in (d["nome"], *d["alias"])}),
-            "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX}
+            "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX,
+            # D553: gli oggetti che il bottino di un incontro può indicare (non archiviati), per id
+            "nomi": {d["id"]: d["nome"] for d in defs if not d["archiviata"]}}
 
 
 def _png_potenza(db: Session):

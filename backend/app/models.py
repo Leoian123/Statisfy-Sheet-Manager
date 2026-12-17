@@ -349,6 +349,23 @@ class ForgeEntry(ConSessione, Base):
     __mapper_args__ = {"version_id_col": version}
 
 
+class IncontroBottino(Base):
+    """**Il bottino di un incontro della Forgia** (D553, revisione 0139): un oggetto del catalogo con la sua quantità.
+    Alla vittoria arriva nella chiusura dello scontro, e il Master lo dà ai PG. Il testo libero del bottino
+    (`data.lootNote` della voce) resta accanto, come contratto per chi lo scriverà in seguito. Solo
+    app/libreria_forgia.py la scrive."""
+    __tablename__ = "incontro_bottino"
+    __table_args__ = (
+        CheckConstraint("quantita >= 1", name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    incontro_id: Mapped[int] = mapped_column(ForeignKey("forge_entries.id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+
+
 class Scontro(ConSessione, Base):
     """Scontro in corso sulla plancia: stato completo del motore (`engine.py`) — ordine dei turni, combattenti,
     status, effetti in attesa, registro. Uno solo attivo alla volta. `history` = ultimi stati per «Annulla»

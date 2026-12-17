@@ -2,10 +2,13 @@
    per i nemici contati (di partenza i caduti; il Master toglie o aggiunge e segna gli inermi, che danno metà), intera o
    divisa, e il bottino nelle borse dei nemici caduti, dato ai PG al tavolo (D406). Una volta sola.
    D506: ogni nemico ha il suo esito (abbattuto, catturato — chi è privo di sensi alla chiusura —, si è arreso,
-   fuggito), che il Master cambia: catturato e arreso valgono come abbattuto, fuggito non dà EXP. */
+   fuggito), che il Master cambia. D553: anche «allenamento»; ogni esito vale la parte dell'EXP della sua regola, e
+   nomi e parti arrivano dal server (`esiti`). Il bottino dell'incontro della Forgia, alla vittoria, è già dato al
+   primo PG: il Master lo cambia o lo lascia all'incontro. */
 import { useEffect, useRef, useState } from "react";
 import { errorText } from "../../api/client";
-import { ESITI_NEMICO, ricompenseApi, type AnteprimaRicompense, type EsitoNemico } from "../../api/scontri";
+import { ricompenseApi, type AnteprimaRicompense, type EsitoNemico } from "../../api/scontri";
+import { propostaBottinoIncontro } from "../../lib/bottinoIncontro";
 import { InlineError, Loading } from "../Status";
 import "../../styles/forge.css";
 
@@ -19,6 +22,7 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
   const [inermi, setInermi] = useState<Record<string, boolean>>({});
   const [esiti, setEsiti] = useState<Record<string, EsitoNemico | "">>({});
   const [a, setA] = useState<Record<number, number | "">>({});  // istanza_id → PG (vuoto: resta dov'è)
+  const [aInc, setAInc] = useState<Record<number, number | ""> | null>(null);  // D553: oggetto_id → PG (vuoto: resta all'incontro)
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +41,10 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
     return () => { alive = false; };
   }, [sid, modo]);
 
+  // D553: vittoria = almeno un nemico contato con un esito che vince (come lo sceglie il Master adesso)
+  const vinti = new Set((pv?.esiti ?? []).filter((x) => x.vinto).map((x) => x.esito));
+  const vittoria = !!pv && pv.nemici.some((n) => contati[n.cid] && vinti.has((esiti[n.cid] || "abbattuto") as EsitoNemico));
+  const inc = aInc ?? (pv ? propostaBottinoIncontro(pv.bottino_incontro, vittoria, pv.destinatari) : {});
   const cambiati = !!pv && pv.nemici.some((n) => !!contati[n.cid] !== n.contato || !!inermi[n.cid] || (esiti[n.cid] || null) !== (n.esito ?? null));
 
   async function conferma() {
@@ -47,7 +55,8 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
       const r = await ricompenseApi.assegna(sid, {
         modo, exp: !pv.exp_gia_data,
         nemici: pv.nemici.filter((n) => contati[n.cid]).map((n) => ({ cid: n.cid, inerme: !!inermi[n.cid], ...(esiti[n.cid] ? { esito: esiti[n.cid] as EsitoNemico } : {}) })),
-        bottino: pv.bottino.filter((x) => a[x.istanza_id]).map((x) => ({ a: Number(a[x.istanza_id]), istanza_id: x.istanza_id })),
+        bottino: [...pv.bottino.filter((x) => a[x.istanza_id]).map((x) => ({ a: Number(a[x.istanza_id]), istanza_id: x.istanza_id })),
+          ...pv.bottino_incontro.filter((x) => inc[x.oggetto_id]).map((x) => ({ a: Number(inc[x.oggetto_id]), oggetto_id: x.oggetto_id, quantita: x.quantita }))],
       });
       ref.current?.close();
       onDone(r.messaggi);
@@ -85,14 +94,14 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
                       <span className="xs muted">Lv {n.livello} · {n.rarita}</span>
                       <span className="spacer" />
                       <select className="input xs" style={{ width: "auto", padding: "2px 6px" }} aria-label={`Come è finito ${n.nome}`}
-                        title="Catturato e arreso valgono come abbattuto; fuggito non dà EXP" value={esiti[n.cid] ?? ""}
+                        title={pv.esiti.map((x) => `${x.nome}: ${nf(x.fattore * 100)}% dell'EXP`).join(" · ")} value={esiti[n.cid] ?? ""}
                         onChange={(e) => {
                           const v = e.target.value as EsitoNemico | "";
                           setEsiti({ ...esiti, [n.cid]: v });
                           if (v) setContati({ ...contati, [n.cid]: true });
                         }}>
                         <option value="">in piedi</option>
-                        {ESITI_NEMICO.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}
+                        {pv.esiti.map((x) => <option key={x.esito} value={x.esito}>{x.nome}</option>)}
                       </select>
                       <label className="ab-check xs" title="Un bersaglio inerme o inattivo dà metà EXP">
                         <input type="checkbox" checked={!!inermi[n.cid]} disabled={!contati[n.cid]}
@@ -129,6 +138,23 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
                 </div>
               )) : <p className="xs muted">Nessun nemico caduto ha qualcosa in borsa.</p>}
             </div>
+            {pv.bottino_incontro.length > 0 && (
+              <div className="stack scroll-y" style={{ gap: 2, maxHeight: 180 }}>
+                <span className="label" title="Gli oggetti scritti nell'incontro della Forgia: alla vittoria arrivano già dati al primo PG">Bottino dell'incontro</span>
+                {!vittoria && <p className="xs muted">Nessun nemico vinto: il bottino resta all'incontro, se non lo dai tu.</p>}
+                {pv.bottino_incontro.map((x) => (
+                  <div key={x.oggetto_id} className="row small" style={{ gap: 8 }}>
+                    <span>{x.nome}{x.quantita > 1 ? ` × ${x.quantita}` : ""}</span>
+                    <span className="spacer" />
+                    <select className="input" style={{ width: "auto", padding: "2px 6px" }} aria-label={`A chi va ${x.nome}`} value={inc[x.oggetto_id] ?? ""}
+                      onChange={(e) => setAInc({ ...inc, [x.oggetto_id]: e.target.value ? Number(e.target.value) : "" })}>
+                      <option value="">resta all'incontro</option>
+                      {pv.destinatari.map((d) => <option key={d.id} value={d.id}>a {d.nome}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
         <InlineError message={pv ? err : null} />

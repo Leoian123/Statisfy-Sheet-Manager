@@ -1248,7 +1248,9 @@ def fmt_it(x: float) -> str:
 # metà; dal livello 10 metà, dal 50 un quarto. I numeri sono regole (D408, app/regole.py `exp`): chi non le passa
 # legge quelle del quadro. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
 _CHIAVI_EXP = ("pari_livello", "per_livello", "minimo", "massimo", "inermi_fattore", "scalino1_livello",
-               "scalino1_fattore", "scalino2_livello", "scalino2_fattore", "fuggiti_fattore")
+               "scalino1_fattore", "scalino2_livello", "scalino2_fattore", "fuggiti_fattore", "arresi_fattore", "allenamento_fattore")
+# D553: l'esito di un nemico che vale una parte dell'EXP, con la regola che dice quale (gli altri valgono per intero)
+FATTORE_ESITO = {"fuggito": "fuggiti_fattore", "arreso": "arresi_fattore", "allenamento": "allenamento_fattore"}
 
 
 def _regole_exp(regole: dict | None) -> dict:
@@ -1264,13 +1266,15 @@ def fattore_scalino(pg_level: Any, regole: dict | None = None) -> float:
 
 
 def exp_gain(pg_level: Any, c_level: Any, regole: dict | None = None, *, inerme: bool = False,
-             fuggito: bool = False) -> dict:
+             fuggito: bool = False, esito: str | None = None) -> dict:
     r = _regole_exp(regole)
     base = max(r["minimo"], min(r["massimo"], r["pari_livello"] + r["per_livello"] * (num(c_level) - num(pg_level))))
     if inerme:
         base *= r["inermi_fattore"]
-    if fuggito:  # D430: chi fugge dà una parte dell'EXP
-        base *= r["fuggiti_fattore"]
+    if fuggito and esito is None:
+        esito = "fuggito"
+    if esito in FATTORE_ESITO:  # D430, D506: chi fugge; D553: chi si arrende e l'avversario di un allenamento
+        base *= r[FATTORE_ESITO[esito]]
     factor = fattore_scalino(pg_level, r)
     return {"base": clean(round(base, 6)), "factor": clean(factor), "pct": clean(round(base * factor, 6))}
 
@@ -1284,7 +1288,8 @@ def exp_for(pg_level: Any, creatures: list[dict], regole: dict | None = None) ->
         n = max(0, int(num(c.get("count"))))
         if not n:
             continue
-        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")), fuggito=bool(c.get("fuggito")))
+        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")), fuggito=bool(c.get("fuggito")),
+                     esito=c.get("esito"))
         rm = rarity_info(c.get("rarity"))["creature_mult"]
         tot += g["pct"] * rm * n
         parts.append(f"{n}× {str(c.get('name') or 'creatura').strip()}: {fmt_it(g['base'])}%"

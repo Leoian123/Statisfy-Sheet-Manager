@@ -449,6 +449,9 @@ export interface components {
             nemici: components["schemas"]["NemicoChiusura"][];
             exp: components["schemas"]["RigaExp"][];
             bottino: components["schemas"]["BottinoDisponibile"][];
+            bottino_incontro: components["schemas"]["BottinoIncontro"][];
+            vittoria: boolean;
+            esiti: components["schemas"]["EsitoNemicoChiusura"][];
             destinatari: components["schemas"]["Breve"][];
         };
         AnteprimaUso: {
@@ -963,6 +966,12 @@ export interface components {
             cid: string;
             nome: string;
             creatura_id: number;
+        };
+        /** @description D553: un oggetto del bottino dell'incontro della Forgia. */
+        BottinoIncontro: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
         };
         BozzaImprovvisata: {
             nome: string;
@@ -2858,7 +2867,14 @@ export interface components {
             scheda: components["schemas"]["Character"];
         };
         /** @enum {string} */
-        EsitoNemico: "abbattuto" | "catturato" | "arreso" | "fuggito";
+        EsitoNemico: "abbattuto" | "catturato" | "arreso" | "fuggito" | "allenamento";
+        /** @description D506, D553: un esito di un nemico, con la parte dell'EXP che vale e se è una vittoria. */
+        EsitoNemicoChiusura: {
+            esito: components["schemas"]["EsitoNemico"];
+            nome: string;
+            fattore: number;
+            vinto: boolean;
+        };
         EsitoPng: {
             npc: components["schemas"]["Npc"];
             note: string[];
@@ -4653,7 +4669,7 @@ export interface components {
             inerme: boolean;
             /** @description D506: privo di sensi alla chiusura (parte «catturato») */
             privo_di_sensi?: boolean;
-            /** @description D506: come è finito; il Master lo cambia. Catturato e arreso valgono come abbattuto, fuggito 0 EXP. */
+            /** @description D506, D553: come è finito; il Master lo cambia. Ogni esito vale la parte dell'EXP che dice `esiti`. */
             esito?: components["schemas"]["EsitoNemico"] | null;
             fuggito: boolean;
         };

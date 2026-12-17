@@ -565,3 +565,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D550 | Una correzione del Master porta un motivo facoltativo | [game design](DECISIONI_GAME_DESIGN.md) + D550-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D551 | I giocatori leggono che il Master ha annullato | [game design](DECISIONI_GAME_DESIGN.md) |
 | D552 | «Annulla» conserva i tiri | [game design](DECISIONI_GAME_DESIGN.md) + D552-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D553 | Come si chiude uno scontro: allenamento, resa e il bottino dell'incontro | [game design](DECISIONI_GAME_DESIGN.md) + D553-T ([tecniche](DECISIONI_TECNICHE.md)) |

@@ -40,10 +40,11 @@ from sqlalchemy.orm.attributes import flag_modified
 from . import abilita as AB
 from . import concessioni, dei, elenchi, etichette, forge, sessioni, sfere
 from .catalogo import norm
-from .models import Campaign, Character, ForgeEntry
+from .models import Campaign, Character, ForgeEntry, IncontroBottino, Oggetto
 
 TITOLI = "titles"  # un titolo della Forgia ha il suo titolo nel catalogo (passo 9)
 CLASSI, RAZZE = "classes", "races"  # una classe e una razza della Forgia hanno la loro voce nel catalogo (passo 11)
+INCONTRI = "encounters"
 OGGETTI = "items"  # un oggetto della Forgia è una definizione del catalogo degli oggetti (pacchetto C): `data.oggetto_id`
 CON_DEFINIZIONE = AB.TIPO_FORGIA  # i tipi di voce che hanno una definizione nel catalogo delle abilità
 # ciò che è della definizione del catalogo, o si compone quando si mostra: in una voce che ha la sua definizione non si salva
@@ -96,6 +97,7 @@ def catalogo_per(db: Session, righe: Iterable[ForgeEntry]) -> dict:
     ogg = {(e.data or {}).get("oggetto_id") for e in righe if e.kind == OGGETTI} - {None}
     from . import oggetti as OGG
     return {"elenchi": elenchi.nomi(db), "oggetti": {o["id"]: o for o in OGG.definizioni(db, ogg)} if ogg else {},
+            "bottino": bottini(db, [e.id for e in righe if e.kind == INCONTRI]),
 "abilita": {d["id"]: d for d in AB.definizioni(db, solo=ids)} if ids else {},
             "titoli": {t["id"]: t for t in TIT.definizioni(db) if t["id"] in tit} if tit else {},
             "classi": {k["id"]: k for k in CLA.definizioni(db) if k["id"] in cla} if cla else {},
@@ -112,6 +114,8 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     definizione con il loro codice (`spheres[].sphere`) e il `summary` composto ora. Niente di tutto questo è salvato
     nella voce. Nello storico delle assegnazioni compare il nome che il PG ha adesso."""
     d = dict(e.data or {})
+    if e.kind == INCONTRI:  # D553: gli oggetti del bottino stanno nella loro tabella, con i nomi di adesso
+        d["loot"] = {**(d.get("loot") or {}), "items": (cat.get("bottino") or {}).get(e.id, [])}
     if d.get("assignments"):
         d["assignments"] = [{**a, "name": cat["pg"].get(a.get("char_id")) or a.get("name") or PG_ELIMINATO}
                             for a in d["assignments"] if isinstance(a, Mapping)]
@@ -347,9 +351,12 @@ def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None =
         e.assigned_to = assegnata_a.id
         d["assignments"] = [_assegnazione(assegnata_a, n)]
     d["events"] = [{"at": _ora(), "session": n, "text": m} for m in messaggi]
+    d = _senza_bottino(d)
     e.data = d
     db.add(e)
     db.flush()
+    if kind == INCONTRI:
+        _scrivi_bottino(db, e, dati_voce)
     return e
 
 
@@ -371,11 +378,52 @@ def aggiorna(db: Session, e: ForgeEntry, dati_voce: Mapping, messaggio: str = ""
             d[k] = vecchi[k]
     e.name = str(dati_voce.get("name") or "")[:100]
     e.summary = str(dati_voce.get("summary") or "")
-    e.data = d
+    e.data = _senza_bottino(d)
     flag_modified(e, "data")
+    if e.kind == INCONTRI:
+        _scrivi_bottino(db, e, dati_voce)
     if messaggio:
         evento(db, e, messaggio)
     db.flush()
+
+
+# ---------------------------------------------------------------- D553: il bottino di un incontro
+
+def _righe_bottino(dati_voce: Mapping) -> list[dict]:
+    loot = dati_voce.get("loot")
+    return [x for x in ((loot or {}).get("items") or []) if isinstance(x, Mapping)] if isinstance(loot, Mapping) else []
+
+
+def _senza_bottino(d: dict) -> dict:
+    """`data` senza gli oggetti del bottino, che stanno in `incontro_bottino` (il testo libero `loot.note` resta)."""
+    if isinstance(d.get("loot"), Mapping) and "items" in d["loot"]:
+        d = {**d, "loot": {k: v for k, v in d["loot"].items() if k != "items"}}
+    return d
+
+
+def _scrivi_bottino(db: Session, e: ForgeEntry, dati_voce: Mapping) -> None:
+    """Riscrive le righe del bottino dell'incontro con quelle che il wizard ha costruito (già valide)."""
+    for r in db.scalars(select(IncontroBottino).where(IncontroBottino.incontro_id == e.id)):
+        db.delete(r)
+    db.flush()
+    for i, x in enumerate(_righe_bottino(dati_voce)):
+        db.add(IncontroBottino(incontro_id=e.id, ordine=i, oggetto_id=int(x["oggetto_id"]),
+                               quantita=int(x.get("quantita") or 1)))
+    db.flush()
+
+
+def bottini(db: Session, incontro_ids: Iterable[int]) -> dict[int, list[dict]]:
+    """D553: il bottino di quegli incontri, {id: [{oggetto_id, nome, quantita}]} in ordine, con i nomi di adesso."""
+    ids = sorted(set(incontro_ids))
+    if not ids:
+        return {}
+    out: dict[int, list[dict]] = {}
+    for r, o in db.execute(select(IncontroBottino, Oggetto).join(Oggetto, Oggetto.voce_id == IncontroBottino.oggetto_id)
+                           .where(IncontroBottino.incontro_id.in_(ids))
+                           .order_by(IncontroBottino.incontro_id, IncontroBottino.ordine, IncontroBottino.id)):
+        out.setdefault(r.incontro_id, []).append({"oggetto_id": r.oggetto_id, "nome": o.voce.nome,
+                                                  "quantita": r.quantita})
+    return out
 
 
 def evento(db: Session, e: ForgeEntry, testo: str) -> None:

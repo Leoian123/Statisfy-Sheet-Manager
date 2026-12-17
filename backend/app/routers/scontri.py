@@ -1621,8 +1621,8 @@ class NemicoIn(BaseModel):
     inerme: bool = False
     fuggito: bool | None = Field(None, description="D430: fuggito (dà la parte `exp_fuggiti_fattore`); "
                                  "vuoto = come dice lo scontro (uscito senza essere a terra)")
-    # D506: abbattuto, catturato, arreso (come abbattuto) o fuggito; vuoto = come dice lo scontro (o `fuggito`)
-    esito: Literal["abbattuto", "catturato", "arreso", "fuggito"] | None = None
+    # D506, D553: uno di `ricompense.ESITI`; vuoto = come dice lo scontro (o `fuggito`)
+    esito: RISP.EsitoNemico | None = None
 
 
 class BottinoIn(BaseModel):

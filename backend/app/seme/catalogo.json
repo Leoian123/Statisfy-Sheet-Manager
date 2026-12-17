@@ -52,6 +52,8 @@
   "doma_probabilita": 50.0,
   "doma_vita_massima": 25.0,
   "esponente_rarita": 3.0,
+  "exp_allenamento_fattore": 0.5,
+  "exp_arresi_fattore": 1.0,
   "exp_fuggiti_fattore": 0.0,
   "exp_inermi_fattore": 0.5,
   "exp_massimo": 10.0,

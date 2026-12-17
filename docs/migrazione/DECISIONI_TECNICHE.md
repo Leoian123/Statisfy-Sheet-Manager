@@ -2559,6 +2559,26 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D553-T — Il bottino dell'incontro e gli esiti della chiusura (parte tecnica)
+
+Realizza **D553**. Revisione 0139.
+
+- **Il bottino dell'incontro** è la tabella `incontro_bottino` (incontro, ordine, `oggetto_id` con FK verso `oggetto`,
+  quantità ≥ 1), non un elenco di id in `data`: la scrive solo `libreria_forgia` (`_scrivi_bottino`, alla creazione e
+  alla riscrittura di un incontro) e la legge `bottini`, che aggiunge i nomi di adesso. Nella voce mostrata è
+  `data.loot.items`; in `data` non si salva.
+- **Il wizard** manda `bottino` = [{oggetto_id, quantita}]; `forge.encounter_check` rifiuta un oggetto che non è nel
+  catalogo (o è archiviato) e una quantità fuori dai limiti degli oggetti. Due righe dello stesso oggetto si sommano.
+- **Il testo libero** resta `data.lootNote` (nella voce, `loot.note`): un contratto per chi lo scriverà in seguito
+  (un modello che fa da Master), che il programma non legge.
+- **La chiusura** (`ricompense.anteprima`) porta `bottino_incontro`, `vittoria` e `esiti` (nome, parte dell'EXP, se
+  vince): il frontend non ricopia più gli esiti. Gli oggetti dell'incontro si danno come righe del bottino «dal
+  catalogo» (`oggetto_id`); la chiusura li propone al primo destinatario quando un nemico contato ha un esito che vince.
+- **Gli esiti** sono `ricompense.ESITI` (con «allenamento»); la parte dell'EXP di arreso, fuggito e allenamento è
+  `rules.FATTORE_ESITO`, letta dalle regole `exp_arresi_fattore` (seme 1) e `exp_allenamento_fattore` (seme 0,5,
+  provvisorio, D26) accanto a `exp_fuggiti_fattore`.
+- Test: `test_d553.py`, `frontend/tests/d553.test.ts`.
+
 ## D552-T — I tiri dell'azione annullata (parte tecnica)
 
 Realizza **D552**. Nessuna revisione: i tiri stanno nello stato dello scontro (JSON).

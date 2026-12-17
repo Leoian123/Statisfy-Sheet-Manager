@@ -10260,6 +10260,21 @@
       },
       "type": "array"
      },
+     "bottino_incontro": {
+      "items": {
+       "$ref": "#/components/schemas/BottinoIncontro"
+      },
+      "type": "array"
+     },
+     "vittoria": {
+      "type": "boolean"
+     },
+     "esiti": {
+      "items": {
+       "$ref": "#/components/schemas/EsitoNemicoChiusura"
+      },
+      "type": "array"
+     },
      "destinatari": {
       "items": {
        "$ref": "#/components/schemas/Breve"
@@ -10278,6 +10293,9 @@
      "nemici",
      "exp",
      "bottino",
+     "bottino_incontro",
+     "vittoria",
+     "esiti",
      "destinatari"
     ],
     "description": "D408: ciò che la chiusura di uno scontro darebbe (GET /api/scontri/{id}/ricompense)."
@@ -12652,6 +12670,26 @@
      "nome",
      "creatura_id"
     ]
+   },
+   "BottinoIncontro": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ],
+    "description": "D553: un oggetto del bottino dell'incontro della Forgia."
    },
    "BozzaImprovvisata": {
     "properties": {
@@ -20951,8 +20989,33 @@
      "abbattuto",
      "catturato",
      "arreso",
-     "fuggito"
+     "fuggito",
+     "allenamento"
     ]
+   },
+   "EsitoNemicoChiusura": {
+    "properties": {
+     "esito": {
+      "$ref": "#/components/schemas/EsitoNemico"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "fattore": {
+      "type": "number"
+     },
+     "vinto": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "esito",
+     "nome",
+     "fattore",
+     "vinto"
+    ],
+    "description": "D506, D553: un esito di un nemico, con la parte dell'EXP che vale e se è una vittoria."
    },
    "EsitoPng": {
     "properties": {
@@ -29048,7 +29111,7 @@
         "type": "null"
        }
       ],
-      "description": "D506: come è finito; il Master lo cambia. Catturato e arreso valgono come abbattuto, fuggito 0 EXP."
+      "description": "D506, D553: come è finito; il Master lo cambia. Ogni esito vale la parte dell'EXP che dice `esiti`."
      },
      "fuggito": {
       "type": "boolean"

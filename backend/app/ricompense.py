@@ -38,9 +38,12 @@ from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
 
 MODI = tuple(rules.EXP_MODES)  # «intera», «divisa»
-# D506: come finisce un nemico. I primi tre valgono come abbattuto; «fuggito» vale la regola `exp_fuggiti_fattore`
-ESITI = ("abbattuto", "catturato", "arreso", "fuggito")
+# D506: come finisce un nemico. Abbattuto e catturato valgono per intero; «arreso», «fuggito» e (D553) «allenamento»
+# valgono la parte della loro regola (`rules.FATTORE_ESITO`). Vince il gruppo che ha almeno un nemico in `VINTI`.
+ESITI = ("abbattuto", "catturato", "arreso", "fuggito", "allenamento")
 VINTI = frozenset(("abbattuto", "catturato", "arreso"))
+ESITI_NOMI = {"abbattuto": "Abbattuto", "catturato": "Catturato", "arreso": "Si è arreso", "fuggito": "Fuggito",
+              "allenamento": "Allenamento"}
 
 
 class RicompensaNonValida(ValueError):
@@ -202,7 +205,7 @@ def righe_exp(db: Session, pcs: Iterable[Character], contati: list[dict], modo: 
     pcs = list(pcs)
     reg = regole.exp(db)
     righe = [{"name": n["nome"], "level": n["livello"], "rarity": n["rarita"], "count": 1, "inerme": n["inerme"],
-              "fuggito": n.get("fuggito", False)} for n in contati]
+              "fuggito": n.get("fuggito", False), "esito": n.get("esito")} for n in contati]
     full = {c.id: rules.exp_for(c.level, righe, reg) for c in pcs}
     share = rules.exp_share({k: v["pct"] for k, v in full.items()}, modo)
     share = {c.id: con_bonus(c, share[c.id]) for c in pcs}
@@ -231,6 +234,22 @@ def _bottino_disponibile(db: Session, s: Scontro) -> list[dict]:
             out.append({"istanza_id": x["id"], "oggetto_id": x["oggetto_id"], "nome": x["nome"],
                         "quantita": x["quantita"], "da": {"cid": n["cid"], "nome": n["nome"], "creatura_id": e.id}})
     return out
+
+
+def bottino_incontro(db: Session, s: Scontro) -> list[dict]:
+    """D553: gli oggetti che l'incontro della Forgia da cui nasce lo scontro dà alla vittoria: [{oggetto_id, nome,
+    quantita}]. Il Master li dà ai PG nella chiusura, come gli oggetti del catalogo."""
+    if s.encounter_id is None:
+        return []
+    return LF.bottini(db, [s.encounter_id]).get(s.encounter_id, [])
+
+
+def esiti(db: Session) -> list[dict]:
+    """Gli esiti di un nemico con il nome e la parte dell'EXP che vale (D506, D553): [{esito, nome, fattore, vinto}]."""
+    reg = regole.exp(db)
+    return [{"esito": k, "nome": ESITI_NOMI[k], "vinto": k in VINTI,
+             "fattore": rules.clean(reg[rules.FATTORE_ESITO[k]]) if k in rules.FATTORE_ESITO else 1}
+            for k in ESITI]
 
 
 def destinatari(db: Session, s: Scontro) -> list[Character]:
@@ -271,6 +290,9 @@ def anteprima(db: Session, s: Scontro, *, modo: str = "intera", scelti: list[dic
                        for n in nemici(db, s)],
             "exp": righe_exp(db, pcs, contati, modo),
             "bottino": _bottino_disponibile(db, s),
+            # D553: il bottino dell'incontro, che arriva alla vittoria (un nemico abbattuto, catturato o arreso)
+            "bottino_incontro": bottino_incontro(db, s), "vittoria": any(c["esito"] in VINTI for c in contati),
+            "esiti": esiti(db),
             "destinatari": [{"id": c.id, "nome": c.name} for c in destinatari(db, s)]}
 
 
