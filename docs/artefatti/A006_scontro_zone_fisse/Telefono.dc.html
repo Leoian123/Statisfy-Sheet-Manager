@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Scontro proposto a 375 px</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<style>
+body{margin:0;background:#0c0e16}
+.app{font-family:'IBM Plex Sans',system-ui,sans-serif;color:#e6e8f2;font-size:14px}
+.win{background:#131726;border:2px solid #3b4470;border-radius:8px;padding:8px 10px;box-sizing:border-box;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;border:1px solid #2a3150;background:#191e31;font-size:13px;white-space:nowrap}
+.ci{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:3px 8px;border:0;border-radius:4px;background:transparent;color:#e6e8f2;font:600 14px 'Chakra Petch',sans-serif;text-align:left;width:100%;box-sizing:border-box}
+.ci.on{background:#8f6ff222;box-shadow:inset 3px 0 0 #e3b55a}
+.btn{font:600 13px 'Chakra Petch',sans-serif;padding:7px 12px;border-radius:6px;border:1px solid #3b4470;background:#191e31;color:#e6e8f2;min-height:44px}
+.btn.pri{background:#e3b55a;color:#120f1f;border-color:#e3b55a;flex:1}
+.tok{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;border:0;background:transparent;color:#e6e8f2;font:inherit;font-size:12px;width:100px}
+.sp{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:700 15px 'Chakra Petch',sans-serif;border:2px solid #7a3a4a;background:#131726}
+.hpb{width:60px;height:5px;border-radius:9px;background:#191e31;border:1px solid #2a3150;overflow:hidden}
+.mut{color:#8b91ad}.xs{font-size:12px}.mono{font-family:'JetBrains Mono',monospace}.gold{color:#e3b55a}
+.tab{font:600 13px 'Chakra Petch',sans-serif;padding:8px 10px;border:0;border-bottom:2px solid transparent;background:transparent;color:#8b91ad;min-height:44px}
+.tab[aria-selected="true"]{color:#e3b55a;border-bottom-color:#e3b55a}
+</style>
+</helmet>
+<div class="app" style="width: 390px; height: 1320px; box-sizing: border-box; padding: 16px 8px; background: #0c0e16; display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0 4px; font: 700 18px 'Chakra Petch', sans-serif; color: #e3b55a">A 375 px: stesse zone, altro ordine</h1>
+<div style="height: 40px; flex: none; display: flex; align-items: center; gap: 8px; overflow: hidden; border: 1px dashed #2a3150; border-radius: 6px; padding: 0 8px">
+<span style="font: 700 14px 'Chakra Petch', sans-serif; color: #e3b55a; white-space: nowrap">R4</span>
+<span class="chip" style="border-color: #e3b55a; color: #e3b55a; font-weight: 600">Selene</span>
+<span class="xs mut" style="white-space: nowrap">poi</span>
+<span class="chip">Fiamma minore B</span>
+<span class="chip">+5</span>
+</div>
+<div style="height: 36px; flex: none; display: flex; align-items: center; gap: 6px; overflow: hidden; border: 1px dashed #2a3150; border-radius: 6px; padding: 0 8px">
+<span class="xs mut">In corso</span>
+<span class="chip" style="border-color: #e3b55a; color: #e3b55a">✹ Parola che Esplode · 2t</span>
+<span class="chip">+1</span>
+</div>
+<div style="height: 168px; flex: none; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 8px; border-radius: 10px; border: 1px solid #2a3150; background: #191e31; box-sizing: border-box">
+<button type="button" class="tok"><span class="sp" style="border-color: #e35d5d; box-shadow: 0 0 0 3px #e35d5d55">VI</span><span>Vis</span><span class="hpb"><span style="display: block; height: 100%; width: 62%; background: #e35d5d"></span></span><span class="xs" style="height: 16px; color: #e35d5d; font-weight: 600">bersaglio</span></button>
+<button type="button" class="tok"><span class="sp">FA</span><span>Fiamma min. A</span><span class="hpb"><span style="display: block; height: 100%; width: 40%; background: #e35d5d"></span></span><span class="xs" style="height: 16px"></span></button>
+<button type="button" class="tok"><span class="sp">FB</span><span>Fiamma min. B</span><span class="hpb"><span style="display: block; height: 100%; width: 75%; background: #e35d5d"></span></span><span class="xs" style="height: 16px"></span></button>
+</div>
+<div style="height: 340px; flex: none; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px">
+<div class="win" style="display: flex; flex-direction: column; gap: 1px"><button type="button" class="ci">Attacca</button><button type="button" class="ci on">▶ Magia</button><button type="button" class="ci">Abilità</button><button type="button" class="ci">Oggetti</button><button type="button" class="ci">Pet</button><button type="button" class="ci">Improvvisa</button><button type="button" class="ci" style="outline: 2px solid #4fc28f; outline-offset: -2px">Passa</button></div>
+<div class="win" style="display: flex; flex-direction: column; gap: 1px; overflow-y: auto"><button type="button" class="ci">Cura Minore <small class="mono mut">20</small></button><button type="button" class="ci">Mano che Rialza <small class="mono mut">⏳2</small></button><button type="button" class="ci">Scudo di gruppo <small class="mono mut">60</small></button><button type="button" class="ci on">▶ Luce che brucia <small class="mono mut">35</small></button></div>
+</div>
+<div class="win" style="height: 172px; flex: none; border-color: #e3b55a; display: flex; flex-direction: column; gap: 6px">
+<div style="flex: 1; min-height: 0; overflow-y: auto"><b>Selene</b> → Vis · Luce che brucia · 342–546 Fuoco · 71% di colpire</div>
+<div class="xs" style="height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span class="mut">Ultimo:</span> Selene cura Ronvael: +54 PF.</div>
+<div style="display: flex; gap: 6px"><button type="button" class="btn">Indietro</button><button type="button" class="btn">Dadi</button><button type="button" class="btn pri">Conferma</button></div>
+</div>
+<div class="win" style="flex: none; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between" class="xs"><b>Steve</b><span class="mono mut">HP 2.835 · MP 300</span></div>
+<div style="display: flex; justify-content: space-between" class="xs"><b>Ronvael</b><span class="mono mut">a terra · MP 1.969</span></div>
+<div style="display: flex; justify-content: space-between; color: #e3b55a" class="xs"><b>Selene</b><span class="mono">HP 3.000 · MP 1.990</span></div>
+<div style="display: flex; justify-content: space-between" class="xs"><b>Lumen</b><span class="mono mut">HP 140 · MP 190</span></div>
+</div>
+<div class="win" style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 10px 10px">
+<div role="tablist" aria-label="Pannello" style="display: flex; border-bottom: 1px solid #2a3150"><button type="button" role="tab" class="tab" aria-selected="true">Dettaglio</button><button type="button" role="tab" class="tab" aria-selected="false">Registro</button><button type="button" role="tab" class="tab" aria-selected="false">Master</button></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 6px">
+<b>Vis · Lv 9 · Nemico</b>
+<span class="xs mut">Vita: Ferito · Cenere calda (2t) · Marchio (17 g)</span>
+<span class="xs mut">Il pannello sta sotto i comandi: quando si apre, nulla sopra di lui si muove.</span>
+<div style="height: 140px; flex: none; border: 1px dashed #2a3150; border-radius: 6px"></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

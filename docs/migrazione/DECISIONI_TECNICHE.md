@@ -5894,6 +5894,22 @@ regole, catalogo, meccaniche) importava il dominio dentro tre funzioni.
 5832. **La scheda di un luogo** non ha oggi una lettura del giocatore (la rotta `GET /api/regni/possedimenti/{id}` è
   del Master): il giocatore vede i luoghi dentro la scheda del regno, che osserva già (D481). Quando il giocatore
   avrà la scheda di un luogo, la sua lettura chiamerà `presenti.osserva`.
+5833. **La pagina dello scontro ha zone ad altezza fissa e nessun riquadro sopra un altro** (artefatto A006; estende
+  D501). Dal tavolo di gruppo del 16/12 (Sessione 01, rilievo 5): effetti in attesa, reazioni, la scheda di chi si
+  tocca, l'ordine dei turni che andava a capo e il segno «bersaglio» spingevano giù i comandi, e il primo clic andava a
+  vuoto. Ora:
+  - l'ordine dei turni (da chi ha il turno in poi) e gli effetti in corso stanno ciascuno in una riga che non va a capo,
+    con «+N» per ciò che non ci sta (`RigaFissa`);
+  - campo, finestre dei comandi e conferma hanno un'altezza fissa, e «Passa» sta in fondo alla finestra dei comandi;
+  - il segno «bersaglio» / «a terra» ha sempre la sua riga;
+  - la reazione prende il posto del sottomenu;
+  - la scheda del combattente, il Registro e i comandi del Master sono linguette di un pannello laterale, che va sotto
+    la conferma sotto i 1100 px;
+  - un bersaglio non valido toccato mentre si mira scrive il motivo nella conferma invece di aprire la scheda;
+  - mentre uno scontro è aperto, gli avvisi vanno nella riga «Ultimo» della conferma (`useToastSink`) invece che nel
+    riquadro in basso a destra.
+
+  Nessuna regola cambia.
 
 ---
 

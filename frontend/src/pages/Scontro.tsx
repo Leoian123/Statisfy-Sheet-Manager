@@ -2,7 +2,7 @@
    campo con nemici e gruppo, finestre di stato, comandi e sottomenu, conferma con anteprima del server.
    Registro e comandi del Master a scomparsa. Lo stato arriva dal server ogni 3 s (GET /api/scontri/attivo). */
 import type { RifPortatore } from "../lib/portatori";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, errorText } from "../api/client";
 import { battleApi, type ActiveStatus, type Battle, type Combatant } from "../api/scontri";
 import { useAppData } from "../auth/AppData";
@@ -12,7 +12,7 @@ import { AddCombatants, BattleLog, Pending, ReactionPrompt, StartBattle, TurnStr
 import { ChiusuraScontro } from "../components/combat/ChiusuraScontro";
 import { CombatantCard } from "../components/combat/CombatantCard";
 import { ErrorBox, Loading, SysMsg } from "../components/Status";
-import { useToast } from "../components/Toast";
+import { useToast, useToastSink, type ToastShow } from "../components/Toast";
 import { Win } from "../components/Win";
 import { usePolling } from "../lib/usePolling";
 import { useGuardaCome } from "../lib/guardaCome";
@@ -60,7 +60,11 @@ export function Scontro() {
   const [battle, setBattle] = useState<Battle | null | undefined>(undefined);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showLog, setShowLog] = useState(false);
+  // Scelta 5833: il pannello laterale (Dettaglio, Registro, Master) al posto dei riquadri che si aprivano sopra la pagina
+  const [tab, setTab] = useState<"det" | "log" | "master">("det");
+  const [focus, setFocus] = useState<string | null>(null);
+  const [ultimo, setUltimo] = useState<{ tag: string; lines: string[]; bad?: boolean; gold?: boolean; reg: number } | null>(null);
+  const regLen = useRef(0);
   const [sel, setSel] = useState<string[]>([]);
   const [actorPick, setActorPick] = useState<string | null>(null);
   const [chiuso, setChiuso] = useState<number | null>(null);
@@ -95,7 +99,12 @@ export function Scontro() {
       setBattle(b.active ? b : null);
       if (guardaRef.current != null && b.active) load();  // la risposta di un comando è quella del Master: si rilegge come il PG
       const lines = resultLines(b);
-      if (b.result && lines.length) toast(b.result.esito === "reazione" ? "REAZIONE" : "SCONTRO", lines, { gold: b.result.esito === "reazione" });
+      if (b.result && lines.length) {
+        const tag = b.result.esito === "reazione" ? "REAZIONE" : "SCONTRO";
+        const opts = { gold: b.result.esito === "reazione" };
+        // a scontro chiuso la riga «Ultimo» sparisce: l'avviso aspetta che la pagina torni al suo riquadro
+        if (b.active) toast(tag, lines, opts); else window.setTimeout(() => toast(tag, lines, opts), 0);
+      }
       refreshChars();
       return b;
     } catch (e) {
@@ -124,49 +133,27 @@ export function Scontro() {
   const windows = st.in_attesa.filter((w) => w.tipo === "reazione");
   const canEnd = (b.master || myTurn) && !windows.length;
 
+  regLen.current = st.registro.length;
+  const focused = focus ? st.combattenti[focus] ?? null : null;
+  // la riga «Ultimo»: l'avviso di questa pagina finché il registro non va avanti, poi l'ultima riga del registro
+  const ultimoNode: ReactNode = ultimo && ultimo.reg === st.registro.length
+    ? <><span className="label">Ultimo</span> <span className={ultimo.bad ? "bad" : ultimo.gold ? "gold" : undefined}>{ultimo.lines.join(" · ")}</span></>
+    : st.registro.length > 0 ? <><span className="label">Ultimo</span> {st.registro[st.registro.length - 1].t}</> : null;
+  const tabs: { k: "det" | "log" | "master"; label: string }[] = [
+    { k: "det", label: "Dettaglio" }, { k: "log", label: "Registro" }, ...(b.master ? [{ k: "master" as const, label: "Master" }] : []),
+  ];
+  const tabOn = tab === "master" && !b.master ? "det" : tab;
+
   return (
     <div className="b1-root">
+      <AvvisiNellaPagina onMsg={(tag, lines, opts) => setUltimo({ tag, lines, bad: opts?.bad, gold: opts?.gold, reg: regLen.current })} />
       <div className="b1-top">
         <span className="b1-round">Round {st.round}</span>
         <TurnStrip battle={b} />
-        <span className="spacer" />
-        <button type="button" className="btn ghost" aria-pressed={showLog} onClick={() => setShowLog((v) => !v)}>Registro</button>
-        {b.master && (
-          <details className="b1-menu">
-            <summary className="btn ghost" aria-label="Comandi del Master">Master ▾</summary>
-            <div className="b1-menu-pop">
-              <label className="small">
-                <span className="label">Fai agire</span>
-                <select className="input" value={actorId ?? ""} onChange={(e) => { setActorPick(e.target.value === curId ? null : e.target.value || null); setSel([]); }}>
-                  {st.ordine.map((id) => st.combattenti[id] && (
-                    <option key={id} value={id}>{st.combattenti[id].nome}{id === curId ? " (turno)" : ""}{st.combattenti[id].vivo ? "" : " · a terra"}</option>
-                  ))}
-                </select>
-              </label>
-              <AddCombatants battle={b} busy={busy} onAdd={(body) => run(() => battleApi.add(b.id, b.version, body))} />
-              <button type="button" className="btn ghost" disabled={busy || !b.can_undo} onClick={() => run(() => battleApi.undo(b.id, b.version))}>Annulla ultima azione</button>
-              {/* D503: la conferma sta nella pagina, non nella finestra del browser */}
-              {chiudi ? (
-                <div className="stack" role="group" aria-label="Conferma la chiusura dello scontro" style={{ gap: 4 }}>
-                  <span className="small">Chiudere lo scontro? Le risorse dei PG restano come sono ora.</span>
-                  <div className="row">
-                    <button type="button" className="btn danger" disabled={busy}
-                      onClick={() => { setChiudi(false); run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Sì, chiudi</button>
-                    <button type="button" className="btn ghost" onClick={() => setChiudi(false)}>No</button>
-                  </div>
-                </div>
-              ) : <button type="button" className="btn danger" disabled={busy} onClick={() => setChiudi(true)}>Chiudi scontro</button>}
-            </div>
-          </details>
-        )}
       </div>
       <Pending battle={b} onInterrompi={b.master ? (cid) => { void run(() => battleApi.adjust(b.id, b.version, cid, { interrompi: true })); } : undefined} />
 
-      {windows.map((w) => (
-        <ReactionPrompt key={w.id} battle={b} w={w} busy={busy} onReact={(f, a, ab) => run(() => battleApi.react(b.id, b.version, f, a, ab))} />
-      ))}
-
-      <div className={`b1-layout${showLog ? " with-log" : ""}`}>
+      <div className="b1-layout">
         <BattleB1 battle={b} busy={busy} actor={actor} sel={sel} setSel={setSel} canEnd={canEnd}
           onAct={(ab, tg, tiri, forza, nodi, grado, stordire) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
@@ -177,37 +164,79 @@ export function Scontro() {
             run(() => (chiama ? battleApi.chiamaPet(b.id, b.version, actor.id, esemplareId, oltre)
               : battleApi.ritiraPet(b.id, b.version, actor.id, cid ?? "")));
           }}
-          renderFocus={(c, close) => (
-            <div className="b1-focus-in">
-              <CombatantCard c={c} current={c.id === curId} selected={false} selectable={false}
-                showRes={b.master || c.lato === "alleati"} master={b.master}
-                onAdjust={(patch) => run(() => battleApi.adjust(b.id, b.version, c.id, patch))}
-                onLeave={b.master ? () => run(() => battleApi.esce(b.id, b.version, c.id)) : undefined}
-                onStatus={b.master ? (body) => run(() => battleApi.mettiStatus(b.id, b.version, c.id, body)) : undefined}
-                mantiene={mantenuteDa(b, c.id)}
-                onSmetti={b.master || b.mine.includes(c.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, c.id, k)) : undefined} />
-              <div className="row">
-                {b.master && datoDi(c) && <RivelaA dato={{ ...datoDi(c)!, nome: c.nome }} className="btn ghost" />}
-                {b.master && c.creatura_id != null && !c.evocazione && (
-                  <DiventaPng nome={c.nome} onConferma={(nome) => run(() => battleApi.diventaPng(b.id, b.version, c.id, nome))} />
-                )}
-                <button type="button" className="btn ghost" onClick={close}>Chiudi</button>
+          focus={focused ? focused.id : null}
+          onFocus={(id) => { setFocus((f) => (f === id && tabOn === "det" ? null : id)); setTab("det"); }}
+          reazioni={windows.length ? windows.map((w) => (
+            <ReactionPrompt key={w.id} battle={b} w={w} busy={busy} onReact={(f, a, ab) => run(() => battleApi.react(b.id, b.version, f, a, ab))} />
+          )) : undefined}
+          ultimo={ultimoNode} />
+
+        <aside className="b1-win b1-panel" aria-label="Pannello dello scontro">
+          <div className="b1-tabs" role="tablist" aria-label="Pannello dello scontro">
+            {tabs.map((t) => (
+              <button key={t.k} type="button" role="tab" className="b1-tab" aria-selected={tabOn === t.k} onClick={() => setTab(t.k)}>{t.label}</button>
+            ))}
+          </div>
+          <div className="b1-panel-body scroll-y" role="tabpanel">
+            {tabOn === "det" && (focused ? (
+              <div className="b1-focus-in">
+                <CombatantCard c={focused} current={focused.id === curId} selected={false} selectable={false}
+                  showRes={b.master || focused.lato === "alleati"} master={b.master}
+                  onAdjust={(patch) => run(() => battleApi.adjust(b.id, b.version, focused.id, patch))}
+                  onLeave={b.master ? () => run(() => battleApi.esce(b.id, b.version, focused.id)) : undefined}
+                  onStatus={b.master ? (body) => run(() => battleApi.mettiStatus(b.id, b.version, focused.id, body)) : undefined}
+                  mantiene={mantenuteDa(b, focused.id)}
+                  onSmetti={b.master || b.mine.includes(focused.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, focused.id, k)) : undefined} />
+                <div className="row">
+                  {b.master && datoDi(focused) && <RivelaA dato={{ ...datoDi(focused)!, nome: focused.nome }} className="btn ghost" />}
+                  {b.master && focused.creatura_id != null && !focused.evocazione && (
+                    <DiventaPng nome={focused.nome} onConferma={(nome) => run(() => battleApi.diventaPng(b.id, b.version, focused.id, nome))} />
+                  )}
+                  <button type="button" className="btn ghost" onClick={() => setFocus(null)}>Chiudi</button>
+                </div>
               </div>
-            </div>
-          )} />
-        {showLog && (
-          <aside className="b1-log win" aria-label="Registro">
-            <header className="win-h">Registro<span className="spacer" /><button type="button" className="btn ghost cb-mini" onClick={() => setShowLog(false)}>Chiudi</button></header>
-            <div className="win-b"><BattleLog battle={b} /></div>
-          </aside>
-        )}
+            ) : <p className="xs muted">Tocca un combattente sul campo per vederne la scheda qui. Mentre scegli i bersagli, il tocco mira e non apre nulla.</p>)}
+            {tabOn === "log" && <BattleLog battle={b} />}
+            {tabOn === "master" && b.master && (
+              <div className="stack" style={{ gap: 8 }}>
+                <label className="small b1-field">
+                  <span className="label">Fai agire</span>
+                  <select className="input" value={actorId ?? ""} onChange={(e) => { setActorPick(e.target.value === curId ? null : e.target.value || null); setSel([]); }}>
+                    {st.ordine.map((id) => st.combattenti[id] && (
+                      <option key={id} value={id}>{st.combattenti[id].nome}{id === curId ? " (turno)" : ""}{st.combattenti[id].vivo ? "" : " · a terra"}</option>
+                    ))}
+                  </select>
+                </label>
+                <AddCombatants battle={b} busy={busy} onAdd={(body) => run(() => battleApi.add(b.id, b.version, body))} />
+                <button type="button" className="btn ghost" disabled={busy || !b.can_undo} onClick={() => run(() => battleApi.undo(b.id, b.version))}>Annulla ultima azione</button>
+                {/* D503: la conferma sta nella pagina, al posto del pulsante */}
+                {chiudi ? (
+                  <div className="stack" role="group" aria-label="Conferma la chiusura dello scontro" style={{ gap: 4 }}>
+                    <span className="small">Chiudere lo scontro? Le risorse dei PG restano come sono ora.</span>
+                    <div className="row">
+                      <button type="button" className="btn danger" disabled={busy}
+                        onClick={() => { setChiudi(false); run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Sì, chiudi</button>
+                      <button type="button" className="btn ghost" onClick={() => setChiudi(false)}>No</button>
+                    </div>
+                  </div>
+                ) : <button type="button" className="btn danger" disabled={busy} onClick={() => setChiudi(true)}>Chiudi scontro</button>}
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
-      {!actor && cur && <p className="small muted">Turno di <b>{cur.nome}</b>: aspetta il tuo.</p>}
-      {!showLog && st.registro.length > 0 && (
-        <p className="xs muted b1-last"><span className="label">Ultimo</span> {st.registro[st.registro.length - 1].t}</p>
-      )}
     </div>
   );
+}
+
+/** Scelta 5833: mentre lo scontro è aperto, gli avvisi vanno nella riga «Ultimo» della conferma e non coprono i
+    pulsanti. Montato solo con uno scontro in corso: senza, gli avvisi tornano al loro riquadro. */
+function AvvisiNellaPagina({ onMsg }: { onMsg: ToastShow }) {
+  const ref = useRef(onMsg);
+  ref.current = onMsg;
+  const stabile = useCallback<ToastShow>((tag, lines, opts) => ref.current(tag, lines, opts), []);
+  useToastSink(stabile);
+  return null;
 }
 
 function NoBattle({ onStarted }: { onStarted: (b: Battle) => void }) {

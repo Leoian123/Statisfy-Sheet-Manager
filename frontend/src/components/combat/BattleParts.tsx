@@ -1,5 +1,5 @@
 /* Parti della plancia di scontro: ordine dei turni, finestra di reazione, effetti in attesa, registro, avvio. */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type PngScontro, type Waiting } from "../../api/scontri";
 import { titoloAttesa } from "../../lib/lancio";
@@ -8,23 +8,66 @@ import { conNome, propostaTesto, specieDiProprio, type SpecieProposta } from "..
 import { Loading } from "../Status";
 import { ni, tiroIniziativa } from "./CombatantCard";
 
+export interface VoceRiga { key: string; node: ReactNode; testo: string }
+
+/** Una riga che non va mai a capo e non cambia altezza (scelta tecnica 5833): ciò che non ci sta si nasconde e
+    diventa «+N», con i nomi nascosti nel suo titolo. */
+export function RigaFissa({ voci, label, vuoto, elenco = false }: { voci: VoceRiga[]; label: string; vuoto?: ReactNode; elenco?: boolean }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [visibili, setVisibili] = useState(voci.length);
+  const firma = voci.map((v) => v.key).join("|");
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const misura = () => {
+      const kids = Array.from(el.children).filter((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.voce != null);
+      const lim = el.clientWidth;
+      const ultimo = kids[kids.length - 1];
+      if (!ultimo || ultimo.offsetLeft + ultimo.offsetWidth <= lim) { setVisibili(kids.length); return; }
+      const posto = lim - 52;  // lo spazio del «+N»
+      const k = kids.findIndex((c) => c.offsetLeft + c.offsetWidth > posto);
+      setVisibili(k < 0 ? kids.length : k);
+    };
+    misura();
+    const ro = new ResizeObserver(misura);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [firma]);
+  const nascoste = voci.slice(visibili);
+  return (
+    <div className="b1-riga" role={elenco ? "list" : undefined} aria-label={label} ref={box}>
+      {!voci.length && vuoto}
+      {voci.map((v, i) => (
+        <span key={v.key} data-voce="" role={elenco ? "listitem" : undefined} className="b1-voce" aria-hidden={i >= visibili || undefined}
+          style={i >= visibili ? { visibility: "hidden" } : undefined}>{v.node}</span>
+      ))}
+      {nascoste.length > 0 && (
+        <span className="chip b1-altri" title={nascoste.map((v) => v.testo).join("\n")}>+{nascoste.length}</span>
+      )}
+    </div>
+  );
+}
+
+/** L'ordine dei turni in una riga sola, da chi ha il turno in poi: chi viene subito dopo resta sempre visibile. */
 export function TurnStrip({ battle }: { battle: Battle }) {
   const st = battle.state;
   const cur = st.ordine[st.turno];
-  return (
-    <ol className="cb-turns" aria-label="Ordine di iniziativa">
-      {st.ordine.map((id) => {
-        const c = st.combattenti[id];
-        if (!c || (c.uscito && id !== cur)) return null;  // D503: chi è uscito non è più nell'ordine che si legge
-        return (
-          <li key={id} className={`cb-turn ${c.lato}${id === cur ? " cur" : ""}${c.vivo ? "" : " down"}`}
-            aria-current={id === cur ? "step" : undefined} title={`${c.nome} · ${tiroIniziativa(c)}`}>
-            {c.nome}<small>{c.iniziativa ?? ""}</small>
-          </li>
-        );
-      })}
-    </ol>
-  );
+  const n = st.ordine.length;
+  const ordine = st.ordine.map((_, i) => st.ordine[(st.turno + i) % n]);
+  const voci: VoceRiga[] = ordine.flatMap((id) => {
+    const c = st.combattenti[id];
+    if (!c || (c.uscito && id !== cur)) return [];  // D503: chi è uscito non è più nell'ordine che si legge
+    return [{
+      key: id, testo: `${c.nome} (${c.iniziativa ?? "—"})`,
+      node: (
+        <span className={`cb-turn ${c.lato}${id === cur ? " cur" : ""}${c.vivo ? "" : " down"}`}
+          aria-current={id === cur ? "step" : undefined} title={`${c.nome} · ${tiroIniziativa(c)}`}>
+          {c.nome}<small>{c.iniziativa ?? ""}</small>
+        </span>
+      ),
+    }];
+  });
+  return <RigaFissa elenco voci={voci} label="Ordine di iniziativa, da chi ha il turno" />;
 }
 
 interface ReactProps {
@@ -66,21 +109,33 @@ export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
 export function Pending({ battle, onInterrompi }: { battle: Battle; onInterrompi?: (cid: string) => void }) {
   const st = battle.state;
   const items = st.in_attesa.filter((w) => w.tipo !== "reazione");
-  if (!items.length && !st.campo.length) return null;
   const who = (id?: string) => (id ? st.combattenti[id]?.nome ?? id : "");
+  // Scelta tecnica 5833: la riga c'è sempre, alta uguale, anche vuota; ciò che non ci sta diventa «+N»
+  const voci: VoceRiga[] = [
+    ...st.campo.map((f, i) => ({
+      key: `f${i}`, testo: `${f.nome}${f.turni ? ` · ${f.turni}r` : ""}`,
+      node: <span className="chip violet" title="Effetto di campo">{f.nome}{f.turni ? ` · ${f.turni}r` : ""}</span>,
+    })),
+    ...items.map((w) => {
+      const testo = `${w.lancio ? "lancio: " : ""}${w.nome || w.abilita || w.tipo} · ${who(w.fonte)}${w.turni ? ` · ${w.turni}t` : ""}`;
+      return {
+        key: w.id, testo,
+        node: (
+          <span className={`chip ${w.tipo === "trappola" ? "warn" : "gold"}`} title={titoloAttesa(w)}>
+            {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {testo}
+            {w.lancio && w.fonte && onInterrompi && (
+              <button type="button" className="btn ghost xs" title="Interrompe il lancio: l'incantesimo non parte"
+                aria-label={`Interrompi il lancio di ${who(w.fonte)}`} onClick={() => onInterrompi(w.fonte!)}>✕</button>
+            )}
+          </span>
+        ),
+      };
+    }),
+  ];
   return (
-    <div className="cb-pending">
-      {st.campo.map((f, i) => <span key={`f${i}`} className="chip violet" title="Effetto di campo">{f.nome}{f.turni ? ` · ${f.turni}r` : ""}</span>)}
-      {items.map((w) => (
-        <span key={w.id} className={`chip ${w.tipo === "trappola" ? "warn" : "gold"}`}
-          title={titoloAttesa(w)}>
-          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.lancio ? "lancio: " : ""}{w.nome || w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
-          {w.lancio && w.fonte && onInterrompi && (
-            <button type="button" className="btn ghost xs" title="Interrompe il lancio: l'incantesimo non parte"
-              aria-label={`Interrompi il lancio di ${who(w.fonte)}`} onClick={() => onInterrompi(w.fonte!)}>✕</button>
-          )}
-        </span>
-      ))}
+    <div className="b1-effetti">
+      <span className="label">In corso</span>
+      <RigaFissa voci={voci} label="Effetti in corso" vuoto={<span className="xs muted">Nessun effetto in corso</span>} />
     </div>
   );
 }

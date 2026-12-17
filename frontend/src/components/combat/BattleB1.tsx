@@ -49,18 +49,25 @@ interface Props {
   /** D375: chiama in campo (`esemplareId`) o ritira (`cid`) un pet di chi agisce */
   onPet: (chiama: boolean, esemplareId: number, cid: string | null, oltre: boolean) => void;
   canEnd: boolean;
-  /** Pannello di un combattente cliccato fuori dalla mira (dettagli e, per il Master, correzioni) */
-  renderFocus: (c: Combatant, close: () => void) => ReactNode;
+  /** Un combattente toccato fuori dalla mira: la pagina ne mostra la scheda nel pannello laterale (scelta 5833) */
+  onFocus: (id: string) => void;
+  /** Il combattente di cui il pannello mostra la scheda, per segnarlo sul campo */
+  focus: string | null;
+  /** Le reazioni da decidere: prendono il posto del sottomenu, i comandi restano dove sono (scelta 5833) */
+  reazioni?: ReactNode;
+  /** La riga «Ultimo» in fondo alla conferma: l'ultimo esito o avviso */
+  ultimo?: ReactNode;
 }
 
-export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onEndTurn, onPet, canEnd, renderFocus }: Props) {
+export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onEndTurn, onPet, canEnd, onFocus, focus, reazioni, ultimo }: Props) {
   const st = battle.state;
   const curId = st.ordine[st.turno];
   const [cmd, setCmd] = useState<Cmd | null>(null);
   const [abName, setAbName] = useState<string | null>(null);
   const [nodi, setNodi] = useState<number[]>([]);
   const [gradoTxt, setGradoTxt] = useState("");
-  const [focus, setFocus] = useState<string | null>(null);
+  // Scelta 5833: chi si tocca mentre si mira e non è un bersaglio valido non apre la sua scheda; la conferma dice perché
+  const [fuori, setFuori] = useState<{ per: string; testo: string } | null>(null);
   const [table, setTable] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [stordire, setStordire] = useState(false);
@@ -124,11 +131,17 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   }
   function clickToken(c: Combatant) {
     if (abT && pool.some((p) => p.id === c.id)) {
+      setFuori(null);
       const on = chosen.includes(c.id);
       setSel(on ? chosen.filter((x) => x !== c.id) : maxT === 1 ? [c.id] : [...chosen, c.id].slice(0, maxT));
       return;
     }
-    setFocus((f) => (f === c.id ? null : c.id));
+    if (abT && maxT > 0) {
+      const nome = ab?.nome ?? imp?.nome ?? "questa azione";
+      setFuori({ per: scelta, testo: c.vivo ? `${c.nome} non è un bersaglio di ${nome}.` : `${c.nome} è a terra: ${nome} non lo prende come bersaglio.` });
+      return;
+    }
+    onFocus(c.id);
   }
   async function confirm() {
     if (!ab && !abImp) return;
@@ -160,8 +173,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
         <span className="b1-sp">{initials(c.nome)}</span>
         <span className="b1-tn">{c.nome}</span>
         <span className="b1-hp"><i style={{ width: `${vitaPct(c)}%` }} /></span>
-        {on && <span className="b1-mark">bersaglio</span>}
-        {!c.vivo && <span className="b1-mark down">a terra</span>}
+        {/* Scelta 5833: il segno ha sempre il suo posto, vuoto o pieno, così il gettone non si allunga */}
+        <span className={`b1-mark${!on && !c.vivo ? " down" : ""}`}>{on ? "bersaglio" : !c.vivo ? "a terra" : ""}</span>
       </button>
     );
   };
@@ -181,16 +194,17 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     const parts = Object.entries(s).map(([k, [lo, hi]]) => `${lo === hi ? ni(lo) : `${ni(lo)}–${ni(hi)}`} ${k}`);
     return `${st.combattenti[cid]?.nome ?? cid}: ${parts.join(", ")}`;
   }) : [];
-  const focused = focus ? st.combattenti[focus] : null;
+  const fuoriTesto = fuori && fuori.per === scelta ? fuori.testo : null;
+  const improvvisando = cmd === "improvvisa" && !!actor && pgImp != null;
+  const cur = st.combattenti[curId];
 
   return (
     <div className="b1">
+      {/* Scelta 5833: il campo ha un'altezza fissa; se i combattenti non ci stanno, scorre il loro lato */}
       <div className="b1-stage" aria-label="Campo di battaglia">
-        <div className="b1-side foes" aria-label="Nemici">{foes.map(token)}{!foes.length && <p className="xs muted">Nessun nemico in campo.</p>}</div>
-        <div className="b1-side party" aria-label="Gruppo">{party.map(token)}</div>
+        <div className="b1-side foes scroll-y" aria-label="Nemici">{foes.map(token)}{!foes.length && <p className="xs muted">Nessun nemico in campo.</p>}</div>
+        <div className="b1-side party scroll-y" aria-label="Gruppo">{party.map(token)}</div>
       </div>
-
-      {focused && <div className="b1-win b1-focus">{renderFocus(focused, () => setFocus(null))}</div>}
 
       <div className="b1-wins">
         <div className="b1-win b1-status scroll-y" aria-label="Stato del gruppo">
@@ -213,19 +227,25 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
           {actor ? (
             <>
               <span className="b1-who">{myTurn ? actor.nome : `${actor.nome} (fuori turno)`}</span>
-              {cmds.map((c) => {
-                const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" ? 1 : usable.filter((a) => ofCmd(a, c)).length;
-                return (
-                  <button key={c} type="button" role="menuitem" className={`b1-ci${cmd === c ? " on" : ""}`} disabled={!n}
-                    onClick={() => chooseCmd(c)}>{cmd === c ? "▶ " : ""}{CMD_LABEL[c]}</button>
-                );
-              })}
-              <button type="button" role="menuitem" className="b1-ci" disabled={busy || !canEnd} onClick={onEndTurn}
+              <div className="b1-cmd-list scroll-y">
+                {cmds.map((c) => {
+                  const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" ? 1 : usable.filter((a) => ofCmd(a, c)).length;
+                  return (
+                    <button key={c} type="button" role="menuitem" className={`b1-ci${cmd === c ? " on" : ""}`} disabled={!n || !!reazioni}
+                      onClick={() => chooseCmd(c)}>{cmd === c ? "▶ " : ""}{CMD_LABEL[c]}</button>
+                  );
+                })}
+              </div>
+              {/* Scelta 5833: «Passa» sta sempre in fondo alla finestra dei comandi, che ha un'altezza fissa */}
+              <button type="button" role="menuitem" className="b1-ci b1-passa" disabled={busy || !canEnd} onClick={onEndTurn}
                 title="Chiude il turno: rigenerazione, status e ricariche">Passa</button>
             </>
           ) : <span className="xs muted">Non è il turno di uno dei tuoi personaggi.</span>}
         </div>
 
+        {reazioni ? (
+          <div className="b1-win b1-sub b1-reazioni scroll-y" aria-label="Reazioni da decidere">{reazioni}</div>
+        ) : (
         <div className="b1-win b1-sub scroll-y" aria-label="Sottomenu">
           {!cmd && <span className="xs muted">{actor ? "Scegli un comando." : ""}</span>}
           {cmd === "mantieni" && actor?.mantenuti.map((m) => (
@@ -273,86 +293,105 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
             );
           })}
         </div>
+        )}
       </div>
 
-      {cmd === "improvvisa" && actor && pgImp != null && (
-        <div className="b1-win b1-confirm scroll-y" style={{ maxHeight: "60vh" }}>
-          <ComponiImprovvisato pgId={pgImp} onChange={setImp} />
-          {imp && (
+      {/* Scelta 5833: la conferma c'è sempre, alta uguale; i pulsanti stanno in una colonna fissa a destra e ciò
+          che arriva dopo (anteprima, errori, come è calcolato) scorre a sinistra senza spostarli */}
+      <div className={`b1-win b1-confirm${improvvisando ? " imp" : ""}`}>
+        <div className="b1-confirm-body scroll-y">
+          {/* in cima, così si vede senza scorrere */}
+          {fuoriTesto && <p className="hint warn" role="status">{fuoriTesto}</p>}
+          {improvvisando && actor && pgImp != null && (
+            <>
+              <ComponiImprovvisato pgId={pgImp} onChange={setImp} />
+              {imp && (
+                <>
+                  <div className="b1-line">
+                    <span>
+                      <b>{actor.nome}</b> → {abImp?.bersaglio?.lato === "se" ? "sé" : maxT === 0 ? "tutti" : chosen.length ? chosen.map((id) => st.combattenti[id]?.nome).join(", ") : <em className="muted">tocca un bersaglio sul campo</em>}
+                      {" · "}{imp.nome}
+                      {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
+                    </span>
+                  </div>
+                  {pv?.paradigma && <p className={`hint${pv.paradigma.overcast ? " warn" : ""}`}>Grado {pv.paradigma.grado} · livello richiesto {pv.paradigma.livello_lancio}{pv.paradigma.overcast ? " · overcast: l'effetto si ferma al grado" : ""}</p>}
+                  {pvErr && <p className="hint bad" role="alert">{pvErr}</p>}
+                  {!battle.master && <p className="xs muted">Il livello richiesto lo giudica il Master: chiedigli di lanciarlo.</p>}
+                </>
+              )}
+            </>
+          )}
+          {ab && actor && (
             <>
               <div className="b1-line">
                 <span>
-                  <b>{actor.nome}</b> → {abImp?.bersaglio?.lato === "se" ? "sé" : maxT === 0 ? "tutti" : chosen.length ? chosen.map((id) => st.combattenti[id]?.nome).join(", ") : <em className="muted">tocca un bersaglio sul campo</em>}
-                  {" · "}{imp.nome}
+                  <b>{actor.nome}</b> → {ab.bersaglio?.lato === "se" ? "sé" : maxT === 0 ? (ab.bersaglio?.forma === "tutti" ? "tutti" : "a caso")
+                    : chosen.length ? chosen.map((id) => st.combattenti[id]?.nome).join(", ") : <em className="muted">tocca un bersaglio sul campo</em>}
+                  {" · "}{ab.nome}
                   {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
+                  {hit != null && <> · {hit}% di colpire</>}
+                  {hitMolti && <> · di colpire: {hitMolti}</>}
                 </span>
               </div>
-              {pv?.paradigma && <p className={`hint${pv.paradigma.overcast ? " warn" : ""}`}>Grado {pv.paradigma.grado} · livello richiesto {pv.paradigma.livello_lancio}{pv.paradigma.overcast ? " · overcast: l'effetto si ferma al grado" : ""}</p>}
-              {pvErr && <p className="hint bad" role="alert">{pvErr}</p>}
-              {!battle.master && <p className="xs muted">Il livello richiesto lo giudica il Master: chiedigli di lanciarlo.</p>}
-              <div className="b1-actions">
-                <button type="button" className="btn ghost" onClick={() => { setCmd(null); setImp(null); setSel([]); }}>Indietro</button>
-                <button type="button" className="btn primary" disabled={busy || !battle.master || !!pvErr || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Lancia</button>
-              </div>
+              <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
+              {puoFrazionare(actor, ab) && (
+                <label className="row small" style={{ gap: 6 }} title="Frazionamento (D437): lancia a un grado più basso del tuo; vuoto = il tuo grado pieno">
+                  <span className="label">Grado di lancio</span>
+                  <input className="input num" type="number" inputMode="numeric" min={1} placeholder="il tuo" value={gradoTxt}
+                    aria-label="Grado di lancio" onChange={(e) => setGradoTxt(e.target.value)} />
+                </label>
+              )}
+              {table && pv && (
+                <div className="b1-rolls">
+                  {pv.richieste.filter((r) => !r.key.startsWith("ini:")).map((r) => (
+                    <label key={r.key} className="b1-roll">
+                      <span className="xs">{r.label}<span className="muted"> · {r.tipo === "d100" ? `d100${r.soglia != null ? ` ≤ ${r.soglia}` : ""}` : `${ni(r.min)}–${ni(r.max)}`}</span></span>
+                      <input className="input num" type="number" inputMode="numeric" placeholder="server" value={vals[r.key] ?? ""}
+                        onChange={(e) => setVals((v) => ({ ...v, [r.key]: e.target.value }))} />
+                    </label>
+                  ))}
+                </div>
+              )}
+              {ab.bersaglio?.lato !== "se" && !ab.oggetto && (
+                <label className="row small" style={{ gap: 6 }}
+                  title="D506: il colpo che lo porterebbe a 0 Vita lo lascia a 0, «Privo di sensi» fino alla fine dello scontro (o finché il Master lo toglie); alla chiusura parte «catturato»">
+                  <input type="checkbox" checked={stordire} onChange={(e) => setStordire(e.target.checked)} />
+                  <span>Per stordire</span>
+                </label>
+              )}
+              {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
+              {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
+              {why && <p className="hint warn">{why}</p>}
+              {pv && pv.passi.length > 0 && (
+                <details className="cb-steps"><summary className="xs">Come è calcolato</summary>
+                  <ul className="xs mono">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul>
+                </details>
+              )}
+            </>
+          )}
+          {!ab && !improvvisando && (
+            <span className="xs muted">
+              {actor ? (cmd ? "Scegli dalla lista." : "Scegli un comando.") : cur ? <>Turno di <b>{cur.nome}</b>: aspetta il tuo.</> : ""}
+            </span>
+          )}
+        </div>
+        <div className="b1-actions">
+          {ab && actor && (
+            <>
+              <button type="button" className="btn primary" disabled={busy || !!why || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Conferma</button>
+              <button type="button" className="btn ghost" aria-pressed={table} onClick={() => setTable((t) => !t)}>{table ? "Tira il server" : "Tiro io i dadi"}</button>
+              <button type="button" className="btn ghost" onClick={() => { setAbName(null); setSel([]); }}>Indietro</button>
+            </>
+          )}
+          {improvvisando && (
+            <>
+              <button type="button" className="btn primary" disabled={busy || !imp || !battle.master || !!pvErr || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Lancia</button>
+              <button type="button" className="btn ghost" onClick={() => { setCmd(null); setImp(null); setSel([]); }}>Indietro</button>
             </>
           )}
         </div>
-      )}
-
-      {ab && actor && (
-        <div className="b1-win b1-confirm">
-          <div className="b1-line">
-            <span>
-              <b>{actor.nome}</b> → {ab.bersaglio?.lato === "se" ? "sé" : maxT === 0 ? (ab.bersaglio?.forma === "tutti" ? "tutti" : "a caso")
-                : chosen.length ? chosen.map((id) => st.combattenti[id]?.nome).join(", ") : <em className="muted">tocca un bersaglio sul campo</em>}
-              {" · "}{ab.nome}
-              {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
-              {hit != null && <> · {hit}% di colpire</>}
-              {hitMolti && <> · di colpire: {hitMolti}</>}
-            </span>
-          </div>
-          <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
-          {actor && puoFrazionare(actor, ab) && (
-            <label className="row small" style={{ gap: 6 }} title="Frazionamento (D437): lancia a un grado più basso del tuo; vuoto = il tuo grado pieno">
-              <span className="label">Grado di lancio</span>
-              <input className="input num" type="number" inputMode="numeric" min={1} placeholder="il tuo" value={gradoTxt}
-                aria-label="Grado di lancio" onChange={(e) => setGradoTxt(e.target.value)} />
-            </label>
-          )}
-          {table && pv && (
-            <div className="b1-rolls">
-              {pv.richieste.filter((r) => !r.key.startsWith("ini:")).map((r) => (
-                <label key={r.key} className="b1-roll">
-                  <span className="xs">{r.label}<span className="muted"> · {r.tipo === "d100" ? `d100${r.soglia != null ? ` ≤ ${r.soglia}` : ""}` : `${ni(r.min)}–${ni(r.max)}`}</span></span>
-                  <input className="input num" type="number" inputMode="numeric" placeholder="server" value={vals[r.key] ?? ""}
-                    onChange={(e) => setVals((v) => ({ ...v, [r.key]: e.target.value }))} />
-                </label>
-              ))}
-            </div>
-          )}
-          {ab.bersaglio?.lato !== "se" && !ab.oggetto && (
-            <label className="row small" style={{ gap: 6 }}
-              title="D506: il colpo che lo porterebbe a 0 Vita lo lascia a 0, «Privo di sensi» fino alla fine dello scontro (o finché il Master lo toglie); alla chiusura parte «catturato»">
-              <input type="checkbox" checked={stordire} onChange={(e) => setStordire(e.target.checked)} />
-              <span>Per stordire</span>
-            </label>
-          )}
-          <div className="b1-actions">
-            <button type="button" className="btn ghost" onClick={() => { setAbName(null); setSel([]); }}>Indietro</button>
-            <button type="button" className="btn ghost" aria-pressed={table} onClick={() => setTable((t) => !t)}>{table ? "Tira il server" : "Tiro io i dadi"}</button>
-            <button type="button" className="btn primary" disabled={busy || !!why || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Conferma</button>
-          </div>
-          {/* Layout stabile (D501): ciò che arriva con l'anteprima del server sta sotto i pulsanti, non li spinge giù */}
-          {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
-          {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
-          {why && <p className="hint warn">{why}</p>}
-          {pv && pv.passi.length > 0 && (
-            <details className="cb-steps"><summary className="xs">Come è calcolato</summary>
-              <ul className="xs mono">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul>
-            </details>
-          )}
-        </div>
-      )}
+        <p className="b1-last xs">{ultimo}</p>
+      </div>
     </div>
   );
 }
