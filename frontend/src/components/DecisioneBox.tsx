@@ -52,6 +52,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const combinazione = tipo === "combinazione_status";
   // D541: il progresso che le routine di un salto a forfait propongono; il Master scrive i punti di ogni abilità
   const progresso = tipo === "progresso_routine";
+  // D543: l'incantesimo improvvisato che un giocatore chiede di lanciare; il Master ne giudica il livello richiesto
+  const improvvisato = tipo === "improvvisato";
+  const defImp = improvvisato ? ((t.contenuto ?? {}) as { definizione?: { nome?: string; descrizione?: string; livello_lancio?: number; sfere?: unknown[] } }).definizione ?? {} : null;
+  const [livelloImp, setLivelloImp] = useState<string | null>(null);
   const [moduloP, setModuloP] = useState<ContenutoProgresso | null>(null);
   const [statusCat, setStatusCat] = useState<StatusDef[] | null>(null);
   const [moduloC, setModuloC] = useState<ContenutoCombinazione | null>(null);
@@ -111,6 +115,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     else if (ramo) setModuloR(structuredClone((t.contenuto ?? {}) as unknown as ContenutoRamo));
     else if (combinazione) setModuloC(structuredClone((t.contenuto ?? {}) as unknown as ContenutoCombinazione));
     else if (progresso) setModuloP(structuredClone((t.contenuto ?? {}) as unknown as ContenutoProgresso));
+    else if (improvvisato) setLivelloImp(String(defImp?.livello_lancio ?? 1));
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -146,6 +151,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const manca = erroreRamo(moduloR);
         if (manca) { setErrore(manca); return; }
         contenuto = { ...moduloR, nome: moduloR.nome.trim(), descrizione: moduloR.descrizione.trim() } as unknown as Record<string, unknown>;
+      } else if (improvvisato) {
+        const lv = Number(livelloImp);
+        if (!(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello richiesto è un intero da 1 in su."); return; }
+        contenuto = { ...(t.contenuto ?? {}), definizione: { ...(defImp ?? {}), livello_lancio: lv } };
       } else if (progresso) {
         if (!moduloP) return;
         if (!moduloP.righe.some((x) => (x.punti ?? 0) > 0)) { setErrore("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta."); return; }
@@ -196,7 +205,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {progresso && ((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.map((x) => (
           <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.punti != null ? ` · ${x.punti} punti` : ""}</span>
         ))}
-        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {improvvisato && defImp && <>
+          <span className="small rq-pre"><span className="muted">Incantesimo</span> {defImp.nome ?? "—"} · livello richiesto {defImp.livello_lancio ?? "—"} · {(defImp.sfere ?? []).length} {(defImp.sfere ?? []).length === 1 ? "sfera" : "sfere"}</span>
+          {defImp.descrizione && <span className="small rq-pre"><span className="muted">Descrizione</span> {defImp.descrizione}</span>}
+          <span className="small muted">Accettata, parte subito nello scontro come se lo lanciassi tu.</span>
+        </>}
+        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -286,7 +300,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <span className="hint">I punti si danno come al tavolo (D66, D89); un'abilità lasciata vuota non avanza.</span>
             </div>
           )}
-          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && (
+          {modifica && improvvisato && livelloImp != null && (
+            <div className="field"><label className="label" htmlFor={`rq-dec-imp-${t.id}`}>Livello richiesto</label>
+              <input className="input num" id={`rq-dec-imp-${t.id}`} inputMode="numeric" value={livelloImp} onChange={(e) => setLivelloImp(e.target.value)} />
+              <span className="hint">Lo giudichi tu: accettata con questo livello, parte subito.</span></div>
+          )}
+          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />

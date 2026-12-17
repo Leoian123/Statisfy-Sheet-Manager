@@ -413,6 +413,12 @@ class PetDelPg(Forma):
     pet: list[PetDelPgPet]
 
 
+class ImprovvisatoInAttesa(Forma):
+    ticket_id: int = campo("La richiesta `improvvisato` aperta (D543).")
+    combattente_id: str = campo("Chi lo lancerebbe, la chiave nello stato.")
+    nome: str = campo("Il nome dato all'incantesimo.")
+
+
 class Battle(Forma):
     id: int
     name: str
@@ -432,6 +438,9 @@ class Battle(Forma):
                               "«Dadi del tavolo» è sì).")
     pet: dict[str, PetDelPg] = forse("D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: "
                                      "di tutti).")
+    improvvisati: list[ImprovvisatoInAttesa] = forse("D543: le richieste di incantesimo improvvisato aperte in questo "
+                                                     "scontro che chi legge vede (il Master tutte, un giocatore le "
+                                                     "sue).")
 
 
 class BattleCandidatesEncounters(Forma):

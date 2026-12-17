@@ -45,6 +45,8 @@ interface Props {
   onStop: (abilita: string) => void;
   /** D401: lancia un incantesimo dato al momento (lo applica il Master). */
   onImprovvisa: (d: Definizione, bersagli: string[], tiri: Record<string, number>, forza: boolean) => Promise<unknown>;
+  /** D543: il giocatore chiede al Master di lanciare l'improvvisato (una richiesta) */
+  onChiediImp: (d: Definizione, bersagli: string[]) => Promise<unknown>;
   onEndTurn: () => void;
   /** D375: chiama in campo (`esemplareId`) o ritira (`cid`) un pet di chi agisce */
   onPet: (chiama: boolean, esemplareId: number, cid: string | null, oltre: boolean) => void;
@@ -59,7 +61,7 @@ interface Props {
   ultimo?: ReactNode;
 }
 
-export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onEndTurn, onPet, canEnd, onFocus, focus, reazioni, ultimo }: Props) {
+export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onChiediImp, onEndTurn, onPet, canEnd, onFocus, focus, reazioni, ultimo }: Props) {
   const st = battle.state;
   const curId = st.ordine[st.turno];
   const [cmd, setCmd] = useState<Cmd | null>(null);
@@ -160,7 +162,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     const tiri: Record<string, number> = {};
     if (table) for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
     if (ab) await onAct(ab.id, chosen, tiri, forza, nodi, grado, stordire);
-    else if (imp) await onImprovvisa(imp, chosen, tiri, forza);
+    else if (imp && battle.master) await onImprovvisa(imp, chosen, tiri, forza);
+    else if (imp) await onChiediImp(imp, chosen);  // D543: il giocatore lo chiede al Master
     setImp(null);
     setCmd(null);
     setAbName(null);
@@ -211,6 +214,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const fuoriTesto = fuori && fuori.per === scelta ? fuori.testo : null;
   const improvvisando = cmd === "improvvisa" && !!actor && pgImp != null;
   const cur = st.combattenti[curId];
+  // D543: la richiesta di improvvisato di chi agisce, se aspetta il Master
+  const attesa = actor ? (battle.improvvisati ?? []).find((x) => x.combattente_id === actor.id) : undefined;
 
   return (
     <div className="b1">
@@ -302,7 +307,10 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
             </>
           )}
           {cmd === "improvvisa" && (
-            <span className="xs muted">Un incantesimo dato al momento: sfere, meccanica e livello richiesto. Nessuna abilità nasce; il livello lo conferma il Master, che lo applica.</span>
+            <>
+              <span className="xs muted">Un incantesimo dato al momento: sfere, meccanica e livello richiesto. Nessuna abilità nasce; il livello lo conferma il Master, che lo applica.</span>
+              {attesa && !battle.master && <span className="xs" style={{ color: "var(--gold)" }} role="status">In attesa del Master: «{attesa.nome}». Chiederne un altro sostituisce questa richiesta.</span>}
+            </>
           )}
           {cmd && cmd !== "mantieni" && cmd !== "pet" && cmd !== "improvvisa" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
@@ -342,7 +350,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                   </div>
                   {pv?.paradigma && <p className={`hint${pv.paradigma.overcast ? " warn" : ""}`}>Grado {pv.paradigma.grado} · livello richiesto {pv.paradigma.livello_lancio}{pv.paradigma.overcast ? " · overcast: l'effetto si ferma al grado" : ""}</p>}
                   {pvErr && <p className="hint bad" role="alert">{pvErr}</p>}
-                  {!battle.master && <p className="xs muted">Il livello richiesto lo giudica il Master: chiedigli di lanciarlo.</p>}
+                  {!battle.master && <p className="xs muted">Il livello richiesto lo giudica il Master: «Chiedi al Master» gli manda la richiesta.</p>}
                 </>
               )}
             </>
@@ -412,7 +420,9 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
           )}
           {improvvisando && (
             <>
-              <button type="button" className="btn primary" disabled={busy || !imp || !battle.master || !!pvErr || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Lancia</button>
+              <button type="button" className="btn primary" disabled={busy || !imp || !!pvErr || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}
+                title={battle.master ? undefined : "Arriva al Master come richiesta: lui lo lancia, cambia il livello o lo rifiuta"}>
+                {battle.master ? "Lancia" : "Chiedi al Master"}</button>
               <button type="button" className="btn ghost" onClick={() => { setCmd(null); setImp(null); setSel([]); }}>Indietro</button>
             </>
           )}

@@ -8,6 +8,7 @@ import { battleApi, type ActiveStatus, type Battle, type Combatant } from "../ap
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { BattleB1 } from "../components/combat/BattleB1";
+import { ImprovvisatiDaDecidere } from "../components/combat/ImprovvisatiDaDecidere";
 import { AddCombatants, BattleLog, Pending, ReactionPrompt, StartBattle, TurnStrip, resultLines } from "../components/combat/BattleParts";
 import { ChiusuraScontro } from "../components/combat/ChiusuraScontro";
 import { CombatantCard } from "../components/combat/CombatantCard";
@@ -168,6 +169,11 @@ export function Scontro() {
         <span className="b1-round">Round {st.round}</span>
         <TurnStrip battle={b} />
         {/* rilievo 11 del 16/12: quando un lato non ha più nessuno in piedi, la chiusura si propone (la decide il Master) */}
+        {/* D543: un improvvisato chiesto da un giocatore aspetta il Master: lo porta al pannello Master */}
+        {b.master && (b.improvvisati ?? []).length > 0 && (
+          <button type="button" className="btn primary b1-fine" onClick={() => setTab("master")}
+            title="Gli incantesimi improvvisati che i giocatori chiedono di lanciare">Improvvisati: {(b.improvvisati ?? []).length}</button>
+        )}
         {b.master && finito && (
           <button type="button" className="btn danger b1-fine" onClick={() => { setTab("master"); setChiudi(true); }}
             title={`${finito}: apre la conferma di chiusura nel pannello Master`}>Chiudi lo scontro</button>
@@ -180,6 +186,9 @@ export function Scontro() {
           onAct={(ab, tg, tiri, forza, nodi, grado, stordire) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onImprovvisa={(d, tg, tiri, forza) => actor ? run(() => battleApi.actImp(b.id, b.version, actor.id, d, tg, tiri, forza)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
+          onChiediImp={(d, tg) => actor ? run(() => battleApi.chiediImp(b.id, actor.id, d, tg)).then((r) => {
+            if (r) { setSel([]); toast("SISTEMA", [`«${d.nome}»: richiesta mandata al Master.`]); }
+          }) : Promise.resolve()}
           onEndTurn={() => run(() => passa(b))}
           onPet={(chiama, esemplareId, cid, oltre) => {
             if (!actor) return;
@@ -221,6 +230,7 @@ export function Scontro() {
             {tabOn === "log" && <BattleLog battle={b} />}
             {tabOn === "master" && b.master && (
               <div className="stack" style={{ gap: 8 }}>
+                <ImprovvisatiDaDecidere battle={b} onDecisa={() => { load(); refreshChars(); }} />
                 <label className="small b1-field">
                   <span className="label">Fai agire</span>
                   <select className="input" value={actorId ?? ""} onChange={(e) => { setActorPick(e.target.value === curId ? null : e.target.value || null); setSel([]); }}>

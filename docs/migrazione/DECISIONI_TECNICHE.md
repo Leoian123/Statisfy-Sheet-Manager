@@ -2525,6 +2525,25 @@ due tipi di richiesta nuovi, `recupero` e `progresso_routine`, nel vincolo dei t
 
 ---
 
+## D543-T — L'improvvisato del giocatore come richiesta (parte tecnica)
+
+Realizza **D543** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)). Revisione **0138**: il tipo di richiesta
+`improvvisato` nel vincolo dei tipi di decisione.
+
+- **La richiesta** (`app/routers/scontri.py`, `POST /api/scontri/{id}/improvvisato/chiedi`): il giocatore di quel
+  il turno manda la definizione (D401), i bersagli, i gradi del paradigma e il grado di lancio. Il server la prova
+  come un'anteprima (una definizione che non si può lanciare non diventa richiesta) e apre la richiesta con il
+  contenuto `ContenutoImprovvisato` {scontro_id, combattente_id, pg_id, definizione, bersagli, nodi, grado_lancio}.
+  Un'altra richiesta aperta dello stesso combattente nello stesso scontro si ritira: vale l'ultima.
+- **L'esecutore** lancia con la stessa funzione dell'azione del Master (`_lancia`), nella transazione della
+  decisione: se il lancio non si può fare (lo scontro è chiuso, il combattente non c'è più, l'azione è già usata)
+  la richiesta resta aperta con il motivo, e il Master la rifiuta. I tiri li fa il server. Uno scontro chiuso
+  ritira le sue richieste ancora aperte.
+- **Dove la vede il Master**: fra le richieste, e nel pannello Master dello scontro (`Battle.improvvisati`, le
+  richieste aperte di quello scontro). Il giocatore vede la sua «in attesa del Master» al posto di «Lancia».
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

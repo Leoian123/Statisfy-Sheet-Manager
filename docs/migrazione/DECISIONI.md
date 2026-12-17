@@ -555,3 +555,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D540 | I fatti di un PG portano il suo presente | [game design](DECISIONI_GAME_DESIGN.md) + D540-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D541 | Il recupero di chi è indietro | [game design](DECISIONI_GAME_DESIGN.md) + D541-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D542 | Le letture che osservano | [game design](DECISIONI_GAME_DESIGN.md) |
+| D543 | L'improvvisato del giocatore è una richiesta al Master | [game design](DECISIONI_GAME_DESIGN.md) + D543-T ([tecniche](DECISIONI_TECNICHE.md)) |

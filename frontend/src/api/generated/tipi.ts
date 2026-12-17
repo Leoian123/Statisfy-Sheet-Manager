@@ -744,6 +744,8 @@ export interface components {
             pet?: {
                 [key: string]: components["schemas"]["PetDelPg"];
             };
+            /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
+            improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
         };
         BattleCandidates: {
             encounters: components["schemas"]["BattleCandidatesEncounters"][];
@@ -2266,7 +2268,7 @@ export interface components {
             stack?: number;
         };
         /** @enum {string} */
-        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine";
+        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato";
         /** @description Un incantesimo dato al momento (D401): le sfere per id, il livello richiesto lo conferma il Master. */
         Definizione: {
             nome: string;
@@ -3594,6 +3596,14 @@ export interface components {
         };
         ImprovvisatiVistiEsito: {
             visti: components["schemas"]["Visto"][];
+        };
+        ImprovvisatoInAttesa: {
+            /** @description La richiesta `improvvisato` aperta (D543). */
+            ticket_id: number;
+            /** @description Chi lo lancerebbe, la chiave nello stato. */
+            combattente_id: string;
+            /** @description Il nome dato all'incantesimo. */
+            nome: string;
         };
         InBloccoEsito: {
             cambiati: number;
@@ -6760,6 +6770,8 @@ export interface components {
             pet?: {
                 [key: string]: components["schemas"]["PetDelPg"];
             };
+            /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
+            improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
             npc_id: number;
             note: string[];
         };

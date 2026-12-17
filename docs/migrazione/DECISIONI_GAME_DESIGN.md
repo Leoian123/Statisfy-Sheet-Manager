@@ -3842,6 +3842,8 @@ L'autore (04/12). Completa D346 (e le scelte tecniche 3650, 4325, 4326):
 
 ## D401 — Un incantesimo si usa senza definizione
 
+> **Precisata da D543 (17/12).** Il giocatore che improvvisa chiede il lancio al Master con una richiesta.
+
 L'autore (04/12). Risponde a B3 della prova «Magia» (l'origine «improvvisato» diventava una skill):
 
 - **Nello scontro e nel gesto un PG lancia un incantesimo dato al momento**: descrizione, sfere, meccanica (lo schema delle meccaniche, validato, con i modelli che ci sono) e livello richiesto, che il Master fissa o conferma.
@@ -5215,3 +5217,17 @@ L'autore (13/12), sul registro delle osservazioni (studio del tempo asincrono §
 - **Non contano gli elenchi e le mappe** che mostrano solo nomi e presenza: la mappa dei legami, il calendario, i
   bersagli del gesto. Pochi contatti, tutti significativi.
 - *Come è fatto.* Scelte tecniche 5830–5832.
+
+---
+
+## D543 — L'improvvisato del giocatore è una richiesta al Master
+
+L'autore (17/12), sulla domanda 1 del tavolo di gruppo del 16/12 («Sì, come richiesta»). Precisa D401:
+
+- **Il giocatore compone l'incantesimo improvvisato e lo chiede al Master**: la richiesta (D13) porta tutto ciò che
+  serve per lanciarlo (chi lancia, la definizione, i bersagli scelti, i gradi del paradigma) e non blocca il gioco.
+- **Il Master la accetta, la accetta modificata o la rifiuta.** Accettata, l'incantesimo parte come se lo lanciasse
+  il Master per quel personaggio (D401: stesse funzioni di ogni lancio). Modificata, il Master cambia il livello
+  richiesto, che resta suo da giudicare. Rifiutata, non succede nulla.
+- *Come è fatto.* D543-T.
+

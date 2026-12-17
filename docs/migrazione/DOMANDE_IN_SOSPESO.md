@@ -1038,6 +1038,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 1. L'Improvvisa del giocatore diventa una richiesta al Master? (4, 25)
 
+> **Risposta il 17/12: sì, come richiesta (D543).**
+
 - **Oggi:** il giocatore compone l'incantesimo, ma «Lancia» è solo del Master (D401: il livello lo conferma lui), e
   al Master non arriva niente. Il Master lo ricompone da zero.
 - **Proposta:** un tipo nuovo di richiesta (D13), «incantesimo improvvisato», con la composizione del giocatore; il

@@ -422,6 +422,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
             "pet": pet_dei_pg(db, state, mine),
+            "improvvisati": improvvisati_in_attesa(db, s, mine, user.role == "master"),
             **({"result": result} if result is not None else {})}
 
 
@@ -867,6 +868,16 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
             IMP.puo_applicare(user)  # D401: il livello richiesto lo giudica il Master
         except IMP.NonPermesso as ex:
             raise HTTPException(403, str(ex)) from None
+    state, before, cs, res = _lancia(db, s, data, user.id)
+    _commit(db, s, state, before, user.id, cs)
+    return out(s, user, db, _result(res), come=data.attore)
+
+
+def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
+    """L'azione sullo stato dello scontro, senza salvarla: la usano la rotta dell'azione e l'esecutore della richiesta
+    `improvvisato` (D543), che salva nella transazione della decisione. Ritorna (stato, stato di prima, caricati,
+    esito del motore). I controlli su chi può agire li fa chi chiama."""
+    state = copy.deepcopy(s.state)
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     _cariche(db, data.abilita)
@@ -880,7 +891,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     _tocca(db, state, data.attore, data.bersagli)
     u = None
     if par is not None:
-        u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore, d_imp, vite)
+        u = _registra(db, s, state, r, par, data.bersagli, res, utente, data.attore, d_imp, vite)
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
             res["finestra"]["uso_id"] = u.id
     # D403: chi è nello scontro vede lanciare l'incantesimo (ciò che la visione gli lascia vedere)
@@ -889,8 +900,101 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
         IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
                             uso_id=u.id if u is not None else None, scontro_id=s.id)
     _consuma(db, state, data.abilita)
-    _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db, _result(res), come=data.attore)
+    return state, before, cs, res
+
+
+# ---------- D543: l'improvvisato del giocatore è una richiesta al Master ----------
+
+class ChiediImpIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attore: str = Id
+    improvvisato: dict[str, Any]
+    nodi: list[int] = Nodi
+    grado_lancio: int | None = Field(None, ge=1, le=10000)
+    bersagli: list[str] = Field(default_factory=list, max_length=20)
+    stordire: bool = False
+
+
+def _richieste_imp(db: Session, sid: int) -> list:
+    """Le richieste `improvvisato` aperte di uno scontro (D543)."""
+    from ..models import Ticket
+    righe = db.scalars(select(Ticket).where(Ticket.kind == decisioni.KIND, Ticket.decisione_tipo == IMP.TIPO_DECISIONE,
+                                            Ticket.status.in_(decisioni.APERTE))).all()
+    return [t for t in righe if (t.contenuto or {}).get("scontro_id") == sid]
+
+
+def improvvisati_in_attesa(db: Session, s: Scontro, mine: list[str], master: bool) -> list[dict]:
+    """Per lo stato dello scontro: le richieste di improvvisato aperte che chi legge può vedere (il Master tutte, un
+    giocatore quelle dei suoi combattenti)."""
+    out_ = []
+    for t in _richieste_imp(db, s.id):
+        c = t.contenuto or {}
+        if master or c.get("combattente_id") in mine:
+            out_.append({"ticket_id": t.id, "combattente_id": c.get("combattente_id"),
+                         "nome": str((c.get("definizione") or {}).get("nome") or "Improvvisato")})
+    return out_
+
+
+@router.post("/{sid}/improvvisato/chiedi", responses=RISP.forma(RISP.Battle))
+def chiedi_improvvisato(sid: int, data: ChiediImpIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D543: il giocatore chiede al Master di lanciare l'incantesimo improvvisato che ha composto. Si prova come
+    un'anteprima (ciò che non si potrebbe lanciare non diventa richiesta); un'altra richiesta aperta dello stesso
+    combattente in questo scontro si ritira, perché vale l'ultima."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    state = copy.deepcopy(s.state)
+    _owns(state, user, db, data.attore)
+    pull(db, state)
+    abilita, _, par, d = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, "", data.grado_lancio)
+    _engine(E.preview, G._senza_costi(state, data.attore), {
+        "attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": False, "stordire": data.stordire,
+        **({"uso": par["_uso"]} if par else {})})
+    cb = state["combattenti"][data.attore]
+    pg = _pg_di(db, cb)
+    for t in _richieste_imp(db, s.id):
+        if (t.contenuto or {}).get("combattente_id") == data.attore:
+            decisioni.ritira(db, t, "Ne è arrivata un'altra dello stesso personaggio.")
+    nome = str((d or {}).get("nome") or data.improvvisato.get("nome") or "Improvvisato")
+    try:
+        decisioni.proponi(db, IMP.TIPO_DECISIONE, {
+            "scontro_id": s.id, "combattente_id": data.attore, "pg_id": pg.id if pg is not None else None,
+            "definizione": data.improvvisato, "bersagli": data.bersagli, "nodi": data.nodi,
+            "grado_lancio": data.grado_lancio, "stordire": data.stordire},
+            autore_tipo="master" if user.role == "master" else "giocatore", autore_id=user.id,
+            titolo=f"{cb.get('nome')}: lanciare «{nome}»",
+            testo=f"Incantesimo improvvisato nello scontro «{s.name}», round {state.get('round', 1)}.",
+            char_id=pg.id if pg is not None else None)
+    except decisioni.DecisioneNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    db.refresh(s)
+    return out(s, user, db, come=data.attore)
+
+
+def _esegui_improvvisato(db: Session, tk, c: IMP.ContenutoImprovvisato) -> dict:
+    """Esecutore della richiesta `improvvisato` (D543): lancia come l'azione del Master, nella transazione della
+    decisione. Se non si può (scontro chiuso, combattente uscito, azione già usata) la richiesta resta aperta."""
+    s = db.get(Scontro, c.scontro_id)
+    if s is None or not s.active:
+        raise decisioni.DecisioneNonValida("Lo scontro è chiuso: l'incantesimo non si può più lanciare, rifiuta la richiesta.")
+    if c.combattente_id not in (s.state.get("combattenti") or {}):
+        raise decisioni.DecisioneNonValida("Chi lo lanciava non è più nello scontro: rifiuta la richiesta.")
+    # come il Master nella plancia: fuori dal turno di chi lancia l'azione è forzata (BattleB1, `forza`)
+    cur = E.current(s.state)
+    data = ActionIn(version=s.version, attore=c.combattente_id, improvvisato=c.definizione, nodi=c.nodi,
+                    grado_lancio=c.grado_lancio, bersagli=c.bersagli, stordire=c.stordire,
+                    forza=cur is None or cur["id"] != c.combattente_id)
+    try:
+        state, before, cs, res = _lancia(db, s, data, tk.deciso_da)
+    except HTTPException as ex:
+        raise decisioni.DecisioneNonValida(f"Così com'è non si può lanciare: {ex.detail}") from None
+    _salva(db, s, state, before, tk.deciso_da, cs)
+    return {"scontro_id": s.id, "combattente_id": c.combattente_id, "esito": res.get("esito"),
+            "eventi": [r["t"] for r in E.righe(res.get("eventi") or [], True)][:12]}
+
+
+decisioni.registra(IMP.TIPO_DECISIONE, IMP.ContenutoImprovvisato, _esegui_improvvisato)
 
 
 FLAG_REAZIONE_IMPROVVISATA = "reazione_improvvisata"
@@ -1460,6 +1564,8 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     s.active = False
     s.closed_at = now()
     s.ora_fine = tempo.ora_di_gioco(db)  # D409
+    for t in _richieste_imp(db, s.id):  # D543: un improvvisato chiesto non si lancia più a scontro chiuso
+        decisioni.ritira(db, t, "Lo scontro si è chiuso prima della decisione.")
     s.history = []
     flag_modified(s, "history")
     db.commit()

@@ -8,7 +8,7 @@ Aggiornato il 17/12/2026.
 | 1 Alleato a terra non bersagliabile da una cura | corretto | commit 5c099dc, scelta tecnica 5834 |
 | 2 «Passa» perso | corretto (causa ipotizzata: 409 dopo una correzione del Master) | scelta 5835 |
 | 3 Il layout dello scontro slitta | corretto | commit 8074a99, scelta 5833 |
-| 4 Improvvisa del giocatore | domanda all'autore | DOMANDE_IN_SOSPESO, «Dal tavolo di gruppo del 16/12», 1 |
+| 4 Improvvisa del giocatore | corretto: è una richiesta al Master (risposta del 17/12) | D543, revisione 0138 |
 | 5 Effetti scritti che non diventano numeri | domanda | idem, 4 |
 | 6 Status e scudi non visibili nella lista | corretto | scelta 5835 |
 | 7 Comandi grigi senza motivo | corretto | scelta 5835 |
@@ -27,7 +27,7 @@ Aggiornato il 17/12/2026.
 | 22 Scelte di trama come offerte di oggetti | domanda | domanda 11 |
 | 23 PNG incontrati nei Legami | domanda | domanda 13 |
 | 24 Diario, titolo vuoto senza messaggio | corretto | scelta 5835 |
-| 25 Improvvisa dal lato Master | segue la domanda 1 | — |
+| 25 Improvvisa dal lato Master | corretto con il 4: il Master riceve la composizione del giocatore | D543 |
 | 26 «Il tempo passa» riaccende i PG del seme | non è un difetto: dipende da chi conta nel tempo (D510) | scelta 5835 |
 | 27 PNG senza vita fuori scontro | domanda | domanda 13 |
 | 28 Menu della posizione | aperto: da riprodurre a schermo | — |

@@ -650,3 +650,24 @@ def scrivi(db: Session, user: User, uso_id: int, oggetto_istanza_id: int, motiva
     d = valida(db, USO.definizione_di(u))
     c = contenuto(db, pg, d, origine="grimorio", uso_id=u.id)
     return RA.proponi_incantesimo(db, user, {**c, "oggetto_istanza_id": ist.id}, motivazione)
+
+
+# ---------- D543: l'improvvisato del giocatore è una richiesta al Master ----------
+
+TIPO_DECISIONE = "improvvisato"
+
+
+class ContenutoImprovvisato(BaseModel):
+    """Il contenuto della richiesta `improvvisato` (D543): tutto ciò che serve per lanciarlo nello scontro, per id.
+    `definizione` è la definizione in linea di D401 (`Definizione`): il Master, accettandola modificata, ne cambia il
+    livello richiesto; l'esecutore la rivalida al lancio."""
+    model_config = ConfigDict(extra="forbid")
+    scontro_id: int
+    combattente_id: str = Field(min_length=1, max_length=40)
+    pg_id: int | None = None
+    definizione: dict[str, Any]
+    bersagli: list[str] = Field(default_factory=list, max_length=20)
+    nodi: list[int] = Field(default_factory=list, max_length=50)
+    grado_lancio: int | None = Field(None, ge=1, le=10000)
+    stordire: bool = False
+

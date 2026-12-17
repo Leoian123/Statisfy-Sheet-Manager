@@ -7056,6 +7056,22 @@
     }
    }
   },
+  "/api/scontri/{sid}/improvvisato/chiedi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Battle"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/scontri/{sid}/mantenuti/smetti": {
    "post": {
     "responses": {
@@ -11618,6 +11634,13 @@
       },
       "type": "object",
       "description": "D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti)."
+     },
+     "improvvisati": {
+      "items": {
+       "$ref": "#/components/schemas/ImprovvisatoInAttesa"
+      },
+      "type": "array",
+      "description": "D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue)."
      }
     },
     "type": "object",
@@ -18317,7 +18340,8 @@
      "routine",
      "ramo",
      "recupero",
-     "progresso_routine"
+     "progresso_routine",
+     "improvvisato"
     ]
    },
    "Definizione": {
@@ -24100,6 +24124,28 @@
     "type": "object",
     "required": [
      "visti"
+    ]
+   },
+   "ImprovvisatoInAttesa": {
+    "properties": {
+     "ticket_id": {
+      "type": "integer",
+      "description": "La richiesta `improvvisato` aperta (D543)."
+     },
+     "combattente_id": {
+      "type": "string",
+      "description": "Chi lo lancerebbe, la chiave nello stato."
+     },
+     "nome": {
+      "type": "string",
+      "description": "Il nome dato all'incantesimo."
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticket_id",
+     "combattente_id",
+     "nome"
     ]
    },
    "InBloccoEsito": {
@@ -39268,6 +39314,13 @@
       },
       "type": "object",
       "description": "D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti)."
+     },
+     "improvvisati": {
+      "items": {
+       "$ref": "#/components/schemas/ImprovvisatoInAttesa"
+      },
+      "type": "array",
+      "description": "D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue)."
      },
      "npc_id": {
       "type": "integer"

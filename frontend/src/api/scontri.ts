@@ -130,6 +130,9 @@ export const battleApi = {
   actImp: (id: number, version: number, attore: string, improvvisato: Definizione, bersagli: string[],
            tiri: Record<string, number> = {}, forza = false) =>
     request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, improvvisato, bersagli, tiri, forza }),
+  /** D543: il giocatore chiede al Master di lanciare l'improvvisato che ha composto (una richiesta, non un'azione). */
+  chiediImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/improvvisato/chiedi`, { attore, improvvisato, bersagli }),
   react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = []) =>
     request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>
