@@ -1174,6 +1174,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 16. Che cosa vuol dire «un PNG visto», per i Legami? (da 13; D556)
 
+> **Il 18/12 l'autore l'ha messa nel perimetro dello studio sulla visione:** [STUDIO_VISIONE.md](STUDIO_VISIONE.md), §9. Resta aperta, e si decide lì.
+
 - **Oggi:** un PNG compare nei Legami di un PG solo se c'è un legame che lo nomina e che il PG vede. Il nome di ogni
   PNG lo conosce ogni PG di partenza (regola `visione_partenza_entita`, D354, D371; `app/png_nomi.py`): la visione da
   sola metterebbe in ogni mappa tutti i PNG del mondo. Lo studio della visione (STUDIO_VISIONE.md) dà quattro fonti
