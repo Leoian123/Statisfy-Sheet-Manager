@@ -3,7 +3,7 @@
 Alla fine di uno scontro (aperto dall'incontro della Forgia o direttamente) il Master assegna, una volta:
 - **l'EXP** ai PG che hanno combattuto, con la regola del canone (Progressione §2, `rules.exp_gain`: i numeri sono
   regole, D26, `regole.exp`): per ogni nemico sconfitto il suo livello contro quello del PG, la rarità × grado³ come
-  per gli incontri della Forgia, «intera» a ognuno o «divisa» fra loro. I nemici contati sono quelli a terra (non
+  per gli incontri della Forgia, «intera» a ognuno o «divisa» fra loro. I nemici contati sono quelli inermi (non
   usciti); il Master ne toglie o ne aggiunge e segna gli inermi (la metà). Ogni 100% è un livello, con il level up
   della Forgia (`dai_exp`);
 - **il bottino**: oggetti del catalogo (monete comprese, D161) dati ai PG al tavolo (D406). Vengono dalla borsa degli
@@ -16,7 +16,7 @@ l'ha data la Forgia) lo scontro dà solo il bottino.
 
 **D506** (tavolo simulato del 7 dicembre, risposte dell'8 dicembre): **catturato o arreso vale come abbattuto, chi
 fugge non dà EXP** (la regola `exp_fuggiti_fattore` ha il seme 0). Ogni nemico ha un **esito** (`ESITI`): abbattuto
-(a terra), catturato (chi chiude lo scontro privo di sensi, colpito «per stordire»: parte già così), arreso, fuggito
+(inerme), catturato (chi chiude lo scontro privo di sensi, colpito «per stordire»: parte già così), arreso, fuggito
 (uscito in piedi), oppure nessuno (ancora in piedi). Il Master lo cambia alla chiusura. Il bottino viene dalle borse
 degli abbattuti e dei catturati o arresi.
 
@@ -145,8 +145,8 @@ def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
 
 
 def nemici(db: Session, s: Scontro) -> list[dict]:
-    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (a terra, anche se poi è uscito: chi
-    è a terra non fugge, prova «Serata» del 05/12, B3), uscito, creatura_id}]."""
+    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (inerme, anche se poi è uscito: chi
+    è inerme non fugge, prova «Serata» del 05/12, B3), uscito, creatura_id}]."""
     out = []
     for cb in _combattenti(s):
         if cb.get("lato") == "alleati" or cb.get("padrone"):
@@ -162,7 +162,7 @@ def nemici(db: Session, s: Scontro) -> list[dict]:
 
 
 def esito_di(n: dict) -> str | None:
-    """D506: come lo scontro dice che è finito un nemico: abbattuto (a terra), catturato (privo di sensi alla
+    """D506: come lo scontro dice che è finito un nemico: abbattuto (inerme), catturato (privo di sensi alla
     chiusura), fuggito (uscito in piedi), altrimenti nessuno (ancora in piedi)."""
     if n["sconfitto"]:
         return "abbattuto"
@@ -174,7 +174,7 @@ def esito_di(n: dict) -> str | None:
 
 
 def _fuggito(n: dict) -> bool:
-    """D430: un nemico uscito dallo scontro senza essere a terra è fuggito (dà una parte dell'EXP)."""
+    """D430: un nemico uscito dallo scontro senza essere inerme è fuggito (dà una parte dell'EXP)."""
     return n["uscito"] and not n["sconfitto"]
 
 

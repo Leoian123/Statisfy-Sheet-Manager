@@ -1626,7 +1626,7 @@ FLAG_FASCIA = "backlash_"
 BACKLASH_BASI = ("richiesto", "grado")  # la regola a scala `backlash_base`: da che cosa parte la gravità
 # D395: ciò che fa una fascia quando il backlash avviene è un dato dello status della fascia, il valore del suo flag
 # (`backlash_<fascia>`): {lancio (1 = l'incantesimo va, fra 0 e 1 = va ridotto per quel fattore, 0 = fallisce),
-# danno (il danno a chi lancia = la gravità × questo), a_terra (chi lancia va a terra)}. Un flag senza valore = lo
+# danno (il danno a chi lancia = la gravità × questo), a_terra (chi lancia resta inerme)}. Un flag senza valore = lo
 # status e basta: l'incantesimo va, nessun danno
 FASCIA_SENZA_EFFETTO = {"lancio": 1.0, "danno": 0.0, "a_terra": False}
 
@@ -1891,7 +1891,7 @@ def testo_effetto_fascia(e: dict | None) -> str:
     if num(e.get("danno_valore")) > 0:
         parti.append(f"{fmt_n(num(e['danno_valore']))} danni a chi lancia")
     if e.get("a_terra"):
-        parti.append("chi lancia va a terra")
+        parti.append("chi lancia resta inerme")
     return "; ".join(parti)
 
 

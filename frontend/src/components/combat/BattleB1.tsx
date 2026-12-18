@@ -152,7 +152,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     }
     if (abT && maxT > 0) {
       const nome = ab?.nome ?? imp?.nome ?? "questa azione";
-      setFuori({ per: scelta, testo: c.vivo ? `${c.nome} non è un bersaglio di ${nome}.` : `${c.nome} è a terra: ${nome} non lo prende come bersaglio.` });
+      setFuori({ per: scelta, testo: c.vivo ? `${c.nome} non è un bersaglio di ${nome}.` : `${c.nome} è inerme: ${nome} non lo prende come bersaglio.` });
       return;
     }
     onFocus(c.id);
@@ -191,7 +191,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
         {/* Scelta 5833: il segno ha sempre il suo posto, vuoto o pieno, così il gettone non si allunga */}
         {/* rilievo 6 del 16/12: gli status si vedono anche sul campo, non solo nella scheda (il dettaglio nel title) */}
         <span className={`b1-mark${!on && !c.vivo ? " down" : !on && c.status.length ? " st" : ""}`}>
-          {on ? "bersaglio" : !c.vivo ? "a terra" : c.status.length ? `✦ ${c.status.length} status` : ""}</span>
+          {on ? "bersaglio" : !c.vivo ? "inerme" : c.status.length ? `✦ ${c.status.length} status` : ""}</span>
       </button>
     );
   };

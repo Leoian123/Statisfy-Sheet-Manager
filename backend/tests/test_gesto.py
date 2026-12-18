@@ -150,7 +150,7 @@ def test_a_downed_target_is_named_in_the_refusal(client, master):
                     headers=master)
     assert r.status_code == 200, r.text
     r = gesto(client, master, 422, chi={"tipo": "pg", "id": 1}, abilita=k, bersagli=[{"tipo": "npc", "id": nid}])
-    assert r["detail"] == "Comparsa è a terra: non può essere scelto come bersaglio."
+    assert r["detail"] == "Comparsa è inerme: non può essere scelto come bersaglio."
 
 
 def _png_a_mano(client, master, livello=40) -> int:

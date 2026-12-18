@@ -5416,3 +5416,11 @@ L'autore (17/12), sulla domanda 6 del tavolo di gruppo del 16/12 («sono due cos
 - **«A terra» non porta gli HP a 0.** È uno status del catalogo, con la sua durata e ciò che lo toglie.
 - **Arrivare a 0 HP è un'altra cosa** e resta com'è: chi è a 0 HP non agisce, e una cura lo rialza (D399).
 - *Come è fatto.* D559-T.
+
+## D560 — Chi è a 0 HP è «inerme»
+
+L'autore (18/12), dopo D559. Precisa i nomi di D371 e D399, non le regole:
+
+- **Chi arriva a 0 HP si dice «inerme»**, non più «a terra»: sulla plancia, nel registro e nella vita a parole (Illeso,
+  Ferito, Gravemente ferito, Inerme). «A terra» resta solo il nome dello status (D559).
+- *Come è fatto.* D560-T.

@@ -4,7 +4,7 @@
   rapporto fra i gradi, da cui dipende quanto vale un insight e quanto il progresso è amplificato in un prestito o
   ridotto in un blocco.
 - **`/api/backlash/fasce`** (solo Master, D449): l'editor delle fasce del backlash — ciò che fa ogni fascia (il
-  valore del flag sul suo status: lancio, danno, a terra) e le soglie (le regole `backlash_fascia_<k>_max`).
+  valore del flag sul suo status: lancio, danno, inerme) e le soglie (le regole `backlash_fascia_<k>_max`).
 - **`/api/fasce-vita`** (solo Master, D506): le fasce della vita a parole (nome e soglia), nella scheda
   «Bilanciamento» delle regole; si riscrivono tutte insieme, senza sovrapporsi.
 - **`/api/insight`** (solo Master): gli insight che il programma ha applicato da solo (app/insight.py). Il Master
@@ -125,7 +125,7 @@ class FasceVitaIn(BaseModel):
 @router.get("/api/fasce-vita", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.FasceVitaEsito))
 def leggi_fasce_vita(db: Session = Depends(get_db)):
     """D506: {fasce: [{id, nome, soglia}]} dalla più alta. Una fascia vale sopra la sua soglia (in % della vita
-    massima); quella a 100 a vita piena; a 0 HP si è a terra."""
+    massima); quella a 100 a vita piena; a 0 HP si è inerme."""
     return {"fasce": FV.tutte(db)}
 
 

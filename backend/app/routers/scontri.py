@@ -176,7 +176,7 @@ class StopIn(VersionIn):
 
 class AdjustIn(VersionIn):
     """Correzione del Master su un combattente (vita, risorse, status rimossi, rimesso in piedi).
-    `vivo` si manda solo vero («Rialza»): chi è a terra lo dice la vita (`hp` a 0), e «A terra» è uno status (D559).
+    `vivo` si manda solo vero («Rialza»): chi è inerme lo dice la vita (`hp` a 0), e «A terra» è uno status (D559).
     Uno status si toglie con l'id della sua istanza (`rimuovi_istanza`); `remove_status`, con il testo mostrato, resta
     per ciò che non è un'istanza salvata: le etichette senza meccanica e gli status delle evocazioni."""
     hp: float | None = Field(None, ge=0, le=1e9, allow_inf_nan=False)
@@ -326,7 +326,7 @@ def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.
          scontro_id: int | None = None, ripristino: bool = False) -> None:
     """Riporta sulle tabelle ciò che lo stato ha cambiato, con il nucleo (`portatore_motore.salva`): status, risorse
     (e il massimo di un esemplare, D125), ricariche dagli usi contati e dal tempo dei turni (D226), scudo speso,
-    posizione (D227), «a terra» di un esemplare. `caricati` = quelli di `pull` (con la foto di ciò che si è letto);
+    posizione (D227), «inerme» di un esemplare. `caricati` = quelli di `pull` (con la foto di ciò che si è letto);
     senza, la foto si prende adesso dalle tabelle. `ripristino` («Annulla»): ricariche e scudo non si scrivono dallo
     stato (li rimette la foto delle tabelle della storia, D228). Scrive nello stato gli id delle istanze nuove: va
     chiamata prima di salvare lo stato."""
@@ -1621,7 +1621,7 @@ class NemicoIn(BaseModel):
     cid: str = Id
     inerme: bool = False
     fuggito: bool | None = Field(None, description="D430: fuggito (dà la parte `exp_fuggiti_fattore`); "
-                                 "vuoto = come dice lo scontro (uscito senza essere a terra)")
+                                 "vuoto = come dice lo scontro (uscito senza essere inerme)")
     # D506, D553: uno di `ricompense.ESITI`; vuoto = come dice lo scontro (o `fuggito`)
     esito: RISP.EsitoNemico | None = None
 

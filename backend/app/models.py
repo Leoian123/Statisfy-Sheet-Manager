@@ -2336,7 +2336,7 @@ class Regola(Base):
 class FasciaVita(Base):
     """**Una fascia della vita a parole** (D506, revisione 0121): come legge la vita di un altro chi non la vede in
     cifre (D371). `soglia` in % del massimo: la fascia vale sopra la sua soglia; quella a 100 vale a vita piena, quella
-    a 0 fino a 1 HP (a 0 HP si è a terra). Le soglie non si ripetono, e ci sono sempre 0 e 100 (app/fasce_vita.py, il
+    a 0 fino a 1 HP (a 0 HP si è inerme). Le soglie non si ripetono, e ci sono sempre 0 e 100 (app/fasce_vita.py, il
     solo che la scrive)."""
     __tablename__ = "fascia_vita"
     __table_args__ = (CheckConstraint("soglia >= 0 AND soglia <= 100", name="soglia"), {"sqlite_autoincrement": True})

@@ -31,7 +31,7 @@ export function costText(a: CombatAbility): string {
 
 /** Perché l'abilità non si può usare adesso (controllo indicativo: decide comunque il server). */
 export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: boolean): string | null {
-  if (!c.vivo) return "a terra";
+  if (!c.vivo) return "inerme";
   if (a.timing === "reazione") return "solo come reazione";
   if (!myTurn && !forza) return "non è il tuo turno";
   const uso = chiaveUso(a);  // D86: la ricarica è dell'abilità, con qualunque istanza la si usi
@@ -55,7 +55,7 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
 
 /** I combattenti che l'abilità può scegliere adesso come bersaglio (D224): l'elenco lo calcola il motore e arriva
  *  con l'abilità (`CombatAbility.bersagli`; per un improvvisato da `battleApi.targetsImp`). Qui non si ricalcola:
- *  la copia di quella regola nel client teneva solo chi è in piedi, e una cura non sceglieva l'alleato a terra che il
+ *  la copia di quella regola nel client teneva solo chi è in piedi, e una cura non sceglieva l'alleato inerme che il
  *  motore rialza (D399, rilievo 1 del tavolo di gruppo del 16/12). */
 export function targetPool(b: Battle, ids: readonly string[] | null | undefined): Combatant[] {
   return (ids ?? []).map((id) => b.state.combattenti[id]).filter((c): c is Combatant => !!c);

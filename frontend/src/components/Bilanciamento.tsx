@@ -61,7 +61,7 @@ function FasceVitaEditor() {
   }
   return (
     <div className="stack" style={{ gap: 4 }}>
-      <span className="label" title="Chi non vede i numeri della vita di qualcuno legge la parola della fascia e una barra a occhio. Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 Vita si è «A terra».">
+      <span className="label" title="Chi non vede i numeri della vita di qualcuno legge la parola della fascia e una barra a occhio. Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 Vita si è «Inerme».">
         Fasce della vita
       </span>
       {fasce.map((f, i) => (

@@ -1086,7 +1086,7 @@ def correggi_backlash(db: Session, u: UsoAbilita, avvenuto: bool | None) -> UsoA
 
 def _danno_di_prima(b: Mapping) -> float:
     """La vita che il backlash di quell'uso ha tolto a chi ha lanciato (D421). Un registro scritto prima di D421 non
-    lo dice: allora il danno della fascia, se il backlash era avvenuto (l'«a terra» non si sa: scelta tecnica 5367)."""
+    lo dice: allora il danno della fascia, se il backlash era avvenuto (l'«inerme» non si sa: scelta tecnica 5367)."""
     if "danno_applicato" in b:
         return rules.num(b.get("danno_applicato"))
     return rules.num((b.get("effetto") or {}).get("danno_valore")) if b.get("avvenuto") else 0.0
@@ -1096,7 +1096,7 @@ def _allinea_esito(db: Session, u: UsoAbilita, prima: Mapping) -> None:
     """**L'esito segue la correzione del Master, non solo lo status** (D421, TRIZ T7 delle prove al tavolo del 05/12,
     dopo D395). Se «è avvenuto» cambia:
     - **la vita di chi ha lanciato**: non avvenuto (o non si sa) → gli si restituisce la vita che il backlash gli
-      aveva tolto (fino al massimo); avvenuto → la perde ora (il danno della fascia; con «a terra» va a 0), passando
+      aveva tolto (fino al massimo); avvenuto → la perde ora (il danno della fascia; con «inerme» va a 0), passando
       dal nucleo del portatore (carica → salva), come ogni cambio di vita;
     - **il lancio**: il registro dice che cosa l'incantesimo avrebbe fatto (`lancio`: 1 pieno, fra 0 e 1 ridotto,
       0 fallito) e `da_fare` dice al Master ciò che il programma non può rifare: gli effetti sui bersagli sono già

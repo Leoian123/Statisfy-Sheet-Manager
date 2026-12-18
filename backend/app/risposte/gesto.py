@@ -36,7 +36,7 @@ class EntitaGesto(Forma):
     hp_max: int | None = campo("null: un avversario visto da un giocatore (D231, D243)")
     fascia: tuple[int, int | None] = forse("D243: il livello plausibile che vede il giocatore, la fascia della "
                                            "scala ([da, a], a = null per l'ultima).")
-    stato_vita: str = forse("D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la "
+    stato_vita: str = forse("D371: la vita a parole (Illeso, Ferito, Gravemente ferito, Inerme), per chi non la "
                             "vede esatta.")
     vista: dict[str, int] = forse("D354: i gradi (0 nulla … 4 intero) con cui la vede chi guarda; assente = tutto.")
     presente: bool = forse()

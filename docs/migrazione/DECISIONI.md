@@ -572,3 +572,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D557 | Il talento lo sceglie il Master, con un promemoria; la Fede la sblocca il dio | [game design](DECISIONI_GAME_DESIGN.md) + D557-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D558 | Chiudere una missione: la proposta, le offerte ritirate, il passo detto dal giocatore | [game design](DECISIONI_GAME_DESIGN.md) + D558-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D559 | «A terra» è uno status, e non toglie la vita | [game design](DECISIONI_GAME_DESIGN.md) + D559-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D560 | Chi è a 0 HP è «inerme» | [game design](DECISIONI_GAME_DESIGN.md) + D560-T ([tecniche](DECISIONI_TECNICHE.md)) |

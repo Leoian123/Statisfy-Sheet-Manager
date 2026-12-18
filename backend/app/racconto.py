@@ -10,7 +10,7 @@ tempo: le sessioni che cominciano alla stessa ora non si mescolano, e il seed di
 - **le pagine del diario** della sessione;
 - **l'EXP e il bottino** dati (le righe di `ricompensa`, D408);
 - **i cambi di regola** della sessione (D419), solo per il Master;
-- **D450 (l'autore, 05/12)**: **le cadute e i rialzi** degli scontri (chi è andato a terra, chi lo ha fatto cadere,
+- **D450 (l'autore, 05/12)**: **le cadute e i rialzi** degli scontri (chi è rimasto inerme, chi lo ha fatto cadere,
   chi lo ha rialzato: la lista `cadute` che il motore scrive nello stato, `engine.segna_caduta`), **gli incantesimi
   improvvisati** lanciati (gli usi senza istanza, `uso.e_improvvisato`) e **i backlash avvenuti** con la loro fascia
   (il registro del backlash dell'uso). **Una pagina del diario con la data di gioco sta nella sessione di quella data**
@@ -182,7 +182,7 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
                     else None,
                     "alleati": [{"nome": nome(c), "a_terra": not c.get("vivo", True), "uscito": bool(c.get("uscito"))}
                                 for c in alleati],
-                    # B3 del 05/12: chi è a terra è sconfitto anche se poi è uscito; fugge solo chi esce in piedi
+                    # B3 del 05/12: chi è inerme è sconfitto anche se poi è uscito; fugge solo chi esce in piedi
                     "sconfitti": [nome(c) for c in nemici if not c.get("vivo", True)],
                     "fuggiti": [nome(c) for c in nemici if c.get("uscito") and c.get("vivo", True)],
                     "in_piedi": [nome(c) for c in nemici if c.get("vivo", True) and not c.get("uscito")]})
@@ -233,7 +233,7 @@ def _ricompense(db: Session, numero: int, vista: _Vista) -> list[dict]:
 
 
 def _cadute(db: Session, numero: int, vista: _Vista) -> list[dict]:
-    """D450: chi è andato a terra e chi è stato rialzato negli scontri della sessione, nell'ordine in cui è successo,
+    """D450: chi è rimasto inerme e chi è stato rialzato negli scontri della sessione, nell'ordine in cui è successo,
     con chi l'ha fatto (vuoto se non si sa). Per un giocatore solo gli scontri che vede (`_scontri`), con i nomi della
     visione."""
     visibili = {x["id"] for x in _scontri(db, numero, vista)}

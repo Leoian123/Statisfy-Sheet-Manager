@@ -58,7 +58,7 @@ def al_tavolo(db: Session, x: CreaturaIstanza) -> bool:
     """**L'esemplare è al tavolo** (D235): è di un incontro in corso oppure è nello scontro in corso. Mai se è di un
     incontro chiuso: resta salvato come storia. Un esemplare senza incontro e fuori dallo scontro in corso non è al
     tavolo (scelta 3753). Vivo o no: la lista delle entità mostra i vivi, il gesto e la rettifica raggiungono anche chi
-    è a terra."""
+    è inerme."""
     incontro = LF.voce(db, x.incontro_id, "encounters") if x.incontro_id is not None else None
     return _al_tavolo(x, incontro, scontro_attivo(db))
 

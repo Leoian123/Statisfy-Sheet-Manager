@@ -235,7 +235,7 @@ export function Scontro() {
                   <span className="label">Fai agire</span>
                   <select className="input" value={actorId ?? ""} onChange={(e) => { setActorPick(e.target.value === curId ? null : e.target.value || null); setSel([]); }}>
                     {st.ordine.map((id) => st.combattenti[id] && (
-                      <option key={id} value={id}>{st.combattenti[id].nome}{id === curId ? " (turno)" : ""}{st.combattenti[id].vivo ? "" : " · a terra"}</option>
+                      <option key={id} value={id}>{st.combattenti[id].nome}{id === curId ? " (turno)" : ""}{st.combattenti[id].vivo ? "" : " · inerme"}</option>
                     ))}
                   </select>
                 </label>

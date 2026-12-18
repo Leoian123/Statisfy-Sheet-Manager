@@ -171,7 +171,7 @@ def imposta_fasce(db: Session, voluti: Iterable[Mapping], utente_id: int | None 
                     raise FasciaNonValida(f"Danno della fascia {k}: da 0 in su (moltiplica la gravità).")
             if "a_terra" in e:
                 if not isinstance(e["a_terra"], bool):
-                    raise FasciaNonValida(f"A terra della fascia {k}: sì o no.")
+                    raise FasciaNonValida(f"«Inerme» della fascia {k}: sì o no.")
                 out["a_terra"] = e["a_terra"]
             effetti[k] = out
     ordine = [k for k in rules.BACKLASH_FASCE if k in soglie]

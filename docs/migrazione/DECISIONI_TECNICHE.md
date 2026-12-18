@@ -2559,6 +2559,17 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D560-T — Il nome «inerme» (parte tecnica)
+
+Realizza **D560**. Cambiano solo i testi: nessuna revisione, nessuna regola.
+
+- I messaggi del motore e delle rotte, `engine.STATI_VITA` e l'interfaccia dicono «inerme». Chi è colpito «per
+  stordire» (D506) si legge «è privo di sensi».
+- I nomi tecnici restano (`a_terra` nelle fasce del backlash, nel tempo e nel racconto; `vivo` sul combattente): sono
+  chiavi dei dati e del contratto, non testi. I registri già scritti restano com'erano (D263).
+- **Da confermare**: «inerme» è anche la spunta delle ricompense per un nemico che vale metà EXP (`exp_inermi_fattore`,
+  D408). Le due cose non si toccano nei dati; a schermo hanno la stessa parola.
+
 ## D559-T — Lo status «A terra» (parte tecnica)
 
 Realizza **D559**. Nessuna revisione e nessun pezzo nuovo del motore: il programma non riconosce lo status dal nome.
@@ -2573,9 +2584,7 @@ Realizza **D559**. Nessuna revisione e nessun pezzo nuovo del motore: il program
 - **Interfaccia**: in «Correggi» il pulsante «A terra» non c'è più; lo status si mette da «Metti uno status» (D502) e
   si toglie con «Togli A terra». «Rialza» si vede solo per chi è caduto.
 - Chi era già a terra per il vecchio pulsante, in uno scontro ancora aperto, ci resta finché non lo si rialza.
-- **Da confermare**: lo stato a 0 HP si legge ancora «a terra» (plancia, registro, vita a parole di D371), come lo
-  status. «Privo di sensi» non è libero: è lo status di chi è colpito «per stordire» (D506). Cambiare nome allo stato
-  tocca solo testi.
+- Lo stato a 0 HP non si legge più «a terra», come lo status: si chiama «inerme» (D560).
 - Test: `test_d559.py`.
 
 ## D558-T — La proposta di chiusura, le offerte ritirate e il passo fatto (parte tecnica)

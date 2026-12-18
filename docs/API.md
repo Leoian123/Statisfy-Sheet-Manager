@@ -451,7 +451,7 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   (tutti) → `{numero, corrente, ora_inizio, data, fine, data_fine, tempo_passato_s, adesso, presenti: [{id, nome}],
   gesti: [{id, ora_gioco, data, chi, abilita, bersagli: [nome], esito}], scontri: [{id, nome, esito (vittoria |
   sconfitta | chiuso | in corso), round, ora_inizio, data_inizio, ora_fine, data_fine, durata_s, alleati: [{nome,
-  a_terra, uscito}], sconfitti (chi è a terra, anche se poi è uscito), fuggiti (chi è uscito in piedi), in_piedi}],
+  a_terra, uscito}], sconfitti (chi è inerme, anche se poi è uscito), fuggiti (chi è uscito in piedi), in_piedi}],
   diario: [{id, titolo, pg, ora_gioco, data, visibilita}],
   ricompense: [{id, pg_id, pg, exp_pct, oggetto_id, oggetto, quantita, scontro_id, scontro, incontro_id, ora_gioco}]}`.
   I gesti sono gli usi fuori dagli scontri. Il Master vede tutto (con `pg_id` come quel PG); il giocatore i gesti e
@@ -849,10 +849,10 @@ Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, ogge
 - L'anteprima ha `colpire: {cid: soglia}`: per bersaglio la probabilità di colpirlo (la soglia del d100,
   `rules.soglia_colpire`), per tutti, sempre accanto al danno.
 - Chi non vede i numeri della vita di un combattente (visione, D354) ha, oltre a `stato_vita`, `vita_pct`: la barra a
-  occhio, il mezzo della fascia (100 a vita piena, 0 a terra). Anche nei bersagli di `GET /api/gesto/entita`. I
+  occhio, il mezzo della fascia (100 a vita piena, 0 a 0 HP). Anche nei bersagli di `GET /api/gesto/entita`. I
   numeri si vedono solo con la rivelazione del Master o con un'abilità di visione.
 - **`GET /api/fasce-vita`** (solo Master) → `{fasce: [{id, nome, soglia}]}` dalla più alta. Una fascia vale sopra la
-  sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra». Seme: Illeso 100, Ferito 50
+  sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme». Seme: Illeso 100, Ferito 50
   (la vecchia regola `stato_grave_sotto`, che non c'è più), Gravemente ferito 0.
 - **`PUT /api/fasce-vita`** (solo Master) `{fasce: [{nome 1–60, soglia 0–100}]}` (da 2 a 12) → come il GET. Le riscrive
   tutte; 422 con il motivo se una soglia si ripete o mancano lo 0 o il 100.
@@ -1140,8 +1140,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
     (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
   - **Le abilità degli esemplari (D400).** Un esemplare entra con le abilità della sua specie e le sue (istanze
     sull'esemplare), con ricariche e storico d'uso suoi; le statistiche restano quelle della scala del livello.
-  - **Una cura rialza (D399).** Una cura su un alleato a terra, non morto, lo rialza («si rialza»); su un alleato morto
-    (la morte del Master, un esemplare non più vivo) → 422 «è a terra: non può essere scelto come bersaglio».
+  - **Una cura rialza (D399).** Una cura su un alleato inerme, non morto, lo rialza («si rialza»); su un alleato morto
+    (la morte del Master, un esemplare non più vivo) → 422 «è inerme: non può essere scelto come bersaglio».
   - **Sopra il nucleo (D224, D226–D228).** Ogni portatore che entra (PG, PNG, esemplare) lo carica il nucleo; prima di
     ogni azione lo scontro rilegge dalle tabelle risorse, status, ricariche a turni e lunghe (con gli usi fatti), scudo
     speso e posizione della plancia (D226: una sola ricarica; una ricarica a turni partita in scontro è subito sulla
@@ -2168,7 +2168,7 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
   - Con il risultato vuoto i due status si tolgono e non si applica nulla.
   - Con più alternative serve `accettata_modificata` con `presente_id` e `risultato_id` indicati (oppure `regola_id`); allo stesso modo il
     Master può cambiare risultato, `durata_s` e `valore`.
-  - 422, e la richiesta resta aperta, se il portatore non ha più addosso i due status, se è a terra in uno scontro, se
+  - 422, e la richiesta resta aperta, se il portatore non ha più addosso i due status, se è inerme in uno scontro, se
     non esiste più, se è un'evocazione o la creatura di uno scontro chiuso, o se il risultato non è nel catalogo. Per un
     PG la richiesta si può accettare anche dopo la chiusura dello scontro. `rifiutata` non cambia nulla.
 
@@ -3183,7 +3183,7 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   (azione, reazione, fine turno, mantenuti; `?come=` dove non c'è un `attore`) danno a un giocatore ciò che vede il
   suo PG `come` (altrimenti il primo nello scontro); la risposta porta `come`. Di ogni combattente che non controlla:
   `hp`, `hp_max`, `mp`, `mp_max`, `sp`, `sp_max`, `arma`, `iniziativa` possono essere `null`, `stato_vita` (Illeso,
-  Ferito, Gravemente ferito, A terra) c'è quando ne vede la vita al minimo, `stat`, `resistenze`, `status`, `abilita`,
+  Ferito, Gravemente ferito, Inerme) c'è quando ne vede la vita al minimo, `stat`, `resistenze`, `status`, `abilita`,
   `cooldown`, `mantenuti` possono essere vuoti; `vista` = {campo: grado}. Il Master riceve tutto, senza `vista`.
 - Il registro (`state.registro`, `result.eventi`) e i passi (`result.passi`) sono già scritti per chi legge: la vita
   di chi non vede esatto diventa a parole o sparisce, i valori del bersaglio nei passi diventano testo senza numeri.

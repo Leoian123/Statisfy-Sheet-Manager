@@ -237,7 +237,7 @@ export interface components {
             costi: components["schemas"]["MechCost"][];
             cd: components["schemas"]["CombatAbilityCd"];
             bersaglio: components["schemas"]["MechTarget"] | null;
-            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per una cura (D399). */
+            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399). */
             bersagli?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
@@ -1544,7 +1544,7 @@ export interface components {
             costi: components["schemas"]["MechCost"][];
             cd: components["schemas"]["CombatAbilityCd"];
             bersaglio: components["schemas"]["MechTarget"] | null;
-            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati a terra per una cura (D399). */
+            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399). */
             bersagli?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
@@ -1585,7 +1585,7 @@ export interface components {
             mp_max: number | null;
             sp: number | null;
             sp_max: number | null;
-            /** @description D371, D506: la vita a parole (il nome della fascia del Master, o «A terra»), per chi non la vede esatta. */
+            /** @description D371, D506: la vita a parole (il nome della fascia del Master, o «Inerme»), per chi non la vede esatta. */
             stato_vita?: string;
             /** @description D506: la barra a occhio (il mezzo della fascia della vita, dati del Master) per chi non vede i numeri. */
             vita_pct?: number;
@@ -2608,7 +2608,7 @@ export interface components {
         };
         /**
          * @description Ciò che fa una fascia quando il backlash avviene (D395): `lancio` 1 va a segno, fra 0 e 1 ridotto, 0 fallisce;
-         *     `danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia va a terra.
+         *     `danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia resta inerme.
          */
         EffettoFascia: {
             lancio: number;
@@ -2690,7 +2690,7 @@ export interface components {
                 number,
                 number | null
             ];
-            /** @description D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
+            /** @description D371: la vita a parole (Illeso, Ferito, Gravemente ferito, Inerme), per chi non la vede esatta. */
             stato_vita?: string;
             /** @description D354: i gradi (0 nulla … 4 intero) con cui la vede chi guarda; assente = tutto. */
             vista?: {
@@ -3064,7 +3064,7 @@ export interface components {
             /** @description il flag ha un valore scritto (altrimenti vale il neutro: va a segno, nessun danno) */
             scritto: boolean;
         };
-        /** @description Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra». */
+        /** @description Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme». */
         FasciaVita: {
             id?: number;
             nome: string;
@@ -5685,7 +5685,7 @@ export interface components {
             scontri: components["schemas"]["RaccontoSessioneScontri"][];
             /** @description D450: `scritta_nella_sessione` = la pagina ha la data di questa sessione ma è stata scritta in un'altra */
             diario: components["schemas"]["RaccontoSessioneDiario"][];
-            /** @description D450: chi è andato a terra e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa) */
+            /** @description D450: chi è rimasto inerme e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa) */
             cadute: components["schemas"]["RaccontoSessioneCadute"][];
             /** @description D450: gli incantesimi improvvisati; `livello` solo per chi li legge per intero */
             improvvisati: components["schemas"]["RaccontoSessioneImprovvisati"][];

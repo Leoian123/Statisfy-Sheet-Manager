@@ -66,7 +66,7 @@ export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
                 s.sconfitti.length ? `Caduti: ${s.sconfitti.join(", ")}` : "",
                 s.fuggiti.length ? `Fuggiti: ${s.fuggiti.join(", ")}` : "",
                 s.in_piedi.length ? `In piedi: ${s.in_piedi.join(", ")}` : "",
-                `Gruppo: ${s.alleati.map((a) => a.nome + (a.a_terra ? " (a terra)" : a.uscito ? " (uscito)" : "")).join(", ")}`,
+                `Gruppo: ${s.alleati.map((a) => a.nome + (a.a_terra ? " (inerme)" : a.uscito ? " (uscito)" : "")).join(", ")}`,
               ].filter(Boolean).join("\n")}>
                 <span className={`chip ${ESITO[s.esito]}`}>{s.esito}</span> <b>{s.nome || `Scontro ${s.id}`}</b>
                 <span className="muted"> · {s.sconfitti.length} caduti{s.fuggiti.length ? `, ${s.fuggiti.length} fuggiti` : ""}
@@ -75,11 +75,11 @@ export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
             ))}
           </Sezione>
 
-          <Sezione titolo="Cadute e rialzi" vuota="Nessuno è andato a terra." n={r.cadute.length}>
+          <Sezione titolo="Cadute e rialzi" vuota="Nessuno è rimasto inerme." n={r.cadute.length}>
             {r.cadute.map((x, i) => (
               <li key={i} className="small" title={`${x.scontro || `Scontro ${x.scontro_id}`}${x.round != null ? `, round ${x.round}` : ""}`}>
                 {x.evento === "a_terra"
-                  ? <><b>{x.chi}</b> va a terra{x.da ? <> per mano di {x.da}</> : null}</>
+                  ? <><b>{x.chi}</b> resta inerme{x.da ? <> per mano di {x.da}</> : null}</>
                   : <><b>{x.chi}</b> si rialza{x.da ? <> grazie a {x.da}</> : null}</>}
               </li>
             ))}

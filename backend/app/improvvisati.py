@@ -491,7 +491,7 @@ def registra_lancio(db: Session, state: Mapping, attore: str, ab: Mapping, osser
             continue
         oss = combattenti.get(cid) or {}
         if not oss.get("vivo", True) or rules.num(oss.get("hp", 1)) <= 0:
-            continue  # D440: chi è a terra non riceve visti
+            continue  # D440: chi è inerme non riceve visti
         p = SI.portatore(db, ST.portatore_di(oss)) if ST.portatore_di(oss) else None
         if not isinstance(p, Character) or (caster is not None and caster is p):
             continue

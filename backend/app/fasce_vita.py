@@ -3,7 +3,7 @@
 
 Sono dati che il Master scrive dalla scheda «Bilanciamento» delle regole: ogni fascia ha un nome e una soglia in %
 del massimo. Una fascia vale **sopra** la sua soglia; quella a 100 vale a vita piena, quella a 0 fino a 1 HP; a 0 HP
-si è «a terra» (lo stato del motore, D399). Il controllo quando si scrivono: le soglie non si ripetono (le fasce non
+si è «inerme» (lo stato del motore, D399). Il controllo quando si scrivono: le soglie non si ripetono (le fasce non
 si sovrappongono), stanno fra 0 e 100, e ci sono sempre 0 e 100 (le fasce coprono tutta la vita).
 Il motore riceve le fasce come [[soglia, nome]] (`engine.stato_vita`).
 

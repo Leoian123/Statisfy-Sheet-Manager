@@ -18,7 +18,7 @@ HP = re.compile(r"HP \d")
 
 def test_la_vita_a_parole():
     assert [E.stato_vita(h, 100) for h in (100, 80, 51, 50, 1, 0)] == [
-        "Illeso", "Ferito", "Ferito", "Gravemente ferito", "Gravemente ferito", "A terra"]
+        "Illeso", "Ferito", "Ferito", "Gravemente ferito", "Gravemente ferito", "Inerme"]
     assert E.stato_vita(30, 100, soglia_grave=25) == "Ferito"
 
 
@@ -92,7 +92,7 @@ def test_registro_e_passi_dell_azione(client, master):
     righe = r.json()["result"]["eventi"]
     colpi = [x["t"] for x in righe if "subisce" in x["t"]]
     assert colpi and not any(HP.search(t) for t in colpi)
-    assert all(t.endswith(("Illeso.", "Ferito.", "Gravemente ferito.", "A terra.")) for t in colpi)
+    assert all(t.endswith(("Illeso.", "Ferito.", "Gravemente ferito.", "Inerme.")) for t in colpi)
     assert not any(re.search(r"Difesa −\d|Resistenza \d", p) for p in r.json()["result"]["passi"])
     assert not any("≤" in x["t"] for x in righe)  # «Tiri dati a mano» senza la soglia per colpire
     reg = client.get("/api/scontri/attivo", headers=p1).json()["scontro"]["state"]["registro"]

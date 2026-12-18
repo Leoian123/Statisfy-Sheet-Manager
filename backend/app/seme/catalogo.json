@@ -6089,7 +6089,7 @@
    "tipo": "status",
    "nome": "Privo di sensi",
    "id": 298,
-   "descrizione": "Colpito «per stordire» e arrivato a 0 (D506): resta a terra, vivo, e salta il turno. Finisce con lo scontro o quando il Master lo toglie. Alla chiusura chi è privo di sensi parte «catturato».",
+   "descrizione": "Colpito «per stordire» e arrivato a 0 (D506): resta inerme, vivo, e salta il turno. Finisce con lo scontro o quando il Master lo toglie. Alla chiusura chi è privo di sensi parte «catturato».",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],

@@ -98,7 +98,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       <div className="cb-card-h">
         <b className="cb-name">{current && <span className="cb-cur" aria-label="Turno attuale">▶</span>}{c.nome}</b>
         {c.evocazione && <span className="chip muted xs">evocazione{c.evocazione.turni ? ` · ${c.evocazione.turni}t` : ""}</span>}
-        {!c.vivo && <span className="chip bad xs">a terra</span>}
+        {!c.vivo && <span className="chip bad xs">inerme</span>}
         {c.uscito && <span className="chip muted xs" title="È uscito dallo scontro: non è più insieme agli altri combattenti">uscito</span>}
         <span className="spacer" />
         {selectable && c.vivo && (

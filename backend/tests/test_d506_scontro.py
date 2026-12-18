@@ -122,7 +122,7 @@ def test_le_fasce_sono_dati_e_non_si_sovrappongono(client, master, p1):
     with SessionLocal() as db:
         fasce = FV.per_motore(db)
     assert [E.stato_vita(h, 100, fasce) for h in (100, 80, 75, 50, 40, 1, 0)] == [
-        "Illeso", "Graffiato", "Ferito", "Ferito", "Grave", "Grave", "A terra"]
+        "Illeso", "Graffiato", "Ferito", "Ferito", "Grave", "Grave", "Inerme"]
     assert [E.vita_a_occhio(h, 100, fasce) for h in (100, 80, 50, 10, 0)] == [100, 88, 58, 20, 0]
 
 
