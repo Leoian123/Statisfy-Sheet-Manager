@@ -1090,7 +1090,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 6. «A terra» del Master tiene gli HP che aveva?
 
-> **Risposta il 17/12: no, sono due cose diverse: «A terra» non porta gli HP a 0. Diventa uno status del catalogo, con la sua durata e ciò che lo toglie.** *(Da registrare come decisione.)*
+> **Risposta il 17/12: no, sono due cose diverse: «A terra» non porta gli HP a 0. Diventa uno status del catalogo, con la sua durata e ciò che lo toglie (D559).**
 
 - **Oggi:** «A terra» mette il combattente a terra con gli HP di prima; una cura poi lo rialza senza la riga «si
   rialza», perché la sua vita non era a 0. Con «Imposta HP 0» invece la cura lo rialza come dice D399.

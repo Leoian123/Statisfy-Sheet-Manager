@@ -5408,3 +5408,11 @@ L'autore (17/12), sulla domanda 12 del tavolo di gruppo del 16/12 («sì a tutti
 - **Il giocatore dice fatto un passo** come richiesta al Master (D13): se il Master accetta, il passo si spunta. I
   passi li spunta sempre il Master (D246).
 - *Come è fatto.* D558-T.
+
+## D559 — «A terra» è uno status, e non toglie la vita
+
+L'autore (17/12), sulla domanda 6 del tavolo di gruppo del 16/12 («sono due cose diverse»):
+
+- **«A terra» non porta gli HP a 0.** È uno status del catalogo, con la sua durata e ciò che lo toglie.
+- **Arrivare a 0 HP è un'altra cosa** e resta com'è: chi è a 0 HP non agisce, e una cura lo rialza (D399).
+- *Come è fatto.* D559-T.

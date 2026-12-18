@@ -52,7 +52,7 @@ def _abbatti(client, master, sid, *cids) -> None:
     """I nemici indicati cadono, per mano del Master (la prova riguarda la chiusura, non il combattimento)."""
     for cid in cids:
         v = _ok(client.get(f"{S}/attivo", headers=master))["scontro"]["version"]
-        _ok(client.post(f"{S}/{sid}/combattenti/{cid}", json={"version": v, "hp": 0, "vivo": False}, headers=master))
+        _ok(client.post(f"{S}/{sid}/combattenti/{cid}", json={"version": v, "hp": 0}, headers=master))
 
 
 def _chiudi(client, master, sid) -> None:

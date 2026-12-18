@@ -2559,6 +2559,25 @@ Realizza **D544**. Nessuna revisione: è lo stesso tipo di richiesta `improvvisa
 - **Interfaccia**: nel pannello «Usa abilità» il giocatore che improvvisa ha «Chiedi al Master» al posto di
   «Applica»; il Master decide dalla pagina delle richieste.
 
+## D559-T — Lo status «A terra» (parte tecnica)
+
+Realizza **D559**. Nessuna revisione e nessun pezzo nuovo del motore: il programma non riconosce lo status dal nome.
+
+- **La voce** «A terra» sta nel file del seme (id 873), con i comportamenti che c'erano già: `immobilizzato` (non si
+  muove e non schiva) e `si_rompe_agisce` (finisce appena agisce). Durata suggerita 6 secondi, un turno. Sono valori
+  di partenza provvisori (D26): si cambiano in Mondo → Catalogo → Status. Un DB che esiste già non la riceve da sé
+  (le revisioni fanno solo lo schema, D539): il Master la crea o la importa.
+- **La correzione** `vivo` di `POST /api/scontri/{id}/combattenti/{cid}` si manda solo vera («Rialza»); falsa → 422.
+  Prima metteva a terra lasciando la vita di prima, e una cura rialzava senza scriverlo. Si cade solo con la vita a 0:
+  un colpo, o «Imposta HP» 0, che passa da `engine.check_death` (D425).
+- **Interfaccia**: in «Correggi» il pulsante «A terra» non c'è più; lo status si mette da «Metti uno status» (D502) e
+  si toglie con «Togli A terra». «Rialza» si vede solo per chi è caduto.
+- Chi era già a terra per il vecchio pulsante, in uno scontro ancora aperto, ci resta finché non lo si rialza.
+- **Da confermare**: lo stato a 0 HP si legge ancora «a terra» (plancia, registro, vita a parole di D371), come lo
+  status. «Privo di sensi» non è libero: è lo status di chi è colpito «per stordire» (D506). Cambiare nome allo stato
+  tocca solo testi.
+- Test: `test_d559.py`.
+
 ## D558-T — La proposta di chiusura, le offerte ritirate e il passo fatto (parte tecnica)
 
 Realizza **D558**. Revisione 0141.

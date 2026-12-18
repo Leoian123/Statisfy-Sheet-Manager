@@ -1187,7 +1187,7 @@ Solo Master (`/api/admin`, 403 altrimenti):
     `iniziativa_dado` (il d20 del tiro; `iniziativa` è il totale). `POST /fine-turno` scrive nel registro
     «‹nome› passa e chiude il turno.».
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
-    rimuovi_istanza, remove_status, vivo; hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
+    rimuovi_istanza, remove_status, vivo (solo `true`, «Rialza»: D559); hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
     0 → 422 «non ha MP»; **D425**: `hp` ≤ 0 senza `vivo` fa cadere il combattente come un colpo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
     `rimuovi_istanza` = l'id (`istanza`) dello status da togliere, 404 se quel combattente non lo ha; `remove_status`
     (il testo mostrato) resta per ciò che non è salvato: etichette senza meccanica e status delle evocazioni.
@@ -2393,7 +2393,7 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
   stesso portatore o è nel suo gruppo; gli altri si tolgono. Gli status in secondi o perenni non si toccano.
 - `POST /api/scontri/{id}/aggiungi`: chi entra riceve anche ciò che le passive «sempre» di chi è già nello scontro
   applicano (D125).
-- `POST /api/scontri/{id}/combattenti/{cid}` con `vivo: false`: chi va a terra smette di mantenere.
+- `POST /api/scontri/{id}/combattenti/{cid}` con `hp: 0`: chi cade smette di mantenere. `vivo: false` → 422 (D559).
 
 ## Il gesto unico (`/api/gesto`, D224) e le rettifiche (`/api/rettifiche`, D225)
 

@@ -10,7 +10,9 @@ export type ActiveStatus = Risposte["ActiveStatus"];
  *  serve solo per etichette ed evocazioni. */
 /** D502: lo status che il Master mette dal segnalino: vuota la durata = quella suggerita dallo status. */
 export interface StatusScontro { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
-export interface AdjustPatch { /** D550: facoltativo, il registro lo mostra */ motivo?: string; hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean;
+export interface AdjustPatch { /** D550: facoltativo, il registro lo mostra */ motivo?: string; hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number;
+  /** «Rialza»: solo vero. Chi cade lo dice la vita a 0; «A terra» è uno status (D559) */
+  vivo?: true;
   /** D433: interrompe il lancio in corso del combattente */
   interrompi?: boolean }
 export type ParadigmNode = Risposte["ParadigmNode"];

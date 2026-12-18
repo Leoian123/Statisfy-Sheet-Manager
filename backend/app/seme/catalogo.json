@@ -4466,6 +4466,42 @@
   },
   {
    "tipo": "status",
+   "nome": "A terra",
+   "id": 873,
+   "descrizione": "Buttato a terra: non si muove e non schiva. Finisce appena agisce, o alla fine della durata. La vita resta quella che ha.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": null,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": 6,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": true,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "immobilizzato",
+      "valore": null
+     },
+     {
+      "flag": "si_rompe_agisce",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
    "nome": "All In",
    "id": 92,
    "descrizione": "Il contributo della Fortuna è integrale. Alla scadenza arriva la Sfortuna.",

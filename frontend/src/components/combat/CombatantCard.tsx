@@ -158,8 +158,8 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           <label className="cb-sr" htmlFor={`adj-${c.id}`}>Vita di {c.nome}</label>
           <input id={`adj-${c.id}`} className="input num" type="number" inputMode="numeric" min={0} placeholder={nRes(c.hp)}
             value={hp} onChange={(e) => setHp(e.target.value)} />
-          <button type="button" className="btn" disabled={hp === ""} onClick={() => { correggi({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
-          <button type="button" className="btn" onClick={() => correggi({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
+          <button type="button" className="btn" disabled={hp === ""} title="A 0 cade come per un colpo" onClick={() => { correggi({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
+          {!c.vivo && <button type="button" className="btn" onClick={() => correggi({ vivo: true })}>Rialza</button>}
           {onLeave && !c.uscito && (esce ? (
             // D503: la conferma sta nella pagina, non nella finestra del browser
             <span className="row" role="group" aria-label={`Conferma: ${c.nome} esce dallo scontro`}>

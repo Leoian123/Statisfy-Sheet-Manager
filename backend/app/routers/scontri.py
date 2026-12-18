@@ -175,7 +175,8 @@ class StopIn(VersionIn):
 
 
 class AdjustIn(VersionIn):
-    """Correzione del Master su un combattente (vita, risorse, status rimossi, a terra/in piedi).
+    """Correzione del Master su un combattente (vita, risorse, status rimossi, rimesso in piedi).
+    `vivo` si manda solo vero («Rialza»): chi è a terra lo dice la vita (`hp` a 0), e «A terra» è uno status (D559).
     Uno status si toglie con l'id della sua istanza (`rimuovi_istanza`); `remove_status`, con il testo mostrato, resta
     per ciò che non è un'istanza salvata: le etichette senza meccanica e gli status delle evocazioni."""
     hp: float | None = Field(None, ge=0, le=1e9, allow_inf_nan=False)
@@ -1185,6 +1186,9 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     c = state["combattenti"].get(cid)
     if c is None:
         raise HTTPException(404, "Combattente non trovato.")
+    if data.vivo is False:  # D559
+        raise HTTPException(422, "Per far cadere un combattente imposta la sua vita a 0; per buttarlo a terra senza "
+                                 "toccare la vita mettigli uno status.")
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     parts = []
@@ -1224,20 +1228,17 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             raise HTTPException(409, f"{c['nome']} non sta canalizzando né lanciando nulla.")
         parts.append("interrotto " + ", ".join(n for n in nomi if n))
     caduta = None
-    if data.vivo is None and data.hp is not None and rules.num(c.get("hp")) <= 0 and c.get("vivo", True):
+    if not data.vivo and data.hp is not None and rules.num(c.get("hp")) <= 0 and c.get("vivo", True):
         # prova «Regole» del 05/12, Q5: il Master scrive la vita (un dato), il motore ne ricava lo stato: chi arriva a
         # 0 HP cade per la stessa strada di un colpo (`engine.check_death`: un salvavita vale, chi mantiene smette)
         caduta = E.Ctx(state, None, None)
         E.check_death(caduta, c, c, 0.0, autore=False)
         E.drain(caduta)
-    if data.vivo is not None:
-        if not data.vivo and c.get("vivo", True):  # D124: chi cade smette di mantenere ciò che manteneva
-            c["mantenuti"] = []
-            E.lascia_mantenuti(E.Ctx(state, None, None), c, su_se=True)
-        c["vivo"] = data.vivo
-        if data.vivo and rules.num(c.get("hp")) <= 0:
+    if data.vivo:
+        c["vivo"] = True
+        if rules.num(c.get("hp")) <= 0:
             c["hp"] = 1
-        parts.append("in piedi" if data.vivo else "a terra")
+        parts.append("in piedi")
     if parts:
         motivo = " ".join((data.motivo or "").split()).rstrip(".")  # D550: una riga sola, senza il punto finale
         coda = f" Motivo: {motivo}." if motivo else ""

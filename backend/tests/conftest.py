@@ -516,8 +516,10 @@ STATUS_TEMPO = ("Fermo nel tempo",)
 STATUS_D506 = ("Privo di sensi",)
 # D508 (revisione 0125): la sorte di un PNG dopo il tavolo
 STATUS_D508 = ("In custodia", "In arresto", "Fuggito")
+# D559: buttato a terra, senza toccare la vita
+STATUS_D559 = ("A terra",)
 # gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096, 0108)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506 + STATUS_D508
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506 + STATUS_D508 + STATUS_D559
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
