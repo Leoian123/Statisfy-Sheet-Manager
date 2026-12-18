@@ -40,6 +40,25 @@ def test_d558_chiudere_ritira_le_offerte_aperte(client, master, p1, p2):
     assert any("Ritirate le offerte" in n for n in esito["note"])
 
 
+def test_d558_chiudere_ritira_anche_l_offerta_che_porta_la_missione(client, master, p1):
+    """D500: la missione può stare dentro un'offerta con oggetti; a chi non l'ha chiusa resta."""
+    m = crea(client, master, titolo="Il mulino")
+    finale(client, master, missione_id=m["id"], titolo="Fatto")
+    d = apri(client, master, m["id"])  # per Kelvin
+    pid = d["partecipazione_id"]
+    npc = _ok(client.get("/api/npcs", headers=master))[0]["id"]
+
+    def offri(pg, **altro):
+        return _ok(client.post("/api/offerte", headers=master, json={
+            "da": {"tipo": "npc", "id": npc}, "a": {"tipo": "pg", "id": pg}, "missione_id": m["id"], **altro}), 201)["id"]
+    sua, altrui = offri(KELVIN), offri(ERIC)
+    esito = chiudi(client, master, pid, part(dettaglio(client, master, m["id"]), pid)["finali"][0]["id"])
+    stati = {x["id"]: x["stato"] for x in _ok(client.get("/api/offerte", headers=master))}
+    assert stati[sua] == "ritirata" and stati[altrui] == "aperta"
+    assert any("Ritirate le offerte" in n for n in esito["note"])
+    _ok(client.post(f"/api/offerte/{sua}", json={"esito": "accetta"}, headers=p1), 422)
+
+
 def test_d558_il_giocatore_dice_fatto_un_passo_e_il_master_lo_spunta(client, master, p1, p2):
     m = crea(client, master, titolo="Il faro")
     obiettivo(client, master, missione_id=m["id"], testo="Accendi il faro")

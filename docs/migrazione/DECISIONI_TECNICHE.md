@@ -2567,7 +2567,8 @@ Realizza **D558**. Revisione 0141.
   condizioni sono tutte spuntate; il pannello del Master lo mostra con «Vedi».
 - **Le offerte ritirate**: `missioni.chiudi` chiama `_ritira_offerte`: `missione_offerta` della partecipazione e
   `missione_offerta_png` della missione verso i PG che incassano passano a «ritirata», con `decisa_at`. Le note della
-  chiusura lo dicono.
+  chiusura lo dicono. Anche un'`offerta` (D500) che porta la missione a quei PG si ritira, intera: la scrive solo
+  `app/offerte.py`, che si registra in `missioni.ALTRE_OFFERTE` (aggiunto il 18/12).
 - **Il passo fatto**: un tipo di decisione nuovo, `passo_missione` (revisione 0141 allarga il CHECK di
   `tickets.decisione_tipo`), con contenuto {pg_id, obiettivo_id}. Lo apre `POST /api/missioni/obiettivi/{id}/fatto`
   per un PG che tiene la partecipazione e conosce l'obiettivo; l'esecutore lo spunta come la plancia del Master. Nella

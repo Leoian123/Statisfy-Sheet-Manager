@@ -90,6 +90,7 @@ Le scritture sono solo del Master (D246); il giocatore legge ciò che conosce e 
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -1730,9 +1731,15 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
             "nuova": nuova}
 
 
+# D558: chi tiene altrove offerte che portano una missione (app/offerte.py, che importa questo modulo) registra qui come
+# si ritirano: (db, missione, id dei PG, istante) → quante
+ALTRE_OFFERTE: list[Callable[[Session, Missione, list[int], str], int]] = []
+
+
 def _ritira_offerte(db: Session, p: MissionePartecipazione, m: Missione, chi_incassa: list[dict], ora: str) -> int:
     """La chiusura ritira le offerte rimaste aperte: le condivisioni di questa partecipazione (D267) e le offerte della
-    stessa missione da parte di un PNG ai PG che l'hanno appena chiusa (D509). Restano come storia, «ritirata»."""
+    stessa missione ai PG che l'hanno appena chiusa, dette da un PNG (D509) o dentro un'offerta che porta anche altro
+    (D500, `ALTRE_OFFERTE`). Restano come storia, «ritirata»."""
     n = 0
     for o in db.scalars(select(MissioneOfferta).where(MissioneOfferta.partecipazione_id == p.id,
                                                       MissioneOfferta.stato == "aperta")):
@@ -1745,6 +1752,7 @@ def _ritira_offerte(db: Session, p: MissionePartecipazione, m: Missione, chi_inc
                                                              MissioneOffertaPng.stato == "aperta")):
             o.stato, o.decisa_at = "ritirata", ora
             n += 1
+        n += sum(ritira(db, m, pg, ora) for ritira in ALTRE_OFFERTE)
     if n:
         db.flush()
     return n

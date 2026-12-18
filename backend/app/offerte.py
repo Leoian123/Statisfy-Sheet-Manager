@@ -269,6 +269,18 @@ def decidi(db: Session, user: User, o: Offerta, esito: str) -> list[str]:
     return note
 
 
+def _ritira_della_missione(db: Session, m: Missione, pg_ids: list[int], ora: str) -> int:
+    """D558: chi ha chiuso la missione non la trova più offerta. L'offerta si ritira intera (tutto o niente, D500)."""
+    righe = list(db.scalars(select(Offerta).where(Offerta.missione_id == m.id, Offerta.a_pg_id.in_(pg_ids),
+                                                  Offerta.stato == APERTA)))
+    for o in righe:
+        o.stato, o.decisa_at = "ritirata", ora
+    return len(righe)
+
+
+MS.ALTRE_OFFERTE.append(_ritira_della_missione)
+
+
 def _parte_out(x: PT.Portatore) -> dict:
     return {"tipo": PT.tipo_di(x), "id": x.id, "nome": x.name}
 
