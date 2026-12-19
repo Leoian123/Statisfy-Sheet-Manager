@@ -11,16 +11,26 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D579); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D583); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
-| 2 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
-| 3 | Le domande 4–12 del viaggio nel tempo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
-| 4 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
-| 5 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
+| 1 | Due punti detti il 14/12 che non vanno d'accordo con decisioni già registrate: il peso del paradosso (D563) e come si scopre una correzione (D567) | qui sotto |
+| 2 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
+| 3 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
+| 4 | Le domande 4–12 del viaggio nel tempo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
+| 5 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
+| 6 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
+
+### Due contrasti sul viaggio nel tempo
+
+- **Quanto pesa un paradosso.** D563: contano i cambi in conflitto, con un peso per genere di cambio che è una regola
+  del Master. La spec (§6.2): il numero di fatti che cambiano esito a cascata. **Ipotesi:** valgono insieme, si contano
+  i fatti caduti, ognuno con il peso del suo genere.
+- **Come si scopre una correzione.** D567: gli altri la scoprono quando la fusione arriva al loro presente, come un
+  annuncio. La spec (§6.2): chi è stato corretto se ne accorge quando guarda, e gli annunci restano per gli eventi
+  pubblici. **Ipotesi:** vale la spec: annuncio solo se il fatto è pubblico, altrimenti lo si scopre guardando.
 
 ### I quattro contrasti del 19/12
 
@@ -35,7 +45,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 
 | Documento | Domande aperte | Stato |
 |---|---|---|
-| [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | 4–12 | **Aperte.** Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Altri punti segnati «detto 14/12» nella spec non sono ancora decisioni |
+| [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | 4–12 | **Aperte.** Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D583, tranne i due contrasti in testa alla coda |
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | M1–M8 (modello), R1–R11 (regole) | **Aperte.** R5 e R6 sono le stesse domande G3 e 10 della spec: una risposta vale per tutte e due |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | 1–4 | **Aperte**, quando si farà il denaro |

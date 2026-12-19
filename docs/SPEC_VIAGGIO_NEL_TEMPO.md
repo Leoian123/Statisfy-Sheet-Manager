@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D580 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D584 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -33,9 +33,9 @@ il grafo delle condizioni non esistono ancora nel codice.
 | Giocato | Ciò che un PG ha visto o toccato dopo una data **[D542, D562]** |
 | Condizione (nodo) | Uno stato o un ruolo di un'entità a una data: «l'amante di Valeric il 320» **[D575]** |
 | Evento (arco) | Un gesto che richiede alcune condizioni e, se avviene, ne produce altre **[D575]** |
-| Socket temporale | L'insieme degli archi di un viaggio, con innesto, direzione e condizione di ritorno **[detto 14/12]** |
-| Finestra | Le condizioni di un socket non ancora verificate, con la loro scadenza **[detto 14/12]** |
-| Spatium | Il viaggio nel presente (nello spazio); non apre un socket **[detto 14/12]** |
+| Socket temporale | L'insieme degli archi di un viaggio, con innesto, direzione e condizione di ritorno **[D582]** |
+| Finestra | Le condizioni di un socket non ancora verificate, con la loro scadenza **[D582]** |
+| Spatium | Il viaggio nel presente (nello spazio); non apre un socket **[D580]** |
 | Viaggio nell'ipotetico | Il viaggio oltre il presente più avanzato **[ipotesi: il nome]**; «prestito» è già un termine del vocabolario |
 
 ## 2. Dove si può andare
@@ -45,15 +45,15 @@ il grafo delle condizioni non esistono ancora nel codice.
 | Sotto la portata della passiva | Nessuno: le copie del mondo sono buttate **[D567]** | — |
 | Storia fissata | Solo chi ha una passiva, entro la sua portata **[D567]** | Un socket verso il passato |
 | Zona in movimento, indietro | Tempus basta **[D567]** | Un socket verso il passato |
-| Avanti fino al presente più avanzato | Tempus: lo usa il PG o qualcuno nel futuro lo porta avanti. Il salto non fa vivere il tempo: niente rigenerazione né ricariche, quindi conviene poco. Senza Tempus c'è il recupero **[detto 14/12, D541]** | Niente: chi salta è solo più avanti |
-| Oltre il presente più avanzato | Solo con una passiva, entro la sua portata **[detto 14/12]** | Un socket verso il futuro |
-| Oltre l'ora del mondo | Si può; il Master riceve una richiesta per preparare quel tratto, il gioco va avanti **[detto 14/12]** | — |
+| Avanti fino al presente più avanzato | Tempus: lo usa il PG o qualcuno nel futuro lo porta avanti. Il salto non fa vivere il tempo: niente rigenerazione né ricariche, quindi conviene poco. Senza Tempus c'è il recupero **[D580, D541]** | Niente: chi salta è solo più avanti |
+| Oltre il presente più avanzato | Solo con una passiva, entro la sua portata **[D580]** | Un socket verso il futuro |
+| Oltre l'ora del mondo | Si può; il Master riceve una richiesta per preparare quel tratto, il gioco va avanti **[D580]** | — |
 
-- I PNG che viaggiano nel tempo sono rimandati all'arrivo dell'LLM, per limitarne il deus ex machina **[detto 14/12]**.
+- I PNG che viaggiano nel tempo sono rimandati all'arrivo dell'LLM, per limitarne il deus ex machina **[D580]**.
 
 ## 3. Il modello: un grafo di condizioni
 
-**[detto 14/12]**, salvo dove è segnato altro. Struttura presa dalle reti condizioni/eventi di Petri, senza il loro
+**[D575, D581, D582]**, salvo dove è segnato altro. Struttura presa dalle reti condizioni/eventi di Petri, senza il loro
 motore (§10).
 
 ### 3.1 Nodi e archi
@@ -94,7 +94,7 @@ motore (§10).
 | Stato | Quando |
 |---|---|
 | Ipotetico | La sua data è sopra la frontiera e nessun altro PG l'ha osservato |
-| Garantito | Un altro PG l'ha osservato (visione, D354): è confermato per effetto garante (§6.1), e chi l'ha osservato ha una finestra per impedirlo **[detto 14/12]** |
+| Garantito | Un altro PG l'ha osservato (visione, D354): è confermato per effetto garante (§6.1), e chi l'ha osservato ha una finestra per impedirlo **[D581]** |
 | In attesa | La frontiera ha passato la data, ma un ramo aperto ha un arco che vi scrive |
 | Confermato | Letto: il mondo di quel giorno ha il valore atteso |
 | Divergente | Letto: il valore è un altro; gli archi che lo richiedevano cadono |
@@ -114,7 +114,7 @@ Il programma reagisce a cinque momenti, e in ognuno fa solo calcoli.
    sale; si rifà la cascata. Il paradosso è il numero di nodi che cambiano esito, moltiplicato per riapertura (seme
    D26) e pesato da chi li aveva visti (D563).
 5. **Un altro PG osserva un nodo ipotetico** (visione, D354). Il nodo diventa garantito; sul calendario
-   dell'osservatore si apre una finestra che si chiude quando il suo presente arriva alla data del nodo **[detto 14/12]**.
+   dell'osservatore si apre una finestra che si chiude quando il suo presente arriva alla data del nodo **[D581]**.
 6. **Un giocatore guarda.** Il suo diario si aggiorna con gli stati attuali dei nodi che lo riguardano. Solo ora scopre
    una divergenza o una riapertura, a meno che abbia un innesco di allarme (§9 domanda 6).
 
@@ -137,7 +137,7 @@ puntano allo stesso nodo: è un ruolo conteso, e vince uno solo.
 
 ## 6. Conflitti e paradosso
 
-### 6.1 L'effetto garante (detto 14/12, risposta alla domanda «chi conferma il futuro»)
+### 6.1 L'effetto garante (D581, risposta alla domanda «chi conferma il futuro»)
 
 - Un fatto ipotetico si conferma **appena un altro PG lo osserva**, cioè ne ha visione (D354), non per averlo sentito
   raccontare **[D578]**.
@@ -155,18 +155,18 @@ ipotetico, si smentisce senza costo e lo conferma la frontiera.
 
 - Il paradosso pesa per chi l'ha visto, per la fatica temporale e per quanto cambia **[D563]**. «Quanto cambia» è il
   numero di nodi che cambiano esito a cascata **[detto 14/12]**.
-- Un ruolo conteso lo vince chi lo occupa il giorno in cui serve, non chi ci è arrivato per primo **[detto 14/12]**.
+- Un ruolo conteso lo vince chi lo occupa il giorno in cui serve, non chi ci è arrivato per primo **[D582]**.
 - Chi scende sotto la frontiera e tocca un nodo di un socket altrui lo riapre: conflitto fra viaggiatori. Se tocca un
-  fatto naturale visto, va al Master (D562) **[detto 14/12]**.
+  fatto naturale visto, va al Master (D562) **[D582]**.
 - Chi è stato corretto se ne accorge alla prossima volta che guarda (D542); la riapertura non manda annunci, quelli di
   D566 restano per gli eventi pubblici **[detto 14/12]**.
 
 ## 7. Il ritorno e le conseguenze
 
 - Chi torna porta ciò che è del tempo proprio: esperienza, livelli, conoscenza, segreti. I fatti del mondo valgono dalla
-  loro data: il titolo preso al 345 vale dal 345 **[detto 14/12]**.
+  loro data: il titolo preso al 345 vale dal 345 **[D583]**.
 - Il viaggio nel futuro serve ad acquisire informazioni e ad assicurarsi «l'interesse composto di un cambio»; finisce
-  nell'ipotetico; gli unici imprevedibili sono i giocatori **[detto 14/12]**.
+  nell'ipotetico; gli unici imprevedibili sono i giocatori **[D583]**.
 - La fatica temporale resta finché non si passa un turno intero al presente dell'istanza più vecchia **[D563]**.
 
 | Chi | Dove vede le conseguenze | Quando |

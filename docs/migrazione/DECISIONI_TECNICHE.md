@@ -2848,6 +2848,16 @@ Realizza **D575**. Nessun codice ancora.
 
 ---
 
+## D582-T — Dove stanno i fatti di un viaggio (parte tecnica)
+
+Realizza **D581** e **D582**. Nessun codice ancora.
+
+- Le copie del mondo stanno alla frontiera (D561-T), il grafo di nodi e legami (D575-T) sopra la frontiera, i passaggi di
+  stato nella cronaca. Niente sta in due posti.
+- La struttura viene dalle reti condizioni/eventi di Petri, senza il loro motore (spec §10).
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

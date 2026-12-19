@@ -245,6 +245,7 @@ Le decisioni riga per riga sono in [INVENTARI.md](INVENTARI.md) §0–§3 e valg
 ## D10 — Grado con rami evoluti (risposta ad A1)
 
 > Divisa nel riordino del 10/12/2026: **D10-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+> **Precisata da D582.** Le condizioni di un viaggio nel tempo si scrivono quando nasce, e il Master non le cambia dopo.
 
 **Non esiste "il grado" unico.** Esistono due letture distinte, e chi chiama deve dire quale gli serve. La regola vale per le sfere e per ogni skill (Spada e i suoi rami).
 
@@ -486,6 +487,8 @@ Ogni portatore che possiede la risorsa: PG, PNG e creature. Cambia rispetto a og
 ---
 
 ## D30 — Soglie sul grado delle sfere (risposta ad A21)
+
+> **Precisata da D582.** Le condizioni di un viaggio nel tempo si scrivono quando nasce, e il Master non le cambia dopo.
 
 - Si tolgono il blocco al Grado I e l'opzione "forza": si può possedere un incantesimo senza conoscerne la sfera.
 - La Forgia mostra il grado e il confronto con il livello di lancio, solo come informazione.
@@ -5463,6 +5466,8 @@ L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima met
 
 ## D562 — Scrivere nel passato: il merge
 
+> **Precisata da D581.** Ciò che chi viaggia vede nel futuro non è fissato finché non lo osserva un altro PG.
+
 L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande su Tempus; precisa D473 e D561):
 
 - **Si può scrivere nel passato** (il dardo che colpisce due ore fa, il lupo salvato al giorno 10), **come in un merge**:
@@ -5550,6 +5555,7 @@ L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste co
 ## D567 — Ogni viaggio nel tempo è un ramo
 
 > **Precisata da D569.** Solo «Annulla» riporta indietro la frontiera.
+> **Precisata da D580 e D582.** Il salto in avanti di sola andata non apre un ramo; il viaggio lascia un socket.
 
 L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D561, D562, D566):
 
@@ -5660,6 +5666,7 @@ L'autore (14/12, registrata il 19/12), domanda 2 della spec del viaggio nel temp
 ## D575 — La storia è fatta di nodi e di legami
 
 > **Precisata da D576–D579.** Chi ha visto un fatto, che cosa può impedire e chi paga.
+> **Precisata da D582.** Da dove vengono le condizioni, e che cosa succede a un ruolo conteso.
 
 L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio nel tempo:
 
@@ -5692,6 +5699,7 @@ L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo
 ## D577 — Se lo impedisce chi non sapeva, il paradosso lo paga chi ha viaggiato
 
 > **Precisata da D578.** Chi ne ha solo sentito parlare vale come chi non sapeva.
+> **Precisata da D581.** Un fatto che nessun altro PG ha osservato si smentisce senza costo.
 
 L'autore (19/12: «Paga Erica»), domanda G2 della spec del viaggio nel tempo. Completa D576:
 
@@ -5732,3 +5740,66 @@ L'autore (19/12: «Confermo entrambe»), domande G4 e G5 della spec del viaggio 
 - Per esempio: Erica nel futuro seduce Valeric e poi lo sposa, il 320. Jermaine ha visto solo il matrimonio. Se fa
   fallire la seduzione e il matrimonio salta, paga.
 - Da costruire con il viaggio nel tempo.
+
+---
+
+## D580 — Fin dove si viaggia in avanti
+
+L'autore (14/12, registrata il 19/12: «Sì, registrali»), dalla spec del viaggio nel tempo §2. Precisa D567:
+
+- **Fino al presente più avanzato basta Tempus**: lo usa il PG, o qualcuno nel futuro lo porta avanti. Il salto non fa
+  vivere il tempo: niente rigenerazione né ricariche. Senza Tempus c'è il recupero (D541). Un salto di sola andata non
+  lascia nulla: chi salta è solo più avanti.
+- **Oltre il presente più avanzato serve una passiva**, fino alla sua portata.
+- **Oltre l'ora del mondo si può andare**: il Master riceve una richiesta per preparare quel tratto, e il gioco va avanti
+  (D13).
+- **Il viaggio nello spazio (Spatium) sta nel presente** e non è un viaggio nel tempo.
+- **I PNG che viaggiano nel tempo** sono rimandati a quando ci sarà l'LLM.
+- Da costruire.
+
+---
+
+## D581 — Un fatto futuro si conferma quando un altro PG lo osserva
+
+L'autore (14/12, registrata il 19/12), l'«effetto garante», spec §3.4 e §6.1. Precisa D562, D575 e D577:
+
+- **Un fatto futuro è ipotetico** finché nessun altro PG lo osserva. Si può smentire senza costo. Se non lo osserva
+  nessuno, lo conferma la frontiera.
+- **Quando un altro PG lo osserva è garantito**: impedirlo costa un paradosso (chi paga: D576–D579).
+- **Chi l'ha osservato ha sul calendario una finestra per impedirlo**, che si chiude quando il suo presente arriva alla
+  data del fatto.
+- **Se la frontiera passa la data mentre un viaggio ancora aperto può cambiare quel fatto**, il fatto resta in attesa.
+- **Alla verifica** il fatto è confermato se il mondo di quel giorno è come ci si aspettava. Altrimenti è divergente, e
+  cade anche ciò che lo richiedeva.
+- Da costruire.
+
+---
+
+## D582 — Un viaggio nel tempo lascia un socket
+
+L'autore (14/12, registrata il 19/12), spec §3 e §6.2. Precisa D567 e D575:
+
+- **Il socket di un viaggio** dice da quando parte, in che direzione va (passato o futuro), quali eventi contiene,
+  quando finisce e quali fatti aspettano ancora una verifica.
+- **Il mondo contiene solo ciò che è confermato**; ciò che attende sta nel socket.
+- **Le condizioni di un evento** vengono dal sistema (ciò che cita esiste ancora, ciò che è unico è ancora libero, valgono
+  le condizioni del catalogo) o dal Master, che le scrive quando il viaggio nasce e mai dopo.
+- **È un'eccezione voluta a D10 e D30**: il sistema legge da solo le condizioni scritte come dati; il Master giudica solo
+  quelle che non diventano dati («il popolo ama Lucia»). Chi conduce, anche un LLM, non deve poter riscrivere gli eventi
+  a suo comodo.
+- **Due viaggi condividono un fatto** solo se leggono la stessa cosa della stessa entità nello stesso giorno.
+- **Un ruolo conteso lo vince chi lo occupa il giorno in cui serve**, non chi ci è arrivato per primo.
+- **Chi scende sotto la frontiera e tocca un fatto del viaggio di un altro lo riapre**: è un conflitto fra viaggiatori.
+  Se tocca un fatto già visto che non viene da un viaggio, va al Master (D562).
+- Da costruire. *Come è fatto.* D582-T.
+
+---
+
+## D583 — Che cosa porta con sé chi torna
+
+L'autore (14/12, registrata il 19/12), spec §7. Completa D563:
+
+- **Chi torna porta ciò che ha vissuto lui**: esperienza, livelli, conoscenza, segreti.
+- **I fatti del mondo valgono dalla loro data**: il titolo preso al 345 vale dal 345.
+- **Il viaggio nel futuro serve a sapere e a preparare**: ciò che ci si fa resta ipotetico finché non si conferma (D581).
+- Da costruire.
