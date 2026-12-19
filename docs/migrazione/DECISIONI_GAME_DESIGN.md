@@ -5490,6 +5490,7 @@ L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande 
 
 > **Precisata da D576 e D577.** Il paradosso lo paga chi impedisce il fatto che ha visto; se chi lo impedisce non sapeva, chi
 > ha viaggiato.
+> **Precisata da D584.** «Quanto cambia» conta anche i fatti caduti a catena, ognuno con il peso del suo genere.
 
 L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
 
@@ -5538,6 +5539,7 @@ L'autore (14/12), sul dardo di Erica (studio §9):
 ## D566 — Conseguenze differite, somme e annunci
 
 > **Precisata da D567.** Il viaggio nella storia fissata è un ramo, concesso da una passiva.
+> **Precisata da D585.** L'annuncio di una correzione arriva solo se il fatto è pubblico.
 
 L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste con il merge (D562):
 
@@ -5556,6 +5558,7 @@ L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste co
 
 > **Precisata da D569.** Solo «Annulla» riporta indietro la frontiera.
 > **Precisata da D580 e D582.** Il salto in avanti di sola andata non apre un ramo; il viaggio lascia un socket.
+> **Precisata da D585.** Gli altri ricevono un annuncio solo se il fatto corretto è pubblico; altrimenti lo scoprono guardando.
 
 L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D561, D562, D566):
 
@@ -5802,4 +5805,30 @@ L'autore (14/12, registrata il 19/12), spec §7. Completa D563:
 - **Chi torna porta ciò che ha vissuto lui**: esperienza, livelli, conoscenza, segreti.
 - **I fatti del mondo valgono dalla loro data**: il titolo preso al 345 vale dal 345.
 - **Il viaggio nel futuro serve a sapere e a preparare**: ciò che ci si fa resta ipotetico finché non si conferma (D581).
+- Da costruire.
+
+---
+
+## D584 — Il paradosso conta i fatti caduti, ognuno con il suo peso
+
+L'autore (19/12: «Confermo entrambe»), sul contrasto fra D563 e ciò che aveva detto il 14/12. Precisa D563:
+
+- **«Quanto cambia» sono i fatti che cambiano esito, anche a catena**: ciò che dipendeva da un fatto caduto conta con lui.
+- **Ogni fatto pesa secondo il genere del cambio**, una regola del Master con valori di partenza provvisori (D26), come
+  diceva già D563.
+- Per esempio: se salta il matrimonio e con lui l'incoronazione, contano tutti e due, e l'incoronazione può pesare di
+  più.
+- Gli altri due fattori restano: chi l'ha visto e la fatica temporale (D563).
+- Da costruire.
+
+---
+
+## D585 — Una correzione si annuncia solo se il fatto è pubblico
+
+L'autore (19/12: «Confermo entrambe»), sul contrasto fra D567 e ciò che aveva detto il 14/12. Precisa D566 e D567:
+
+- **Se il fatto corretto è pubblico**, ciascuno riceve un annuncio quando la correzione arriva al suo presente (D566).
+- **Altrimenti lo si scopre guardando** (D542): fino ad allora resta ciò che si era visto.
+- Vale per ogni correzione del passato: la fusione di un viaggio e un fatto riaperto.
+- Per esempio: la morte di un re arriva a tutti; un amante segreto cambiato lo scopre chi va a guardare.
 - Da costruire.

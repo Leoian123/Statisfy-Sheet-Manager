@@ -1,7 +1,7 @@
 # Spec: il viaggio nel tempo, il socket e il grafo delle condizioni
 
-Stato al 14/12/2026, seconda stesura. Documento di specifica, non di decisione: raccoglie ciò che l'autore ha deciso,
-ciò che ha detto o approvato in discussione e non è ancora registrato, e ciò che resta aperto. La fonte di verità restano
+Stato al 19/12/2026, seconda stesura. Documento di specifica, non di decisione: raccoglie ciò che l'autore ha deciso
+e ciò che resta aperto. La fonte di verità restano
 le decisioni (`docs/migrazione/DECISIONI_GAME_DESIGN.md`); lo studio è `docs/STUDIO_TEMPO_ASINCRONO.md` §10–§11; la
 visione, da cui dipendono l'effetto garante e il giocato, è in `docs/STUDIO_VISIONE_NEL_TEMPO.md`; il
 confronto con la letteratura è `reports/Viaggio nel tempo analogie e giochi.md`.
@@ -11,14 +11,13 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D584 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
 | **[misura]** | Problema possibile: si misura in una campagna vera, si decide solo se compare |
 
 Nel codice oggi ci sono il presente di ogni PG, la frontiera, le letture che osservano e il recupero (D540–D542); le
-copie del seme D561 sono nel ramo `Post_Migrazione_1_istantanee`. Tempus, il ramo, il merge, il paradosso, il socket e
+copie del seme D561 ci sono dalla revisione 0142. Tempus, il ramo, il merge, il paradosso, il socket e
 il grafo delle condizioni non esistono ancora nel codice.
 
 ## 1. Termini
@@ -154,12 +153,12 @@ ipotetico, si smentisce senza costo e lo conferma la frontiera.
 ### 6.2 Il resto
 
 - Il paradosso pesa per chi l'ha visto, per la fatica temporale e per quanto cambia **[D563]**. «Quanto cambia» è il
-  numero di nodi che cambiano esito a cascata **[detto 14/12]**.
+  numero di nodi che cambiano esito a cascata, ognuno con il peso del suo genere **[D584]**.
 - Un ruolo conteso lo vince chi lo occupa il giorno in cui serve, non chi ci è arrivato per primo **[D582]**.
 - Chi scende sotto la frontiera e tocca un nodo di un socket altrui lo riapre: conflitto fra viaggiatori. Se tocca un
   fatto naturale visto, va al Master (D562) **[D582]**.
-- Chi è stato corretto se ne accorge alla prossima volta che guarda (D542); la riapertura non manda annunci, quelli di
-  D566 restano per gli eventi pubblici **[detto 14/12]**.
+- Chi è stato corretto se ne accorge alla prossima volta che guarda (D542); la riapertura manda un annuncio (D566)
+  solo se il fatto è pubblico **[D585]**.
 
 ## 7. Il ritorno e le conseguenze
 
@@ -184,7 +183,7 @@ ipotetico, si smentisce senza costo e lo conferma la frontiera.
 | I2 | Un ramo aperto superato dalla frontiera | Sciolta da C1 |
 | I3 | Un PG rimesso nella conta sotto la frontiera (D470 e D567) | Sciolta: rientra alla frontiera, il recupero tocca solo la scheda (§9, 1) |
 | I4 | Conferma con l'ora del mondo invece che con la frontiera | Sciolta: conferma l'osservazione di un altro PG (effetto garante, §6.1), altrimenti la frontiera |
-| I5 | L'annuncio della riapertura (D566) | Sciolta: la riapertura si scopre guardando |
+| I5 | L'annuncio della riapertura (D566) | Sciolta: la riapertura si scopre guardando, con un annuncio solo se il fatto è pubblico (D585) |
 
 ## 9. Domande per l'autore
 
