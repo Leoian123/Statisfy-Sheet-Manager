@@ -11,12 +11,12 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D585); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D586); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
+| 1 | Come si registra un incontro fra PG e PNG (D586): un fatto a parte o una fonte di visione | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
 | 2 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
 | 3 | Le domande 4–12 del viaggio nel tempo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
 | 4 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
@@ -40,7 +40,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | 1–4 | **Aperte**, quando si farà il denaro |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
-| [Visione](STUDIO_VISIONE.md) §8 (D354), §9 | §9: «l'ho incontrato» (domanda 16) | §8 chiusa: D371. **§9 aperta** dal 18/12 |
+| [Visione](STUDIO_VISIONE.md) §8 (D354), §9 | §9: «l'ho incontrato» (domanda 16) | §8 chiusa: D371. §9: la regola è D586, aperto come si registra |
 | [Calendario](STUDIO_CALENDARIO.md) §7 | — | Chiuse: D380 |
 | [Routine](STUDIO_ROUTINE.md) §5 | — | Chiuse: D381 |
 | [Preset dei PNG](STUDIO_PRESET_PNG.md) §7 | — | Chiuse: risposte nella sua §8, poi D515 |
@@ -1212,7 +1212,7 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 16. Che cosa vuol dire «un PNG visto», per i Legami? (da 13; D556)
 
-> **Il 18/12 l'autore l'ha messa nel perimetro dello studio sulla visione:** [STUDIO_VISIONE.md](STUDIO_VISIONE.md), §9. Resta aperta, e si decide lì.
+> **Il 18/12 l'autore l'ha messa nel perimetro dello studio sulla visione:** [STUDIO_VISIONE.md](STUDIO_VISIONE.md), §9. **Risposta il 19/12: D586.** Resta aperto come si registra.
 
 - **Oggi:** un PNG compare nei Legami di un PG solo se c'è un legame che lo nomina e che il PG vede. Il nome di ogni
   PNG lo conosce ogni PG di partenza (regola `visione_partenza_entita`, D354, D371; `app/png_nomi.py`): la visione da

@@ -157,18 +157,16 @@ Ogni passo ha i suoi test, la revisione provata sulla copia dei dati veri e la p
 ## 9. Punto aperto: «l'ho incontrato» (18/12)
 
 L'autore (18/12) ha messo nel perimetro di questo studio la domanda 16 di
-[DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), nata dalla seconda metà della 13 (D556). **Non è deciso**: qui c'è solo
-che cosa va risolto.
+[DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), nata dalla seconda metà della 13 (D556). La regola è D586; resta
+aperto come si registra.
 
 - **Già deciso (17/12):** un PNG visto entra nei Legami di chi lo vede.
 - **Che cosa manca:** nessuna delle quattro fonti (§2) dice «l'ho incontrato», e il programma non registra chi ha visto
   chi. Il grado non basta a ricavarlo: di partenza ogni PG conosce il nome di ogni PNG (regola
   `visione_partenza_entita`, D371), quindi la visione da sola metterebbe nella mappa di ognuno tutti i PNG del mondo.
-- **Da decidere:**
-  1. Che cosa conta come incontro. Proposte, anche insieme: (a) essere nello stesso scontro; (b) averlo come bersaglio
-     di un gesto, o esserlo di un suo gesto; (c) un «Presenta» del Master.
-  2. Se l'incontro è una fonte di visione in più, con un suo grado, o un fatto a parte che i Legami leggono accanto
-     alla visione. Il «Presenta» potrebbe essere la fonte 1 che c'è già («il Master rivela»).
-  3. Che cosa succede con chi si nasconde: un PNG con la furtività più alta della lettura di chi guarda (§3, §8 punto 1)
-     è stato incontrato?
+- **Deciso (19/12, D586):** che cosa conta come incontro (stesso scontro, un gesto fra loro, il Master lo presenta), e che
+  chi è nascosto non è incontrato finché non viene scoperto.
+- **Da decidere:** se l'incontro è una fonte di visione in più, con un suo grado, o un fatto a parte che i Legami leggono
+  accanto alla visione. Ipotesi: un fatto a parte, una riga per PG e PNG con l'ora e il modo. Incontrare qualcuno dice
+  che lo si conosce, non quanto se ne sa: quello resta alla visione.
 - **Intanto:** i Legami restano come oggi: un PNG compare solo se c'è un legame che lo nomina e che il PG vede.

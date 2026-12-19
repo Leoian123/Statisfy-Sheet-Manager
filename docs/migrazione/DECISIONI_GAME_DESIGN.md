@@ -5394,6 +5394,8 @@ L'autore (17/12), sulla domanda 14 del tavolo di gruppo del 16/12 («sì a entra
 
 ## D556 — Un PNG ha la vita anche fuori dallo scontro
 
+> **Precisata da D586.** Che cosa vuol dire che un PNG è stato visto.
+
 L'autore (17/12), sulla domanda 13 del tavolo di gruppo del 16/12 («sì», la prima delle due):
 
 - **Un PNG ha risorse correnti come un PG**: fuori dallo scontro un colpo lo ferisce, una cura lo rimette in piedi, e
@@ -5831,4 +5833,17 @@ L'autore (19/12: «Confermo entrambe»), sul contrasto fra D567 e ciò che aveva
 - **Altrimenti lo si scopre guardando** (D542): fino ad allora resta ciò che si era visto.
 - Vale per ogni correzione del passato: la fusione di un viaggio e un fatto riaperto.
 - Per esempio: la morte di un re arriva a tutti; un amante segreto cambiato lo scopre chi va a guardare.
+- Da costruire.
+
+---
+
+## D586 — Un PNG entra nei Legami di chi l'ha incontrato
+
+L'autore (17/12: «sì»; 19/12: «Confermo»), domande 13 e 16 del tavolo di gruppo del 16/12. Completa D556:
+
+- **Un PNG incontrato entra nei Legami del PG.** È un incontro ognuno di questi casi:
+  - il PG e il PNG sono stati nello stesso scontro;
+  - uno dei due ha usato qualcosa sull'altro, anche fuori da uno scontro;
+  - il Master lo presenta, per chi si incontra solo a voce.
+- **Un PNG nascosto, che il PG non riesce a vedere, non è incontrato** finché non viene scoperto.
 - Da costruire.
