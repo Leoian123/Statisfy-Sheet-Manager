@@ -2844,7 +2844,7 @@ Realizza **D575**. Nessun codice ancora.
 
 - **Nodo** = (entità per id, che cosa, data). **Legame** = (evento, nodo, richiede o produce, valore atteso). Il valore
   atteso sta sul legame, non sul nodo.
-- Le colonne e le tabelle si decidono quando si costruisce, dopo G1–G5.
+- Le colonne e le tabelle si decidono quando si costruisce (G1–G5 della spec hanno risposta: D576–D579).
 
 ---
 

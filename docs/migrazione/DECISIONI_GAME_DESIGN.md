@@ -5659,6 +5659,8 @@ L'autore (14/12, registrata il 19/12), domanda 2 della spec del viaggio nel temp
 
 ## D575 — La storia è fatta di nodi e di legami
 
+> **Precisata da D576–D579.** Chi ha visto un fatto, che cosa può impedire e chi paga.
+
 L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio nel tempo:
 
 - **Un nodo è un fatto a una data**: un'entità, che cosa se ne legge, quando. Per esempio l'amante di Valeric il 320.
@@ -5674,6 +5676,7 @@ L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio
 
 > **Precisata da D577.** Se lo impedisce chi non sapeva, paga chi ha viaggiato.
 > **Precisata da D578.** Che cosa vuol dire aver visto.
+> **Precisata da D579.** Vale anche per chi lo impedisce per via indiretta.
 
 L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo. Precisa D563:
 
@@ -5712,4 +5715,20 @@ L'autore (19/12: «Confermo»), domanda G3 della spec del viaggio nel tempo. Pre
 - **Un racconto non basta**: è una voce, e può essere falsa. Chi lo impedisce dopo averlo solo sentito raccontare non
   paga: per il paradosso è come chi non sapeva (D577).
 - Saperlo da un altro resta una fonte della visione per tutto il resto (D354).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D579 — È visto solo il fatto osservato, e impedirlo per via indiretta costa uguale
+
+L'autore (19/12: «Confermo entrambe»), domande G4 e G5 della spec del viaggio nel tempo. Precisa D575 e D576:
+
+- **È visto solo il fatto osservato**, non tutto il viaggio di cui fa parte. I fatti da cui dipende restano ipotetici.
+- **Chi ha visto un fatto può impedirlo anche per via indiretta**, agendo su un fatto da cui dipende e che non ha visto.
+  Paga il paradosso come se lo avesse impedito direttamente (D576).
+- **Paga anche se non sapeva che i due fatti erano collegati**, e il programma non avvisa il giocatore prima del gesto:
+  gli rivelerebbe un legame che il suo PG non conosce.
+- Chi impedisce un fatto del viaggio che non ha visto, e da cui il fatto visto non dipende, non paga: vale D577.
+- Per esempio: Erica nel futuro seduce Valeric e poi lo sposa, il 320. Jermaine ha visto solo il matrimonio. Se fa
+  fallire la seduzione e il matrimonio salta, paga.
 - Da costruire con il viaggio nel tempo.

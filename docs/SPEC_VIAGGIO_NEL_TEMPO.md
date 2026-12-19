@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D579 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D580 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -191,7 +191,7 @@ ipotetico, si smentisce senza costo e lo conferma la frontiera.
 Ricalcolate dopo l'effetto garante (§6.1). Chiuse: chi conferma il futuro (effetto garante), chi stabilisce la smentita
 (§3.3), il ramo aperto superato (C1), la precedenza fra socket e D562 (C2).
 
-**L'effetto garante, da chiudere per primo (cambiano il modello):**
+**L'effetto garante (chiuso il 19/12):**
 
 G1. **Chi paga il paradosso quando un osservatore impedisce un fatto garantito?** Risposta (19/12): chi impedisce
     (Jermaine), perché sapeva e ha scelto di agire. **[D576]**
@@ -199,11 +199,10 @@ G2. **Un PG che non sa del fatto agisce contro un fatto garantito.** Risposta (1
     diverge, e il paradosso lo paga il viaggiatore che aveva scritto quel futuro (Erica). **[D577]**
 G3. **Che cosa vuol dire osservare.** Risposta (19/12): avere visione del fatto, a qualunque grado; il compagno di
     viaggio che c'era l'ha osservato; un racconto non basta. **[D578]**
-G4. **Si osserva un nodo o un socket intero?** Jermaine vede il matrimonio del 320: diventa garantito solo quel nodo, o
-    tutto il viaggio di Erica? Ipotesi: solo il nodo, come vuole il grafo; i nodi da cui dipende restano ipotetici.
-G5. **La finestra di chi osserva un nodo che dipende da altri.** Jermaine osserva il matrimonio (320), che richiede
-    «amante il 320 = Erica». Può impedire il matrimonio agendo su quel nodo (la seduzione), che non ha osservato?
-    Ipotesi: sì; impedire un nodo garantito per via indiretta costa come impedirlo direttamente.
+G4. **Si osserva un nodo o un socket intero?** Risposta (19/12): solo il nodo; quelli da cui dipende restano
+    ipotetici. **[D579]**
+G5. **La finestra di chi osserva un nodo che dipende da altri.** Risposta (19/12): può impedirlo anche agendo su un nodo
+    da cui dipende; costa come impedirlo direttamente, e il giocatore non è avvisato. **[D579]**
 
 **Il modello dei dati, da chiedere prima del codice (CLAUDE.md §3):**
 
@@ -220,7 +219,7 @@ Risposte del 14/12, registrate il 19/12:
 2b. **La successione al consorte** si aggiunge solo quando una campagna la usa; fino ad allora, nell'esempio, è una
     regola narrata.
 3. **Nodo e legame: sì.** **[D575]** Nodo = (entità per id, che cosa, data); legame = (evento, nodo, richiede o produce, valore
-   atteso). Le finestre degli osservatori dipendono da G1–G5.
+   atteso). Le finestre degli osservatori: D576–D579.
 
 **Le regole del gioco:**
 

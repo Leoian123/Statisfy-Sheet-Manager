@@ -268,7 +268,7 @@ Oggi «giocato» è l'entità che un PG ha visto (D542, D562). Con la memoria è
 - G3, «che cosa vuol dire osservare»: la fonte dell'osservazione lo dice. Vista da sé garantisce, a qualunque grado; una voce
   (detta da un altro) no (D578).
 - G4, «un nodo o tutto il socket»: le osservazioni sono per dato e campo, quindi si garantisce il nodo. È il modello
-  a rispondere, non un caso.
+  a rispondere, non un caso (confermato: D579).
 - La finestra per impedire: esiste per chi ha l'osservazione, dal momento in cui l'ha appresa fino all'ora del fatto.
   «Chi non sa non ha la finestra» (G2) diventa «chi non ha la riga».
 - Esempio. Jermaine il 305 vede, nella proiezione di Erica, il matrimonio del 320. Ha una riga: dato = la relazione,
