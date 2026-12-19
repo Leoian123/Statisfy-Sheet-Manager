@@ -796,7 +796,7 @@ def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = N
     le righe di un'abilità passiva con una condizione d'uso valgono solo se l'abilità indicata è fra quelle. Senza
     (la scheda, fuori da un'azione) **tacciono**: restano nell'elenco con `tace`, e la spiegazione di ogni numero
     le mostra con il motivo.
-    Calcolati una volta per sessione, portatore e contesto finché nessuno scrive (app/memo.py, D3950; scelta 4453):
+    Calcolati una volta per sessione, portatore e contesto finché nessuno scrive (app/memo.py, scelta 3950; scelta 4453):
     la scheda li chiede più volte per lo stesso portatore. Chi chiama riceve una sua copia."""
     attivi = None if in_uso is None else frozenset(in_uso)
     if getattr(p, "id", None) is None:

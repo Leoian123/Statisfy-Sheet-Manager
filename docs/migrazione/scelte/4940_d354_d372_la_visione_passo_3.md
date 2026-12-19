@@ -1,0 +1,15 @@
+# Scelte tecniche: D354, D372: la visione, passo 3 — percepire, celare, Analisi (4940–4949)
+
+[Indice delle scelte](INDICE.md). Testo immutabile: si correggono solo i rimandi rotti (skill /rime).
+
+### D354, D372: la visione, passo 3 — percepire, celare, Analisi (4940–4949)
+
+4940. **Lettura e furtività** sono due voci di `DERIVED` (app/rules.py) con i parametri `base` e `divisore` (D372): si cambiano e si modificano come ogni derivata (una «Statistica modificata» può indicarle). `visione.derivata` le legge dalla scheda del portatore (`serialize.bearer_input`, `rules.derivata_esito`); di un'organizzazione o di chi non è un portatore vale 0.
+4941. **Percepire e celare sono comportamenti di un'abilità passiva** (`catalogo.PERCEPIRE`, `CELARE`, in `COMPORTAMENTI_ABILITA`) con un dato obbligatorio (D121): una lista di {campo della visione, grado} (`dati_comportamento.VISIONE`), un campo una volta sola; `""` = il portatore in sé, cioè ogni campo. Revisione 0082: `abilita_dato.campo_visione` e `grado_visione`, pieni insieme, contati nel CHECK `un_dato`. L'editor (`DatiComportamento`) propone campo × grado; il grado scelto dopo sostituisce il precedente. Vale solo una passiva senza condizione d'uso (come la portata, D112).
+4942. **Le fonti calcolate** (`Lettore._calcolate`), dopo il Master, esserne parte e il compagno: **averlo analizzato** (`rivelato`: un'istanza di status con il flag «rivelato» il cui `usata_da_*` è chi guarda → intero); **percepire** (il grado più alto fra le passive di chi guarda sul campo o su `""`; un grado in meno se la lettura è sotto la furtività); la **partenza**, abbassata dal grado più basso fra le passive «celare» del portatore se nessuna percezione con lettura ≥ furtività la scopre. «Saperlo da un altro» resta una riga. `spiega` dice lettura e furtività confrontate.
+4943. **Nello scontro** `vista_scontro` vede intero un combattente che porta uno status «rivelato» applicato da un combattente di chi guarda (la `fonte` dello status nello stato), anche senza un portatore salvato (una creatura senza esemplare). Il registro dell'operazione `rivela` è una riga riservata (`ris`, campo statistiche): chi non vede legge «‹chi› analizza ‹bersaglio›.». Chiude il primo punto aperto di 4938.
+4944. **Le finestre di reazione** (`in_attesa`, `finestra_pubblica`) dicono chi sta per agire, con che abilità e su chi, senza i valori dell'azione (D100): è ciò che si vede accadere al tavolo, nessun dato del bersaglio. Restano come sono. Chiude il secondo punto di 4938.
+4945. **Il minimo e il massimo della stima** restano: sono la previsione dell'azione di chi agisce (il suo danno, la sua probabilità) e la soglia per colpire e i lanci, che dicono le difese del bersaglio, sono già `null` a chi non le vede (4937). Chiude il terzo punto di 4938.
+4946. **Gli status nascosti** (D53, D372): il punto di partenza di un'istanza resta `visibile_al_giocatore`; le passive «percepire» non toccano le istanze (solo i campi dei portatori).
+4947. **I test** sono in `backend/tests/test_visione_percepire.py`.
+

@@ -136,7 +136,7 @@ FUORI = frozenset((
     "missione_report", "missione_reputazione",
     "regno", "regno_popolo", "regno_culto", "regno_mercato", "regno_cambio", "regno_relazione", "possedimento",
     "possedimento_misura", "possedimento_posizione", "vassallaggio", "seggio", "seggio_elettore", "rango",
-    "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto",
+    "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto", "istantanea",
     "sessione_tavolo", "routine", "routine_passo", "slot_grimorio", "incantesimo_visto",
     "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
     "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo

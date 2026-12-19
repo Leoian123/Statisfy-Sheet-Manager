@@ -4465,6 +4465,8 @@ L'autore (05/12), domande 1, 8 e 15:
 
 ## D470 — La frontiera e chi conta
 
+> **Precisata da D567.** La frontiera va solo avanti: chi viaggia nel passato non la sposta.
+
 L'autore (05/12), domande 11 e 16:
 
 - **La frontiera è il minimo dei presenti** di chi conta: sotto, la storia è fissata; sopra, è ancora in movimento.
@@ -5424,3 +5426,132 @@ L'autore (18/12), dopo D559. Precisa i nomi di D371 e D399, non le regole:
 - **Chi arriva a 0 HP si dice «inerme»**, non più «a terra»: sulla plancia, nel registro e nella vita a parole (Illeso,
   Ferito, Gravemente ferito, Inerme). «A terra» resta solo il nome dello status (D559).
 - *Come è fatto.* D560-T.
+
+---
+
+## D561 — Il mondo a un'ora: chi è indietro trova le cose com'erano
+
+> **Precisata da D562.** Si può scrivere nel passato, con il merge: «nessuno cambia il passato» vale finché il cambio
+> non passa da lì.
+> **Precisata da D567.** Il viaggio è un ramo; sotto la frontiera lo concede una passiva.
+
+L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima metà (studio §9; precisa D388 e D473):
+
+- **Il Master guarda il mondo a qualunque ora sopra la frontiera**, anche a un'ora in cui non c'è nessun PG.
+- **Chi è indietro trova un PNG o un esemplare com'era al suo presente**, non come lo ha lasciato chi è più avanti: se
+  Brann colpisce Teodoro al giorno 12, Lyra al giorno 10 lo trova sano.
+- **Si ricorda com'era prima di ogni cambio**, e il tempo fra un cambio e la lettura passa come sempre (il tempo pigro,
+  D388). Nessuno cambia il passato: chi è indietro agisce sull'entità vera, ed è un contatto (D473).
+- **Il viaggio nel tempo** resta nella zona in movimento, sopra la frontiera: sotto, la storia è fissata (studio
+  §2.10).
+- Resta aperta la seconda metà della domanda 16: sotto la frontiera le versioni si buttano?
+- *Come è fatto.* D561-T, scelte tecniche 5840–5846.
+
+---
+
+## D562 — Scrivere nel passato: il merge
+
+L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande su Tempus; precisa D473 e D561):
+
+- **Si può scrivere nel passato** (il dardo che colpisce due ore fa, il lupo salvato al giorno 10), **come in un merge**:
+  se il cambio non tocca il giocato dei giocatori si applica da solo; se lo tocca, decide il Master caso per caso
+  (canone, paradosso, backlash di Tempus, conseguenza differita: D473, D566).
+- **Il giocato** è ciò che un PG ha visto o toccato (D481, D542), dopo l'ora del cambio.
+- **Si controllano l'entità cambiata e i fatti che la citano** dopo quell'ora (l'uccisione del lupo, la ricompensa di
+  chi l'ha ucciso). Le conseguenze più lontane (il branco disperso) le racconta il Master.
+- **L'effetto del cambio è solo ciò che il gesto cambia**: il mondo cresciuto o il catalogo cambiato fra quell'ora e
+  oggi non contano come conflitto.
+- **Il bersaglio reagisce a quell'ora**, con ciò che aveva allora (ricariche, usi per turno, risorse). A reagire sceglie
+  chi reagisce: il Master per un PNG, il giocatore per un PG (D13). Scartata la regola «ciò che arriva dal passato non
+  si reagisce»: farebbe di Tempus l'arma contro ogni parata e dipenderebbe da come arriva il colpo (D112, D121).
+- Fuori dagli scontri non cambia nulla: lì le reazioni non ci sono già oggi.
+- *Come è fatto.* D562-T.
+
+---
+
+## D563 — Il costo del viaggio nel tempo
+
+L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
+
+- **Il tempo proprio di chi viaggia va solo avanti**: ricariche, durate dei propri status, rigenerazione e risorse spese
+  seguono il tempo che ha vissuto lui, non il suo presente. Tornare indietro non rimborsa niente, saltare avanti non
+  ricarica niente.
+- **Il paradosso pesa nel backlash di Tempus** (D391) per tre fattori: **chi l'ha visto** (quanti PG hanno osservato o
+  toccato ciò che il cambio contraddice), **quanto cambia** (solo i cambi in conflitto, con un peso per genere di cambio
+  che è una regola del Master, valori di partenza provvisori: D26) e **la fatica temporale**.
+- **La fatica temporale è uno status**, con le regole di ogni status: **+10% al costo degli incantesimi**, un valore che
+  le passive di chi la porta possono cambiare (D112). Si toglie passando un turno intero al presente da cui era partito
+  il primo dei viaggi che la porta (l'istanza più vecchia).
+
+---
+
+## D564 — Chi è indietro non vede ciò che è cresciuto dopo
+
+L'autore (14/12), sul seme delle istantanee (studio §9; estende D540 e D561):
+
+- **La crescita di un PNG è un fatto datato**, con com'era prima e com'è dopo (livello, gradi, statistiche, titoli,
+  talenti, classi), come i fatti di un PG (D540).
+- **Chi è indietro vede un PNG senza la crescita successiva al suo presente**: se al giorno 10 si insegna a Orsino
+  «Parata III», Lyra al giorno 9 lo trova con «Parata II».
+- **La crescita dopo l'ora di un cambio è giocato** (D562): una scrittura nel passato che la contraddice va al Master.
+  Insegnare una mossa nel passato vale per gli scontri non ancora giocati; se tocca uno scontro già giocato, decide il
+  Master.
+- **Regni e luoghi ricordano con le date**: ogni loro dato che cambia nel tempo ha l'ora da cui vale e quella fino a
+  cui vale, come già le relazioni fra regni e la posizione dei luoghi. Una storia sola per ciascuno.
+- *Come è fatto.* D564-T.
+
+---
+
+## D565 — A un gesto non si reagisce se la reazione non lo permette
+
+L'autore (14/12), sul dardo di Erica (studio §9):
+
+- **Quando si può reagire lo dice la condizione della reazione**, non il gesto che arriva: per esempio «solo se vede chi
+  attacca», con la visione (D354). Un agguato o un colpo alle spalle funziona perché chi è colpito non vede, nel
+  presente come nel passato.
+- Se la condizione «vede chi attacca» non esiste ancora, è quello il pezzo che manca (D119).
+
+---
+
+## D566 — Conseguenze differite, somme e annunci
+
+> **Precisata da D567.** Il viaggio nella storia fissata è un ramo, concesso da una passiva.
+
+L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste con il merge (D562):
+
+- **Una conseguenza differita atterra subito dopo l'ultima volta che un PG ha visto o toccato l'entità**: nessuno ha
+  giocato quel tratto, quindi il cambio è pulito per costruzione.
+- **Si sommano senza conflitto**, qualunque sia l'ordine in cui arrivano: le misure di regni e luoghi (popolazione,
+  ricchezza…), la reputazione, il denaro e i mercati. Ciò che è unico non si somma: l'ultima spada in vendita la prende
+  chi arriva primo, e chi arriva secondo trova un conflitto.
+- **Un annuncio arriva a ciascuno al suo presente**, quando ci arriva, e solo da allora conta come visto da lui.
+- Resta aperto, da discutere a parte: viaggiare nella storia fissata, sotto la frontiera (ritocca la cronaca giocata o
+  apre una linea parallela?), e con esso la seconda metà della domanda 16.
+
+---
+
+## D567 — Ogni viaggio nel tempo è un ramo
+
+L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D561, D562, D566):
+
+- **La frontiera va solo avanti.** Resta il presente più indietro fra chi conta, ma non torna mai indietro: chi viaggia
+  nel passato non la sposta. Sotto la frontiera la storia è fissata.
+- **Ogni viaggio nel tempo apre un ramo**, come in git: ciò che chi viaggia vive e cambia nel passato sta nel suo ramo,
+  che parte dall'ora a cui torna. Sopra la frontiera il ramo si apre con Tempus; **attraversare la frontiera**, nella
+  storia fissata, lo concede solo una passiva (D112, D113).
+- **Quanto indietro** è un dato della passiva, che altre passive possono cambiare. Il mondo ricorda com'erano le cose
+  fino alla portata più lunga fra le passive della campagna; sotto non ricorda nulla (chiude la seconda metà della
+  domanda 16).
+- **Il ramo si fonde nel mondo quando il viaggio finisce**: al ritorno al proprio presente, o se chi viaggia muore o
+  resta nel passato. Non si abbandona. La fusione è il merge di D562: pulita se non tocca il giocato, al Master se lo
+  tocca.
+- **Chi entra nel ramo**: chi ha la passiva, e chi viaggia con lui se la passiva lo concede. PNG e oggetti del passato
+  toccati nel ramo ci entrano com'erano, e tornano nel mondo solo con la fusione.
+- **Un ramo dentro un ramo si può**: si fondono a catena, il più interno per primo. Ogni viaggio aggiunge fatica
+  temporale e paradosso (D563).
+- **Chi vede il ramo prima della fusione**: il Master e chi è nel ramo. Gli altri lo scoprono quando la fusione arriva
+  al loro presente, come un annuncio (D566).
+- **La cronaca resta com'era, con il segno della fusione** (D263): il diario di Lyra dice ancora «morto», con «fuso dal
+  ramo di Erica, giorno 10» e il rimando a com'è ora. Una cronaca sola, con la storia delle fusioni.
+- **La storia di chi viaggia è giocato**: ciò che ha vissuto dopo l'ora a cui torna l'ha visto lui. Cambiarlo è un
+  conflitto per il Master, e il paradosso pesa (D563).

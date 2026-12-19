@@ -428,7 +428,7 @@ def vincolanti(db: Session, p: Portatore) -> list[dict]:
     """Le fonti le cui concessioni vincolate valgono adesso per il portatore, dalla più vecchia. **Uno status che il
     portatore ha per una concessione vincolata** (senza riga: `status_vincolati`) è a sua volta una fonte (D81), con
     gli status da cui deriva: la catena si segue finché aggiunge qualcosa, una volta per status.
-    Calcolate una volta per sessione finché nessuno scrive (app/memo.py, D3950): chi chiama riceve una sua copia."""
+    Calcolate una volta per sessione finché nessuno scrive (app/memo.py, scelta 3950): chi chiama riceve una sua copia."""
     if getattr(p, "id", None) is None:
         return _vincolanti(db, p)
     return memo.di_sessione(db, ("concessioni.vincolanti", type(p).__name__, p.id), lambda: _vincolanti(db, p))
@@ -821,7 +821,7 @@ def status_vincolati(db: Session, p: Any) -> list[dict]:
     """**Gli status che il portatore ha per una concessione vincolata**, calcolati adesso: nessuna riga li
     rappresenta e non hanno durata. Uno stesso status concesso da due fonti compare una volta, dalla più vecchia.
     [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, status_id, stack, valore}]
-    Calcolati una volta per sessione finché nessuno scrive (app/memo.py, D3950)."""
+    Calcolati una volta per sessione finché nessuno scrive (app/memo.py, scelta 3950)."""
     if not isinstance(p, (Character, Npc, CreaturaIstanza)):
         return []
     if p.id is None:

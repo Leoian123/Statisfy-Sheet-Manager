@@ -1,4 +1,4 @@
-"""**I pezzi che le rotte del catalogo hanno in comune** (TRIZ giro 2, D3971): tradurre il rifiuto di un servizio in
+"""**I pezzi che le rotte del catalogo hanno in comune** (TRIZ giro 2, scelta 3971): tradurre il rifiuto di un servizio in
 una risposta e rimandare la scheda dopo una modifica. Non è una rotta: le rotte lo importano da qui, mai l'una
 dall'altra. Chi può toccare quale personaggio è in app/accesso.py."""
 from __future__ import annotations

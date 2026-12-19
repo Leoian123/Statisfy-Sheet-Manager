@@ -22,7 +22,8 @@ Da leggere prima di rispondere a una domanda sul progetto. Contiene solo ciò ch
 | Che cosa non è deciso, che cosa il programma non fa ancora, quali regole non hanno test | le sezioni «Non deciso», «Da fare nel programma» e «Regole senza test» di ogni file di REGOLE/ |
 | Come sono fatte le tabelle | [SCHEMA_TABELLE.md](SCHEMA_TABELLE.md) (generato dal codice); le spiegazioni in [SCHEMA.md](SCHEMA.md) |
 | Cosa resta da correggere o da guardare a schermo | [DA_RIVEDERE.md](DA_RIVEDERE.md) |
-| Cosa attende una risposta dell'autore | [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md) |
+| Cosa attende una risposta dell'autore, e lo stato di ogni spec e studio | [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md) |
+| Che cosa si sta progettando (non è deciso) | [viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md), [visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) |
 
 I documenti di passo (`D…_…`, `PASSO…`, `PIANO_…`, proposte, audit) sono in [archivio/](archivio/): sono storia e possono riportare regole poi corrette. Non usarli come fonte.
 

@@ -143,7 +143,7 @@ export function discendenti(id: number, categorie: CategoriaOggetto[]): Set<numb
 export interface RigaAlbero<C extends CategoriaOggetto = CategoriaOggetto> { cat: C; livello: number; chiave: string; figli: number; anche: string[] }
 
 /** L'albero delle categorie da mostrare: una categoria con più genitori compare sotto ciascuno, alla pari (D160,
- *  scelta 3001). Senza `archiviate` le archiviate non ci sono, e chi stava solo sotto di loro sale fra le radici.
+ *  scelta 3001 degli oggetti). Senza `archiviate` le archiviate non ci sono, e chi stava solo sotto di loro sale fra le radici.
  *  Ordine alfabetico a ogni livello. Un ciclo (che il server non ammette) non fa girare all'infinito. */
 export function albero<C extends CategoriaOggetto>(categorie: C[], archiviate = false): RigaAlbero<C>[] {
   const visibili = categorie.filter((c) => archiviate || !c.archiviata);

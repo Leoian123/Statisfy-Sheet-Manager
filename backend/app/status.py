@@ -500,7 +500,7 @@ def definizioni(db: Session) -> list[dict]:
     - `modificatori` = le sue righe di `modificatore` (con i nomi: `modificatori.di_voci`), `modificatori_ereditati` =
       quelle degli antenati, dal più lontano (`da_id`).
     Ciò che lo status **concede** (D81) non è qui: è delle concessioni (app/concessioni.py).
-    Letti una volta per sessione finché nessuno scrive (app/memo.py, D3950): tutti ricevono lo stesso elenco, **da
+    Letti una volta per sessione finché nessuno scrive (app/memo.py, scelta 3950): tutti ricevono lo stesso elenco, **da
     non modificare** (chi lo usa ne copia ciò che gli serve, come `tabella`)."""
     return memo.di_catalogo(db, "status.definizioni", lambda: _definizioni(db), copia=False)
 

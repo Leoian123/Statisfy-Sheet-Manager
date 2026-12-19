@@ -1,9 +1,9 @@
-# Stato del prodotto — 12 dicembre 2026
+# Stato del prodotto — 19 dicembre 2026
 
-Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre; il
-lavoro dopo la migrazione (`Post_Migrazione_1`) è unito in `main` dal 12 dicembre.
-Decisioni dell'autore: **D1–D539** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0136**, la
-sola della catena (D539).
+Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
+manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
+Decisioni dell'autore: **D1–D567** in [DECISIONI.md](migrazione/DECISIONI.md); D568 è da confermare. Revisione del
+database: **0142**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 
@@ -53,20 +53,23 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Il modello dei dati** | i dati che si perdevano (B3–B6); il portatore unico, che può avere tutto; un vocabolario, una fonte; gli ultimi numeri di regola e gli elenchi del mondo escono dal codice; il catalogo di un DB nuovo viene da un file solo; i tipi del frontend sono generati dal contratto del server; i riferimenti tipati; un concetto, un posto | D517–D520, D522–D524, D526, D528–D530, D533–D535 |
 | **Le risposte del 10 e 11 dicembre** | la dotazione comune come fonte di ogni PG; il turno, la morte e le organizzazioni del giocatore; gli usi al giorno e «Nuovo scontro»; la fiducia dei PNG come nota del Master; le scelte provvisorie confermate | D521, D525, D527, D531, D532, D536, D539 |
 | **La revisione unica** | le migrazioni compresse nella 0136, che fa lo schema intero; un DB più vecchio si ferma senza essere toccato | D539 |
+| **Il tempo di ciascuno, dopo il primo passo** | i fatti di un PG portano il suo presente; chi è indietro recupera giocando o a forfait; le letture che osservano; il programma tiene le copie di com'erano PNG ed esemplari (revisione 0142), che le letture del giocatore non usano ancora | D540–D542, D561 |
+| **Le risposte del tavolo di gruppo del 16 dicembre** | l'improvvisato del giocatore come richiesta; gli effetti di talenti, razze e oggetti scritti dove il Master li incontra; un costo in ogni risorsa; il motivo di una correzione; «Annulla» che conserva i dadi; gli esiti e il bottino della chiusura; le offerte che danno una fonte, con «Rimanda»; il critico e i dadi in chiaro; la proposta di chiudere una missione; «A terra» come status e «inerme» a 0 HP (revisioni 0138–0141) | D543–D560 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 2181, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 393, controllo dei tipi (`npx tsc -b`) pulito.
-- **Revisione del database**: una sola, la 0136 (D539); `test_migrazioni.py` prova la copia di sicurezza, le foreign
+- **Test backend**: 2255, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 402, controllo dei tipi (`npx tsc -b`) pulito.
+- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0142; `test_migrazioni.py` prova la copia di sicurezza, le foreign
   key e il rifiuto di un DB troppo vecchio.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0136**. La copia di prima del 4 dicembre è conservata, portata alla
+- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0142 al prossimo avvio del server, che prima ne
+  fa una copia. La copia di prima del 4 dicembre è conservata, portata alla
   0136, in `backend/statisfy-ripristino-0136.db`.
 - Un DB più vecchio della 0136 si porta alla 0136 con il programma del commit `1d40634`, l'ultimo con la catena intera.
 - Al rilascio sul server i dati verranno azzerati (D59): le revisioni non convertono i dati vecchi.
@@ -79,7 +82,9 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
   istantanee, le differite, l'aggregazione, il recupero scelto dal giocatore, gli annunci per presente, Tempus e i
   portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2, §8). Ripreso il 12/12:
   fatti il 13/12 i fatti di un PG al suo presente (D540), il recupero di chi è indietro con R-2 (D541) e le letture
-  che osservano (D542). Prossimo: le istantanee (domanda 16).
+  che osservano (D542). Il seme delle istantanee (D561, revisione 0142) tiene le
+  copie; il passo dopo sono le letture del giocatore dalla copia. Decisi e da costruire: scrivere nel passato e il ramo
+  di chi viaggia (D562, D563, D566, D567), la crescita datata dei PNG (D564).
 
 - **Le routine, passi R-3–R-6**: l'esito accettato in blocco, i blocchi con una preda (R-4), l'abitudine e la fonte
   che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). R-2 fatto il 13/12, dentro il

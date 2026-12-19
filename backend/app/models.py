@@ -3671,6 +3671,24 @@ class TempoVissuto(Base):
     in_conta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
 
 
+class Istantanea(Base):
+    """**Una copia dello stato di un portatore** (D561-T, revisione 0142; studio del tempo asincrono §9): com'era dall'ora
+    `da` fino al cambio che l'ha superato, all'ora `a`. Nasce nel tempo pigro (`tempo.vivi`), prima che un PNG o un
+    esemplare viva oltre la frontiera: chi è indietro lo legge a T dalla copia con `da ≤ T < a`, fatta vivere fino a T
+    (`tempo.leggi_a`). `stato`: le righe delle tabelle che il tempo e il gesto cambiano (app/istantanee.py). Nessuno scrive
+    mai su una copia: lo stato vero è uno solo."""
+    __tablename__ = "istantanea"
+    __table_args__ = (
+        CheckConstraint("da <= a", name="intervallo"),
+        Index("ix_istantanea_portatore_a", "portatore_id", "a"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), nullable=False)
+    da: Mapped[int] = mapped_column(Integer, nullable=False)
+    a: Mapped[int] = mapped_column(Integer, nullable=False)
+    stato: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
 # D473: l'entità condivisa che un PG tocca, per id: una colonna per tipo, esattamente una piena
 _UNA_ENTITA = ("(su_portatore_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1")
 # D481: come il PG ha fissato l'entità: agendoci (`tocco`) o leggendola (`lettura`, un'osservazione)

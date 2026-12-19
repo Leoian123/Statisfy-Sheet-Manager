@@ -77,6 +77,12 @@ Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASI
 - **Mai vietare l'azione di un giocatore**: l'azione passa e il Master riceve un avviso con i due presenti; il giocatore non lo vede. Lo stesso contatto ripetuto aggiorna l'avviso (D473). — test: `test_presenti.py::test_d473_il_contatto_e_solo_un_avviso_per_il_master`
 - Il Master decide una volta: accettare nel canone, creare un paradosso, o un backlash di Tempus di cui sceglie la fascia, con il suo status addosso a chi ha agito (D473). — test: `test_presenti.py::test_d473_le_decisioni_del_master`
 
+### Il mondo a un'ora
+
+- **Chi è indietro trova un PNG o un esemplare com'era al suo presente**: prima che un PNG viva oltre la frontiera, il programma ne ricorda lo stato; chi legge a un'ora precedente parte da lì e il tempo passa come sempre fino alla sua ora (D561). Con tutti i presenti uguali non ricorda nulla. — test: `test_d561_istantanee.py::test_chi_e_indietro_legge_il_png_com_era`, `test_d561_istantanee.py::test_con_i_presenti_uguali_non_nasce_nessuna_copia`
+- Leggere a un'ora non cambia nulla, né lo stato né il ricordo; una lettura che non salva non lascia ricordi; oltre la marca del PNG si legge il PNG vero (D561). — test: `test_d561_istantanee.py::test_leggere_a_un_ora_non_cambia_nulla`, `test_d561_istantanee.py::test_una_lettura_che_non_salva_non_lascia_copie`, `test_d561_istantanee.py::test_oltre_la_marca_si_legge_il_png_vero`, `test_d561_istantanee.py::test_due_copie_uguali_consecutive_sono_una`
+- **Nessuno cambia il passato**: chi è indietro agisce sul PNG vero, ed è un contatto (D473); la sua azione e le correzioni del Master all'ora del mondo non entrano in ciò che vede chi sta fra il suo presente e la marca del PNG. Gli scenari lo misurano (`scripts/istantanee_scenari.py`).
+
 ### Gli eventi del mondo reale
 
 - Un evento dichiara chi partecipa. Quando il presente di un partecipante arriva all'inizio dell'evento e un altro è ancora indietro, il Master riceve un avviso che lo invita a fermare chi è avanti e a mettere in pari chi è indietro (D474). — test: `test_presenti.py::test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta`
@@ -207,11 +213,13 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Non deciso
 
-- **Il tempo asincrono oltre il primo passo**: le istantanee, le conseguenze differite, l'aggregazione alla frontiera, gli annunci globali, Tempus che sposta il proprio presente, il paradosso nel backlash ([studio](../../STUDIO_TEMPO_ASINCRONO.md) §8). Oggi il Master decide i contatti a voce, con l'avviso.
 - **I dati della specie** (D205, da progettare): oggi la specie del bestiario ha solo livello e rarità (D68). Quali dati ha (statistiche o massimi) e come crescono con livello e rarità si decide in un passo suo. Fino ad allora vale la scelta 3352 (il massimo dell'ultimo scontro), e il tempo passa solo per gli esemplari che il Master fa scorrere (il gruppo, `portatori`).
 
 ## Da fare nel programma
 
+- Ogni viaggio nel tempo è un ramo, con la frontiera che va solo avanti, la portata come dato della passiva e la fusione al ritorno (D567): deciso, non ancora costruito. Il pezzo nuovo più grande è lo stato del ramo che dura più sessioni.
+- Tempus e lo scrivere nel passato, deciso e non ancora costruito: il merge a tre vie (D562, D562-T), il tempo proprio di chi viaggia, il paradosso nel backlash e la fatica temporale (D563), il registro della crescita dei PNG e le date di regni e luoghi (D564, D564-T), la condizione «vede chi attacca» per le reazioni (D565), le conseguenze differite, le somme senza conflitto e gli annunci al presente di ciascuno (D566). Finché non c'è, vale «nessuno cambia il passato» qui sopra.
+- Il mondo a un'ora (D561-T, scelta 5845): le letture del giocatore (gesto, visione, vista dello scontro) dalla copia; «Annulla» che toglie le copie del round; la vista del Master «il mondo a un'ora».
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
 
 ## Regole senza test
