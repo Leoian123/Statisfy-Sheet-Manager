@@ -36,7 +36,7 @@ strumento finale (`scripts/coerenza_base.py`) sul commit di partenza.
 la decisione di questo giro: la spec rimanda ai numeri dopo l'ultimo. Due rimandi alla scelta 3001, che è un numero
 riusato, ora dicono «degli oggetti».
 
-**Decisione di processo nuova: D568, da confermare.** Le scelte vanno un file per blocco e una riga per scelta, la
+**Decisione di processo nuova: D568** (confermata il 19/12)**.** Le scelte vanno un file per blocco e una riga per scelta, la
 base si misura con un programma e un numero riusato non si rinumera.
 
 **Resta.**

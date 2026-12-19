@@ -2,7 +2,7 @@
 
 Le scelte di costruzione prese da chi implementa (D31): nessuna cambia ciò che succede al tavolo. Fino al 15/12/2026
 stavano tutte in fondo a [DECISIONI_TECNICHE.md](../DECISIONI_TECNICHE.md); il giro /rime del 15/12 le ha divise in
-un file per blocco, senza cambiare una parola (D568, da confermare). I numeri non cambiano: codice e documenti li
+un file per blocco, senza cambiare una parola (D568). I numeri non cambiano: codice e documenti li
 citano.
 
 ## Come si scrive una scelta nuova (D568)

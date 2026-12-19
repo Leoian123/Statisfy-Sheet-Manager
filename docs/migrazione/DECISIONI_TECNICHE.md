@@ -2927,7 +2927,7 @@ Il codice non è ancora cominciato.
 
 ### D568 — Le scelte tecniche: un file per blocco, una riga per scelta, un controllo che le misura
 
-> **Da confermare dall'autore.** Proposta dal primo giro della skill /rime (15/12/2026), su richiesta dell'utente
+> **Confermata dall'autore il 19/12/2026.** Proposta dal primo giro della skill /rime (15/12/2026), su richiesta dell'utente
 > («togliere quante più regole rotte possibile, mantenere tutte le regole coerenti, mantenere il programma stabile»).
 
 - **Il registro delle scelte sta in `scelte/`**, un file per blocco, con un [indice](scelte/INDICE.md). La sezione
@@ -2949,7 +2949,7 @@ Il codice non è ancora cominciato.
 ## Scelte tecniche
 
 Prese da chi implementa secondo D31: nessuna cambia ciò che succede al tavolo. Dal 15/12/2026 stanno in un file per
-blocco in [scelte/](scelte/INDICE.md), con l'indice e la regola per scriverne una nuova (D568, da confermare). Il
+blocco in [scelte/](scelte/INDICE.md), con l'indice e la regola per scriverne una nuova (D568). Il
 testo è quello che stava qui, parola per parola.
 
 ---

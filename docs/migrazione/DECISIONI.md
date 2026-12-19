@@ -580,7 +580,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D565 | A un gesto non si reagisce se la reazione non lo permette | [game design](DECISIONI_GAME_DESIGN.md) |
 | D566 | Conseguenze differite, somme e annunci | [game design](DECISIONI_GAME_DESIGN.md) |
 | D567 | Ogni viaggio nel tempo è un ramo | [game design](DECISIONI_GAME_DESIGN.md) |
-| D568 | Le scelte tecniche: un file per blocco, una riga per scelta, un controllo che le misura (da confermare) | [tecniche](DECISIONI_TECNICHE.md) |
+| D568 | Le scelte tecniche: un file per blocco, una riga per scelta, un controllo che le misura | [tecniche](DECISIONI_TECNICHE.md) |
 | D569 | La frontiera va solo avanti: chi rientra riparte da lì | [game design](DECISIONI_GAME_DESIGN.md) + D569-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D570 | Il talento lo sceglie il Master; quando, e di quale rarità, lo dice la scala | [game design](DECISIONI_GAME_DESIGN.md) + D570-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D571 | Una definizione vale sempre; averla è un fatto datato | [game design](DECISIONI_GAME_DESIGN.md) |

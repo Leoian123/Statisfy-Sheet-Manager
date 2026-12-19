@@ -16,13 +16,12 @@ libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | D568, da confermare: un file per blocco di scelte tecniche, e il controllo di coerenza | [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) |
-| 2 | Le risposte 2 e 3 del 14/12 sul viaggio nel tempo: date, da registrare (la 1 è D569) | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
-| 3 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
-| 4 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
-| 5 | G1–G5 e 4–12 | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
-| 6 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
-| 7 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
+| 1 | Le risposte 2 e 3 del 14/12 sul viaggio nel tempo: date, da registrare (la 1 è D569) | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
+| 2 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
+| 3 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
+| 4 | G1–G5 e 4–12 | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
+| 5 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
+| 6 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
 
 ### I quattro contrasti del 19/12
 

@@ -130,7 +130,7 @@ ritrova da solo.
 
 | Categoria | Causa tipica | Risoluzione |
 |---|---|---|
-| `decisione_inesistente` | Il prefisso sbagliato: «D3950» per «scelta 3950» | Correggi il rimando e annotalo. Per un numero futuro scrivi «D568 e seguenti». Negli altri casi cerca con `git log -S`, e chiedi solo se non trovi nulla. |
+| `decisione_inesistente` | Il prefisso sbagliato: «D3950» per «scelta 3950» | Correggi il rimando e annotalo. Per un numero futuro scrivi «Dnnn e seguenti», con il primo numero libero. Negli altri casi cerca con `git log -S`, e chiedi solo se non trovi nulla. |
 | `parte_inesistente` | Si cita `Dn-T` ma la decisione non è stata divisa | Cita `Dn`. |
 | `scelta_inesistente` | Il blocco sta in un file di passo in `archivio/` con un altro formato | Lo strumento legge anche `**N — `. Se manca davvero, trova il blocco con `git log -S'N. **'`. |
 | `numero_riusato` | Due lavori paralleli hanno usato lo stesso blocco | Non rinumerare. Elenca il numero nella tabella «Numeri riusati» dell'indice delle scelte, e i rimandi vivi nominano il blocco. |

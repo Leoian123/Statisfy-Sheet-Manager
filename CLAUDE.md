@@ -105,7 +105,7 @@ Se l'utente è assente e ha chiesto di andare avanti, per l'ultima riga segui qu
 - **D119-P**: «che cosa deve succedere in questo caso?» non si chiede. Si chiede solo quale pezzo manca.
 - **D365**: il pet in combattimento sta nel passo 2 dei famigli, dopo la visione (D354).
 - **D460**: le domande ancora aperte per l'autore stanno in `docs/migrazione/DOMANDE_IN_SOSPESO.md`.
-- **D568** (da confermare): le scelte tecniche stanno in un file per blocco. Prima di consegnare un lavoro che tocca
+- **D568**: le scelte tecniche stanno in un file per blocco. Prima di consegnare un lavoro che tocca
   documenti o rimandi, `python -m scripts.coerenza_base` non deve trovare nessun «rotto». La manutenzione è la skill `/rime`.
 
 ## 4. I principi
