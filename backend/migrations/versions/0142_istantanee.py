@@ -1,6 +1,6 @@
-"""Le istantanee del tempo asincrono: il seme (D543, D543-T; studio del tempo asincrono §9).
+"""Le istantanee del tempo asincrono: il seme (D561, D561-T; studio del tempo asincrono §9).
 
-Revisione 0138 (precedente: 0137).
+Revisione 0142 (precedente: 0141).
 - **Espandi** con la tabella `istantanea`: la copia dello stato di un portatore (PNG o esemplare) com'era dall'ora `da`
   fino al cambio che l'ha superato, all'ora `a`. Nasce dal tempo pigro, prima che il portatore viva oltre la frontiera.
 Nessuna conversione: prima non c'erano copie, e una copia manca solo a chi legge prima della revisione.
@@ -14,8 +14,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '0138'
-down_revision = '0137'
+revision = '0142'
+down_revision = '0141'
 branch_labels = None
 depends_on = None
 

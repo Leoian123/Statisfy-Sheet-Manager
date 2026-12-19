@@ -277,7 +277,7 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     for p in portatori:
         vivi(db, p)
         riga = _riga(db, p)
-        if riga is not None:  # D543-T: com'era prima di vivere questo tempo, per chi è indietro
+        if riga is not None:  # D561-T: com'era prima di vivere questo tempo, per chi è indietro
             istantanee.seme(db, p, riga.ora, max(riga.ora, adesso) + secondi)
     from . import fonti_mondo  # D515: chi vive questo tempo è nell'attività, e il contesto concede (se lo dice)
     with fonti_mondo.in_attivita(db, portatori, contesto_id):
@@ -372,26 +372,26 @@ def vivi(db: Session, p) -> dict | None:
         return None
     if (isinstance(p, CreaturaIstanza) and not p.viva) or _combatte(db, p):
         # un morto ha vissuto da morto; chi è nello scontro aperto vive i turni dello scontro, non un riposo
-        istantanee.seme(db, p, riga.ora, ora)  # D543-T: lo stato non cambia, ma l'intervallo resta senza buchi
+        istantanee.seme(db, p, riga.ora, ora)  # D561-T: lo stato non cambia, ma l'intervallo resta senza buchi
         riga.ora = ora
         return None
     riposo = risorse.contesto_riposo(db)
     if riposo is None:
         return None
     manca = ora - riga.ora
-    istantanee.seme(db, p, riga.ora, ora)  # D543-T: il seme, prima che viva oltre la frontiera
+    istantanee.seme(db, p, riga.ora, ora)  # D561-T: il seme, prima che viva oltre la frontiera
     riga.ora = ora
     return _avanza(db, [p], manca, riposo["id"])[0]
 
 
 def leggi_a(db: Session, p, ora: int) -> dict:
-    """**Un PNG o un esemplare com'era all'ora `ora`** (D543-T; studio del tempo asincrono §9), per chi è indietro (e
-    per il Master, a qualunque ora sopra la frontiera: D543). Se la sua marca è già oltre `ora`, si parte dalla copia
+    """**Un PNG o un esemplare com'era all'ora `ora`** (D561-T; studio del tempo asincrono §9), per chi è indietro (e
+    per il Master, a qualunque ora sopra la frontiera: D561). Se la sua marca è già oltre `ora`, si parte dalla copia
     che vale a quell'ora (`istantanee.di_ora`); altrimenti dal portatore vero. In un punto di salvataggio la partenza
     si rimette sulle righe, il tempo pigro la fa vivere fino a `ora`, si fotografa e si annulla: lo stato vero non cambia
     e non nasce nessuna copia.
     Ritorna {ora, fonte: "vera" | "copia" | "buco", da, a, stato (`istantanee.fotografa`)}. «buco»: la marca è oltre
-    `ora` e nessuna copia la copre (prima della revisione 0138, o una marca spostata senza seme): si legge il portatore
+    `ora` e nessuna copia la copre (prima della revisione 0142, o una marca spostata senza seme): si legge il portatore
     vero com'è, senza tempo pigro."""
     if not isinstance(p, (Npc, CreaturaIstanza)) or p.id is None:
         raise TempoNonValido("Si legge a un'ora solo un PNG o un esemplare.")

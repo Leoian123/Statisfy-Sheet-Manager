@@ -1,4 +1,4 @@
-"""D543, D543-T (revisione 0138; studio del tempo asincrono §9): il seme delle istantanee.
+"""D561, D561-T (revisione 0142; studio del tempo asincrono §9): il seme delle istantanee.
 
 - Con i presenti uguali non nasce nessuna copia: il programma fa ciò che faceva.
 - Chi è avanti fa vivere un PNG oltre la frontiera: prima nasce la copia, e chi è indietro lo legge com'era.

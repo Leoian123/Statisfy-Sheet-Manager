@@ -98,7 +98,7 @@ scopre nessuna percezione (D372; `visione.py:348–350`).
 | D489 | Il regno nascosto «????» |
 | D507, D508 | Le parti del testo di un oggetto; gli altri nomi di un PNG |
 | D542 | Quali letture contano come osservazione |
-| D543, D544, D546 | Chi è indietro trova il mondo com'era; il «giocato»; regni e luoghi ricordano con le date |
+| D561, D562, D564 | Chi è indietro trova il mondo com'era; il «giocato»; regni e luoghi ricordano con le date |
 
 ---
 
@@ -124,7 +124,7 @@ vedere, non che cosa *ha visto* né che cosa *crede*.
 | L12 | **Nessuna voce può essere falsa.** Il sistema mostra sempre il valore vero al grado concesso | Nessun valore nella riga (`models.py:3575–3582`). Solo i legami della mappa sono «ciò che il PG crede» (D370) | Voci sbagliate, mappe truccate, il doppio gioco di un informatore |
 | L13 | **La catena di chi l'ha detto è lunga un passo**, e non si controlla che chi l'ha detto lo sapesse | `da_portatore_id` unico (`models.py:3577`); `rivela` non guarda la visione di `da` (`visione.py:548`) | Risalire alla fonte prima; «si condivide solo ciò che si conosce» (D267) fuori dalle missioni |
 | L14 | **Il Master riscrive senza traccia.** La riga si sovrascrive o si cancella | `visione.py:558`, `564–569`; nessuna storia delle righe | Il vincolo anti-LLM: chi conduce non deve poter cambiare in silenzio ciò che un PG sa |
-| L15 | **La visione legge «adesso», non il presente del PG.** | `visione.py` non legge mai il presente né un'ora (nessuna occorrenza); gruppo, organizzazioni, passive e status sono quelli correnti | Con i presenti sfasati (D540–D546) chi è indietro può vedere con una passiva presa dopo. Da verificare (§9) |
+| L15 | **La visione legge «adesso», non il presente del PG.** | `visione.py` non legge mai il presente né un'ora (nessuna occorrenza); gruppo, organizzazioni, passive e status sono quelli correnti | Con i presenti sfasati (D540–D542, D561–D564) chi è indietro può vedere con una passiva presa dopo. Da verificare (§9) |
 | L16 | **I giocatori non si scambiano informazioni nel programma.** | La rotta è solo del Master (§1.3) | Il mercato delle informazioni; oggi passa tutto a voce e il Master ricopia |
 | L17 | **Gli oggetti hanno solo il testo a parti.** Statistiche, proprietario, posizione di una copia non sono dati della visione | `DATI` ha solo `parte` (`visione.py:103–104`) | Stimare un oggetto a gradi; sapere chi ha la reliquia |
 
@@ -204,7 +204,7 @@ Perché il valore salvato (A3) e non ricostruito (A1):
 
 ### 3.5 La potatura
 
-- Sotto la frontiera nessuno scrive più nel passato senza la passiva (D549): di ogni terna osservatore, dato, campo
+- Sotto la frontiera nessuno scrive più nel passato senza la passiva (D567): di ogni terna osservatore, dato, campo
   basta **l'ultima riga prima della frontiera** (o prima della portata più lunga), più tutte quelle dopo.
 - È la stessa regola delle copie dello stato (spec, C4): un criterio solo per due registri.
 - La potatura toglie la storia dei ricordi, mai il ricordo: l'ultima cosa saputa resta per sempre.
@@ -230,7 +230,7 @@ I campi sono un vocabolario chiuso del motore (`models.py:85`): ogni estensione 
 - **«Saperlo da un altro» passa allo strato 2.** Non è una capacità di vedere: è un'informazione ricevuta, con la sua
   età. Nella visione restano il Master e le fonti calcolate.
 - **Le righe del Master hanno un dal e un al sull'orologio di gioco** e si chiudono invece di sovrascriversi, come le
-  relazioni fra regni (D296) e come D546 chiede a regni e luoghi. Così la visione si può leggere «al presente del PG»
+  relazioni fra regni (D296) e come D564 chiede a regni e luoghi. Così la visione si può leggere «al presente del PG»
   (L15) e il Master non riscrive senza traccia (L14).
 - **Ciò che il Master rivela** oggi è un permesso che dura. Con la memoria può essere anche una notizia data una
   volta: «ti dico che Orsino ha 40 di vita» scrive un ricordo e non apre una finestra permanente.
@@ -254,10 +254,10 @@ più niente (L3).
 
 ### 4.1 Il «giocato» al grado visto (spec, domanda 10)
 
-Oggi «giocato» è l'entità che un PG ha visto (D542, D544). Con la memoria è **il valore che ha visto, al suo grado**.
+Oggi «giocato» è l'entità che un PG ha visto (D542, D562). Con la memoria è **il valore che ha visto, al suo grado**.
 - Lyra il 312 ha visto Orsino «Ferito». Erica torna al 311 e gli toglie 2 punti di vita: da 40 a 38, stessa fascia.
   Ciò che Lyra ha visto non cambia: nessun conflitto, il merge è pulito.
-- Se Lyra l'aveva analizzato e aveva visto 40, il cambio a 38 tocca il giocato: va al Master (D544).
+- Se Lyra l'aveva analizzato e aveva visto 40, il cambio a 38 tocca il giocato: va al Master (D562).
 - Conseguenza al tavolo: chi guarda meglio fissa di più. Un esploratore con la percezione alta rende il passato più
   rigido per i viaggiatori; un gruppo distratto lo lascia più libero.
 
@@ -502,7 +502,7 @@ con la data di allora.
 *Al tavolo:* chi è indietro vede con ciò che gli era stato rivelato al suo giorno, non dopo; il Master vede la storia
 di ciò che ha rivelato e tolto.
 *Chiude:* L14, L15.
-*Ipotesi:* sì, come le relazioni fra regni (D296) e come D546 per regni e luoghi.
+*Ipotesi:* sì, come le relazioni fra regni (D296) e come D564 per regni e luoghi.
 
 **M6. Come si indica «il dato»?** Oggi la visione ha diciassette colonne, una per tipo di dato, di cui una sola piena
 (`models.py:3511–3516`). La memoria le ripeterebbe.

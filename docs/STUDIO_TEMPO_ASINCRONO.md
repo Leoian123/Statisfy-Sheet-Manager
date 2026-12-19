@@ -444,7 +444,7 @@ Per ognuna: la contraddizione, il principio TRIZ che la scioglie, e che cosa res
 
 7. **La frontiera costa** (`presenti.frontiera` legge fermi, eventi e conta). *Principio*: sostituire con un
    equivalente più economico (27, oggetti economici). Il seme usa la frontiera prudente: il presente più indietro fra
-   i PG in conta, con una sola istruzione e senza scrivere (scelta 5834). Al più nasce una copia in più, mai una in
+   i PG in conta, con una sola istruzione e senza scrivere (scelta 5841). Al più nasce una copia in più, mai una in
    meno; e nessuna memoria da tenere in pari.
 
 8. **Regni e luoghi hanno già una storia** (`regno_relazione.dall_ora/all_ora`, `possedimento_posizione.da_ora/a_ora`).
@@ -476,7 +476,7 @@ Tre tensioni nuove, trovate scrivendo il seme:
 
 ### 9.3 Che cosa fa l'MVP
 
-- La tabella delle copie (revisione 0138): portatore, `da`, `a`, lo stato in JSON.
+- La tabella delle copie (revisione 0142): portatore, `da`, `a`, lo stato in JSON.
 - Il seme dentro `vivi`, quando l'ora d'arrivo supera la frontiera.
 - `istantanee.leggi_a(db, portatore, T)`: lo stato a T, in un punto di salvataggio annullato.
 - PNG ed esemplari. Oggetti posseduti dentro la copia del loro portatore. Regni e luoghi no (tensione 8).
@@ -491,37 +491,37 @@ i giocatori lo giocano, ognuno al suo presente) e **in ordine di tempo** (come s
 secondo è il riferimento: la perdita è ciò che la lettura a T del primo dice di diverso dal secondo, campo per campo,
 divisa per causa (arrotondamento, contatto, correzione del Master, buco).
 
-### 9.5 Fatto (14/12, D543, D543-T, revisione 0138)
+### 9.5 Fatto (14/12, D561, D561-T, revisione 0142)
 
 Sul ramo `Post_Migrazione_1_istantanee`: la tabella delle copie, il seme nel tempo pigro, `tempo.leggi_a`, i test
-(`test_d543_istantanee.py`) e gli scenari. Al primo giro: 82 campi confrontati in 9 scenari; senza seme 29 diversi dal
+(`test_d561_istantanee.py`) e gli scenari. Al primo giro: 82 campi confrontati in 9 scenari; senza seme 29 diversi dal
 riferimento, col seme 2, entrambi voluti (il contatto e la correzione del Master). Nessuna perdita da arrotondamento
 negli scenari giocati: il riposo porta presto le risorse al massimo, e la domanda 2 resta da provare con scenari più
-lunghi senza riposo. Il passo dopo: le letture del giocatore dalla copia (scelta 5838).
+lunghi senza riposo. Il passo dopo: le letture del giocatore dalla copia (scelta 5845).
 
 ## 10. Le risposte del 14/12 e la radice 4
 
 ### 10.1 Che cosa è deciso
 
 Tesi e antitesi sull'idea presa da Versu (anteprima della riscrittura, grandezza del paradosso, fatti che dipendono da
-fatti), poi le domande all'autore ordinate per radici. Le risposte sono **D544–D548**:
+fatti), poi le domande all'autore ordinate per radici. Le risposte sono **D562–D566**:
 
-- **D544**: si scrive nel passato con un merge: pulito se non tocca il giocato (ciò che un PG ha visto o toccato), al
+- **D562**: si scrive nel passato con un merge: pulito se non tocca il giocato (ciò che un PG ha visto o toccato), al
   Master se lo tocca; si controllano l'entità e i fatti che la citano; il bersaglio reagisce a quell'ora. Si costruisce
-  a tre vie (D544-T): base = la copia, A = base senza gesto, B = base con il gesto, effetto = B − A.
-- **D545**: il tempo proprio di chi viaggia va solo avanti; il paradosso pesa per chi l'ha visto, quanto cambia (solo i
+  a tre vie (D562-T): base = la copia, A = base senza gesto, B = base con il gesto, effetto = B − A.
+- **D563**: il tempo proprio di chi viaggia va solo avanti; il paradosso pesa per chi l'ha visto, quanto cambia (solo i
   conflitti, con un peso per genere) e la fatica temporale, uno status a +10% sul costo degli incantesimi.
-- **D546**: la crescita dei PNG diventa un fatto datato con prima e dopo; chi è indietro non la vede; regni e luoghi
-  ricordano con le date (D546-T).
-- **D547**: quando si può reagire lo dice la condizione della reazione («vede chi attacca»).
-- **D548**: la differita atterra dopo l'ultima osservazione (domanda 6); si sommano misure di regni e luoghi,
+- **D564**: la crescita dei PNG diventa un fatto datato con prima e dopo; chi è indietro non la vede; regni e luoghi
+  ricordano con le date (D564-T).
+- **D565**: quando si può reagire lo dice la condizione della reazione («vede chi attacca»).
+- **D566**: la differita atterra dopo l'ultima osservazione (domanda 6); si sommano misure di regni e luoghi,
   reputazione, denaro e mercati, ma non ciò che è unico (domanda 7); un annuncio arriva al presente di ciascuno e conta
   come visto da allora (domanda 12).
 - **Correzione**: la tensione 9 della §9.2 e l'artefatto A005 dicono «domanda 2 aperta». È sbagliato: D38 (24/11) l'ha
   chiusa. La rigenerazione è un ritmo sul tempo trascorso, con i decimali (`rules.regen_gain`), e vivere a pezzi o
   tutto insieme dà lo stesso risultato. I conflitti finti del merge vengono invece dalle regole cambiate fra l'ora del
   cambio e oggi, e il merge a tre vie li toglie.
-- **Fatti che dipendono da fatti**: accantonati; li sostituisce «l'entità e i fatti che la citano» (D544).
+- **Fatti che dipendono da fatti**: accantonati; li sostituisce «l'entità e i fatti che la citano» (D562).
 
 ### 10.2 La radice 4: viaggiare nella storia fissata
 
@@ -531,7 +531,7 @@ paradosso di «Ritorno al futuro». Con le decisioni del 14/12 si scompone così
 1. **Il confine si sposta da solo.** La frontiera è il presente più indietro fra chi conta (D470): un PG che viaggia
    sotto la frontiera, se conta, la porta con sé, e la storia fissata torna in movimento. La domanda vera è se chi
    viaggia lì conta.
-2. **Il merge vale anche lì?** Sopra la frontiera il giocato è ciò che un PG ha visto o toccato (D544). Sotto, tutti
+2. **Il merge vale anche lì?** Sopra la frontiera il giocato è ciò che un PG ha visto o toccato (D562). Sotto, tutti
    hanno vissuto tutto, ma non tutti hanno visto tutto: il merge permetterebbe cambi puliti anche lì. Il costo è che per
    leggere com'era un'entità sotto la frontiera servirebbero ricordi di ogni cambio, anche con i presenti uguali: la
    «storia bitemporale per tutto» che la §4 aveva scartato.
@@ -540,12 +540,12 @@ paradosso di «Ritorno al futuro». Con le decisioni del 14/12 si scompone così
 4. **Il viaggiatore e la sua storia** (Marty che svanisce dalla foto): un cambio che toglie la ragione del viaggio o la
    storia di chi viaggia.
 
-### 10.3 La radice 4 chiusa: ogni viaggio è un ramo (D549)
+### 10.3 La radice 4 chiusa: ogni viaggio è un ramo (D567)
 
 La contraddizione era nel modello: la frontiera è una misura (il presente più indietro) e il canone la usava come muro
 per chi la misura; chi viaggiava sotto la portava con sé. La risposta dell'autore la stratifica: la frontiera va solo
 avanti, ogni viaggio apre un ramo che non la sposta, e attraversarla lo concede una passiva (D112). Il ramo si fonde al
-ritorno con il merge a tre vie (D544-T); i rami annidati si fondono a catena; la cronaca tiene il segno delle fusioni.
+ritorno con il merge a tre vie (D562-T); i rami annidati si fondono a catena; la cronaca tiene il segno delle fusioni.
 La memoria si tiene fino alla portata più lunga fra le passive (domanda 16 chiusa).
 
 Da costruire, in ordine: la frontiera a cricchetto; lo stato di un ramo che dura più sessioni (la strada più
@@ -554,16 +554,16 @@ sotto la portata. Nessuna domanda di regola aperta sul tempo asincrono, salvo i 
 
 ## 11. Il viaggio nel futuro (studio del 14/12)
 
-Il passato è deciso (D544–D549). Il futuro no: questa sezione lo ricava dalle stesse regole e lo confronta con i giochi
+Il passato è deciso (D562–D567). Il futuro no: questa sezione lo ricava dalle stesse regole e lo confronta con i giochi
 che ci hanno già provato. Niente qui è deciso: le domande sono in §11.5.
 
 ### 11.1 Che cosa hanno fatto altri
 
 | Gioco | Che cosa fa | Che cosa ci serve |
 |---|---|---|
-| **Achron** (strategia in tempo reale) | Le unità viaggiano avanti e indietro (*chronoport*). I cambi nel passato arrivano al presente con le **onde del tempo**, a velocità fissa; il futuro è una proiezione che si può ancora cambiare finché l'onda non passa. Ogni viaggio costa energia. | L'annuncio che arriva al presente di ciascuno (D548) è la nostra onda; il costo di ogni viaggio è la fatica temporale (D545). |
-| **Continuum** (gioco di ruolo, 1999) | Nessun mondo parallelo. Il paradosso (*frag*) colpisce chi cambia il proprio passato **o il futuro che ha già visto** (il suo *Yet*). La distanza percorribile dipende dal livello (*Span*). | Ciò che hai visto ti vincola: è la nostra osservazione che fissa (D542, D544), estesa al futuro. Lo *Span* è la portata come dato (D549). |
-| **TimeWatch** (GUMSHOE) | Ogni viaggio consuma un po' di stabilità cronale, «abbastanza da impedire salto dopo salto»; il paradosso ne consuma di più. | Uguale alla fatica temporale più il paradosso (D545). |
+| **Achron** (strategia in tempo reale) | Le unità viaggiano avanti e indietro (*chronoport*). I cambi nel passato arrivano al presente con le **onde del tempo**, a velocità fissa; il futuro è una proiezione che si può ancora cambiare finché l'onda non passa. Ogni viaggio costa energia. | L'annuncio che arriva al presente di ciascuno (D566) è la nostra onda; il costo di ogni viaggio è la fatica temporale (D563). |
+| **Continuum** (gioco di ruolo, 1999) | Nessun mondo parallelo. Il paradosso (*frag*) colpisce chi cambia il proprio passato **o il futuro che ha già visto** (il suo *Yet*). La distanza percorribile dipende dal livello (*Span*). | Ciò che hai visto ti vincola: è la nostra osservazione che fissa (D542, D562), estesa al futuro. Lo *Span* è la portata come dato (D567). |
+| **TimeWatch** (GUMSHOE) | Ogni viaggio consuma un po' di stabilità cronale, «abbastanza da impedire salto dopo salto»; il paradosso ne consuma di più. | Uguale alla fatica temporale più il paradosso (D563). |
 | **Tavoli aperti e West Marches** | Ogni personaggio ha la sua data e la porta in pari prima di unirsi a una spedizione; il tempo saltato si riassume con prove o attività di riposo. | È il presente di ciascuno (D468) e il recupero (D541). |
 
 Nessuno dei quattro ha un mondo condiviso e persistente in cui **ciò che un viaggiatore vede nel futuro vincola chi ci
@@ -576,17 +576,17 @@ Dal presente P di chi viaggia:
 1. **Da P fino al presente più avanzato** (Erica che salta fino a Brann). È tempo già vissuto da altri, non da lei.
    Andarci non riscrive nulla: arrivata lì, Erica è allo stesso presente di Brann e agisce come chiunque, con i contatti
    di sempre. Ci sono già due modi di arrivarci: il **recupero** (D541), che fa vivere il tempo (riposo, routine) e
-   quindi muove il tempo proprio, e un **salto** con Tempus, che sposta il presente senza farlo vivere. Per D545 il salto
+   quindi muove il tempo proprio, e un **salto** con Tempus, che sposta il presente senza farlo vivere. Per D563 il salto
    non ricarica né rigenera nulla: si arriva com'eri. Il tratto saltato non ha fatti: dov'era Erica lo racconta il
    Master.
 2. **Oltre il presente più avanzato** (il futuro che nessuno ha vissuto). Chi ci arriva diventa il più avanzato, come
    oggi Brann quando vive più degli altri: PNG ed esemplari vivono fino al suo presente (D388), il calendario e gli
-   inneschi scattano al suo presente (D472). Il punto delicato: **ciò che vede e tocca è giocato** (D542, D544), quindi
+   inneschi scattano al suo presente (D472). Il punto delicato: **ciò che vede e tocca è giocato** (D542, D562), quindi
    fissa quel futuro per chi ci arriverà dopo. È lo *Yet* di Continuum, ma per tutto il tavolo. Il secondo punto
    delicato: il Master può non aver ancora preparato il mondo lì (gli eventi che muove all'ora del mondo).
 3. **Il ritorno dal futuro.** Tornare al punto di partenza è un viaggio nel passato, dentro la zona in movimento: un
-   ramo (D549). Ciò che ha fatto nel futuro l'ha vissuto lui, quindi è giocato: contraddirlo tornando indietro è un
-   conflitto, come il caso di Marty (D549). Ciò che sa non è una scrittura: lo porta con sé senza costo.
+   ramo (D567). Ciò che ha fatto nel futuro l'ha vissuto lui, quindi è giocato: contraddirlo tornando indietro è un
+   conflitto, come il caso di Marty (D567). Ciò che sa non è una scrittura: lo porta con sé senza costo.
 
 ### 11.3 La simmetria
 
@@ -595,7 +595,7 @@ il mondo è vissuto almeno da qualcuno. Fuori ci sono due margini, e il passato 
 
 | Margine | Che cosa c'è | Regola |
 |---|---|---|
-| Sotto la frontiera | la storia fissata, vissuta da tutti | solo con una passiva, fino alla sua portata (D549) |
+| Sotto la frontiera | la storia fissata, vissuta da tutti | solo con una passiva, fino alla sua portata (D567) |
 | Oltre il presente più avanzato | il futuro che nessuno ha vissuto | da decidere: la simmetria suggerisce una passiva, con la sua portata |
 
 Con la simmetria Tempus resta un pezzo solo: di base si muove dove qualcuno ha vissuto, e le passive aprono i due
@@ -603,12 +603,12 @@ margini.
 
 ### 11.4 Ramo o no
 
-D549 dice che ogni viaggio apre un ramo, che si fonde quando il viaggio finisce. Per il futuro ci sono due letture:
+D567 dice che ogni viaggio apre un ramo, che si fonde quando il viaggio finisce. Per il futuro ci sono due letture:
 
 - **Il salto di sola andata** finisce appena arrivato: il ramo si fonde subito, cioè non c'è. Erica è semplicemente più
   avanti.
 - **L'andata e ritorno** è un ramo solo: ciò che Erica fa nel futuro resta nel ramo e diventa vero quando torna. Finché
-  è lì, chi è allo stesso presente non la incontra nel mondo comune. È coerente con D549, ma strano al tavolo: Brann e
+  è lì, chi è allo stesso presente non la incontra nel mondo comune. È coerente con D567, ma strano al tavolo: Brann e
   Erica allo stesso giorno 12 non si vedrebbero.
 
 La prima lettura è più semplice e non chiede pezzi nuovi oltre al ramo del ritorno (§11.2, punto 3).
@@ -618,7 +618,7 @@ La prima lettura è più semplice e non chiede pezzi nuovi oltre al ramo del rit
 1. **Fino a chi è più avanti**: oltre al recupero (D541), Tempus può far saltare il presente senza vivere il tempo?
 2. **Oltre tutti**: di base no e lo apre una passiva con la sua portata (la simmetria), oppure basta Tempus, oppure non
    si può?
-3. **Ciò che chi è nel futuro vede e tocca** fissa il futuro per chi arriva dopo (giocato, D544), resta una possibilità
+3. **Ciò che chi è nel futuro vede e tocca** fissa il futuro per chi arriva dopo (giocato, D562), resta una possibilità
    che si può ancora cambiare (come la proiezione di Achron), o diventa vero solo quando torna?
 4. **L'andata e ritorno**: il salto di sola andata non è un ramo e il ritorno è un ramo nel passato (§11.4, prima
    lettura), oppure tutto il viaggio è un ramo solo?

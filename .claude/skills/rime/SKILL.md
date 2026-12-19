@@ -130,7 +130,7 @@ ritrova da solo.
 
 | Categoria | Causa tipica | Risoluzione |
 |---|---|---|
-| `decisione_inesistente` | Il prefisso sbagliato: «D3950» per «scelta 3950» | Correggi il rimando e annotalo. Per un numero futuro scrivi «D550 e seguenti». Negli altri casi cerca con `git log -S`, e chiedi solo se non trovi nulla. |
+| `decisione_inesistente` | Il prefisso sbagliato: «D3950» per «scelta 3950» | Correggi il rimando e annotalo. Per un numero futuro scrivi «D568 e seguenti». Negli altri casi cerca con `git log -S`, e chiedi solo se non trovi nulla. |
 | `parte_inesistente` | Si cita `Dn-T` ma la decisione non è stata divisa | Cita `Dn`. |
 | `scelta_inesistente` | Il blocco sta in un file di passo in `archivio/` con un altro formato | Lo strumento legge anche `**N — `. Se manca davvero, trova il blocco con `git log -S'N. **'`. |
 | `numero_riusato` | Due lavori paralleli hanno usato lo stesso blocco | Non rinumerare. Elenca il numero nella tabella «Numeri riusati» dell'indice delle scelte, e i rimandi vivi nominano il blocco. |
@@ -150,7 +150,7 @@ ritrova da solo.
   giro prende un numero nuovo (una decisione di processo), la prenotazione va spostata. Lo strumento la segnala come
   `prenotazione_occupata`.
 - **Le intestazioni che mentono.** L'intervallo scritto nel titolo di un blocco può essere più stretto dei numeri che
-  contiene (il blocco 5820 «5820–5829» arriva a 5839). Non si corregge il titolo: l'indice riporta l'intervallo vero.
+  contiene (il blocco 5820 «5820–5829» arriva a 5846). Non si corregge il titolo: l'indice riporta l'intervallo vero.
 - **I testi immutabili.** Sono decisioni, scelte e `INVENTARI.md`. Un percorso di codice che lì non esiste più è storia,
   non un errore. Un rimando che punta al posto sbagliato (un prefisso, un file spostato) invece si corregge.
 - **I falsi positivi dello strumento.** Prima di correggere cento righe uguali, guardane tre. Per esempio: link con

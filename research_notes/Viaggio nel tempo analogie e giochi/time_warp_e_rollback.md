@@ -5,7 +5,7 @@ testo estratto dai PDF), l'header e la guida di GGPO, la documentazione di GGRS,
 Jefferson 1985 esiste solo come scansione (copia LLNL, non leggibile come testo): le sue frasi arrivano dal riassunto
 con citazioni di Adrian Colyer, quindi sono **secondarie** (citazioni fedeli ma non verificate sulla pagina).
 Breathing Time Buckets e Moving Time Window: articoli originali non raggiunti; ciò che ne dico è segnato «a memoria» o
-«secondario». Lato STATISFY ho letto D543–D549 in `docs/migrazione/DECISIONI_GAME_DESIGN.md` (righe 5223–5348) e
+«secondario». Lato STATISFY ho letto D561–D567 in `docs/migrazione/DECISIONI_GAME_DESIGN.md` (righe 5223–5348) e
 `docs/STUDIO_TEMPO_ASINCRONO.md` §11 (righe 555–631).
 
 Tabella di sintesi della corrispondenza (dettagli e fonti nelle sezioni):
@@ -21,10 +21,10 @@ Tabella di sintesi della corrispondenza (dettagli e fonti nelle sezioni):
 | lazy re-evaluation | — (salto della ricomputazione pigra) | utile solo per le letture |
 | output commit | giocato | **invertito**: TW non mostra nulla prima del commit, STATISFY mostra tutto e poi gestisce il conflitto |
 | eventi sopra GVT provvisori | futuro ipotetico | regge, ma il commit va legato alla frontiera, non all'ora del mondo |
-| risk-free / BTB (messaggi trattenuti) | ramo visibile solo a chi c'è (D549) | regge bene |
-| throttling / scheduling contro chi fa rollback | fatica temporale (D545) | regge |
+| risk-free / BTB (messaggi trattenuti) | ramo visibile solo a chi c'è (D567) | regge bene |
+| throttling / scheduling contro chi fa rollback | fatica temporale (D563) | regge |
 | finestra mobile (MTW), max prediction frames | ampiezza della zona in movimento | manca in STATISFY |
-| spettatori con soli input confermati | chi è fuori dal ramo lo vede alla fusione (D549, D548) | regge |
+| spettatori con soli input confermati | chi è fuori dal ramo lo vede alla fusione (D567, D566) | regge |
 | checksum / SyncTest | — | manca: idea per i test |
 
 ## 1. Il GVT corrisponde davvero alla frontiera (minimo dei tempi locali, monotono)? Che cosa si rompe?
@@ -65,9 +65,9 @@ non si torna mai.
   evento alle 10:45 a JFK si elabora insieme a uno alle 10:00 a SAN — [Fujimoto, Synchronous Algorithms
   II](https://sigsim.acm.org/conf/mskr/Courseware/Fujimoto/Slides/FujimotoSlides-10-SynchronousAlgorithms2.pdf).
 - STATISFY: «La frontiera va solo avanti. Resta il presente più indietro fra chi conta, ma non torna mai indietro: chi
-  viaggia nel passato non la sposta»; sotto la frontiera si va solo con una passiva — D549,
+  viaggia nel passato non la sposta»; sotto la frontiera si va solo con una passiva — D567,
   `docs/migrazione/DECISIONI_GAME_DESIGN.md:5328-5332`.
-- STATISFY: il ramo si fonde quando il viaggio finisce; sopra la frontiera si apre con Tempus — D549, righe 5330-5338.
+- STATISFY: il ramo si fonde quando il viaggio finisce; sopra la frontiera si apre con Tempus — D567, righe 5330-5338.
 
 ### Inferences
 - **LVT = presente del PG regge.** Anche «PG che non conta» ha un equivalente esatto: l'LP senza messaggi con clock
@@ -76,16 +76,16 @@ non si torna mai.
   rientra alla frontiera, o il suo rientro è un viaggio con passiva). Non ho trovato nelle decisioni lette come si
   rientra fra «chi conta».
 - **Il buco principale: i rami aperti sono messaggi in transito.** Un ramo aperto all'ora T (sopra la frontiera, per
-  D549) porterà una scrittura a T quando si fonde. In Time Warp un messaggio in volo con timestamp T trattiene il GVT
-  ≤ T; con la frontiera di D549 («chi viaggia non la sposta») gli altri PG possono superare T, la frontiera sale oltre T
+  D567) porterà una scrittura a T quando si fonde. In Time Warp un messaggio in volo con timestamp T trattiene il GVT
+  ≤ T; con la frontiera di D567 («chi viaggia non la sposta») gli altri PG possono superare T, la frontiera sale oltre T
   e la fusione arriva **nella storia fissata** senza passiva. Correzione alla Time Warp: frontiera = min(presenti di
   chi conta, ora d'origine dei rami aperti, ora delle conseguenze differite non ancora atterrate). Resta monotona,
   perché un ramo si apre solo sopra la frontiera: viene solo trattenuta. Alternativa: dichiarare che una fusione
-  finita sotto la frontiera è come un viaggio con passiva. È un punto da proporre all'autore (tocca D549), non da
+  finita sotto la frontiera è come un viaggio con passiva. È un punto da proporre all'autore (tocca D567), non da
   scegliere.
 - **La passiva sotto la frontiera rompe l'analogia.** In TW sotto il GVT il passato è commesso e i fossili sono
   buttati. In STATISFY il punto davvero irreversibile («lower bound on any future rollback», Fujimoto) è
-  **frontiera − portata massima della campagna**: è quello il GVT nel senso di Fujimoto, e coincide con dove D549 butta
+  **frontiera − portata massima della campagna**: è quello il GVT nel senso di Fujimoto, e coincide con dove D567 butta
   le copie. La frontiera è invece il GVT «di base», per chi non ha la passiva.
 - **Monotonia decretata vs derivata.** In TW la monotonia regge perché nessuno straggler può avere timestamp sotto il
   GVT (il GVT li conta). In STATISFY la monotonia è una regola: va bene, ma tutto ciò che può scrivere sotto (passiva,
@@ -147,9 +147,9 @@ frontiera.
   **reverse computation**: si calcola l'inverso invece di salvare — [Fujimoto, State
   Saving](https://sigsim.acm.org/conf/mskr/Courseware/Fujimoto/Slides/FujimotoSlides-14-TimeWarpStateSaving.pdf).
 - STATISFY: «Quanto indietro è un dato della passiva… Il mondo ricorda com'erano le cose fino alla portata più lunga fra
-  le passive della campagna; sotto non ricorda nulla» — D549, righe 5333-5335. «Si ricorda com'era prima di ogni
-  cambio» — D543, riga 5234. Fatica temporale: +10% al costo degli incantesimi, ogni viaggio ne aggiunge — D545,
-  righe 5273-5275; D549 riga 5342.
+  le passive della campagna; sotto non ricorda nulla» — D567, righe 5333-5335. «Si ricorda com'era prima di ogni
+  cambio» — D561, riga 5234. Fatica temporale: +10% al costo degli incantesimi, ogni viaggio ne aggiunge — D563,
+  righe 5273-5275; D567 riga 5342.
 
 ### Inferences
 - **Portata = orizzonte della fossil collection, non una finestra di ottimismo.** In TW si butta sotto il GVT; in
@@ -157,13 +157,13 @@ frontiera.
 - **Conseguenza da segnalare**: la portata più lunga della campagna decide la memoria di tutti. In TW la memoria è
   legata a quanto gli LP corrono avanti; qui anche a quanto lontano arriva la passiva più forte. Una passiva nuova con
   portata maggiore non può recuperare copie già buttate: va detto all'autore che alzare la portata vale solo da allora
-  in avanti (è conforme a D549 «sotto non ricorda nulla», ma va scritto).
-- **D543 è salvataggio incrementale** (change log con il valore di prima). La copia a T usata come base del merge è un
+  in avanti (è conforme a D567 «sotto non ricorda nulla», ma va scritto).
+- **D561 è salvataggio incrementale** (change log con il valore di prima). La copia a T usata come base del merge è un
   checkpoint. La lezione del *coast forward*: ricalcolare lo stato da un checkpoint (il tempo pigro dei PNG, D388) deve
   **spegnere gli effetti collaterali** (inneschi, annunci, conseguenze): se il calcolo pigro fa scattare un innesco ogni
   volta che si legge, lo fa scattare due volte. Da controllare nel codice e da coprire con un test.
 - **Storage optimal**: basta conservare ciò che attraversa il confine (inviato sotto, atterra sopra). In STATISFY sono
-  le conseguenze differite e gli annunci non ancora arrivati (D548): devono sopravvivere alla potatura delle copie.
+  le conseguenze differite e gli annunci non ancora arrivati (D566): devono sopravvivere alla potatura delle copie.
 - **Ciò che manca: una finestra (MTW).** Più la zona in movimento è larga (frontiera → presente più avanzato), più ciò
   che è giocato cresce e più i merge vanno al Master: è l'equivalente del rollback thrashing. Una regola del Master
   (D26, seme provvisorio) «distanza massima dalla frontiera», oltre la quale chi è avanti aspetta o chi è indietro
@@ -173,14 +173,14 @@ frontiera.
   rollback.
 - **La fatica temporale è throttling** del tipo «scheduling-based: discriminate against LPs rolling back too much»:
   penalizza chi provoca riscritture ripetute. Corrispondenza buona.
-- **BTB / risk-free = il ramo di D549**: chi è nel ramo agisce in modo ottimistico ma nessun effetto esce verso gli
+- **BTB / risk-free = il ramo di D567**: chi è nel ramo agisce in modo ottimistico ma nessun effetto esce verso gli
   altri prima della fusione; quindi niente annullamenti a catena verso terzi. È la scelta che in letteratura elimina gli
   antimessaggi.
 
 ### Gaps
 - Testo di Jefferson 1990 (cancelback), Sokol 1988 (MTW) e Steinman (BTB) non letti: definizioni da fonti secondarie o
   a memoria.
-- Non so se STATISFY abbia già un limite all'ampiezza della zona in movimento: non l'ho trovato in D543–D549.
+- Non so se STATISFY abbia già un limite all'ampiezza della zona in movimento: non l'ho trovato in D561–D567.
 
 ## 3. Lazy cancellation e lazy re-evaluation: definizioni esatte; il merge pulito è una delle due?
 
@@ -216,7 +216,7 @@ dell'insieme letto), che Jefferson cita fra le applicazioni del Virtual Time.
   sull'abstract](https://www.academia.edu/123891749/Virtual_time).
 - STATISFY: merge pulito se il cambio non tocca il giocato; giocato = ciò che un PG ha visto o toccato dopo l'ora del
   cambio; si controllano l'entità cambiata e i fatti che la citano, le conseguenze più lontane le racconta il Master;
-  «L'effetto del cambio è solo ciò che il gesto cambia» — D544, righe 5247-5254. Contano come osservazione le letture
+  «L'effetto del cambio è solo ciò che il gesto cambia» — D562, righe 5247-5254. Contano come osservazione le letture
   che mostrano lo stato di un'entità — D542, righe 5213-5216.
 
 ### Inferences
@@ -228,7 +228,7 @@ dell'insieme letto), che Jefferson cita fra le applicazioni del Virtual Time.
   cancellation: conflitto solo se **il valore osservato** in A differisce da quello in B. Richiede di salvare che cosa
   è stato mostrato, non solo che l'entità è stata vista: è un cambio del modello del giocato, da chiedere all'autore.
 - **Differenza 2, la cascata.** In TW gli antimessaggi si propagano da soli a tutti i dipendenti (fino al GVT, «no
-  domino effect» oltre l'inizio). D544 taglia la cascata al primo livello (entità + fatti che la citano) e affida il
+  domino effect» oltre l'inizio). D562 taglia la cascata al primo livello (entità + fatti che la citano) e affida il
   resto al racconto: è una difesa voluta contro il rollback a catena, che TW non ha.
 - **Differenza 3, la riesecuzione.** Per calcolare B bisogna rigiocare sopra base + gesto i fatti dei PG datati dopo T
   (D540). In TW e in GGPO la riesecuzione con gli stessi input è sempre valida; qui un input di un giocatore può
@@ -240,7 +240,7 @@ dell'insieme letto), che Jefferson cita fra le applicazioni del Virtual Time.
 
 ### Gaps
 - Non ho la definizione originale di Gafni (1988) della lazy cancellation: uso le slide di Fujimoto.
-- Non ho verificato nel codice (`D544-T` è «da costruire») come si intende calcolare A e B.
+- Non ho verificato nel codice (`D562-T` è «da costruire») come si intende calcolare A e B.
 
 ## 4. Output commit: regola esatta; «ciò che un giocatore ha visto» è equivalente?
 
@@ -264,23 +264,23 @@ della rollback netcode, che mostra subito i frame speculativi e corregge a vista
   README](https://raw.githubusercontent.com/pond3r/ggpo/master/doc/README.md).
 - Gli artefatti visibili della correzione: i personaggi possono «suddenly jump around a little bit», le mosse remote
   appaiono già avanzate di qualche frame — [Infil, Rollback Netcode](https://words.infil.net/w02-netcode-p4.html).
-- STATISFY: «Il giocato è ciò che un PG ha visto o toccato (D481, D542), dopo l'ora del cambio» — D544, riga 5250;
+- STATISFY: «Il giocato è ciò che un PG ha visto o toccato (D481, D542), dopo l'ora del cambio» — D562, riga 5250;
   «La cronaca resta com'era, con il segno della fusione… il diario di Lyra dice ancora "morto", con "fuso dal ramo di
-  Erica"» — D549, righe 5345-5346; «La storia di chi viaggia è giocato» — D549, riga 5347.
+  Erica"» — D567, righe 5345-5346; «La storia di chi viaggia è giocato» — D567, riga 5347.
 
 ### Inferences
 - **Giocato = l'insieme degli output già eseguiti prima del commit.** In TW questo insieme è vuoto per costruzione. In
   STATISFY non può esserlo, perché il gioco consiste nel mostrare il mondo ai giocatori sopra la frontiera; l'unica
   alternativa TW (non mostrare nulla finché la frontiera non passa) bloccherebbe chi è avanti. Quindi la scelta di
   STATISFY è obbligata, non un difetto.
-- **La cronaca con il segno della fusione (D263, D549) è il «teletrasporto» della netcode** reso narrativo: la
+- **La cronaca con il segno della fusione (D263, D567) è il «teletrasporto» della netcode** reso narrativo: la
   correzione resta visibile invece di essere nascosta. Coerente con D263 (ciò che è chiuso resta come storia).
 - **Idea da TW, «tratta come I/O ciò che è irreversibile»**: fra gli effetti di un ramo, quelli irreversibili per il
   mondo (morte di un PG, un annuncio a tutti, la distruzione di un oggetto unico) potrebbero essere trattenuti fino
-  alla fusione, come gli errori in TW non abortiscono finché non sono commessi. D549 già lo fa per la visibilità (chi è
+  alla fusione, come gli errori in TW non abortiscono finché non sono commessi. D567 già lo fa per la visibilità (chi è
   fuori dal ramo non lo vede prima della fusione), quindi è più una conferma che una proposta.
 - **Dove l'equivalenza cede**: in TW l'output è un fatto binario (eseguito o no). Il giocato di STATISFY ha un peso (il
-  paradosso per «chi l'ha visto», D545): più osservatori, più costo. TW non ha nulla del genere; è un'aggiunta di
+  paradosso per «chi l'ha visto», D563): più osservatori, più costo. TW non ha nulla del genere; è un'aggiunta di
   STATISFY, non un'analogia.
 
 ### Gaps
@@ -323,7 +323,7 @@ ancora deciso (studio §11.5, domande aperte).
   accelera — [GGRS sessions](https://docs.rs/crate/ggrs/latest/source/docs/sessions.md). GGPO: `GGPO_MAX_SPECTATORS`
   = 32 — [ggponet.h](https://raw.githubusercontent.com/pond3r/ggpo/master/src/include/ggponet.h).
 - STATISFY: recupero a forfait con le routine approvate (D381) — D541, righe 5198-5203; chi è fuori dal ramo lo scopre
-  alla fusione «come un annuncio» — D549, riga 5343; un annuncio arriva a ciascuno al suo presente — D548, riga 5318.
+  alla fusione «come un annuncio» — D567, riga 5343; un annuncio arriva a ciascuno al suo presente — D566, riga 5318.
 - STATISFY, futuro: lo studio §11 non è deciso; domanda aperta se ciò che chi è nel futuro vede «fissa il futuro per
   chi arriva dopo», «resta una possibilità che si può ancora cambiare (come la proiezione di Achron)», o vale solo al
   ritorno — `docs/STUDIO_TEMPO_ASINCRONO.md:621-622`.
@@ -346,13 +346,13 @@ ancora deciso (studio §11.5, domande aperte).
   proporre il recupero a chi è indietro (D541).
 - **Ritardo d'ingresso**: equivale a datare ogni gesto un po' più avanti per lasciare tempo agli altri. Al tavolo non ha
   senso: non lo propongo.
-- **Spettatori con soli input confermati = D549 e D548**: chi non è nel ramo lo vede solo fuso, e l'annuncio arriva al
+- **Spettatori con soli input confermati = D567 e D566**: chi non è nel ramo lo vede solo fuso, e l'annuncio arriva al
   suo presente. Corrispondenza buona; il «catch-up» degli spettatori è il recupero di D541.
 - **Checksum e SyncTest sono l'idea più concreta per i test**: rigiocare dalla copia a T i fatti datati fino a oggi
   (il calcolo di A del merge) e confrontare con lo stato vero. Se differiscono, il motore non è deterministico e la base
   del merge è sbagliata: ogni merge diventerebbe falso. Un test «SyncTest» che lo fa su un seme di prova sarebbe la
-  verifica di D544-T. *Sparse saving* (salva solo all'ultimo frame confermato) corrisponde a tenere copie solo alla
-  frontiera e alle sue portate: conferma la scelta di D549.
+  verifica di D562-T. *Sparse saving* (salva solo all'ultimo frame confermato) corrisponde a tenere copie solo alla
+  frontiera e alle sue portate: conferma la scelta di D567.
 - **Dove l'analogia cede**: GGPO assume un motore deterministico e input sempre validi, finestre di 100 ms e due
   giocatori; STATISFY ha giorni di gioco, molti PG, un Master che decide e input che possono diventare impossibili. Il
   rollback in GGPO è invisibile e gratuito; in STATISFY il viaggio è una meccanica con un costo (fatica, paradosso).

@@ -20,7 +20,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | M1–M8 (modello), R1–R11 (regole) | **Aperte.** R5 e R6 sono le stesse domande G3 e 10 della spec: una risposta vale per tutte e due |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | 1–4 | **Aperte**, quando si farà il denaro |
-| [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D549. Il viaggio nel futuro (§11.5) continua nella spec |
+| [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
 | [Visione](STUDIO_VISIONE.md) §8 (D354) | — | Chiuse: D371 |
 | [Calendario](STUDIO_CALENDARIO.md) §7 | — | Chiuse: D380 |
 | [Routine](STUDIO_ROUTINE.md) §5 | — | Chiuse: D381 |

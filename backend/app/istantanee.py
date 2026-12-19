@@ -1,4 +1,4 @@
-"""**Le istantanee del tempo asincrono: il seme** (D543, D543-T; studio del tempo asincrono §9, artefatto A005).
+"""**Le istantanee del tempo asincrono: il seme** (D561, D561-T; studio del tempo asincrono §9, artefatto A005).
 
 Un PG indietro deve leggere un PNG o un esemplare com'era al suo presente, anche se un PG più avanti lo ha già fatto
 vivere oltre. Il seme è una **copia dello stato presa prima che cambi**:
@@ -19,7 +19,7 @@ cambia solo con la progressione (gradi, statistiche, titoli) non c'è. Regni e l
 modo loro (tensione 8 dello studio, da chiedere).
 
 Le copie sotto la frontiera non si buttano ancora: la seconda metà della domanda 16 è aperta (Da confermare,
-D543-T).
+D561-T).
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from . import memo
 from .models import Base, CreaturaIstanza, Istantanea, Npc, TempoVissuto
 
 # Le tabelle con una colonna `portatore_id` che il tempo e il gesto cambiano: risorse, status addosso, ricariche,
-# scudo speso, scatti dei tratti, oggetti posseduti. **Per nome, a livello di schema** (scelta 5836): la copia tratta
+# scudo speso, scatti dei tratti, oggetti posseduti. **Per nome, a livello di schema** (scelta 5843): la copia tratta
 # le righe come dati, senza leggerne le regole, come `persone._ripunta`; le regole di ogni tabella restano al suo
 # modulo (ricariche, status_istanze, oggetti), che nessun altro importa.
 TABELLE = ("pg_risorsa", "status_istanza", "ricarica", "passiva_spesa", "tratto_scatto", "oggetto_istanza")

@@ -2523,10 +2523,10 @@ due tipi di richiesta nuovi, `recupero` e `progresso_routine`, nel vincolo dei t
   della richiesta.
 - *Come è fatto.* Scelte tecniche 5823–5829.
 
-## D543-T — Il seme delle istantanee (parte tecnica)
+## D561-T — Il seme delle istantanee (parte tecnica)
 
-Realizza **D543** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), l'MVP chiesto dall'autore il 14/12 sullo
-studio di fattibilità (artefatto A005, studio del tempo asincrono §9, con TRIZ su ogni tensione). Revisione **0138**: la
+Realizza **D561** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), l'MVP chiesto dall'autore il 14/12 sullo
+studio di fattibilità (artefatto A005, studio del tempo asincrono §9, con TRIZ su ogni tensione). Revisione **0142**: la
 tabella `istantanea`.
 
 - **La copia** (`app/istantanee.py`): lo stato di un PNG o di un esemplare (le righe di risorse, status addosso con le
@@ -2541,21 +2541,21 @@ tabella `istantanea`.
 - **Fuori dall'MVP**: le letture del giocatore (gesto, visione, vista dello scontro) non passano ancora dalla copia;
   regni e luoghi; «Annulla» che toglie le copie del round; la rotta del Master «il mondo a un'ora».
 - **Gli scenari** (`scripts/istantanee_scenari.py`) misurano la perdita contro un riferimento giocato in ordine di tempo.
-- *Come è fatto.* Scelte tecniche 5833–5839.
+- *Come è fatto.* Scelte tecniche 5840–5846.
 
 ---
 
-## D544-T — Il merge a tre vie (parte tecnica, da costruire)
+## D562-T — Il merge a tre vie (parte tecnica, da costruire)
 
-Realizzerà **D544** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)) quando ci sarà Tempus. Scelta di costruzione
+Realizzerà **D562** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)) quando ci sarà Tempus. Scelta di costruzione
 (D31), proposta il 14/12 e accettata dall'autore insieme alla risposta.
 
-- **Come git**: la **base** è la copia dell'entità all'ora del cambio (D543-T); **A** è la base fatta vivere fino a oggi
+- **Come git**: la **base** è la copia dell'entità all'ora del cambio (D561-T); **A** è la base fatta vivere fino a oggi
   senza il gesto, **B** con il gesto. L'effetto del gesto è **B − A**: le regole cambiate fra quell'ora e oggi
   (crescita, catalogo) valgono per tutte e due e si annullano.
 - **Pulito** se nessun campo di B − A, né un fatto che cita l'entità dopo quell'ora, è stato visto o toccato da un PG
   (`tocco_tempo`, D481, D542): si applica B − A allo stato vero. Altrimenti è un conflitto e va al Master, con B − A
-  come anteprima e come misura di «quanto cambia» (D545).
+  come anteprima e come misura di «quanto cambia» (D563).
 - Due passaggi del tempo pigro nello stesso punto di salvataggio annullato di `tempo.leggi_a`.
 - La reazione del bersaglio si valuta sulla base, all'ora del cambio (le ricariche sono nella copia).
 - **Da verificare prima del codice**: che dentro un punto di salvataggio annullato le pulizie fatte prima del
@@ -2564,9 +2564,9 @@ Realizzerà **D544** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)) quan
 
 ---
 
-## D546-T — Il registro della crescita dei PNG, le date di regni e luoghi (parte tecnica, da costruire)
+## D564-T — Il registro della crescita dei PNG, le date di regni e luoghi (parte tecnica, da costruire)
 
-Realizzerà **D546** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)); modello deciso dall'autore il 14/12.
+Realizzerà **D564** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)); modello deciso dall'autore il 14/12.
 
 - **Un registro nuovo**, accanto agli undici che restano intatti: ogni cambio di crescita di un PNG (livello, gradi,
   statistiche, titoli, talenti, classi) è un fatto datato al presente di chi lo fa (D540), con prima e dopo.
@@ -2667,7 +2667,7 @@ Il codice non è ancora cominciato.
 
 ---
 
-### D550 — Le scelte tecniche: un file per blocco, una riga per scelta, un controllo che le misura
+### D568 — Le scelte tecniche: un file per blocco, una riga per scelta, un controllo che le misura
 
 > **Da confermare dall'autore.** Proposta dal primo giro della skill /rime (15/12/2026), su richiesta dell'utente
 > («togliere quante più regole rotte possibile, mantenere tutte le regole coerenti, mantenere il programma stabile»).
@@ -2691,7 +2691,7 @@ Il codice non è ancora cominciato.
 ## Scelte tecniche
 
 Prese da chi implementa secondo D31: nessuna cambia ciò che succede al tavolo. Dal 15/12/2026 stanno in un file per
-blocco in [scelte/](scelte/INDICE.md), con l'indice e la regola per scriverne una nuova (D550, da confermare). Il
+blocco in [scelte/](scelte/INDICE.md), con l'indice e la regola per scriverne una nuova (D568, da confermare). Il
 testo è quello che stava qui, parola per parola.
 
 ---

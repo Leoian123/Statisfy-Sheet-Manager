@@ -32,11 +32,11 @@ strumento finale (`scripts/coerenza_base.py`) sul commit di partenza.
 - Le regole sugli artefatti vanno dal `CLAUDE.md` a `.claude/rules/artefatti.md`, caricate solo quando si lavora in
   `docs/artefatti/`.
 
-**Coerenza all'indietro.** `SPEC_VIAGGIO_NEL_TEMPO.md` riservava «D550 e seguenti» alle risposte del 14/12. D550 ora è
-la decisione di questo giro, quindi la spec dice «D551 e seguenti». Due rimandi alla scelta 3001, che è un numero
+**Coerenza all'indietro.** `SPEC_VIAGGIO_NEL_TEMPO.md` riservava «D568 e seguenti» alle risposte del 14/12. D568 ora è
+la decisione di questo giro, quindi la spec dice «D569 e seguenti». Due rimandi alla scelta 3001, che è un numero
 riusato, ora dicono «degli oggetti».
 
-**Decisione di processo nuova: D550, da confermare.** Le scelte vanno un file per blocco e una riga per scelta, la
+**Decisione di processo nuova: D568, da confermare.** Le scelte vanno un file per blocco e una riga per scelta, la
 base si misura con un programma e un numero riusato non si rinumera.
 
 **Resta.**

@@ -72,7 +72,7 @@ Rispondi in ordine; la prima risposta «sì» decide.
 |---|---|
 | il tuo modo di lavorare (strumenti, ordine dei passi, subagenti) | Decidi: la strada che porta al risultato con meno fatica. Non chiedere. |
 | un valore che il Master può cambiare dall'interfaccia | Usa un valore di partenza, annotalo come seme provvisorio (D26), vai avanti. Non chiedere. |
-| un dettaglio innocuo: comportamento identico, facile da disfare, nessun modello nuovo | Decidi e annotalo in una riga nel file del blocco del tuo lavoro in `docs/migrazione/scelte/` (come: `scelte/INDICE.md`; D31, D550). |
+| un dettaglio innocuo: comportamento identico, facile da disfare, nessun modello nuovo | Decidi e annotalo in una riga nel file del blocco del tuo lavoro in `docs/migrazione/scelte/` (come: `scelte/INDICE.md`; D31, D568). |
 | una regola del gioco, il modello dei dati, un vocabolario chiuso, un'entità o un campo nuovo | **Chiedi prima di scrivere il codice**, dicendo che cosa cambia e che cosa diventa difficile da disfare. Nel dubbio, è questo caso. Precisa D31 (parole dell'utente, 27/11). La risposta dell'autore va in `DECISIONI_GAME_DESIGN.md` se è una regola, in `DECISIONI_TECNICHE.md` se è il modo di realizzarla. |
 
 Se l'utente è assente e ha chiesto di andare avanti, per l'ultima riga segui questa scala:
@@ -105,7 +105,7 @@ Se l'utente è assente e ha chiesto di andare avanti, per l'ultima riga segui qu
 - **D119-P**: «che cosa deve succedere in questo caso?» non si chiede. Si chiede solo quale pezzo manca.
 - **D365**: il pet in combattimento sta nel passo 2 dei famigli, dopo la visione (D354).
 - **D460**: le domande ancora aperte per l'autore stanno in `docs/migrazione/DOMANDE_IN_SOSPESO.md`.
-- **D550** (da confermare): le scelte tecniche stanno in un file per blocco. Prima di consegnare un lavoro che tocca
+- **D568** (da confermare): le scelte tecniche stanno in un file per blocco. Prima di consegnare un lavoro che tocca
   documenti o rimandi, `python -m scripts.coerenza_base` non deve trovare nessun «rotto». La manutenzione è la skill `/rime`.
 
 ## 4. I principi

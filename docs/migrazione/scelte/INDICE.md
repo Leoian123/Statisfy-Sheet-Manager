@@ -2,13 +2,13 @@
 
 Le scelte di costruzione prese da chi implementa (D31): nessuna cambia ciò che succede al tavolo. Fino al 15/12/2026
 stavano tutte in fondo a [DECISIONI_TECNICHE.md](../DECISIONI_TECNICHE.md); il giro /rime del 15/12 le ha divise in
-un file per blocco, senza cambiare una parola (D550, da confermare). I numeri non cambiano: codice e documenti li
+un file per blocco, senza cambiare una parola (D568, da confermare). I numeri non cambiano: codice e documenti li
 citano.
 
-## Come si scrive una scelta nuova (D550)
+## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5839: il prossimo comincia da 5840), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5846: il prossimo comincia da 5847), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -22,7 +22,7 @@ suo blocco: 300 editor del catalogo, 400 passo 7d, 500 correzioni dell'audit, 60
 ## I blocchi
 
 L'intervallo è quello dei numeri scritti davvero; l'intestazione di un file può dire un intervallo diverso (per
-esempio il file 5820 contiene anche le scelte di D541–D543, 5830–5839).
+esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 
 | Numeri | Scelte | Tema | File |
 |---|---|---|---|
@@ -105,7 +105,8 @@ esempio il file 5820 contiene anche le scelte di D541–D543, 5830–5839).
 | 5760–5773 | 14 | Il regno nascosto nella visione: D489, risposte del 7 dicembre (5760–5779) | [5760_il_regno_nascosto_nella_visione_d489.md](5760_il_regno_nascosto_nella_visione_d489.md) |
 | 5780–5792 | 13 | Le risposte del 10 dicembre: D521 (5780–5799) | [5780_le_risposte_del_10_dicembre_d521.md](5780_le_risposte_del_10_dicembre_d521.md) |
 | 5800–5802 | 3 | Il nucleo non importa il dominio (ramo maintenance, 12/12) (5800–5819) | [5800_il_nucleo_non_importa_il_dominio.md](5800_il_nucleo_non_importa_il_dominio.md) |
-| 5820–5839 | 20 | I fatti di un PG al suo presente (D540, 13/12) (5820–5829) | [5820_i_fatti_di_un_pg_al.md](5820_i_fatti_di_un_pg_al.md) |
+| 5820–5832 | 13 | I fatti di un PG al suo presente (D540, 13/12) (5820–5829) | [5820_i_fatti_di_un_pg_al.md](5820_i_fatti_di_un_pg_al.md) |
+| 5840–5846 | 7 | Il seme delle istantanee (D561, 14/12) (5840–5846) | [5840_il_seme_delle_istantanee.md](5840_il_seme_delle_istantanee.md) |
 
 ## I blocchi scritti solo nei file di passo
 

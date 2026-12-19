@@ -124,7 +124,7 @@ STATO: frozenset[str] = frozenset({
     "mappa_disposizioni", "mappa_posizione", "mappa_persone",
     # D468–D474 (revisione 0108): i tocchi, i contatti e i partecipanti degli eventi del tempo asincrono
     "tocco_tempo", "contatto_tempo", "evento_partecipante",
-    # D543-T (revisione 0138): le copie dello stato di PNG ed esemplari, per chi legge a un presente indietro
+    # D561-T (revisione 0142): le copie dello stato di PNG ed esemplari, per chi legge a un presente indietro
     "istantanea",
     # D497 (revisione 0116): ciò che il giocatore ha già visto dei suoi PG e le novità
     "novita_vista", "novita",

@@ -3637,7 +3637,7 @@ class TempoVissuto(Base):
 
 
 class Istantanea(Base):
-    """**Una copia dello stato di un portatore** (D543-T, revisione 0138; studio del tempo asincrono §9): com'era dall'ora
+    """**Una copia dello stato di un portatore** (D561-T, revisione 0142; studio del tempo asincrono §9): com'era dall'ora
     `da` fino al cambio che l'ha superato, all'ora `a`. Nasce nel tempo pigro (`tempo.vivi`), prima che un PNG o un
     esemplare viva oltre la frontiera: chi è indietro lo legge a T dalla copia con `da ≤ T < a`, fatta vivere fino a T
     (`tempo.leggi_a`). `stato`: le righe delle tabelle che il tempo e il gesto cambiano (app/istantanee.py). Nessuno scrive

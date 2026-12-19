@@ -1,4 +1,4 @@
-"""**Gli scenari delle istantanee** (D543-T; studio del tempo asincrono §9.4): situazioni vere di gioco, giocate avanti
+"""**Gli scenari delle istantanee** (D561-T; studio del tempo asincrono §9.4): situazioni vere di gioco, giocate avanti
 e indietro nel tempo, che misurano quanta informazione si perde leggendo un PNG al presente di chi è indietro.
 
 Ogni scenario si gioca due volte, su due copie dello stesso DB appena seminato:

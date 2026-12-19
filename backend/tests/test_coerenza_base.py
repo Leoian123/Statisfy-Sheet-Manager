@@ -1,4 +1,4 @@
-"""La base di progetto è coerente (D550): nessun rimando rotto fuori dai documenti di storia.
+"""La base di progetto è coerente (D568): nessun rimando rotto fuori dai documenti di storia.
 
 Lo strumento è `scripts/coerenza_base.py`, lo stesso che usa la skill /rime. Se questo test fallisce, l'elenco dice
 dove: `python -m scripts.coerenza_base --tutto`.
