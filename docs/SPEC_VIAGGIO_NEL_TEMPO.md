@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D574 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D576 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -31,8 +31,8 @@ il grafo delle condizioni non esistono ancora nel codice.
 | Zona in movimento | Dalla frontiera al presente più avanzato |
 | Tempo proprio | Il tempo vissuto da chi viaggia; va solo avanti **[D563]** |
 | Giocato | Ciò che un PG ha visto o toccato dopo una data **[D542, D562]** |
-| Condizione (nodo) | Uno stato o un ruolo di un'entità a una data: «l'amante di Valeric il 320» **[detto 14/12]** |
-| Evento (arco) | Un gesto che richiede alcune condizioni e, se avviene, ne produce altre **[detto 14/12]** |
+| Condizione (nodo) | Uno stato o un ruolo di un'entità a una data: «l'amante di Valeric il 320» **[D575]** |
+| Evento (arco) | Un gesto che richiede alcune condizioni e, se avviene, ne produce altre **[D575]** |
 | Socket temporale | L'insieme degli archi di un viaggio, con innesto, direzione e condizione di ritorno **[detto 14/12]** |
 | Finestra | Le condizioni di un socket non ancora verificate, con la loro scadenza **[detto 14/12]** |
 | Spatium | Il viaggio nel presente (nello spazio); non apre un socket **[detto 14/12]** |
@@ -213,19 +213,19 @@ G5. **La finestra di chi osserva un nodo che dipende da altri.** Jermaine osserv
 
 **Il modello dei dati, da chiedere prima del codice (CLAUDE.md §3):**
 
-Risposte del 14/12, da registrare **[detto 14/12]**:
+Risposte del 14/12, registrate il 19/12:
 
 1. **Il rientro nella conta (I3): alla frontiera, con il recupero di D541.** **[D569]** Il recupero dei giorni sotto la frontiera
    tocca solo la scheda del PG (riposo, rigenerazione, ricariche, risorse), non il mondo: ciò che è successo nel
    frattempo resta com'è, altrimenti il recupero scriverebbe nella storia fissata senza passiva (D567). Motivo:
    un'assenza non è un viaggio nel tempo e non va punita, e il Master non decide caso per caso.
-2. **Le relazioni fra personaggi: gemelle delle relazioni fra regni (D296).** Tipo del catalogo, dal giorno e al
+2. **Le relazioni fra personaggi: gemelle delle relazioni fra regni (D296).** **[D574]** Tipo del catalogo, dal giorno e al
    giorno sull'orologio della campagna, pubblica o no; chi conosce una relazione non pubblica lo decide la visione
    (D354). I legami della mappa restano percezione: la differenza fra ciò che un PG crede e ciò che è vero è gioco.
    I casati come organizzazioni restano un pezzo a parte, per le dinastie.
 2b. **La successione al consorte** si aggiunge solo quando una campagna la usa; fino ad allora, nell'esempio, è una
     regola narrata.
-3. **Nodo e legame: sì.** Nodo = (entità per id, che cosa, data); legame = (evento, nodo, richiede o produce, valore
+3. **Nodo e legame: sì.** **[D575]** Nodo = (entità per id, che cosa, data); legame = (evento, nodo, richiede o produce, valore
    atteso). Le finestre degli osservatori dipendono da G1–G5.
 
 **Le regole del gioco:**

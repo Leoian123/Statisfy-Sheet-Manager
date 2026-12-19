@@ -5635,3 +5635,30 @@ L'autore (19/12: «Confermo entrambe»). Precisa D468, D474 e D569:
 - **Un PG nuovo nasce alla frontiera**, se questa è più avanti dell'ora del mondo; altrimenti all'ora del mondo, come
   prima (D468). In tutti e due i casi la frontiera non torna indietro.
 - *Come è fatto.* D573-T.
+
+---
+
+## D574 — Le relazioni fra personaggi sono come quelle fra regni
+
+L'autore (14/12, registrata il 19/12), domanda 2 della spec del viaggio nel tempo. Estende ai personaggi D296:
+
+- **Una relazione fra personaggi ha un tipo del catalogo**, un giorno in cui comincia ed eventualmente uno in cui
+  finisce, sull'orologio della campagna, ed è pubblica o no.
+- **Chi conosce una relazione non pubblica lo decide la visione** (D354).
+- **I legami della mappa restano percezione**: la differenza fra ciò che un PG crede e ciò che è vero è gioco.
+- **I casati come organizzazioni** restano un pezzo a parte, per le dinastie.
+- **La successione al consorte** si aggiunge solo quando una campagna la usa; fino ad allora è una regola narrata.
+- Da costruire.
+
+---
+
+## D575 — La storia è fatta di nodi e di legami
+
+L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio nel tempo:
+
+- **Un nodo è un fatto a una data**: un'entità, che cosa se ne legge, quando. Per esempio l'amante di Valeric il 320.
+- **Un legame unisce un evento a un nodo**: l'evento lo richiede oppure lo produce, e il legame dice quale valore si
+  aspetta. Due eventi possono aspettarsi valori diversi dallo stesso nodo.
+- Resta aperto quanto a lungo chi ha osservato un fatto può ancora impedirlo (le finestre): dipende dalle domande G1–G5
+  della spec.
+- Da costruire con il viaggio nel tempo. *Come è fatto.* D575-T.

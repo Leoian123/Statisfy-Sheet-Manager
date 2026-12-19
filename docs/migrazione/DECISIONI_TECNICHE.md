@@ -2838,6 +2838,16 @@ Realizza **D573**. Nessuna revisione.
 
 ---
 
+## D575-T — Nodi e legami (parte tecnica)
+
+Realizza **D575**. Nessun codice ancora.
+
+- **Nodo** = (entità per id, che cosa, data). **Legame** = (evento, nodo, richiede o produce, valore atteso). Il valore
+  atteso sta sul legame, non sul nodo.
+- Le colonne e le tabelle si decidono quando si costruisce, dopo G1–G5.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
