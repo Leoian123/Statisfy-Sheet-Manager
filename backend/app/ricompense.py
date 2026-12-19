@@ -62,17 +62,19 @@ def _ora() -> str:
 # ---------------------------------------------------------------- D557: il promemoria del talento
 
 def talento_spetta(db: Session, c: Character, combat: dict, livelli: Iterable[int]) -> list[int]:
-    """D557: i livelli appena raggiunti a cui spetta un talento (ogni `livello_talento_ogni`, un valore del seme). Il
-    talento lo sceglie il Master: il programma glielo ricorda con un avviso, e lo scrive nel registro del PG."""
-    ogni = rules.level_up()["talent_every"]
-    spetta = [lv for lv in livelli if lv % ogni == 0]
+    """D557, D570: i livelli appena raggiunti a cui spetta un talento, quelli della scala dei talenti, che ne dice la
+    rarità. Il talento lo sceglie il Master: il programma glielo ricorda con un avviso, e lo scrive nel registro del
+    PG."""
+    scala = {r["livello"]: r["rarita"] for r in rules.scala_talenti()}
+    spetta = [lv for lv in livelli if lv in scala]
     if spetta:
-        quali = ", ".join(rules.fmt_n(lv) for lv in spetta)
+        quali = ", ".join(f"{rules.fmt_n(lv)}: {scala[lv]}" for lv in spetta)
         rules.add_log(combat, f"Nuovo talento disponibile (livello {quali}) — scelto dal Master in base allo stile di "
                               "gioco.")
         avvisi.avvisa_master(db, f"Talento per {c.name}"[:120],
-                             f"{c.name} è salito al livello {quali}: gli spetta un talento "
-                             f"({'uno' if len(spetta) == 1 else len(spetta)}), da scegliere in base a come ha giocato.",
+                             f"{c.name} è salito di livello: gli spett{'a' if len(spetta) == 1 else 'ano'} "
+                             + " e ".join(f"un talento {scala[lv]} (livello {rules.fmt_n(lv)})" for lv in spetta)
+                             + ", da scegliere in base a come ha giocato.",
                              char_id=c.id)
     return spetta
 

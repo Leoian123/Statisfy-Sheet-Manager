@@ -57,8 +57,10 @@ def test_kelvin_free_points_and_rank():
     assert rules.free_points(77, KELVIN["stats"]) == {"total": 760, "used": 760, "left": 0}
     assert rules.power_rank(77) == "Soldato Semplice"
     assert rules.power_rank(181) == "Guerriero Scelto"
-    assert rules.next_talent_level(77) == 80
-    assert rules.next_talent_level(80) == 85
+    # D18, D570: la scala dei talenti è incompleta di proposito e non si estrapola
+    assert rules.next_talent_level(70) == 75
+    assert rules.next_talent_level(77) == 100
+    assert rules.next_talent_level(100) is None
 
 
 def test_cap_applies_to_bonus():

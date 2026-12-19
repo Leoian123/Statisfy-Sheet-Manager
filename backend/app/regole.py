@@ -250,8 +250,6 @@ NUMERI_DEL_GIOCO: dict[str, tuple] = {
                                    "Quanto sale ogni statistica a ogni livello guadagnato"),
     "livello_punti_liberi": (10.0, 0.0, 10000.0, "Level up: punti liberi",
                              "Quanti punti liberi dà ogni livello guadagnato"),
-    "livello_talento_ogni": (5.0, 1.0, 10000.0, "Level up: un talento ogni",
-                             "Ogni quanti livelli si sceglie un talento"),
     # le creature e chi non ha statistiche (Combat, «Creature» e «Taglia»; D233)
     "creatura_danno_base": (10.0, 0.0, 1e6, "Creature: danno di base", "Danno = (questo + L × passo) × rarità"),
     "creatura_danno_per_livello": (6.0, 0.0, 1e6, "Creature: danno per livello",

@@ -7558,6 +7558,36 @@
     }
    }
   },
+  "/api/talenti-livello": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalentiLivelloEsito"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalentiLivelloEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/talenti/{talento_id}": {
    "patch": {
     "responses": {
@@ -14147,7 +14177,14 @@
       "type": "string"
      },
      "next_talent_level": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -24095,6 +24132,21 @@
     "type": "object",
     "required": [
      "tipo",
+     "id",
+     "nome"
+    ]
+   },
+   "IdNome": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
      "id",
      "nome"
     ]
@@ -38595,8 +38647,11 @@
      "free_per_level": {
       "type": "integer"
      },
-     "talent_every": {
-      "type": "integer"
+     "talent_levels": {
+      "items": {
+       "$ref": "#/components/schemas/TalentoLivello"
+      },
+      "type": "array"
      },
      "exp_per_level": {
       "type": "integer"
@@ -38606,7 +38661,7 @@
     "required": [
      "auto_per_level",
      "free_per_level",
-     "talent_every"
+     "talent_levels"
     ]
    },
    "RulesConfigPowerRanks": {
@@ -43235,6 +43290,27 @@
      "via"
     ]
    },
+   "TalentiLivelloEsito": {
+    "properties": {
+     "livelli": {
+      "items": {
+       "$ref": "#/components/schemas/TalentoLivello"
+      },
+      "type": "array"
+     },
+     "rarita": {
+      "items": {
+       "$ref": "#/components/schemas/IdNome"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "livelli",
+     "rarita"
+    ]
+   },
    "TalentiNuovoEsito": {
     "properties": {
      "character": {
@@ -43338,6 +43414,26 @@
      "concessioni",
      "possessori"
     ]
+   },
+   "TalentoLivello": {
+    "properties": {
+     "livello": {
+      "type": "integer"
+     },
+     "rarita_id": {
+      "type": "integer"
+     },
+     "rarita": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "livello",
+     "rarita_id",
+     "rarita"
+    ],
+    "description": "D570: un livello della scala dei talenti, con la rarità del talento che spetta."
    },
    "TalentoPosseduto": {
     "properties": {

@@ -235,6 +235,19 @@ def _riposa(db: Session, pg: Character, secondi: int, rip: dict) -> list[str]:
     return [x["nome"] for x in SI.dopo_riposo(db, pg) if not x.get("nascosto")]  # D53: i nascosti non si dicono
 
 
+def rientra(db: Session, pg: Character) -> None:
+    """**D569**: il PG rientra nella conta della frontiera. Se era fuori ed è indietro riparte da lì: vive riposando il
+    tempo che gli manca, solo sulla sua scheda (niente routine e niente progresso, a differenza di `salta`:
+    agirebbero in una storia già fissata), così la frontiera non torna indietro. Se nessun altro conta non c'è una
+    frontiera da raggiungere, e il PG resta al suo presente."""
+    f = None if presenti.riga(db, pg).in_conta else presenti.frontiera(db)  # lui è fuori: è quella degli altri
+    if f is not None and presenti.presente(db, pg) < f:
+        p0 = _controlla(db, pg, f)
+        _riposa(db, pg, f - p0, risorse.contesto_riposo(db))
+        PM.annota(pg, f"Rientra nella conta del tempo: {_durata(f - p0)} vissuti riposando.")
+    presenti.imposta_conta(db, pg, True)
+
+
 def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
     """**Il salto a forfait** (D541): il PG vive dal suo presente a `fino_a` con le sue routine e riposando. `user` è
     chi lo fa accadere (il Master che approva): agisce per il PG nei passi delle routine.

@@ -46,6 +46,8 @@ Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASI
 
 - **La frontiera è il presente più indietro fra i PG che contano**: sotto, la storia è fissata; sopra, è ancora in movimento (D470). — test: `test_presenti.py::test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta`
 - **Nessuna regola da sé per chi è assente a lungo**: il Master toglie un PG dalla conta e lo rimette (D470). — test: `test_presenti.py::test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta`
+- **Chi rientra nella conta ed è indietro riparte dalla frontiera**: vive riposando il tempo che gli manca, solo sulla sua scheda, e quei giorni non li può più giocare. Vale solo per chi era fuori dalla conta (D569). — test: `test_d569.py::test_d569_chi_rientra_riparte_dalla_frontiera_e_il_mondo_resta`, `test_d569.py::test_d569_chi_e_avanti_o_conta_gia_resta_al_suo_presente`
+- **Solo «Annulla» riporta indietro la frontiera**, con i presenti di chi era nello scontro (D270, D469, D569). — test: `test_presenti.py` (D469)
 - La plancia del Master mostra orologio, frontiera e presenti sullo stesso asse del calendario (D470). — test: `test_presenti.py::test_d468_finche_nessuno_diverge_ogni_presente_e_l_orologio`
 
 ### Il fermo nel tempo
@@ -218,6 +220,7 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 ## Da fare nel programma
 
 - Ogni viaggio nel tempo è un ramo, con la frontiera che va solo avanti, la portata come dato della passiva e la fusione al ritorno (D567): deciso, non ancora costruito. Il pezzo nuovo più grande è lo stato del ramo che dura più sessioni.
+- La crescita datata dei PNG (D564) comprende la razza, dalla storia che c'è già (D554, D572); riguarda ciò che il PNG ha, non le definizioni, che valgono sempre (D571). Da costruire.
 - Tempus e lo scrivere nel passato, deciso e non ancora costruito: il merge a tre vie (D562, D562-T), il tempo proprio di chi viaggia, il paradosso nel backlash e la fatica temporale (D563), il registro della crescita dei PNG e le date di regni e luoghi (D564, D564-T), la condizione «vede chi attacca» per le reazioni (D565), le conseguenze differite, le somme senza conflitto e gli annunci al presente di ciascuno (D566). Finché non c'è, vale «nessuno cambia il passato» qui sopra.
 - Il mondo a un'ora (D561-T, scelta 5845): le letture del giocatore (gesto, visione, vista dello scontro) dalla copia; «Annulla» che toglie le copie del round; la vista del Master «il mondo a un'ora».
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.

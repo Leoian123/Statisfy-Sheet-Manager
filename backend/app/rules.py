@@ -54,11 +54,11 @@ def creation() -> dict:
 
 
 def level_up() -> dict:
-    """I numeri del level up (D410): +N a ogni statistica, punti liberi per livello, un talento ogni N livelli
-    (regole `livello_*`)."""
+    """I numeri del level up (D410): +N a ogni statistica, punti liberi per livello (regole `livello_*`), e la scala
+    dei talenti (D570)."""
     return {"auto_per_level": _intero(regola("livello_aumento_automatico")),
             "free_per_level": _intero(regola("livello_punti_liberi")),
-            "talent_every": max(1, int(regola("livello_talento_ogni"))),
+            "talent_levels": scala_talenti(),
             # B1 della serata del 05/12: un giocatore sale di livello solo con l'EXP che basta (il Master sempre)
             "exp_per_level": EXP_PER_LIVELLO}
 
@@ -1026,9 +1026,14 @@ def free_points(level: int, stats: list[dict]) -> dict:
     return {"total": total, "used": used, "left": max(0, total - used)}
 
 
-def next_talent_level(level: int) -> int:
-    e = level_up()["talent_every"]
-    return (level // e + 1) * e
+def scala_talenti() -> list[dict]:
+    """D18, D570: i livelli a cui spetta un talento, ognuno con la sua rarità: [{livello, rarita_id, rarita}]."""
+    return [dict(r) for r in quadro.attuale()["talenti_livello"]]
+
+
+def next_talent_level(level: int) -> int | None:
+    """Il prossimo livello della scala dei talenti; None dopo l'ultimo: la scala non si estrapola (D18)."""
+    return next((r["livello"] for r in scala_talenti() if r["livello"] > level), None)
 
 
 def death_penalty(level: int, exp_pct: float, hubris: bool) -> dict:
@@ -1131,10 +1136,9 @@ CLASS_TYPES = [{"v": "base", "l": "Base", "sub": "scelta alla creazione"},
                {"v": "produzione", "l": "Di produzione", "sub": "mestiere, si sblocca giocando"}]
 CLASS_LABEL = {"base": "Classe base", "avanzata": "Classe avanzata", "produzione": "Classe di produzione"}
 def talent_levels() -> list[int]:
-    """I livelli a cui una classe dà un talento, come li propone la Forgia: i primi quattro multipli della regola
-    `livello_talento_ogni` (D410; 5, 10, 15, 20 nel seme)."""
-    e = level_up()["talent_every"]
-    return [e * i for i in range(1, 5)]
+    """I livelli a cui una classe dà un talento, come li propone la Forgia: i primi quattro della scala dei talenti
+    (D570; 5, 10, 15, 20 nel seme)."""
+    return [r["livello"] for r in scala_talenti()[:4]]
 
 # Razze (Ambientazione, Razze e popolazioni). Deciso: statistiche e talenti razziali liberi, senza limiti fissi.
 # Le razze dell'ambientazione sono voci del catalogo (D535).

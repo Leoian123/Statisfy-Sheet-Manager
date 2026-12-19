@@ -16,7 +16,7 @@ import math
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import memo
+from . import memo, quadro
 from .models import FasciaVita
 
 NOME_MAX = 60
@@ -31,8 +31,7 @@ def tutte(db: Session) -> list[dict]:
     """[{id, nome, soglia}] dalla più alta. Senza righe (un DB prima del seed), quelle di partenza."""
     righe = list(db.scalars(select(FasciaVita).order_by(FasciaVita.soglia.desc())))
     if not righe:
-        from . import mondo  # import locale: il mondo di partenza usa il catalogo
-        righe_seme = mondo.file_del_mondo()["tabelle"]["fascia_vita"]
+        righe_seme = quadro.file_del_mondo()["tabelle"]["fascia_vita"]
         return [{"id": None, **f} for f in sorted(righe_seme, key=lambda f: -f["soglia"])]
     return [{"id": r.id, "nome": r.nome, "soglia": float(r.soglia)} for r in righe]
 

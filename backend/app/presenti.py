@@ -11,7 +11,8 @@
   che vivono quel tempo, non quelli degli altri. «Annulla» (D270) riporta indietro solo quelli (`indietro`). Quando
   il Master **regola** l'orologio (D269) i presenti che erano all'ora del mondo la seguono (`segui_orologio`).
 - **La frontiera** (D470) è il minimo dei presenti dei PG che contano (`frontiera`); il Master toglie e rimette un PG
-  dalla conta (`in_conta`). Durante un evento con partecipanti (D474) chi non partecipa non conta.
+  dalla conta (`in_conta`). D569: chi rientra ed è indietro riparte dalla frontiera, vivendo riposando il tempo che
+  gli manca; solo «Annulla» la riporta indietro. Durante un evento con partecipanti (D474) chi non partecipa non conta.
 - **Il fermo** (D471) è lo status del flag `fermo_nel_tempo` («Fermo nel tempo»): chi lo porta non vive tempo. Lo
   concede il Master (`ferma`), oppure arriva da sé oltre lo scarto massimo, una regola (`controlla_scarto`).
 - **Il contatto** (D473) è solo un avviso: un PG al presente T che agisce su un'entità condivisa che un altro PG ha
@@ -304,7 +305,8 @@ def frontiera(db: Session, elenco: list[dict] | None = None) -> int | None:
 
 
 def imposta_conta(db: Session, pg: Character, in_conta: bool) -> None:
-    """D470: il Master toglie o rimette un PG dalla conta della frontiera (un assente a lungo: nessuna regola da sé)."""
+    """D470: il Master toglie o rimette un PG dalla conta della frontiera (un assente a lungo: nessuna regola da sé).
+    Chi rientra passa da `recupero.rientra` (D569), che prima lo porta alla frontiera."""
     riga(db, pg).in_conta = bool(in_conta)
     db.flush()
 

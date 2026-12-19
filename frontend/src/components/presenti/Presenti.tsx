@@ -6,6 +6,7 @@ import { errorText } from "../../api/client";
 import { backlashApi, type FasciaBacklash } from "../../api/backlash";
 import { presentiApi, type Contatto, type QuadroPresenti, type SceltaContatto } from "../../api/presenti";
 import { posizioni, scartoBreve, testoContatto, testoRecupero } from "../../lib/presenti";
+import { conferma } from "../../lib/conferma";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
@@ -30,6 +31,13 @@ export function Presenti() {
       const out = await fn();
       if (out && typeof out === "object" && "presenti" in out) setQ(out as QuadroPresenti); else await carica();
     } catch (e) { toast("TEMPO", [errorText(e)], { bad: true }); } finally { setBusy(false); }
+  }
+
+  /** D569: chi rientra nella conta ed è indietro riparte dalla frontiera: non si disfa, quindi si chiede. */
+  async function cambiaConta(x: QuadroPresenti["presenti"][number], inConta: boolean) {
+    const indietro = inConta && q?.frontiera != null && x.ora < q.frontiera.ora;
+    if (indietro && !(await conferma(`${x.nome} riparte dalla frontiera (${q?.frontiera?.calendario}) e vive riposando il tempo che gli manca: quei giorni non li potrà più giocare. Rimetterlo nella conta?`))) return;
+    await run(() => presentiApi.conta(x.id, inConta));
   }
 
   if (!q) return (
@@ -73,8 +81,8 @@ export function Presenti() {
                 {x.scarto != null && scartoBreve(x.scarto) !== "—" ? `${scartoBreve(x.scarto)} ${x.scarto < 0 ? "dietro" : "oltre"} la frontiera` : scartoBreve(x.scarto)}</span>
               {x.fermo && <span className="chip violet" title="Fermo nel tempo: non vive tempo (D471)">fermo</span>}
               {x.escluso_da && <span className="chip muted">evento</span>}
-              <label className="xs row" title="Conta per la frontiera (D470): togli chi è assente a lungo">
-                <input type="checkbox" checked={x.in_conta} disabled={busy} onChange={(e) => run(() => presentiApi.conta(x.id, e.target.checked))} /> conta</label>
+              <label className="xs row" title="Conta per la frontiera (D470): togli chi è assente a lungo. Chi rientra ed è indietro riparte dalla frontiera (D569)">
+                <input type="checkbox" checked={x.in_conta} disabled={busy} onChange={(e) => cambiaConta(x, e.target.checked)} /> conta</label>
               <button type="button" className="btn ghost xs" disabled={busy} onClick={() => run(() => presentiApi.fermo(x.id, !x.fermo))}
                 title={x.fermo ? "Toglie «Fermo nel tempo»" : "Concede «Fermo nel tempo»: non vivrà tempo finché non lo sblocchi"}>
                 {x.fermo ? "Sblocca" : "Ferma"}</button>

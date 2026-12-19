@@ -30,6 +30,7 @@ from .richieste import Ticket
 from .scheda import Character, Maledizione, Npc, Resources
 from .scontri import Battle, RollRequestSpec
 from .talenti import TalentoPosseduto
+from .scheda import TalentoLivello
 from .tavolo import FasciaVita
 from .tempo import Contesto, PortatoreTempo, TempoEsito, TipoPortatore
 from .titoli import Concedibili, TitoloPosseduto
@@ -525,6 +526,16 @@ class CatalogoMonetaDiContoScrittoEsito(MonetaDiConto):
 
 class FamigliStalleEsito(Forma):
     stalle: list[Stalla]
+
+
+class IdNome(Forma):
+    id: int
+    nome: str
+
+
+class TalentiLivelloEsito(Forma):
+    livelli: list[TalentoLivello]
+    rarita: list[IdNome]
 
 
 class FasceVitaEsito(Forma):

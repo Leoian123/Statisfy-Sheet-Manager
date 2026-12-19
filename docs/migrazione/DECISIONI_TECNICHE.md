@@ -2795,6 +2795,38 @@ Realizzerà **D564** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)); mod
 
 ---
 
+## D569-T — Il rientro nella conta (parte tecnica)
+
+Realizza **D569**. Nessuna revisione.
+
+- **Il punto è uno**: `recupero.rientra`. Se il PG era fuori e il suo presente è sotto la frontiera degli altri, gli fa
+  vivere riposando il tempo che manca (il riposo del salto di D541), prima di rimetterlo nella conta. Niente routine e niente progresso: i passi di una routine agiscono sul mondo. Una riga nel registro del PG.
+- **Un PG fermo** (D471) non vive tempo: la rotta risponde 409, e il Master prima lo sblocca.
+- **Se nessun altro conta** non c'è una frontiera da raggiungere: il PG resta al suo presente.
+- **La frontiera resta calcolata** (il minimo), non salvata. Può ancora scendere in due casi che D569 non nomina: la
+  fine di un evento (D474) e un PG nuovo con l'orologio dietro la frontiera. Sono in DOMANDE_IN_SOSPESO.
+- **Interfaccia**: rimettendo in conta chi è indietro, la plancia dei presenti chiede conferma.
+- Test: `test_d569.py`, `test_presenti.py`.
+
+---
+
+## D570-T — La scala dei talenti per livello (parte tecnica)
+
+Realizza **D570**. Revisione 0143.
+
+- **La tabella `talento_livello`**: `livello` e `rarita_id` con FK verso `rarita`. La scrive solo
+  `app/talenti_livello.py`; le funzioni pure la leggono dal quadro (`rules.scala_talenti`).
+- **La scala di partenza** è quella di D18, in `app/seme/mondo.json`. Senza righe (un DB che c'era già) vale quella,
+  come per le fasce della vita (D506).
+- **La regola `livello_talento_ogni` non c'è più**: avrebbe detto la stessa cosa in un secondo posto. La revisione ne
+  toglie il valore. Un file del catalogo esportato prima la nomina ancora: l'import la segnala come sconosciuta.
+- **Chi la usa**: l'avviso e il registro (`ricompense.talento_spetta`), `next_talent_level` (vuoto dopo l'ultimo
+  livello), la pagina del level up, i livelli suggeriti per una classe nella Forgia.
+- **Interfaccia**: «Talenti per livello» nella scheda «Bilanciamento» delle regole (`GET/PUT /api/talenti-livello`).
+- Test: `test_d557.py`, `test_rules.py`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D569 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D573 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -215,7 +215,7 @@ G5. **La finestra di chi osserva un nodo che dipende da altri.** Jermaine osserv
 
 Risposte del 14/12, da registrare **[detto 14/12]**:
 
-1. **Il rientro nella conta (I3): alla frontiera, con il recupero di D541.** Il recupero dei giorni sotto la frontiera
+1. **Il rientro nella conta (I3): alla frontiera, con il recupero di D541.** **[D569]** Il recupero dei giorni sotto la frontiera
    tocca solo la scheda del PG (riposo, rigenerazione, ricariche, risorse), non il mondo: ciò che è successo nel
    frattempo resta com'è, altrimenti il recupero scriverebbe nella storia fissata senza passiva (D567). Motivo:
    un'assenza non è un viaggio nel tempo e non va punita, e il Master non decide caso per caso.

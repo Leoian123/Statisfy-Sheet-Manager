@@ -28,11 +28,14 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 
 ## Come un personaggio riceve e perde un talento
 
-- Il talento lo sceglie il Master, in base a come il PG ha giocato. Quando un PG sale a un livello multiplo della regola `livello_talento_ogni` (5 nel seme), il Master riceve un avviso: gli spetta un talento (D557). — test: `test_d557.py::test_d557_salire_al_livello_del_talento_avvisa_il_master`
+- Il talento lo sceglie il Master, in base a come il PG ha giocato. Quando un PG sale a un livello della scala dei talenti, il Master riceve un avviso: gli spetta un talento, della rarità che dice la scala (D557, D570). — test: `test_d557.py::test_d557_salire_al_livello_del_talento_avvisa_il_master`
+- **La scala dei talenti** è una tabella di dati, una riga per livello, che il Master cambia. Di partenza: 5 Comune, 10 Comune, 15 Non comune, 20 Comune, 25 Raro, 30 Comune, 35 Non comune, 40 Non comune, 45 Comune, 50 Epico, 55 Non comune, 60 Raro, 65 Raro, 70 Comune, 75 Non comune; 100 Unico, che il Master può alzare (D18, D570). — test: `test_d557.py::test_d570_il_master_riscrive_la_scala`
+- La scala è incompleta di proposito: 80–95 e oltre il 100 non sono definiti, e non si estrapola: un livello senza riga non dà niente (D18, D570). — test: `test_d557.py::test_d570_un_livello_fuori_dalla_scala_non_da_un_talento`
+- La definizione di un talento non ha data: un effetto aggiunto vale per tutti quelli che lo hanno, anche letti a un'ora passata. Averlo è un fatto datato (D548, D571). Vedi [tempo e durate](tempo_e_durate.md).
 - Il Master dà un talento, ne cambia la rarità e lo toglie. Il giocatore lo vede sulla sua scheda, ma non lo dà né lo toglie (D6, D80). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - Ricevendo un talento il personaggio riceve ciò che il talento concede, con le regole di ogni fonte: le concessioni vincolate valgono finché lo possiede e seguono la definizione; le non vincolate si consegnano una volta e restano quando il talento se ne va (D6, D80). Vedi fonti e concessioni. — test: `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
 - Un PNG, o un esemplare di creatura (D522), può avere talenti, con le stesse regole dei PG. Il Master li dà, ne cambia la rarità e li toglie dalla pagina del PNG, come sulla scheda di un PG (D18, D143). — test: `test_d522_portatore.py::test_un_esemplare_ha_classe_titolo_talento_devozione_e_statistiche`, `test_passo10.py::test_an_npc_holds_talents_too_and_rows_go_with_the_holder`, `test_d139_d143.py::test_the_master_manages_npc_talents_with_the_same_routes`, `frontend/tests/talenti.test.ts` («D143: anche un PNG ha talenti…»)
-- Le altre vie per avere un talento (punti talento, mercato, livelli, libri abilità) sono solo contratto: vedi «Il modello a cui tendere».
+- Le altre vie per avere un talento (punti talento, mercato, libri abilità) sono solo contratto: vedi «Il modello a cui tendere».
 
 ## Che cosa dà un talento
 
@@ -56,16 +59,14 @@ D18 lo prevede nel contratto e lo mette fra le cose da non fare adesso. Il progr
 - **Evoluzione**: un talento sale di rarità spendendo un punto della rarità successiva; la definizione elenca che cosa concede a ogni rarità. Esempio, «Scudo» sblocca Scudo al grado: Comune 1, Non comune 3, Raro 6, Epico 9, Unico 15, Leggendario 30, Mitico 60, Divino 100 (D18). Non scende mai sotto la rarità della definizione (D76). — test: nessuno
 - **Mercato**: non è uguale per tutti. Un talento diventa disponibile a un personaggio quando ne sblocca le condizioni, narrative e valutate dal decisore; è un'offerta resa disponibile a quel personaggio, per id (D18). Vedi richieste. — test: nessuno
 - Un punto ha due usi, entrambi alla sua esatta rarità: un talento nuovo fra quelli disponibili, o l'evoluzione di uno posseduto. Se nessuna strada è aperta il punto resta in attesa: nessun rimborso, conversione o alternativa automatica (D18). — test: nessuno
-- **Livelli e punti**: i livelli partono da 1, senza massimo. I punti per livello sono una tabella di dati, una riga per livello, senza formula (D18). — test: nessuno
-- La scala: libro abilità Comune; 5 Comune, 10 Comune, 15 Non comune, 20 Comune, 25 Raro, 30 Comune, 35 Non comune, 40 Non comune, 45 Comune, 50 Epico, 55 Non comune, 60 Raro, 65 Raro, 70 Comune, 75 Non comune; 100 Unico, che il Master può alzare (D18). — test: nessuno
-- La scala è incompleta di proposito: 80–95 e oltre il 100 non sono definiti, e oltre il 100 non ripete i primi cento. Non si estrapola: un livello senza voce non dà punti (D18). — test: nessuno
+- **Livelli e punti**: i livelli partono da 1, senza massimo. Il punto di un livello ha la rarità della scala dei talenti (D18, D570), che oggi dice solo quando il Master sceglie un talento. — test: nessuno
 - Alle soglie del class up il Master concede anche punti talento eccezionali, da Unico in su; alcune classi possono fare eccezione (D18). Class up: vedi fonti e concessioni. — test: nessuno
 - **Libri abilità**: oggetti che danno un punto talento. Sono ricompense molto più rare della loro rarità nominale (un libro Comune vale come ricompensa Epica); Leggendari, Mitici e Divini sono eventi di campagna (D18). — test: nessuno
 - Il vantaggio di chi conserva il punto giusto o cambia classe prima del 100 è una conseguenza del modello: nessuna regola lo produce o lo limita (D18). — test: nessuno
 
 ## Non deciso
 
-- **Punti talento, mercato, evoluzione, assegnazione per livello, libri abilità** (D18): decisi come contratto; nel programma non ci sono.
+- **Punti talento, mercato, evoluzione, libri abilità** (D18): decisi come contratto; nel programma non ci sono.
 - **Un talento che evolve da un altro** («Mente ampia: Amplificata»), con un'ereditarietà fra talenti (D548): un caso separato, se servirà.
 - **Un talento che concede classi, razze o titoli.** D18 lo prevede come contratto; un talento concede abilità, status e oggetti, come ogni fonte. Oggetti e denaro sì (D161, D170): «Wealthy» concede 500 Corone, una concessione di oggetti non vincolata. Vedi fonti e concessioni, «Una fonte che concede un'altra fonte», e [oggetti](oggetti.md).
 

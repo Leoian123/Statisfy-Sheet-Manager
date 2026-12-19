@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
 import { fasceVitaApi, type FasciaVita } from "../api/fasceVita";
 import type { Regola } from "../api/pgAbilita";
+import { talentiLivelloApi, type TalentoLivello } from "../api/talentiLivello";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 
@@ -88,6 +89,65 @@ function FasceVitaEditor() {
   );
 }
 
+/** D570: la scala dei talenti: a quale livello spetta un talento, e di quale rarità. Si salva tutta insieme. */
+function ScalaTalentiEditor() {
+  const [rarita, setRarita] = useState<{ id: number; nome: string }[]>([]);
+  const [righe, setRighe] = useState<TalentoLivello[] | null>(null);
+  const [salvate, setSalvate] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const metti = (r: TalentoLivello[]) => { setRighe(r); setSalvate(JSON.stringify(r)); };
+  useEffect(() => {
+    let alive = true;
+    talentiLivelloApi.leggi().then((r) => { if (alive) { metti(r.livelli); setRarita(r.rarita); } }).catch((e) => { if (alive) setErr(errorText(e)); });
+    return () => { alive = false; };
+  }, []);
+  if (!righe) return <InlineError message={err} />;
+  const cambiate = JSON.stringify(righe) !== salvate;
+  const cambia = (i: number, x: Partial<TalentoLivello>) => setRighe(righe.map((r, j) => (j === i ? { ...r, ...x } : r)));
+  async function salva() {
+    setBusy(true);
+    setErr(null);
+    try {
+      metti((await talentiLivelloApi.imposta(righe!)).livelli);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <span className="label" title="Quando un PG sale a uno di questi livelli gli spetta un talento della rarità indicata: il Master riceve un avviso e lo sceglie. Un livello che non c'è non dà nulla.">
+        Talenti per livello
+      </span>
+      <div className="stack scroll-y" style={{ gap: 4, maxHeight: 260 }}>
+        {righe.map((r, i) => (
+          <div key={i} className="row small" style={{ gap: 6 }}>
+            <span className="xs muted">livello</span>
+            <input className="input num" style={{ width: 72 }} type="number" min={1} value={r.livello} aria-label="Livello"
+              onChange={(e) => cambia(i, { livello: Number(e.target.value) })} />
+            <select className="input" style={{ flex: 1 }} value={r.rarita_id} aria-label={`Rarità del talento al livello ${r.livello}`}
+              onChange={(e) => cambia(i, { rarita_id: Number(e.target.value) })}>
+              {rarita.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            </select>
+            <button type="button" className="btn ghost" disabled={busy || righe.length <= 1} title="Togli il livello"
+              aria-label={`Togli il livello ${r.livello}`} onClick={() => setRighe(righe.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+      </div>
+      <div className="row small" style={{ gap: 6 }}>
+        <button type="button" className="btn ghost" disabled={busy || !rarita.length}
+          onClick={() => setRighe([...righe, { livello: Math.max(0, ...righe.map((r) => r.livello)) + 5, rarita_id: rarita[0].id, rarita: rarita[0].nome }])}>Aggiungi</button>
+        <span className="spacer" />
+        {cambiate && <span className="xs muted">Modifiche non salvate</span>}
+        <button type="button" className="btn primary" disabled={busy || !cambiate} onClick={salva}>Salva la scala</button>
+      </div>
+      <InlineError message={err} />
+    </div>
+  );
+}
+
 /** Ogni altro numero delle regole, con la ricerca: nome, spiegazione o chiave. */
 export function NumeriRegole({ regole, busy, onCambia }: { regole: Regola[]; busy: boolean; onCambia: (r: Regola, v: number) => void }) {
   const [q, setQ] = useState("");
@@ -112,6 +172,7 @@ export function Bilanciamento({ regole, busy, onCambia }: { regole: Regola[]; bu
         {regole.map((r) => <NumeroRegola key={r.chiave} r={r} busy={busy} onCambia={onCambia} />)}
       </div>
       <FasceVitaEditor />
+      <ScalaTalentiEditor />
     </div>
   );
 }

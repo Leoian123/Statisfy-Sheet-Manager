@@ -13,8 +13,7 @@ gli stessi valori che un database nuovo riceve (app/seme/catalogo.json e le rego
 sessione e vuole i valori veri fuori da una richiesta usa `con(db)`.
 
 Il quadro è {regole: {chiave: valore}, rarita: [righe in ordine], derivate: [righe in ordine], tabelle: {chiave: righe}
-(D462)}: valori semplici, mai
-oggetti della sessione. Nessuno lo modifica.
+(D462), talenti_livello: [{livello, rarita_id, rarita}] (D570)}: valori semplici, mai oggetti della sessione. Nessuno lo modifica.
 """
 from __future__ import annotations
 
@@ -26,6 +25,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 SEME = Path(__file__).resolve().parent / "seme" / "catalogo.json"
+MONDO = SEME.with_name("mondo.json")
 
 _QUADRO: contextvars.ContextVar[dict | None] = contextvars.ContextVar("statisfy_quadro", default=None)
 
@@ -34,6 +34,12 @@ _QUADRO: contextvars.ContextVar[dict | None] = contextvars.ContextVar("statisfy_
 def file_del_seme() -> dict:
     """Il file del seme del catalogo (D414), letto una volta per processo. Nessuno lo modifica."""
     return json.loads(SEME.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def file_del_mondo() -> dict:
+    """Il file del mondo di partenza (lo semina app/mondo.py), letto una volta per processo. Nessuno lo modifica."""
+    return json.loads(MONDO.read_text(encoding="utf-8"))
 
 
 def sezione(nome: str) -> Any:
@@ -55,6 +61,7 @@ def seme() -> dict:
             "rarita": _rarita_righe(_voci_del_seme("rarita")),
             "slot": _slot_righe(_voci_del_seme("slot")),
             "derivate": _derivate_righe(file_del_seme()["derivate"]),
+            "talenti_livello": _talenti_del_seme(_voci_del_seme("rarita")),
             "tabelle": _tabelle_righe(file_del_seme().get("tabelle") or [])}
 
 
@@ -87,6 +94,19 @@ def _tabelle_righe(righe: list[dict]) -> dict[str, list[dict]]:
     return {t["chiave"]: [dict(r) for r in t["righe"]] for t in righe}
 
 
+def _talenti_del_seme(rarita: list[dict]) -> list[dict]:
+    """La scala dei talenti di partenza (D570), con gli id delle rarità date: il file del mondo le indica per nome, e la
+    chiave le ritrova anche in un database dove hanno un altro id o un altro nome."""
+    chiavi = {r["nome"]: r["chiave"] for r in _voci_del_seme("rarita")}
+    per_chiave = {r["chiave"]: r for r in rarita}
+    out = []
+    for x in file_del_mondo()["tabelle"]["talento_livello"]:
+        r = per_chiave.get(chiavi[x["rarita_id"]["nome"]])
+        if r is not None:
+            out.append({"livello": x["livello"], "rarita_id": r["id"], "rarita": r["nome"]})
+    return sorted(out, key=lambda x: x["livello"])
+
+
 def _rarita_righe(righe: list[dict]) -> list[dict]:
     return [dict(r) for r in sorted(righe, key=lambda r: r["ordine"])]
 
@@ -111,7 +131,7 @@ def carica(db) -> dict:
 def _leggi(db) -> dict:
     from sqlalchemy import inspect, select
 
-    from .models import Derivata, Rarita, Regola, Slot, TabellaNomi
+    from .models import Derivata, Rarita, Regola, Slot, TabellaNomi, TalentoLivello
     s = seme()
     tabelle = set(inspect(db.connection()).get_table_names())
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all()) if "regola" in tabelle else {}
@@ -133,7 +153,12 @@ def _leggi(db) -> dict:
     if "tabella_nomi" in tabelle:
         scritte_t = _tabelle_righe([{"chiave": t.chiave, "righe": t.righe} for t in db.scalars(select(TabellaNomi))])
         tab = {**tab, **scritte_t}
-    return {"regole": regole_q, "rarita": rar, "slot": slo, "derivate": der, "tabelle": tab}
+    nomi = {r["id"]: r["nome"] for r in rar}
+    tal = [{"livello": t.livello, "rarita_id": t.rarita_id, "rarita": nomi.get(t.rarita_id, "")}
+           for t in db.scalars(select(TalentoLivello).order_by(TalentoLivello.livello))] \
+        if "talento_livello" in tabelle else []
+    return {"regole": regole_q, "rarita": rar, "slot": slo, "derivate": der, "tabelle": tab,
+            "talenti_livello": tal or _talenti_del_seme(rar)}
 
 
 _COLONNE_RARITA = ("id", "chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",

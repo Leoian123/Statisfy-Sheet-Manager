@@ -11,49 +11,33 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (D543–D567); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D572); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | I quattro contrasti fra decisioni nuove e vecchie | qui sotto |
+| 1 | La frontiera alla fine di un evento e per un PG nuovo (da D569) | qui sotto |
 | 2 | D568, da confermare: un file per blocco di scelte tecniche, e il controllo di coerenza | [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) |
-| 3 | Le risposte 1–3 del 14/12 sul viaggio nel tempo: date, da registrare | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
+| 3 | Le risposte 2 e 3 del 14/12 sul viaggio nel tempo: date, da registrare (la 1 è D569) | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
 | 4 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
 | 5 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
 | 6 | G1–G5 e 4–12 | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
 | 7 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 8 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
 
-### I contrasti da discutere
+### I quattro contrasti del 19/12
 
-Nessuno è deciso. Finché l'autore non risponde, il programma resta com'è scritto in «Oggi».
+> **Risolti il 19/12:** la frontiera e chi rientra (D569), chi sceglie il talento e quando (D570), la definizione contro
+> l'averla (D571), la razza fra la crescita datata (D572).
 
-**1. La frontiera può tornare indietro?** D567 (14/12): «va solo avanti». D470 (5/12): è il minimo dei presenti di chi
-conta, e il Master può rimettere in conta chi era fuori. D270 e D469: «Annulla» riporta indietro i presenti di chi era
-nello scontro. In tutti e due i casi il minimo può scendere.
-- **Oggi:** la frontiera è il minimo, ricalcolato ogni volta, quindi può scendere (`presenti.frontiera`).
-- **Proposta:** chi rientra in conta riparte dalla frontiera (è la risposta 1 del 14/12, da registrare); «Annulla» è la
-  sola eccezione, perché corregge un errore e non è un viaggio.
+### La frontiera può ancora scendere in due casi (da D569)
 
-**2. Chi sceglie il talento, e a quali livelli?** D557 (17/12): lo sceglie il Master, ogni 5 livelli. D18 (novembre): a
-ogni livello della scala spetta un punto con una rarità, speso per un talento fra quelli disponibili; 80–95 non sono
-definiti e non danno punti.
-- **Oggi:** l'avviso arriva a ogni multiplo di 5, anche a 80–95, e non dice la rarità. I punti talento non ci sono.
-- **Proposta:** il Master sceglie (D557), e la scala di D18 dice la rarità e quali livelli contano.
-
-**3. Un effetto aggiunto a un talento vale anche nel passato?** D548 e D549 (17/12): un cambio alla definizione di
-talento, razza o oggetto vale subito per tutti quelli che lo hanno. D564 (14/12): chi è indietro non vede la crescita
-successiva di un PNG.
-- **Oggi:** vale anche nel passato: la copia di un PNG tiene le sue righe, non le definizioni del catalogo.
-- **Proposta:** valgono tutte e due, su cose diverse. La definizione non ha data e vale sempre (D548); avere o no quel
-  talento è un fatto datato (D564). È anche l'ipotesi della domanda 8 della spec, e D562 già non conta come conflitto un
-  catalogo cambiato.
-
-**4. La razza è crescita datata?** D564 elenca livello, gradi, statistiche, titoli, talenti e classi. D554 (17/12) ha
-aggiunto la storia dei cambi di razza, con prima, dopo e quando.
-- **Oggi:** la storia della razza si scrive; la crescita datata di D564 non è ancora costruita.
-- **Proposta:** la razza entra nell'elenco di D564 e usa la storia che c'è già.
+- **Oggi:** (a) finito un evento, chi non partecipava torna a contare al suo presente, che può essere più indietro della
+  frontiera (D474, D484); (b) un PG nuovo nasce all'ora del mondo, che può essere più indietro della frontiera se tutti
+  gli altri sono avanti.
+- **Domanda:** anche loro ripartono dalla frontiera? Per (a) vorrebbe dire togliere a chi indagava durante il campionato
+  i giorni che non ha ancora giocato.
+- **Ipotesi:** (a) no, li gioca e la frontiera lo aspetta; (b) sì, un PG nuovo nasce alla frontiera.
 
 ## Spec e studi: le domande stanno nel loro documento
 
@@ -62,7 +46,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 
 | Documento | Domande aperte | Stato |
 |---|---|---|
-| [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | G1–G5 (l'effetto garante, per prime), 4–12 | **Aperte.** Le risposte del 14/12 (1–3) sono date e non ancora registrate come decisioni |
+| [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | G1–G5 (l'effetto garante, per prime), 4–12 | **Aperte.** Delle risposte del 14/12 la 1 è D569; la 2 e la 3 sono date e non ancora registrate come decisioni |
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | M1–M8 (modello), R1–R11 (regole) | **Aperte.** R5 e R6 sono le stesse domande G3 e 10 della spec: una risposta vale per tutte e due |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | 1–4 | **Aperte**, quando si farà il denaro |

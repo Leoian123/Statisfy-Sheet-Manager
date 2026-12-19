@@ -46,7 +46,7 @@ def test_kelvin_character(client, p1):
     assert c["totals"]["DEX"] == 492
     assert c["free_points"] == {"total": 760, "used": 760, "left": 0}
     assert c["stats"][0]["total"] == 170
-    assert c["next_talent_level"] == 80
+    assert c["next_talent_level"] == 100  # D18, D570: la scala non definisce 80–95
     assert c["combat"]["position"] == "Media distanza"
 
 
@@ -145,7 +145,8 @@ def test_level_up_and_distribute(client, master, p1):
     assert c["level"] == 80
     assert c["free_points"] == {"total": 790, "used": 760, "left": 30}
     assert c["stats"][0]["levelup"] == 79 and c["stats"][5]["levelup"] == 10
-    assert any("Nuovo talento disponibile" in line for line in c["combat"]["log"])
+    # D18, D570: al livello 80 la scala dei talenti non dà nulla (il talento alla salita: test_d557.py)
+    assert not any("Nuovo talento disponibile" in line for line in c["combat"]["log"])
     r = client.post(f"/api/characters/{kid}/distribute", json={"alloc": {"STR": 31}}, headers=p1)
     assert r.status_code == 422
     r = client.post(f"/api/characters/{kid}/distribute", json={"alloc": {"XYZ": 1}}, headers=p1)

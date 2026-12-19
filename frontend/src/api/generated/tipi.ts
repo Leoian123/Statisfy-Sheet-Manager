@@ -1322,7 +1322,7 @@ export interface components {
             };
             free_points: components["schemas"]["CharacterFreePoints"];
             power_rank: string;
-            next_talent_level: number;
+            next_talent_level: number | null;
         };
         CharacterFreePoints: {
             total: number;
@@ -3585,6 +3585,10 @@ export interface components {
         };
         GruppoCapogruppo: {
             tipo: components["schemas"]["TipoPortatore"];
+            id: number;
+            nome: string;
+        };
+        IdNome: {
             id: number;
             nome: string;
         };
@@ -6607,7 +6611,7 @@ export interface components {
         RulesConfigLevel: {
             auto_per_level: number;
             free_per_level: number;
-            talent_every: number;
+            talent_levels: components["schemas"]["TalentoLivello"][];
             exp_per_level?: number;
         };
         RulesConfigPowerRanks: {
@@ -7590,6 +7594,10 @@ export interface components {
             nome: string;
             via: string;
         };
+        TalentiLivelloEsito: {
+            livelli: components["schemas"]["TalentoLivello"][];
+            rarita: components["schemas"]["IdNome"][];
+        };
         TalentiNuovoEsito: {
             character?: components["schemas"]["Character"];
             talenti: components["schemas"]["TalentoPosseduto"][];
@@ -7608,6 +7616,12 @@ export interface components {
             statistiche: components["schemas"]["StatisticaFonte"][];
             concessioni: components["schemas"]["Concessione"][];
             possessori: components["schemas"]["PossessoreTalento"][];
+        };
+        /** @description D570: un livello della scala dei talenti, con la rarità del talento che spetta. */
+        TalentoLivello: {
+            livello: number;
+            rarita_id: number;
+            rarita: string;
         };
         /**
          * @description Un talento che il personaggio possiede, come lo mostra la scheda (`Character.talenti`). `rarita` è quella a cui

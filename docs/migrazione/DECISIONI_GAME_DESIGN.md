@@ -385,6 +385,7 @@ X è il numero romano: **10**.
 ## D18 — Talenti, classi, concessioni e rarità (risposta ad A8)
 
 > Divisa nel riordino del 10/12/2026: **D18-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+> **Precisata da D557 e D570.** Il talento di un livello lo sceglie il Master, della rarità che dice la scala.
 
 **Un talento è un'entità di catalogo a sé (definizione più istanza). Ora si migra solo l'esistente e si prepara lo schema. Punti talento, mercato, evoluzione e class up sono sviluppo futuro: vanno previsti nel contratto, non implementati.**
 
@@ -4466,6 +4467,7 @@ L'autore (05/12), domande 1, 8 e 15:
 ## D470 — La frontiera e chi conta
 
 > **Precisata da D567.** La frontiera va solo avanti: chi viaggia nel passato non la sposta.
+> **Precisata da D569.** Chi rientra nella conta ed è indietro riparte dalla frontiera.
 
 L'autore (05/12), domande 11 e 16:
 
@@ -5282,6 +5284,8 @@ un'abilità, non una mossa base»):
 
 ## D548 — L'effetto di un talento è uno, e vale per chi lo ha
 
+> **Precisata da D571.** La definizione non ha data; avere il talento sì.
+
 L'autore (17/12), sulla domanda 4 del tavolo di gruppo del 16/12 e nelle precisazioni dello stesso giorno:
 
 - **Un talento è uno solo per tutti.** Ciò che dà sta nella sua definizione: le abilità attive e passive che concede,
@@ -5390,6 +5394,8 @@ L'autore (17/12), sulla domanda 13 del tavolo di gruppo del 16/12 («sì», la p
 
 ## D557 — Il talento lo sceglie il Master, con un promemoria; la Fede la sblocca il dio
 
+> **Precisata da D570.** Quando spetta un talento, e di quale rarità, lo dice la scala di D18, non un ritmo fisso.
+
 L'autore (17/12), sulla domanda 15 del tavolo di gruppo del 16/12:
 
 - **Il talento lo sceglie il Master**, in base a come il PG ha giocato. Il programma gli ricorda a chi spetta: quando
@@ -5487,6 +5493,8 @@ L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; prec
 
 ## D564 — Chi è indietro non vede ciò che è cresciuto dopo
 
+> **Precisata da D571 e D572.** Vale per ciò che il PNG ha, non per le definizioni; anche la razza è crescita datata.
+
 L'autore (14/12), sul seme delle istantanee (studio §9; estende D540 e D561):
 
 - **La crescita di un PNG è un fatto datato**, con com'era prima e com'è dopo (livello, gradi, statistiche, titoli,
@@ -5532,6 +5540,8 @@ L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste co
 
 ## D567 — Ogni viaggio nel tempo è un ramo
 
+> **Precisata da D569.** Solo «Annulla» riporta indietro la frontiera.
+
 L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D561, D562, D566):
 
 - **La frontiera va solo avanti.** Resta il presente più indietro fra chi conta, ma non torna mai indietro: chi viaggia
@@ -5555,3 +5565,54 @@ L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D
   ramo di Erica, giorno 10» e il rimando a com'è ora. Una cronaca sola, con la storia delle fusioni.
 - **La storia di chi viaggia è giocato**: ciò che ha vissuto dopo l'ora a cui torna l'ha visto lui. Cambiarlo è un
   conflitto per il Master, e il paradosso pesa (D563).
+
+---
+
+## D569 — La frontiera va solo avanti: chi rientra riparte da lì
+
+L'autore (19/12), sul contrasto fra D567 e D470, D270 («Va bene»). Precisa D470, D541 e D567, e conferma la sua risposta
+del 14/12 sul rientro:
+
+- **Chi rientra nella conta ed è indietro riparte dalla frontiera.** Il tempo che gli manca lo vive a forfait: riposo,
+  rigenerazione e ricariche, solo sulla sua scheda. Il mondo resta com'è, perché sotto la frontiera la storia è fissata.
+- **Quei giorni non li può più giocare**, se non con una passiva che attraversa la frontiera (D567). Un'assenza non è un
+  viaggio nel tempo e non va punita.
+- **Vale solo per chi era fuori dalla conta.** Chi è indietro ma conta tiene ferma la frontiera, e sceglie come
+  recuperare (D541).
+- **Solo «Annulla» riporta indietro la frontiera** (D270, D469), di quanto l'aveva fatta avanzare l'azione annullata:
+  quell'azione non è mai avvenuta.
+- *Come è fatto.* D569-T.
+
+---
+
+## D570 — Il talento lo sceglie il Master; quando, e di quale rarità, lo dice la scala
+
+L'autore (19/12), sul contrasto fra D557 e D18. Precisa tutte e due:
+
+- **Il Master sceglie il talento** (D557), in base a come il PG ha giocato.
+- **La scala di D18 dice a quali livelli ne spetta uno, e di quale rarità.** Il promemoria al Master dice tutte e due le
+  cose. Un livello che la scala non definisce (80–95, oltre il 100) non dà niente, e non si estrapola.
+- **La scala è del Master**, che la cambia.
+- Punti da conservare, mercato ed evoluzione restano il contratto di D18.
+- *Come è fatto.* D570-T.
+
+---
+
+## D571 — Una definizione vale sempre; averla è un fatto datato
+
+L'autore (19/12), sul contrasto fra D548, D549 e D564. Valgono tutte e due, su cose diverse:
+
+- **La definizione di un talento, di una razza o di un oggetto non ha data.** Se il Master le aggiunge un effetto, vale
+  per tutti quelli che l'hanno (D548, D549), anche per chi legge un PNG a un'ora passata.
+- **Avere quel talento, quella razza o quell'oggetto ha una data.** Chi è indietro non vede ciò che il PNG ha ricevuto
+  dopo il suo presente (D564).
+
+---
+
+## D572 — Anche la razza di un PNG è crescita datata
+
+L'autore (19/12). Precisa D564 con D554:
+
+- **Il cambio di razza entra fra le cose che crescono** (livello, gradi, statistiche, titoli, talenti, classi): chi è
+  indietro vede il PNG con la razza che aveva al suo presente.
+- **La storia è quella che c'è già** (D554): la razza di prima, quella dopo e quando. Non ne nasce una seconda.

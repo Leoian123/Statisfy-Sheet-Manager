@@ -41,7 +41,7 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
 ```json
 {
   "creation": {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15},
-  "level": {"auto_per_level": 1, "free_per_level": 10, "talent_every": 5},
+  "level": {"auto_per_level": 1, "free_per_level": 10, "talent_levels": [{"livello": 5, "rarita_id": 817, "rarita": "Comune"}, …]},
   "sources": [{"key": "iniziale", "label": "Iniziale", "help": "..."}, "... creazione, investiti, levelup, altro, titoli, oggetti"],
   "grades": ["Assoluto Novizio", "...", "Maestro"],
   "rarities": [{"name": "Comune", "key": "comune", "grade": 1, "weapon_base": [15, 30], "creature_mult": 1}, "..."],
@@ -139,7 +139,7 @@ Character = {
   // calcolati dal server a ogni risposta:
   derived: Derived[]; totals: {[code: string]: number};
   free_points: {total: int; used: int; left: int};   // total = (level-1)*10, used = somma investiti
-  power_rank: string; next_talent_level: int;
+  power_rank: string; next_talent_level: int | null;  // D570: null dopo l'ultimo livello della scala
 }
 IstanzaOggetto = { id: int; oggetto_id: int; nome; descrizione;   // nome e dati letti adesso dalla definizione (D1)
                    quantita: int; durabilita: int|null; durabilita_max: int|null;
@@ -220,7 +220,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 
 ### Level up
 - `POST /api/characters/{id}/level-up` → `Character` — D424: un giocatore sale solo con l'EXP che basta (`exp_pct` ≥ 100,
-  `GET /api/rules` → `level.exp_per_level`), altrimenti 403; il Master sempre (l'EXP torna a 0). level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è multiplo di 5, `combat.log` riceve "Nuovo talento disponibile…".
+  `GET /api/rules` → `level.exp_per_level`), altrimenti 403; il Master sempre (l'EXP torna a 0). level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è nella scala dei talenti (D570), `combat.log` riceve "Nuovo talento disponibile…".
 - `POST /api/characters/{id}/distribute` `{alloc: {CODE: int>=0}}` → `Character` — aggiunge a `investiti`; 422 se somma > `free_points.left` o codice inesistente.
 
 ### Equipaggiamento
@@ -288,7 +288,8 @@ dell'orologio; `calendario` la loro data nel calendario principale. Un giocatore
   e non escluso da un evento con partecipanti a cui non partecipa, D474); `null` se nessuno conta. `scarto` = quanto il
   PG è avanti alla frontiera. Il presente di un gruppo è quello comune dei suoi PG (`null` se divergono).
   `avvisi_eventi` (D474): un partecipante è già all'inizio dell'evento e un altro no.
-- `PUT /api/presenti/{pg_id}/conta` `{in_conta: bool}` → il quadro. Toglie o rimette il PG dalla conta (D470). 404.
+- `PUT /api/presenti/{pg_id}/conta` `{in_conta: bool}` → il quadro. Toglie o rimette il PG dalla conta (D470). D569: chi rientra ed è
+  indietro riparte dalla frontiera, riposando. 404; 409 se è fermo nel tempo.
 - `PUT /api/presenti/{pg_id}/fermo` `{fermo: bool}` → il quadro. Vero: concede «Fermo nel tempo» (D471: chi lo porta
   non vive tempo); falso: toglie ogni status che ferma. 404; 409 se il catalogo non ha lo status del flag
   `fermo_nel_tempo`. Il fermo arriva anche da sé, oltre `tempo_scarto_massimo_giorni` (una regola; 0 = mai).
@@ -851,6 +852,10 @@ Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, ogge
 - Chi non vede i numeri della vita di un combattente (visione, D354) ha, oltre a `stato_vita`, `vita_pct`: la barra a
   occhio, il mezzo della fascia (100 a vita piena, 0 a 0 HP). Anche nei bersagli di `GET /api/gesto/entita`. I
   numeri si vedono solo con la rivelazione del Master o con un'abilità di visione.
+- **`GET /api/talenti-livello`** (solo Master, D570) → `{livelli: [{livello, rarita_id, rarita}], rarita: [{id, nome}]}`:
+  la scala dei talenti, a quali livelli ne spetta uno e di quale rarità.
+- **`PUT /api/talenti-livello`** (solo Master) `{livelli: [{livello ≥ 1, rarita_id}]}` (da 1 a 200) → come il GET. La
+  riscrive tutta insieme; 422 se un livello si ripete o una rarità non c'è.
 - **`GET /api/fasce-vita`** (solo Master) → `{fasce: [{id, nome, soglia}]}` dalla più alta. Una fascia vale sopra la
   sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme». Seme: Illeso 100, Ferito 50
   (la vecchia regola `stato_grave_sotto`, che non c'è più), Gravemente ferito 0.

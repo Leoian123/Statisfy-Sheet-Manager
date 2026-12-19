@@ -34,7 +34,7 @@ REGOLE_PER_IL_CLIENT = (
     "magia_livello_massimo", "magia_via_traversa", "magia_zona_sintonia", "incantesimo_danno_min",
     "incantesimo_danno_max", "miracolo_costo_coefficiente", "miracolo_potenza_grado", "miracolo_progresso_iniziale",
     "morte_livello_protetto", "morte_livelli_persi", "morte_livelli_persi_tracotanza", "morte_rinascita_checkpoint",
-    "morte_rinascita_sul_posto", "livello_aumento_automatico", "livello_punti_liberi", "livello_talento_ogni",
+    "morte_rinascita_sul_posto", "livello_aumento_automatico", "livello_punti_liberi",
     "tiro_sopra_critico", "tiro_sopra_supercritico", "tiro_sotto_critico", "tiro_sotto_supercritico",
     "iniziativa_dado", "resurrezione_vita", "legame_danno_diviso", "doma_vita_massima", "danno_cura_quota",
     "skill_arma_precisione", "skill_arma_danno", "png_affinita_scala", regole.ESPONENTE_RARITA,

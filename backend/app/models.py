@@ -2345,6 +2345,16 @@ class FasciaVita(Base):
     soglia: Mapped[float] = mapped_column(Float, nullable=False, unique=True)
 
 
+class TalentoLivello(Base):
+    """**Un livello della scala dei talenti** (D18, D570; revisione 0143): salendo a `livello` a un PG spetta un talento
+    della rarità indicata. Un livello senza riga non dà nulla: la scala non si estrapola. Solo app/talenti_livello.py la
+    scrive; le funzioni pure la leggono dal quadro (app/quadro.py)."""
+    __tablename__ = "talento_livello"
+    __table_args__ = (CheckConstraint("livello >= 1", name="livello"),)
+    livello: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    rarita_id: Mapped[int] = mapped_column(ForeignKey("rarita.voce_id"), nullable=False, index=True)
+
+
 class RegolaCambio(Quando, Base):
     """La traccia di un cambio di regola (D419, revisione 0102): quale regola, il valore di prima (vuoto = non c'era)
     e quello dopo, chi l'ha cambiata (vuoto = il sistema, o un utente cancellato), quando (ora vera), in quale

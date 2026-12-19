@@ -173,7 +173,7 @@ const classe: WizardDef = {
       </GroupF>
       <GroupF label="Percorso talenti suggerito">
         <div className="wz-grid2">{x.meta.talent_levels.map((l) => <TextF key={l} path={`tal.${l}`} label={`Livello ${l}`} ph={l === 5 ? "es. Ispeziona" : ""} />)}</div>
-        <span className="hint">Talenti e abilità di classe arrivano ogni {regolaTesto("livello_talento_ogni")} livelli. Il regolamento non fissa un elenco: il sistema offre ciò che è coerente con come il PG ha giocato, quindi questo è solo un suggerimento al Master.</span>
+        <span className="hint">I livelli sono i primi della scala dei talenti, che il Master cambia nelle regole. Il regolamento non fissa un elenco: il sistema offre ciò che è coerente con come il PG ha giocato, quindi questo è solo un suggerimento al Master.</span>
       </GroupF>
     </> },
   ],

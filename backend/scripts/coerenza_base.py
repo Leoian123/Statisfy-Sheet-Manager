@@ -238,7 +238,7 @@ def controlla() -> list[Riga]:
         livello = "avviso" if storia else "rotto"
         for m in RE_CITA_D.finditer(t):
             if RE_SEGUENTI.match(t, m.start()):
-                # «D569 e seguenti»: il posto per decisioni future. Rotto se quel numero è già stato preso.
+                # «Dnnn e seguenti»: il posto per decisioni future. Rotto se quel numero è già stato preso.
                 if int(m.group(1)) <= massimo:
                     righe.append(Riga(livello, "prenotazione_occupata", f"{rel}:{_riga(t, m.start())}",
                                       f"D{m.group(1)} e seguenti, ma D{massimo} esiste già"))

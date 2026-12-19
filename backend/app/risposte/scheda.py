@@ -462,7 +462,7 @@ class Character(Forma):
     totals: dict[str, float]
     free_points: CharacterFreePoints
     power_rank: str
-    next_talent_level: int
+    next_talent_level: int | None
 
 
 class NpcHistory(Forma):
@@ -516,10 +516,17 @@ class RulesConfigCreation(Forma):
     name_max: int
 
 
+class TalentoLivello(Forma):
+    """D570: un livello della scala dei talenti, con la rarità del talento che spetta."""
+    livello: int
+    rarita_id: int
+    rarita: str
+
+
 class RulesConfigLevel(Forma):
     auto_per_level: int
     free_per_level: int
-    talent_every: int
+    talent_levels: list[TalentoLivello]
     exp_per_level: int = forse()
 
 

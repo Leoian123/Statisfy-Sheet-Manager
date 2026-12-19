@@ -1844,6 +1844,120 @@
    {
     "nome": "A cavallo"
    }
+  ],
+  "talento_livello": [
+   {
+    "livello": 5,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   {
+    "livello": 10,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   {
+    "livello": 15,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   {
+    "livello": 20,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   {
+    "livello": 25,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro"
+    }
+   },
+   {
+    "livello": 30,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   {
+    "livello": 35,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   {
+    "livello": 40,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   {
+    "livello": 45,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   {
+    "livello": 50,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Epico"
+    }
+   },
+   {
+    "livello": 55,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   {
+    "livello": 60,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro"
+    }
+   },
+   {
+    "livello": 65,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro"
+    }
+   },
+   {
+    "livello": 70,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   {
+    "livello": 75,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   {
+    "livello": 100,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Unico"
+    }
+   }
   ]
  }
 }

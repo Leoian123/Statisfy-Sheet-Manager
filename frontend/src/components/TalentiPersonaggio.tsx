@@ -26,10 +26,12 @@ const DELLA_DEFINIZIONE = "=";
 
 export function TalentiPersonaggio({ c, master, onChange }: { c: Character; master: boolean; onChange: (c: Character) => void }) {
   const { rules } = useAppData();
-  const every = rules?.level.talent_every;
+  const rarita = rules?.level.talent_levels.find((t) => t.livello === c.next_talent_level)?.rarita;
   return (
     <div className="og-tab">
-      <SysMsg lines={[`Prossimo talento al Lv ${c.next_talent_level}${every ? ` (ogni ${every} livelli)` : ""}.`]} />
+      <SysMsg lines={[c.next_talent_level != null
+        ? `Prossimo talento al Lv ${c.next_talent_level}${rarita ? ` (${rarita})` : ""}.`
+        : "La scala dei talenti non dice altri livelli: decide il Master."]} />
       <TalentiPortatore tipo="pg" id={c.id} nome={c.name} talenti={c.talenti} master={master}
         onEsito={async (r) => {
           if (r.character) onChange(r.character);

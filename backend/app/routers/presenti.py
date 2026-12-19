@@ -48,8 +48,17 @@ class ContaIn(BaseModel):
 
 @router.put("/{pg_id}/conta", responses=RISP.forma(RISP.QuadroPresenti))
 def conta(pg_id: int, data: ContaIn, _: User = Depends(require_master), db: Session = Depends(get_db)):
-    """D470: il Master toglie (`in_conta` falso) o rimette un PG nella conta della frontiera."""
-    PR.imposta_conta(db, _pg(db, pg_id), data.in_conta)
+    """D470: il Master toglie (`in_conta` falso) o rimette un PG nella conta della frontiera. D569: chi rientra ed è
+    indietro riparte dalla frontiera, riposando; 409 se è fermo nel tempo (prima si sblocca)."""
+    pg = _pg(db, pg_id)
+    try:
+        if data.in_conta:
+            REC.rientra(db, pg)
+        else:
+            PR.imposta_conta(db, pg, False)
+    except REC.RecuperoNonValido as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from None
     out = PR.quadro(db)
     db.commit()
     return out
