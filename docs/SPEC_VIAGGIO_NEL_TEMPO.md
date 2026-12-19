@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D578 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D579 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -139,7 +139,8 @@ puntano allo stesso nodo: è un ruolo conteso, e vince uno solo.
 
 ### 6.1 L'effetto garante (detto 14/12, risposta alla domanda «chi conferma il futuro»)
 
-- Un fatto ipotetico si conferma **appena un altro PG lo osserva**, cioè ne ha visione (D354).
+- Un fatto ipotetico si conferma **appena un altro PG lo osserva**, cioè ne ha visione (D354), non per averlo sentito
+  raccontare **[D578]**.
 - Chi l'ha osservato ha sul suo calendario **una finestra per impedirlo**; se lo impedisce, crea un paradosso temporale
   e lo paga lui **[D576]**.
 - Chi non sa del fatto non ha la finestra; se lo impedisce, paga chi ha viaggiato **[D577]**.
@@ -196,10 +197,8 @@ G1. **Chi paga il paradosso quando un osservatore impedisce un fatto garantito?*
     (Jermaine), perché sapeva e ha scelto di agire. **[D576]**
 G2. **Un PG che non sa del fatto agisce contro un fatto garantito.** Risposta (19/12): l'azione avviene, il nodo
     diverge, e il paradosso lo paga il viaggiatore che aveva scritto quel futuro (Erica). **[D577]**
-G3. **Che cosa vuol dire osservare.** Basta una visione di qualunque grado (D354), o serve un grado minimo? Se Erica lo
-    racconta a Jermaine, Jermaine l'ha osservato? Il compagno portato nel futuro dalla passiva è un osservatore?
-    Ipotesi: serve una visione sul fatto, di qualunque grado; il racconto di Erica no (è una voce, non una visione);
-    il compagno sì.
+G3. **Che cosa vuol dire osservare.** Risposta (19/12): avere visione del fatto, a qualunque grado; il compagno di
+    viaggio che c'era l'ha osservato; un racconto non basta. **[D578]**
 G4. **Si osserva un nodo o un socket intero?** Jermaine vede il matrimonio del 320: diventa garantito solo quel nodo, o
     tutto il viaggio di Erica? Ipotesi: solo il nodo, come vuole il grafo; i nodi da cui dipende restano ipotetici.
 G5. **La finestra di chi osserva un nodo che dipende da altri.** Jermaine osserva il matrimonio (320), che richiede

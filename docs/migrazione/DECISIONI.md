@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D577**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D578**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -590,3 +590,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D575 | La storia è fatta di nodi e di legami | [game design](DECISIONI_GAME_DESIGN.md) + D575-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D576 | Il paradosso lo paga chi impedisce il fatto che ha visto | [game design](DECISIONI_GAME_DESIGN.md) |
 | D577 | Se lo impedisce chi non sapeva, il paradosso lo paga chi ha viaggiato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D578 | Un fatto futuro l'ha visto chi ne ha visione, non chi ne ha sentito parlare | [game design](DECISIONI_GAME_DESIGN.md) |

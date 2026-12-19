@@ -265,8 +265,8 @@ Oggi «giocato» è l'entità che un PG ha visto (D542, D562). Con la memoria è
 
 - Un nodo è (entità, che cosa, data). Un'osservazione è (osservatore, dato, campo, ora del fatto, valore, grado). **Un
   nodo osservato è un'osservazione con quell'ora del fatto**: non serve un secondo registro.
-- G3, «che cosa vuol dire osservare»: la fonte dell'osservazione lo dice. Vista da sé garantisce; se una voce (detta da
-  un altro) garantisca è una regola da chiedere (§8, R5). Il grado minimo è un numero di regola.
+- G3, «che cosa vuol dire osservare»: la fonte dell'osservazione lo dice. Vista da sé garantisce, a qualunque grado; una voce
+  (detta da un altro) no (D578).
 - G4, «un nodo o tutto il socket»: le osservazioni sono per dato e campo, quindi si garantisce il nodo. È il modello
   a rispondere, non un caso.
 - La finestra per impedire: esiste per chi ha l'osservazione, dal momento in cui l'ha appresa fino all'ora del fatto.
@@ -550,8 +550,7 @@ valore di partenza zero (D26).
 
 **R5. Una voce garantisce un fatto futuro (spec, G3)? E con quale grado minimo?**
 *Al tavolo:* se la voce garantisce, basta che Erica racconti il suo futuro per renderlo difficile da impedire.
-*Ipotesi:* garantisce solo ciò che è visto da sé, a qualunque grado dal «esiste» in su. Coincide con l'ipotesi della
-spec.
+**Risposta (19/12, D578):** garantisce solo ciò che è visto da sé, a qualunque grado; una voce no.
 
 **R6. Il «giocato» è il valore visto al suo grado (spec, domanda 10)?**
 *Al tavolo:* chi ha visto «Ferito» non blocca un cambio da 40 a 38; chi ha visto 40 sì.

@@ -3471,6 +3471,8 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 
 ## D354 — Un pezzo solo: chi ha visione su cosa, e perché
 
+> **Precisata da D578.** Per il paradosso un fatto futuro saputo da un altro non vale come visto.
+
 L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un unico pezzo che sono chi ha visione su cosa e perché, servirà anche per i PNG e per i legami.»
 
 - La segretezza è **un pezzo solo**, la **visione**: *chi* (un PG, un PNG, una creatura) ha visione su *cosa* (un dato indicato per id: un'entità, una sua risorsa, statistica, status, un obiettivo o un finale, un segreto di un legame, il dominio di un regno…), *con quale grado* (dalla scala minima, per esempio la fascia di livello, fino al valore esatto o alla scheda intera) e *perché* (la fonte).
@@ -5671,6 +5673,7 @@ L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio
 ## D576 — Il paradosso lo paga chi impedisce il fatto che ha visto
 
 > **Precisata da D577.** Se lo impedisce chi non sapeva, paga chi ha viaggiato.
+> **Precisata da D578.** Che cosa vuol dire aver visto.
 
 L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo. Precisa D563:
 
@@ -5685,6 +5688,8 @@ L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo
 
 ## D577 — Se lo impedisce chi non sapeva, il paradosso lo paga chi ha viaggiato
 
+> **Precisata da D578.** Chi ne ha solo sentito parlare vale come chi non sapeva.
+
 L'autore (19/12: «Paga Erica»), domanda G2 della spec del viaggio nel tempo. Completa D576:
 
 - **L'azione di chi non sapeva avviene**: non si vieta mai (D473). Il fatto futuro non si avvera.
@@ -5694,4 +5699,17 @@ L'autore (19/12: «Paga Erica»), domanda G2 della spec del viaggio nel tempo. C
   315: paga Erica.
 - Vale per un fatto che un altro PG ha già osservato. Un fatto che nessuno ha osservato si smentisce senza costo (spec
   §6.1, ancora da registrare).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D578 — Un fatto futuro l'ha visto chi ne ha visione, non chi ne ha sentito parlare
+
+L'autore (19/12: «Confermo»), domanda G3 della spec del viaggio nel tempo. Precisa D354, D576 e D577:
+
+- **Basta averlo visto in parte**: vale una visione di qualunque grado.
+- **Chi ha viaggiato insieme e c'era l'ha visto.**
+- **Un racconto non basta**: è una voce, e può essere falsa. Chi lo impedisce dopo averlo solo sentito raccontare non
+  paga: per il paradosso è come chi non sapeva (D577).
+- Saperlo da un altro resta una fonte della visione per tutto il resto (D354).
 - Da costruire con il viaggio nel tempo.
