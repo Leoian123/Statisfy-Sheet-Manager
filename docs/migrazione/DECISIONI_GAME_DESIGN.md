@@ -5481,6 +5481,8 @@ L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande 
 
 ## D563 — Il costo del viaggio nel tempo
 
+> **Precisata da D576.** Il paradosso di un fatto visto e poi impedito lo paga chi lo impedisce.
+
 L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
 
 - **Il tempo proprio di chi viaggia va solo avanti**: ricariche, durate dei propri status, rigenerazione e risorse spese
@@ -5662,3 +5664,16 @@ L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio
 - Resta aperto quanto a lungo chi ha osservato un fatto può ancora impedirlo (le finestre): dipende dalle domande G1–G5
   della spec.
 - Da costruire con il viaggio nel tempo. *Come è fatto.* D575-T.
+
+---
+
+## D576 — Il paradosso lo paga chi impedisce il fatto che ha visto
+
+L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo. Precisa D563:
+
+- **Chi ha osservato un fatto futuro e poi lo impedisce paga il paradosso**: sapeva, e ha scelto di agire. Non lo paga
+  chi ha viaggiato e vede il suo futuro non avverarsi.
+- Per esempio: Erica nel futuro sposa Valeric, il 320. Jermaine lo vede e prima di quel giorno lo impedisce: paga
+  Jermaine.
+- Resta aperto che cosa succede se lo impedisce chi non sapeva nulla (G2).
+- Da costruire con il viaggio nel tempo.

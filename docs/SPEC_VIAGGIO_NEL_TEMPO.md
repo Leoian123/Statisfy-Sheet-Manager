@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D576 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D577 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -141,7 +141,7 @@ puntano allo stesso nodo: è un ruolo conteso, e vince uno solo.
 
 - Un fatto ipotetico si conferma **appena un altro PG lo osserva**, cioè ne ha visione (D354).
 - Chi l'ha osservato ha sul suo calendario **una finestra per impedirlo**; se lo impedisce, crea un paradosso temporale
-  per il mago che ha causato la divergenza (§9 domanda G1).
+  e lo paga lui **[D576]**.
 - Chi non sa del fatto non ha la finestra (§9 domanda G2).
 - La finestra si chiude alla data del fatto: quando il presente dell'osservatore arriva a quella data.
 - Se nessuno osserva il fatto, lo conferma la frontiera; da lì nessuno lo impedisce senza la passiva per scendere sotto
@@ -192,9 +192,8 @@ Ricalcolate dopo l'effetto garante (§6.1). Chiuse: chi conferma il futuro (effe
 
 **L'effetto garante, da chiudere per primo (cambiano il modello):**
 
-G1. **Chi paga il paradosso quando un osservatore impedisce un fatto garantito?** «Il mago che ha causato la
-    divergenza»: chi impedisce (Jermaine, che sapeva e ha agito), o il viaggiatore il cui fatto diverge (Erica)?
-    Ipotesi: chi impedisce, perché ha scelto di agire dentro la sua finestra.
+G1. **Chi paga il paradosso quando un osservatore impedisce un fatto garantito?** Risposta (19/12): chi impedisce
+    (Jermaine), perché sapeva e ha scelto di agire. **[D576]**
 G2. **Un PG che non sa del fatto agisce contro un fatto garantito** (Brann, che non l'ha mai visto, sposa Valeric il
     315). Non ha la finestra, ma un'azione non si vieta mai (D473). Che cosa succede?
     (a) l'azione avviene, il nodo diverge, e il paradosso lo paga il viaggiatore che aveva scritto quel futuro;
