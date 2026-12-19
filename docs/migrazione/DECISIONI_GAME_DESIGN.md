@@ -5481,7 +5481,8 @@ L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande 
 
 ## D563 — Il costo del viaggio nel tempo
 
-> **Precisata da D576.** Il paradosso di un fatto visto e poi impedito lo paga chi lo impedisce.
+> **Precisata da D576 e D577.** Il paradosso lo paga chi impedisce il fatto che ha visto; se chi lo impedisce non sapeva, chi
+> ha viaggiato.
 
 L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
 
@@ -5669,6 +5670,8 @@ L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio
 
 ## D576 — Il paradosso lo paga chi impedisce il fatto che ha visto
 
+> **Precisata da D577.** Se lo impedisce chi non sapeva, paga chi ha viaggiato.
+
 L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo. Precisa D563:
 
 - **Chi ha osservato un fatto futuro e poi lo impedisce paga il paradosso**: sapeva, e ha scelto di agire. Non lo paga
@@ -5676,4 +5679,19 @@ L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo
 - Per esempio: Erica nel futuro sposa Valeric, il 320. Jermaine lo vede e prima di quel giorno lo impedisce: paga
   Jermaine.
 - Resta aperto che cosa succede se lo impedisce chi non sapeva nulla (G2).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D577 — Se lo impedisce chi non sapeva, il paradosso lo paga chi ha viaggiato
+
+L'autore (19/12: «Paga Erica»), domanda G2 della spec del viaggio nel tempo. Completa D576:
+
+- **L'azione di chi non sapeva avviene**: non si vieta mai (D473). Il fatto futuro non si avvera.
+- **Il paradosso lo paga chi aveva scritto quel futuro con il suo viaggio**: chi scrive un futuro si prende il rischio
+  che qualcuno lo smentisca senza saperlo. Chi non sapeva non paga nulla.
+- Per esempio: Erica nel futuro sposa Valeric, il 320, e Jermaine l'ha visto. Brann non ne sa nulla e sposa Valeric il
+  315: paga Erica.
+- Vale per un fatto che un altro PG ha già osservato. Un fatto che nessuno ha osservato si smentisce senza costo (spec
+  §6.1, ancora da registrare).
 - Da costruire con il viaggio nel tempo.

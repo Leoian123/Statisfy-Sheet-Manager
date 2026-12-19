@@ -11,7 +11,7 @@ Ogni punto porta uno di questi segni:
 | Segno | Significato |
 |---|---|
 | **[D5xx]** | Deciso e registrato |
-| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D577 e seguenti) |
+| **[detto 14/12]** | Detto o approvato dall'autore in discussione, da registrare (D578 e seguenti) |
 | **[ipotesi]** | Proposta che l'autore non ha ancora confermato |
 | **[aperto]** | Domanda per l'autore (§9) |
 | **[verifica]** | Da controllare nel codice prima di costruire |
@@ -142,7 +142,7 @@ puntano allo stesso nodo: è un ruolo conteso, e vince uno solo.
 - Un fatto ipotetico si conferma **appena un altro PG lo osserva**, cioè ne ha visione (D354).
 - Chi l'ha osservato ha sul suo calendario **una finestra per impedirlo**; se lo impedisce, crea un paradosso temporale
   e lo paga lui **[D576]**.
-- Chi non sa del fatto non ha la finestra (§9 domanda G2).
+- Chi non sa del fatto non ha la finestra; se lo impedisce, paga chi ha viaggiato **[D577]**.
 - La finestra si chiude alla data del fatto: quando il presente dell'osservatore arriva a quella data.
 - Se nessuno osserva il fatto, lo conferma la frontiera; da lì nessuno lo impedisce senza la passiva per scendere sotto
   la frontiera.
@@ -194,12 +194,8 @@ Ricalcolate dopo l'effetto garante (§6.1). Chiuse: chi conferma il futuro (effe
 
 G1. **Chi paga il paradosso quando un osservatore impedisce un fatto garantito?** Risposta (19/12): chi impedisce
     (Jermaine), perché sapeva e ha scelto di agire. **[D576]**
-G2. **Un PG che non sa del fatto agisce contro un fatto garantito** (Brann, che non l'ha mai visto, sposa Valeric il
-    315). Non ha la finestra, ma un'azione non si vieta mai (D473). Che cosa succede?
-    (a) l'azione avviene, il nodo diverge, e il paradosso lo paga il viaggiatore che aveva scritto quel futuro;
-    (b) l'azione avviene, il nodo diverge, senza paradosso per nessuno: chi non sapeva non è colpevole;
-    (c) l'azione avviene e diventa un conflitto per il Master.
-    Ipotesi: (a). La (c) riapre la porta all'arbitrio di chi conduce.
+G2. **Un PG che non sa del fatto agisce contro un fatto garantito.** Risposta (19/12): l'azione avviene, il nodo
+    diverge, e il paradosso lo paga il viaggiatore che aveva scritto quel futuro (Erica). **[D577]**
 G3. **Che cosa vuol dire osservare.** Basta una visione di qualunque grado (D354), o serve un grado minimo? Se Erica lo
     racconta a Jermaine, Jermaine l'ha osservato? Il compagno portato nel futuro dalla passiva è un osservatore?
     Ipotesi: serve una visione sul fatto, di qualunque grado; il racconto di Erica no (è una voce, non una visione);

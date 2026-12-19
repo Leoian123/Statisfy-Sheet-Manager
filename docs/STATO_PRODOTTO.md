@@ -2,7 +2,7 @@
 
 Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
 manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
-Decisioni dell'autore: **D1–D576** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
+Decisioni dell'autore: **D1–D577** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
 database: **0143**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
