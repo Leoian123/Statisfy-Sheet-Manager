@@ -12,7 +12,8 @@
   il Master **regola** l'orologio (D269) i presenti che erano all'ora del mondo la seguono (`segui_orologio`).
 - **La frontiera** (D470) è il minimo dei presenti dei PG che contano (`frontiera`); il Master toglie e rimette un PG
   dalla conta (`in_conta`). D569: chi rientra ed è indietro riparte dalla frontiera, vivendo riposando il tempo che
-  gli manca; solo «Annulla» la riporta indietro. Durante un evento con partecipanti (D474) chi non partecipa non conta.
+  gli manca; solo «Annulla» la riporta indietro. D573: un PG nuovo nasce all'ora del mondo, o alla frontiera se è più
+  avanti (`ora_di_nascita`, `nasce`); finito un evento, chi non partecipava torna a contare dal suo presente. Durante un evento con partecipanti (D474) chi non partecipa non conta.
 - **Il fermo** (D471) è lo status del flag `fermo_nel_tempo` («Fermo nel tempo»): chi lo porta non vive tempo. Lo
   concede il Master (`ferma`), oppure arriva da sé oltre lo scarto massimo, una regola (`controlla_scarto`).
 - **Il contatto** (D473) è solo un avviso: un PG al presente T che agisce su un'entità condivisa che un altro PG ha
@@ -97,6 +98,21 @@ def riga(db: Session, pg: Character) -> TempoVissuto:
         db.add(r)
         db.flush()
     return r
+
+
+def ora_di_nascita(db: Session) -> int:
+    """D468, D573: il presente di un PG che nasce adesso: l'ora del mondo, o la frontiera se è più avanti (così non
+    torna indietro). Si legge **prima** di aggiungere il PG, che altrimenti conterebbe già."""
+    ora = _orologio(db)
+    f = frontiera(db)
+    return ora if f is None else max(ora, f)
+
+
+def nasce(db: Session, pg: Character, ora: int) -> None:
+    """Porta a `ora` (`ora_di_nascita`) il presente di un PG appena creato, nato con lui all'ora del mondo
+    (`tempo._nasce`)."""
+    riga(db, pg).ora = ora
+    db.flush()
 
 
 def presente(db: Session, pg: Character) -> int:

@@ -168,7 +168,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   `active_skills`, `talents`, `classe_vecchia`; `profile` non ha `razza`; `Npc` non ha `race_vecchia`. Titoli, talenti,
   abilità, classi e razza sono solo quelli del catalogo (`titoli`, `talenti`, `abilita`, `classi`, `razza`): finché il
   Master non li assegna, la scheda resta senza.
-- `POST /api/characters` — creazione guidata → `Character` (201). D485: la dotazione della classe (gli oggetti che concede non vincolati) nasce indossata, ognuna nella prima alternativa di slot libera; il resto in borsa.
+- `POST /api/characters` — creazione guidata → `Character` (201). D573: il suo presente nasce all'ora del mondo, o alla frontiera se è più avanti. D485: la dotazione della classe (gli oggetti che concede non vincolati) nasce indossata, ognuna nella prima alternativa di slot libera; il resto in borsa.
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `regno_id` = l'id di un
   regno non archiviato (`GET /api/regni/partenza`, D291): diventa il regno di partenza e la prima cittadinanza. D489:
   il regno è aperto o consigliato; un regno chiuso è un 422 con il motivo del Master («Non si può partire da

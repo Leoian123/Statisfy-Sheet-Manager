@@ -11,33 +11,24 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D572); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D573); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | La frontiera alla fine di un evento e per un PG nuovo (da D569) | qui sotto |
-| 2 | D568, da confermare: un file per blocco di scelte tecniche, e il controllo di coerenza | [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) |
-| 3 | Le risposte 2 e 3 del 14/12 sul viaggio nel tempo: date, da registrare (la 1 è D569) | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
-| 4 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
-| 5 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
-| 6 | G1–G5 e 4–12 | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
-| 7 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
-| 8 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
+| 1 | D568, da confermare: un file per blocco di scelte tecniche, e il controllo di coerenza | [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) |
+| 2 | Le risposte 2 e 3 del 14/12 sul viaggio nel tempo: date, da registrare (la 1 è D569) | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
+| 3 | Che cosa vuol dire «un PNG visto» (domanda 16): insieme a M1 e R2 della visione nel tempo, che chiedono quali letture diventano ricordi | [STUDIO_VISIONE.md](STUDIO_VISIONE.md) §9 |
+| 4 | M1–M8 e R1–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
+| 5 | G1–G5 e 4–12 | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
+| 6 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
+| 7 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
 
 ### I quattro contrasti del 19/12
 
 > **Risolti il 19/12:** la frontiera e chi rientra (D569), chi sceglie il talento e quando (D570), la definizione contro
-> l'averla (D571), la razza fra la crescita datata (D572).
-
-### La frontiera può ancora scendere in due casi (da D569)
-
-- **Oggi:** (a) finito un evento, chi non partecipava torna a contare al suo presente, che può essere più indietro della
-  frontiera (D474, D484); (b) un PG nuovo nasce all'ora del mondo, che può essere più indietro della frontiera se tutti
-  gli altri sono avanti.
-- **Domanda:** anche loro ripartono dalla frontiera? Per (a) vorrebbe dire togliere a chi indagava durante il campionato
-  i giorni che non ha ancora giocato.
-- **Ipotesi:** (a) no, li gioca e la frontiera lo aspetta; (b) sì, un PG nuovo nasce alla frontiera.
+> l'averla (D571), la razza fra la crescita datata (D572). Poi la fine di un
+> evento e il PG nuovo (D573).
 
 ## Spec e studi: le domande stanno nel loro documento
 

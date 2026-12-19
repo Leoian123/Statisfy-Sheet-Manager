@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import (classi, fonti_mondo, modificatori, razze, regni, regole, ricompense, risorse, rules, serialize, sessioni,
+from .. import (classi, fonti_mondo, modificatori, presenti, razze, regni, regole, ricompense, risorse, rules, serialize, sessioni,
                 statistiche)
 from .. import risposte as RISP
 from ..accesso import pg_visibile, pg_visibili
@@ -103,6 +103,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     stats = [{"code": code, "name": rules.STAT_NAMES[code], "kind": "base", "iniziale": cr["base"],
               "creazione": values[code] - cr["base"], "investiti": 0, "levelup": 0, "altro": 0, "titoli": 0,
               "note": None} for code in rules.BASE_STATS]
+    nascita = presenti.ora_di_nascita(db)  # D573: prima di aggiungerlo, che altrimenti conterebbe già
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
         regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, luogo_di_partenza_id=luogo_id, pvp="Bianco",
@@ -112,6 +113,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     db.add(c)
     statistiche.salva(db, c, stats)
     db.flush()
+    presenti.nasce(db, c, nascita)
     # Nessun oggetto alla nascita (revisione 0049): l'equipaggiamento iniziale della classe diventa una concessione di
     # oggetti con il pacchetto B (D170), e il denaro un oggetto del catalogo (D161) che il Master dà.
     razze.alla_nascita(db, c, applicata_da=user.id)  # D538: ogni PG nasce con la razza di partenza

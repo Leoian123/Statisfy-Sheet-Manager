@@ -36,7 +36,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 
 Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASINCRONO.md) §5). Se tutti i presenti coincidono, il programma si comporta come con l'orologio solo.
 
-- **Ogni PG ha un presente**: fino a che ora del mondo ha vissuto. Nasce all'ora dell'orologio, quindi finché nessuno diverge ogni presente è l'orologio. Un gruppo che gioca insieme condivide il presente dei suoi membri; se i membri divergono il gruppo non ne ha uno (D468). — test: `test_presenti.py::test_d468_finche_nessuno_diverge_ogni_presente_e_l_orologio`, `test_presenti.py::test_d468_un_pg_nuovo_nasce_all_ora_della_campagna`
+- **Ogni PG ha un presente**: fino a che ora del mondo ha vissuto. Nasce all'ora dell'orologio, o alla frontiera se è più avanti (D573), quindi finché nessuno diverge ogni presente è l'orologio. Un gruppo che gioca insieme condivide il presente dei suoi membri; se i membri divergono il gruppo non ne ha uno (D468). — test: `test_presenti.py::test_d468_finche_nessuno_diverge_ogni_presente_e_l_orologio`, `test_presenti.py::test_d468_un_pg_nuovo_nasce_all_ora_della_campagna`
 - **PNG ed esemplari restano pigri** e vivono fino al presente del PG che li tocca (D468, D388). — test: `test_presenti.py::test_d473_il_contatto_e_solo_un_avviso_per_il_master`
 - **Vivere il tempo muove solo il presente di chi lo vive**: «Il tempo passa» per alcuni, il riposo, il turno di un incontro, i round dello scontro (solo chi partecipa). Con «muove anche il mondo» si muove anche l'orologio. La fine turno sulla plancia di un PG non muove il suo presente (D469). — test: `test_presenti.py::test_d469_il_tempo_di_qualcuno_muove_solo_il_suo_presente`, `test_presenti.py::test_d469_il_riposo_del_gruppo_muove_i_presenti_di_chi_riposa`, `test_presenti.py::test_d469_il_turno_della_plancia_non_muove_il_presente`, `test_d406_d409.py::test_il_riposo_e_lo_scontro_di_tutti_toccano_solo_i_presenti`
 - **Correggere l'orologio** (D269) porta con sé solo i presenti che erano all'ora dell'orologio; chi era già altrove resta dov'era (D469, D484). — test: `test_presenti.py::test_d469_regolare_l_orologio_porta_con_se_chi_era_all_ora_del_mondo`, `test_dopo_blocchi_3_4.py::test_d484_la_correzione_muove_solo_chi_era_all_orologio_e_lo_scarto_resta_0`
@@ -47,7 +47,7 @@ Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASI
 - **La frontiera è il presente più indietro fra i PG che contano**: sotto, la storia è fissata; sopra, è ancora in movimento (D470). — test: `test_presenti.py::test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta`
 - **Nessuna regola da sé per chi è assente a lungo**: il Master toglie un PG dalla conta e lo rimette (D470). — test: `test_presenti.py::test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta`
 - **Chi rientra nella conta ed è indietro riparte dalla frontiera**: vive riposando il tempo che gli manca, solo sulla sua scheda, e quei giorni non li può più giocare. Vale solo per chi era fuori dalla conta (D569). — test: `test_d569.py::test_d569_chi_rientra_riparte_dalla_frontiera_e_il_mondo_resta`, `test_d569.py::test_d569_chi_e_avanti_o_conta_gia_resta_al_suo_presente`
-- **Solo «Annulla» riporta indietro la frontiera**, con i presenti di chi era nello scontro (D270, D469, D569). — test: `test_presenti.py` (D469)
+- **La frontiera torna indietro solo in due casi**: «Annulla», con i presenti di chi era nello scontro (D270, D469, D569), e la fine di un evento (D573, sotto). Un PG nuovo non la abbassa (D573). — test: `test_presenti.py` (D469), `test_d569.py::test_d573_un_pg_nuovo_nasce_alla_frontiera_se_e_avanti_all_orologio`, `test_d569.py::test_d573_con_la_frontiera_indietro_un_pg_nuovo_nasce_all_ora_del_mondo`
 - La plancia del Master mostra orologio, frontiera e presenti sullo stesso asse del calendario (D470). — test: `test_presenti.py::test_d468_finche_nessuno_diverge_ogni_presente_e_l_orologio`
 
 ### Il fermo nel tempo
@@ -89,6 +89,7 @@ Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASI
 
 - Un evento dichiara chi partecipa. Quando il presente di un partecipante arriva all'inizio dell'evento e un altro è ancora indietro, il Master riceve un avviso che lo invita a fermare chi è avanti e a mettere in pari chi è indietro (D474). — test: `test_presenti.py::test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta`
 - Chi non partecipa non conta per la frontiera durante l'evento; se è ancora indietro rispetto al suo inizio conta finché non lo raggiunge (D474, D484). — test: `test_presenti.py::test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta`, `test_dopo_blocchi_3_4.py::test_d484_chi_non_partecipa_ed_e_indietro_conta`
+- Finito l'evento, chi non partecipava torna a contare dal suo presente, anche se è più indietro: i giorni che gli mancano li gioca (D573). — test: `test_d569.py::test_d573_finito_l_evento_chi_non_partecipava_conta_dal_suo_presente`
 
 ## Che cosa succede quando il tempo passa
 

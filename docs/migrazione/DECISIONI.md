@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D572**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D573**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -585,3 +585,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D570 | Il talento lo sceglie il Master; quando, e di quale rarità, lo dice la scala | [game design](DECISIONI_GAME_DESIGN.md) + D570-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D571 | Una definizione vale sempre; averla è un fatto datato | [game design](DECISIONI_GAME_DESIGN.md) |
 | D572 | Anche la razza di un PNG è crescita datata | [game design](DECISIONI_GAME_DESIGN.md) |
+| D573 | La frontiera alla fine di un evento e per un PG nuovo | [game design](DECISIONI_GAME_DESIGN.md) + D573-T ([tecniche](DECISIONI_TECNICHE.md)) |

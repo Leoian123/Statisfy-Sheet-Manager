@@ -4440,6 +4440,8 @@ copia i numeri della precedente; status → neutro; dio → nessun dominio finch
 
 ## D468 — Un presente per ogni portatore attivo
 
+> **Precisata da D573.** Un PG nuovo nasce alla frontiera, se è più avanti dell'ora del mondo.
+
 L'autore (05/12), sullo studio del tempo asincrono ([STUDIO_TEMPO_ASINCRONO.md](../STUDIO_TEMPO_ASINCRONO.md), domande
 1, 2 e 17; rivede D261 e D388 per i PG):
 
@@ -4516,6 +4518,8 @@ L'autore (05/12), domande 3, 4, 5 e 14:
 ---
 
 ## D474 — Gli eventi del mondo reale avvisano
+
+> **Precisata da D573.** Finito l'evento, chi non partecipava torna a contare dal suo presente.
 
 L'autore (05/12), domanda 13 (D380, D383):
 
@@ -5570,6 +5574,8 @@ L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D
 
 ## D569 — La frontiera va solo avanti: chi rientra riparte da lì
 
+> **Precisata da D573.** La fine di un evento può riportare indietro la frontiera.
+
 L'autore (19/12), sul contrasto fra D567 e D470, D270 («Va bene»). Precisa D470, D541 e D567, e conferma la sua risposta
 del 14/12 sul rientro:
 
@@ -5616,3 +5622,16 @@ L'autore (19/12). Precisa D564 con D554:
 - **Il cambio di razza entra fra le cose che crescono** (livello, gradi, statistiche, titoli, talenti, classi): chi è
   indietro vede il PNG con la razza che aveva al suo presente.
 - **La storia è quella che c'è già** (D554): la razza di prima, quella dopo e quando. Non ne nasce una seconda.
+
+---
+
+## D573 — La frontiera alla fine di un evento e per un PG nuovo
+
+L'autore (19/12: «Confermo entrambe»). Precisa D468, D474 e D569:
+
+- **Finito un evento, chi non partecipava torna a contare dal suo presente**, anche se è più indietro della frontiera: i
+  giorni che non ha giocato li gioca, e la frontiera lo aspetta. Con «Annulla» (D569) è l'altro caso in cui la frontiera
+  torna indietro.
+- **Un PG nuovo nasce alla frontiera**, se questa è più avanti dell'ora del mondo; altrimenti all'ora del mondo, come
+  prima (D468). In tutti e due i casi la frontiera non torna indietro.
+- *Come è fatto.* D573-T.

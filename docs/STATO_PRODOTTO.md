@@ -2,7 +2,7 @@
 
 Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
 manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
-Decisioni dell'autore: **D1–D572** in [DECISIONI.md](migrazione/DECISIONI.md); D568 è da confermare. Revisione del
+Decisioni dell'autore: **D1–D573** in [DECISIONI.md](migrazione/DECISIONI.md); D568 è da confermare. Revisione del
 database: **0143**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
@@ -61,7 +61,7 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 
 ## Qualità
 
-- **Test backend**: 2261, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test backend**: 2264, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
 - **Test frontend**: 402, controllo dei tipi (`npx tsc -b`) pulito.
 - **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0143; `test_migrazioni.py` prova la copia di sicurezza, le foreign
   key e il rifiuto di un DB troppo vecchio.
