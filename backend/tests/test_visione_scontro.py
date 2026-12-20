@@ -103,7 +103,9 @@ def test_registro_e_passi_dell_azione(client, master):
     assert any("subisce" in x["t"] and HP.search(x["t"]) for x in reg_m)  # il Master legge la vita
 
 
-def test_il_master_rivela_e_il_registro_vecchio_si_vede(client, master):
+def test_d588_il_master_rivela_e_le_righe_di_prima_restano_com_erano(client, master):
+    """D588 (corregge la prova di D354, per cui anche il registro vecchio si svelava): una rivelazione vale da allora in
+    poi. I combattenti mostrano la vita, la riga di prima resta a parole, quella dopo porta il numero."""
     sc = _scontro(client, master, (1,))
     p1 = login(client, "giocatore1")
     r = client.post(f"/api/scontri/{sc['id']}/azione", headers=p1, json={
@@ -117,7 +119,14 @@ def test_il_master_rivela_e_il_registro_vecchio_si_vede(client, master):
     assert v.status_code == 200, v.text
     st = client.get("/api/scontri/attivo", headers=p1).json()["scontro"]["state"]
     assert st["combattenti"]["n1"]["hp"] > 0
-    assert any("subisce" in x["t"] and HP.search(x["t"]) for x in st["registro"])  # anche le righe di prima
+    prima = [x["t"] for x in st["registro"] if "subisce" in x["t"]]
+    assert prima and not any(HP.search(t) for t in prima)
+    sc = client.get("/api/scontri/attivo", headers=master).json()["scontro"]
+    r = client.post(f"/api/scontri/{sc['id']}/combattenti/n1", headers=master, json={"version": sc["version"], "hp": 1})
+    assert r.status_code == 200, r.text
+    st = client.get("/api/scontri/attivo", headers=p1).json()["scontro"]["state"]
+    assert any(x["t"].startswith("Master:") and "HP 1" in x["t"] for x in st["registro"])
+    assert [x["t"] for x in st["registro"] if "subisce" in x["t"]] == prima
 
 
 def test_la_soglia_per_colpire_non_dice_l_evasione(client, master):

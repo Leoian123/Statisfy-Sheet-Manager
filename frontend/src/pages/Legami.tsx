@@ -28,6 +28,7 @@ import {
 } from "../lib/legami";
 import { useGuardaCome } from "../lib/guardaCome";
 import { Incontrati } from "../components/png/Incontrati";
+import { Ricordi } from "../components/Ricordi";
 import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/legami.css";
 
@@ -585,6 +586,8 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
 }
 
 /* ---------------- scheda di un nodo ---------------- */
+const TIPO_SU: Partial<Record<Nodo["tipo"], "pg" | "npc" | "creatura">> = { pg: "pg", png: "npc", ese: "creatura" };
+
 function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onNuovo, onCambio }: {
   m: Mappa; n: Nodo; isMaster: boolean; puoScrivere: boolean; nomi: Record<string, string>;
   onChiudi: () => void; onLegame: (l: Legame) => void; onNuovo: (k: string) => void; onCambio: () => void;
@@ -650,6 +653,10 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
         {isMaster && n.tipo === "persona" && <CollegaPng m={m} n={n} onCambio={onCambio} />}
         {isMaster && n.tipo === "png" && !!n.alias?.length && <AliasPng n={n} onCambio={onCambio} />}
         {isMaster && n.tipo === "png" && <Incontrati npcId={n.id} nome={n.nome} />}
+        {/* D587: ciò che il PG con cui si guarda ricorda di questa persona */}
+        {m.pg != null && m.vista !== "master" && !(n.tipo === "pg" && n.id === m.pg) && TIPO_SU[n.tipo] && (
+          <Ricordi key={`r${m.pg}${n.key}`} chi={{ tipo: "pg", id: m.pg }} su={{ tipo: TIPO_SU[n.tipo]!, id: n.id }} titolo="Che cosa ricordi" />
+        )}
         <div className="lg-azioni">
           {puoScrivere && <button type="button" className="btn primary" onClick={() => onNuovo(n.key)}>+ Legame con {corto(n.nome, 18)}</button>}
           {puoScrivere && (n.tipo === "png" || n.tipo === "persona") && <button type="button" className="btn" onClick={annota}>Annota nel diario</button>}

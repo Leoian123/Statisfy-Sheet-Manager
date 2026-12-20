@@ -27,6 +27,7 @@ import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
 import { AliasPng } from "../components/png/PersonePng";
 import { Incontrati } from "../components/png/Incontrati";
+import { Ricordi } from "../components/Ricordi";
 import { conferma } from "../lib/conferma";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
@@ -421,6 +422,7 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
             {n.specie && <p className="xs muted">Era un esemplare: {n.specie.nome}.</p>}
             <AliasPng n={n} busy={busy} onCambio={sostituisci} fai={fai} />
             <Incontrati npcId={n.id} nome={n.name} />
+            <Ricordi key={`r${n.id}`} chi={{ tipo: "npc", id: n.id }} titolo="Che cosa ricorda" />
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {s.dettaglio === "comparsa"
               ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {s.tratto}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>

@@ -43,7 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CN
-from .. import decisioni, tempo
+from .. import decisioni, ricordi, tempo
 from .. import missioni as MS
 from .. import regni as RG
 from .. import risposte as RISP
@@ -452,7 +452,9 @@ def elimina_finale(fid: int, db: Session = Depends(get_db)):
 def conoscenza(data: MS.ConoscenzaIn, db: Session = Depends(get_db)):
     """Il PG conosce (vero) o non conosce (falso) l'elemento; null = la regola di partenza (D250)."""
     try:
-        MS.imposta_conoscenza(db, data)
+        oss, el = MS.imposta_conoscenza(db, data)
+        if data.conosce:  # D587: il PG lo viene a sapere adesso
+            ricordi.mostrato(db, oss, el)
         if data.missione_id is not None:
             mid = data.missione_id
         else:

@@ -2881,6 +2881,8 @@ Realizza **D586** (l'autore, 20/12: «Sì, costruiscilo»). Revisione 0144.
 
 ## D587-T — La memoria di un PG (parte tecnica, da costruire)
 
+> **Precisata da D588-T**, che la costruisce (20/12).
+
 Realizza **D587** (l'autore, 20/12: «Confermo tutte»; domanda M6 dello studio sulla visione nel tempo).
 
 - **Un ricordo indica ciò che si ricorda nello stesso modo della visione**: una colonna per tipo di dato, con la sua chiave
@@ -2889,6 +2891,52 @@ Realizza **D587** (l'autore, 20/12: «Confermo tutte»; domanda M6 dello studio 
 - **Il valore visto si salva** nel ricordo, e non si ricalcola dalla storia del mondo.
 - La forma proposta sta nello studio ([STUDIO_VISIONE_NEL_TEMPO.md](../STUDIO_VISIONE_NEL_TEMPO.md) §3), salvo il momento in
   cui si scrive: quando accade un fatto di gioco (D587).
+
+---
+
+## D588-T — I ricordi e il passato che resta com'era (parte tecnica)
+
+Realizza **D587**, **D588** e, per PG e PNG, **D593**; precisa D587-T. Revisione 0145. L'autore, 20/12: «Trova le tensioni,
+giro di triz per chiuderle senza aspettare la mia conferma e costruisci».
+
+**Da confermare**: le dodici scelte qui sotto sono state prese senza l'autore. Ognuna dice l'alternativa e quanto costa
+cambiare.
+
+1. **Un registro solo, e ognuno lo rilegge com'era per lui.** A ogni salvataggio lo scontro tiene la *vista* di ogni PG (che
+   cosa vede, a quale grado, sotto quale nome); ogni riga del registro porta il numero della vista con cui è nata
+   (`app/viste.py`). Una vista nuova nasce solo se qualcosa cambia. *Alternativa:* un registro scritto per ogni PG: più
+   semplice da leggere, ma moltiplica i testi. Costo: medio.
+2. **Mentre lo scontro è aperto**, i combattenti si leggono con la visione di adesso e le righe con quella di allora.
+   Corregge la prova di D354, per cui una rivelazione svelava anche le righe di prima. Costo: basso.
+3. **Uno scontro chiuso** si legge con l'ultima vista. Quelli chiusi prima della 0145 non ne hanno una: si leggono al grado
+   di partenza, senza ciò che è stato rivelato dopo. *Alternativa:* leggerli con la visione di oggi, come prima, contro
+   D588. Costo: basso.
+4. **«Annulla» porta via anche la vista e i ricordi in attesa**: un'azione annullata non è avvenuta. Per questo i ricordi di
+   uno scontro si scrivono solo alla chiusura. *Alternativa:* scriverli a ogni azione, con una riga per ogni colpo. Costo:
+   medio.
+5. **Chi esce prima** ricorda com'era quando è uscito. Costo: basso.
+6. **Il ricordo porta il nome di allora; la mappa dei legami mostra il presente** (D511). I ricordi della stessa persona
+   stanno insieme, sotto l'ultimo nome saputo, e quelli di prima tengono il loro. *Alternativa:* tenere separati «????» e il
+   nome vero finché il giocatore non li collega: è ciò che faranno le personalità (D589). Costo: medio.
+7. **Ricordano i PG e i PNG**, non gli esemplari. L'archivio delle organizzazioni (D593) arriva con i racconti (D591). Costo:
+   basso, è una tabella sola per ogni portatore.
+8. **Chi assiste a un gesto fuori da uno scontro** sono i PG dichiarati al tavolo, come in D423, oltre a chi agisce e ai
+   bersagli. *Alternativa:* solo chi agisce e i bersagli. Costo: basso.
+9. **La cronaca** prende nomi e abilità dal ricordo di allora, e le cadute dall'ultima vista dello scontro. Costo: basso.
+10. **Ciò che il Master rivela è un fatto di gioco**, e lascia un ricordo «mostrato dal Master» (o «raccontato da…»): la
+    visione, i legami, i segreti, la conoscenza di una missione. Non lo lasciano le rivelazioni a un gruppo o a
+    un'organizzazione intera. *Alternativa:* un ricordo per ogni membro. Costo: basso.
+11. **Nessun ricordo si cancella da solo.** D587 dice che sotto la frontiera basta l'ultimo di ogni cosa: la potatura si farà
+    se servirà spazio. Rivedere una cosa uguale non aggiunge una riga, sposta la data dell'ultima volta. Costo: basso.
+12. **Il valore si salva com'era, e resta anche se la cosa sparisce dal programma** (D263): il riferimento si svuota, il nome
+    e il valore restano. Il Master può togliere un ricordo scritto per sbaglio. *Alternativa:* cancellare il ricordo insieme
+    alla cosa. Costo: basso, ma ciò che fosse stato cancellato non tornerebbe.
+
+- **La tabella**: `ricordo`, di un portatore (D522), con una colonna per tipo di dato come la visione (D587-T), il campo, il
+  grado, il nome, il valore, l'ora e l'ultima volta, e da dove viene. La scrive solo `app/ricordi.py`. Nasce vuota.
+- **Le rotte**: `GET /api/ricordi`, `DELETE /api/ricordi/{id}` (Master). Un giocatore legge solo quelli dei suoi PG.
+- **Interfaccia**: «Che cosa ricordi» nella mappa dei legami, «Ricordi» nel Diario, «Che cosa ricorda» nella scheda del PNG.
+- Test: `test_d587_ricordi.py`, `test_visione_scontro.py`, `ricordi.test.ts`.
 
 ---
 

@@ -3649,6 +3649,86 @@ class Visione(Base):
     at: Mapped[str] = istante()
 
 
+# D587: da dove un PG o un PNG sa una cosa. `master` e `altri` sono le fonti scritte della visione
+_FONTI_RICORDO = ("scontro", "gesto", *_FONTI_VISIONE)
+
+
+class Ricordo(Base):
+    """**Che cosa un PG o un PNG ha visto, com'era** (D587, D588, D593; revisione 0145): chi ricorda (`portatore_id`), che
+    cosa (una colonna per tipo di dato, come `Visione`, e il suo `campo`), a che `grado`, il `valore` visto (salvato, non
+    ricalcolato: è storia, D263) e il `nome` sotto cui la conosceva. `ora` = quando era vero, nel presente di chi ricorda;
+    `vista_fino` = l'ultima ora a cui l'ha rivista uguale. Cambia qualcosa, nasce una riga nuova: le vecchie restano.
+    Nasce con un dato solo; se il dato sparisce dal mondo il ricordo resta, con il nome e il valore (nessun dato pieno).
+    Uno status indica chi lo porta (campo «status»), un altro nome il suo PNG. Solo app/ricordi.py la scrive."""
+    __tablename__ = "ricordo"
+    __table_args__ = (
+        CheckConstraint("(di_portatore_id IS NOT NULL) "
+                        "+ (di_legame_id IS NOT NULL) "
+                        "+ (di_segreto_id IS NOT NULL) "
+                        "+ (di_missione_id IS NOT NULL) "
+                        "+ (di_obiettivo_id IS NOT NULL) "
+                        "+ (di_finale_id IS NOT NULL) "
+                        "+ (di_relazione_id IS NOT NULL) "
+                        "+ (di_innesco_id IS NOT NULL) "
+                        "+ (di_seggio_id IS NOT NULL) "
+                        "+ (di_vassallaggio_id IS NOT NULL) "
+                        "+ (di_evento_id IS NOT NULL) "
+                        "+ (di_reputazione_evento_id IS NOT NULL) "
+                        "+ (di_posizione_id IS NOT NULL) "
+                        "+ (di_regno_id IS NOT NULL) "
+                        "+ (di_parte_id IS NOT NULL) <= 1", name="dato"),
+        CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
+        CheckConstraint(_in("fonte", _FONTI_RICORDO), name="fonte"),
+        CheckConstraint(f"grado >= 1 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
+        CheckConstraint("ora >= 0 AND vista_fino >= ora", name="ora"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), nullable=False, index=True)
+    di_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
+    di_legame_id: Mapped[int | None] = mapped_column(ForeignKey("legami.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
+    di_segreto_id: Mapped[int | None] = mapped_column(ForeignKey("segreti_legami.id", ondelete="SET NULL"), nullable=True,
+                                                      default=None, index=True)
+    di_missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
+                                                       default=None, index=True)
+    di_obiettivo_id: Mapped[int | None] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
+    di_finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
+    di_relazione_id: Mapped[int | None] = mapped_column(ForeignKey("regno_relazione.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
+    di_innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
+                                                      default=None, index=True)
+    di_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
+    di_vassallaggio_id: Mapped[int | None] = mapped_column(ForeignKey("vassallaggio.id", ondelete="SET NULL"), nullable=True,
+                                                           default=None, index=True)
+    di_evento_id: Mapped[int | None] = mapped_column(ForeignKey("regno_evento.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
+    di_reputazione_evento_id: Mapped[int | None] = mapped_column(ForeignKey("reputazione_evento.id", ondelete="SET NULL"), nullable=True,
+                                                                 default=None, index=True)
+    di_posizione_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento_posizione.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
+    di_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    di_parte_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_parte.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    grado: Mapped[int] = mapped_column(Integer, nullable=False)
+    nome: Mapped[str] = mapped_column(String(250), nullable=False)
+    valore: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    vista_fino: Mapped[int] = mapped_column(Integer, nullable=False)
+    fonte: Mapped[str] = mapped_column(String(10), nullable=False)
+    da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    created_at: Mapped[str] = istante()
+
+
 class Porzione(Base):
     """**Una porzione del calendario** (D379, D387; revisione 0091): una finestra di tempo più un filtro, con un nome,
     del Master. La finestra è fissa (`da_ora`, `a_ora`: secondi dell'orologio) o relativa all'adesso (`prima_s` prima

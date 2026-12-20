@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 from . import portatore as PT
 from . import engine as E
 from . import improvvisati as IMP
-from . import classi, creature, fasce_vita, incontrati, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
+from . import classi, creature, fasce_vita, incontrati, incontri, modificatori, oggetti, presenti, regole, ricordi, risorse, rules, serialize, status, tempo, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
@@ -591,6 +591,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
         ogg = db.get(OggettoIstanza, iid) if iid is not None else None
         contatti = presenti.tocca(db, g.attore, toccate + ([ogg] if ogg is not None else []))
     incontrati.nel_gesto(db, g.attore, [x["portatore"] for x in g.bersagli])  # D586
+    # D587: prima di registrare l'uso, così la cronaca trova il nome di allora (D588)
+    ricordi.nel_gesto(db, g.state, g.attore, {x["cid"]: x["portatore"] for x in g.bersagli}, ATTORE)
     consumata = oggetti.consuma(db, iid, note=note) if iid is not None else False
     vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
     pubbliche = _righe_registro(res, False, g, vista)

@@ -6372,6 +6372,35 @@ export interface components {
             nome: string;
             tipo: string;
         };
+        /** @description Ciò che si è visto, com'era: non si aggiorna da solo (D587, D588). */
+        Ricordo: {
+            id: number;
+            /** @description di che cosa è; null se non c'è più: il ricordo resta */
+            su: components["schemas"]["RicordoSu"] | null;
+            /** @description il nome sotto cui la si conosceva allora («????» compreso) */
+            nome: string;
+            /** @description il campo della visione; vuoto = chi è, o il dato in sé */
+            campo: string;
+            campo_nome: string;
+            grado: number;
+            /** @description ciò che si è visto, a quel grado */
+            testo: string;
+            /** @description quando era vero, in secondi dell'orologio di gioco */
+            ora: number;
+            /** @description l'ultima ora a cui l'ha rivista uguale */
+            vista_fino: number;
+            /** @enum {string} */
+            fonte: "scontro" | "gesto" | "master" | "altri";
+            come: string;
+            scontro: string | null;
+            /** @description chi gliel'ha detto, con il nome che conosce */
+            da: string | null;
+        };
+        RicordoSu: {
+            /** @enum {string} */
+            tipo: "pg" | "npc" | "creatura" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte";
+            id: number;
+        };
         /** @description D505: il link di rientro appena creato. Il segreto e il percorso arrivano una sola volta. */
         RientroCreato: {
             user: components["schemas"]["AdminUser"];

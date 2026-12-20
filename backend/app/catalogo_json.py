@@ -146,6 +146,7 @@ FUORI = frozenset((
     "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
     "mezzo_viaggio", "distanza",  # D510 (revisione 0124): le strade fra i possedimenti, dati del mondo come loro
     "png_incontrato",  # D586 (revisione 0144): i PNG che un PG ha incontrato, stato del tavolo
+    "ricordo",  # D587 (revisione 0145): ciò che un PG o un PNG ha visto, stato del tavolo
     "png_alias",  # D508 (revisione 0125): gli altri nomi di un PNG, stato del portatore come il suo nome
     "mappa_posizione",  # D533 (revisione 0133): dove un utente ha messo i nodi della mappa dei legami
     "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato

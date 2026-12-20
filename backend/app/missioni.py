@@ -2048,9 +2048,10 @@ def elimina_finale(db: Session, f: MissioneFinale) -> None:
 
 # ---- chi conosce
 
-def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
+def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> tuple[Character | Regno, Missione | MissioneObiettivo | MissioneFinale]:
     """Il PG, o i membri di un gruppo (D266), conoscono o non conoscono l'elemento (D250); `conosce` null = torna la
-    regola di partenza. Domani anche una gilda o un regno: un'altra colonna di chi conosce, nello stesso vincolo."""
+    regola di partenza. Domani anche una gilda o un regno: un'altra colonna di chi conosce, nello stesso vincolo.
+    Ritorna chi conosce e l'elemento."""
     elementi = {k: v for k, v in (("missione_id", dati.missione_id), ("obiettivo_id", dati.obiettivo_id),
                                   ("finale_id", dati.finale_id)) if v is not None}
     if len(elementi) != 1:
@@ -2071,6 +2072,7 @@ def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
     else:
         V.rivela(db, oss, el, "", V.ESATTO if dati.conosce else V.NULLA)
     db.flush()
+    return oss, el
 
 
 # ---------------------------------------------------------------- il tempo (D248)

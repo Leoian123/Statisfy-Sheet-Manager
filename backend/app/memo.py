@@ -134,6 +134,8 @@ STATO: frozenset[str] = frozenset({
     "png_alias",
     # D586 (revisione 0144): i PNG che un PG ha incontrato
     "png_incontrato",
+    # D587 (revisione 0145): i ricordi di PG e PNG
+    "ricordo",
     # D515 (revisione 0126): da quali preset è nato un PNG e quali spunti ha pescato
     "npc_preset", "npc_spunto",
 })

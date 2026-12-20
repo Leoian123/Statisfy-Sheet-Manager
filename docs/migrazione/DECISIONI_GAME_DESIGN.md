@@ -5878,7 +5878,7 @@ registrandolo»; poi «Sì»), domande M1, M2, M3 e R8 dello studio sulla vision
 - **La memoria dice che cosa è arrivato al PG, non tutto ciò che sa**: al tavolo si parla anche a voce. Se un ricordo manca,
   il programma non blocca nulla e non segnala nulla.
 - **Vale anche per i PNG**: ciò che sa un PNG è distinto da ciò che sa il Master. Per il Master è un promemoria.
-- Da costruire. *Come è fatto.* D587-T.
+- *Come è fatto.* D587-T, D588-T.
 
 ---
 
@@ -5898,7 +5898,7 @@ D587:
 - **Il Master vede tutto**, anche ciò che è davvero successo.
 - **Sul presente non cambia nulla per ora**: chi percepisce legge anche da lontano. Quando ci sarà la mappa, «essere sul
   posto» sarà una condizione che si scrive sull'abilità, non una regola uguale per tutte (D112).
-- Da costruire.
+- *Come è fatto.* D588-T.
 
 ---
 
@@ -5981,7 +5981,7 @@ L'autore (20/12: «Confermo tutte»), domande R2, R9 e R10 dello studio sulla vi
 - **Un'organizzazione ha un archivio**: ciò che i membri scelgono di depositare, anche il falso (D591). I membri lo leggono
   finché ne fanno parte, e chi esce tiene ciò che ha già letto.
 - **La furtività toglie sempre un grado solo**, come in D371. Chi deve sparire davvero ha l'abilità che cela (D372).
-- Da costruire.
+- Da costruire l'archivio delle organizzazioni. *Come è fatto* il resto: D588-T.
 
 ---
 

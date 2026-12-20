@@ -356,7 +356,8 @@ class Lettore:
                 out.append(_Fonte("parte", INTERO, "È lui stesso."))
             elif isinstance(dat, CreaturaIstanza) and isinstance(oss, Character) and famigli.padrone_id(db, dat) == oss.id:
                 out.append(_Fonte("parte", INTERO, "È il suo famiglio."))
-            elif campo in CAMPI_DEI_COMPAGNI and not isinstance(oss, Regno) and gruppi.stesso_gruppo(db, oss, dat):
+            elif campo in CAMPI_DEI_COMPAGNI and not isinstance(oss, Regno) and self._memo(
+                    ("gruppo", type(dat), _id(dat)), lambda: gruppi.stesso_gruppo(db, oss, dat)):
                 out.append(_Fonte("compagno", ESATTO, "È un compagno del suo gruppo."))
             out += self._calcolate(dat, campo)
         for c in ((campo, "") if campo else ("",)):
@@ -375,7 +376,7 @@ class Lettore:
             out.append(_Fonte("rivelato", INTERO, f"L'ha analizzato: lo vede intero finché dura «{nome}»."))
         perc = _su(self.percepiti(), campo, True)
         cel = _su(self.celati(dat), campo, False)
-        partenza = regole.visione_partenza(self.db, campo)
+        partenza = self._memo(("partenza", campo), lambda: regole.visione_partenza(self.db, campo))
         if perc is None and (cel is None or cel >= partenza):
             out.append(_Fonte("partenza", partenza, "Il grado di partenza (regola del Master)."))
             return out
@@ -498,18 +499,18 @@ def spiega(db: Session, oss, dat, campo: str = "", *, master: bool = False) -> d
 
 # ---------------------------------------------------------------- la vista di uno scontro (D354, passo 2)
 
-def vista_scontro(db: Session, state: dict, oss, propri=()) -> "E.Vista":
+def vista_scontro(db: Session, state: dict, oss, propri=(), lettore: Lettore | None = None) -> "E.Vista":
     """**Ciò che `oss` vede dei combattenti di uno scontro** (o dello stato di lavoro di un gesto), per il motore
     (`engine.Vista`): per ogni combattente che è un portatore salvato i gradi del `Lettore`; chi non lo è (un'evocazione,
     un bersaglio «a voce», una creatura senza esemplare) vale la partenza. `propri` = gli id dei combattenti di chi
     guarda (i suoi PG e le loro evocazioni): li vede interi. `oss` None = uno spettatore senza PG: la partenza.
     Delle istanze di status: il grado di quelle su cui chi guarda ha una riga (il Master le mostra o le nasconde).
     D372: un combattente a cui chi guarda ha applicato nello scontro uno status «rivelato» (Analisi) è intero, come
-    fuori dallo scontro."""
+    fuori dallo scontro. `lettore` = quello di `oss`, se chi chiama lo ha già."""
     from . import engine as E
     from . import status as ST
     from . import status_istanze as SI
-    lettore = Lettore(db, oss)
+    lettore = lettore or Lettore(db, oss)
     campi = E.CAMPI_VISTA
     gradi: dict[str, dict] = {}
     combattenti = state.get("combattenti") or {}

@@ -48,6 +48,7 @@ from .reputazione import *
 from .richieste import *
 from .richieste_abilita import *
 from .scheda import *
+from .ricordi import *
 from .scontri import *
 from .status import *
 from .talenti import *

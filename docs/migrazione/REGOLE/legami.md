@@ -21,10 +21,10 @@ Fuori da questo file: che cosa un PG sa di un PNG (vita, livello, nomi) → la v
 
 ## Da sapere
 
+- La mappa mostra il presente: il nome che il PG conosce adesso. Quello di allora resta in «Che cosa ricordi» → [ricordi](ricordi.md) (D588, D588-T).
 - Gli incontri si contano da quando il programma li registra: quelli delle sessioni passate li aggiunge il Master con «Presenta».
 - «Annulla» di uno scontro non toglie gli incontri nati nell'azione annullata: li toglie il Master (scelta 5849).
 
 ## Da fare nel programma
 
-- **Il nome di allora** (D588): oggi un PNG incontrato come «????» prende il nome vero nella mappa appena il PG lo conosce. Anche i registri degli scontri e la cronaca si rileggono con la visione di adesso.
 - **Le personalità di un PNG** (D589, D590): oggi un PNG è un nodo solo, e i suoi altri nomi (D508) si leggono insieme.

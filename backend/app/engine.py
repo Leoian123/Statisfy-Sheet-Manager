@@ -3654,12 +3654,12 @@ def testo_riga(r: dict, vista: Vista | None = None) -> str:
 
 def righe(righe_: list[dict], master: bool, vista: Vista | None = None) -> list[dict]:
     """Le righe di registro come le legge chi legge: quelle per lui (`per_chi`, D53) con il testo della sua vista
-    (`testo_riga`); `v` non esce. Una riga che per lui non dice nulla (`alt` vuoto) non c'è."""
+    (`testo_riga`); `v` e `vt` (la vista di allora, app/viste.py) non escono. Una riga che per lui non dice nulla (`alt` vuoto) non c'è."""
     out = []
     for r in per_chi(righe_, master):
         t = testo_riga(r, vista)
         if t or not r.get("ris"):
-            out.append({**{k: x for k, x in r.items() if k not in ("v", "ris")}, "t": t})
+            out.append({**{k: x for k, x in r.items() if k not in ("v", "ris", "vt")}, "t": t})
     return out
 
 
@@ -3775,6 +3775,8 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
            for cid, c in state["combattenti"].items()}
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)
+    s.pop("viste", None)  # D588: che cosa vedeva ogni PG (app/viste.py), e i ricordi che attendono la chiusura
+    s.pop("ricordi", None)
     if s.get("in_attesa"):
         s["in_attesa"] = [finestra_pubblica(w) for w in s["in_attesa"]]
     s["registro"] = righe(s.get("registro") or [], master, vista)

@@ -1,9 +1,9 @@
-# Stato del prodotto — 19 dicembre 2026
+# Stato del prodotto — 20 dicembre 2026
 
 Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
 manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
-Decisioni dell'autore: **D1–D586** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
-database: **0144**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
+Decisioni dell'autore: **D1–D596** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
+database: **0145**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 
@@ -55,20 +55,21 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **La revisione unica** | le migrazioni compresse nella 0136, che fa lo schema intero; un DB più vecchio si ferma senza essere toccato | D539 |
 | **Il tempo di ciascuno, dopo il primo passo** | i fatti di un PG portano il suo presente; chi è indietro recupera giocando o a forfait; le letture che osservano; il programma tiene le copie di com'erano PNG ed esemplari (revisione 0142), che le letture del giocatore non usano ancora; chi rientra nella conta riparte dalla frontiera | D540–D542, D561, D569 |
 | **Le risposte del tavolo di gruppo del 16 dicembre** | l'improvvisato del giocatore come richiesta; gli effetti di talenti, razze e oggetti scritti dove il Master li incontra; un costo in ogni risorsa; il motivo di una correzione; «Annulla» che conserva i dadi; gli esiti e il bottino della chiusura; le offerte che danno una fonte, con «Rimanda»; il critico e i dadi in chiaro; la proposta di chiudere una missione; «A terra» come status e «inerme» a 0 HP; la scala dei talenti per livello (revisioni 0138–0141, 0143); i PNG incontrati nei Legami, con «Presenta» del Master (revisione 0144) | D543–D560, D570, D586 |
+| **La memoria** | un PG e un PNG ricordano ciò che hanno visto, com'era; i registri e la cronaca non cambiano quando si impara qualcosa dopo | D587, D588, D593 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 2272, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 402, controllo dei tipi (`npx tsc -b`) pulito.
-- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0144; `test_migrazioni.py` prova la copia di sicurezza, le foreign
+- **Test backend**: 2285, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 407, controllo dei tipi (`npx tsc -b`) pulito.
+- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0145; `test_migrazioni.py` prova la copia di sicurezza, le foreign
   key e il rifiuto di un DB troppo vecchio.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0144 al prossimo avvio del server, che prima ne
+- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0145 al prossimo avvio del server, che prima ne
   fa una copia. La copia di prima del 4 dicembre è conservata, portata alla
   0136, in `backend/statisfy-ripristino-0136.db`.
 - Un DB più vecchio della 0136 si porta alla 0136 con il programma del commit `1d40634`, l'ultimo con la catena intera.

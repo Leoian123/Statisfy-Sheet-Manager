@@ -6885,6 +6885,25 @@
     }
    }
   },
+  "/api/ricordi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Ricordo"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/rules": {
    "get": {
     "responses": {
@@ -37592,6 +37611,134 @@
      "id",
      "nome",
      "tipo"
+    ]
+   },
+   "Ricordo": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "su": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RicordoSu"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di che cosa è; null se non c'è più: il ricordo resta"
+     },
+     "nome": {
+      "type": "string",
+      "description": "il nome sotto cui la si conosceva allora («????» compreso)"
+     },
+     "campo": {
+      "type": "string",
+      "description": "il campo della visione; vuoto = chi è, o il dato in sé"
+     },
+     "campo_nome": {
+      "type": "string"
+     },
+     "grado": {
+      "type": "integer"
+     },
+     "testo": {
+      "type": "string",
+      "description": "ciò che si è visto, a quel grado"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "quando era vero, in secondi dell'orologio di gioco"
+     },
+     "vista_fino": {
+      "type": "integer",
+      "description": "l'ultima ora a cui l'ha rivista uguale"
+     },
+     "fonte": {
+      "type": "string",
+      "enum": [
+       "scontro",
+       "gesto",
+       "master",
+       "altri"
+      ]
+     },
+     "come": {
+      "type": "string"
+     },
+     "scontro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "chi gliel'ha detto, con il nome che conosce"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "su",
+     "nome",
+     "campo",
+     "campo_nome",
+     "grado",
+     "testo",
+     "ora",
+     "vista_fino",
+     "fonte",
+     "come",
+     "scontro",
+     "da"
+    ],
+    "description": "Ciò che si è visto, com'era: non si aggiorna da solo (D587, D588)."
+   },
+   "RicordoSu": {
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "pg",
+       "npc",
+       "creatura",
+       "legame",
+       "segreto",
+       "missione",
+       "obiettivo",
+       "finale",
+       "relazione",
+       "innesco",
+       "seggio",
+       "vassallaggio",
+       "evento_regno",
+       "evento_reputazione",
+       "posizione",
+       "regno",
+       "parte"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id"
     ]
    },
    "RientroCreato": {

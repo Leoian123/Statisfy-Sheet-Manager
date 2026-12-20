@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import presenti
+from .. import presenti, ricordi
 from .. import visione as V
 from .. import risposte as RISP
 from ..auth import require_master
@@ -106,6 +106,8 @@ def scrivi(data: VisioneIn, db: Session = Depends(get_db)):
     v = _fai(V.rivela, db, oss, dat, data.campo, data.grado, fonte=data.fonte, da=da, nota=data.nota)
     # D542: ciò che il Master mostra a un PG è un'osservazione, al presente del PG (avvisi di contatto, D473, D481)
     presenti.osserva_dato(db, oss, dat, data.grado)
+    if data.grado:  # D587: e un ricordo, com'è adesso
+        ricordi.mostrato(db, oss, dat, data.campo, fonte=data.fonte, da=da)
     db.commit()
     return V.per_api(db, v)
 

@@ -45,7 +45,7 @@ from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import classi, creature, decisioni, famigli, gruppi, incontrati, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
-from .. import png_nomi, presenti, visione
+from .. import png_nomi, presenti, ricordi, visione, viste
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -338,11 +338,7 @@ def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.
     PM.salva(db, state, caricati, utente=utente, scontro_id=scontro_id)
 
 
-def _propri(state: dict, cid: str) -> list[str]:
-    """Il combattente, i suoi pet (D348) e le sue evocazioni (D354: li vede interi chi guarda con lui)."""
-    cs = state.get("combattenti") or {}
-    return [cid] + [k for k, c in cs.items()
-                    if c.get("padrone") == cid or (c.get("evocazione") or {}).get("fonte") == cid]
+_propri = viste.propri
 
 
 def _pg_di(db: Session, cb: dict | None) -> Character | None:
@@ -381,13 +377,13 @@ def png_in_campo(state: dict) -> list[int]:
     return out
 
 
-def nomi_noti(db: Session, state: dict, pg: Character | None, *xs):
+def nomi_noti(db: Session, state: dict, pg: Character | None, *xs, fissi: dict[int, str] | None = None):
     """**D511: lo scontro con i nomi dei PNG che il PG con cui si guarda conosce** (app/png_nomi.py, D508): i
     combattenti e ogni riga che li nomina («Merrow (Merren)», «????» se non ne conosce nessuno). Senza PG (uno
-    spettatore) il nome di sempre. Ritorna gli `xs` mascherati."""
+    spettatore) il nome di sempre. `fissi` = i nomi di allora (D588, app/viste.py). Ritorna gli `xs` mascherati."""
     if pg is None:
         return xs if len(xs) != 1 else xs[0]
-    nomi, npcs = png_nomi.Nomi(db, pg), png_in_campo(state)
+    nomi, npcs = png_nomi.Nomi(db, pg, fissi=fissi), png_in_campo(state)
     out = tuple(nomi.maschera(x, testi=npcs) if x is not None else None for x in xs)
     return out if len(out) != 1 else out[0]
 
@@ -408,6 +404,15 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
         cid = next((k for k, c in cs.items() if c.get("rif") == f"pg:{come_pg.id}"), None)
         vista = visione.vista_scontro(db, state, come_pg, set(_propri(state, cid)) if cid else set())
         master = False
+    # D588: chiuso lo scontro, tutto si legge come il PG lo vedeva alla fine; uno di prima di D588 non dice che cosa
+    # vedeva ogni PG, e si legge al grado di partenza
+    oss = allora = None
+    if not master:
+        oss = come_pg if come_pg is not None else _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None
+    if oss is not None and not s.active:
+        allora = viste.ultima(state, oss.id)
+        vista = viste.vista(allora) if allora else \
+            visione.vista_scontro(db, state, None, set(_mine(state, user, db)) if come_pg is None else set())
     st = E.public(state, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
@@ -419,8 +424,10 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
                   "passi": E.passi(result, vista)}
         result.pop("passi_vista", None)
     if not master:  # D511: i PNG con i nomi che conosce il PG con cui si guarda
-        oss = come_pg if come_pg is not None else _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None
-        st, result = nomi_noti(db, state, oss, st, result)
+        st, result = nomi_noti(db, state, oss, st, result, fissi=viste.nomi(allora) if allora else None)
+        if oss is not None:  # D588: ogni riga come la si vedeva quando è nata
+            st["registro"] = viste.registro(state, oss.id, vista,
+                                            lambda righe, nomi: nomi_noti(db, state, oss, righe, fissi=nomi))
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
             "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
@@ -527,6 +534,7 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
         hist.append(voce if tabelle is not None or passati else before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
+    viste.segna(db, state)  # D588
     state.pop(TIRI_ANNULLATI, None)  # D552: dopo un'altra mossa i dadi dell'azione annullata non valgono più
     s.state = tidy(state)
     flag_modified(s, "state")
@@ -778,6 +786,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
+    viste.segna(db, state)  # D588
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
                 created_at=now(), sessione_id=sessioni.id_di(db, sessioni.corrente(db)),
                 ora_inizio=tempo.ora_di_gioco(db))  # D409
@@ -1442,6 +1451,7 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
         presenti.indietro(db, [int(i) for i in voce.get("presenti") or []], indietro)
     s.history = hist
     flag_modified(s, "history")
+    viste.segna(db, state)  # D588: la riga «annullata»
     s.state = tidy(state)
     flag_modified(s, "state")
     db.commit()
@@ -1482,6 +1492,7 @@ def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master)
         raise HTTPException(404, "Combattente non trovato.")
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
+    ricordi.all_uscita(db, state, cid)  # D587: com'erano in quel momento
     res = _engine(E.esce, state, cid)
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
@@ -1604,6 +1615,8 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     E.fine_scontro(state, _insieme_fuori(db, state))
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "round", "t": "Scontro chiuso."})
     _salva(db, s, state, None, user.id, cs)
+    ricordi.dallo_scontro(db, s, state)  # D587
+    s.state = tidy(state)
     s.active = False
     s.closed_at = now()
     s.ora_fine = tempo.ora_di_gioco(db)  # D409

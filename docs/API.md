@@ -919,6 +919,11 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
   che hanno incontrato il PNG (`modo`: `scontro`, `gesto`, `presentato`; `ora` = l'ora di gioco del PG). `POST /api/legami/incontri`
   `{npc_id, pg: [id]}` → 201, «Presenta»; chi l'aveva già incontrato resta com'è. `DELETE /api/legami/incontri/{id}` lo toglie.
   Tutte ritornano l'elenco del PNG. Scontri e gesti li segnano da soli. Nella mappa del PG il PNG è un nodo senza frecce.
+- **I ricordi** (D587, revisione 0145): `GET /api/ricordi?tipo=pg|npc&id=[&su_tipo=&su_id=]` → `[{id, su: {tipo, id}|null, nome,
+  campo, campo_nome, grado, testo, ora, vista_fino, fonte, come, scontro, da}]`, dal più recente; `su` è vuoto se la cosa non c'è
+  più. Il giocatore legge quelli dei suoi PG, il Master anche quelli dei PNG. `DELETE /api/ricordi/{id}` (Master) → 204.
+  Nascono da soli: alla chiusura di uno scontro, con un gesto, con una rivelazione del Master. Il registro di uno scontro e
+  il racconto della sessione danno al giocatore i nomi e i gradi di allora (D588).
 - `POST /api/legami/png` (Master) `{nome, ruolo?, luogo?, nota?}` → 201 nodo: PNG creato sul momento, finisce nell'archivio.
 - `POST /api/legami/persone` `{char_id, nome ≤60, nota ≤300}` → 201 nodo (60 per PG, nomi unici per mappa).
   `PATCH /api/legami/persone/{id}` `{nome, nota, version}`; solo Master `{npc_id}` o `{scollega: true}`.

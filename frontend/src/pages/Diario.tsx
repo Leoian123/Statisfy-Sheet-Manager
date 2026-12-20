@@ -11,6 +11,7 @@
      («Un altro giorno»), per raccontare un giorno passato.
    Titolo e testo sono testo dell'utente: si mostrano solo come testo (white-space: pre-wrap), mai come HTML. */
 import { RaccontoSessione } from "../components/RaccontoSessione";
+import { Ricordi } from "../components/Ricordi";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { calendarioApi } from "../api/calendario";
@@ -158,6 +159,7 @@ export function Diario() {
 
   if (!user) return <Loading />;
   const groups = items ? groupBySession(items) : [];
+  const diChi = ownChars.find((c) => c.id === charFilter) ?? (isMaster ? undefined : ownChars[0]);
   const filtered = scope !== "tutto" || charFilter != null || tag != null || qq !== "";
 
   return (
@@ -185,6 +187,13 @@ export function Diario() {
       </Win>
       {/* D409: la serata raccontata, per ciò che i PG del giocatore sanno */}
       {!isMaster && <RaccontoSessione pgId={charFilter != null && ownChars.some((c) => c.id === charFilter) ? charFilter : null} />}
+
+      {/* D587: i ricordi di un PG: del proprio, o per il Master di quello scelto nei filtri */}
+      {diChi && (
+        <Win title="Ricordi">
+          <Ricordi key={diChi.id} chi={{ tipo: "pg", id: diChi.id }} titolo={`Che cosa ricorda ${diChi.name}`} />
+        </Win>
+      )}
 
       <div className="dj-grid">
         <aside className="dj-side" aria-label="Filtri del diario">

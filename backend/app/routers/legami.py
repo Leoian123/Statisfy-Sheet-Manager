@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .. import accesso, classi, estremi, incontrati
+from .. import accesso, classi, estremi, incontrati, ricordi
 from .. import tipi_legame as TL
 from .. import regni as RG
 from .. import visione as V
@@ -257,7 +257,7 @@ class Ctx:
 
     def rivela_a(self, dat, quali: list[int]) -> None:
         """Il Master lo rivela esattamente a quei PG (D370, D373): toglie le sue righe sugli altri PG, scrive le nuove."""
-        quali = set(quali)
+        quali, prima = set(quali), self.rivelati(dat)
         col = Visione.di_legame_id if isinstance(dat, Legame) else Visione.di_segreto_id
         for r in list(self.db.scalars(select(Visione).where(col == dat.id, Visione.fonte == V.MASTER,
                                                             Visione.pg_id.is_not(None)))):
@@ -266,6 +266,8 @@ class Ctx:
         for pid in sorted(quali):
             if pid in self.pg:
                 V.rivela(self.db, self.pg[pid], dat, "", V.ESATTO)
+                if pid not in prima:  # D587: lo viene a sapere adesso
+                    ricordi.mostrato(self.db, self.pg[pid], dat)
         self.db.flush()
         self._lettori.clear()
 
