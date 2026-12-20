@@ -3474,6 +3474,7 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 
 ## D354 — Un pezzo solo: chi ha visione su cosa, e perché
 
+> **Precisata da D587.** Ciò che la visione lascia passare a un incontro resta al PG come ricordo.
 > **Precisata da D578.** Per il paradosso un fatto futuro saputo da un altro non vale come visto.
 
 L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un unico pezzo che sono chi ha visione su cosa e perché, servirà anche per i PNG e per i legami.»
@@ -4889,6 +4890,7 @@ Risposte dell'8/12:
 
 ## D508 — Le persone dopo il tavolo
 
+> **Precisata da D589.** Un altro nome non è un'altra personalità: quella sta sulla mappa come una persona a sé.
 > Divisa nel riordino del 10/12/2026: **D508-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
 
 Dal tavolo simulato del 7 dicembre (punti aperti, «Persone e mondo»): la persona catturata non aveva uno stato né un
@@ -5839,6 +5841,8 @@ L'autore (19/12: «Confermo entrambe»), sul contrasto fra D567 e ciò che aveva
 
 ## D586 — Un PNG entra nei Legami di chi l'ha incontrato
 
+> **Precisata da D588 e D589.** Chi si è incontrato resta con il nome di allora; si incontra una personalità, non il PNG.
+
 L'autore (17/12: «sì»; 19/12: «Confermo»), domande 13 e 16 del tavolo di gruppo del 16/12. Completa D556:
 
 - **Un PNG incontrato entra nei Legami del PG.** È un incontro ognuno di questi casi:
@@ -5847,3 +5851,60 @@ L'autore (17/12: «sì»; 19/12: «Confermo»), domande 13 e 16 del tavolo di gr
   - il Master lo presenta, per chi si incontra solo a voce.
 - **Un PNG nascosto, che il PG non riesce a vedere, non è incontrato** finché non viene scoperto.
 - *Come è fatto.* D586-T.
+
+---
+
+## D587 — Un PG ricorda ciò che ha incontrato, com'era
+
+L'autore (20/12: «Vedi la visione come un filtro che legge ciò che incontri nel momento in cui lo incontri,
+registrandolo»; poi «Sì»), domande M1, M2, M3 e R8 dello studio sulla visione nel tempo. Completa D354:
+
+- **La visione filtra un fatto di gioco nel momento in cui il PG lo incontra. Ciò che passa diventa un suo ricordo**: il
+  valore che ha visto, con quale grado, sotto quale nome, il giorno e da dove l'ha saputo.
+- **Il ricordo non si aggiorna da solo.** Lyra ha letto «40 su 60» il giorno 312: se Orsino guarisce, lei ricorda 40
+  finché non lo rivede.
+- **Resta la storia dei ricordi**, non solo l'ultimo. Sotto la frontiera basta l'ultimo di ogni cosa.
+- **Un ricordo invecchia, ma non si perde.**
+- **Si ricorda un fatto di gioco**, non una pagina aperta: due PG nella stessa scena ricordano la stessa scena, anche se
+  un giocatore solo l'ha riletta. La scheda di un regno o di un luogo resta un'osservazione (D542).
+- **La memoria dice che cosa è arrivato al PG, non tutto ciò che sa**: al tavolo si parla anche a voce. Se un ricordo manca,
+  il programma non blocca nulla e non segnala nulla.
+- **Vale anche per i PNG**: ciò che sa un PNG è distinto da ciò che sa il Master. Per il Master è un promemoria.
+- Da costruire.
+
+---
+
+## D588 — Il passato resta come lo si è visto
+
+L'autore (20/12: «sarebbe op sbloccare retroattivamente la lettura giusta di un evento, quella è parte del gioco e delle
+riflessioni che un giocatore deve fare per sé»; poi «Sì»), domanda R1 dello studio sulla visione nel tempo. Completa
+D587:
+
+- **Una capacità nuova vale da quel momento in poi.** Una percezione, un'analisi o una rivelazione non cambiano i registri,
+  la cronaca e i ricordi di prima. Chi perde una capacità tiene ciò che aveva già letto.
+- **Vale anche per il nome**: chi era «????» resta «????» nei ricordi di allora, anche quando il PG conosce il nome.
+- **Il programma non interpreta.** Non dice che un ricordo è superato, che una voce era falsa o che due cose si
+  contraddicono: mostra che cosa si è saputo, quando e da chi. Collegare e interpretare spetta al giocatore.
+- **Il passato si chiarisce solo con un fatto nuovo**: un racconto, una prova, una rivelazione del Master. È un ricordo in
+  più, con la sua data, accanto a quello vecchio.
+- **Il Master vede tutto**, anche ciò che è davvero successo.
+- **Sul presente non cambia nulla per ora**: chi percepisce legge anche da lontano. Quando ci sarà la mappa, «essere sul
+  posto» sarà una condizione che si scrive sull'abilità, non una regola uguale per tutte (D112).
+- Da costruire.
+
+---
+
+## D589 — Un PNG può avere più personalità
+
+L'autore (20/12: «da uno stesso png possono avvenire più personalità che vale la pena distinguere»). Precisa D508 e
+D586, e viene da D588:
+
+- **Un PNG può avere più personalità**, e chi ne incontra una non sa delle altre. Robin Rassolf è anche Diapason, «palmo»
+  della mano di Carradin, che a sua volta è la mano destra di Lady Nocturn.
+- **Chi incontra Robin non può sapere che è Diapason, e chi incontra Diapason non può sapere che è Robin.**
+- **Nella mappa dei legami sono due persone diverse**, anche per chi le ha incontrate tutte e due: il programma non
+  suggerisce che siano la stessa.
+- **Alla rivelazione le due si possono sovrapporre.**
+- Un altro nome (D508) resta ciò che è: un nome in più della stessa persona, e chi lo conosce sa di chi è.
+- Resta aperto che cosa appartiene alla personalità e che cosa al PNG.
+- Da costruire.

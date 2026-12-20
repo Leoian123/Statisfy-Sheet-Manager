@@ -1544,6 +1544,8 @@ Parte tecnica di **D510** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md))
 
 ## D511 — Il nome noto ovunque, «Status finito» che parla, le ore del Registro
 
+> **Precisata da D588.** Il nome noto vale per ciò che il PG vede da quando lo conosce; i registri di prima restano con il nome di allora. Il programma oggi li rilegge ancora con il nome nuovo: da adeguare.
+
 Dai punti aperti della notte dell'8 dicembre (`notte-8-dicembre.md`, «Non ancora fatto»): il nome di un PNG che il
 giocatore conosce (D508) non arrivava nello scontro, nel gesto, nel diario, nelle novità e nelle pagine dei regni;
 «Status finito» non diceva che cosa torna (D503, D504); le righe dello scontro nel Registro mostravano l'ora vera

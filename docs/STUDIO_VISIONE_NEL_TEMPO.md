@@ -1,6 +1,6 @@
 # Studio — La visione nel tempo: limiti, memoria delle osservazioni, usi
 
-Stato: **studio aperto, non decide** (14/12/2026). Le domande per l'autore sono in §8; nessuna decisione si registra
+Stato: **studio aperto, non decide** (14/12/2026). Hanno risposta M1, M2, M3, M8, R1, R5 e R8 (D575, D578, D587, D588). Le domande per l'autore sono in §8; nessuna decisione si registra
 finché l'autore non dice «salva». Niente codice e niente revisioni in questo studio.
 
 Che cos'è. La visione (D354) è il pezzo che dice chi vede che cosa, con quale grado e perché. L'autore (14/12): «più
@@ -191,6 +191,8 @@ Perché il valore salvato (A3) e non ricostruito (A1):
 - una voce falsa ha bisogno di un valore suo.
 
 ### 3.4 Quando si scrive, e quanto cresce
+
+> **Corretto da D587 (20/12).** Si scrive quando accade un fatto di gioco, non quando si apre una pagina.
 
 - **Si scrive quando si mostra**, nel punto in cui il lettore unico dà un'uscita a un osservatore. Una lettura che
   scrive c'è già: il tempo pigro (`tempo.py:372–379`) e `presenti.osserva`.
@@ -483,15 +485,18 @@ fatto, ora appresa, fonte, da chi.
 *Chiude:* L1, L2, L3, L8, L12, L14; dà la base a domanda 10 e all'effetto garante. Un «no» ferma M2–M4, M8, R2–R9.
 *Ipotesi:* sì, partendo da un solo uso (il giocato al grado visto) e allargando dopo, perché non c'è un precedente che
 ne provi la tenuta (§5).
+**Risposta (20/12, D587):** sì.
 
 **M2. Il valore visto si salva o si ricostruisce dalla storia del mondo?**
 *Al tavolo:* salvato, una voce può essere falsa e un ricordo sopravvive a una regola cambiata; ricostruito, no.
 *Ipotesi:* salvato (§3.3).
+**Risposta (20/12, D587):** si salva.
 
 **M3. Si tiene la storia dei ricordi o solo l'ultimo?**
 *Al tavolo:* con la storia si può chiedere «che cosa sapeva Lyra il giorno 300», che serve al merge di chi torna
 indietro; con l'ultimo solo «che cosa sa adesso».
 *Ipotesi:* la storia a intervalli, potata alla frontiera come le copie dello stato (§3.5).
+**Risposta (20/12, D587):** la storia.
 
 **M4. «Saperlo da un altro» passa dalla visione alla memoria?**
 *Al tavolo:* oggi chi ha saputo una cosa una volta la vede aggiornata per sempre; dopo, sa ciò che gli è stato detto,
@@ -520,6 +525,7 @@ campagna lo usa. I campi sono vocabolario del motore: l'elenco va approvato.
 **M8. Il nodo del viaggio nel tempo è (dato, campo, ora), senza un tipo di dato nuovo?**
 *Al tavolo:* niente di visibile. Risponde a G4 (si osserva il nodo, non il socket).
 *Ipotesi:* sì. Dipende dalla risposta 3 della spec («nodo e legame: sì»).
+**Risposta (19/12, D575 e D579):** sì, un nodo è un'entità, che cosa se ne legge e quando.
 
 ### 8.2 Le regole del gioco
 
@@ -530,6 +536,8 @@ farselo dire.
 *Chiude:* L10; orienta R2 e R10.
 *Ipotesi:* finché la mappa non c'è resta com'è oggi, e il ricordo si mostra accanto. Quando ci sarà la mappa,
 «esserci» diventa una condizione dell'abilità che percepisce (D112), non una regola di sistema.
+**Risposta (20/12, D588):** sul presente resta com'è; il passato resta come lo si è visto, e non si sblocca mai
+retroattivamente.
 
 **R2. Quali letture diventano ricordi?** Tutto ciò che il programma mostra a un PG, o solo sopra un grado?
 *Al tavolo:* se conta anche il solo nome, ogni elenco fissa il passato per i viaggiatori; se serve un grado, gli
@@ -564,6 +572,7 @@ perdono il loro segreto.
 **R8. Un ricordo si può perdere?**
 *Ipotesi:* no. Invecchia soltanto. Se un contenuto deve far dimenticare, manca un pezzo («rimuovi un ricordo») e si
 chiede allora.
+**Risposta (20/12, D587):** no.
 
 **R9. PNG e organizzazioni: chi scrive i loro ricordi?**
 *Al tavolo:* un PNG testimone; l'archivio di una gilda che i membri leggono e che resta loro quando escono.
