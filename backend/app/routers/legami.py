@@ -210,6 +210,11 @@ class Ctx:
         self._ignoti: dict[int, dict[int, str]] = {}
         self._nomi: dict = {}
         self._incontrati: dict[int, list[int]] = {}
+        self._unite: dict[int | None, dict[int, list[Npc]]] = {}
+        self._personalita: dict[int, list[Npc]] = {}  # D590: {corpo: le sue personalità}
+        for n in sorted(self.png.values(), key=lambda n: n.id):
+            if n.corpo_id in self.png:
+                self._personalita.setdefault(n.corpo_id, [self.png[n.corpo_id]]).append(n)
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
         self.tipi = TL.tipi(db)
@@ -225,6 +230,18 @@ class Ctx:
         if viewer not in self._incontrati:
             self._incontrati[viewer] = [i for i in incontrati.di(self.db, viewer) if i in self.png]
         return self._incontrati[viewer]
+
+    def unite(self, viewer: int | None) -> dict[int, list[Npc]]:
+        """D590: {id del PNG: le personalità della stessa persona}. Per un PG quelle che sa essere la stessa, per il
+        Master tutte."""
+        if viewer not in self._unite:
+            out = {}
+            for tutte in self._personalita.values():
+                note = tutte if viewer is None else [x for x in tutte if self.lettore(viewer).conosce(V.Identita(x))]
+                if len(note) > 1:
+                    out.update({x.id: sorted(note, key=lambda n: n.id) for x in note})
+            self._unite[viewer] = out
+        return self._unite[viewer]
 
     def nome_png(self, n: Npc, viewer: int | None) -> str:
         """D508: il nome del PNG come lo vede chi guarda (app/png_nomi.py): il Master tutti i nomi, il PG quelli che
@@ -280,7 +297,12 @@ class Ctx:
 
     def canon(self, key: str, viewer: int | None) -> str:
         """Persona collegata a un PNG → quel PNG, ma solo per il Master. Il giocatore continua a vedere la sua
-        persona come nodo a sé: se diventasse il PNG, da chiave, nome e legami capirebbe chi è."""
+        persona come nodo a sé: se diventasse il PNG, da chiave, nome e legami capirebbe chi è.
+        D590: le personalità che il PG sa essere la stessa persona → un nodo solo; nella mappa del Master restano
+        distinte."""
+        if key.startswith("png:") and viewer is not None:
+            u = self.unite(viewer).get(int(key[4:]))
+            return f"png:{u[0].id}" if u else key
         if key.startswith("per:") and viewer is None:
             p = self.per.get(int(key[4:]))
             if p and p.npc_id in self.png:
@@ -309,6 +331,8 @@ def png_noti(ctx: Ctx, viewer: int, tipo: str = "png") -> set[int]:
         for k in (l.da, l.a):
             if k.startswith(f"{tipo}:"):
                 out.add(int(k.split(":")[1]))
+    if tipo == "png":  # D590: chi conosce una personalità e sa chi è, conosce anche le altre che sa
+        out |= {x.id for i in tuple(out) for x in ctx.unite(viewer).get(i, ())}
     return out
 
 
@@ -328,9 +352,14 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
         vivo = ((n.scheda or {}).get("stato") or {}) if isinstance(n.scheda, dict) else {}
         # la morte di un PNG la sa il Master: ai giocatori non la dice la mappa
         morto = viewer is None and isinstance(vivo, dict) and any(isinstance(s, dict) and s.get("vivo") is False for s in vivo.values())
-        g = gettone(n)
-        out = {"key": key, "tipo": "png", "id": i, "nome": ctx.nome_png(n, viewer), "sotto": sotto, "mio": False, "morto": morto,
+        unite = ctx.unite(viewer).get(i, [])
+        uno = viewer is not None and unite  # D590: sulla mappa del PG le personalità note sono una persona sola
+        g = next((g for x in (unite if uno else [n]) if (g := gettone(x))), None)
+        nome = " / ".join(ctx.nome_png(x, viewer) for x in unite) if uno else ctx.nome_png(n, viewer)
+        out = {"key": key, "tipo": "png", "id": i, "nome": nome, "sotto": sotto, "mio": False, "morto": morto,
                "gettone": g[0] if g else None}
+        if unite:
+            out["personalita"] = [{"id": x.id, "nome": ctx.nome_png(x, viewer)} for x in unite]
         if viewer is None:
             out["alias"] = [{"id": p.id, "nome": p.nome, "scritta_da": ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"}
                             for p in ctx.per.values() if p.npc_id == i]
@@ -423,7 +452,7 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
             if p.char_id == viewer:
                 add(f"per:{p.id}")
         for i in ctx.incontrati(viewer):  # D586: chi ha incontrato, anche senza legami
-            add(f"png:{i}")
+            add(ctx.canon(f"png:{i}", viewer))
     nodi = [nodo(ctx, k, viewer) for k in keys]
     if viewer is None:
         scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in ctx.png] + \
@@ -432,7 +461,8 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
                  [f"org:{i}" for i, r in ctx.org.items() if r.voce.stato != "archiviata"] + [f"pos:{i}" for i in ctx.pos]
     else:
         noti = png_noti(ctx, viewer)
-        scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in sorted(noti)] + \
+        scelte = [f"pg:{i}" for i in ctx.pg] + \
+                 list(dict.fromkeys(ctx.canon(f"png:{i}", viewer) for i in sorted(noti))) + \
                  [f"per:{p.id}" for p in ctx.per.values() if p.char_id == viewer] + \
                  [f"org:{i}" for i in sorted(png_noti(ctx, viewer, "org"))] + [f"pos:{i}" for i in sorted(png_noti(ctx, viewer, "pos"))] + \
                  [f"ese:{i}" for i in sorted(png_noti(ctx, viewer, "ese"))]
@@ -587,6 +617,7 @@ def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query
     Il giocatore riceve solo quelli dei PNG nella mappa del suo PG; quelli senza ritratto non compaiono."""
     chieste = [k for k in dict.fromkeys(x.strip() for x in keys.split(",")) if estremi.leggi(k) and k.startswith("png:")][:60]
     ctx = Ctx(db)
+    unite: dict[int, list[Npc]] = {}
     if user.role == "master" and come is None:
         visibili_k = set(chieste)
     else:
@@ -594,10 +625,12 @@ def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query
         if viewer not in ctx.pg:
             raise HTTPException(404, "Personaggio non trovato.")
         visibili_k = {n["key"] for n in vista(ctx, viewer, user, db)["nodi"]}
+        unite = ctx.unite(viewer)
     out = {}
     for k in chieste:
         n = ctx.png.get(int(k[4:]))
-        g = gettone(n) if n is not None and k in visibili_k else None
+        g = next((g for x in unite.get(n.id, [n]) if (g := gettone(x))), None) if n is not None and k in visibili_k \
+            else None
         if g:
             out[k] = g[1]
     return out

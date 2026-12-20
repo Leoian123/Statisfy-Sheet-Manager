@@ -97,7 +97,7 @@ def _decide(user: User, x: PT.Portatore) -> bool:
 
 
 def _copie(db: Session, x: PT.Portatore, oggetto_id: int) -> list[OggettoIstanza]:
-    return list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == x.portatore_id,
+    return list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == PT.corpo(x).portatore_id,
                                                         OggettoIstanza.oggetto_id == oggetto_id)
                            .order_by(OggettoIstanza.alternativa.is_not(None), OggettoIstanza.id)))
 
@@ -214,6 +214,7 @@ def voci(db: Session, o: Offerta) -> list[OffertaVoce]:
 
 
 def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, note: list[str]) -> None:
+    verso = PT.corpo(verso)  # D590: offre e riceve una personalità, gli oggetti sono del corpo
     if v.dal_catalogo:
         oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note)
         return

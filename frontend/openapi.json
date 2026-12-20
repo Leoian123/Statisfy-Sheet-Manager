@@ -5525,6 +5525,68 @@
     }
    }
   },
+  "/api/png/schede/{npc_id}/identita": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngAliasToltoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/png/schede/{npc_id}/in-scena": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngAliasToltoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/png/schede/{npc_id}/personalita": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngSchedeSiTrovaScrittoEsito"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngSchedeSiTrovaScrittoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/png/schede/{npc_id}/promuovi": {
    "post": {
     "responses": {
@@ -11974,6 +12036,10 @@
      },
      "level": {
       "type": "integer"
+     },
+     "corpo_id": {
+      "type": "integer",
+      "description": "D590: il PNG che ha il corpo; lui stesso se non è una personalità di un altro"
      }
     },
     "type": "object",
@@ -29424,6 +29490,13 @@
       "type": "array",
       "description": "PNG, vista del Master: persone dei giocatori collegate"
      },
+     "personalita": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "D590, PNG: le sue personalità. Del giocatore, quelle che il PG sa essere la stessa persona e che il nodo unisce; del Master, tutte, ognuna con il suo nodo."
+     },
      "gettone": {
       "anyOf": [
        {
@@ -29646,6 +29719,17 @@
       },
       "type": "array",
       "description": "D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»)."
+     },
+     "personalita": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Personalita"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D589: solo se il PNG ne ha più di una."
      },
      "role": {
       "type": "string"
@@ -32448,6 +32532,58 @@
      "rami"
     ],
     "description": "D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha\npiù d'una (lui per primo); ogni altra voce ne ha una sola."
+   },
+   "Personalita": {
+    "properties": {
+     "corpo": {
+      "$ref": "#/components/schemas/Breve",
+      "description": "Il PNG che ha il corpo: vita, statistiche, livello, abilità, oggetti, memoria."
+     },
+     "in_scena_id": {
+      "type": "integer",
+      "description": "La personalità che si incontra adesso."
+     },
+     "tutte": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "Tutte, prima quella che ha il corpo."
+     },
+     "sanno": {
+      "items": {
+       "$ref": "#/components/schemas/PersonalitaSanno"
+      },
+      "type": "array",
+      "description": "I PG che sanno che queste personalità sono la stessa persona."
+     }
+    },
+    "type": "object",
+    "required": [
+     "corpo",
+     "in_scena_id",
+     "tutte",
+     "sanno"
+    ],
+    "description": "D589, D590: le personalità dello stesso PNG (solo il Master)."
+   },
+   "PersonalitaSanno": {
+    "properties": {
+     "pg_id": {
+      "type": "integer"
+     },
+     "npc_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pg_id",
+     "npc_ids"
+    ]
    },
    "PetDelPg": {
     "properties": {
@@ -44695,7 +44831,8 @@
      "posizione",
      "regno",
      "parte",
-     "alias"
+     "alias",
+     "identita"
     ]
    },
    "TipoElenco": {

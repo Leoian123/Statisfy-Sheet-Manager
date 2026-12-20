@@ -474,12 +474,12 @@ def entita_del_dato(db: Session, dat) -> list:
     il suo portatore; un altro nome di un PNG il PNG; la posizione di un possedimento il luogo; un regno sé stesso. Il
     resto del narrativo (legami, missioni, fatti nel tempo, parti di un testo) non è un'entità condivisa: niente."""
     if _colonna(dat) is not None:
-        return [dat]
+        return [PT.corpo(dat)]  # D590: lo stato di una personalità è del corpo
     if isinstance(dat, StatusIstanza):
         p = PT.entita(db, dat.portatore_id)
         return [p] if p is not None else []
     if isinstance(dat, PngAlias):
-        p = db.get(Npc, dat.npc_id)
+        p = PT.corpo(db.get(Npc, dat.npc_id))
         return [p] if p is not None else []
     if isinstance(dat, PossedimentoPosizione):
         p = db.get(Possedimento, dat.possedimento_id)

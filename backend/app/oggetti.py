@@ -605,7 +605,7 @@ def passa_cariche(db: Session, p: Portatore, secondi: float) -> list[str]:
 
 def portatore(db: Session, tipo: str, pid) -> Portatore | None:
     """Il portatore indicato da tipo («pg», «npc», «creatura») e id; None se non esiste."""
-    return PT.prendi(db, tipo, _id(pid))
+    return PT.corpo(PT.prendi(db, tipo, _id(pid)))
 
 
 def _di_chi(ist: OggettoIstanza) -> dict:

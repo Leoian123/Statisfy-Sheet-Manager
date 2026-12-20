@@ -56,6 +56,7 @@ from sqlalchemy import event, select
 from sqlalchemy.orm import Session, object_session
 
 from . import istantanee, memo, oggetti, portatore_motore, ricariche, risorse, rules, serialize, status_istanze
+from . import portatore as PT
 from .adesso import ora_di_gioco  # noqa: F401 (l'adesso della campagna, D261: sta in app/adesso.py)
 from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc, TempoVissuto
 
@@ -360,6 +361,7 @@ def vivi(db: Session, p) -> dict | None:
     (ha vissuto lo stesso: da morto). Senza contesto del riposo resta indietro finché il Master non ne indica uno.
     Ritorna l'esito di `avanza_tempo` per lui, o None se non c'era niente da vivere. Non salva.
     D468: vive fino al presente di chi lo legge (`adesso_di`)."""
+    p = PT.corpo(p)  # D590: il tempo lo vive il corpo
     if not isinstance(p, (Npc, CreaturaIstanza)) or p.id is None:
         return None
     ora = adesso_di(db)

@@ -1275,6 +1275,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 | `si_trova_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 | `specie_id` | INTEGER | sì |  | → `creatura.voce_id` |
+| `corpo_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `in_scena_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
 | `role` | VARCHAR(200) | no | '' |  |
 | `note` | TEXT | no |  |  |
 | `last` | TEXT | no | '' |  |
@@ -1285,6 +1287,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - UNIQUE `uq_npcs_portatore_id`: `portatore_id`
+- INDEX `ix_npcs_corpo_id`: `corpo_id`
+- INDEX `ix_npcs_in_scena_id`: `in_scena_id`
 - INDEX `ix_npcs_possedimento_id`: `possedimento_id`
 - INDEX `ix_npcs_razza_id`: `razza_id`
 - INDEX `ix_npcs_si_trova_id`: `si_trova_id`
@@ -2672,6 +2676,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `scatto_s` | INTEGER | no | 0 |  |
 | `veicolo` | VARCHAR(8) | sì |  |  |
 | `usata_da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
+| `volto_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
 | `origine_pg_abilita_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE SET NULL |
 | `finche_origine` | BOOLEAN | no | 0 |  |
 | `blocco_abilita_id` | INTEGER | sì |  | → `abilita.voce_id` ON DELETE CASCADE |
@@ -2691,6 +2696,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_status_istanza_origine_pg_abilita_id`: `origine_pg_abilita_id`
 - INDEX `ix_status_istanza_portatore_id`: `portatore_id`
 - INDEX `ix_status_istanza_status_id`: `status_id`
+- INDEX `ix_status_istanza_volto_id`: `volto_id`
 
 ## `status_istanza_aggiunta`
 
@@ -2888,6 +2894,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `overcast_calcolato` | BOOLEAN | no | 0 |  |
 | `usata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
 | `backlash` | JSON | sì |  |  |
+| `volto_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
 | `ora_gioco` | INTEGER | sì |  |  |
 | `at` | DATETIME | sì | '' |  |
 | `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
@@ -2900,6 +2907,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_uso_abilita_portatore_id`: `portatore_id`
 - INDEX `ix_uso_abilita_scontro_id`: `scontro_id`
 - INDEX `ix_uso_abilita_sessione_id`: `sessione_id`
+- INDEX `ix_uso_abilita_volto_id`: `volto_id`
 
 ## `uso_nodo`
 
@@ -2956,6 +2964,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `di_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `di_parte_id` | INTEGER | sì |  | → `oggetto_parte.id` ON DELETE CASCADE |
 | `di_alias_id` | INTEGER | sì |  | → `png_alias.id` ON DELETE CASCADE |
+| `di_identita_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `fonte` | VARCHAR(10) | no |  |  |
@@ -2964,7 +2973,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
-- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1`
+- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) + (di_identita_id IS NOT NULL) = 1`
 - CHECK `ck_visione_fonte`: `fonte IN ('master', 'altri')`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`
 - CHECK `ck_visione_osservatore`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
@@ -2973,6 +2982,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_visione_di_alias_id`: `di_alias_id`
 - INDEX `ix_visione_di_evento_id`: `di_evento_id`
 - INDEX `ix_visione_di_finale_id`: `di_finale_id`
+- INDEX `ix_visione_di_identita_id`: `di_identita_id`
 - INDEX `ix_visione_di_innesco_id`: `di_innesco_id`
 - INDEX `ix_visione_di_legame_id`: `di_legame_id`
 - INDEX `ix_visione_di_missione_id`: `di_missione_id`

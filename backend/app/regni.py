@@ -1683,16 +1683,16 @@ def _siede_altrove(db: Session, s: Seggio, x: Any) -> bool:
 
 
 def _togli_titolo(db: Session, s: Seggio, x: Any) -> list[str]:
-    if s.titolo_id is None or titoli.possiede(db, x, s.titolo_id) is None or _siede_altrove(db, s, x):
+    if s.titolo_id is None or titoli.possiede(db, PT.corpo(x), s.titolo_id) is None or _siede_altrove(db, s, x):
         return []
-    return titoli.togli(db, x, s.titolo_id)
+    return titoli.togli(db, PT.corpo(x), s.titolo_id)  # D590: il titolo è del corpo
 
 
 def _dai_titolo(db: Session, s: Seggio, x: Any, applicata_da: int | None) -> list[str]:
-    if s.titolo_id is None or titoli.possiede(db, x, s.titolo_id) is not None:
+    if s.titolo_id is None or titoli.possiede(db, PT.corpo(x), s.titolo_id) is not None:
         return []
     try:
-        return titoli.dai(db, x, s.titolo_id, applicata_da=applicata_da)[1]
+        return titoli.dai(db, PT.corpo(x), s.titolo_id, applicata_da=applicata_da)[1]
     except titoli.TitoloNonValido as ex:
         raise RegnoNonValido(str(ex)) from None
 

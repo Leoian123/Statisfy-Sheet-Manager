@@ -2940,6 +2940,45 @@ cambiare.
 
 ---
 
+## D589-T — Le personalità di un PNG (parte tecnica)
+
+Realizza **D589** e **D590**; precisa D508, D586-T e D588-T. Revisione 0146. L'autore, 20/12: «Trova le tensioni, giro di
+triz per chiuderle senza aspettare la mia conferma e costruisci», poi «Sì, costruiscile».
+
+**Da confermare**: le dieci scelte qui sotto sono state prese senza l'autore. Ognuna dice l'alternativa e quanto costa
+cambiare.
+
+1. **Una personalità è un PNG senza corpo suo**: una riga di `npcs` che con `corpo_id` indica il PNG che ha il corpo. Chi la
+   incontra ha davanti l'id di lei: un punto del programma che non sapesse delle personalità mostrerebbe la persona giusta,
+   non il segreto. *Alternative:* una tabella delle personalità (ogni lettura dimenticata svelerebbe il segreto); almeno una
+   personalità per ogni PNG (migrazione di tutto). Costo: alto.
+2. **Ciò che è del corpo va al corpo, da qualunque parte lo si scriva**: status, oggetti, abilità, statistiche, talenti,
+   ricordi (`models._DEL_CORPO`, `app/portatore.py`). Il resto è della personalità. Costo: basso, è un elenco.
+3. **Usare una personalità la mette in scena**: farla entrare in uno scontro o farla agire o colpire con un gesto del Master.
+   Altrimenti si sceglie con «Metti in scena». *Alternativa:* solo a mano. Costo: basso.
+4. **Chi gioca può agire solo su chi è in scena.** *Alternativa:* anche sulle altre che conosce, ma colpire chi non c'è
+   direbbe che sono la stessa persona. Costo: basso.
+5. **Cambiare personalità a metà scontro** cambia il nome di chi è in campo, e chi guardava tiene il ricordo di quella di
+   prima. Il corpo resta lo stesso segnalino: chi c'era ha visto il cambio. *Alternativa:* vietarlo. Costo: basso.
+6. **Ciò che un'organizzazione o un luogo concede a una personalità lo riceve il corpo**, perché abilità e status sono in
+   comune. Il rango e la reputazione restano della personalità. *Alternativa:* vale solo quando è in scena. Costo: medio.
+7. **La memoria è in comune, ciò che si sa di lei no**: aver visto la vita di Diapason non dice quella di Robin, finché non
+   si sa che sono la stessa persona. Costo: medio.
+8. **Sapere che due personalità sono la stessa persona è un dato della visione** (`identita`), sì o no, per ogni PG. Sulla
+   mappa si uniscono se il PG ne conosce almeno due; resta un ricordo «È la stessa persona di…». *Limite:* chi sapesse due
+   coppie diverse dello stesso PNG le vedrebbe unite tutte. Costo: medio.
+9. **Un PNG che c'è già può diventare la personalità di un altro.** Il suo corpo resta da parte e torna se le si separa.
+   *Alternativa:* fondere i due corpi, ma non si potrebbe tornare indietro. Costo: basso.
+10. **Durante uno scontro in corso non si uniscono né si separano** personalità di chi c'è dentro. Costo: basso.
+
+- **Le colonne**: `npcs.corpo_id`, `npcs.in_scena_id`; `volto_id` su `uso_abilita` e `status_istanza` (chi si è visto agire);
+  `visione.di_identita_id`. Le prime due le scrive solo `app/personalita.py`.
+- **Le rotte**: `POST` e `DELETE /api/png/schede/{id}/personalita`, `PUT …/in-scena`, `PUT …/identita`.
+- **Interfaccia**: «Personalità» nella scheda del PNG; sulla mappa di chi sa, un nodo solo «Robin Rassolf / Diapason».
+- Test: `test_d589_personalita.py`, `d589.test.ts`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

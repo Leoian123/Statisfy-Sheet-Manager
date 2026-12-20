@@ -919,6 +919,12 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
   che hanno incontrato il PNG (`modo`: `scontro`, `gesto`, `presentato`; `ora` = l'ora di gioco del PG). `POST /api/legami/incontri`
   `{npc_id, pg: [id]}` → 201, «Presenta»; chi l'aveva già incontrato resta com'è. `DELETE /api/legami/incontri/{id}` lo toglie.
   Tutte ritornano l'elenco del PNG. Scontri e gesti li segnano da soli. Nella mappa del PG il PNG è un nodo senza frecce.
+- **Le personalità di un PNG** (D589, D590, revisione 0146; solo Master): `POST /api/png/schede/{id}/personalita` `{nome, ruolo?}`
+  ne aggiunge una nuova, `{npc_id}` fa di un PNG che c'è già una personalità di questo → 201; `DELETE` sulla stessa rotta, con
+  l'id della personalità, la separa. `PUT /api/png/schede/{id}/in-scena` la mette in scena. `PUT /api/png/schede/{id}/identita`
+  `{pg_id, npc_ids}`: quel PG sa che sono la stessa persona (due o più; vuoto = non lo sa più). Al Master ogni PNG porta
+  `personalita` = `{corpo, in_scena_id, tutte, sanno}` o null. Nella mappa di chi lo sa le personalità sono un nodo solo, con
+  `personalita: [{id, nome}]`. In uno scontro chi gioca riceve sempre l'id della personalità in scena.
 - **I ricordi** (D587, revisione 0145): `GET /api/ricordi?tipo=pg|npc&id=[&su_tipo=&su_id=]` → `[{id, su: {tipo, id}|null, nome,
   campo, campo_nome, grado, testo, ora, vista_fino, fonte, come, scontro, da}]`, dal più recente; `su` è vuoto se la cosa non c'è
   più. Il giocatore legge quelli dei suoi PG, il Master anche quelli dei PNG. `DELETE /api/ricordi/{id}` (Master) → 204.

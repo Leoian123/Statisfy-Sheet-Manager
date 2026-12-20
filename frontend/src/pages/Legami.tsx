@@ -652,10 +652,16 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
         ) : n.tipo === "persona" && n.sotto ? <p className="small lg-pre">{n.sotto}</p> : null}
         {isMaster && n.tipo === "persona" && <CollegaPng m={m} n={n} onCambio={onCambio} />}
         {isMaster && n.tipo === "png" && !!n.alias?.length && <AliasPng n={n} onCambio={onCambio} />}
+        {/* D590: del Master, le altre personalità dello stesso PNG; del giocatore, quelle che sa essere la stessa persona */}
+        {n.personalita && m.vista === "master" && (
+          <p className="small">È la stessa persona di {n.personalita.filter((x) => x.id !== n.id).map((x) => x.nome).join(", ")}. <span className="muted">Lo sa chi decidi tu, dalla sua scheda in Mondo › PNG.</span></p>
+        )}
         {isMaster && n.tipo === "png" && <Incontrati npcId={n.id} nome={n.nome} />}
         {/* D587: ciò che il PG con cui si guarda ricorda di questa persona */}
         {m.pg != null && m.vista !== "master" && !(n.tipo === "pg" && n.id === m.pg) && TIPO_SU[n.tipo] && (
-          <Ricordi key={`r${m.pg}${n.key}`} chi={{ tipo: "pg", id: m.pg }} su={{ tipo: TIPO_SU[n.tipo]!, id: n.id }} titolo="Che cosa ricordi" />
+          (n.personalita ?? [{ id: n.id, nome: "" }]).map((x) => (
+            <Ricordi key={`r${m.pg}${n.key}${x.id}`} chi={{ tipo: "pg", id: m.pg! }} su={{ tipo: TIPO_SU[n.tipo]!, id: x.id }} titolo={x.nome ? `Che cosa ricordi di ${x.nome}` : "Che cosa ricordi"} />
+          ))
         )}
         <div className="lg-azioni">
           {puoScrivere && <button type="button" className="btn primary" onClick={() => onNuovo(n.key)}>+ Legame con {corto(n.nome, 18)}</button>}

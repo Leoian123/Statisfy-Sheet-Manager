@@ -20,6 +20,7 @@ from typing import Any, Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import presenti, visione
 from .accesso import per_id
 from .models import _MODI_INCONTRO, Character, Npc, PngIncontrato
@@ -54,13 +55,14 @@ def _segna(db: Session, pgs: Iterable[Character], npcs: Iterable[Npc], modo: str
 
 
 def nello_scontro(db: Session, portatori: Iterable[Any]) -> None:
-    """I PG e i PNG dello stesso scontro si sono incontrati."""
-    portatori = list(portatori)
+    """I PG e i PNG dello stesso scontro si sono incontrati (di un PNG, la personalità in scena: D590)."""
+    portatori = [PT.volto(p) for p in portatori]
     _segna(db, [p for p in portatori if isinstance(p, Character)], [p for p in portatori if isinstance(p, Npc)], SCONTRO)
 
 
 def nel_gesto(db: Session, attore: Any, bersagli: Iterable[Any]) -> None:
     """Chi usa qualcosa e chi ne è bersaglio si sono incontrati, nei due versi; due bersagli fra loro no."""
+    attore, bersagli = PT.volto(attore), [PT.volto(b) for b in bersagli]
     if isinstance(attore, Character):
         _segna(db, [attore], [b for b in bersagli if isinstance(b, Npc)], GESTO)
     elif isinstance(attore, Npc):

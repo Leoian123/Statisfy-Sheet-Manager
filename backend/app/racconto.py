@@ -31,6 +31,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import calendari, png_nomi, regole, ricordi, sessioni, tempo, visione, viste
+from . import portatore as PT
 from . import pg_abilita as PA
 from . import uso as USO
 from . import status as ST
@@ -100,7 +101,7 @@ class _Vista:
         if p is None:
             return QUALCUNO
         if self.master or (isinstance(p, Character) and p.id in self.miei):
-            return SI.nome_di(p)
+            return SI.nome_suo(p)
         r = ricordi.di_allora(self.db, self.oss, p, al=al)
         if r is not None:
             return r.nome
@@ -108,7 +109,7 @@ class _Vista:
             return QUALCUNO
         if isinstance(p, Npc) and self.nomi is not None:
             return png_nomi.Nomi(self.db, self.oss, al=al)(p) if al else self.nomi(p)
-        return SI.nome_di(p)
+        return SI.nome_suo(p)
 
     def testo(self, t: str, al: str, *ps) -> str:
         """D511, D588: un testo scritto allora (l'esito di un gesto) con i PNG `ps` come li conosceva chi legge."""
@@ -124,10 +125,15 @@ class _Vista:
             return self.nome(p, s.closed_at or "")
         if cid in f["ignoti"]:
             return QUALCUNO
-        return viste.nomi(f).get(p.id) or SI.nome_di(p) if isinstance(p, Npc) else SI.nome_di(p)
+        return viste.nomi(f).get(p.id) or SI.nome_suo(p) if isinstance(p, Npc) else SI.nome_suo(p)
 
 
 def _portatore_uso(db: Session, u: UsoAbilita):
+    """Chi ha agito: di un PNG, la personalità che era in scena (D590)."""
+    return PT.visto(db, {"volto": u.volto_id}, _corpo_uso(db, u))
+
+
+def _corpo_uso(db: Session, u: UsoAbilita):
     if u.istanza_id is not None:
         r = db.get(PgAbilita, u.istanza_id)
         return PA.portatore_di(db, r) if r is not None else None
@@ -151,7 +157,8 @@ def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
          .order_by(UsoAbilita.id).limit(MAX_GESTI))
     for u in db.scalars(q):
         chi = _portatore_uso(db, u)
-        su = [SI.portatore(db, b) if not b.get("nome") else None for b in u.bersagli or []]
+        su = [PT.visto(db, {"volto": b.get("volto_id")}, SI.portatore(db, b)) if not b.get("nome") else None
+              for b in u.bersagli or []]
         coinvolti = {p.id for p in [chi, *su] if isinstance(p, Character)}
         # D423: chi legge vede i gesti dei suoi PG e quelli fatti al tavolo mentre un suo PG c'era (di un PNG, di
         # un esemplare o di un PG presente): il nome dell'abilità passa dalla visione, l'esito no
@@ -185,7 +192,7 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
     out = []
     for s in db.scalars(select(Scontro).where(sessioni.nella(Scontro, numero)).order_by(Scontro.id)):
         cbs = list(((s.state or {}).get("combattenti") or {}).values())
-        portatori = {c["id"]: SI.portatore(db, ST.portatore_di(c)) for c in cbs}
+        portatori = {c["id"]: PT.visto(db, c, SI.portatore(db, ST.portatore_di(c))) for c in cbs}
         pg = {p.id for p in portatori.values() if isinstance(p, Character)}
         # D423: anche uno scontro della sessione a cui un suo PG assisteva al tavolo (senza PG, o con un PG presente)
         if not vista.master and not (pg & vista.miei) and not (vista.presenti and (not pg or pg & vista.presenti)):
@@ -270,7 +277,7 @@ def _cadute(db: Session, numero: int, vista: _Vista) -> list[dict]:
             c = cbs.get(cid)
             if c is None:
                 return QUALCUNO
-            p = SI.portatore(db, ST.portatore_di(c)) if ST.portatore_di(c) else None
+            p = PT.visto(db, c, SI.portatore(db, ST.portatore_di(c))) if ST.portatore_di(c) else None
             return vista.dello_scontro(s, cid, p) if p is not None else str(c.get("nome") or cid)
         for x in (s.state or {}).get("cadute") or []:
             out.append({"scontro_id": s.id, "scontro": s.name, "round": x.get("r"), "evento": x.get("ev"),

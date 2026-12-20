@@ -47,6 +47,8 @@ class Nodo(Forma):
     char_id: int | None = forse()
     npc_id: int | None = forse("persona, vista del Master: PNG collegato")
     alias: list[NodoAlias] = forse("PNG, vista del Master: persone dei giocatori collegate")
+    personalita: list[Breve] = forse("D590, PNG: le sue personalità. Del giocatore, quelle che il PG sa essere la stessa "
+                                     "persona e che il nodo unisce; del Master, tutte, ognuna con il suo nodo.")
     gettone: str | None = forse("PNG con ritratto: versione del gettone (l'immagine si chiede a parte con "
                                 "legamiApi.gettoni).")
     version: int = forse()

@@ -45,7 +45,8 @@ from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import classi, creature, decisioni, famigli, gruppi, incontrati, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
-from .. import png_nomi, presenti, ricordi, visione, viste
+from .. import personalita, png_nomi, presenti, ricordi, visione, viste
+from .. import portatore as PT
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -214,7 +215,7 @@ PREFISSO_CID = {"pg": "p", "npc": "g"}  # l'id nello stato: p<id> per un PG, g<i
 
 
 def cid_di(p) -> str:
-    return f"{PREFISSO_CID[PM.tipo_di(p)]}{p.id}"
+    return f"{PREFISSO_CID[PM.tipo_di(p)]}{PT.volto(p).id}"  # D590: la personalità con cui è entrato
 
 
 def entra(db: Session, p) -> tuple[dict, PM.Caricato]:
@@ -317,6 +318,8 @@ def pull(db: Session, state: dict) -> list[PM.Caricato]:
     state["strutturato"] = True  # D433: è uno scontro strutturato (anche uno aperto prima della 0103)
     cs = PM.caricati_di(db, state)
     for c in cs:
+        if PM.volto_cambiato(c.portatore, state["combattenti"][c.cid]):  # D590: chi si aveva davanti resta nei ricordi
+            ricordi.all_uscita(db, state, c.cid)
         PM.rileggi(db, state, c)
     state["_tabelle"] = PM.fotografa_tabelle(db, cs)
     return cs
@@ -368,13 +371,23 @@ def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
 
 
 def png_in_campo(state: dict) -> list[int]:
-    """Gli id dei PNG dell'archivio che combattono nello scontro (`npc:ID`, D508)."""
+    """Gli id dei PNG dell'archivio che combattono nello scontro (`npc:ID`, D508), come le personalità che si sono
+    viste (D590)."""
     out = []
     for c in (state.get("combattenti") or {}).values():
         rif = str(c.get("rif") or "")
         if rif.startswith("npc:") and rif[4:].isdigit():
-            out.append(int(rif[4:]))
+            out += [c.get("volto") or int(rif[4:]), *(c.get("volti") or [])]
     return out
+
+
+def _solo_il_volto(st: dict, master: bool) -> None:
+    """D590: chi gioca riceve la personalità che ha davanti, senza l'id del PNG che è in realtà; il Master il PNG."""
+    for c in (st.get("combattenti") or {}).values():
+        volto = c.pop("volto", None)
+        c.pop("volti", None)
+        if volto is not None and not master:
+            c["rif"], c["portatore"] = f"npc:{volto}", {"npc_id": volto}
 
 
 def nomi_noti(db: Session, state: dict, pg: Character | None, *xs, fissi: dict[int, str] | None = None):
@@ -417,6 +430,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
     st.pop("seq", None)
     st.pop("usi_abilita", None)
     st.pop(TIRI_ANNULLATI, None)  # D552: i dadi da riusare restano del server, nessuno li legge prima del tiro
+    _solo_il_volto(st, master)
     _effetti_degli_status(db, st)
     mine = _mine(state, user, db)
     if result is not None:
@@ -677,7 +691,8 @@ def _bersagli(state: dict, ids: list[str]) -> list[dict]:
     for cid in ids:
         cb = (state.get("combattenti") or {}).get(cid)
         if cb is not None:
-            out.append(status.portatore_di(cb) or {"nome": cb.get("nome")})
+            p = status.portatore_di(cb)
+            out.append({**p, **({"volto_id": cb["volto"]} if cb.get("volto") else {})} if p else {"nome": cb.get("nome")})
     return out
 
 
@@ -763,12 +778,15 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     chars = list(db.scalars(select(Character).where(Character.id.in_(pg_ids)))) if pg_ids else []
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
-    png = []
-    for x in {x.id: x for x in reversed(png_in)}.values():
+    scelti: dict[int, tuple] = {}
+    for x in reversed(png_in):
         n = db.get(Npc, x.id)
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
-        png.append((n, x.lato))
+        scelti[PT.corpo(n).id] = (n, x.lato)  # D590: di un PNG entra una personalità sola
+    png = list(scelti.values())
+    for n, _ in png:
+        personalita.metti_in_scena(db, n)
     # Ognuno entra con tutto ciò che porta (il nucleo: status, scudo speso, ricariche…), anche le ricariche a turni
     # ancora in corso: avviare uno scontro non le azzera (D230)
     entrati = [entra(db, c)[0] for c in chars]
@@ -1401,8 +1419,10 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         n = db.get(Npc, x.id)
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
-        if cid_di(n) in taken:
-            continue
+        if cid_di(n) in taken or any(status.portatore_di(c) == PM.chiave_di(PT.corpo(n))
+                                     for c in [*state["combattenti"].values(), *new]):
+            continue  # c'è già, forse con un'altra personalità (D590)
+        personalita.metti_in_scena(db, n)
         new.append({**entra(db, n)[0], "lato": x.lato})
     if not new:
         raise HTTPException(422, "Niente da aggiungere.")
@@ -1717,7 +1737,8 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],
         # D224: i PNG entrano come ogni altra entità
-        "npcs": [{"id": n.id, "name": n.name, "level": n.level} for n in db.scalars(select(Npc).order_by(Npc.id))],
+        "npcs": [{"id": n.id, "name": n.name, "level": PT.corpo(n).level, "corpo_id": PT.corpo(n).id}
+                 for n in db.scalars(select(Npc).order_by(Npc.id))],
         # D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità
         "bestiario": creature.per_incontro(db), "rarita": rules.rarita_vocabolario(),
     }

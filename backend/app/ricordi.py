@@ -39,7 +39,7 @@ NOMI_STAT = {"precisione": "Precisione", "evasione": "Evasione", "critico": "Cri
              "difesa": "Difesa", "difesaMag": "Difesa magica", "moltFis": "Molt. fisico", "moltMag": "Molt. magico",
              "iniziativa": "Iniziativa"}
 # I dati senza campi che si ricordano per sé: uno status si ricorda su chi lo porta, un altro nome sul suo PNG
-DATI = {t: c for t, (m, c) in visione.DATI.items() if t not in PT.TIPI and m not in (StatusIstanza, PngAlias)}
+DATI = {t: c for t, (m, c) in visione.DATI.items() if t not in PT.TIPI and m not in (StatusIstanza, PngAlias, visione.Identita)}
 LIMITE = 300
 
 
@@ -170,8 +170,9 @@ def _dello_stato(db: Session, state: dict, solo: str | None = None) -> list[dict
         for altro, p in chi.items():
             if altro in suoi or altro in f["ignoti"] or (solo is not None and solo not in (cid, altro)):
                 continue
-            nome = nomi[p.id] if isinstance(p, Npc) else str(cs[altro].get("nome") or SI.nome_di(p))
-            out += _voci(oss, p, nome, _letto(p, cs[altro], vista), ora)
+            v = PT.visto(db, cs[altro], p)  # D590: si ricorda la personalità che si aveva davanti
+            nome = nomi[v.id] if isinstance(v, Npc) else str(cs[altro].get("nome") or SI.nome_di(p))
+            out += _voci(oss, v, nome, _letto(p, cs[altro], vista), ora)
     return out
 
 
@@ -217,12 +218,13 @@ def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campo: str =
     vista = visione.vista_scontro(db, state, oss, lettore=lettore)
     out: list[dict] = []
     for cid, p in chi.items():
-        if lettore.grado(p) < E.ESISTE:
+        v = PT.visto(db, state["combattenti"][cid], p)
+        if lettore.grado(v) < E.ESISTE:
             continue
         letto = _letto(p, state["combattenti"][cid], vista)
         if campo:
             letto = {k: v for k, v in letto.items() if k == campo}
-        out += _voci(oss, p, nomi(p) if isinstance(p, Npc) else SI.nome_di(p), letto, ora)
+        out += _voci(oss, v, nomi(v) if isinstance(v, Npc) else SI.nome_di(p), letto, ora)
     return out
 
 
@@ -232,17 +234,23 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "", *, fonte: str = M
     esemplare), niente."""
     if not ricorda(oss):
         return
+    oss = PT.corpo(oss)  # D590: la memoria è del corpo
+    if isinstance(dat, visione.Identita):
+        _stessa_persona(db, oss, dat.npc, fonte, da)
+        return
     if isinstance(dat, StatusIstanza):
-        dat, campo = PT.entita(db, dat.portatore_id), "status"
+        dat, campo = PT.volto(PT.entita(db, dat.portatore_id)), "status"
     solo_nome = isinstance(dat, PngAlias)
     if solo_nome:
         dat = db.get(Npc, dat.npc_id)
-    if dat is None or dat is oss:
+    if dat is None or PT.corpo(dat) is oss:
         return
     da_id = da.portatore_id if da is not None else None
     if PT.e_portatore(dat):
-        cb, _ = PM.carica(db, dat, cid="x")
-        voci = _visti(db, oss, {"combattenti": {"x": cb}}, {"x": dat}, campo)
+        corpo = PT.corpo(dat)
+        cb, _ = PM.carica(db, corpo, cid="x")
+        cb["volto"] = dat.id if isinstance(dat, Npc) else None  # si mostra proprio questa, chiunque sia in scena
+        voci = _visti(db, oss, {"combattenti": {"x": cb}}, {"x": corpo}, campo)
         _scrivi(db, [v for v in voci if not solo_nome or v["campo"] == ""], fonte, da=da_id)
         return
     if not visione.Lettore(db, oss).conosce(dat):
@@ -251,6 +259,17 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "", *, fonte: str = M
     nome, nota = _narrativo(db, oss, dat, rif["nome"])
     _scrivi(db, [{"chi": oss.portatore_id, "col": DATI[rif["tipo"]], "id": rif["id"], "campo": "", "grado": E.ESATTO,
                   "valore": {"testo": nota} if nota else {}, "nome": nome, "ora": _ora(db, oss)}], fonte, da=da_id)
+
+
+def _stessa_persona(db: Session, oss: Any, n: Npc, fonte: str, da: Any) -> None:
+    """D590: chi ricorda viene a sapere che `n` e altre personalità che conosce sono la stessa persona."""
+    nomi = png_nomi.Nomi(db, oss)
+    altre = [x for x in PT.tutte(n) if x is not n and nomi.lettore.conosce(visione.Identita(x))]
+    if not altre or not nomi.lettore.conosce(visione.Identita(n)):
+        return
+    _scrivi(db, [{"chi": oss.portatore_id, "col": "di_portatore_id", "id": n.portatore_id, "campo": "",
+                  "grado": E.ESATTO, "valore": {"testo": f"È la stessa persona di {', '.join(nomi(x) for x in altre)}."},
+                  "nome": nomi(n), "ora": _ora(db, oss)}], fonte, da=da.portatore_id if da is not None else None)
 
 
 def _narrativo(db: Session, oss: Any, dat: Any, nome: str) -> tuple[str, str]:
@@ -268,12 +287,17 @@ def _narrativo(db: Session, oss: Any, dat: Any, nome: str) -> tuple[str, str]:
 
 # ---------------------------------------------------------------- leggere
 
+def _suoi(oss: Any) -> list[int]:
+    """La memoria di un PNG è di tutte le sue personalità (D590)."""
+    return [x.portatore_id for x in PT.tutte(oss)] if isinstance(oss, Npc) else [oss.portatore_id]
+
+
 def di_allora(db: Session, oss: Any, p: Any, campo: str = "", al: str = "") -> Ricordo | None:
     """Il ricordo che `oss` aveva di `p` in quel momento vero (`al`); None se non ne aveva (D588: la cronaca)."""
     if not al or not ricorda(oss) or not PT.e_portatore(p):
         return None
     return db.scalar(select(Ricordo).where(
-        Ricordo.portatore_id == oss.portatore_id, Ricordo.di_portatore_id == p.portatore_id, Ricordo.campo == campo,
+        Ricordo.portatore_id.in_(_suoi(oss)), Ricordo.di_portatore_id == p.portatore_id, Ricordo.campo == campo,
         Ricordo.created_at <= al).order_by(Ricordo.id.desc()).limit(1))
 
 
@@ -287,7 +311,7 @@ def _su(db: Session, r: Ricordo) -> dict | None:
 
 def per_api(db: Session, oss: Any, su: Any = None) -> list[dict]:
     """I ricordi di un PG o di un PNG, dal più recente; `su` = solo quelli di un PG, di un PNG o di un esemplare."""
-    q = select(Ricordo).where(Ricordo.portatore_id == oss.portatore_id)
+    q = select(Ricordo).where(Ricordo.portatore_id.in_(_suoi(oss)))
     if su is not None:
         q = q.where(Ricordo.di_portatore_id == su.portatore_id)
     nomi = png_nomi.Nomi(db, oss)

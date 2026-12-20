@@ -296,6 +296,13 @@ class Npc(Base):
     # nessuna razza ha il suo nome)
     specie_id: Mapped[int | None] = mapped_column(ForeignKey("creatura.voce_id"), nullable=True, default=None,
                                                   index=True)
+    # D589, D590 (revisione 0146): una personalità è un PNG senza corpo suo: `corpo_id` è il PNG che il corpo ce l'ha (e
+    # che a sua volta non ne indica un altro). Sul corpo, `in_scena_id` = quale personalità si incontra adesso (vuoto:
+    # lui stesso). Li scrive solo app/personalita.py
+    corpo_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None,
+                                                 index=True)
+    in_scena_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
     role: Mapped[str] = mapped_column(String(200), default="")
     note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")  # D536: solo del Master
     last: Mapped[str] = mapped_column(Text, default="")
@@ -1215,6 +1222,9 @@ class StatusIstanza(Base):
     usata_da_pg_id = attore("usata_da_pg_id", "pg", "usata_da_portatore_id")
     usata_da_npc_id = attore("usata_da_npc_id", "npc", "usata_da_portatore_id")
     usata_da_creatura_id = attore("usata_da_creatura_id", "creatura", "usata_da_portatore_id")
+    # D590 (revisione 0146): la personalità in scena di chi l'ha causato, se non era il PNG stesso (app/personalita.py)
+    volto_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None,
+                                                 index=True)
     origine_pg_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     # D124: chi l'ha causato quando non è un PG (D55 vale per ogni portatore: un PNG, l'esemplare di una creatura).
     # Al più uno dei tre `usata_da_*` è pieno
@@ -1876,6 +1886,9 @@ class UsoAbilita(Quando, Base):
     overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
     backlash: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)  # D391
+    # D590 (revisione 0146): la personalità in scena di chi ha agito, se non era il PNG stesso (app/personalita.py)
+    volto_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None,
+                                                 index=True)
 
 
 class SlotGrimorio(Base):
@@ -3569,7 +3582,8 @@ class Visione(Base):
     e, dai fatti nel tempo (D382, revisione 0087), un innesco, un seggio (il mandato), un vassallaggio, un evento della
     storia dei regni, un evento della reputazione, una posizione di un possedimento e, da D489 (revisione 0114), un
     regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti) e, da D507 (revisione 0122), una parte del
-    testo di un oggetto (`di_parte_id`) e, da D508 (revisione 0125), un altro nome di un PNG (`di_alias_id`). `campo` vuoto = l'entità
+    testo di un oggetto (`di_parte_id`) e, da D508 (revisione 0125), un altro nome di un PNG (`di_alias_id`) e, da
+    D590 (revisione 0146), di chi è in realtà una personalità (`di_identita_id`). `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -3581,7 +3595,8 @@ class Visione(Base):
                         "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
                         "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
-                        "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) "
+                        "+ (di_identita_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint(f"grado >= 0 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
@@ -3637,6 +3652,9 @@ class Visione(Base):
     # D508 (revisione 0125): un altro nome di un PNG (sì/no): chi lo conosce
     di_alias_id: Mapped[int | None] = mapped_column(ForeignKey("png_alias.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
+    # D590 (revisione 0146): di chi è in realtà una personalità (sì/no)
+    di_identita_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                       default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     fonte: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -4252,3 +4270,9 @@ class NpcSpunto(Base):
 
 
 registra(Portatore.__table__, pg=Character, npc=Npc, creatura=CreaturaIstanza)
+
+
+# D590: le righe di un portatore che, in un PNG con più personalità, sono del corpo (in comune); ogni altra riga con un
+# portatore (organizzazioni, missioni, seggi, luoghi…) è della singola personalità. Le manda al corpo app/portatore.py.
+_DEL_CORPO = (StatusIstanza, OggettoIstanza, PgAbilita, PgClasse, PgRisorsa, PgStatistica, PgTalento, PgTitolo,
+              Devozione, DonoStatistica, PassivaSpesa, RazzaEvento, Ricarica, TrattoScatto, UsoAbilita, Visione, Ricordo)

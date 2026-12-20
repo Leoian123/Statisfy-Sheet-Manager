@@ -790,6 +790,8 @@ export interface components {
             id: number;
             name: string;
             level: number;
+            /** @description D590: il PNG che ha il corpo; lui stesso se non è una personalità di un altro */
+            corpo_id?: number;
         };
         BattleCandidatesRarita: {
             chiave: string;
@@ -4722,6 +4724,8 @@ export interface components {
             npc_id?: number | null;
             /** @description PNG, vista del Master: persone dei giocatori collegate */
             alias?: components["schemas"]["NodoAlias"][];
+            /** @description D590, PNG: le sue personalità. Del giocatore, quelle che il PG sa essere la stessa persona e che il nodo unisce; del Master, tutte, ognuna con il suo nodo. */
+            personalita?: components["schemas"]["Breve"][];
             /** @description PNG con ritratto: versione del gettone (l'immagine si chiede a parte con legamiApi.gettoni). */
             gettone?: string | null;
             version?: number;
@@ -4777,6 +4781,8 @@ export interface components {
             specie?: components["schemas"]["Breve"] | null;
             /** @description D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»). */
             alias?: components["schemas"]["Breve"][];
+            /** @description D589: solo se il PNG ne ha più di una. */
+            personalita?: components["schemas"]["Personalita"] | null;
             role: string;
             /** @description D536: le note del Master. */
             note: string;
@@ -5350,6 +5356,21 @@ export interface components {
             acquisita_at: string;
             ciclo_chiuso: boolean;
             rami: number;
+        };
+        /** @description D589, D590: le personalità dello stesso PNG (solo il Master). */
+        Personalita: {
+            /** @description Il PNG che ha il corpo: vita, statistiche, livello, abilità, oggetti, memoria. */
+            corpo: components["schemas"]["Breve"];
+            /** @description La personalità che si incontra adesso. */
+            in_scena_id: number;
+            /** @description Tutte, prima quella che ha il corpo. */
+            tutte: components["schemas"]["Breve"][];
+            /** @description I PG che sanno che queste personalità sono la stessa persona. */
+            sanno: components["schemas"]["PersonalitaSanno"][];
+        };
+        PersonalitaSanno: {
+            pg_id: number;
+            npc_ids: number[];
         };
         /**
          * @description D375: i pet che un PG può chiamare in campo. `limite` = la derivata «Pet in campo»; `in_campo` = quanti, vivi,
@@ -7885,7 +7906,7 @@ export interface components {
         /** @enum {string} */
         TipoDatoAbilita: "tipo_danno" | "statistica" | "status" | "abilita" | "visione";
         /** @enum {string} */
-        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias";
+        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias" | "identita";
         /** @enum {string} */
         TipoElenco: "ambiente" | "categoria_bottino" | "modo_acquisizione" | "rapporto_razze";
         /** @enum {string} */

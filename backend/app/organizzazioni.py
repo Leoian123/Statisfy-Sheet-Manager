@@ -171,7 +171,7 @@ def riallinea_esclusive(db: Session, tipo_id: int) -> None:
                 continue
             k = r.portatore_id
             if k in visti:
-                raise Conflitto(f"{SI.nome_di(portatore_di(db, r))} sta in «{nome_org(db, visti[k].regno_id)}» e in "
+                raise Conflitto(f"{portatore_di(db, r).name} sta in «{nome_org(db, visti[k].regno_id)}» e in "
                                 f"«{nome_org(db, r.regno_id)}»: il tipo non può diventare esclusivo finché non ne esce.")
             visti[k] = r
     for r in righe:
@@ -383,7 +383,7 @@ def _controlla_esclusiva(db: Session, r: Regno, p) -> None:
         if altra.voce_id == r.voce_id or altra.tipo_id != r.tipo_id:
             continue
         if _esclusive_di(db, r) or altra.esclusiva:
-            raise Conflitto(f"{SI.nome_di(p)} sta già in «{altra.voce.nome}», dello stesso tipo: si sta in una sola "
+            raise Conflitto(f"{p.name} sta già in «{altra.voce.nome}», dello stesso tipo: si sta in una sola "
                             "(D331). Prima esce da lì.")
 
 
@@ -397,6 +397,7 @@ def requisiti_mancanti(db: Session, r: Regno, p) -> list[str]:
 
 
 def _soddisfa(db: Session, q: RequisitoIngresso, p) -> bool:
+    p = PT.corpo(p)  # D590: livello, razza, titoli e classi sono del corpo
     if q.genere == "livello":
         return PT.livello_di(p) >= q.livello
     if q.genere == "razza":  # un esemplare ha la sua specie, non una razza
@@ -455,7 +456,7 @@ def _entra(db: Session, r: Regno, p, *, rango_id: int | None, forza: bool) -> Ap
     if not forza:
         mancano = requisiti_mancanti(db, r, p)
         if mancano:
-            raise Conflitto(f"{SI.nome_di(p)} non ha i requisiti di «{r.voce.nome}»: " + "; ".join(mancano)
+            raise Conflitto(f"{p.name} non ha i requisiti di «{r.voce.nome}»: " + "; ".join(mancano)
                             + ". Il Master può forzare l'ingresso.")
     _controlla_esclusiva(db, r, p)
     if r.max_membri is not None and len(righe(db, r)) >= r.max_membri:
@@ -482,7 +483,7 @@ def imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenenz
 def _imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenenza:
     a = riga_di(db, r, p)
     if a is None:
-        raise OrganizzazioneNonValida(f"{SI.nome_di(p)} non è in «{r.voce.nome}».")
+        raise OrganizzazioneNonValida(f"{p.name} non è in «{r.voce.nome}».")
     x = _rango(db, r, rango_id)
     if (x.id if x else None) == a.rango_id:
         return a
@@ -660,7 +661,7 @@ def tipo_breve(db: Session, tipo_id: int) -> dict:
 
 def chiave_api(p) -> dict:
     """{tipo (pg, npc, creatura), id, nome}: come le rotte indicano un portatore."""
-    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": SI.nome_di(p)}
+    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": p.name}
 
 
 def membro_api(db: Session, a: Appartenenza) -> dict | None:

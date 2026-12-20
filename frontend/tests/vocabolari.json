@@ -202,6 +202,10 @@
    {
     "v": "alias",
     "nome": "Altro nome di un PNG"
+   },
+   {
+    "v": "identita",
+    "nome": "Chi è in realtà una personalità"
    }
   ],
   "narrativo": [
@@ -219,7 +223,8 @@
    "posizione",
    "regno",
    "parte",
-   "alias"
+   "alias",
+   "identita"
   ],
   "portatori": [
    "pg",

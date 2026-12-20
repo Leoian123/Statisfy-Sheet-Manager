@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from .models import Character, CreaturaIstanza, Npc, User
 
 PG_NON_TROVATO = "Personaggio non trovato."
@@ -79,11 +80,11 @@ def esemplare_esistente(db: Session, esemplare_id: int) -> CreaturaIstanza:
 
 
 def png_esistente(db: Session, npc_id: int) -> Npc:
-    """Il PNG di una rotta del Master: 404 se non c'è."""
+    """Il PNG di una rotta del Master che ne tocca il corpo (di una personalità, il suo PNG: D590): 404 se non c'è."""
     n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, PNG_NON_TROVATO)
-    return n
+    return PT.corpo(n)
 
 
 # ---------------------------------------------------------------- gli elenchi

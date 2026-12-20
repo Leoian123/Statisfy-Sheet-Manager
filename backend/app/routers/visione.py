@@ -33,6 +33,7 @@ TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
 TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "missione", "obiettivo", "finale", "relazione",
                    "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno",
                    "parte",  # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
+                   "identita",  # D590 (revisione 0146): di chi è in realtà una personalità, sì/no
                    "alias"]  # D508 (revisione 0125): un altro nome di un PNG, sì/no
 
 

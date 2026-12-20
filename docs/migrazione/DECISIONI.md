@@ -601,8 +601,8 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D586 | Un PNG entra nei Legami di chi l'ha incontrato | [game design](DECISIONI_GAME_DESIGN.md) + D586-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D587 | Un PG ricorda ciò che ha incontrato, com'era | [game design](DECISIONI_GAME_DESIGN.md) + D587-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D588 | Il passato resta come lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) + D588-T ([tecniche](DECISIONI_TECNICHE.md)) |
-| D589 | Un PNG può avere più personalità | [game design](DECISIONI_GAME_DESIGN.md) |
-| D590 | Che cosa è della personalità e che cosa è del PNG | [game design](DECISIONI_GAME_DESIGN.md) |
+| D589 | Un PNG può avere più personalità | [game design](DECISIONI_GAME_DESIGN.md) + D589-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D590 | Che cosa è della personalità e che cosa è del PNG | [game design](DECISIONI_GAME_DESIGN.md) + D589-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D591 | Raccontare: un ricordo che passa, anche falso | [game design](DECISIONI_GAME_DESIGN.md) |
 | D592 | Il Master rivela: un permesso o una notizia | [game design](DECISIONI_GAME_DESIGN.md) |
 | D593 | Che cosa diventa un ricordo, e per chi | [game design](DECISIONI_GAME_DESIGN.md) |

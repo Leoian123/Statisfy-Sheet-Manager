@@ -18,7 +18,8 @@ né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narr
 (il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
 possedimento. **Una parte del testo di un oggetto** (D507, revisione 0122) è narrativo anche lei, e così **un altro nome di un PNG** (D508,
 revisione 0125: parte nascosto, lo sa chi l'ha avuto rivelato o l'ha saputo da un altro; app/png_nomi.py): la legge chi ha
-l'abilità della parte al grado minimo (`oggetto_parti.per_abilita`) e chi l'ha avuta rivelata dal Master. Un PG ne
+l'abilità della parte al grado minimo (`oggetto_parti.per_abilita`) e chi l'ha avuta rivelata dal Master. Così anche **di chi
+è in realtà una personalità** di un PNG (D590, revisione 0146: `Identita`). Un PG ne
 è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
 nascosto finché il Master non lo rivela. **Il regno in sé** (D489, revisione 0114) è narrativo anche lui: un regno non
 nascosto parte esatto (lo sanno tutti); uno nascosto parte nulla, e lo conosce chi ne è parte (`regni.parte_del_regno`:
@@ -80,6 +81,18 @@ CAMPI_DEI_COMPAGNI = ("vita", "risorse")
 # mostrano: solo il Master, percepire e saperlo da un altro (il legame di un pet: nemmeno il padrone lo vede, D376)
 CAMPI_SOLO_PERCEPITI = ("legame",)
 
+
+@dataclass(frozen=True)
+class Identita:
+    """D590 (revisione 0146): di chi è in realtà una personalità di un PNG. È un dato del narrativo, distinto dal PNG
+    in sé (il dato «npc»): chi lo sa di due personalità sa che sono la stessa persona (app/personalita.py)."""
+    npc: Npc
+
+    @property
+    def id(self) -> int:
+        return self.npc.id
+
+
 # come le rotte indicano chi guarda e che cosa: tipo -> (modello, colonna dell'osservatore, colonna del dato)
 OSSERVATORI = {**{t: (m, PT.CAMPO[t]) for t, m in PT.MODELLI.items()},
                "organizzazione": (Regno, "regno_id")}
@@ -99,7 +112,9 @@ DATI = {**{t: (m, f"di_{PT.CAMPO[t]}") for t, m in PT.MODELLI.items()},
         # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
         "parte": (OggettoParte, "di_parte_id"),
         # D508 (revisione 0125): un altro nome di un PNG, sì/no
-        "alias": (PngAlias, "di_alias_id")}
+        "alias": (PngAlias, "di_alias_id"),
+        # D590 (revisione 0146): di chi è in realtà una personalità, sì/no
+        "identita": (Identita, "di_identita_id")}
 # D524: come il Master legge i tipi di chi guarda e dei dati (prima nel frontend, api/visione.ts)
 NOMI_OSSERVATORI = {**PT.NOMI, "organizzazione": "Organizzazione"}
 NOMI_DATI = {**PT.NOMI, "status": "Status", "legame": "Legame",
@@ -107,11 +122,12 @@ NOMI_DATI = {**PT.NOMI, "status": "Status", "legame": "Legame",
              "relazione": "Relazione fra regni", "innesco": "Innesco", "seggio": "Mandato di un seggio",
              "vassallaggio": "Vassallaggio", "evento_regno": "Storia dei regni",
              "evento_reputazione": "Cambio di reputazione", "posizione": "Posizione di un possedimento",
-             "regno": "Regno nascosto", "parte": "Parte del testo di un oggetto", "alias": "Altro nome di un PNG"}
+             "regno": "Regno nascosto", "parte": "Parte del testo di un oggetto", "alias": "Altro nome di un PNG",
+             "identita": "Chi è in realtà una personalità"}
 PORTATORI = PT.TIPI  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
-             OggettoParte, PngAlias)
+             OggettoParte, PngAlias, Identita)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -150,7 +166,11 @@ def osservatore(db: Session, tipo: str, oid) -> Any:
 
 def dato(db: Session, tipo: str, did) -> Any:
     m = DATI.get(tipo)
-    x = per_id(db, m[0], did) if m else None
+    if tipo == "identita":
+        n = per_id(db, Npc, did)
+        x = Identita(n) if n is not None and len(PT.tutte(n)) > 1 else None
+    else:
+        x = per_id(db, m[0], did) if m else None
     if x is None:
         raise NonTrovata(f"Il dato non c'è: {tipo} {did}.")
     return x
@@ -175,6 +195,10 @@ def _nome(db: Session, x) -> str:
     if isinstance(x, PngAlias):  # D508: «Merrow, altro nome di Merren»
         n = db.get(Npc, x.npc_id)
         return f"{x.nome}, altro nome di {n.name if n else 'un PNG'}"
+    if isinstance(x, Identita):
+        return f"chi è in realtà {x.npc.name}"
+    if isinstance(x, Npc):
+        return x.name  # D590: la personalità indicata, chiunque sia in scena
     if isinstance(x, OggettoParte):
         from . import oggetto_parti  # import locale: le parti leggono la visione
         return oggetto_parti.nome_di(db, x)
@@ -205,6 +229,7 @@ def chiave_api(db: Session, x, *, dato_: bool = False) -> dict:
 
 
 def _chiave(oss, dat, campo: str, fonte: str) -> str:
+    oss = PT.corpo(oss)  # D590: ciò che un PNG sa è di tutte le sue personalità
     return f"{_COL_OSS[type(oss)]}:{_id(oss)}|{_COL_DATO[type(dat)]}:{_id(dat)}|{campo}|{fonte}"
 
 
@@ -278,12 +303,14 @@ class Lettore:
         return self._memo("percepire", lambda: _passivi(self.db, self.oss, CV.PERCEPIRE, True))
 
     def celati(self, dat) -> dict[str, int]:
+        dat = PT.corpo(dat)
         return self._memo(("celare", type(dat), _id(dat)), lambda: _passivi(self.db, dat, CV.CELARE, False))
 
     def lettura(self) -> float:
         return self._memo("lettura", lambda: derivata(self.db, self.oss, "lettura"))
 
     def furtivita(self, dat) -> float:
+        dat = PT.corpo(dat)
         return self._memo(("furtivita", type(dat), _id(dat)), lambda: derivata(self.db, dat, "furtivita"))
 
     def analizzati(self) -> dict[tuple, str]:
@@ -310,11 +337,16 @@ class Lettore:
         if type(self.oss) not in _COL_OSS:
             raise VisioneNonValida("Chi guarda è un PG, un PNG, un esemplare o un'organizzazione.")
         if not isinstance(self.oss, Regno):
-            self._orgs = {r.voce_id: r for r in OR.di(self.db, self.oss, archiviate=False)}
-        conds = [getattr(Visione, _COL_OSS[type(self.oss)]) == _id(self.oss)]
+            self.oss = PT.corpo(self.oss)
+            self._orgs = {r.voce_id: r for x in self._suoi() for r in OR.di(self.db, x, archiviate=False)}
+        conds = [getattr(Visione, _COL_OSS[type(self.oss)]) == _id(x) for x in self._suoi()]
         if self._orgs:
             conds.append(Visione.regno_id.in_(list(self._orgs)))
         self._righe = list(self.db.scalars(select(Visione).where(or_(*conds)).order_by(Visione.id)))
+
+    def _suoi(self) -> list:
+        """Chi guarda: di un PNG tutte le sue personalità, che hanno la memoria in comune (D590)."""
+        return PT.tutte(self.oss) if isinstance(self.oss, Npc) else [self.oss]
 
     def _sue(self, dat, campo: str, fonte: str) -> list[Visione]:
         col = _COL_DATO[type(dat)]
@@ -352,12 +384,12 @@ class Lettore:
         elif campo in CAMPI_SOLO_PERCEPITI:
             out += self._calcolate(dat, campo, analisi=False)
         else:
-            if type(oss) is type(dat) and oss.id == dat.id:
+            if type(oss) is type(dat) and oss.id == PT.corpo(dat).id:
                 out.append(_Fonte("parte", INTERO, "È lui stesso."))
             elif isinstance(dat, CreaturaIstanza) and isinstance(oss, Character) and famigli.padrone_id(db, dat) == oss.id:
                 out.append(_Fonte("parte", INTERO, "È il suo famiglio."))
             elif campo in CAMPI_DEI_COMPAGNI and not isinstance(oss, Regno) and self._memo(
-                    ("gruppo", type(dat), _id(dat)), lambda: gruppi.stesso_gruppo(db, oss, dat)):
+                    ("gruppo", type(dat), _id(dat)), lambda: any(gruppi.stesso_gruppo(db, x, dat) for x in self._suoi())):
                 out.append(_Fonte("compagno", ESATTO, "È un compagno del suo gruppo."))
             out += self._calcolate(dat, campo)
         for c in ((campo, "") if campo else ("",)):
@@ -371,7 +403,8 @@ class Lettore:
     def _calcolate(self, dat, campo: str, analisi: bool = True) -> list[_Fonte]:
         """Averlo analizzato (se `analisi`), percepire e la partenza (abbassata da celare), D372."""
         out: list[_Fonte] = []
-        nome = self.analizzati().get((type(dat), _id(dat))) if analisi else None
+        corpo = PT.corpo(dat)  # D590: analizzare, percepire e celare riguardano il corpo
+        nome = self.analizzati().get((type(corpo), _id(corpo))) if analisi else None
         if nome is not None:
             out.append(_Fonte("rivelato", INTERO, f"L'ha analizzato: lo vede intero finché dura «{nome}»."))
         perc = _su(self.percepiti(), campo, True)
@@ -475,7 +508,7 @@ def _controlla(dat, campo: str) -> None:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
                                "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
                                "vassallaggio, un evento della storia o della reputazione, una posizione, un regno, una parte del "
-                               "testo di un oggetto, un altro nome di un PNG.")
+                               "testo di un oggetto, un altro nome di un PNG, chi è in realtà una personalità.")
     if campo not in CAMPI:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
@@ -514,9 +547,11 @@ def vista_scontro(db: Session, state: dict, oss, propri=(), lettore: Lettore | N
     campi = E.CAMPI_VISTA
     gradi: dict[str, dict] = {}
     combattenti = state.get("combattenti") or {}
-    portatori = {cid: SI.portatore(db, ST.portatore_di(cb)) for cid, cb in combattenti.items()}
-    miei = {cid for cid, p in portatori.items()
-            if oss is not None and p is not None and type(p) is type(oss) and p.id == _id(oss)}
+    corpi = {cid: SI.portatore(db, ST.portatore_di(cb)) for cid, cb in combattenti.items()}
+    portatori = {cid: PT.visto(db, combattenti[cid], p) for cid, p in corpi.items()}  # D590: chi si ha davanti
+    io = PT.corpo(oss)
+    miei = {cid for cid, p in corpi.items()
+            if io is not None and p is not None and type(p) is type(io) and p.id == _id(io)}
     for cid, cb in combattenti.items():
         p = portatori[cid]
         if cid in propri or any(x.get("fonte") in miei for x in E.statuses(cb, "rivelato")):
@@ -554,7 +589,7 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, fonte: str = MASTER, da
     k = _chiave(oss, dat, campo, fonte)
     v = db.scalar(select(Visione).where(Visione.chiave == k))
     if v is None:
-        v = Visione(chiave=k, campo=campo, fonte=fonte, **{_COL_OSS[type(oss)]: _id(oss), _COL_DATO[type(dat)]: _id(dat)})
+        v = Visione(chiave=k, campo=campo, fonte=fonte, **{_COL_OSS[type(oss)]: _id(PT.corpo(oss)), _COL_DATO[type(dat)]: _id(dat)})
         db.add(v)
     v.grado, v.nota, v.at = g, nota, _ora()
     v.da_portatore_id = da.portatore_id if da is not None else None
@@ -578,7 +613,7 @@ def _da(db: Session, v: Visione) -> Any:
 def _portatore_di(db: Session, v: Visione, colonne: dict) -> Any:
     for m, c in colonne.items():
         if getattr(v, c) is not None:
-            return db.get(m, getattr(v, c))
+            return Identita(db.get(Npc, getattr(v, c))) if m is Identita else db.get(m, getattr(v, c))
     return None
 
 
@@ -633,6 +668,9 @@ def scelte(db: Session) -> dict:
     dati += [chiave_api(db, r, dato_=True) for r in OR.tutte(db, archiviate=False) if r.accesso == "nascosto"]
     # D508: gli altri nomi dei PNG
     dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(PngAlias).order_by(PngAlias.npc_id, PngAlias.id))]
+    # D590: di chi è ogni personalità dei PNG che ne hanno più di una
+    dati += [chiave_api(db, Identita(x), dato_=True) for n in db.scalars(select(Npc).where(Npc.id.in_(
+        select(Npc.corpo_id).where(Npc.corpo_id.is_not(None)))).order_by(Npc.id)) for x in PT.tutte(n)]
     # D507: le parti del testo degli oggetti
     dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(OggettoParte).order_by(
         OggettoParte.oggetto_id, OggettoParte.ordine, OggettoParte.id))]

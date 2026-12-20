@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from . import engine as E
 from . import png_nomi, sessioni, status, visione
+from . import portatore as PT
 from . import status_istanze as SI
 from .models import Character, Npc
 
@@ -53,8 +54,12 @@ def foto(db: Session, state: dict, oss: Any, suoi=()) -> dict:
         p = SI.portatore(db, status.portatore_di(cb))
         if p is None or cid in suoi:
             continue
-        if isinstance(p, Npc):
+        if isinstance(p, Npc):  # D590: la personalità che si ha davanti, e quelle viste prima nello stesso scontro
+            p = PT.visto(db, cb, p)
             noti[str(p.id)] = nomi(p)
+            for x in (db.get(Npc, i) for i in cb.get("volti") or ()):
+                if x is not None:
+                    noti[str(x.id)] = nomi(x)
         if nomi.lettore.grado(p) < visione.ESISTE:
             ignoti.append(cid)
     return {"gradi": v.gradi, "partenza": v.partenza, "istanze": {str(k): g for k, g in v.istanze.items()},

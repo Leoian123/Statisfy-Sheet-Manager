@@ -22,10 +22,11 @@ Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_
 - La cronaca usa il nome di allora (D588). — test: `test_d587_ricordi.py::test_d588_la_cronaca_tiene_il_nome_di_allora`
 - «Annulla» porta via anche ciò che si era visto nell'azione annullata (D588-T). — test: `test_d587_ricordi.py::test_d588_annulla_porta_via_anche_la_vista_e_i_ricordi_di_chi_era_uscito`
 - Gli scontri chiusi prima della 0145 si leggono al grado di partenza (D588-T). — test: `test_d587_ricordi.py::test_d588_uno_scontro_di_prima_si_legge_al_grado_di_partenza`
+- Il ricordo di una personalità resta con il suo nome anche dopo la rivelazione; la memoria di un PNG è una sola per tutte (D590) → [legami](legami.md).
 - Il programma non dice mai che un ricordo è superato o falso: interpretare spetta al giocatore (D588).
 
 ## Da fare nel programma
 
 - Raccontare un ricordo, anche falso, e dare un permesso o una notizia (D591, D592).
 - L'archivio delle organizzazioni (D593).
-- Le personalità di un PNG (D589, D590); i luoghi a gradi e «esiste» (D595, D596).
+- I luoghi a gradi e «esiste» (D595, D596).

@@ -5917,7 +5917,7 @@ D586, e viene da D588:
 - **Alla rivelazione le due si possono sovrapporre.**
 - Un altro nome (D508) resta ciò che è: un nome in più della stessa persona, e chi lo conosce sa di chi è.
 - Resta aperto che cosa appartiene alla personalità e che cosa al PNG.
-- Da costruire.
+- *Come è fatto.* D589-T.
 
 ---
 
@@ -5935,7 +5935,7 @@ L'autore (20/12: «Confermo»). Completa D589:
   tutte e due; gli altri continuano a vederne due. I ricordi di prima restano con il nome di chi si aveva davanti (D588).
 - **Chi lo sospetta soltanto** può scrivere da sé un legame fra le due. Il programma non dice se ha ragione.
 - **Vale solo per i PNG.**
-- Da costruire.
+- *Come è fatto.* D589-T.
 
 ---
 

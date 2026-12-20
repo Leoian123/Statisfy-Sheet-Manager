@@ -126,6 +126,12 @@ def portatore(db: Session, chiave: dict) -> Portatore | None:
 
 
 def nome_di(p: Portatore) -> str:
+    """Come si chiama chi si ha davanti: di un PNG la personalità in scena (D590)."""
+    return nome_suo(p if isinstance(p, Npc) and p.corpo_id is not None else PT.volto(p))
+
+
+def nome_suo(p: Portatore) -> str:
+    """Il nome di questo portatore, chiunque sia in scena: per il passato e per chi è indicato per id (D590)."""
     return creature.nome_di(p) if isinstance(p, CreaturaIstanza) else p.name
 
 
@@ -552,7 +558,8 @@ def _origine_out(db: Session, r: StatusIstanza) -> dict | None:
     p = portatore(db, chi) if chi else None
     if p is None:
         return None
-    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": nome_di(p)}
+    p = (db.get(Npc, r.volto_id) if r.volto_id is not None else None) or p  # D590: la personalità di allora
+    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": p.name}
 
 
 def _tratti(db: Session, p: Portatore) -> list[dict]:
@@ -1672,7 +1679,7 @@ def _riapplica_aure(db: Session) -> None:
         scelti = gruppi.tutti(db)
     else:
         portatori = [p for p in (PT.entita(db, pid) for pid in sorted(segnati)) if p is not None]
-        scelti = list({g.voce_id: g for g in (gruppi.gruppo_di(db, p) for p in portatori) if g is not None}.values())
+        scelti = list({g.voce_id: g for p in portatori for g in gruppi.gruppi_del_corpo(db, p)[:1 if not isinstance(p, Npc) else None]}.values())
     stato = scontro_attivo(db)
     for g in scelti:
         if stato is None or not any(in_scontro(stato, p) for p in gruppi.membri(db, g)):

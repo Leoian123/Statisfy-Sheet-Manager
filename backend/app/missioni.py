@@ -819,7 +819,7 @@ def note(db: Session, user: User, pg: Character | None = None) -> list[Missione]
 # ---------------------------------------------------------------- per le API
 
 def _nome_portatore(p) -> str:
-    return SI.nome_di(p)
+    return p.name
 
 
 def _entita(db: Session, tipo: str, eid: int | None) -> dict:
@@ -2435,7 +2435,7 @@ def membri_cambiati(db: Session, chi: list) -> None:
     """Questi portatori sono entrati in un gruppo o ne sono usciti (app/gruppi.py): ciò che le missioni aperte del
     gruppo concedono comincia o smette di valere per loro (D253)."""
     if chi and (CN.esterne_che_concedono(db, TIPO_FONTE) or CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)):
-        for x in chi:
+        for x in dict.fromkeys(PT.corpo(x) for x in chi):  # D590: riceve il corpo
             CN.allinea(db, x)
 
 

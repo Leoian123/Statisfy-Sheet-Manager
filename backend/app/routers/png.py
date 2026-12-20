@@ -12,10 +12,10 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from ..accesso import per_id
+from ..accesso import per_id, pg_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Npc, User
@@ -24,7 +24,8 @@ from ..png import controlla as K
 from ..png import dati as D
 from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
-from .. import fonti_mondo, modificatori, preset, reputazione, risorse, rules, statistiche
+from .. import fonti_mondo, modificatori, personalita, preset, reputazione, risorse, rules, statistiche
+from .. import portatore as PT
 from ..serialize import npc_out, scheda_di
 from . import crea_in_blocco as CB
 from .. import in_blocco as IB
@@ -301,7 +302,9 @@ def comparse(data: ComparseIn, db: Session = Depends(get_db)):
 
 @router.get("/schede", responses=RISP.forma(list[RISP.Npc]))
 def schede(luogo: str | None = None, db: Session = Depends(get_db)):
-    q = select(Npc).where(Npc.scheda.is_not(None)).order_by(Npc.id)
+    # D590: con chi ha più personalità, anche senza scheda
+    q = select(Npc).where(or_(Npc.scheda.is_not(None), Npc.corpo_id.is_not(None),
+                              Npc.id.in_(select(Npc.corpo_id).where(Npc.corpo_id.is_not(None))))).order_by(Npc.id)
     out = [npc_out(n) for n in db.scalars(q)]
     return [x for x in out if not luogo or (x["place"] or "").startswith(luogo)]
 
@@ -526,7 +529,7 @@ def _valida_campi(campi: dict[str, Any], s: dict, cat: D.Catalogo) -> dict:
 @router.get("/schede/{npc_id}/combattimento", responses=RISP.forma(RISP.Combattimento))
 def combattimento(npc_id: int, db: Session = Depends(get_db)):
     """Calcolato dai dati della scheda, non salvato."""
-    npc = _npc(db, npc_id)
+    npc = _npc(db, PT.corpo(_png(db, npc_id)).id)  # D590: i numeri sono del corpo
     mods = modificatori.del_portatore(db, npc)  # gli status che il PNG ha addosso e le sue specializzazioni (passo 8)
 
     def massimi(stats: list[dict]) -> dict:
@@ -600,7 +603,7 @@ def si_trova(npc_id: int, data: SiTrovaIn, db: Session = Depends(get_db)):
     from .. import persone
     n = _png(db, npc_id)
     try:
-        persone.trova_a(db, n, data.possedimento_id)
+        persone.trova_a(db, PT.corpo(n), data.possedimento_id)
     except persone.PromozioneNonValida as ex:
         raise HTTPException(404, str(ex)) from None
     db.commit()
@@ -633,6 +636,69 @@ def togli_alias(alias_id: int, db: Session = Depends(get_db)):
         n = png_nomi.togli(db, alias_id)
     except png_nomi.NomeNonValido as ex:
         raise HTTPException(404, str(ex)) from None
+    db.commit()
+    return {"npc": npc_out(n)}
+
+
+# ---------------------------------------------------------------- D589, D590: le personalità
+
+def _personalita(f, *a, **k):
+    try:
+        return f(*a, **k)
+    except personalita.PersonalitaNonValida as ex:
+        raise HTTPException(409, str(ex)) from None
+
+
+class PersonalitaIn(BaseModel):
+    """Una personalità nuova (`nome`), oppure un PNG già scritto che è la stessa persona (`npc_id`)."""
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=100)
+    ruolo: str = Field("", max_length=200)
+    npc_id: int | None = Field(None, gt=0, lt=2 ** 62)
+
+
+@router.post("/schede/{npc_id}/personalita", status_code=201,
+             responses=RISP.forma(RISP.PngSchedeSiTrovaScrittoEsito, 201))
+def nuova_personalita(npc_id: int, data: PersonalitaIn, db: Session = Depends(get_db)):
+    """D589: un'altra personalità del PNG. La risposta è la personalità aggiunta. Per chi l'ha incontrata non cambia
+    nulla: nessuno sa che è la stessa persona finché il Master non lo rivela."""
+    n = _png(db, npc_id)
+    if (data.nome is None) == (data.npc_id is None):
+        raise HTTPException(422, "Scrivi il nome di una personalità nuova, oppure scegli un PNG che c'è già.")
+    p = (_personalita(personalita.crea, db, n, data.nome, ruolo=data.ruolo) if data.npc_id is None
+         else _personalita(personalita.unisci, db, n, _png(db, data.npc_id)))
+    db.commit()
+    return {"npc": npc_out(p), "note": fonti_mondo.note_raccolte(db)}
+
+
+@router.delete("/schede/{npc_id}/personalita", responses=RISP.forma(RISP.PngSchedeSiTrovaScrittoEsito))
+def separa_personalita(npc_id: int, db: Session = Depends(get_db)):
+    """D589: la personalità torna un PNG a sé, con un corpo suo."""
+    p = _personalita(personalita.separa, db, _png(db, npc_id))
+    db.commit()
+    return {"npc": npc_out(p), "note": fonti_mondo.note_raccolte(db)}
+
+
+@router.put("/schede/{npc_id}/in-scena", responses=RISP.forma(RISP.PngAliasToltoEsito))
+def in_scena(npc_id: int, db: Session = Depends(get_db)):
+    """D590: da adesso chi incontra questo PNG incontra questa personalità."""
+    n = _png(db, npc_id)
+    personalita.metti_in_scena(db, n)
+    db.commit()
+    return {"npc": npc_out(n)}
+
+
+class IdentitaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int = Field(gt=0, lt=2 ** 62)
+    npc_ids: list[int] = Field(max_length=50)  # due o più personalità; vuoto = non lo sa più
+
+
+@router.put("/schede/{npc_id}/identita", responses=RISP.forma(RISP.PngAliasToltoEsito))
+def rivela_identita(npc_id: int, data: IdentitaIn, db: Session = Depends(get_db)):
+    """D590: quel PG sa che queste personalità sono la stessa persona. Gli altri PG no."""
+    n = _png(db, npc_id)
+    _personalita(personalita.sa, db, pg_esistente(db, data.pg_id), n, data.npc_ids)
     db.commit()
     return {"npc": npc_out(n)}
 

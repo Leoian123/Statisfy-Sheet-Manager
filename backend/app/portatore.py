@@ -7,11 +7,11 @@ Chi cerca le righe di un portatore confronta `Modello.portatore_id == p.portator
 `Modello(portatore_id=p.portatore_id)`. Nessuna colonna per tipo."""
 from typing import Any, Iterable
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import event, select
+from sqlalchemy.orm import Session, object_session
 
 from . import attori
-from .models import _TIPI_PORTATORE, Character, CreaturaIstanza, Npc
+from .models import _DEL_CORPO, _TIPI_PORTATORE, Character, CreaturaIstanza, Npc, PgAbilita, StatusIstanza, UsoAbilita
 
 Portatore = Character | Npc | CreaturaIstanza
 TIPI = _TIPI_PORTATORE
@@ -64,6 +64,73 @@ def da_campi(db: Session, dati: dict | None) -> Portatore | None:
         if campo in TIPO_DI_CAMPO and isinstance(ident, int) and not isinstance(ident, bool):
             return prendi(db, TIPO_DI_CAMPO[campo], ident)
     return None
+
+
+# ---------------------------------------------------------------- il corpo e la personalità (D590)
+
+def corpo(p: Any) -> Any:
+    """Chi ha il corpo: di una personalità il suo PNG, di chiunque altro lui stesso. La vita, gli status, le
+    statistiche, le abilità, gli oggetti e la memoria stanno lì."""
+    if isinstance(p, Npc) and p.corpo_id is not None:
+        s = object_session(p)
+        return (s.get(Npc, p.corpo_id) if s is not None else None) or p
+    return p
+
+
+def volto(p: Any) -> Any:
+    """Chi si incontra adesso: di un PNG la personalità in scena, di chiunque altro lui stesso."""
+    p = corpo(p)
+    if isinstance(p, Npc) and p.in_scena_id is not None:
+        s = object_session(p)
+        return (s.get(Npc, p.in_scena_id) if s is not None else None) or p
+    return p
+
+
+def tutte(p: Npc) -> list[Npc]:
+    """Le personalità del PNG: prima quella che ha il corpo."""
+    p = corpo(p)
+    s = object_session(p)
+    return [p, *(s.scalars(select(Npc).where(Npc.corpo_id == p.id).order_by(Npc.id)) if s is not None else ())]
+
+
+def visto(db: Session, cb: dict, p: Any) -> Any:
+    """Chi si vede al posto del combattente `cb` del portatore `p`: la personalità che era in scena (`volto`)."""
+    i = (cb or {}).get("volto")
+    return (db.get(Npc, i) if i is not None else None) or p
+
+
+def campi_visti(p: Any, v: Any = None) -> dict[str, int]:
+    """Il portatore come campo e id (`campi`), con la personalità che si vedeva se non era lui stesso."""
+    v = v if v is not None else volto(p)
+    return {**campi(p), **({"volto_id": v.id} if v is not p else {})}
+
+
+@event.listens_for(Session, "before_flush")
+def _del_corpo(session: Session, _ctx, _istanze) -> None:
+    """**Punto unico di D590 in scrittura**: una riga del corpo (`models._DEL_CORPO`) scritta a nome di una personalità va al corpo; un uso e
+    uno status causato ricordano la personalità che era in scena (`volto_id`)."""
+    with session.no_autoflush:
+        for o in list(session.new):
+            if not isinstance(o, _DEL_CORPO):
+                continue
+            pid = o.portatore_id
+            n = _npc(session, pid)
+            if n is not None and n.corpo_id is not None:
+                o.portatore_id = corpo(n).portatore_id
+            if isinstance(o, (UsoAbilita, StatusIstanza)) and o.volto_id is None:
+                if isinstance(o, StatusIstanza):
+                    pid = o.usata_da_portatore_id
+                elif o.istanza_id is not None:
+                    r = session.get(PgAbilita, o.istanza_id)
+                    pid = r.portatore_id if r is not None else None
+                n = _npc(session, pid)
+                if n is not None and volto(n) is not n:
+                    o.volto_id = volto(n).id
+
+
+def _npc(session: Session, portatore_id: int | None) -> Npc | None:
+    chi = attori.chi_e(session, portatore_id) if portatore_id is not None else None
+    return session.get(Npc, chi[1]) if chi is not None and chi[0] == "npc" else None
 
 
 def detentori(db: Session, modello: Any, *dove: Any) -> list[Portatore]:

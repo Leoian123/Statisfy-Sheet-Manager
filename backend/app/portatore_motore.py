@@ -285,9 +285,11 @@ def _foto(db: Session, p: Portatore, cb: dict, ri: dict) -> dict:
 
 
 def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi: Pezzi = Pezzi(),
-           tab: dict | None = None) -> tuple[dict, Caricato]:
+           tab: dict | None = None, volto: Npc | None = None) -> tuple[dict, Caricato]:
     """**Il combattente nella forma del motore, con tutto ciò che il portatore porta adesso**, e il `Caricato` con la
-    foto di ciò che si è letto. `tab` = il catalogo degli status (`status.per_scontro`), se chi chiama lo ha già."""
+    foto di ciò che si è letto. `tab` = il catalogo degli status (`status.per_scontro`), se chi chiama lo ha già.
+    D590: di un PNG combatte il corpo, con il nome della personalità in scena (o di `volto`, se lo si indica)."""
+    p, volto = PT.corpo(p), volto or PT.volto(p)
     tab = tab if tab is not None else status.per_scontro(db)
     ri = serialize.bearer_input(p)
     mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
@@ -298,7 +300,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     if ri.get("scala"):  # D233, D238: senza statistiche, il danno della scala del livello (le statistiche: `_valori`)
         arma = rules.scala_del_livello(livello_di(p))["arma"]
     arma = oggetti.arma_pronta(abilita) or arma  # D456: con un'arma pronta, il suo danno base
-    cb = E.combatant(cid, nome_di(p), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
+    cb = E.combatant(cid, SI.nome_suo(volto), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
                      sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
                      arma=arma, abilita=abilita,
                      attacco_base=pezzi.abilita == "tutte" and not oggetti.armato(abilita),
@@ -308,6 +310,8 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
         cb["calcolo"] = calc
     cb["tetti"] = tetti
     cb["portatore"] = chiave_di(p)
+    if volto is not p:
+        cb["volto"] = volto.id
     tag = etichette.del_portatore(db, p)  # D477: le etichette della sua specie o della sua razza
     if tag:
         cb["etichette"] = tag
@@ -370,6 +374,21 @@ def _arma_su(p: Portatore, cb: dict) -> None:
                      for a in cb.get("abilita") or []]
 
 
+def volto_cambiato(p: Portatore, cb: dict) -> bool:
+    """D590: dall'ultima lettura il Master ha messo in scena un'altra personalità di questo PNG."""
+    return isinstance(p, Npc) and not cb.get("uscito") and PT.volto(p).id != (cb.get("volto") or p.id)
+
+
+def _volto_su(p: Portatore, cb: dict) -> None:
+    """Il combattente prende il nome della personalità in scena; quelle di prima restano in `volti`, perché le righe
+    già scritte le nominano."""
+    if not volto_cambiato(p, cb):
+        return
+    prima, ora = cb.get("volto") or p.id, PT.volto(p)
+    cb["volti"] = list(dict.fromkeys([*(cb.get("volti") or []), prima]))
+    cb["nome"], cb["volto"] = ora.name, ora.id
+
+
 def rileggi(db: Session, state: dict, c: Caricato) -> None:
     """**Le tabelle sono la verità** (D226): dentro uno stato già aperto, il combattente riceve ciò che è cambiato
     fuori (il Master, il tempo, la plancia): abilità, statistiche, massimi, risorse, status, ricariche, scudo speso,
@@ -377,6 +396,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
     Aggiorna la foto."""
     cb = state["combattenti"][c.cid]
     p = c.portatore
+    _volto_su(p, cb)
     tab = state.get("catalogo_status") or status.per_scontro(db)
     ri = serialize.bearer_input(p)
     if _ha_abilita(p):

@@ -3,7 +3,7 @@
 Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
 manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
 Decisioni dell'autore: **D1–D596** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
-database: **0145**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
+database: **0146**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 
@@ -62,14 +62,14 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 
 ## Qualità
 
-- **Test backend**: 2285, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 407, controllo dei tipi (`npx tsc -b`) pulito.
-- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0145; `test_migrazioni.py` prova la copia di sicurezza, le foreign
+- **Test backend**: 2298, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 409, controllo dei tipi (`npx tsc -b`) pulito.
+- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0146; `test_migrazioni.py` prova la copia di sicurezza, le foreign
   key e il rifiuto di un DB troppo vecchio.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0145 al prossimo avvio del server, che prima ne
+- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0146 al prossimo avvio del server, che prima ne
   fa una copia. La copia di prima del 4 dicembre è conservata, portata alla
   0136, in `backend/statisfy-ripristino-0136.db`.
 - Un DB più vecchio della 0136 si porta alla 0136 con il programma del commit `1d40634`, l'ultimo con la catena intera.

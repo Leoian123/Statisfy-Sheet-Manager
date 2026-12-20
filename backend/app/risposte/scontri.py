@@ -499,6 +499,7 @@ class BattleCandidatesNpcs(Forma):
     id: int
     name: str
     level: int
+    corpo_id: int = forse("D590: il PNG che ha il corpo; lui stesso se non è una personalità di un altro")
 
 
 class BattleCandidates(Forma):

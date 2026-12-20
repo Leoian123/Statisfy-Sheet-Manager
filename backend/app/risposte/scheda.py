@@ -471,6 +471,19 @@ class NpcHistory(Forma):
     at: str
 
 
+class PersonalitaSanno(Forma):
+    pg_id: int
+    npc_ids: list[int]
+
+
+class Personalita(Forma):
+    """D589, D590: le personalità dello stesso PNG (solo il Master)."""
+    corpo: Breve = campo("Il PNG che ha il corpo: vita, statistiche, livello, abilità, oggetti, memoria.")
+    in_scena_id: int = campo("La personalità che si incontra adesso.")
+    tutte: list[Breve] = campo("Tutte, prima quella che ha il corpo.")
+    sanno: list[PersonalitaSanno] = campo("I PG che sanno che queste personalità sono la stessa persona.")
+
+
 class Npc(Forma):
     id: int
     name: str
@@ -486,6 +499,7 @@ class Npc(Forma):
     specie: Breve | None = forse("D508: la specie da cui viene, se è stato un esemplare (resta scritta anche senza "
                                  "una razza con quel nome).")
     alias: list[Breve] = forse("D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»).")
+    personalita: Personalita | None = forse("D589: solo se il PNG ne ha più di una.")
     role: str
     note: str = campo("D536: le note del Master.")
     last: str

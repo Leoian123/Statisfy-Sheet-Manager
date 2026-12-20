@@ -33,6 +33,7 @@ from sqlalchemy import select
 from . import accesso, decisioni
 from . import concessioni as CN
 from . import inneschi as IN
+from . import portatore as PT
 from .mech import CD_SECONDI
 from .models import Character, CreaturaIstanza, Innesco, Npc, Regno, Ticket, User
 
@@ -152,7 +153,8 @@ def _tocca(db: Session, i: Innesco, p) -> bool:
         return isinstance(p, Character) and p.id == i.pg_id
     if i.regno_id is not None:
         from . import organizzazioni as OR  # import locale: le organizzazioni usano molti moduli
-        return any(o.voce_id == i.regno_id for o in OR.di(db, p, archiviate=False))
+        chi = PT.tutte(p) if isinstance(p, Npc) else [p]  # D590: anche con un'altra personalità
+        return any(o.voce_id == i.regno_id for x in chi for o in OR.di(db, x, archiviate=False))
     return i.vassallaggio_id is None
 
 
@@ -177,10 +179,10 @@ def toccati(db: Session, i: Innesco) -> list:
     elif i.regno_id is not None:
         from . import organizzazioni as OR  # import locale: le organizzazioni usano molti moduli
         r = db.get(Regno, i.regno_id)
-        base = OR.membri(db, r) if r is not None else []
+        base = list(dict.fromkeys(PT.corpo(p) for p in OR.membri(db, r))) if r is not None else []
     else:
         return (list(db.scalars(select(Character).order_by(Character.id)))
-                + list(db.scalars(select(Npc).order_by(Npc.id)))
+                + list(db.scalars(select(Npc).where(Npc.corpo_id.is_(None)).order_by(Npc.id)))
                 + list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True))
                                   .order_by(CreaturaIstanza.id))))
     return _con_pet(db, base)
@@ -245,7 +247,7 @@ def membri_cambiati(db: Session, chi: list) -> None:
     """Questi portatori sono entrati in un'organizzazione o ne sono usciti: ciò che gli eventi delle organizzazioni
     concedono comincia o smette di valere per loro (e per i loro pet, se lo estendono: D386)."""
     if chi and any(i.regno_id is not None for i in _eventi_che_concedono(db)):
-        IN._riallinea(db, _con_pet(db, chi))
+        IN._riallinea(db, _con_pet(db, list(dict.fromkeys(PT.corpo(p) for p in chi))))
 
 
 def esemplare_cambiato(db: Session, e) -> None:

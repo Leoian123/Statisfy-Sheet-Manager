@@ -337,7 +337,7 @@ export function AddCombatants({ battle, busy, onAdd }: {
   const bestiario = cand?.bestiario ?? [];
   const inBattle = new Set(Object.values(battle.state.combattenti).map((x) => x.rif));
   const freePcs = (cand?.characters ?? []).filter((x) => !inBattle.has(`pg:${x.id}`));
-  const freePng = (cand?.npcs ?? []).filter((x) => !inBattle.has(`npc:${x.id}`));
+  const freePng = (cand?.npcs ?? []).filter((x) => !inBattle.has(`npc:${x.corpo_id ?? x.id}`));
   return (
     <details className="cb-add" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>+ Aggiungi nemici o personaggi</summary>
