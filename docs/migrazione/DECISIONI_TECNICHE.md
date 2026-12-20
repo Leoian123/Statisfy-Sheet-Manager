@@ -2879,6 +2879,19 @@ Realizza **D586** (l'autore, 20/12: «Sì, costruiscilo»). Revisione 0144.
 
 ---
 
+## D587-T — La memoria di un PG (parte tecnica, da costruire)
+
+Realizza **D587** (l'autore, 20/12: «Confermo tutte»; domanda M6 dello studio sulla visione nel tempo).
+
+- **Un ricordo indica ciò che si ricorda nello stesso modo della visione**: una colonna per tipo di dato, con la sua chiave
+  esterna, di cui una sola piena. *Alternativa:* un registro unico dei dati, come `portatore` (D522); si può fare dopo, come
+  riordino a parte, per la visione e la memoria insieme.
+- **Il valore visto si salva** nel ricordo, e non si ricalcola dalla storia del mondo.
+- La forma proposta sta nello studio ([STUDIO_VISIONE_NEL_TEMPO.md](../STUDIO_VISIONE_NEL_TEMPO.md) §3), salvo il momento in
+  cui si scrive: quando accade un fatto di gioco (D587).
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

@@ -1,6 +1,6 @@
 # Studio — La visione nel tempo: limiti, memoria delle osservazioni, usi
 
-Stato: **studio aperto, non decide** (14/12/2026). Restano senza risposta solo M6 e M7 (le altre: D575, D578, D587, D588, D591–D594). Le domande per l'autore sono in §8; nessuna decisione si registra
+Stato: **chiuso il 20/12/2026**. Tutte le domande hanno risposta (D575, D578, D587, D588, D591–D596): dove lo studio dice altro valgono le decisioni. Le domande per l'autore sono in §8; nessuna decisione si registra
 finché l'autore non dice «salva». Niente codice e niente revisioni in questo studio.
 
 Che cos'è. La visione (D354) è il pezzo che dice chi vede che cosa, con quale grado e perché. L'autore (14/12): «più
@@ -517,12 +517,14 @@ di ciò che ha rivelato e tolto.
 *Al tavolo:* niente. Cambia quanto costa aggiungere un tipo di dato.
 *Ipotesi:* le stesse colonne della visione, perché è la strada più economica da disfare; il registro è un riordino a
 parte.
+**Risposta (20/12, D587-T):** le stesse colonne della visione.
 
 **M7. Quali cose diventano dati con campi e gradi?** Il luogo, il regno e il dominio (D308, D328), la copia di un
 oggetto; e il narrativo ammette «esiste»?
 *Al tavolo:* «so che a nord c'è una città, non so di chi è»; «so che Eric ha un segreto su di me, non quale».
 *Ipotesi:* il luogo per primo, con i campi che servono alla mappa, e «esiste» per il narrativo; il resto quando una
 campagna lo usa. I campi sono vocabolario del motore: l'elenco va approvato.
+**Risposta (20/12, D595 e D596):** il luogo, in quattro parti, e «esiste» per il narrativo; il resto quando servirà.
 
 **M8. Il nodo del viaggio nel tempo è (dato, campo, ora), senza un tipo di dato nuovo?**
 *Al tavolo:* niente di visibile. Risponde a G4 (si osserva il nodo, non il socket).

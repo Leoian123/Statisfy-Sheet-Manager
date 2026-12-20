@@ -3577,6 +3577,8 @@ L'autore (03/12), sul passo 3 di D354:
 
 ## D373 — Il narrativo nella visione: legami, missioni, regni
 
+> **Precisata da D596.** Fra sapere e non sapere c'è un grado in mezzo: sapere che esiste.
+
 L'autore (04/12), sul passo 4 di D354:
 
 - **Ciò che è pubblico è il grado di partenza del dato**: una missione pubblica (D250) e una relazione fra regni pubblica (D308) le sanno tutti; il Master può negarle a un PG o a un'organizzazione («tutti tranne lui») o rivelarne una segreta a chi sceglie, con la visione.
@@ -5876,7 +5878,7 @@ registrandolo»; poi «Sì»), domande M1, M2, M3 e R8 dello studio sulla vision
 - **La memoria dice che cosa è arrivato al PG, non tutto ciò che sa**: al tavolo si parla anche a voce. Se un ricordo manca,
   il programma non blocca nulla e non segnala nulla.
 - **Vale anche per i PNG**: ciò che sa un PNG è distinto da ciò che sa il Master. Per il Master è un promemoria.
-- Da costruire.
+- Da costruire. *Come è fatto.* D587-T.
 
 ---
 
@@ -5996,3 +5998,32 @@ tempo. Precisa D562:
 - **Ciò che un PG ha toccato** (colpito, curato, comprato) conta sempre, come prima.
 - **Un racconto non blocca niente**: può essere falso (D591).
 - Da costruire con il viaggio nel tempo.
+
+---
+
+## D595 — Un luogo si conosce un pezzo alla volta
+
+L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel tempo. Completa D354:
+
+- **Un luogo ha quattro parti, ognuna con il suo grado**:
+  - il luogo in sé: che esiste, e il suo nome;
+  - dove si trova;
+  - chi lo governa;
+  - i suoi numeri (popolazione, ricchezza e gli altri).
+- **La mappa di ogni PG è ciò che ha visto o che gli hanno raccontato**, con la data (D587, D591). Se un luogo cambia padrone,
+  chi non lo è venuto a sapere ricorda quello vecchio.
+- **Chi c'è in un luogo** aspetta la mappa: un PNG lo si conosce incontrandolo (D586).
+- **Regni, domini e oggetti restano per ora come sono.** I loro gradi (D308, D328) arrivano con le abilità che li leggono,
+  quando una campagna le usa.
+- Da costruire.
+
+---
+
+## D596 — Sapere che qualcosa c'è, senza sapere che cosa
+
+L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel tempo. Precisa D373:
+
+- **Di ciò che finora si sapeva o non si sapeva** (un segreto, una missione, una relazione e gli altri) **si può anche sapere
+  solo che esiste.** Per esempio: «So che Eric ha un segreto su di me, non quale».
+- È un grado in mezzo, per tutti questi dati allo stesso modo.
+- Da costruire.
