@@ -231,7 +231,8 @@ Risposte del 14/12, registrate il 19/12:
 7. **Mentre un fatto naturale aspetta il Master**, i nodi che ne dipendono restano «in attesa»? Ipotesi: sì.
 8. **Una regola cambiata dal Master** vale da quando la cambia o da sempre? Ipotesi: da sempre.
 9. **L'esperienza guadagnata in un futuro che diverge** resta: basta la fatica temporale come freno? Ipotesi: basta.
-10. **Il giocato dei fatti naturali**: l'entità vista o il valore visto (D542)? Ipotesi: il valore visto, al suo grado
+10. **Il giocato dei fatti naturali**: l'entità vista o il valore visto (D542)? Risposta (20/12): il valore visto, al suo
+    grado. **[D594]** Ipotesi: il valore visto, al suo grado
     (studio della visione nel tempo, §4.1 e R6). Dipende dalla memoria delle osservazioni (M1); senza, resta l'entità,
     come oggi.
 11. **La portata ottenuta dopo** vale da quando la si ha. Basta una conferma.

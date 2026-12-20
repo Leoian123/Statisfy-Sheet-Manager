@@ -3552,6 +3552,8 @@ L'autore (03/12, guardando la mappa dei legami di un giocatore): «Lock così co
 
 ## D371 — La visione: lettura contro furtività, compagni, alleati, organizzazioni
 
+> **Precisata da D593.** Un'organizzazione ha anche un archivio; chi esce tiene ciò che ha già letto.
+
 L'autore (03/12), sullo studio di D354 ([STUDIO_VISIONE.md](STUDIO_VISIONE.md)): si fa D354 **intero**.
 
 - Senza visione, di un PNG o di una creatura il giocatore vede la vita come **stato a parole** (Illeso, Ferito, Gravemente ferito, A terra), mai il numero; nel pannello «Come è calcolato» i **passi suoi**, quelli che nominano valori del bersaglio senza numeri; nel registro **il danno o la cura che ha fatto** resta.
@@ -5471,6 +5473,7 @@ L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima met
 
 ## D562 — Scrivere nel passato: il merge
 
+> **Precisata da D594.** Di ciò che un PG ha solo visto conta il valore, al grado a cui l'ha visto.
 > **Precisata da D581.** Ciò che chi viaggia vede nel futuro non è fissato finché non lo osserva un altro PG.
 
 L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande su Tempus; precisa D473 e D561):
@@ -5857,6 +5860,8 @@ L'autore (17/12: «sì»; 19/12: «Confermo»), domande 13 e 16 del tavolo di gr
 
 ## D587 — Un PG ricorda ciò che ha incontrato, com'era
 
+> **Precisata da D593.** Da quale grado nasce un ricordo, e che cosa ricordano PNG e organizzazioni.
+
 L'autore (20/12: «Vedi la visione come un filtro che legge ciò che incontri nel momento in cui lo incontri,
 registrandolo»; poi «Sì»), domande M1, M2, M3 e R8 dello studio sulla visione nel tempo. Completa D354:
 
@@ -5960,3 +5965,34 @@ L'autore (20/12: «Confermo tutte»), domande M5 e R11 dello studio sulla vision
   - **«Glielo dici»**: una notizia, che lascia solo un ricordo con la sua data (D587).
 - **Tolto il permesso, i ricordi restano** (D588).
 - Da costruire.
+
+---
+
+## D593 — Che cosa diventa un ricordo, e per chi
+
+L'autore (20/12: «Confermo tutte»), domande R2, R9 e R10 dello studio sulla visione nel tempo. Precisa D371 e D587:
+
+- **Nasce un ricordo a qualunque grado**, anche di chi si conosce solo il nome: come per un fatto futuro (D578). Contano i
+  fatti di gioco, non le pagine e gli elenchi (D542, D587).
+- **Un PNG ricorda** gli scontri e i gesti a cui partecipa, ciò che gli raccontano e ciò che gli assegna il Master. Può fare
+  da testimone o vendere informazioni.
+- **Un'organizzazione ha un archivio**: ciò che i membri scelgono di depositare, anche il falso (D591). I membri lo leggono
+  finché ne fanno parte, e chi esce tiene ciò che ha già letto.
+- **La furtività toglie sempre un grado solo**, come in D371. Chi deve sparire davvero ha l'abilità che cela (D372).
+- Da costruire.
+
+---
+
+## D594 — Il giocato è ciò che si è visto, al grado a cui lo si è visto
+
+L'autore (20/12: «Confermo tutte»), domanda R6 dello studio sulla visione nel tempo e domanda 10 della spec del viaggio nel
+tempo. Precisa D562:
+
+- **Di ciò che un PG ha visto conta il valore che ha visto, non l'entità.** Un cambio del passato che lo lascia vero si
+  applica da solo; uno che lo smentisce va al Master.
+- Per esempio: Erica torna indietro e porta Orsino da 40 a 38. Se Lyra aveva visto «Ferito», e lo è ancora, non c'è
+  conflitto. Se ora sarebbe «Gravemente ferito», o se Lyra aveva visto «40 su 60», va al Master.
+- **Chi guarda meglio fissa di più il passato.**
+- **Ciò che un PG ha toccato** (colpito, curato, comprato) conta sempre, come prima.
+- **Un racconto non blocca niente**: può essere falso (D591).
+- Da costruire con il viaggio nel tempo.

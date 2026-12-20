@@ -1,6 +1,6 @@
 # Studio — La visione nel tempo: limiti, memoria delle osservazioni, usi
 
-Stato: **studio aperto, non decide** (14/12/2026). Restano senza risposta solo M6, M7, R2, R6, R9 e R10 (le altre: D575, D578, D587, D588, D591, D592). Le domande per l'autore sono in §8; nessuna decisione si registra
+Stato: **studio aperto, non decide** (14/12/2026). Restano senza risposta solo M6 e M7 (le altre: D575, D578, D587, D588, D591–D594). Le domande per l'autore sono in §8; nessuna decisione si registra
 finché l'autore non dice «salva». Niente codice e niente revisioni in questo studio.
 
 Che cos'è. La visione (D354) è il pezzo che dice chi vede che cosa, con quale grado e perché. L'autore (14/12): «più
@@ -546,6 +546,7 @@ retroattivamente.
 elenchi non pesano.
 *Ipotesi:* è un ricordo ciò che è mostrato dal grado «minimo» in su, più l'esistenza dei luoghi. Gli avvisi di
 contatto restano quelli di D542.
+**Risposta (20/12, D593):** qualunque grado, ma solo da un fatto di gioco.
 
 **R3. Raccontare: chi lo fa, e che cosa passa?**
 (a) lo fa il giocatore da sé, senza attendere il Master; (b) passa per una richiesta; (c) solo il Master, come oggi.
@@ -567,6 +568,7 @@ valore di partenza zero (D26).
 **R6. Il «giocato» è il valore visto al suo grado (spec, domanda 10)?**
 *Al tavolo:* chi ha visto «Ferito» non blocca un cambio da 40 a 38; chi ha visto 40 sì.
 *Ipotesi:* sì, la stessa della spec. Senza la memoria (M1) resta l'entità, come oggi.
+**Risposta (20/12, D594):** sì; ciò che si è toccato conta sempre, un racconto mai.
 
 **R7. Chi ascolta vede l'età e la fonte? E fin dove risale la catena?**
 *Al tavolo:* «me l'ha detto Jermaine, è del giorno 300». Se vede anche da chi l'ha saputo Jermaine, gli informatori
@@ -583,10 +585,12 @@ chiede allora.
 *Al tavolo:* un PNG testimone; l'archivio di una gilda che i membri leggono e che resta loro quando escono.
 *Ipotesi:* un'organizzazione ricorda ciò che i membri le depositano; un PNG ciò che il Master gli fa vedere e ciò che
 vede negli scontri a cui partecipa. Chi esce da un'organizzazione tiene ciò che ha letto.
+**Risposta (20/12, D593):** come nell'ipotesi; l'archivio può contenere anche il falso.
 
 **R10. La soglia fra lettura e furtività toglie sempre un solo grado (L11)?**
 *Al tavolo:* oggi il ladro migliore del mondo si legge quasi come un passante.
 *Ipotesi:* resta com'è. Se serve di più, i gradi persi diventano una formula sulla differenza.
+**Risposta (20/12, D593):** resta un grado solo.
 
 **R11. Ciò che il Master rivela è di base un permesso che dura o una notizia data una volta?**
 *Ipotesi:* restano entrambi; di base il permesso, come oggi.
