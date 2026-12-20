@@ -11,12 +11,12 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D590); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D592); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | M4–M7, R2–R4, R6, R7, R9–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
+| 1 | M6, M7, R2, R6, R9, R10 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
 | 2 | Le domande 4–12 del viaggio nel tempo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
 | 3 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 4 | La mappa e il denaro, quando si faranno | la tabella qui sotto |
@@ -35,7 +35,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | Documento | Domande aperte | Stato |
 |---|---|---|
 | [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | 4–12 | **Aperte.** Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
-| [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | M4–M7 (modello), R2–R4, R6, R7, R9–R11 (regole) | **Aperte.** M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575. R6 è la domanda 10 della spec: una risposta vale per tutte e due |
+| [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | M6, M7 (modello), R2, R6, R9, R10 (regole) | **Aperte.** M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592. R6 è la domanda 10 della spec: una risposta vale per tutte e due |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | 1–4 | **Aperte**, quando si farà il denaro |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |

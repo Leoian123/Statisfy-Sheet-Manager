@@ -1,6 +1,6 @@
 # Studio — La visione nel tempo: limiti, memoria delle osservazioni, usi
 
-Stato: **studio aperto, non decide** (14/12/2026). Hanno risposta M1, M2, M3, M8, R1, R5 e R8 (D575, D578, D587, D588). Le domande per l'autore sono in §8; nessuna decisione si registra
+Stato: **studio aperto, non decide** (14/12/2026). Restano senza risposta solo M6, M7, R2, R6, R9 e R10 (le altre: D575, D578, D587, D588, D591, D592). Le domande per l'autore sono in §8; nessuna decisione si registra
 finché l'autore non dice «salva». Niente codice e niente revisioni in questo studio.
 
 Che cos'è. La visione (D354) è il pezzo che dice chi vede che cosa, con quale grado e perché. L'autore (14/12): «più
@@ -502,12 +502,14 @@ indietro; con l'ultimo solo «che cosa sa adesso».
 *Al tavolo:* oggi chi ha saputo una cosa una volta la vede aggiornata per sempre; dopo, sa ciò che gli è stato detto,
 con la data di allora.
 *Ipotesi:* sì. Le righe di oggi si ricreano (D59).
+**Risposta (20/12, D591):** sì.
 
 **M5. Le righe del Master nella visione prendono un dal e un al di gioco, e si chiudono invece di sovrascriversi?**
 *Al tavolo:* chi è indietro vede con ciò che gli era stato rivelato al suo giorno, non dopo; il Master vede la storia
 di ciò che ha rivelato e tolto.
 *Chiude:* L14, L15.
 *Ipotesi:* sì, come le relazioni fra regni (D296) e come D564 per regni e luoghi.
+**Risposta (20/12, D592):** sì.
 
 **M6. Come si indica «il dato»?** Oggi la visione ha diciassette colonne, una per tipo di dato, di cui una sola piena
 (`models.py:3511–3516`). La memoria le ripeterebbe.
@@ -551,10 +553,12 @@ E il grado: uguale, o più basso a ogni passaggio?
 *Al tavolo:* con (a) i giocatori si scambiano e si vendono informazioni nel programma; con (c) tutto resta a voce.
 *Ipotesi:* (a); si racconta solo ciò che si ricorda (D267), allo stesso grado; i gradi persi sono una regola con
 valore di partenza zero (D26).
+**Risposta (20/12, D591):** (a), il giocatore da sé.
 
 **R4. Si può mentire?**
 *Al tavolo:* una voce falsa arriva senza etichetta e si scopre solo andando a vedere.
 *Ipotesi:* il Master sempre. Un PG o un PNG solo con una concessione (D112); senza, racconta ciò che ricorda.
+**Risposta (20/12, D591):** sì, chiunque, senza una concessione.
 
 **R5. Una voce garantisce un fatto futuro (spec, G3)? E con quale grado minimo?**
 *Al tavolo:* se la voce garantisce, basta che Erica racconti il suo futuro per renderlo difficile da impedire.
@@ -568,6 +572,7 @@ valore di partenza zero (D26).
 *Al tavolo:* «me l'ha detto Jermaine, è del giorno 300». Se vede anche da chi l'ha saputo Jermaine, gli informatori
 perdono il loro segreto.
 *Ipotesi:* vede l'età e chi gliel'ha detto; il resto della catena lo vede solo il Master.
+**Risposta (20/12, D591):** vede chi gliel'ha detto e il giorno dichiarato; la catena solo il Master.
 
 **R8. Un ricordo si può perdere?**
 *Ipotesi:* no. Invecchia soltanto. Se un contenuto deve far dimenticare, manca un pezzo («rimuovi un ricordo») e si
@@ -585,6 +590,7 @@ vede negli scontri a cui partecipa. Chi esce da un'organizzazione tiene ciò che
 
 **R11. Ciò che il Master rivela è di base un permesso che dura o una notizia data una volta?**
 *Ipotesi:* restano entrambi; di base il permesso, come oggi.
+**Risposta (20/12, D592):** entrambi, a scelta del Master ogni volta.
 
 Ordine consigliato: M1, R1, poi M2–M5 in blocco, R6 e R5 (chiudono domanda 10 e G3–G4 della spec), R3–R4 (lo scambio),
 M7 (la mappa), il resto.

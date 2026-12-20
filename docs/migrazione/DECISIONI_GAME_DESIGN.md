@@ -3475,6 +3475,7 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 ## D354 — Un pezzo solo: chi ha visione su cosa, e perché
 
 > **Precisata da D587.** Ciò che la visione lascia passare a un incontro resta al PG come ricordo.
+> **Precisata da D591 e D592.** Ciò che si sa da un altro è un ricordo con la sua data, e può essere falso; il Master dà un permesso o una notizia.
 > **Precisata da D578.** Per il paradosso un fatto futuro saputo da un altro non vale come visto.
 
 L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un unico pezzo che sono chi ha visione su cosa e perché, servirà anche per i PNG e per i legami.»
@@ -5927,4 +5928,35 @@ L'autore (20/12: «Confermo»). Completa D589:
   tutte e due; gli altri continuano a vederne due. I ricordi di prima restano con il nome di chi si aveva davanti (D588).
 - **Chi lo sospetta soltanto** può scrivere da sé un legame fra le due. Il programma non dice se ha ragione.
 - **Vale solo per i PNG.**
+- Da costruire.
+
+---
+
+## D591 — Raccontare: un ricordo che passa, anche falso
+
+L'autore (20/12: «Confermo tutte»), domande M4, R3, R4 e R7 dello studio sulla visione nel tempo. Precisa D354 e completa
+D587:
+
+- **Ciò che si viene a sapere da un altro è un ricordo**, con la sua data: non si aggiorna da solo.
+- **Lo fa il giocatore da sé**, senza aspettare il Master: sceglie un ricordo del suo PG e il PG a cui raccontarlo. Non è
+  obbligatorio: a voce si parla come sempre.
+- **Chiunque può mentire**, PG o PNG, cambiando ciò che racconta. Se passasse solo il vero, ogni racconto sarebbe
+  certificato, e il dubbio sparirebbe (D588).
+- **Chi ascolta vede** chi gliel'ha detto, quando, e di che giorno è la notizia secondo chi racconta (anche quel giorno può
+  essere falso). Non vede nessun avviso, né da chi l'ha saputo chi parla.
+- **Il Master vede tutto**: il racconto accanto al ricordo di chi parla, e tutta la catena.
+- **Le missioni restano fuori**: condividerne una passa solo ciò che si conosce (D267).
+- Da costruire.
+
+---
+
+## D592 — Il Master rivela: un permesso o una notizia
+
+L'autore (20/12: «Confermo tutte»), domande M5 e R11 dello studio sulla visione nel tempo. Precisa D354:
+
+- **Il Master sceglie ogni volta** fra due modi:
+  - **«Può vederlo»**: un permesso che dura finché il Master non lo toglie. Ha un giorno d'inizio e uno di fine: chi è
+    indietro nel tempo non vede ciò che gli sarà rivelato dopo;
+  - **«Glielo dici»**: una notizia, che lascia solo un ricordo con la sua data (D587).
+- **Tolto il permesso, i ricordi restano** (D588).
 - Da costruire.
