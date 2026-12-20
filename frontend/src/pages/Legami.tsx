@@ -462,7 +462,7 @@ function MappaViva({ m, legami, sel, onSel, onArco }: {
                         markerEnd={`url(#lg-f-${t.tono})`} markerStart={l.reciproco ? `url(#lg-f-${t.tono})` : undefined} />
                   {mostra && (
                     <text x={mezzo.x} y={mezzo.y} className="lg-etichetta" style={{ fill: TONO_VAR[t.tono] }}>
-                      {(l.segreto ? "🔒 " : "") + t.nome}
+                      {(l.segreto || l.segreto_ignoto ? "🔒 " : "") + t.nome}
                     </text>
                   )}
                 </g>
@@ -564,6 +564,7 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
               <div><b>{frase(l, nomi)}</b> · {t.nome}</div>
               {l.nota && <div className="lg-pre">{l.nota}</div>}
               {l.segreto && <div className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.nome}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</div>}
+              {l.segreto_ignoto && <div className="lg-pre lg-segreto">🔒 C'è un segreto dietro questo legame: non sai quale.</div>}
               <div className="muted">Scritto da {l.autore}{master ? ` · ${visLabel(l.visibilita, true, l.visibile_a.length)}` : ""}</div>
             </>
           }>
@@ -571,7 +572,7 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
               <i className="lg-tono" style={{ background: TONO_VAR[t.tono] }} />
               <span className="lg-chi">{frase(l, nomi)}</span>
               <span className="lg-tipo" style={{ color: TONO_VAR[t.tono] }}>{t.nome}</span>
-              {l.segreto && <span title="Ha un segreto">🔒</span>}
+              {(l.segreto || l.segreto_ignoto) && <span title={l.segreto ? "Ha un segreto" : "Ha un segreto: non sai quale"}>🔒</span>}
               {master && l.visibilita === "nessuno" && <span className="chip muted" title="Nessun altro giocatore lo vede">nascosto</span>}
               {master && l.visibilita === "alcuni" && (
                 <span className="chip muted" title="Lo vedono solo loro">solo {corto(l.visibile_a.map((id) => m.pg_tutti.find((c) => c.id === id)?.nome ?? "?").join(", "), 16)}</span>
@@ -803,6 +804,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
           <p className="lg-frase"><b>{nomi[l.da]}</b> <span style={{ color: TONO_VAR[t.tono] }}>{t.nome}</span> <b>{nomi[l.a]}</b>{l.reciproco ? " (reciproco)" : ""}</p>
           {l.nota && <p className="lg-pre">{l.nota}</p>}
           {l.segreto && <p className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.nome}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</p>}
+          {l.segreto_ignoto && <p className="lg-pre lg-segreto">🔒 C'è un segreto dietro questo legame: non sai quale.</p>}
           <p className="hint">Scritto da {l.autore}. {m.anteprima ? "Anteprima: si guarda soltanto." : "Solo chi l'ha scritto può cambiarlo."}</p>
         </div>
       </Win>

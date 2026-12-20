@@ -4267,6 +4267,25 @@
     }
    }
   },
+  "/api/luoghi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LuogoNoto"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/missioni": {
    "get": {
     "responses": {
@@ -7009,6 +7028,25 @@
          "type": "array",
          "items": {
           "$ref": "#/components/schemas/Ascoltatore"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/esistenze": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Esistenza"
          }
         }
        }
@@ -20938,6 +20976,22 @@
      "valore"
     ]
    },
+   "Esistenza": {
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "testo"
+    ],
+    "description": "D596: una cosa di cui sa solo che c'è, non che cosa."
+   },
    "EsitoAperto": {
     "type": "string",
     "enum": [
@@ -25834,6 +25888,10 @@
       "type": "boolean",
       "description": "segreto rivelato a chi guarda"
      },
+     "segreto_ignoto": {
+      "type": "boolean",
+      "description": "D596: chi guarda sa che c'è un segreto, non quale"
+     },
      "version": {
       "type": "integer"
      },
@@ -25856,6 +25914,7 @@
      "visibile_a",
      "segreto",
      "scoperto",
+     "segreto_ignoto",
      "version",
      "updated_at"
     ]
@@ -26141,6 +26200,37 @@
      "frazione"
     ]
    },
+   "LuogoNoto": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null = ne ha solo sentito dire, e non sa di quale luogo si parlasse"
+     },
+     "nome": {
+      "type": "string",
+      "description": "«????» se ne conosce qualcosa ma non il nome"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/LuogoVoce"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "voci"
+    ]
+   },
    "LuogoPartenza": {
     "properties": {
      "id": {
@@ -26164,6 +26254,70 @@
      "tipo"
     ],
     "description": "Un luogo da cui si può partire (`GET /api/regni/partenza/luoghi`, D527)."
+   },
+   "LuogoVoce": {
+    "properties": {
+     "campo": {
+      "type": "string",
+      "enum": [
+       "",
+       "dove",
+       "governo",
+       "numeri"
+      ]
+     },
+     "campo_nome": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string",
+      "description": "ciò che ne sa, a quel grado; vuoto se ne sa solo il nome"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "il giorno a cui vale: il suo presente se lo vede adesso, altrimenti quando l'ha visto o il giorno che dichiara chi gliel'ha detto"
+     },
+     "adesso": {
+      "type": "boolean",
+      "description": "lo vede adesso, aggiornato"
+     },
+     "saputo": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando gliel'hanno detto; null se l'ha visto"
+     },
+     "come": {
+      "type": "string"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "campo",
+     "campo_nome",
+     "testo",
+     "ora",
+     "adesso",
+     "saputo",
+     "come",
+     "da"
+    ],
+    "description": "Una cosa che sa di una parte del luogo."
    },
    "Maledizione": {
     "properties": {
@@ -32171,6 +32325,29 @@
     ],
     "description": "Su una copia, per il Master: se il portatore la legge adesso e perché."
    },
+   "ParteLuogo": {
+    "properties": {
+     "v": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "gradi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "che cosa se ne sa, da 0 (niente) a 4 (tutto)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "v",
+     "nome",
+     "gradi"
+    ]
+   },
    "ParteOggetto": {
     "properties": {
      "id": {
@@ -38010,6 +38187,7 @@
        "pg",
        "npc",
        "creatura",
+       "luogo",
        "legame",
        "segreto",
        "missione",
@@ -44981,6 +45159,7 @@
      "npc",
      "creatura",
      "status",
+     "luogo",
      "legame",
      "segreto",
      "missione",
@@ -46790,14 +46969,21 @@
        "type": "string"
       },
       "type": "array",
-      "description": "i dati che si sanno o no (D373): grado 0 o 3, senza campo"
+      "description": "i dati senza campo: grado 0 (non lo sa), 1 (sa che c'è, D596) o 3 (lo sa)"
      },
      "portatori": {
       "items": {
        "type": "string"
       },
       "type": "array",
-      "description": "i dati che hanno campi"
+      "description": "i dati che hanno i campi di `campi`"
+     },
+     "luogo": {
+      "items": {
+       "$ref": "#/components/schemas/ParteLuogo"
+      },
+      "type": "array",
+      "description": "le parti di un luogo (D595), ognuna con il suo grado"
      }
     },
     "type": "object",
@@ -46807,7 +46993,8 @@
      "osservatori",
      "dati",
      "narrativo",
-     "portatori"
+     "portatori",
+     "luogo"
     ]
    },
    "Vocabolario": {

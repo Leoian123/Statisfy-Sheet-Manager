@@ -2157,6 +2157,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `di_posizione_id` | INTEGER | sì |  | → `possedimento_posizione.id` ON DELETE SET NULL |
 | `di_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `di_parte_id` | INTEGER | sì |  | → `oggetto_parte.id` ON DELETE SET NULL |
+| `di_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `nome` | VARCHAR(250) | no |  |  |
@@ -2171,9 +2172,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `origine_id` | INTEGER | sì |  | → `ricordo.id` ON DELETE SET NULL |
 | `created_at` | DATETIME | sì | '' |  |
 
-- CHECK `ck_ricordo_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
+- CHECK `ck_ricordo_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame', 'dove', 'governo', 'numeri')`
 - CHECK `ck_ricordo_chi`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
-- CHECK `ck_ricordo_dato`: `(di_portatore_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) <= 1`
+- CHECK `ck_ricordo_dato`: `(di_portatore_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) <= 1`
 - CHECK `ck_ricordo_fonte`: `fonte IN ('scontro', 'gesto', 'master', 'altri', 'archivio')`
 - CHECK `ck_ricordo_grado`: `grado >= 1 AND grado <= 4`
 - CHECK `ck_ricordo_ora`: `ora >= 0 AND vista_fino >= ora`
@@ -2189,6 +2190,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_ricordo_di_parte_id`: `di_parte_id`
 - INDEX `ix_ricordo_di_portatore_id`: `di_portatore_id`
 - INDEX `ix_ricordo_di_posizione_id`: `di_posizione_id`
+- INDEX `ix_ricordo_di_possedimento_id`: `di_possedimento_id`
 - INDEX `ix_ricordo_di_regno_id`: `di_regno_id`
 - INDEX `ix_ricordo_di_relazione_id`: `di_relazione_id`
 - INDEX `ix_ricordo_di_reputazione_evento_id`: `di_reputazione_evento_id`
@@ -2974,6 +2976,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `di_parte_id` | INTEGER | sì |  | → `oggetto_parte.id` ON DELETE CASCADE |
 | `di_alias_id` | INTEGER | sì |  | → `png_alias.id` ON DELETE CASCADE |
 | `di_identita_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `di_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `dal` | INTEGER | no | 0 |  |
@@ -2981,8 +2984,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `nota` | VARCHAR(500) | no |  |  |
 | `at` | DATETIME | sì | '' |  |
 
-- CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
-- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) + (di_identita_id IS NOT NULL) = 1`
+- CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame', 'dove', 'governo', 'numeri')`
+- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) + (di_identita_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) = 1`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`
 - CHECK `ck_visione_osservatore`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
 - CHECK `ck_visione_periodo`: `dal >= 0 AND (al IS NULL OR al > dal)`
@@ -2998,6 +3001,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_visione_di_parte_id`: `di_parte_id`
 - INDEX `ix_visione_di_portatore_id`: `di_portatore_id`
 - INDEX `ix_visione_di_posizione_id`: `di_posizione_id`
+- INDEX `ix_visione_di_possedimento_id`: `di_possedimento_id`
 - INDEX `ix_visione_di_regno_id`: `di_regno_id`
 - INDEX `ix_visione_di_relazione_id`: `di_relazione_id`
 - INDEX `ix_visione_di_reputazione_evento_id`: `di_reputazione_evento_id`

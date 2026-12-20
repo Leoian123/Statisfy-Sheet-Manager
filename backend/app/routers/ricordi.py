@@ -4,6 +4,7 @@ leggono app/ricordi.py e app/passaparola.py.
 - `GET /api/ricordi?tipo=pg&id=1`: i ricordi di un PG (il suo giocatore e il Master) o di un PNG (solo il Master), dal
   più recente; con `su_tipo` e `su_id` solo quelli di un portatore;
 - `DELETE /api/ricordi/{id}`: il Master toglie un ricordo, o una voce di un archivio, scritti per sbaglio;
+- `GET /api/ricordi/esistenze?tipo=&id=`: ciò di cui sa, adesso, solo che c'è (D596);
 - `GET /api/ricordi/ascoltatori?tipo=&id=`: a chi può raccontare: i PG che conosce, i PNG che ha incontrato e le sue
   organizzazioni (il loro archivio); un PNG, che muove il Master, a chiunque;
 - `POST /api/ricordi/{id}/racconta` {da, a, nome?, testo?, ora?}: racconta un ricordo, com'è o cambiato;
@@ -128,6 +129,12 @@ def elenco(tipo: Literal["pg", "npc"] = "pg", id: int = Query(gt=0, lt=2 ** 62),
         if su is None:
             return []
     return ricordi.per_api(db, oss, su, master=user.role == "master")
+
+
+@router.get("/esistenze", responses=RISP.forma(list[RISP.Esistenza]))
+def esistenze(tipo: Literal["pg", "npc"] = "pg", id: int = Query(gt=0, lt=2 ** 62), user: User = Depends(current_user),
+              db: Session = Depends(get_db)):
+    return ricordi.esistenze(db, _ricorda(db, user, tipo, id))
 
 
 @router.get("/ascoltatori", responses=RISP.forma(list[RISP.Ascoltatore]))

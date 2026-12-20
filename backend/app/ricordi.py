@@ -5,7 +5,10 @@ si aggiorna da solo. Nasce da un fatto di gioco, mai da una pagina aperta:
 - **lo scontro** (`dallo_scontro`), quando finisce: chi ha combattuto ricorda gli altri come li ha visti per ultimo; chi
   è uscito prima, com'erano alla sua uscita (`all_uscita`: attendono nello stato, e «Annulla» li toglie con l'azione);
 - **il gesto** fuori dallo scontro (`nel_gesto`): chi agisce e i bersagli, e i PG al tavolo che lo vedono fare (D423);
-- **ciò che il Master mostra** (`mostrato`): la cosa rivelata, com'è in quel momento;
+- **ciò che il Master mostra** (`mostrato`): la cosa rivelata, com'è in quel momento; di ciò che si sa solo che esiste
+  (D596), fra chi o di che cosa, mai il contenuto (`esistenza`);
+- **un luogo** (D595): chi lo vede lo ricorda com'è quando cambia, quando ci passa (`visto`) e quando smette di vederlo
+  (app/mappa.py);
 - **ciò che si sa da altri** (`saputo`): raccontato, anche il falso, o letto in un archivio (app/passaparola.py).
 
 **Una riga finché non cambia nulla**: lo stesso valore rivisto sposta `vista_fino`; un valore, un grado o un nome
@@ -22,6 +25,7 @@ from typing import Any, Iterable
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from . import catalogo
 from . import engine as E
 from . import estremi, png_nomi, presenti, quando, regni, rules, sessioni, status, visione, viste
 from . import portatore as PT
@@ -30,15 +34,17 @@ from . import portatore_motore as PM
 from . import status_istanze as SI
 from .accesso import per_id
 from .mech import STAT_DIFESE
-from .models import (_FONTI_RICORDO, Character, Legame, Npc, PngAlias, Regno, Ricordo, Scontro, SegretoLegame,
-                     StatusIstanza, Voce)
+from .models import (_FONTI_RICORDO, Character, Innesco, Legame, Missione, MissioneFinale, MissioneObiettivo, Npc,
+                     OggettoParte, PngAlias, Possedimento, PossedimentoPosizione, Regno, RegnoEvento, RegnoRelazione, ReputazioneEvento,
+                     Ricordo, Scontro, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Voce)
 
 SCONTRO, GESTO, MASTER, ALTRI, ARCHIVIO = _FONTI_RICORDO
 COME = {SCONTRO: "in uno scontro", GESTO: "in un gesto", MASTER: "mostrato dal Master", ALTRI: "saputo da un altro",
         ARCHIVIO: "letto in un archivio"}
 ATTESA = "ricordi"  # nello stato dello scontro: i ricordi di chi è uscito, scritti alla chiusura
 NOMI_CAMPI = {"": "Chi è", "vita": "Vita", "risorse": "Risorse", "statistiche": "Statistiche", "livello": "Livello",
-              "difese": "Difese", "status": "Status", "abilita": "Abilità", "legame": "Legame"}
+              "difese": "Difese", "status": "Status", "abilita": "Abilità", "legame": "Legame",
+              **{c: n for c, n in visione.NOMI_LUOGO.items() if c}}
 NOMI_STAT = {"precisione": "Precisione", "evasione": "Evasione", "critico": "Critico", "blocco": "Blocco",
              "difesa": "Difesa", "difesaMag": "Difesa magica", "moltFis": "Molt. fisico", "moltMag": "Molt. magico",
              "iniziativa": "Iniziativa"}
@@ -129,7 +135,7 @@ def _voci(oss: Any, p: Any, nome: str, letto: dict[str, tuple[int, dict]], ora: 
              "valore": v, "nome": nome, "ora": ora} for k, (g, v) in {"": (E.ESISTE, {}), **letto}.items()]
 
 
-def _scrivi(db: Session, voci: Iterable[dict], fonte: str, scontro_id: int | None = None) -> None:
+def scrivi(db: Session, voci: Iterable[dict], fonte: str, scontro_id: int | None = None) -> None:
     """Una riga per ciò che è nuovo o cambiato; il resto è stato rivisto uguale. Ciò che si è saputo da altri non conta:
     averlo sentito dire non è averlo visto."""
     voci = list(voci)
@@ -194,8 +200,8 @@ def all_uscita(db: Session, state: dict, cid: str) -> None:
 
 def dallo_scontro(db: Session, s: Scontro, state: dict) -> None:
     """Lo scontro finisce: prima i ricordi di chi è uscito, poi quelli di chi c'è ancora."""
-    _scrivi(db, state.pop(ATTESA, None) or [], SCONTRO, s.id)
-    _scrivi(db, _dello_stato(db, state), SCONTRO, s.id)
+    scrivi(db, state.pop(ATTESA, None) or [], SCONTRO, s.id)
+    scrivi(db, _dello_stato(db, state), SCONTRO, s.id)
 
 
 # ---------------------------------------------------------------- il gesto e ciò che il Master mostra
@@ -219,7 +225,7 @@ def nel_gesto(db: Session, state: dict, attore: Any, bersagli: dict[str, Any], c
         visti = {c: p for c, p in chi.items() if c in altri and p is not oss}
         if visti:
             voci += _visti(db, oss, state, visti)
-    _scrivi(db, voci, GESTO)
+    scrivi(db, voci, GESTO)
 
 
 def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campo: str = "") -> list[dict]:
@@ -246,6 +252,11 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "") -> None:
     if not ricorda(oss):
         return
     oss = PT.corpo(oss)  # D590: la memoria è del corpo
+    if isinstance(dat, visione.NARRATIVO) and visione.grado(db, oss, dat) == visione.ESISTE:
+        col, ident, nome = esistenza(db, png_nomi.Nomi(db, oss), dat)
+        scrivi(db, [{"chi": oss.portatore_id, "col": col, "id": ident, "campo": "", "grado": E.ESISTE,
+                      "valore": {}, "nome": nome, "ora": presenti.ora_di(db, oss)}], MASTER)
+        return
     if isinstance(dat, visione.Identita):
         _stessa_persona(db, oss, dat.npc)
         return
@@ -261,13 +272,13 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "") -> None:
         cb, _ = PM.carica(db, corpo, cid="x")
         cb["volto"] = dat.id if isinstance(dat, Npc) else None  # si mostra proprio questa, chiunque sia in scena
         voci = _visti(db, oss, {"combattenti": {"x": cb}}, {"x": corpo}, campo)
-        _scrivi(db, [v for v in voci if not solo_nome or v["campo"] == ""], MASTER)
+        scrivi(db, [v for v in voci if not solo_nome or v["campo"] == ""], MASTER)
         return
     if not visione.Lettore(db, oss).conosce(dat):
         return
     rif = visione.chiave_api(db, dat, dato_=True)
     nome, nota = narrativo(db, oss, dat, rif["nome"])
-    _scrivi(db, [{"chi": oss.portatore_id, "col": DATI[rif["tipo"]], "id": rif["id"], "campo": "", "grado": E.ESATTO,
+    scrivi(db, [{"chi": oss.portatore_id, "col": DATI[rif["tipo"]], "id": rif["id"], "campo": "", "grado": E.ESATTO,
                   "valore": {"testo": nota} if nota else {}, "nome": nome, "ora": presenti.ora_di(db, oss)}], MASTER)
 
 
@@ -277,9 +288,84 @@ def _stessa_persona(db: Session, oss: Any, n: Npc) -> None:
     altre = [x for x in PT.tutte(n) if x is not n and nomi.lettore.conosce(visione.Identita(x))]
     if not altre or not nomi.lettore.conosce(visione.Identita(n)):
         return
-    _scrivi(db, [{"chi": oss.portatore_id, "col": "di_portatore_id", "id": n.portatore_id, "campo": "",
+    scrivi(db, [{"chi": oss.portatore_id, "col": "di_portatore_id", "id": n.portatore_id, "campo": "",
                   "grado": E.ESATTO, "valore": {"testo": f"È la stessa persona di {', '.join(nomi(x) for x in altre)}."},
                   "nome": nomi(n), "ora": presenti.ora_di(db, oss)}], MASTER)
+
+
+# ---------------------------------------------------------------- sapere che qualcosa c'è (D596)
+
+def _fra(nomi: list[str]) -> str:
+    return " e ".join(nomi)
+
+
+def esistenza(db: Session, nomi: png_nomi.Nomi, dat: Any) -> tuple[str, int, str]:
+    """(la colonna, l'id, le parole) di un dato di cui si sa solo che c'è: **di chi o di che cosa è**, mai che cosa dice.
+    Vale per ogni tipo del narrativo allo stesso modo; chi guarda legge i nomi che conosce."""
+    lettore = nomi.lettore
+    ignoti = lettore.regni_ignoti()
+
+    def chiama(x: Any) -> str:
+        if isinstance(x, Npc):
+            return nomi(x)
+        if isinstance(x, Regno) and x.voce_id in ignoti or x is None:
+            return png_nomi.SEGNAPOSTO
+        if isinstance(x, Possedimento) and not (lettore.master or lettore.grado(x) >= E.ESISTE):
+            return "un luogo"
+        return x.name if PT.e_portatore(x) else x.nome if hasattr(x, "nome") else visione.chiave_api(db, x, dato_=True)["nome"]
+
+    def capo(chiave: str) -> str:
+        return chiama(visione.entita_del_nodo(db, chiave))
+
+    def org(rid: int | None) -> str:
+        return chiama(db.get(Regno, rid)) if rid is not None else "un'organizzazione"
+
+    if isinstance(dat, visione.Identita):
+        return "di_portatore_id", dat.npc.portatore_id, f"Chi è in realtà {nomi(dat.npc)}"
+    if isinstance(dat, PngAlias):
+        n = db.get(Npc, dat.npc_id)
+        return "di_portatore_id", n.portatore_id, f"Un altro nome di {nomi(n)}"
+    if isinstance(dat, Legame):
+        t = f"Un legame fra {_fra([capo(dat.da), capo(dat.a)])}"
+    elif isinstance(dat, SegretoLegame):
+        l = db.get(Legame, dat.legame_id)
+        t = f"Un segreto fra {_fra([capo(l.da), capo(l.a)])}"
+    elif isinstance(dat, Missione):
+        t = "Una missione"
+    elif isinstance(dat, (MissioneObiettivo, MissioneFinale)):
+        m = db.get(Missione, dat.missione_id) if dat.missione_id is not None else None
+        cosa = "Un obiettivo" if isinstance(dat, MissioneObiettivo) else "Un finale"
+        t = f"{cosa} della missione «{m.titolo}»" if m is not None and lettore.conosce(m) else f"{cosa} di una missione"
+    elif isinstance(dat, RegnoRelazione):
+        t = f"Una relazione fra {_fra([org(dat.regno_id), org(dat.altro_id)])}"
+    elif isinstance(dat, Vassallaggio):
+        t = f"Un vassallaggio fra {_fra([chiama(regni.lato(db, dat, k)) for k in ('vassallo', 'signore')])}"
+    elif isinstance(dat, Seggio):
+        t = f"Un mandato in {org(dat.regno_id)}"
+    elif isinstance(dat, RegnoEvento):
+        p = db.get(Possedimento, dat.possedimento_id) if dat.possedimento_id is not None else None
+        t = f"Qualcosa è successo a {chiama(p) if p is not None else org(dat.regno_id)}"
+    elif isinstance(dat, PossedimentoPosizione):
+        t = f"{chiama(db.get(Possedimento, dat.possedimento_id))} si è spostato"
+        t = t[:1].upper() + t[1:]
+    elif isinstance(dat, ReputazioneEvento):
+        t = f"Qualcosa è cambiato nella reputazione di {chiama(db.get(Character, dat.pg_id))}"
+    elif isinstance(dat, Innesco):
+        t = "Qualcosa deve accadere"
+    elif isinstance(dat, Regno):
+        t = "Un'organizzazione che non si mostra"
+    elif isinstance(dat, OggettoParte):
+        t = f"Altro da leggere su «{catalogo.nome(db, dat.oggetto_id)}»"
+    else:
+        raise RicordoNonValido("Di questo dato non si dice che esiste.")
+    return DATI[visione.chiave_api(db, dat, dato_=True)["tipo"]], visione.id_di(dat), t
+
+
+def esistenze(db: Session, oss: Any) -> list[dict]:
+    """Ciò di cui `oss` sa, adesso, solo che c'è: [{id, testo}]. Anche attraverso le sue organizzazioni."""
+    nomi = png_nomi.Nomi(db, oss)
+    return [{"id": f"{visione.tipo_dato(x)}:{visione.id_di(x)}", "testo": esistenza(db, nomi, x)[2]}
+            for x in nomi.lettore.esistenze()]
 
 
 def narrativo(db: Session, oss: Any, dat: Any, nome: str) -> tuple[str, str]:
@@ -333,7 +419,9 @@ def chi_e(nomi: png_nomi.Nomi, p: Any) -> str | None:
 
 
 def come(r: Ricordo) -> str:
-    return "detto dal Master" if r.fonte == MASTER and r.saputo is not None else COME[r.fonte]
+    if r.fonte == MASTER and (r.saputo is not None or r.di_possedimento_id is not None):
+        return "detto dal Master" if r.saputo is not None else "visto"
+    return COME[r.fonte]
 
 
 def catena(db: Session, r: Ricordo) -> list[dict]:

@@ -9,10 +9,12 @@ intero (tutto). Un dato sì/no (uno status) usa solo nulla ed esatto.
 un'organizzazione ne ereditano le visioni finché ne fanno parte (D371). Il Master guarda con `master=True`: vede tutto.
 
 **Il dato**: un portatore (PG, PNG, esemplare) e un suo campo (`CAMPI`; `""` = il portatore in sé), oppure
-un'istanza di status (campo sempre `""`), oppure un dato del **narrativo** (D373, revisione 0083): un legame, un
-segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni, un regno (D489). Il narrativo è sì/no (nulla o
-esatto, campo sempre `""`): il Master lo rivela o lo nega con una riga; chi ne è parte e il grado di partenza li dice
-il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py), chi conosce una missione per la
+un'istanza di status (campo sempre `""`), oppure un **luogo** (D595, revisione 0148) e una delle sue parti
+(`CAMPI_LUOGO`; ognuna ha il suo grado: una riga sul luogo in sé non vale per le altre; che cosa passa a ogni grado lo
+dice app/luoghi.py), oppure un dato del **narrativo** (D373, revisione 0083): un legame, un
+segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni, un regno
+(D489). Del narrativo si sa nulla, che esiste (D596: che c'è, non che cosa) o tutto (esatto); campo sempre `""`: il
+Master lo rivela o lo nega con una riga; chi ne è parte e il grado di partenza li dice il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py), chi conosce una missione per la
 regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
 né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
 (il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
@@ -69,14 +71,17 @@ from . import estremi, famigli, fasce_vita, gruppi, presenti, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import (_CAMPI_VISIONE, _GRADI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
-                     MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PngAlias, PossedimentoPosizione, Regno, RegnoEvento,
+from .models import (_CAMPI_LUOGO, _CAMPI_VISIONE, _GRADI_VISIONE, Character, CreaturaIstanza, Innesco, Legame,
+                     MappaPersona, Missione, MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PngAlias,
+                     Possedimento, PossedimentoPosizione, Regno, RegnoEvento,
                      RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
                      Voce)
 
 GRADI = _GRADI_VISIONE
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(GRADI))
 CAMPI = _CAMPI_VISIONE
+CAMPI_LUOGO = _CAMPI_LUOGO
+NOMI_LUOGO = {"": "Il luogo", "dove": "Dove si trova", "governo": "Chi lo tiene", "numeri": "I suoi numeri"}
 NOTA_MAX = 500
 # D371: dei compagni di gruppo si vedono esatte la vita e le risorse, non statistiche né scheda
 CAMPI_DEI_COMPAGNI = ("vita", "risorse")
@@ -101,7 +106,9 @@ OSSERVATORI = {**{t: (m, PT.CAMPO[t]) for t, m in PT.MODELLI.items()},
                "organizzazione": (Regno, "regno_id")}
 DATI = {**{t: (m, f"di_{PT.CAMPO[t]}") for t, m in PT.MODELLI.items()},
         "status": (StatusIstanza, "di_status_id"),
-        # il narrativo (D373): sì/no, senza campo
+        # D595 (revisione 0148): un luogo, con le sue parti
+        "luogo": (Possedimento, "di_possedimento_id"),
+        # il narrativo (D373, D596): nulla, esiste o esatto, senza campo
         "legame": (Legame, "di_legame_id"), "segreto": (SegretoLegame, "di_segreto_id"),
         "missione": (Missione, "di_missione_id"), "obiettivo": (MissioneObiettivo, "di_obiettivo_id"),
         "finale": (MissioneFinale, "di_finale_id"), "relazione": (RegnoRelazione, "di_relazione_id"),
@@ -120,7 +127,7 @@ DATI = {**{t: (m, f"di_{PT.CAMPO[t]}") for t, m in PT.MODELLI.items()},
         "identita": (Identita, "di_identita_id")}
 # D524: come il Master legge i tipi di chi guarda e dei dati (prima nel frontend, api/visione.ts)
 NOMI_OSSERVATORI = {**PT.NOMI, "organizzazione": "Organizzazione"}
-NOMI_DATI = {**PT.NOMI, "status": "Status", "legame": "Legame",
+NOMI_DATI = {**PT.NOMI, "status": "Status", "luogo": "Luogo", "legame": "Legame",
              "segreto": "Segreto di un legame", "missione": "Missione", "obiettivo": "Obiettivo", "finale": "Finale",
              "relazione": "Relazione fra regni", "innesco": "Innesco", "seggio": "Mandato di un seggio",
              "vassallaggio": "Vassallaggio", "evento_regno": "Storia dei regni",
@@ -129,6 +136,7 @@ NOMI_DATI = {**PT.NOMI, "status": "Status", "legame": "Legame",
              "identita": "Chi è in realtà una personalità"}
 PORTATORI = PT.TIPI  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
+GRADI_NARRATIVO = (NULLA, ESISTE, ESATTO)  # D596: in mezzo, sapere che c'è ma non che cosa
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
              OggettoParte, PngAlias, Identita)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
@@ -151,6 +159,15 @@ def _ora() -> str:
 
 def _id(x) -> int | None:
     return x.voce_id if isinstance(x, Regno) else getattr(x, "id", None)
+
+
+def id_di(x) -> int:
+    """L'id di un dato o di chi guarda (di un regno, quello della voce)."""
+    return _id(x)
+
+
+def tipo_dato(x) -> str:
+    return _TIPO_DATO[type(x)]
 
 
 def nome_grado(g: int) -> str:
@@ -182,6 +199,8 @@ def dato(db: Session, tipo: str, did) -> Any:
 def _nome(db: Session, x) -> str:
     if isinstance(x, Regno):
         return OR.nome_org(db, x.voce_id)
+    if isinstance(x, Possedimento):
+        return x.nome
     if isinstance(x, StatusIstanza):
         voce = db.get(Voce, x.status_id)
         return x.etichetta or (voce.nome if voce else f"status {x.id}")
@@ -214,15 +233,19 @@ def _nome(db: Session, x) -> str:
     return nome_di(x)
 
 
+def entita_del_nodo(db: Session, key: str) -> Any:
+    """L'entità di un nodo della mappa dei legami, o None."""
+    genere, ident = estremi.leggi(key)
+    return db.get({"pg": Character, "png": Npc, "ese": CreaturaIstanza, "org": Regno, "pos": Possedimento,
+                   "per": MappaPersona}[genere], ident)
+
+
 def _nodo(db: Session, key: str) -> str:
     """Il nome di un nodo della mappa dei legami ("pg:1", "png:2", "per:3": app/estremi.py)."""
-    from .models import MappaPersona, Possedimento
-    genere, ident = estremi.leggi(key)
-    x = db.get({"pg": Character, "png": Npc, "ese": CreaturaIstanza, "org": Regno, "pos": Possedimento,
-                "per": MappaPersona}[genere], ident)
+    x = entita_del_nodo(db, key)
     if x is None:
         return key
-    return x.nome if isinstance(x, (MappaPersona, Possedimento)) else _nome(db, x)
+    return x.nome if isinstance(x, MappaPersona) else _nome(db, x)
 
 
 def chiave_api(db: Session, x, *, dato_: bool = False) -> dict:
@@ -353,9 +376,9 @@ class Lettore:
         return [r for r in self._righe if getattr(r, col) == _id(dat) and r.campo == campo]
 
     def _del_master(self, dat, campo: str) -> _Fonte | None:
-        """La riga del Master che vale: sul campo, altrimenti sul portatore in sé; quella dell'osservatore vince su
-        quelle delle sue organizzazioni, fra queste la più alta."""
-        for c in ((campo, "") if campo else ("",)):
+        """La riga del Master che vale: sul campo, altrimenti sul portatore in sé (di un luogo no: ogni parte ha il suo
+        grado, D595); quella dell'osservatore vince su quelle delle sue organizzazioni, fra queste la più alta."""
+        for c in ((campo, "") if campo and not isinstance(dat, Possedimento) else (campo,)):
             righe = self._sue(dat, c)
             if not righe:
                 continue
@@ -378,6 +401,8 @@ class Lettore:
         oss, db = self.oss, self.db
         if isinstance(dat, NARRATIVO):
             out += _narrativo(self, dat)
+        elif isinstance(dat, Possedimento):
+            out += self._del_luogo(dat, campo)
         elif isinstance(dat, StatusIstanza):
             g = ESATTO if dat.visibile_al_giocatore else NULLA
             out.append(_Fonte("partenza", g, "Uno status visibile." if g else "Uno status nascosto (D53)."))
@@ -393,6 +418,25 @@ class Lettore:
                 out.append(_Fonte("compagno", ESATTO, "È un compagno del suo gruppo."))
             out += self._calcolate(dat, campo)
         out.sort(key=lambda f: -f.grado)
+        return out
+
+    def _del_luogo(self, p: Possedimento, campo: str) -> list[_Fonte]:
+        """D595: chi lo tiene o lo amministra lo vede tutto; chi vi ha la sede della sua organizzazione lo conosce, numeri
+        esclusi; chi vi è partito ne sa il nome e la descrizione. Poi la partenza."""
+        out: list[_Fonte] = []
+        miei = {x.portatore_id for x in self._suoi()} if not isinstance(self.oss, Regno) else set()
+        seggio = self.db.get(Seggio, p.amm_seggio_id) if p.amm_seggio_id is not None else None
+        if p.portatore_id in miei or (isinstance(self.oss, Regno) and p.regno_id == self.oss.voce_id):
+            out.append(_Fonte("parte", INTERO, "Lo tiene."))
+        elif p.amm_portatore_id in miei or (seggio is not None and seggio.portatore_id in miei):
+            out.append(_Fonte("parte", INTERO, "Lo amministra."))
+        elif campo != "numeri" and any(r.sede_id == p.id for r in self._orgs.values()):
+            out.append(_Fonte("parte", ESATTO, "È la sede di una sua organizzazione."))
+        elif campo == "" and isinstance(self.oss, Character) and self.oss.luogo_di_partenza_id == p.id:
+            out.append(_Fonte("parte", ESATTO, "È il luogo da cui è partito (D527)."))
+        chiave = f"luogo_{campo}" if campo else "luogo"
+        out.append(_Fonte("partenza", self._memo(("partenza", chiave), lambda: regole.visione_partenza(self.db, chiave)),
+                          "Il grado di partenza (regola del Master)."))
         return out
 
     def _calcolate(self, dat, campo: str, analisi: bool = True) -> list[_Fonte]:
@@ -436,6 +480,17 @@ class Lettore:
     def conosce(self, dat) -> bool:
         """Un dato sì/no (il narrativo, D373): chi guarda lo conosce?"""
         return self.grado(dat) >= ESATTO
+
+    def esistenze(self) -> list[Any]:
+        """D596: i dati del narrativo di cui chi guarda sa solo che ci sono (dalle sue righe e da quelle delle sue
+        organizzazioni)."""
+        out: dict[tuple, Any] = {}
+        for r in self._righe:
+            if r.grado == ESISTE:
+                dat = _portatore_di(self.db, r, _COL_DATO)
+                if isinstance(dat, NARRATIVO) and self.grado(dat) == ESISTE:
+                    out.setdefault((type(dat), _id(dat)), dat)
+        return list(out.values())
 
     def regni_ignoti(self) -> dict[int, str]:
         """D489: {id: nome} dei regni nascosti che chi guarda non conosce (il Master: nessuno; senza osservatore:
@@ -501,11 +556,12 @@ def _n(x: float) -> str:
 def controlla(dat, campo: str) -> None:
     if type(dat) not in _COL_DATO:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
-                               "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
+                               "missione, un obiettivo, un finale, una relazione fra regni, un luogo, un innesco, un seggio, un "
                                "vassallaggio, un evento della storia o della reputazione, una posizione, un regno, una parte del "
                                "testo di un oggetto, un altro nome di un PNG, chi è in realtà una personalità.")
-    if campo not in CAMPI:
-        raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
+    campi = CAMPI_LUOGO if isinstance(dat, Possedimento) else CAMPI
+    if campo not in campi:
+        raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in campi if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
         raise VisioneNonValida("Di uno status si vede lo status in sé: nessun campo.")
     if isinstance(dat, NARRATIVO) and campo:
@@ -612,8 +668,8 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, nota: str = "", dal: in
         raise VisioneNonValida("Chi guarda è un PG, un PNG, un esemplare o un'organizzazione.")
     if isinstance(g, bool) or not isinstance(g, int) or not NULLA <= g <= INTERO:
         raise VisioneNonValida(f"Il grado va da {NULLA} ({GRADI[NULLA]}) a {INTERO} ({GRADI[INTERO]}).")
-    if isinstance(dat, NARRATIVO) and g not in (NULLA, ESATTO):
-        raise VisioneNonValida("Il narrativo è sì/no: grado 0 (nulla) o 3 (esatto).")
+    if isinstance(dat, NARRATIVO) and g not in GRADI_NARRATIVO:
+        raise VisioneNonValida("Del narrativo: grado 0 (non lo sa), 1 (sa che c'è, non che cosa) o 3 (lo sa).")
     nota = str(nota or "").strip()
     if len(nota) > NOTA_MAX:
         raise VisioneNonValida(f"La nota è lunga al massimo {NOTA_MAX} caratteri.")
@@ -637,6 +693,14 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, nota: str = "", dal: in
     v.al, v.grado, v.nota, v.at = None, g, nota, _ora()
     db.flush()
     return v
+
+
+def di_riga(db: Session, vid) -> tuple[Any, Any]:
+    """(chi guarda, che cosa) di una riga."""
+    v = per_id(db, Visione, vid)
+    if v is None:
+        raise NonTrovata(f"Visione non trovata: {vid}.")
+    return _portatore_di(db, v, _COL_OSS), _portatore_di(db, v, _COL_DATO)
 
 
 def togli(db: Session, vid) -> None:
@@ -706,6 +770,8 @@ def scelte(db: Session) -> dict:
             dati.append(d)
     # D489: i regni nascosti (degli altri regni lo sanno tutti: una riga non cambierebbe ciò che si vede)
     dati += [chiave_api(db, r, dato_=True) for r in OR.tutte(db, archiviate=False) if r.accesso == "nascosto"]
+    dati += [chiave_api(db, x, dato_=True)
+             for x in db.scalars(select(Possedimento).order_by(Possedimento.nome, Possedimento.id))]
     # D508: gli altri nomi dei PNG
     dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(PngAlias).order_by(PngAlias.npc_id, PngAlias.id))]
     # D590: di chi è ogni personalità dei PNG che ne hanno più di una

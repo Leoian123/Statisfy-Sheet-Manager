@@ -45,6 +45,12 @@ class Ricordo(Forma):
     catena: list[RicordoCatena] = forse("solo per il Master: da quale ricordo viene, e quello da quale")
 
 
+class Esistenza(Forma):
+    """D596: una cosa di cui sa solo che c'è, non che cosa."""
+    id: str
+    testo: str
+
+
 class Ascoltatore(Forma):
     tipo: Literal[TipoPortatore, "organizzazione"]
     id: int

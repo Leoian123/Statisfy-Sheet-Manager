@@ -2807,6 +2807,11 @@ export interface components {
             crescita: number;
             valore: number;
         };
+        /** @description D596: una cosa di cui sa solo che c'è, non che cosa. */
+        Esistenza: {
+            id: string;
+            testo: string;
+        };
         /** @enum {string} */
         EsitoAperto: "non_fatto" | "fatto" | "nuova";
         EsitoChiusura: {
@@ -3918,6 +3923,8 @@ export interface components {
             segreto: components["schemas"]["Segreto"] | null;
             /** @description segreto rivelato a chi guarda */
             scoperto: boolean;
+            /** @description D596: chi guarda sa che c'è un segreto, non quale */
+            segreto_ignoto: boolean;
             version: number;
             updated_at: string;
         };
@@ -3989,12 +3996,35 @@ export interface components {
             nome: string;
             frazione: number;
         };
+        LuogoNoto: {
+            /** @description null = ne ha solo sentito dire, e non sa di quale luogo si parlasse */
+            id: number | null;
+            /** @description «????» se ne conosce qualcosa ma non il nome */
+            nome: string;
+            voci: components["schemas"]["LuogoVoce"][];
+        };
         /** @description Un luogo da cui si può partire (`GET /api/regni/partenza/luoghi`, D527). */
         LuogoPartenza: {
             id: number;
             nome: string;
             descrizione: string;
             tipo: string;
+        };
+        /** @description Una cosa che sa di una parte del luogo. */
+        LuogoVoce: {
+            /** @enum {string} */
+            campo: "" | "dove" | "governo" | "numeri";
+            campo_nome: string;
+            /** @description ciò che ne sa, a quel grado; vuoto se ne sa solo il nome */
+            testo: string;
+            /** @description il giorno a cui vale: il suo presente se lo vede adesso, altrimenti quando l'ha visto o il giorno che dichiara chi gliel'ha detto */
+            ora: number;
+            /** @description lo vede adesso, aggiornato */
+            adesso: boolean;
+            /** @description quando gliel'hanno detto; null se l'ha visto */
+            saputo: number | null;
+            come: string;
+            da: string | null;
         };
         /**
          * @description D341 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG: la riga di
@@ -5271,6 +5301,12 @@ export interface components {
             letta: boolean;
             perche: string;
         };
+        ParteLuogo: {
+            v: string;
+            nome: string;
+            /** @description che cosa se ne sa, da 0 (niente) a 4 (tutto) */
+            gradi: string[];
+        };
         ParteOggetto: {
             id: number;
             ordine: number;
@@ -6445,7 +6481,7 @@ export interface components {
         };
         RicordoSu: {
             /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte";
+            tipo: "pg" | "npc" | "creatura" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte";
             id: number;
         };
         /** @description D505: il link di rientro appena creato. Il segreto e il percorso arrivano una sola volta. */
@@ -7934,7 +7970,7 @@ export interface components {
         /** @enum {string} */
         TipoDatoAbilita: "tipo_danno" | "statistica" | "status" | "abilita" | "visione";
         /** @enum {string} */
-        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias" | "identita";
+        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias" | "identita";
         /** @enum {string} */
         TipoElenco: "ambiente" | "categoria_bottino" | "modo_acquisizione" | "rapporto_razze";
         /** @enum {string} */
@@ -8327,10 +8363,12 @@ export interface components {
             campi: components["schemas"]["Opzione"][];
             osservatori: components["schemas"]["Opzione"][];
             dati: components["schemas"]["Opzione"][];
-            /** @description i dati che si sanno o no (D373): grado 0 o 3, senza campo */
+            /** @description i dati senza campo: grado 0 (non lo sa), 1 (sa che c'è, D596) o 3 (lo sa) */
             narrativo: string[];
-            /** @description i dati che hanno campi */
+            /** @description i dati che hanno i campi di `campi` */
             portatori: string[];
+            /** @description le parti di un luogo (D595), ognuna con il suo grado */
+            luogo: components["schemas"]["ParteLuogo"][];
         };
         Vocabolario: {
             ruoli: string[];

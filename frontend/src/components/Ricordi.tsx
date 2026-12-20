@@ -4,7 +4,7 @@
    Si carica quando si apre. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
-import { ricordiApi, type Chi, type Ricordo, type Su } from "../api/ricordi";
+import { ricordiApi, type Chi, type Esistenza, type Ricordo, type Su } from "../api/ricordi";
 import { useAuth } from "../auth/AuthContext";
 import { testoBreve } from "../lib/calendario";
 import { daDove, daMostrare, diPrima, raggruppa } from "../lib/ricordi";
@@ -20,6 +20,7 @@ export function Ricordi({ chi, su, titolo, aperto = false }: { chi: Chi; su?: Su
   const { user } = useAuth();
   const [open, setOpen] = useState(aperto);
   const [righe, setRighe] = useState<Ricordo[] | null>(null);
+  const [esistenze, setEsistenze] = useState<Esistenza[]>([]);
   const [cerca, setCerca] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [racconto, setRacconto] = useState<number | null>(null);
@@ -33,6 +34,8 @@ export function Ricordi({ chi, su, titolo, aperto = false }: { chi: Chi; su?: Su
     setErr(null);
     ricordiApi.di({ tipo, id }, suTipo && suId ? { tipo: suTipo, id: suId } : undefined)
       .then((r) => { if (vivo) setRighe(r); }, (e) => { if (vivo) setErr(errorText(e)); });
+    setEsistenze([]);
+    if (!suTipo) ricordiApi.esistenze({ tipo, id }).then((r) => { if (vivo) setEsistenze(r); }, (e) => { if (vivo) setErr(errorText(e)); });
     return () => { vivo = false; };
   }, [open, tipo, id, suTipo, suId]);
   const gruppi = useMemo(() => {
@@ -73,6 +76,12 @@ export function Ricordi({ chi, su, titolo, aperto = false }: { chi: Chi; su?: Su
       <InlineError message={err} />
       {fatto && <p className="small" role="status">{fatto}</p>}
       {open && !righe && !err && <Loading text="Si cerca nella memoria…" />}
+      {esistenze.length > 0 && (
+        <section className="stack" aria-label="Ciò che sa solo che c'è">
+          <b title="D596: sa che c'è, non che cosa">Sa che c'è, non che cosa</b>
+          <ul className="lu-list scroll-y" style={{ maxHeight: 160 }}>{esistenze.map((x) => <li key={x.id}>{x.testo}</li>)}</ul>
+        </section>
+      )}
       {righe && righe.length === 0 && <p className="xs muted">Ancora nessun ricordo.</p>}
       {righe && !su && righe.length > 8 && (
         <input className="input" type="search" value={cerca} onChange={(e) => setCerca(e.target.value)}

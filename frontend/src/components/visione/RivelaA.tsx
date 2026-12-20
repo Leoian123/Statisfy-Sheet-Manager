@@ -6,27 +6,30 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../../api/client";
 import {
-  campiVisione, eNarrativo, ePortatore, gradiVisione, nomeCampo, nomeTipoDato, nomeTipoOss, visioneApi,
+  nomeTipoDato, nomeTipoOss, visioneApi,
   type Rif, type Scelte, type SpiegazioneVisione, type TipoDatoVisione, type TipoOss, type Visione,
 } from "../../api/visione";
 import { ricordiApi } from "../../api/ricordi";
 import { testoBreve } from "../../lib/calendario";
+import { campiDi, gradiDi, nomeCampo } from "../../lib/visione";
 import { DataGioco, erroreData } from "../DataGioco";
 import { InlineError } from "../Status";
 import "../../styles/mech.css";
 import "../../styles/visione.css";
 
-/** Il grado come lo legge il Master: per il narrativo «lo sa» / «non lo sa» (D373). */
-export function testoGrado(dato: TipoDatoVisione, g: number): string {
-  if (eNarrativo(dato)) return g >= 3 ? "lo sa" : "non lo sa";
-  return gradiVisione()[g] ?? String(g);
+/** Il grado come lo legge il Master: di ciò che si sa o no (D373, D596) «lo sa», «sa che c'è, non che cosa», «non lo sa»;
+ *  di un luogo (D595) che cosa ne sa. */
+export function testoGrado(dato: TipoDatoVisione, g: number, campo = ""): string {
+  const gradi = gradiDi(dato, campo);
+  const nome = gradi.filter((x) => x.g <= g).pop()?.nome ?? String(g);
+  return nome.charAt(0).toLowerCase() + nome.slice(1);
 }
 
 export function rigaVisione(v: Visione): string {
-  const campo = v.campo ? ` · ${nomeCampo(v.campo)}` : "";
+  const campo = v.campo ? ` · ${nomeCampo(v.dato.tipo, v.campo)}` : "";
   const fine = v.al != null ? ` al ${testoBreve(v.al)}` : "";
   const periodo = v.dal > 0 || fine ? ` · dal ${testoBreve(v.dal)}${fine}` : "";
-  return `${v.osservatore.nome} (${nomeTipoOss(v.osservatore.tipo)}) → ${v.dato.nome}${campo}: ${testoGrado(v.dato.tipo, v.grado)}${periodo}`;
+  return `${v.osservatore.nome} (${nomeTipoOss(v.osservatore.tipo)}) → ${v.dato.nome}${campo}: ${testoGrado(v.dato.tipo, v.grado, v.campo)}${periodo}`;
 }
 
 let scelteInCache: Promise<Scelte> | null = null;
@@ -70,11 +73,14 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
   const [perche, setPerche] = useState<SpiegazioneVisione | null>(null);
   const datoRif = fisso ?? daChiave<TipoDatoVisione>(dat);
   const ossRif = daChiave<TipoOss>(oss);
-  const narrativo = !!datoRif && eNarrativo(datoRif.tipo);
-  const conCampo = !!datoRif && ePortatore(datoRif.tipo);
+  const campi = datoRif ? campiDi(datoRif.tipo) : [];
+  const gradi = datoRif ? gradiDi(datoRif.tipo, campo).filter((x) => modo === "permesso" || x.g > 0) : [];
   useEffect(() => { setPerche(null); }, [oss, dat, campo]);
   useEffect(() => { setDetto(false); }, [oss, dat, campo, modo]);
-  useEffect(() => { if ((narrativo && grado !== 0 && grado !== 3) || (modo === "notizia" && (narrativo || grado === 0))) setGrado(3); if (!conCampo) setCampo(""); }, [narrativo, conCampo, modo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (gradi.length && !gradi.some((x) => x.g === grado)) setGrado(3);
+    if (!campi.some((c) => c.v === campo)) setCampo("");
+  }, [datoRif?.tipo, modo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const perTipo = <T extends { tipo: string }>(xs: T[]) => {
     const g = new Map<string, T[]>();
@@ -141,21 +147,18 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
         </label>
       )}
       <div className="row vi-riga">
-        {conCampo && (
+        {campi.length > 0 && (
           <label className="vi-campo">
-            <span className="label">Campo</span>
+            <span className="label">{datoRif?.tipo === "luogo" ? "Che parte" : "Campo"}</span>
             <select className="input" value={campo} onChange={(e) => setCampo(e.target.value)}>
-              {campiVisione().map((c) => <option key={c.v} value={c.v}>{c.nome}</option>)}
+              {campi.map((c) => <option key={c.v} value={c.v}>{c.nome}</option>)}
             </select>
           </label>
         )}
         <label className="vi-campo">
           <span className="label">Grado</span>
           <select className="input" value={grado} onChange={(e) => setGrado(Number(e.target.value))}>
-            {modo === "notizia"
-              ? (narrativo ? <option value={3}>Lo sa</option> : gradiVisione().map((g, i) => i > 0 && <option key={g} value={i}>{g}</option>))
-              : narrativo ? <><option value={3}>Lo sa</option><option value={0}>Non lo sa (anche se dovrebbe)</option></>
-              : gradiVisione().map((g, i) => <option key={g} value={i}>{g}</option>)}
+            {gradi.map((x) => <option key={x.g} value={x.g}>{x.nome}</option>)}
           </select>
         </label>
       </div>
@@ -192,19 +195,19 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
         {detto && <span className="small" role="status">Detto.</span>}
         <button type="button" className="btn ghost" disabled={!ossRif || !datoRif} onClick={spiega}>Perché vede così?</button>
       </div>
-      {perche && <Perche s={perche} dato={datoRif!.tipo} />}
+      {perche && <Perche s={perche} dato={datoRif!.tipo} campo={campo} />}
     </div>
   );
 }
 
 /** La risposta di «Perché?»: il grado che vale e tutte le fonti, la vincente per prima. */
-export function Perche({ s, dato }: { s: SpiegazioneVisione; dato: TipoDatoVisione }) {
+export function Perche({ s, dato, campo = "" }: { s: SpiegazioneVisione; dato: TipoDatoVisione; campo?: string }) {
   return (
     <div className="vi-perche">
-      <p className="small"><b>Vede: {testoGrado(dato, s.grado)}</b></p>
+      <p className="small"><b>Vede: {testoGrado(dato, s.grado, campo)}</b></p>
       <ol className="small">
         {s.fonti.map((f, i) => (
-          <li key={i} className={i === 0 ? "vi-vince" : "muted"}>{f.perche} <span className="muted">({testoGrado(dato, f.grado)})</span></li>
+          <li key={i} className={i === 0 ? "vi-vince" : "muted"}>{f.perche} <span className="muted">({testoGrado(dato, f.grado, campo)})</span></li>
         ))}
       </ol>
     </div>

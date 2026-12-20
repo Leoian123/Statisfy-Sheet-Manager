@@ -12,6 +12,7 @@ import { Campo, altezza } from "../catalogo/Comuni";
 import BarraSalva, { diverso } from "../BarraSalva";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
+import { ChiLoConosce } from "./ChiLoConosce";
 import { Distanze } from "./Distanze";
 import { ConcessioniFonte } from "../ConcessioniFonte";
 import { conferma } from "../../lib/conferma";
@@ -140,6 +141,9 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
           <ul className="rg-righe scroll-y">{(p.abitanti ?? []).map((x) => <Riga key={x.id} titolo={x.nome} sotto={x.ruolo} dettaglio={`${x.nome} · ${x.ruolo}`} />)}</ul>
         </Win>
       )}
+      <Win title="Chi lo conosce" className="mi-sez" right={<span className="chip muted" title="D595: ognuno sa ciò che ne ha visto o gli hanno raccontato">per personaggio</span>}>
+        <ChiLoConosce luogo={p} dati={dati} />
+      </Win>
       <Distanze p={p} tutti={tutti} />
       <Win title="Concessioni" className="mi-sez" right={<span className="chip muted" title="D515: a chi ci vive o a chi ci si trova (lo dice ogni concessione); anche il tipo di possedimento concede, nel catalogo dei regni">luogo</span>}>
         <ConcessioniFonte fonte={{ tipo: "possedimento", id: p.id }} titolo="Ciò che dà a chi ci vive o ci si trova" />

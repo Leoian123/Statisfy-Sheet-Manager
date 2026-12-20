@@ -85,6 +85,8 @@ def _in(col: str, valori: tuple[str, ...]) -> str:
 # D354: i campi di un portatore che la visione gradua ("" = il portatore in sé); li usano `visione` e `abilita_dato`
 # D377 (revisione 0085): `legame`, il legame di un pet con il padrone (lo coprono solo percepire, il Master, gli altri)
 _CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame")
+# D595 (revisione 0148): le parti di un luogo ("" = il luogo in sé); ognuna ha il suo grado
+_CAMPI_LUOGO = ("", "dove", "governo", "numeri")
 # D354: la scala della visione, dal grado 0; i CHECK `grado` e `grado_visione` ne prendono il massimo (D524: una fonte
 # sola per app/visione.py, app/engine.py, app/dati_comportamento.py, app/regole.py e il client)
 _GRADI_VISIONE = ("nulla", "esiste", "minimo", "esatto", "intero")
@@ -3580,7 +3582,8 @@ class Visione(Base):
     storia dei regni, un evento della reputazione, una posizione di un possedimento e, da D489 (revisione 0114), un
     regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti) e, da D507 (revisione 0122), una parte del
     testo di un oggetto (`di_parte_id`) e, da D508 (revisione 0125), un altro nome di un PNG (`di_alias_id`) e, da
-    D590 (revisione 0146), di chi è in realtà una personalità (`di_identita_id`). `campo` vuoto = l'entità
+    D590 (revisione 0146), di chi è in realtà una personalità (`di_identita_id`) e, da D595 (revisione 0148), un luogo
+    (`di_possedimento_id`, con le sue parti). `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) dice la terna osservatore-dato-campo, unica con il
     giorno d'inizio: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -3593,8 +3596,8 @@ class Visione(Base):
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
                         "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
                         "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) "
-                        "+ (di_identita_id IS NOT NULL) = 1", name="dato"),
-        CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
+                        "+ (di_identita_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) = 1", name="dato"),
+        CheckConstraint(_in("campo", (*_CAMPI_VISIONE, *_CAMPI_LUOGO[1:])), name="campo"),
         CheckConstraint("dal >= 0 AND (al IS NULL OR al > dal)", name="periodo"),
         UniqueConstraint("chiave", "dal", name="uq_visione_chiave_dal"),
         CheckConstraint(f"grado >= 0 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
@@ -3653,6 +3656,9 @@ class Visione(Base):
     # D590 (revisione 0146): di chi è in realtà una personalità (sì/no)
     di_identita_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
                                                        default=None, index=True)
+    # D595 (revisione 0148): un luogo; il campo dice quale parte
+    di_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                           nullable=True, default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     # D592 (revisione 0147): da quando e fino a quando vale
@@ -3694,8 +3700,9 @@ class Ricordo(Base):
                         "+ (di_reputazione_evento_id IS NOT NULL) "
                         "+ (di_posizione_id IS NOT NULL) "
                         "+ (di_regno_id IS NOT NULL) "
-                        "+ (di_parte_id IS NOT NULL) <= 1", name="dato"),
-        CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
+                        "+ (di_parte_id IS NOT NULL) "
+                        "+ (di_possedimento_id IS NOT NULL) <= 1", name="dato"),
+        CheckConstraint(_in("campo", (*_CAMPI_VISIONE, *_CAMPI_LUOGO[1:])), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_RICORDO), name="fonte"),
         CheckConstraint(f"grado >= 1 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
         CheckConstraint("ora >= 0 AND vista_fino >= ora", name="ora"),
@@ -3738,6 +3745,8 @@ class Ricordo(Base):
                                                     default=None, index=True)
     di_parte_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_parte.id", ondelete="SET NULL"), nullable=True,
                                                     default=None, index=True)
+    di_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
+                                                           nullable=True, default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     nome: Mapped[str] = mapped_column(String(250), nullable=False)

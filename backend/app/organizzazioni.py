@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore
 from . import portatore as PT
-from . import catalogo, memo
+from . import catalogo, memo, testimoni
 from .accesso import per_id
 from . import status_istanze as SI
 from .models import (Appartenenza, Character, PgClasse, PgTitolo, Possedimento, Rango, Regno,
@@ -266,6 +266,7 @@ def modifica(db: Session, oid, **campi) -> Regno:
         # D304, D359: archiviata esce dagli elenchi, la storia e i membri di allora restano; i membri non la contano
         # più per l'esclusiva né per «insieme» (un party sciolto). Tornando, l'esclusiva si riscrive (409 se qualcuno
         # nel frattempo è entrato in un'altra dello stesso tipo esclusivo).
+        testimoni.lascia(db, membri(db, r), r)
         r.voce.stato = "archiviata" if campi["archiviata"] else "definita"
         db.flush()
         riallinea_esclusive(db, r.tipo_id)
@@ -284,6 +285,8 @@ def modifica(db: Session, oid, **campi) -> Regno:
         sid = campi["sede_id"]
         if sid is not None and per_id(db, Possedimento, sid) is None:
             raise OrganizzazioneNonValida("Possedimento non trovato.")
+        if sid != r.sede_id:
+            testimoni.lascia(db, membri(db, r), r)
         r.sede_id = sid
     if "nel_regno_id" in campi:  # D508
         r.nel_regno_id = _regno_di_appartenenza(db, r, campi["nel_regno_id"])
@@ -513,6 +516,7 @@ def esce(db: Session, r: Regno, p) -> bool:
     a = riga_di(db, r, p)
     if a is None:
         return False
+    testimoni.lascia(db, [p], r)  # D595: i luoghi che vedeva da membro li ricorda
     with fonti_mondo.cambio(db, p):
         db.delete(a)
         db.flush()

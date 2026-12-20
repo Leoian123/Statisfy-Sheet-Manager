@@ -607,5 +607,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D592 | Il Master rivela: un permesso o una notizia | [game design](DECISIONI_GAME_DESIGN.md) + D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D593 | Che cosa diventa un ricordo, e per chi | [game design](DECISIONI_GAME_DESIGN.md) + D588-T, D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D594 | Il giocato è ciò che si è visto, al grado a cui lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) |
-| D595 | Un luogo si conosce un pezzo alla volta | [game design](DECISIONI_GAME_DESIGN.md) |
-| D596 | Sapere che qualcosa c'è, senza sapere che cosa | [game design](DECISIONI_GAME_DESIGN.md) |
+| D595 | Un luogo si conosce un pezzo alla volta | [game design](DECISIONI_GAME_DESIGN.md) + D595-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D596 | Sapere che qualcosa c'è, senza sapere che cosa | [game design](DECISIONI_GAME_DESIGN.md) + D595-T ([tecniche](DECISIONI_TECNICHE.md)) |

@@ -144,6 +144,10 @@
     "nome": "Status"
    },
    {
+    "v": "luogo",
+    "nome": "Luogo"
+   },
+   {
     "v": "legame",
     "nome": "Legame"
    },
@@ -230,6 +234,52 @@
    "pg",
    "npc",
    "creatura"
+  ],
+  "luogo": [
+   {
+    "v": "",
+    "nome": "Il luogo",
+    "gradi": [
+     "Niente",
+     "Che esiste, e il nome",
+     "Anche che tipo di luogo è",
+     "Anche la descrizione",
+     "Tutto"
+    ]
+   },
+   {
+    "v": "dove",
+    "nome": "Dove si trova",
+    "gradi": [
+     "Niente",
+     "Su quale piano del mondo",
+     "Anche dentro quale altro luogo",
+     "Il punto esatto",
+     "Tutto"
+    ]
+   },
+   {
+    "v": "governo",
+    "nome": "Chi lo tiene",
+    "gradi": [
+     "Niente",
+     "Se qualcuno lo tiene",
+     "Che genere di padrone ha",
+     "Chi lo tiene",
+     "Anche chi lo amministra"
+    ]
+   },
+   {
+    "v": "numeri",
+    "nome": "I suoi numeri",
+    "gradi": [
+     "Niente",
+     "Quali numeri ha",
+     "All'incirca",
+     "I valori esatti",
+     "Tutto"
+    ]
+   }
   ]
  },
  "tipi_voce": {

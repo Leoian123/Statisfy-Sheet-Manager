@@ -110,6 +110,7 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         (regole.DADI_DEL_TAVOLO, 1.0, 1.0),  # revisione 0079: i dadi del tavolo dei giocatori, sì
         # D371 (revisione 0081): i gradi di partenza della visione, uno per campo
         *((regole.PREFISSO_VISIONE + k, float(v), float(v)) for k, v in regole.VISIONE_SEED.items()),
+        *((regole.PREFISSO_VISIONE + k, float(v), float(v)) for k, v in regole.LUOGO_SEED.items()),  # D595: i luoghi
         (regole.LEGAME_PARTENZA, 50.0, 50.0), (regole.LEGAME_SOGLIA, 80.0, 80.0),  # D377 (revisione 0085)
         (regole.ESPONENTE_RARITA, 3.0, 3.0),  # D506 (revisione 0121): la vita a parole sono le fasce, qui l'esponente
         # D391 (revisione 0095): il backlash

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from .. import novita as NV
-from .. import passaparola, png_nomi
+from .. import passaparola, png_nomi, ricordi
 from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -38,6 +38,7 @@ def _adesso(db: Session, user: User, pg_id: int) -> dict:
     # D511: con i PNG che il PG conosce, come la rotta (app/png_nomi.py); la scheda li ha già (`character_out`)
     scheda["organizzazioni"] = png_nomi.Nomi(db, c).maschera(RG.maschera(OR.del_pg(db, c), RG.ignoti_a(db, [c])))
     scheda["racconti"] = passaparola.novita(db, c)  # D591: ciò che gli è stato raccontato
+    scheda["esistenze"] = ricordi.esistenze(db, c)  # D596: ciò di cui sa solo che c'è
     return NV.istantanea(scheda, missioni_del_pg(pg_id=c.id, user=user, db=db))
 
 

@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import presenti, ricordi
+from .. import mappa, presenti, ricordi
 from .. import visione as V
 from .. import risposte as RISP
 from ..auth import require_master
@@ -29,10 +29,11 @@ from ..db import get_db
 
 router = APIRouter(prefix="/api/visione", tags=["visione"], dependencies=[Depends(require_master)])
 TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
-# D373: anche il narrativo (sì/no, campo vuoto, grado 0 o 3); D382: i fatti nel tempo che il calendario mostra
+# D373: anche il narrativo (campo vuoto, grado 0, 1 o 3); D382: i fatti nel tempo che il calendario mostra
 # D489 (revisione 0114): il regno in sé, sì/no (conoscere un regno nascosto)
 TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "missione", "obiettivo", "finale", "relazione",
                    "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno",
+                   "luogo",  # D595 (revisione 0148): un luogo, con le sue parti (dove, governo, numeri)
                    "parte",  # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
                    "identita",  # D590 (revisione 0146): di chi è in realtà una personalità, sì/no
                    "alias"]  # D508 (revisione 0125): un altro nome di un PNG, sì/no
@@ -84,7 +85,7 @@ def elenco(tipo: TipoOss | None = None, id: int | None = None, dato_tipo: TipoDa
     oss = _fai(V.osservatore, db, tipo, id) if tipo is not None else None
     dat = _fai(V.dato, db, dato_tipo, dato_id) if dato_tipo is not None else None
     return {"visioni": [V.per_api(db, v) for v in V.elenco(db, oss, dat)], "gradi": list(V.GRADI),
-            "campi": [c for c in V.CAMPI if c]}
+            "campi": list(dict.fromkeys(c for c in (*V.CAMPI, *V.CAMPI_LUOGO) if c))}
 
 
 @router.get("/scelte", responses=RISP.forma(RISP.Scelte))
@@ -97,17 +98,19 @@ def scelte(db: Session = Depends(get_db)):
 def scrivi(data: VisioneIn, db: Session = Depends(get_db)):
     oss = _fai(V.osservatore, db, data.osservatore.tipo, data.osservatore.id)
     dat = _fai(V.dato, db, data.dato.tipo, data.dato.id)
+    mappa.fissa(db, oss, dat)  # D595: ciò che vedeva fin qui gli resta
     v = _fai(V.rivela, db, oss, dat, data.campo, data.grado, nota=data.nota, dal=data.dal)
     if data.grado and V.in_corso(db, [v]):
         # D542: ciò che il Master mostra a un PG è un'osservazione, al presente del PG (avvisi di contatto, D473, D481)
         presenti.osserva_dato(db, oss, dat, data.grado)
-        ricordi.mostrato(db, oss, dat, data.campo)  # D587: e un ricordo, com'è adesso
+        (mappa if data.dato.tipo == "luogo" else ricordi).mostrato(db, oss, dat, data.campo)  # D587: e un ricordo, com'è adesso
     db.commit()
     return V.per_api(db, v)
 
 
 @router.delete("/{vid}", status_code=204)
 def togli(vid: int, db: Session = Depends(get_db)):
+    mappa.fissa(db, *_fai(V.di_riga, db, vid))
     _fai(V.togli, db, vid)
     db.commit()
 

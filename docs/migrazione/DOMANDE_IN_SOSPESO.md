@@ -22,6 +22,7 @@ libero solo quando ha risposta.
 | 4 | Confermare le dodici scelte su ricordi e passato, già costruite | D588-T |
 | 5 | Confermare le dieci scelte sulle personalità di un PNG, già costruite | D589-T |
 | 6 | Confermare le dodici scelte su racconti, permessi e archivi, già costruite | D591-T |
+| 7 | Confermare le dodici scelte sui luoghi e sul sapere che qualcosa c'è, già costruite | D595-T |
 
 ### I quattro contrasti del 19/12
 
@@ -37,7 +38,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | Documento | Domande aperte | Stato |
 |---|---|---|
 | [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | 4–9, 11, 12 | **Aperte.** La 10 è D594. Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
-| [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T, da confermare), D589 e D590 (D589-T, da confermare), D591, D592 e gli archivi di D593 (D591-T, da confermare); restano da costruire D595 e D596. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
+| [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T, da confermare), D589 e D590 (D589-T, da confermare), D591, D592 e gli archivi di D593 (D591-T, da confermare), D595 e D596 (D595-T, da confermare). M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | 1–4 | **Aperte**, quando si farà il denaro |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |

@@ -421,6 +421,10 @@ VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello
 _NOMI_CAMPO = {"entita": "il portatore", "vita": "la vita", "risorse": "le risorse", "statistiche": "le statistiche",
                "livello": "il livello", "difese": "le difese", "status": "gli status", "abilita": "le abilità",
                "legame": "il legame di un pet"}
+# D595: il grado di partenza di ogni parte di un luogo. Zero (D26): si conosce ciò che si è visto o sentito dire
+LUOGO_SEED = {"luogo": 0, "luogo_dove": 0, "luogo_governo": 0, "luogo_numeri": 0}
+_NOMI_LUOGO = {"luogo": "che un luogo esiste", "luogo_dove": "dove si trova un luogo",
+               "luogo_governo": "chi tiene un luogo", "luogo_numeri": "i numeri di un luogo"}
 # D345: i valori di partenza (D26) della crescita per rarità; gli stessi che scrive la revisione 0074 (un test li
 # confronta)
 CRESCITA_SEED = {"comune": 1.0, "non_comune": 1.25, "raro": 1.5, "epico": 1.75, "unico": 2.0, "leggendario": 2.25,
@@ -453,6 +457,13 @@ REGOLE: dict[str, dict] = {
                        "rivela (D354). Nulla: niente; Esiste: il nome; Minimo: la "
                        "fascia, lo stato a parole; Esatto: il valore; Intero: tutto."}
        for k, v in VISIONE_SEED.items()},
+    **{PREFISSO_VISIONE + k: {
+        "seed": float(v), "min": 0.0, "max": float(len(GRADI_VISIONE) - 1), "scala": GRADI_VISIONE,
+        "nome": f"Visione di partenza: {_NOMI_LUOGO[k]}",
+        "descrizione": f"Con che grado un personaggio sa {_NOMI_LUOGO[k]} quando niente gli dà di più (D595): tenerlo, "
+                       "averci la sede, il Master che rivela. Nulla: solo ciò che ha visto o che gli hanno raccontato. "
+                       "Vale per tutti i luoghi, ed è sempre aggiornato."}
+       for k, v in LUOGO_SEED.items()},
     LEGAME_PARTENZA: {
         "seed": 50.0, "min": 0.0, "max": 100.0, "nome": "Legame: valore di partenza",
         "descrizione": "Il legame (0–100) che un pet ha con il padrone quando viene legato (D375, D377). Poi lo "

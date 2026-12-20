@@ -17,13 +17,20 @@ class VocabolariAnteprimaPotenza(Forma):
     fedi: list[int]
 
 
+class ParteLuogo(Forma):
+    v: str
+    nome: str
+    gradi: list[str] = campo("che cosa se ne sa, da 0 (niente) a 4 (tutto)")
+
+
 class VocabolariVisione(Forma):
     gradi: list[str]
     campi: list[Opzione]
     osservatori: list[Opzione]
     dati: list[Opzione]
-    narrativo: list[str] = campo("i dati che si sanno o no (D373): grado 0 o 3, senza campo")
-    portatori: list[str] = campo("i dati che hanno campi")
+    narrativo: list[str] = campo("i dati senza campo: grado 0 (non lo sa), 1 (sa che c'è, D596) o 3 (lo sa)")
+    portatori: list[str] = campo("i dati che hanno i campi di `campi`")
+    luogo: list[ParteLuogo] = campo("le parti di un luogo (D595), ognuna con il suo grado")
 
 
 class VocabolariTipiAbilita(Forma):

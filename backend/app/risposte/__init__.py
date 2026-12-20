@@ -28,6 +28,7 @@ from .gruppi import *
 from .improvvisati import *
 from .inneschi import *
 from .legami import *
+from .luoghi import *
 from .mech import *
 from .missioni import *
 from .modificatori import *

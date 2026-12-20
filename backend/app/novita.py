@@ -155,6 +155,7 @@ SEZIONI: tuple[Sezione, ...] = (
     Sezione("organizzazioni", _elenco("organizzazioni", lambda x: (x.get("rango") or {}).get("nome")),
             "Ora sei membro di", "Non sei più membro di", "Rango in"),
     Sezione("racconti", _elenco("racconti"), "Hai saputo", "", "", solo_nuove=True),
+    Sezione("esistenze", _elenco("esistenze", nome="testo"), "Sai che c'è", "", "", solo_nuove=True),
 )
 PER_CHIAVE = {s.chiave: s for s in SEZIONI}
 

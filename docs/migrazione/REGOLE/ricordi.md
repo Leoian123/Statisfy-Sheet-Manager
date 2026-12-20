@@ -1,7 +1,7 @@
 # I ricordi e il passato
 
-Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0147). Fra parentesi la
-decisione da cui viene. Le scelte di D588-T e D591-T sono da confermare dall'autore.
+Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0148). Fra parentesi la
+decisione da cui viene. Le scelte di D588-T, D591-T e D595-T sono da confermare dall'autore.
 
 Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_VISIONE.md); gli incontri → [legami](legami.md).
 
@@ -42,6 +42,24 @@ Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_
 - Chi è indietro nel tempo non trova ciò che vi sarà depositato dopo (D591-T). — test: `test_d591_passaparola.py::test_d593_chi_e_indietro_non_trova_cio_che_vi_sara_depositato_dopo`
 - Una notizia del Master a un'organizzazione va nel suo archivio (D591-T). — test: `test_d591_passaparola.py::test_d593_una_notizia_a_un_organizzazione_va_nel_suo_archivio`
 
+## I luoghi
+
+- **Un luogo ha quattro parti, ognuna con il suo grado**: che esiste, dove si trova, chi lo governa, i suoi numeri (D595). — test: `test_d595_luoghi.py::test_d595_ogni_grado_dice_di_piu`, `::test_d595_sapere_chi_governa_un_luogo_senza_saperne_il_nome`
+- Di partenza non si conosce nessun luogo: sono quattro regole del Master (D595-T). — test: `test_d595_luoghi.py::test_d595_di_partenza_un_luogo_non_si_conosce`
+- Chi lo tiene o lo amministra ne vede tutto; i membri di un'organizzazione ne conoscono la sede, numeri esclusi (D595-T). — test: `test_d595_luoghi.py::test_d595_chi_lo_tiene_lo_vede_tutto_e_il_grado_di_partenza_e_una_regola`, `::test_d595_la_sede_di_una_organizzazione_la_conoscono_i_membri`
+- **Se un luogo cambia padrone, chi non lo viene a sapere ricorda quello vecchio** (D595). — test: `test_d595_luoghi.py::test_d595_chi_ci_e_passato_ricorda_il_padrone_vecchio`
+- Chi lo vede in quel momento viene a saperlo; chi smette di vederlo ricorda com'era (D595-T). — test: `test_d595_luoghi.py::test_d595_chi_lo_vede_viene_a_sapere_che_cambia`, `::test_d595_togliere_o_abbassare_un_permesso_lascia_cio_che_vedeva`
+- «Ci è passato»: il Master dice chi l'ha visto e che cosa ne ha colto; resta un ricordo, non un permesso (D595-T). — test: `test_d595_luoghi.py::test_d595_un_luogo_rinominato_resta_con_il_nome_che_sapeva`
+- Ciò che si è visto meglio una volta resta accanto a ciò che si sa dopo (D595-T). — test: `test_d595_luoghi.py::test_d595_cio_che_ha_visto_meglio_una_volta_resta`
+- Di un luogo di cui si è solo sentito dire non si sa quale sia davvero (D591, D595-T). — test: `test_d595_luoghi.py::test_d595_di_un_luogo_sentito_dire_non_si_sa_quale_sia`, `::test_d595_un_racconto_sta_con_il_luogo_che_conosce_per_nome`
+- Chi è indietro nel tempo vede il padrone di allora (D592, D595-T). — test: `test_d595_luoghi.py::test_d595_chi_e_indietro_nel_tempo_vede_il_padrone_di_allora`
+
+## Sapere che qualcosa c'è
+
+- **Di ciò che si sa o non si sa si può sapere solo che esiste**: di chi o di che cosa si tratta, mai il contenuto (D596). — test: `test_d596_esiste.py::test_d596_so_che_eric_ha_un_segreto_non_quale`, `::test_d596_ogni_tipo_del_narrativo_ha_le_sue_parole`
+- Vale anche attraverso un'organizzazione, e come notizia del Master (D595-T). — test: `test_d596_esiste.py::test_d596_attraverso_un_organizzazione`, `::test_d596_glielo_dici`
+- Compare fra le novità (D595-T). — test: `test_d596_esiste.py::test_d596_e_una_novita`
+
 ## Il passato
 
 - **Una capacità o una rivelazione vale da allora in poi**: le righe già scritte del registro restano com'erano (D588). — test: `test_visione_scontro.py::test_d588_il_master_rivela_e_le_righe_di_prima_restano_com_erano`
@@ -52,6 +70,10 @@ Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_
 - Il ricordo di una personalità resta con il suo nome anche dopo la rivelazione; la memoria di un PNG è una sola per tutte (D590) → [legami](legami.md).
 - Il programma non dice mai che un ricordo è superato o falso: interpretare spetta al giocatore (D588).
 
+## Non deciso
+
+- Chi c'è in un luogo aspetta la mappa (D595).
+
 ## Da fare nel programma
 
-- I luoghi a gradi e «esiste» (D595, D596).
+- I numeri di un luogo non hanno una storia: chi è indietro nel tempo, se li vede, li legge come sono adesso (D595-T).

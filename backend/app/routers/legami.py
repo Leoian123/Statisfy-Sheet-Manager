@@ -33,6 +33,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import accesso, classi, estremi, incontrati, ricordi
+from .. import mappa as MP
 from .. import tipi_legame as TL
 from .. import regni as RG
 from .. import visione as V
@@ -210,6 +211,7 @@ class Ctx:
         self._ignoti: dict[int, dict[int, str]] = {}
         self._nomi: dict = {}
         self._incontrati: dict[int, list[int]] = {}
+        self._luoghi: dict[int, dict[int, str]] = {}
         self._unite: dict[int | None, dict[int, list[Npc]]] = {}
         self._personalita: dict[int, list[Npc]] = {}  # D590: {corpo: le sue personalità}
         for n in sorted(self.png.values(), key=lambda n: n.id):
@@ -230,6 +232,12 @@ class Ctx:
         if viewer not in self._incontrati:
             self._incontrati[viewer] = [i for i in incontrati.di(self.db, viewer) if i in self.png]
         return self._incontrati[viewer]
+
+    def luoghi(self, viewer: int) -> dict[int, str]:
+        """D595: i luoghi di cui il PG che guarda sa il nome, {id: nome che sa}."""
+        if viewer not in self._luoghi:
+            self._luoghi[viewer] = MP.noti(self.db, self.pg.get(viewer) or self.db.get(Character, viewer))
+        return self._luoghi[viewer]
 
     def unite(self, viewer: int | None) -> dict[int, list[Npc]]:
         """D590: {id del PNG: le personalità della stessa persona}. Per un PG quelle che sa essere la stessa, per il
@@ -276,7 +284,7 @@ class Ctx:
         quali, prima = set(quali), self.rivelati(dat)
         col = Visione.di_legame_id if isinstance(dat, Legame) else Visione.di_segreto_id
         for r in V.in_corso(self.db, self.db.scalars(select(Visione).where(col == dat.id, Visione.pg_id.is_not(None)))):
-            if r.pg_id not in quali:
+            if r.pg_id not in quali and r.grado != V.ESISTE:  # D596: chi sa che c'è continua a saperlo
                 V.togli(self.db, r.id)
         for pid in sorted(quali):
             if pid in self.pg:
@@ -323,8 +331,8 @@ def visibili(ctx: Ctx, viewer: int | None) -> list[Legame]:
 
 def png_noti(ctx: Ctx, viewer: int, tipo: str = "png") -> set[int]:
     """PNG (o organizzazioni, possedimenti: `tipo`) che il PG conosce: compaiono in un legame che vede; un
-    PNG anche se l'ha incontrato (D586)."""
-    out = set(ctx.incontrati(viewer)) if tipo == "png" else set()
+    PNG anche se l'ha incontrato (D586), un luogo anche se ne sa il nome (D595)."""
+    out = set(ctx.incontrati(viewer) if tipo == "png" else ctx.luoghi(viewer) if tipo == "pos" else ())
     for l in visibili(ctx, viewer):
         for k in (l.da, l.a):
             if k.startswith(f"{tipo}:"):
@@ -377,6 +385,10 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
                 "mio": False, "morto": viewer is None and not e.viva}
     if t == "pos":
         p = ctx.pos[i]
+        if viewer is not None:  # D595: con il nome che ne sa; il tipo solo se lo vede
+            tipo = ctx.tipo_nome(p.tipo_id) if ctx.lettore(viewer).grado(p) >= V.MINIMO else ""
+            return {"key": key, "tipo": "pos", "id": i, "nome": ctx.luoghi(viewer).get(i, p.nome), "sotto": tipo,
+                    "mio": False, "morto": False}
         return {"key": key, "tipo": "pos", "id": i, "nome": p.nome, "sotto": ctx.tipo_nome(p.tipo_id), "mio": False,
                 "morto": False}
     p = ctx.per[i]
@@ -403,7 +415,7 @@ def legame_out(ctx: Ctx, l: Legame, viewer: int | None, user: User) -> dict:
         "reciproco": l.reciproco, "char_id": l.char_id, "autore": autore,
         "mio": master or (l.char_id is not None and l.char_id == viewer),
         "visibilita": "nessuno", "visibile_a": [],
-        "segreto": None, "scoperto": False, "version": l.version, "updated_at": l.updated_at,
+        "segreto": None, "scoperto": False, "segreto_ignoto": False, "version": l.version, "updated_at": l.updated_at,
     }
     if master:
         out["visibile_a"] = ctx.rivelati(l)
@@ -412,6 +424,8 @@ def legame_out(ctx: Ctx, l: Legame, viewer: int | None, user: User) -> dict:
     if s and sa_segreto(ctx, s, viewer):
         out["segreto"] = segreto_out(ctx, s, master)
         out["scoperto"] = viewer is not None
+    elif s:  # D596: sa che dietro c'è altro, non che cosa
+        out["segreto_ignoto"] = ctx.lettore(viewer).grado(s) == V.ESISTE
     return out
 
 

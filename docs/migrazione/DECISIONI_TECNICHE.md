@@ -2897,6 +2897,7 @@ Realizza **D587** (l'autore, 20/12: «Confermo tutte»; domanda M6 dello studio 
 ## D588-T — I ricordi e il passato che resta com'era (parte tecnica)
 
 > **Precisata da D591-T.** Ciò che si sa da un altro, e gli archivi delle organizzazioni.
+> **Precisata da D595-T.** I luoghi, e ciò di cui si sa solo che c'è.
 
 Realizza **D587**, **D588** e, per PG e PNG, **D593**; precisa D587-T. Revisione 0145. L'autore, 20/12: «Trova le tensioni,
 giro di triz per chiuderle senza aspettare la mia conferma e costruisci».
@@ -3025,6 +3026,61 @@ cambiare.
 - **Interfaccia**: «Racconta» su ogni ricordo; «Può vederlo» e «Glielo dici» dove il Master rivela; «Archivio» nella pagina
   delle organizzazioni.
 - Test: `test_d591_passaparola.py`, `ricordi.test.ts`.
+
+---
+
+## D595-T — I luoghi a gradi, e sapere che qualcosa c'è (parte tecnica)
+
+Realizza **D595** e **D596**; precisa D373, D588-T e D591-T. Revisione 0148. L'autore, 20/12: «Trova le tensioni, giro di triz
+per chiuderle senza aspettare la mia conferma e costruisci», poi «Sì, costruiscilo».
+
+La tensione: un permesso mostra il presente, mentre chi non ha saputo di un cambiamento deve ricordare il padrone vecchio.
+Si chiude con due cose distinte: ciò che un personaggio **vede adesso** e ciò che **ricorda**, e la sua mappa le mostra
+entrambe, ognuna con la data.
+
+**Da confermare**: le dodici scelte qui sotto sono state prese senza l'autore. Ognuna dice l'alternativa e quanto costa
+cambiare.
+
+1. **Un luogo è un possedimento**, e le sue parti sono quattro campi della visione. Un permesso su una parte vale solo per
+   quella: si può sapere chi governa un luogo senza saperne il nome («????»). *Alternativa:* un permesso solo per tutto.
+   Costo: basso.
+2. **Che cosa dice ogni grado.** Il luogo: il nome, poi il tipo, poi la descrizione. Dove si trova: il piano, poi dentro quale
+   luogo, poi il punto. Chi lo governa: se qualcuno lo tiene, poi che genere di padrone, poi chi, poi anche chi lo amministra.
+   I numeri: quali ha, poi all'incirca («da 1.000 a 10.000»), poi i valori. Costo: basso.
+3. **Di partenza non si conosce nessun luogo.** Sono quattro regole del Master, a zero. *Alternativa:* i nomi noti a tutti:
+   basta alzare la prima. Costo: nullo.
+4. **Chi ne è parte lo conosce**: chi lo tiene o lo amministra, tutto; i membri di un'organizzazione che vi ha la sede, tutto
+   tranne i numeri; chi vi è partito, il luogo in sé. Gli altri luoghi della propria organizzazione
+   no: un cittadino saprebbe tutto del suo regno. *Alternativa:* un permesso del Master all'organizzazione, luogo per luogo.
+   Costo: basso.
+5. **Chi vede un luogo viene a sapere che cambia**, e lo ricorda: anche chi lo perde sa chi l'ha preso. Vale per ciò che il
+   Master cambia dalla scheda del luogo. *Alternativa:* nessuno lo sa da solo. Costo: basso.
+6. **Chi smette di vederlo ricorda com'era**: prima che il Master tolga o abbassi un permesso, e uscendo da
+   un'organizzazione. Costo: basso.
+7. **«Ci è passato»**: il Master dice chi ha visto un luogo e che cosa ne ha colto. Lascia un ricordo, non un permesso. Di
+   partenza propone tutto, e i numeri all'incirca. *Alternativa:* scrivere un permesso e poi toglierlo. Costo: nullo.
+8. **Ciò che si è visto meglio una volta resta accanto a ciò che si vede adesso.** Il programma non dice quale dei due vale.
+   Costo: basso.
+9. **Un racconto su un luogo sta con il luogo che chi ascolta conosce con quel nome**; altrimenti è un luogo «solo sentito
+   dire», e non si sa quale sia (D591-T, 4). Costo: medio.
+10. **Chi è indietro nel tempo vede la posizione e il padrone del suo giorno.** *Limite:* i numeri, la descrizione e
+    l'amministratore non hanno una storia. I primi due si leggono come sono adesso, l'amministratore non si dice. Costo: medio.
+11. **Sapere che qualcosa c'è dice di chi o di che cosa si tratta, mai il contenuto**: «Un segreto fra Eric e Kelvin», «Un altro
+    nome di Merrow», «Una missione». Vale per tutti i dati allo stesso modo, anche attraverso un'organizzazione o come
+    notizia. Costo: basso.
+12. **Lo si trova in tre posti**: fra i ricordi («Sa che c'è, non che cosa»), fra le novità e, per il segreto di un legame che
+    si vede, sul legame stesso. *Alternativa:* anche un posto vuoto nell'elenco delle missioni. Costo: basso.
+
+- **Le colonne**: `di_possedimento_id` in `visione` e in `ricordo`; i campi `dove`, `governo`, `numeri`. Regole nuove:
+  `visione_partenza_luogo`, `…_dove`, `…_governo`, `…_numeri`.
+- **Il codice**: `app/luoghi.py` (che cosa passa a ogni grado), `app/mappa.py` (i luoghi che uno conosce, e come crescono),
+  `app/testimoni.py` (chi cambia un luogo lo dice a chi lo vede), `ricordi.esistenza` (le parole di D596).
+- **Le rotte**: `GET /api/luoghi`, `POST /api/luoghi/{id}/visto`, `GET /api/ricordi/esistenze`.
+- **Interfaccia**: «I luoghi che conosce» nella pagina dei regni e nella scheda di un PNG; «Chi lo conosce» nella scheda di un
+  possedimento; «Sa che c'è, non che cosa» dove il Master rivela.
+- **Fuori di qui**: nessun disegno della mappa, e chi c'è in un luogo (D595). Un luogo eliminato per errore esce dalla mappa e
+  resta fra i ricordi.
+- Test: `test_d595_luoghi.py`, `test_d596_esiste.py`, `d595.test.ts`.
 
 ---
 

@@ -6015,7 +6015,7 @@ L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel 
 - **Chi c'è in un luogo** aspetta la mappa: un PNG lo si conosce incontrandolo (D586).
 - **Regni, domini e oggetti restano per ora come sono.** I loro gradi (D308, D328) arrivano con le abilità che li leggono,
   quando una campagna le usa.
-- Da costruire.
+- *Come è fatto.* D595-T.
 
 ---
 
@@ -6026,4 +6026,4 @@ L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel 
 - **Di ciò che finora si sapeva o non si sapeva** (un segreto, una missione, una relazione e gli altri) **si può anche sapere
   solo che esiste.** Per esempio: «So che Eric ha un segreto su di me, non quale».
 - È un grado in mezzo, per tutti questi dati allo stesso modo.
-- Da costruire.
+- *Come è fatto.* D595-T.

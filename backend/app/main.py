@@ -45,6 +45,7 @@ from .routers import oggetto_parti as rotte_oggetto_parti
 from .routers import missioni as rotte_missioni
 from .routers import regni as rotte_regni
 from .routers import inneschi as rotte_inneschi
+from .routers import luoghi as rotte_luoghi
 from .routers import ricordi as rotte_ricordi
 from .routers import visione as rotte_visione
 from .routers import calendari as rotte_calendari
@@ -147,6 +148,7 @@ app.include_router(rotte_novita.router)  # D497: le novità per il giocatore (di
 app.include_router(rotte_offerte.router)  # D500: l'offerta fra due parti (oggetti, monete, missione)
 app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tutti i sistemi
 app.include_router(rotte_ricordi.router)  # D587: i ricordi di PG e PNG
+app.include_router(rotte_luoghi.router)  # D595: i luoghi che un personaggio conosce
 app.include_router(rotte_visione.router)  # D354, D371: la visione (chi vede che cosa)
 app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'orologio della campagna
 app.include_router(rotte_calendario.router)  # D382: la lettura unica di ciò che è datato

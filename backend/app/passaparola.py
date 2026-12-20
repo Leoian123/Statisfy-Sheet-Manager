@@ -19,13 +19,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import engine as E
-from . import fasce_vita, png_nomi, presenti, ricordi, visione
+from . import fasce_vita, luoghi, png_nomi, presenti, ricordi, visione
 from . import organizzazioni as OR
 from . import portatore as PT
 from . import portatore_motore as PM
 from . import status_istanze as SI
 from .accesso import per_id
-from .models import Character, Npc, PngAlias, Regno, Ricordo, StatusIstanza, Voce
+from .models import Character, Npc, PngAlias, Possedimento, Regno, Ricordo, StatusIstanza, Voce
 
 TESTO_MAX = 500
 NOME_MAX = 250
@@ -123,6 +123,13 @@ def _com_e(db: Session, a: Any, dat: Any, campo: str, grado: int) -> tuple[dict,
         n = nomi(p) if isinstance(p, Npc) else SI.nome_di(p)
         return SI.nome_suo(p) if n == png_nomi.SEGNAPOSTO else n
 
+    if isinstance(dat, visione.NARRATIVO) and grado < visione.MINIMO:  # D596: che c'è, non che cosa
+        col, ident, frase = ricordi.esistenza(db, nomi, dat)
+        return {col: ident}, frase, {"": (visione.ESISTE, {})}
+    if isinstance(dat, Possedimento):  # D595: quella parte, e il nome
+        v = luoghi.Vista(db, a)
+        letto = v.letto(dat, {campo: grado})
+        return {"di_possedimento_id": dat.id}, dat.nome, letto or {campo: (grado, {})}
     if isinstance(dat, visione.Identita):
         altre = ", ".join(chiama(x) for x in PT.tutte(dat.npc) if x is not dat.npc)
         return {"di_portatore_id": dat.npc.portatore_id}, chiama(dat.npc), {

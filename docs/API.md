@@ -936,6 +936,12 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
   404 se `a` non è fra gli ascoltatori; 422 per una missione (D267) o un racconto vuoto.
 - **Una notizia del Master** (D592): `POST /api/ricordi/notizie` `{a, dato: {tipo, id}, campo?, grado?, da?, testo?, ora?}` → 204. Senza
   `testo`, com'è adesso al grado chiesto (1–4). Non dà nessun permesso.
+- **Ciò di cui si sa solo che c'è** (D596, revisione 0148): `GET /api/ricordi/esistenze?tipo=&id=` → `[{id, testo}]`, con chi o che cosa
+  riguarda e mai il contenuto. Un legame che il PG vede dice `segreto_ignoto: true` se sa che dietro c'è un segreto.
+- **I luoghi** (D595, revisione 0148): `GET /api/luoghi?tipo=pg|npc&id=` → `[{id|null, nome, voci: [{campo, campo_nome, testo, ora,
+  adesso, saputo, come, da}]}]`: ciò che vede adesso (`adesso`), ha visto o gli hanno detto (`saputo`); `id` null = ne ha solo sentito
+  dire. Il giocatore i suoi PG, il Master anche i PNG. `POST /api/luoghi/{id}/visto` (Master) `{chi: [{tipo, id}], parti: {"": 3, dove: 3,
+  governo: 3, numeri: 2}}` → 204: ci sono passati; resta un ricordo, non un permesso.
 - **Gli archivi** (D593): `GET /api/ricordi/archivi/{id}?tipo=&chi=` → `{organizzazione, voci: [{id, nome, campo_nome, ora, saputo, da,
   letta, testo|null, catena?}]}` come li scorre chi ne fa parte; senza `chi`, tutto (Master). `POST …/leggi` `{chi: {tipo, id}, voci:
   [id]}` → lo stesso, con quelle voci lette. 404 a chi non ne fa parte.
@@ -3240,7 +3246,8 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 ### Legami, missioni, regni nella visione (D354 passo 4, D373)
 
 - **`PUT /api/visione`**: il `dato` può essere anche `legame`, `segreto`, `missione`, `obiettivo`, `finale`,
-  `relazione` (fra regni): sì/no, `campo` vuoto, `grado` 0 o 3 (altrimenti 422). Un'organizzazione come osservatore
+  `relazione` (fra regni): `campo` vuoto, `grado` 0, 1 (sa solo che c'è, D596) o 3 (altrimenti 422). Un `luogo` (D595) ha i
+  campi `""`, `dove`, `governo`, `numeri`, ognuno con il suo grado da 0 a 4: `""` non vale per gli altri. Un'organizzazione come osservatore
   vale per i suoi membri. `POST /api/visione/spiega` dice il perché (`master`, `parte`, `partenza`).
 - **Legami e segreti**: le rotte di sempre (`visibilita`/`visibile_a`, `rivelato_a`, `…/rivela`, `…/nascondi`)
   scrivono righe di visione sui PG; nelle risposte del Master `visibile_a` e `rivelato_a` sono i PG con una riga.

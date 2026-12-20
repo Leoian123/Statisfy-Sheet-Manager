@@ -83,6 +83,7 @@ class Legame(Forma):
     visibile_a: list[int] = campo("solo per il Master")
     segreto: Segreto | None
     scoperto: bool = campo("segreto rivelato a chi guarda")
+    segreto_ignoto: bool = campo("D596: chi guarda sa che c'è un segreto, non quale")
     version: int
     updated_at: str
 

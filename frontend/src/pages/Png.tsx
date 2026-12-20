@@ -29,6 +29,7 @@ import { AliasPng } from "../components/png/PersonePng";
 import { DatiBrevi, PersonalitaPng } from "../components/png/PersonalitaPng";
 import { rigaPersonalita, senzaCorpo } from "../lib/personalita";
 import { Incontrati } from "../components/png/Incontrati";
+import { Luoghi } from "../components/Luoghi";
 import { Ricordi } from "../components/Ricordi";
 import { conferma } from "../lib/conferma";
 
@@ -430,6 +431,7 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
             {personalita(n)}
             <Incontrati npcId={n.id} nome={n.name} />
             <Ricordi key={`r${n.id}`} chi={{ tipo: "npc", id: n.id }} titolo="Che cosa ricorda" />
+            <details><summary className="label" title="D595: ciò che ne vede, ne ha visto o gli hanno raccontato">Che luoghi conosce</summary><Luoghi key={`l${n.id}`} chi={{ tipo: "npc", id: n.id }} /></details>
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {s.dettaglio === "comparsa"
               ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {s.tratto}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>
@@ -497,6 +499,7 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
             {personalita(n)}
             <Incontrati npcId={n.id} nome={n.name} />
             <Ricordi key={`r${n.id}`} chi={{ tipo: "npc", id: n.id }} titolo="Che cosa ricorda" />
+            <details><summary className="label" title="D595: ciò che ne vede, ne ha visto o gli hanno raccontato">Che luoghi conosce</summary><Luoghi key={`l${n.id}`} chi={{ tipo: "npc", id: n.id }} /></details>
           </Win>
           {!senza && <CorpoPng n={n} />}
         </div>

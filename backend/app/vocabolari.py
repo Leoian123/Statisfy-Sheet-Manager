@@ -14,6 +14,7 @@ from . import portatore as PT
 from . import abilita, catalogo, dati_comportamento as DC, forge, mech, organizzazioni as OR, quadro, regole
 from . import richieste_abilita as RA, rules
 from . import tipi_danno as TD
+from . import luoghi as LU
 from . import visione as V
 from .engine import SI_CONSUMANO
 from .models import _GRADI_VISIONE
@@ -57,6 +58,7 @@ def statici() -> dict:
             "dati": [{"v": t, "nome": V.NOMI_DATI[t]} for t in V.DATI],
             "narrativo": [t for t, (m, _) in V.DATI.items() if m in V.NARRATIVO],
             "portatori": list(V.PORTATORI),
+            "luogo": [{"v": c, "nome": LU.NOMI[c], "gradi": list(LU.GRADI[c])} for c in LU.CAMPI],  # D595
         },
         "tipi_voce": dict(catalogo.NOMI_TIPI_VOCE),
         "tipi_abilita": [{"v": t, "nome": abilita.NOMI_TIPI[t], "plurale": abilita.NOMI_TIPI_PLURALE[t]}

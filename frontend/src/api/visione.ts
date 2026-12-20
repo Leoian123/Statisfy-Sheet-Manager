@@ -14,13 +14,8 @@ export interface Rif<T extends string = string> { tipo: T; id: number; nome?: st
 // D524: quali dati sono narrativi o portatori, i nomi dei tipi e dei campi e la scala dei gradi arrivano dal server
 // (`GET /api/rules`, `vocabolari.visione`): si leggono con le funzioni qui sotto.
 const nomeIn = (l: { v: string; nome: string }[], v: string): string => l.find((x) => x.v === v)?.nome ?? v;
-export const eNarrativo = (t: TipoDatoVisione): boolean => voc().visione.narrativo.includes(t);
-export const ePortatore = (t: TipoDatoVisione): boolean => voc().visione.portatori.includes(t);
 export const nomeTipoOss = (t: TipoOss): string => nomeIn(voc().visione.osservatori, t);
 export const nomeTipoDato = (t: TipoDatoVisione): string => nomeIn(voc().visione.dati, t);
-export const nomeCampo = (c: string): string => nomeIn(voc().visione.campi, c);
-export const campiVisione = () => voc().visione.campi;
-export const gradiVisione = (): string[] => voc().visione.gradi;
 
 export type Visione = Risposte["Visione"];
 export type ElencoVisioni = Risposte["ElencoVisioni"];
