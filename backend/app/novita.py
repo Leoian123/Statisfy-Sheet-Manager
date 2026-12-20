@@ -43,6 +43,8 @@ class Sezione:
     # D504: una sezione che dice solo i cambi di valore (gli obiettivi «1 di 3 → 2 di 3»): la voce che compare o sparisce
     # la dice già un'altra sezione (la missione presa)
     solo_cambi: bool = False
+    # D591: una sezione che dice solo ciò che compare (i racconti): se sparisce, l'ha tolto il Master
+    solo_nuove: bool = False
 
 
 def _elenco(chiave: str, valore: Callable[[dict], Any] = lambda x: None, nome: str = "nome",
@@ -152,6 +154,7 @@ SEZIONI: tuple[Sezione, ...] = (
     Sezione("obiettivi", _obiettivi, "", "", "Obiettivi di", solo_cambi=True),
     Sezione("organizzazioni", _elenco("organizzazioni", lambda x: (x.get("rango") or {}).get("nome")),
             "Ora sei membro di", "Non sei più membro di", "Rango in"),
+    Sezione("racconti", _elenco("racconti"), "Hai saputo", "", "", solo_nuove=True),
 )
 PER_CHIAVE = {s.chiave: s for s in SEZIONI}
 
@@ -188,7 +191,7 @@ def differenza(prima: dict, dopo: dict) -> list[dict]:
                 chi = "" if ref == "=" else f" «{nome}»"
                 out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.cambiata}{chi}: {prima_v} → {dopo_v}"})
         for ref, (nome, _v, *fine) in a.items():
-            if ref not in b and not s.solo_cambi:
+            if ref not in b and not s.solo_cambi and not s.solo_nuove:
                 testo = s.tolta if ref == "=" else f"{s.tolta}: «{nome}»"
                 # D511: che cosa torna (ciò che la voce faceva, com'era nell'istantanea); un'istantanea di prima non
                 # lo ha: la novità resta com'era

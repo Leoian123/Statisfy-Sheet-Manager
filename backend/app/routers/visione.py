@@ -7,8 +7,9 @@ una parte del testo di un oggetto (`parte`). Solo il Master
 
 - `GET /api/visione?tipo=pg&id=1`: le visioni scritte (di un osservatore, se si indica: solo le sue righe, non quelle
   che eredita dalle organizzazioni);
-- `PUT /api/visione`: scrive o cambia una visione (una per osservatore, dato, campo e fonte);
-- `DELETE /api/visione/{id}`: la toglie (vale di nuovo ciò che dicono le altre fonti);
+- `PUT /api/visione`: «Può vederlo», un permesso da `dal` in poi (D592); prende il posto di quello di prima;
+- `DELETE /api/visione/{id}`: da adesso non vale più (vale ciò che dicono le altre fonti) e resta come storia; uno già
+  finito sparisce. «Glielo dici» è `POST /api/ricordi/notizie`;
 - `GET /api/visione/scelte`: chi può guardare e che cosa si può rivelare, con i nomi (D354 passo 5);
 - `POST /api/visione/spiega`: il grado con cui un osservatore vede un dato, e tutte le fonti (la vincente per prima).
 """
@@ -49,20 +50,13 @@ class Cosa(BaseModel):
     id: int
 
 
-class Da(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    tipo: Literal["pg", "npc", "creatura"]
-    id: int
-
-
 class VisioneIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     osservatore: Chi
     dato: Cosa
     campo: str = Field("", max_length=20)
     grado: int = Field(ge=V.NULLA, le=V.INTERO)
-    fonte: Literal["master", "altri"] = "master"
-    da: Da | None = None
+    dal: int | None = Field(None, ge=0, lt=2 ** 62)  # D592: da quando vale; senza, da adesso
     nota: str = Field("", max_length=V.NOTA_MAX)
 
 
@@ -96,19 +90,18 @@ def elenco(tipo: TipoOss | None = None, id: int | None = None, dato_tipo: TipoDa
 @router.get("/scelte", responses=RISP.forma(RISP.Scelte))
 def scelte(db: Session = Depends(get_db)):
     """Chi può guardare e che cosa si può rivelare, con i nomi (per la pagina «Visione» del Master)."""
-    return V.scelte(db)
+    return {**V.scelte(db), "ora": presenti.ora_di(db, None)}
 
 
 @router.put("", responses=RISP.forma(RISP.Visione))
 def scrivi(data: VisioneIn, db: Session = Depends(get_db)):
     oss = _fai(V.osservatore, db, data.osservatore.tipo, data.osservatore.id)
     dat = _fai(V.dato, db, data.dato.tipo, data.dato.id)
-    da = _fai(V.dato, db, data.da.tipo, data.da.id) if data.da is not None else None
-    v = _fai(V.rivela, db, oss, dat, data.campo, data.grado, fonte=data.fonte, da=da, nota=data.nota)
-    # D542: ciò che il Master mostra a un PG è un'osservazione, al presente del PG (avvisi di contatto, D473, D481)
-    presenti.osserva_dato(db, oss, dat, data.grado)
-    if data.grado:  # D587: e un ricordo, com'è adesso
-        ricordi.mostrato(db, oss, dat, data.campo, fonte=data.fonte, da=da)
+    v = _fai(V.rivela, db, oss, dat, data.campo, data.grado, nota=data.nota, dal=data.dal)
+    if data.grado and V.in_corso(db, [v]):
+        # D542: ciò che il Master mostra a un PG è un'osservazione, al presente del PG (avvisi di contatto, D473, D481)
+        presenti.osserva_dato(db, oss, dat, data.grado)
+        ricordi.mostrato(db, oss, dat, data.campo)  # D587: e un ricordo, com'è adesso
     db.commit()
     return V.per_api(db, v)
 

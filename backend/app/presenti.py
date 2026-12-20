@@ -41,7 +41,7 @@ from . import portatore as PT
 from . import memo, regole, rules
 from .mech import CD_SECONDI
 from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, Npc, OggettoIstanza,
-                     PngAlias, Possedimento, PossedimentoPosizione, Regno, StatusIstanza, TempoVissuto, ToccoTempo)
+                     PngAlias, Possedimento, PossedimentoPosizione, Regno, StatusIstanza, TempoVissuto, ToccoTempo, Visione)
 
 FLAG_FERMO = "fermo_nel_tempo"
 GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
@@ -120,6 +120,11 @@ def presente(db: Session, pg: Character) -> int:
     return int(riga(db, pg).ora)
 
 
+def ora_di(db: Session, p) -> int:
+    """L'ora a cui vive chi guarda o ricorda: il presente di un PG; per tutti gli altri l'orologio del mondo."""
+    return presente(db, p) if isinstance(p, Character) and p.id is not None else _orologio(db)
+
+
 def presente_di_id(db: Session, pg_id: int | None) -> int | None:
     pg = db.get(Character, pg_id) if pg_id is not None else None
     return presente(db, pg) if pg is not None else None
@@ -180,7 +185,8 @@ def indietro(db: Session, pg_ids: list[int], secondi: int) -> None:
         pg = db.get(Character, pid)
         if pg is not None:
             r = riga(db, pg)
-            r.ora = max(0, int(r.ora) - int(secondi))
+            prima, r.ora = int(r.ora), max(0, int(r.ora) - int(secondi))
+            _permessi_indietro(db, Visione.portatore_id == pg.portatore_id, prima, r.ora)
     db.flush()
     _scadenze(db, list(pg_ids))
 
@@ -241,9 +247,20 @@ def _durata(secondi: int) -> str:
 def segui_orologio(db: Session, prima: int, ora: int) -> None:
     """D269, D468: il Master regola l'orologio (una correzione dell'ora, non tempo vissuto): i presenti che erano
     all'ora del mondo la seguono; chi era avanti o indietro resta dov'era."""
-    for r in db.scalars(select(TempoVissuto).where(TempoVissuto.pg_id.is_not(None), TempoVissuto.ora == prima)):
+    for r in list(db.scalars(select(TempoVissuto).where(TempoVissuto.pg_id.is_not(None), TempoVissuto.ora == prima))):
         r.ora = ora
+        _permessi_indietro(db, Visione.portatore_id == r.portatore_id, prima, ora)
     db.flush()
+
+
+def mondo_indietro(db: Session, prima: int, ora: int) -> None:
+    """L'orologio è tornato indietro: lo seguono i permessi di chi guarda e non è un PG (D592)."""
+    _permessi_indietro(db, Visione.pg_id.is_(None), prima, ora)
+
+
+def _permessi_indietro(db: Session, cond, prima: int, ora: int) -> None:
+    from . import visione  # import locale: la visione legge i presenti
+    visione.riporta(db, cond, prima, ora)
 
 
 # ---------------------------------------------------------------- la frontiera (D470) e gli eventi (D474)

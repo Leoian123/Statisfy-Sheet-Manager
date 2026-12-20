@@ -3567,15 +3567,12 @@ class RegnoEvento(Quando, Base):
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
 
 
-_FONTI_VISIONE = ("master", "altri")
-
-
 class Visione(Base):
-    """**Una visione scritta** (D354, D371, revisione 0081): chi guarda (`osservatore`), che cosa (il `dato`, e
-    facoltativamente un suo `campo`), con che `grado` (0 nulla, 1 esiste, 2 minimo, 3 esatto, 4 intero), perché
-    (`fonte`). Le righe sono due delle quattro fonti: **il Master rivela** (`master`: vince su tutto, anche se
-    abbassa) e **saperlo da un altro** (`altri`, con chi l'ha detto in `da_*`). Le altre due (esserne parte,
-    percepire) si calcolano in lettura: app/visione.py, l'unico lettore.
+    """**Un permesso del Master** (D354, D371, D592; revisioni 0081 e 0147): chi guarda (`osservatore`), che cosa (il
+    `dato`, e facoltativamente un suo `campo`), con che `grado` (0 nulla, 1 esiste, 2 minimo, 3 esatto, 4 intero). Vince
+    su tutto, anche se abbassa. Vale **da** `dal` (compreso) **a** `al` (escluso; vuoto = finché il Master non lo
+    toglie), secondi dell'orologio letti al presente di chi guarda. Le altre fonti (esserne parte, percepire) si
+    calcolano in lettura: app/visione.py, l'unico lettore. Ciò che si sa da un altro è un `Ricordo` (D591).
     Chi guarda è esattamente uno fra un PG, un PNG, un esemplare e un'organizzazione (`regno_id`: i membri ereditano,
     D371). Il dato è esattamente uno fra un PG, un PNG, un esemplare, un'istanza di status e, dal narrativo (D373,
     revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni
@@ -3584,8 +3581,8 @@ class Visione(Base):
     regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti) e, da D507 (revisione 0122), una parte del
     testo di un oggetto (`di_parte_id`) e, da D508 (revisione 0125), un altro nome di un PNG (`di_alias_id`) e, da
     D590 (revisione 0146), di chi è in realtà una personalità (`di_identita_id`). `campo` vuoto = l'entità
-    in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
-    fonte: SQLite non confronta i NULL nei vincoli di unicità."""
+    in sé (nome, presenza). `chiave` (scritta da app/visione.py) dice la terna osservatore-dato-campo, unica con il
+    giorno d'inizio: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
     __table_args__ = (
         CheckConstraint("(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1", name="osservatore"),
@@ -3598,12 +3595,13 @@ class Visione(Base):
                         "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) "
                         "+ (di_identita_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
-        CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
+        CheckConstraint("dal >= 0 AND (al IS NULL OR al > dal)", name="periodo"),
+        UniqueConstraint("chiave", "dal", name="uq_visione_chiave_dal"),
         CheckConstraint(f"grado >= 0 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    chiave: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
+    chiave: Mapped[str] = mapped_column(String(120), nullable=False)
     portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"),
                                                      nullable=True, default=None, index=True)
     pg_id = attore("pg_id", "pg")
@@ -3657,27 +3655,29 @@ class Visione(Base):
                                                        default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
-    fonte: Mapped[str] = mapped_column(String(10), nullable=False)
-    da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
-                                                        nullable=True, default=None, index=True)
-    da_pg_id = attore("da_pg_id", "pg", "da_portatore_id")
-    da_npc_id = attore("da_npc_id", "npc", "da_portatore_id")
-    da_creatura_id = attore("da_creatura_id", "creatura", "da_portatore_id")
+    # D592 (revisione 0147): da quando e fino a quando vale
+    dal: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    al: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     at: Mapped[str] = istante()
 
 
-# D587: da dove un PG o un PNG sa una cosa. `master` e `altri` sono le fonti scritte della visione
-_FONTI_RICORDO = ("scontro", "gesto", *_FONTI_VISIONE)
+# D587, D591, D593: da dove si sa una cosa. `altri` = raccontata da qualcuno; `archivio` = letta in quello di
+# un'organizzazione
+_FONTI_RICORDO = ("scontro", "gesto", "master", "altri", "archivio")
 
 
 class Ricordo(Base):
-    """**Che cosa un PG o un PNG ha visto, com'era** (D587, D588, D593; revisione 0145): chi ricorda (`portatore_id`), che
-    cosa (una colonna per tipo di dato, come `Visione`, e il suo `campo`), a che `grado`, il `valore` visto (salvato, non
+    """**Che cosa un PG o un PNG ha visto, com'era** (D587, D588, D593; revisione 0145), o gli è stato raccontato, anche il
+    falso (D591; revisione 0147): chi ricorda (`portatore_id`; oppure `regno_id`: una voce dell'archivio di
+    un'organizzazione), che cosa (una colonna per tipo di dato, come `Visione`, e il suo `campo`), a che `grado`, il `valore` visto (salvato, non
     ricalcolato: è storia, D263) e il `nome` sotto cui la conosceva. `ora` = quando era vero, nel presente di chi ricorda;
     `vista_fino` = l'ultima ora a cui l'ha rivista uguale. Cambia qualcosa, nasce una riga nuova: le vecchie restano.
     Nasce con un dato solo; se il dato sparisce dal mondo il ricordo resta, con il nome e il valore (nessun dato pieno).
-    Uno status indica chi lo porta (campo «status»), un altro nome il suo PNG. Solo app/ricordi.py la scrive."""
+    Uno status indica chi lo porta (campo «status»), un altro nome il suo PNG. Solo app/ricordi.py la scrive.
+    **Di ciò che si sa da altri** `saputo` è il giorno in cui lo si è saputo (vuoto: visto da sé, o mostrato dal Master),
+    `ora` quello che dichiara chi racconta, `da_portatore_id` chi l'ha detto, `da_regno_id` l'archivio in cui lo si è
+    letto, `origine_id` il ricordo di chi parla: la catena, che vede solo il Master."""
     __tablename__ = "ricordo"
     __table_args__ = (
         CheckConstraint("(di_portatore_id IS NOT NULL) "
@@ -3699,10 +3699,15 @@ class Ricordo(Base):
         CheckConstraint(_in("fonte", _FONTI_RICORDO), name="fonte"),
         CheckConstraint(f"grado >= 1 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
         CheckConstraint("ora >= 0 AND vista_fino >= ora", name="ora"),
+        CheckConstraint("(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1", name="chi"),
+        CheckConstraint("fonte NOT IN ('altri', 'archivio') OR saputo IS NOT NULL", name="saputo"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), nullable=False, index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), nullable=True,
+                                                     default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
     di_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
                                                         default=None, index=True)
     di_legame_id: Mapped[int | None] = mapped_column(ForeignKey("legami.id", ondelete="SET NULL"), nullable=True,
@@ -3743,6 +3748,11 @@ class Ricordo(Base):
     da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
                                                         default=None, index=True)
     scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    saputo: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    da_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    origine_id: Mapped[int | None] = mapped_column(ForeignKey("ricordo.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, index=True)
     created_at: Mapped[str] = istante()
 

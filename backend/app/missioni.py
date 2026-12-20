@@ -1044,9 +1044,9 @@ def per_master(db: Session, m: Missione) -> dict:
     pars = partecipazioni(db, m)
     ob_ids = [o.id for o in obs] + [o.id for p in pars for o in obiettivi_di(db, partecipazione_id=p.id)]
     fi_ids = [f.id for f in fins] + [f.id for p in pars for f in finali_di(db, partecipazione_id=p.id)]
-    righe = db.scalars(select(Visione).where(Visione.fonte == V.MASTER, or_(
+    righe = V.in_corso(db, db.scalars(select(Visione).where(or_(
         Visione.di_missione_id == m.id, Visione.di_obiettivo_id.in_(ob_ids or [-1]),
-        Visione.di_finale_id.in_(fi_ids or [-1]))).order_by(Visione.id))
+        Visione.di_finale_id.in_(fi_ids or [-1]))).order_by(Visione.id)))
     return {**_base_api(db, m), "obiettivi": [_obiettivo_api(o) for o in obs],
             "finali": [_finale_api(db, f) for f in fins],
             "partecipazioni": [_partecipazione_api(db, p) for p in pars],
@@ -2066,7 +2066,7 @@ def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> tuple[Character | Reg
     el = {"missione_id": missione, "obiettivo_id": obiettivo, "finale_id": finale}[col](db, eid)
     oss = db.get(Character if chi == "pg_id" else Regno, sid)
     if dati.conosce is None:  # D373: una riga di visione del Master; tolta, torna la regola
-        r = db.scalar(select(Visione).where(Visione.chiave == V.chiave_di(oss, el, "", V.MASTER)))
+        r = V.riga(db, oss, el)
         if r is not None:
             V.togli(db, r.id)
     else:

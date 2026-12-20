@@ -5,7 +5,6 @@ from typing import Literal
 
 from .. import visione
 from .base import Forma, campo
-from .comuni import TipoPortatore
 
 type TipoOss = Literal[*visione.OSSERVATORI]
 
@@ -25,12 +24,6 @@ class VisioneDato(Forma):
     nome: str
 
 
-class VisioneDa(Forma):
-    tipo: TipoPortatore
-    id: int
-    nome: str
-
-
 class Visione(Forma):
     id: int
     osservatore: VisioneOsservatore
@@ -38,8 +31,9 @@ class Visione(Forma):
     campo: str
     grado: int
     nome_grado: str
-    fonte: Literal[*visione.FONTI]
-    da: VisioneDa | None
+    dal: int = campo("da quando vale, in secondi dell'orologio di gioco (D592)")
+    al: int | None = campo("fino a quando è valsa; null se il Master non l'ha tolta")
+    vale: bool = campo("vale adesso, al presente di chi guarda")
     nota: str
     at: str
 
@@ -65,6 +59,7 @@ class ScelteDati(Forma):
 class Scelte(Forma):
     osservatori: list[ScelteOsservatori]
     dati: list[ScelteDati]
+    ora: int = campo("l'ora di gioco, da cui si parte per scegliere un altro giorno (D592)")
 
 
 class Fonte(Forma):

@@ -220,6 +220,7 @@ def _sposta(db: Session, c: Campaign, ora: int, segue: bool = False) -> int:
     db.flush()
     if segue:  # D269, D468: una correzione dell'ora; i presenti all'ora del mondo la seguono
         presenti.segui_orologio(db, prima, ora)
+    presenti.mondo_indietro(db, prima, ora)
     for nome, fn in _reazioni_orologio():
         if nome in _CON_PRIMA:
             fn(db, ora, prima)

@@ -34,6 +34,7 @@ export interface VisioneIn {
   campo?: string;
   grado: number;
   nota?: string;
+  dal?: number;  // D592: da quando vale; senza, da adesso
 }
 
 const solo = <T extends string>(r: Rif<T>) => ({ tipo: r.tipo, id: r.id });
@@ -44,7 +45,7 @@ export const visioneApi = {
     request<ElencoVisioni>("GET", dato ? `${V}?dato_tipo=${enc(dato.tipo)}&dato_id=${enc(dato.id)}` : V),
   scelte: () => request<Scelte>("GET", `${V}/scelte`),
   scrivi: (b: VisioneIn) =>
-    request<Visione>("PUT", V, { osservatore: solo(b.osservatore), dato: solo(b.dato), campo: b.campo ?? "", grado: b.grado, nota: b.nota ?? "" }),
+    request<Visione>("PUT", V, { osservatore: solo(b.osservatore), dato: solo(b.dato), campo: b.campo ?? "", grado: b.grado, nota: b.nota ?? "", dal: b.dal }),
   togli: (id: number) => request<void>("DELETE", `${V}/${enc(id)}`),
   spiega: (osservatore: Rif<TipoOss>, dato: Rif<TipoDatoVisione>, campo = "") =>
     request<Risposte["VisioneSpiegaNuovoEsito"]>("POST", `${V}/spiega`, { osservatore: solo(osservatore), dato: solo(dato), campo }),

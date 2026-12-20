@@ -8,6 +8,7 @@ import { organizzazioniGiocatoreApi, type OrganizzazionePg } from "../../api/org
 import {
   dettaglioOrganizzazione, haDettagli, ordinaOrganizzazioni, testoMembro, testoOrganizzazioniCompatto,
 } from "../../lib/organizzazioniGiocatore";
+import { Archivio } from "../Archivio";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import "../../styles/regni.css";
@@ -50,7 +51,7 @@ export function OrganizzazioniCompatte({ pgId }: { pgId: number }) {
 
 /** Aperta al clic (scelta 4280): la descrizione, il capo e gli altri membri con il rango (la lista scorre nel suo
  *  riquadro). Per i tipi con la cittadinanza il server non manda i membri: il regno ha la sua pagina. */
-function DettagliOrganizzazione({ o }: { o: OrganizzazionePg }) {
+function DettagliOrganizzazione({ o, pgId }: { o: OrganizzazionePg; pgId: number }) {
   return (
     <div className="og-det">
       {o.descrizione?.trim() ? <p className="small og-desc">{o.descrizione}</p> : null}
@@ -74,6 +75,7 @@ function DettagliOrganizzazione({ o }: { o: OrganizzazionePg }) {
             ))}
           </ul>
         </>}
+      {!o.archiviata && <Archivio orgId={o.id} pgId={pgId} />}
     </div>
   );
 }
@@ -96,15 +98,15 @@ export function LeMieOrganizzazioni({ pgId, nome }: { pgId: number; nome: string
               <span className="xs muted rg-sub">{o.tipo?.nome ?? ""}</span>
               {o.rango ? <span className="chip gold xs og-rango">{o.rango.nome}</span> : null}
             </>;
-            if (!haDettagli(o)) return <li key={o.id} className="rg-row" tabIndex={0} title={dettaglioOrganizzazione(o)}>{riga}</li>;
+            if (!haDettagli(o) && o.archiviata) return <li key={o.id} className="rg-row" tabIndex={0} title={dettaglioOrganizzazione(o)}>{riga}</li>;
             const su = aperta === o.id;
             return (
               <li key={o.id} className="og-org">
-                <button type="button" className="rg-row rg-btn" aria-expanded={su} title={`${dettaglioOrganizzazione(o)}\n\nClic: ${su ? "chiudi" : "descrizione, capo e membri"}`}
+                <button type="button" className="rg-row rg-btn" aria-expanded={su} title={`${dettaglioOrganizzazione(o)}\n\nClic: ${su ? "chiudi" : "descrizione, capo, membri e archivio"}`}
                   onClick={() => setAperta(su ? null : o.id)}>
                   {riga}<span className="xs muted og-giu" aria-hidden="true">{su ? "▴" : "▾"}</span>
                 </button>
-                {su && <DettagliOrganizzazione o={o} />}
+                {su && <DettagliOrganizzazione o={o} pgId={pgId} />}
               </li>
             );
           })}

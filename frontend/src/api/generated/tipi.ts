@@ -499,6 +499,16 @@ export interface components {
             id?: number;
             nome: string;
         };
+        ArchivioOrganizzazione: {
+            organizzazione: components["schemas"]["Ascoltatore"];
+            voci: components["schemas"]["VoceArchivio"][];
+        };
+        Ascoltatore: {
+            /** @enum {string} */
+            tipo: "pg" | "npc" | "creatura" | "organizzazione";
+            id: number;
+            nome: string;
+        };
         /** @enum {string} */
         Aspetto: "barra" | "tacche";
         AssignPreview: {
@@ -6396,26 +6406,42 @@ export interface components {
         /** @description Ciò che si è visto, com'era: non si aggiorna da solo (D587, D588). */
         Ricordo: {
             id: number;
-            /** @description di che cosa è; null se non c'è più: il ricordo resta */
+            /** @description di che cosa è; null se non c'è più (il ricordo resta) o se lo si sa da altri: si ha il nome che è stato detto, non di chi si parlava */
             su: components["schemas"]["RicordoSu"] | null;
             /** @description il nome sotto cui la si conosceva allora («????» compreso) */
             nome: string;
             /** @description il campo della visione; vuoto = chi è, o il dato in sé */
             campo: string;
             campo_nome: string;
-            grado: number;
             /** @description ciò che si è visto, a quel grado */
             testo: string;
             /** @description quando era vero, in secondi dell'orologio di gioco */
             ora: number;
             /** @description l'ultima ora a cui l'ha rivista uguale */
             vista_fino: number;
+            /** @description quando l'ha saputo da altri; `ora` è allora il giorno che dichiara chi racconta */
+            saputo: number | null;
             /** @enum {string} */
-            fonte: "scontro" | "gesto" | "master" | "altri";
+            fonte: "scontro" | "gesto" | "master" | "altri" | "archivio";
             come: string;
             scontro: string | null;
             /** @description chi gliel'ha detto, con il nome che conosce */
             da: string | null;
+            /** @description l'organizzazione nel cui archivio l'ha letto (D593) */
+            archivio: string | null;
+            /** @description falso per le missioni, che si condividono (D267) */
+            si_racconta: boolean;
+            /** @description solo per il Master: da quale ricordo viene, e quello da quale */
+            catena?: components["schemas"]["RicordoCatena"][];
+        };
+        /** @description Il ricordo da cui viene un racconto (D591), dal più vicino. */
+        RicordoCatena: {
+            id: number;
+            chi: string;
+            nome: string;
+            testo: string;
+            ora: number;
+            come: string;
         };
         RicordoSu: {
             /** @enum {string} */
@@ -6738,6 +6764,8 @@ export interface components {
         Scelte: {
             osservatori: components["schemas"]["ScelteOsservatori"][];
             dati: components["schemas"]["ScelteDati"][];
+            /** @description l'ora di gioco, da cui si parte per scegliere un altro giorno (D592) */
+            ora: number;
         };
         ScelteDati: {
             tipo: components["schemas"]["TipoDatoVisione"];
@@ -8168,16 +8196,14 @@ export interface components {
             campo: string;
             grado: number;
             nome_grado: string;
-            /** @enum {string} */
-            fonte: "master" | "altri";
-            da: components["schemas"]["VisioneDa"] | null;
+            /** @description da quando vale, in secondi dell'orologio di gioco (D592) */
+            dal: number;
+            /** @description fino a quando è valsa; null se il Master non l'ha tolta */
+            al: number | null;
+            /** @description vale adesso, al presente di chi guarda */
+            vale: boolean;
             nota: string;
             at: string;
-        };
-        VisioneDa: {
-            tipo: components["schemas"]["TipoPortatore"];
-            id: number;
-            nome: string;
         };
         VisioneDato: {
             tipo: components["schemas"]["TipoDatoVisione"];
@@ -8459,6 +8485,21 @@ export interface components {
         VocabolarioZone: {
             zona: string;
             nome?: string | null;
+        };
+        /** @description Una voce dell'archivio di un'organizzazione: il testo c'è dopo averla letta (per il Master sempre). */
+        VoceArchivio: {
+            id: number;
+            nome: string;
+            campo_nome: string;
+            /** @description il giorno della notizia, secondo chi l'ha depositata */
+            ora: number;
+            /** @description quando è stata depositata */
+            saputo: number;
+            da: string | null;
+            letta: boolean;
+            testo: string | null;
+            /** @description solo per il Master */
+            catena?: components["schemas"]["RicordoCatena"][];
         };
         VoceCalendario: {
             chiave: string;

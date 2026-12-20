@@ -2140,7 +2140,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
-| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `di_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `di_legame_id` | INTEGER | sì |  | → `legami.id` ON DELETE SET NULL |
 | `di_segreto_id` | INTEGER | sì |  | → `segreti_legami.id` ON DELETE SET NULL |
@@ -2165,14 +2166,20 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `fonte` | VARCHAR(10) | no |  |  |
 | `da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `scontro_id` | INTEGER | sì |  | → `scontri.id` ON DELETE SET NULL |
+| `saputo` | INTEGER | sì |  |  |
+| `da_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
+| `origine_id` | INTEGER | sì |  | → `ricordo.id` ON DELETE SET NULL |
 | `created_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_ricordo_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
+- CHECK `ck_ricordo_chi`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
 - CHECK `ck_ricordo_dato`: `(di_portatore_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) <= 1`
-- CHECK `ck_ricordo_fonte`: `fonte IN ('scontro', 'gesto', 'master', 'altri')`
+- CHECK `ck_ricordo_fonte`: `fonte IN ('scontro', 'gesto', 'master', 'altri', 'archivio')`
 - CHECK `ck_ricordo_grado`: `grado >= 1 AND grado <= 4`
 - CHECK `ck_ricordo_ora`: `ora >= 0 AND vista_fino >= ora`
+- CHECK `ck_ricordo_saputo`: `fonte NOT IN ('altri', 'archivio') OR saputo IS NOT NULL`
 - INDEX `ix_ricordo_da_portatore_id`: `da_portatore_id`
+- INDEX `ix_ricordo_da_regno_id`: `da_regno_id`
 - INDEX `ix_ricordo_di_evento_id`: `di_evento_id`
 - INDEX `ix_ricordo_di_finale_id`: `di_finale_id`
 - INDEX `ix_ricordo_di_innesco_id`: `di_innesco_id`
@@ -2188,7 +2195,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_ricordo_di_seggio_id`: `di_seggio_id`
 - INDEX `ix_ricordo_di_segreto_id`: `di_segreto_id`
 - INDEX `ix_ricordo_di_vassallaggio_id`: `di_vassallaggio_id`
+- INDEX `ix_ricordo_origine_id`: `origine_id`
 - INDEX `ix_ricordo_portatore_id`: `portatore_id`
+- INDEX `ix_ricordo_regno_id`: `regno_id`
 - INDEX `ix_ricordo_scontro_id`: `scontro_id`
 
 ## `rientro`
@@ -2967,18 +2976,17 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `di_identita_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
-| `fonte` | VARCHAR(10) | no |  |  |
-| `da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
+| `dal` | INTEGER | no | 0 |  |
+| `al` | INTEGER | sì |  |  |
 | `nota` | VARCHAR(500) | no |  |  |
 | `at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
 - CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) + (di_identita_id IS NOT NULL) = 1`
-- CHECK `ck_visione_fonte`: `fonte IN ('master', 'altri')`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`
 - CHECK `ck_visione_osservatore`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
-- UNIQUE `uq_visione_chiave`: `chiave`
-- INDEX `ix_visione_da_portatore_id`: `da_portatore_id`
+- CHECK `ck_visione_periodo`: `dal >= 0 AND (al IS NULL OR al > dal)`
+- UNIQUE `uq_visione_chiave_dal`: `chiave`, `dal`
 - INDEX `ix_visione_di_alias_id`: `di_alias_id`
 - INDEX `ix_visione_di_evento_id`: `di_evento_id`
 - INDEX `ix_visione_di_finale_id`: `di_finale_id`

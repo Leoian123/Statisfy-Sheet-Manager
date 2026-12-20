@@ -1,4 +1,4 @@
-/* Mondo → Visione (solo Master, D354 passo 5): tutte le visioni scritte (il Master rivela o nega; «gliel'ha detto»),
+/* Mondo → Visione (solo Master, D354 passo 5): tutte le visioni scritte (il Master rivela o nega),
    da filtrare per chi guarda, per tipo di dato o per testo, da togliere; a destra il modulo per scriverne una nuova e
    «Perché vede così?». Lo stesso modulo si apre con «Rivela a…» accanto a PNG, combattenti, legami, missioni e
    relazioni. Le regole (fonti, gradi, chi è parte) le decide il server (app/visione.py). */
@@ -38,7 +38,7 @@ export function Visione() {
   return (
     <div className="vi-pagina">
       <Win title="Visioni scritte">
-        <p className="hint">Chi vede che cosa oltre a ciò che dicono le regole: le righe del Master (vincono su tutto, anche quando nascondono) e ciò che un PG ha saputo da qualcuno. Esserne parte, percepire e la partenza non sono righe: li dice «Perché vede così?».</p>
+        <p className="hint">Chi vede che cosa oltre a ciò che dicono le regole: i permessi del Master (vincono su tutto, anche quando nascondono). Ciò che si sa da qualcuno sta fra i ricordi. Esserne parte, percepire e la partenza non sono righe: li dice «Perché vede così?».</p>
         <div className="vi-filtri">
           <select className="input" value={chi} onChange={(e) => setChi(e.target.value)} aria-label="Chi guarda">
             <option value="">Chiunque guardi</option>
@@ -58,7 +58,7 @@ export function Visione() {
           </div>
         )}
       </Win>
-      <Win title="Nuova visione">
+      <Win title="Nuovo permesso o notizia">
         {errore && <InlineError message={errore} />}
         {scelte ? <ModuloVisione scelte={scelte} onScritta={() => setNonce((n) => n + 1)} /> : !errore && <Loading />}
       </Win>

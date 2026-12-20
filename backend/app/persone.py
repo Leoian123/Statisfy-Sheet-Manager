@@ -92,7 +92,7 @@ def _ripunta(db: Session, e: CreaturaIstanza, n: Npc) -> None:
         oss = V._portatore_di(db, v, V._COL_OSS)
         dat = V._portatore_di(db, v, V._COL_DATO)
         if oss is not None and dat is not None:
-            v.chiave = V.chiave_di(oss, dat, v.campo, v.fonte)
+            v.chiave = V.chiave_di(oss, dat, v.campo)
     db.flush()
 
 

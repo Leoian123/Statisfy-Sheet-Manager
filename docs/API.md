@@ -926,10 +926,19 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
   `personalita` = `{corpo, in_scena_id, tutte, sanno}` o null. Nella mappa di chi lo sa le personalità sono un nodo solo, con
   `personalita: [{id, nome}]`. In uno scontro chi gioca riceve sempre l'id della personalità in scena.
 - **I ricordi** (D587, revisione 0145): `GET /api/ricordi?tipo=pg|npc&id=[&su_tipo=&su_id=]` → `[{id, su: {tipo, id}|null, nome,
-  campo, campo_nome, grado, testo, ora, vista_fino, fonte, come, scontro, da}]`, dal più recente; `su` è vuoto se la cosa non c'è
-  più. Il giocatore legge quelli dei suoi PG, il Master anche quelli dei PNG. `DELETE /api/ricordi/{id}` (Master) → 204.
+  campo, campo_nome, testo, ora, vista_fino, saputo, fonte, come, scontro, da, archivio, si_racconta, catena?}]`, dal più recente;
+  `su` è vuoto se la cosa non c'è più, o se la si sa da altri (`saputo` = quando; D591). `catena` solo al Master. Il giocatore legge quelli dei suoi PG, il Master anche quelli dei PNG. `DELETE /api/ricordi/{id}` (Master) → 204.
   Nascono da soli: alla chiusura di uno scontro, con un gesto, con una rivelazione del Master. Il registro di uno scontro e
   il racconto della sessione danno al giocatore i nomi e i gradi di allora (D588).
+- **Raccontare** (D591, revisione 0147): `GET /api/ricordi/ascoltatori?tipo=&id=` → `[{tipo: pg|npc|organizzazione, id, nome}]`, a chi
+  può raccontare quel PG (o, per il Master, quel PNG). `POST /api/ricordi/{id}/racconta` `{da: {tipo, id}, a: {tipo, id}, nome?, testo?,
+  ora?}` → 204: nasce un ricordo di chi ascolta, con ciò che è stato cambiato; a un'organizzazione, una voce del suo archivio.
+  404 se `a` non è fra gli ascoltatori; 422 per una missione (D267) o un racconto vuoto.
+- **Una notizia del Master** (D592): `POST /api/ricordi/notizie` `{a, dato: {tipo, id}, campo?, grado?, da?, testo?, ora?}` → 204. Senza
+  `testo`, com'è adesso al grado chiesto (1–4). Non dà nessun permesso.
+- **Gli archivi** (D593): `GET /api/ricordi/archivi/{id}?tipo=&chi=` → `{organizzazione, voci: [{id, nome, campo_nome, ora, saputo, da,
+  letta, testo|null, catena?}]}` come li scorre chi ne fa parte; senza `chi`, tutto (Master). `POST …/leggi` `{chi: {tipo, id}, voci:
+  [id]}` → lo stesso, con quelle voci lette. 404 a chi non ne fa parte.
 - `POST /api/legami/png` (Master) `{nome, ruolo?, luogo?, nota?}` → 201 nodo: PNG creato sul momento, finisce nell'archivio.
 - `POST /api/legami/persone` `{char_id, nome ≤60, nota ≤300}` → 201 nodo (60 per PG, nomi unici per mappa).
   `PATCH /api/legami/persone/{id}` `{nome, nota, version}`; solo Master `{npc_id}` o `{scollega: true}`.
@@ -3185,16 +3194,18 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   `statistiche`, `livello`, `difese`, `status`, `abilita` (di uno status solo `""`).
 - `GET /api/visione?tipo=&id=` → `{visioni: [Visione], gradi, campi}`: tutte, o solo le righe di un osservatore
   (non quelle ereditate). `Visione = {id, osservatore: {tipo, id, nome}, dato: {tipo, id, nome}, campo, grado,
-  nome_grado, fonte, da: {tipo, id, nome} | null, nota, at}`.
-- `PUT /api/visione` `{osservatore: Chi, dato: Cosa, campo?, grado, fonte?: master|altri, da?: {tipo: pg|npc, id},
-  nota?}` → `Visione`. Una per osservatore, dato, campo e fonte: la stessa terna la cambia. `master` (il Master
-  rivela) vince su ogni altra fonte, anche se abbassa; `altri` (saperlo da un altro, `da` solo qui) alza soltanto.
-  Campo sconosciuto, grado fuori scala, `da` con `master`, un campo su uno status → 422; chi o cosa che non c'è → 404.
-- `DELETE /api/visione/{id}` → 204 (404 se non c'è).
+  nome_grado, nota, dal, al, vale, at}`: dalla 0147 (D592) una riga è un permesso del Master, da `dal` ad `al` (null =
+  finché non lo toglie); `vale` = se vale adesso, al presente di chi guarda.
+- `PUT /api/visione` `{osservatore: Chi, dato: Cosa, campo?, grado, nota?, dal?}` → `Visione`. Il permesso vince su
+  ogni altra fonte, anche se abbassa. Senza `dal`, da adesso. Un grado nuovo chiude il permesso di prima e ne apre un
+  altro; nello stesso momento lo cambia. Ciò che si sa da un altro è un ricordo (D591), non una riga di qui.
+  Campo sconosciuto, grado fuori scala, un campo su uno status → 422; chi o cosa che non c'è → 404.
+- `DELETE /api/visione/{id}` → 204 (404 se non c'è): da adesso non vale più e resta fra i finiti; uno già finito, o mai
+  cominciato, sparisce.
 - `POST /api/visione/spiega` `{osservatore: Chi, dato: Cosa, campo?}` → `{osservatore, dato, campo, grado,
-  nome_grado, fonti: [{fonte: master|parte|compagno|altri|partenza, grado, nome_grado, perche, riga_id}]}`, la fonte
+  nome_grado, fonti: [{fonte: master|parte|compagno|partenza, grado, nome_grado, perche, riga_id}]}`, la fonte
   che vale per prima. Senza riga del Master: sé stesso e il proprio famiglio interi, un compagno di gruppo vita e
-  risorse esatte, le righe `altri`, il grado di partenza (regole `visione_partenza_<campo>`). Di uno status senza
+  risorse esatte, il grado di partenza (regole `visione_partenza_<campo>`). Di uno status senza
   riga: esatto se visibile, nulla se nascosto (D53).
 
 ### La visione nello scontro e nel gesto (D354, passo 2)
@@ -3230,7 +3241,7 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 
 - **`PUT /api/visione`**: il `dato` può essere anche `legame`, `segreto`, `missione`, `obiettivo`, `finale`,
   `relazione` (fra regni): sì/no, `campo` vuoto, `grado` 0 o 3 (altrimenti 422). Un'organizzazione come osservatore
-  vale per i suoi membri. `POST /api/visione/spiega` dice il perché (`master`, `parte`, `partenza`, `altri`).
+  vale per i suoi membri. `POST /api/visione/spiega` dice il perché (`master`, `parte`, `partenza`).
 - **Legami e segreti**: le rotte di sempre (`visibilita`/`visibile_a`, `rivelato_a`, `…/rivela`, `…/nascondi`)
   scrivono righe di visione sui PG; nelle risposte del Master `visibile_a` e `rivelato_a` sono i PG con una riga.
 - **Missioni**: `PUT /api/missioni/conoscenza` scrive o toglie una riga; `GET /api/missioni/{id}` accetta `?pg_id=`.
@@ -3273,7 +3284,7 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 
 ### L'interfaccia del Master sulla visione (D354 passo 5, D374)
 
-- **`GET /api/visione/scelte`** (solo il Master): `{osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}]}`, per
+- **`GET /api/visione/scelte`** (solo il Master): `{osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}], ora}`, per
   scegliere chi guarda e che cosa nella pagina «Visione» e nella finestra «Rivela a…».
 - **`GET /api/visione?dato_tipo=&dato_id=`**: solo le righe su quel dato.
 - **`GET /api/scontri/attivo?guarda_pg=`** (solo il Master): lo scontro come lo vede quel PG; `guarda_come: {id, nome}`

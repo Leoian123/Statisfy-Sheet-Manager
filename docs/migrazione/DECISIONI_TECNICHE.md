@@ -2896,6 +2896,8 @@ Realizza **D587** (l'autore, 20/12: «Confermo tutte»; domanda M6 dello studio 
 
 ## D588-T — I ricordi e il passato che resta com'era (parte tecnica)
 
+> **Precisata da D591-T.** Ciò che si sa da un altro, e gli archivi delle organizzazioni.
+
 Realizza **D587**, **D588** e, per PG e PNG, **D593**; precisa D587-T. Revisione 0145. L'autore, 20/12: «Trova le tensioni,
 giro di triz per chiuderle senza aspettare la mia conferma e costruisci».
 
@@ -2976,6 +2978,53 @@ cambiare.
 - **Le rotte**: `POST` e `DELETE /api/png/schede/{id}/personalita`, `PUT …/in-scena`, `PUT …/identita`.
 - **Interfaccia**: «Personalità» nella scheda del PNG; sulla mappa di chi sa, un nodo solo «Robin Rassolf / Diapason».
 - Test: `test_d589_personalita.py`, `d589.test.ts`.
+
+---
+
+## D591-T — Raccontare, il permesso e la notizia, gli archivi (parte tecnica)
+
+Realizza **D591**, **D592** e, per le organizzazioni, **D593**; precisa D354 e D588-T. Revisione 0147. L'autore, 20/12:
+«Trova le tensioni, giro di triz per chiuderle senza aspettare la mia conferma e costruisci», poi «Sì, costruiscilo».
+
+**Da confermare**: le dodici scelte qui sotto sono state prese senza l'autore. Ognuna dice l'alternativa e quanto costa
+cambiare.
+
+1. **«Saperlo da un altro» esce dalla visione**: la visione dice che cosa si vede adesso, e la scrive solo il Master; ciò che
+   si è sentito dire è un ricordo. Le righe di quel tipo si tolgono (nel database vero non ce n'era nessuna). *Alternativa:*
+   tenerle, ma si aggiornerebbero da sole, contro D591. Costo: medio.
+2. **Il permesso si legge al presente di chi guarda**: un PG al suo; PNG ed esemplari all'orologio del mondo; chi lo riceve
+   dalla sua organizzazione, al proprio presente. Costo: basso.
+3. **Togliere un permesso lo chiude**, e resta fra i «finiti» finché il Master non lo dimentica. Cambiare il grado ne apre uno
+   nuovo e chiude quello di prima. «Annulla» e la correzione dell'orologio riportano indietro anche le sue date.
+   *Alternativa:* cancellarlo, ma chi è indietro perderebbe ciò che allora vedeva. Costo: basso.
+4. **Chi ascolta riceve le parole, non il filo**: il nome che gli è stato detto, e non di chi si parlava davvero. I racconti si
+   raggruppano per nome. Altrimenti una bugia sul nome, o una personalità (D589), si tradirebbero da sole. *Limite:* due
+   persone con lo stesso nome finiscono sotto un titolo solo. Costo: medio.
+5. **Ogni racconto è un ricordo a sé**, e non si fonde con ciò che si è visto: averlo sentito dire non è averlo visto. La
+   cronaca usa solo ciò che si è visto. Costo: basso.
+6. **Raccontando si cambiano il nome, il testo e il giorno**, ed è testo libero (fino a 500 caratteri). *Alternativa:* scegliere
+   un valore falso da un elenco, più rigido. Costo: basso.
+7. **Un giocatore racconta a chi il suo PG conosce**: i PG a cui può passare un oggetto (D504), i PNG che ha incontrato (D586),
+   le sue organizzazioni. Per un PNG racconta il Master, a chiunque. *Alternativa:* a tutti. Costo: basso.
+8. **Raccontare a chi vive più avanti o più indietro avvisa il Master** (D473), e non si vieta: il programma non giudica se i
+   due potevano parlarsi. Costo: basso.
+9. **Dell'archivio si scorre l'indice, e leggere è un fatto di gioco**: l'indice dice di che cosa parla una voce, chi l'ha
+   depositata e quando; il testo compare leggendola, e diventa un ricordo. È ciò che «ha già letto» chi esce (D593).
+   *Alternativa:* ricordare tutto ciò che c'è il giorno in cui si esce. Costo: medio.
+10. **Chi è indietro nel tempo non trova ciò che sarà depositato dopo**, come per i permessi (D592). Costo: basso.
+11. **«Glielo dici» può essere vero o falso, e può dirlo qualcuno**: senza testo il programma scrive com'è la cosa adesso, al
+    grado scelto; un PNG può fare da voce. A un'organizzazione, la notizia va nell'archivio. Costo: basso.
+12. **Chi riceve un racconto o una notizia lo trova fra le novità.** Se il Master lo toglie, nessuna novità lo dice. Le voci
+    nuove di un archivio non danno una novità. Costo: basso.
+
+- **Le colonne**: `visione.dal` e `visione.al` (via `fonte` e `da_portatore_id`); `ricordo.regno_id` (l'archivio), `saputo`,
+  `da_regno_id` (dove l'ha letto), `origine_id` (da quale ricordo viene: la catena, solo al Master).
+- **Il codice**: `app/passaparola.py`; i ricordi li scrive sempre `app/ricordi.py`.
+- **Le rotte**: `GET /api/ricordi/ascoltatori`, `POST /api/ricordi/{id}/racconta`, `POST /api/ricordi/notizie`,
+  `GET /api/ricordi/archivi/{id}`, `POST …/leggi`.
+- **Interfaccia**: «Racconta» su ogni ricordo; «Può vederlo» e «Glielo dici» dove il Master rivela; «Archivio» nella pagina
+  delle organizzazioni.
+- Test: `test_d591_passaparola.py`, `ricordi.test.ts`.
 
 ---
 

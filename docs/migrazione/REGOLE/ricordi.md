@@ -1,7 +1,7 @@
 # I ricordi e il passato
 
-Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0145). Fra parentesi la
-decisione da cui viene. Le scelte di D588-T sono da confermare dall'autore.
+Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0147). Fra parentesi la
+decisione da cui viene. Le scelte di D588-T e D591-T sono da confermare dall'autore.
 
 Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_VISIONE.md); gli incontri → [legami](legami.md).
 
@@ -15,6 +15,33 @@ Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_
 - Un ricordo resta anche se la cosa sparisce dal programma. Lo toglie solo il Master (D587, D588-T). — test: `test_d587_ricordi.py::test_d587_un_ricordo_resta_quando_la_cosa_sparisce_e_lo_toglie_il_master`
 - Un giocatore legge i ricordi dei suoi PG; il Master tutti, anche quelli dei PNG (D587). — test: `test_d587_ricordi.py::test_d587_ognuno_legge_i_ricordi_dei_suoi`
 
+## Raccontare
+
+- **Chi gioca racconta un ricordo del suo PG a chi il PG conosce**: diventa un ricordo di chi ascolta, con la sua data, e non si aggiorna (D591). — test: `test_d591_passaparola.py::test_d591_un_racconto_e_un_ricordo_di_chi_ascolta`, `::test_d591_si_racconta_solo_un_ricordo_proprio_a_chi_si_conosce`
+- **Si può mentire** su nome, contenuto e giorno. Chi ascolta vede chi gliel'ha detto, quando e il giorno dichiarato; nessun avviso (D591). — test: `test_d591_passaparola.py::test_d591_mentire_non_lascia_segni_a_chi_ascolta`
+- Chi ascolta riceve il nome che gli è stato detto, non di chi si parlava davvero (D591-T). — test: `test_d591_passaparola.py::test_d591_il_racconto_non_svela_di_chi_si_parla`
+- Averlo sentito dire non è averlo visto: un racconto non si fonde con i ricordi propri (D591-T). — test: `test_d591_passaparola.py::test_d591_un_racconto_non_si_confonde_con_cio_che_si_vede`
+- **Il Master vede tutta la catena**: da quale ricordo viene un racconto, e quello da quale (D591). — test: `test_d591_passaparola.py::test_d591_il_master_vede_tutta_la_catena`
+- Le missioni non si raccontano: si condividono (D267, D591). — test: `test_d591_passaparola.py::test_d591_un_racconto_a_vuoto_o_una_missione_non_passano`
+- Raccontare a chi vive più avanti avvisa il Master (D473, D591-T). — test: `test_d591_passaparola.py::test_d591_raccontare_a_chi_vive_piu_avanti_avvisa_il_master`
+- Chi riceve un racconto o una notizia lo trova fra le novità (D591-T). — test: `test_d591_passaparola.py::test_d591_chi_ascolta_lo_trova_fra_le_novita`
+
+## Il permesso e la notizia del Master
+
+- **«Può vederlo»**: un permesso con un giorno d'inizio e uno di fine. Chi è indietro nel tempo non vede ciò che sarà rivelato dopo (D592). — test: `test_d591_passaparola.py::test_d592_chi_e_indietro_non_vede_cio_che_sara_rivelato_dopo`
+- Tolto il permesso, non si vede più; i ricordi restano (D588, D592). — test: `test_d591_passaparola.py::test_d592_togliere_un_permesso_lo_chiude_e_i_ricordi_restano`
+- Un grado nuovo apre un permesso nuovo e chiude quello di prima (D591-T). — test: `test_d591_passaparola.py::test_d592_un_permesso_nuovo_tiene_la_storia_di_quello_di_prima`
+- «Annulla» non toglie ciò che il Master ha rivelato nel frattempo (D591-T). — test: `test_d591_passaparola.py::test_d592_annulla_non_toglie_cio_che_il_master_ha_rivelato`
+- **«Glielo dici»**: una notizia, vera o falsa, che lascia solo un ricordo (D592). — test: `test_d591_passaparola.py::test_d592_una_notizia_lascia_solo_un_ricordo`, `::test_d592_una_notizia_ha_il_grado_che_sceglie_il_master`
+
+## L'archivio di un'organizzazione
+
+- **I membri vi depositano un ricordo, anche falso**, e solo loro lo leggono (D593). — test: `test_d591_passaparola.py::test_d593_deposita_e_legge_solo_chi_ne_fa_parte`
+- Si scorre l'indice; leggere una voce ne lascia un ricordo (D591-T). — test: `test_d591_passaparola.py::test_d593_si_scorre_l_indice_e_leggere_lascia_un_ricordo`
+- **Chi esce tiene ciò che ha già letto** (D593). — test: `test_d591_passaparola.py::test_d593_chi_esce_tiene_cio_che_ha_letto`
+- Chi è indietro nel tempo non trova ciò che vi sarà depositato dopo (D591-T). — test: `test_d591_passaparola.py::test_d593_chi_e_indietro_non_trova_cio_che_vi_sara_depositato_dopo`
+- Una notizia del Master a un'organizzazione va nel suo archivio (D591-T). — test: `test_d591_passaparola.py::test_d593_una_notizia_a_un_organizzazione_va_nel_suo_archivio`
+
 ## Il passato
 
 - **Una capacità o una rivelazione vale da allora in poi**: le righe già scritte del registro restano com'erano (D588). — test: `test_visione_scontro.py::test_d588_il_master_rivela_e_le_righe_di_prima_restano_com_erano`
@@ -27,6 +54,4 @@ Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_
 
 ## Da fare nel programma
 
-- Raccontare un ricordo, anche falso, e dare un permesso o una notizia (D591, D592).
-- L'archivio delle organizzazioni (D593).
 - I luoghi a gradi e «esiste» (D595, D596).

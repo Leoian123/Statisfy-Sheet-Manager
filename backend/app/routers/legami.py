@@ -268,18 +268,16 @@ class Ctx:
     def rivelati(self, dat) -> list[int]:
         """I PG a cui il Master l'ha rivelato (una riga sua, D373): per le rotte del Master."""
         col = Visione.di_legame_id if isinstance(dat, Legame) else Visione.di_segreto_id
-        return sorted(self.db.scalars(select(Visione.pg_id).where(
-            col == dat.id, Visione.fonte == V.MASTER, Visione.campo == "", Visione.pg_id.is_not(None),
-            Visione.grado >= V.ESATTO)))
+        return sorted(r.pg_id for r in V.in_corso(self.db, self.db.scalars(select(Visione).where(
+            col == dat.id, Visione.campo == "", Visione.pg_id.is_not(None), Visione.grado >= V.ESATTO))))
 
     def rivela_a(self, dat, quali: list[int]) -> None:
         """Il Master lo rivela esattamente a quei PG (D370, D373): toglie le sue righe sugli altri PG, scrive le nuove."""
         quali, prima = set(quali), self.rivelati(dat)
         col = Visione.di_legame_id if isinstance(dat, Legame) else Visione.di_segreto_id
-        for r in list(self.db.scalars(select(Visione).where(col == dat.id, Visione.fonte == V.MASTER,
-                                                            Visione.pg_id.is_not(None)))):
+        for r in V.in_corso(self.db, self.db.scalars(select(Visione).where(col == dat.id, Visione.pg_id.is_not(None)))):
             if r.pg_id not in quali:
-                self.db.delete(r)
+                V.togli(self.db, r.id)
         for pid in sorted(quali):
             if pid in self.pg:
                 V.rivela(self.db, self.pg[pid], dat, "", V.ESATTO)

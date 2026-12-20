@@ -5953,7 +5953,7 @@ D587:
   essere falso). Non vede nessun avviso, né da chi l'ha saputo chi parla.
 - **Il Master vede tutto**: il racconto accanto al ricordo di chi parla, e tutta la catena.
 - **Le missioni restano fuori**: condividerne una passa solo ciò che si conosce (D267).
-- Da costruire.
+- *Come è fatto.* D591-T.
 
 ---
 
@@ -5966,7 +5966,7 @@ L'autore (20/12: «Confermo tutte»), domande M5 e R11 dello studio sulla vision
     indietro nel tempo non vede ciò che gli sarà rivelato dopo;
   - **«Glielo dici»**: una notizia, che lascia solo un ricordo con la sua data (D587).
 - **Tolto il permesso, i ricordi restano** (D588).
-- Da costruire.
+- *Come è fatto.* D591-T.
 
 ---
 
@@ -5981,7 +5981,7 @@ L'autore (20/12: «Confermo tutte»), domande R2, R9 e R10 dello studio sulla vi
 - **Un'organizzazione ha un archivio**: ciò che i membri scelgono di depositare, anche il falso (D591). I membri lo leggono
   finché ne fanno parte, e chi esce tiene ciò che ha già letto.
 - **La furtività toglie sempre un grado solo**, come in D371. Chi deve sparire davvero ha l'abilità che cela (D372).
-- Da costruire l'archivio delle organizzazioni. *Come è fatto* il resto: D588-T.
+- *Come è fatto.* D588-T; l'archivio delle organizzazioni, D591-T.
 
 ---
 

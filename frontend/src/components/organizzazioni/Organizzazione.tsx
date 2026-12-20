@@ -17,6 +17,7 @@ import { Riga, SceltaId, type Opz } from "../regni/Comuni";
 import BarraSalva, { diverso } from "../BarraSalva";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { RigheInBlocco } from "../RigheInBlocco";
+import { Archivio } from "../Archivio";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { RequisitiEditor, useAzioneOrg, type DatiOrg } from "./Comuni";
@@ -106,6 +107,7 @@ export function SchedaOrganizzazione({ id, dati, onCambiata, chiudi }: { id: num
         {/* D515: ciò che l'organizzazione dà ai membri; ogni rango ha le sue, in «Modifica» del rango */}
         <ConcessioniFonte fonte={{ tipo: "regno", id: org.id }} titolo="Ciò che dà ai membri" />
       </Win>
+      <Win title="Archivio"><Archivio orgId={org.id} /></Win>
     </div>
   );
 }

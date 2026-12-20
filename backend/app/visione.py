@@ -17,14 +17,14 @@ regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubbli
 né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
 (il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
 possedimento. **Una parte del testo di un oggetto** (D507, revisione 0122) è narrativo anche lei, e così **un altro nome di un PNG** (D508,
-revisione 0125: parte nascosto, lo sa chi l'ha avuto rivelato o l'ha saputo da un altro; app/png_nomi.py): la legge chi ha
+revisione 0125: parte nascosto, lo sa chi l'ha avuto rivelato; app/png_nomi.py): la legge chi ha
 l'abilità della parte al grado minimo (`oggetto_parti.per_abilita`) e chi l'ha avuta rivelata dal Master. Così anche **di chi
 è in realtà una personalità** di un PNG (D590, revisione 0146: `Identita`). Un PG ne
 è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
 nascosto finché il Master non lo rivela. **Il regno in sé** (D489, revisione 0114) è narrativo anche lui: un regno non
 nascosto parte esatto (lo sanno tutti); uno nascosto parte nulla, e lo conosce chi ne è parte (`regni.parte_del_regno`:
 il cittadino, il membro, chi ha un possedimento nelle sue terre o ne è vassallo, chi siede in un suo seggio;
-l'organizzazione stessa), chi l'ha saputo da un altro e chi l'ha avuto rivelato dal Master (anche tramite una sua
+l'organizzazione stessa) e chi l'ha avuto rivelato dal Master (anche tramite una sua
 organizzazione). Una riga del Master a nulla lo nega anche a chi ne è parte. `Lettore.regni_ignoti` dà i nascosti
 che chi guarda non conosce: le uscite per il giocatore li mostrano come «????» (`regni.maschera`).
 
@@ -38,12 +38,18 @@ che chi guarda non conosce: le uscite per il giocatore li mostrano come «????»
    «rivela» di Analisi) lo vede intero finché lo status dura; nessun altro;
 4. **percepire** (calcolata, D372): un'abilità passiva di chi guarda con il comportamento «percepire» dà il suo grado
    sul campo indicato ("" = ogni campo); un grado in meno se la **lettura** di chi guarda è sotto la **furtività** del
-   portatore (le due derivate di app/rules.py);
-5. **saperlo da un altro** (riga `altri`, con chi l'ha detto).
+   portatore (le due derivate di app/rules.py).
+Ciò che si sa da un altro non è una visione: è un ricordo, con la sua data (D591, app/passaparola.py).
+
+**Il tempo** (D592, revisione 0147): una riga del Master vale da `dal` ad `al`, letti al presente di chi guarda (per un
+PNG, un esemplare o un'organizzazione l'orologio del mondo; un membro legge quelle della sua organizzazione al proprio
+presente). Chi è indietro non vede ciò che gli sarà rivelato dopo. Toglierla la chiude, non la cancella, salvo che non
+sia mai valsa.
+
 Senza nessuna fonte vale il **grado di partenza** (regole `visione_partenza_<campo>`, app/regole.py). **Celare**
 (D372): un'abilità passiva del portatore con il comportamento «celare» abbassa la partenza di quel campo al suo grado
 per chiunque lo guardi, tranne chi lo percepisce con lettura pari o superiore alla sua furtività; le altre fonti (il
-Master, esserne parte, averlo analizzato, saperlo da un altro) non le tocca. Di un'istanza di status il punto di
+Master, esserne parte, averlo analizzato) non le tocca. Di un'istanza di status il punto di
 partenza resta `visibile_al_giocatore` (D53, D372: esatto se visibile, nulla se nascosto; nessuna percezione scopre
 uno status nascosto: lo mostra solo il Master).
 
@@ -55,16 +61,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from .portatore import e_portatore
 from . import portatore as PT
-from . import estremi, famigli, fasce_vita, gruppi, regole
+from . import estremi, famigli, fasce_vita, gruppi, presenti, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, _GRADI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
+from .models import (_CAMPI_VISIONE, _GRADI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
                      MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PngAlias, PossedimentoPosizione, Regno, RegnoEvento,
                      RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
                      Voce)
@@ -72,13 +77,11 @@ from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, _GRADI_VISIONE, Character, 
 GRADI = _GRADI_VISIONE
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(GRADI))
 CAMPI = _CAMPI_VISIONE
-FONTI = _FONTI_VISIONE
-MASTER, ALTRI = FONTI
 NOTA_MAX = 500
 # D371: dei compagni di gruppo si vedono esatte la vita e le risorse, non statistiche né scheda
 CAMPI_DEI_COMPAGNI = ("vita", "risorse")
 # D377: i campi che né esserne parte (il padrone del famiglio, sé stesso), né i compagni, né averlo analizzato
-# mostrano: solo il Master, percepire e saperlo da un altro (il legame di un pet: nemmeno il padrone lo vede, D376)
+# mostrano: solo il Master e percepire (il legame di un pet: nemmeno il padrone lo vede, D376)
 CAMPI_SOLO_PERCEPITI = ("legame",)
 
 
@@ -228,14 +231,10 @@ def chiave_api(db: Session, x, *, dato_: bool = False) -> dict:
     return {"tipo": tipo, "id": _id(x), "nome": _nome(db, x)}
 
 
-def _chiave(oss, dat, campo: str, fonte: str) -> str:
+def chiave_di(oss, dat, campo: str = "") -> str:
+    """La terna osservatore-dato-campo di una riga (per trovarla senza conoscerne l'id)."""
     oss = PT.corpo(oss)  # D590: ciò che un PNG sa è di tutte le sue personalità
-    return f"{_COL_OSS[type(oss)]}:{_id(oss)}|{_COL_DATO[type(dat)]}:{_id(dat)}|{campo}|{fonte}"
-
-
-def chiave_di(oss, dat, campo: str = "", fonte: str = MASTER) -> str:
-    """La chiave unica di una riga (per trovarla senza conoscerne l'id)."""
-    return _chiave(oss, dat, campo, fonte)
+    return f"{_COL_OSS[type(oss)]}:{_id(oss)}|{_COL_DATO[type(dat)]}:{_id(dat)}|{campo}"
 
 
 # ---------------------------------------------------------------- lettura
@@ -276,7 +275,7 @@ def _su(campi: dict[str, int], campo: str, piu_alto: bool) -> int | None:
 
 @dataclass
 class _Fonte:
-    fonte: str  # master, parte, compagno, rivelato, percepire, altri, partenza
+    fonte: str  # master, parte, compagno, rivelato, percepire, partenza
     grado: int
     perche: str
     riga_id: int | None = None
@@ -342,33 +341,34 @@ class Lettore:
         conds = [getattr(Visione, _COL_OSS[type(self.oss)]) == _id(x) for x in self._suoi()]
         if self._orgs:
             conds.append(Visione.regno_id.in_(list(self._orgs)))
-        self._righe = list(self.db.scalars(select(Visione).where(or_(*conds)).order_by(Visione.id)))
+        self._righe = list(self.db.scalars(select(Visione).where(or_(*conds), _a(presenti.ora_di(self.db, self.oss)))
+                                           .order_by(Visione.id)))
 
     def _suoi(self) -> list:
         """Chi guarda: di un PNG tutte le sue personalità, che hanno la memoria in comune (D590)."""
         return PT.tutte(self.oss) if isinstance(self.oss, Npc) else [self.oss]
 
-    def _sue(self, dat, campo: str, fonte: str) -> list[Visione]:
+    def _sue(self, dat, campo: str) -> list[Visione]:
         col = _COL_DATO[type(dat)]
-        return [r for r in self._righe if getattr(r, col) == _id(dat) and r.campo == campo and r.fonte == fonte]
+        return [r for r in self._righe if getattr(r, col) == _id(dat) and r.campo == campo]
 
     def _del_master(self, dat, campo: str) -> _Fonte | None:
         """La riga del Master che vale: sul campo, altrimenti sul portatore in sé; quella dell'osservatore vince su
         quelle delle sue organizzazioni, fra queste la più alta."""
         for c in ((campo, "") if campo else ("",)):
-            righe = self._sue(dat, c, MASTER)
+            righe = self._sue(dat, c)
             if not righe:
                 continue
             proprie = [r for r in righe if r.regno_id is None or isinstance(self.oss, Regno)]
             r = proprie[0] if proprie else max(righe, key=lambda x: x.grado)
             chi = "" if r in proprie else f" all'organizzazione {_nome(self.db, self._orgs[r.regno_id])}"
             su = "" if c == campo else " (sul portatore in sé)"
-            return _Fonte(MASTER, r.grado, f"Il Master l'ha rivelato{chi}{su}.", r.id)
+            return _Fonte("master", r.grado, f"Il Master l'ha rivelato{chi}{su}.", r.id)
         return None
 
     def fonti(self, dat, campo: str = "") -> list[_Fonte]:
         """Tutte le fonti che danno un grado su quel dato, la prima che vale per prima."""
-        _controlla(dat, campo)
+        controlla(dat, campo)
         if self.master:
             return [_Fonte("master", INTERO, "Il Master vede tutto.")]
         m = self._del_master(dat, campo)
@@ -392,11 +392,6 @@ class Lettore:
                     ("gruppo", type(dat), _id(dat)), lambda: any(gruppi.stesso_gruppo(db, x, dat) for x in self._suoi())):
                 out.append(_Fonte("compagno", ESATTO, "È un compagno del suo gruppo."))
             out += self._calcolate(dat, campo)
-        for c in ((campo, "") if campo else ("",)):
-            for r in self._sue(dat, c, ALTRI):
-                da = _da(db, r)
-                chi = _nome(db, da) if da is not None else "qualcuno"
-                out.append(_Fonte(ALTRI, r.grado, f"Gliel'ha detto {chi}.", r.id))
         out.sort(key=lambda f: -f.grado)
         return out
 
@@ -503,7 +498,7 @@ def _n(x: float) -> str:
     return str(int(x)) if float(x).is_integer() else f"{x:g}"
 
 
-def _controlla(dat, campo: str) -> None:
+def controlla(dat, campo: str) -> None:
     if type(dat) not in _COL_DATO:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
                                "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
@@ -569,45 +564,92 @@ def vista_scontro(db: Session, state: dict, oss, propri=(), lettore: Lettore | N
 
 # ---------------------------------------------------------------- scrittura (il Master)
 
-def rivela(db: Session, oss, dat, campo: str, g: int, *, fonte: str = MASTER, da=None, nota: str = "") -> Visione:
-    """Scrive (o cambia) una visione: una per osservatore, dato, campo e fonte. `da` (solo fonte `altri`): il PG o il
-    PNG che l'ha detto."""
-    _controlla(dat, campo)
+def _a(ora: int):
+    """La condizione: le righe che valgono a quell'ora."""
+    return and_(Visione.dal <= ora, or_(Visione.al.is_(None), Visione.al > ora))
+
+
+def in_corso(db: Session, righe) -> list[Visione]:
+    """Delle righe, quelle che valgono adesso, ognuna al presente di chi guarda (D592)."""
+    ore: dict[tuple, int] = {}
+    out = []
+    for r in righe:
+        k = (r.portatore_id, r.regno_id)
+        if k not in ore:
+            ore[k] = presenti.ora_di(db, _portatore_di(db, r, _COL_OSS))
+        if r.dal <= ore[k] and (r.al is None or r.al > ore[k]):
+            out.append(r)
+    return out
+
+
+def riga(db: Session, oss, dat, campo: str = "") -> Visione | None:
+    """La riga del Master che vale adesso per quell'osservatore (non quelle che eredita), se c'è."""
+    return db.scalar(select(Visione).where(Visione.chiave == chiave_di(oss, dat, campo), _a(presenti.ora_di(db, oss))))
+
+
+def riporta(db: Session, cond, prima: int, ora: int) -> None:
+    """Il tempo di chi guarda torna da `prima` a `ora` («Annulla», una correzione dell'orologio): ciò che il Master ha
+    rivelato o tolto nel frattempo vale dall'ora a cui si è tornati. `cond` = di quali osservatori."""
+    if ora >= prima:
+        return
+    db.flush()
+    for r in list(db.scalars(select(Visione).where(cond, or_(Visione.dal.between(ora + 1, prima),
+                                                             Visione.al.between(ora + 1, prima))).order_by(Visione.dal))):
+        dal = min(r.dal, ora)
+        al = ora if r.al is not None and r.al <= prima else r.al
+        if al is not None and al <= dal:
+            db.delete(r)
+        else:
+            r.dal, r.al = dal, al
+        db.flush()
+
+
+def rivela(db: Session, oss, dat, campo: str, g: int, *, nota: str = "", dal: int | None = None) -> Visione:
+    """**Il Master dà (o nega) un permesso** (D592): vale da `dal` in poi (senza: da adesso, al presente di chi
+    guarda). Da quel momento prende il posto della riga di prima, che resta come storia."""
+    controlla(dat, campo)
     if type(oss) not in _COL_OSS:
         raise VisioneNonValida("Chi guarda è un PG, un PNG, un esemplare o un'organizzazione.")
-    if fonte not in FONTI:
-        raise VisioneNonValida(f"Fonte sconosciuta: «{fonte}» (oggi: {', '.join(FONTI)}).")
     if isinstance(g, bool) or not isinstance(g, int) or not NULLA <= g <= INTERO:
         raise VisioneNonValida(f"Il grado va da {NULLA} ({GRADI[NULLA]}) a {INTERO} ({GRADI[INTERO]}).")
     if isinstance(dat, NARRATIVO) and g not in (NULLA, ESATTO):
         raise VisioneNonValida("Il narrativo è sì/no: grado 0 (nulla) o 3 (esatto).")
-    if da is not None and (fonte != ALTRI or not e_portatore(da)):
-        raise VisioneNonValida("Chi l'ha detto si indica solo per «saperlo da un altro», ed è un portatore.")
     nota = str(nota or "").strip()
     if len(nota) > NOTA_MAX:
         raise VisioneNonValida(f"La nota è lunga al massimo {NOTA_MAX} caratteri.")
-    k = _chiave(oss, dat, campo, fonte)
-    v = db.scalar(select(Visione).where(Visione.chiave == k))
+    if dal is None:
+        dal = presenti.ora_di(db, oss)
+    elif isinstance(dal, bool) or not isinstance(dal, int) or dal < 0:
+        raise VisioneNonValida("Il giorno d'inizio è un'ora dell'orologio di gioco.")
+    k = chiave_di(oss, dat, campo)
+    v = None
+    for r in list(db.scalars(select(Visione).where(Visione.chiave == k, or_(Visione.al.is_(None), Visione.al > dal)))):
+        if r.dal > dal:
+            db.delete(r)
+        elif r.dal == dal or r.grado == g:
+            v = r
+        else:
+            r.al = dal
+    db.flush()
     if v is None:
-        v = Visione(chiave=k, campo=campo, fonte=fonte, **{_COL_OSS[type(oss)]: _id(PT.corpo(oss)), _COL_DATO[type(dat)]: _id(dat)})
+        v = Visione(chiave=k, campo=campo, dal=dal, **{_COL_OSS[type(oss)]: _id(PT.corpo(oss)), _COL_DATO[type(dat)]: _id(dat)})
         db.add(v)
-    v.grado, v.nota, v.at = g, nota, _ora()
-    v.da_portatore_id = da.portatore_id if da is not None else None
+    v.al, v.grado, v.nota, v.at = None, g, nota, _ora()
     db.flush()
     return v
 
 
 def togli(db: Session, vid) -> None:
+    """Da adesso non vale più, e resta come storia (D592). Una riga già finita, o che non è mai valsa, sparisce."""
     v = per_id(db, Visione, vid)
     if v is None:
         raise NonTrovata(f"Visione non trovata: {vid}.")
-    db.delete(v)
+    ora = presenti.ora_di(db, _portatore_di(db, v, _COL_OSS))
+    if v.dal >= ora or (v.al is not None and v.al <= ora):
+        db.delete(v)
+    else:
+        v.al = ora
     db.flush()
-
-
-def _da(db: Session, v: Visione) -> Any:
-    """Chi l'ha detto (fonte `altri`): il PG o il PNG, se c'è ancora."""
-    return PT.entita(db, v.da_portatore_id)
 
 
 def _portatore_di(db: Session, v: Visione, colonne: dict) -> Any:
@@ -619,16 +661,14 @@ def _portatore_di(db: Session, v: Visione, colonne: dict) -> Any:
 
 def per_api(db: Session, v: Visione) -> dict:
     oss, dat = _portatore_di(db, v, _COL_OSS), _portatore_di(db, v, _COL_DATO)
-    da = _da(db, v)
     return {"id": v.id, "osservatore": chiave_api(db, oss), "dato": chiave_api(db, dat, dato_=True), "campo": v.campo,
-            "grado": v.grado, "nome_grado": nome_grado(v.grado), "fonte": v.fonte,
-            "da": {"tipo": PT.tipo_di(da), "id": da.id, "nome": _nome(db, da)} if da else None,
-            "nota": v.nota, "at": v.at}
+            "grado": v.grado, "nome_grado": nome_grado(v.grado), "dal": v.dal, "al": v.al,
+            "vale": bool(in_corso(db, [v])), "nota": v.nota, "at": v.at}
 
 
 def elenco(db: Session, oss=None, dat=None) -> list[Visione]:
-    """Le visioni scritte, di un osservatore se si indica (solo le sue righe, non quelle ereditate) e su un dato se si
-    indica."""
+    """Le visioni scritte, anche finite, di un osservatore se si indica (solo le sue righe, non quelle ereditate) e su un
+    dato se si indica."""
     q = select(Visione)
     if oss is not None:
         q = q.where(getattr(Visione, _COL_OSS[type(oss)]) == _id(oss))

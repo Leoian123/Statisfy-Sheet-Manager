@@ -33,8 +33,7 @@ def _kelvin_avanti_tocca(png_id: int) -> None:
 
 
 def _rivela(client, master, oss, dato, grado, campo="vita"):
-    return _ok(client.put(VIS, json={"osservatore": oss, "dato": dato, "campo": campo, "grado": grado,
-                                     "fonte": "master"}, headers=master))
+    return _ok(client.put(VIS, json={"osservatore": oss, "dato": dato, "campo": campo, "grado": grado}, headers=master))
 
 
 def _segno(pg, png_id):

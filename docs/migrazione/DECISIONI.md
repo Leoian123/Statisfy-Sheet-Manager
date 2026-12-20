@@ -603,9 +603,9 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D588 | Il passato resta come lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) + D588-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D589 | Un PNG può avere più personalità | [game design](DECISIONI_GAME_DESIGN.md) + D589-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D590 | Che cosa è della personalità e che cosa è del PNG | [game design](DECISIONI_GAME_DESIGN.md) + D589-T ([tecniche](DECISIONI_TECNICHE.md)) |
-| D591 | Raccontare: un ricordo che passa, anche falso | [game design](DECISIONI_GAME_DESIGN.md) |
-| D592 | Il Master rivela: un permesso o una notizia | [game design](DECISIONI_GAME_DESIGN.md) |
-| D593 | Che cosa diventa un ricordo, e per chi | [game design](DECISIONI_GAME_DESIGN.md) |
+| D591 | Raccontare: un ricordo che passa, anche falso | [game design](DECISIONI_GAME_DESIGN.md) + D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D592 | Il Master rivela: un permesso o una notizia | [game design](DECISIONI_GAME_DESIGN.md) + D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D593 | Che cosa diventa un ricordo, e per chi | [game design](DECISIONI_GAME_DESIGN.md) + D588-T, D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D594 | Il giocato è ciò che si è visto, al grado a cui lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) |
 | D595 | Un luogo si conosce un pezzo alla volta | [game design](DECISIONI_GAME_DESIGN.md) |
 | D596 | Sapere che qualcosa c'è, senza sapere che cosa | [game design](DECISIONI_GAME_DESIGN.md) |

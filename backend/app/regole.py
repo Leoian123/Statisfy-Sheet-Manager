@@ -450,7 +450,7 @@ REGOLE: dict[str, dict] = {
         "nome": f"Visione di partenza: {_NOMI_CAMPO[k]}",
         "descrizione": f"Con che grado un personaggio vede {_NOMI_CAMPO[k]} di un altro portatore (PG, PNG, "
                        "creatura) quando niente gli dà di più: esserne parte, un compagno di gruppo, il Master che "
-                       "rivela, qualcuno che gliel'ha detto (D354). Nulla: niente; Esiste: il nome; Minimo: la "
+                       "rivela (D354). Nulla: niente; Esiste: il nome; Minimo: la "
                        "fascia, lo stato a parole; Esatto: il valore; Intero: tutto."}
        for k, v in VISIONE_SEED.items()},
     LEGAME_PARTENZA: {

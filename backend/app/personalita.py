@@ -106,12 +106,11 @@ def sa(db: Session, pg: Character, n: Npc, quali: Iterable[int]) -> None:
     lettore = visione.Lettore(db, pg)
     prima = {x.id for x in riconosciute(lettore, n)}
     for x in tutte:
-        k = visione.chiave_di(pg, visione.Identita(x))
-        riga = db.scalar(select(Visione).where(Visione.chiave == k))
+        riga = visione.riga(db, pg, visione.Identita(x))
         if x.id in quali:
             visione.rivela(db, pg, visione.Identita(x), "", visione.ESATTO)
         elif riga is not None:
-            db.delete(riga)
+            visione.togli(db, riga.id)
     db.flush()
     if quali - prima:  # D587: lo viene a sapere adesso
         for x in tutte:
@@ -135,10 +134,10 @@ def per_api(db: Session, n: Npc) -> dict | None:
         return None
     corpo, scena = tutte[0], PT.volto(n)
     sanno: dict[int, list[int]] = {}
-    for pid, i in db.execute(select(Visione.pg_id, Visione.di_identita_id).where(
-            Visione.di_identita_id.in_([x.id for x in tutte]), Visione.fonte == visione.MASTER,
-            Visione.grado >= visione.ESATTO, Visione.pg_id.is_not(None)).order_by(Visione.id)):
-        sanno.setdefault(pid, []).append(i)
+    for r in visione.in_corso(db, db.scalars(select(Visione).where(
+            Visione.di_identita_id.in_([x.id for x in tutte]), Visione.grado >= visione.ESATTO,
+            Visione.pg_id.is_not(None)).order_by(Visione.id))):
+        sanno.setdefault(r.pg_id, []).append(r.di_identita_id)
     return {"corpo": {"id": corpo.id, "nome": corpo.name}, "in_scena_id": scena.id,
             "tutte": [{"id": x.id, "nome": x.name} for x in tutte],
             "sanno": [{"pg_id": pid, "npc_ids": sorted(ids)} for pid, ids in sorted(sanno.items())]}

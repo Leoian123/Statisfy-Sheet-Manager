@@ -62,7 +62,7 @@ Una visione dice: **chi** guarda, **che cosa**, **con che grado**, **perché**.
   1. **il Master rivela**: una riga scritta, che resta finché non la toglie (anche negativa: «tutti tranne lui»);
   2. **un'abilità o uno status percepisce**: un comportamento passivo che dà un grado su un tipo di dato;
   3. **esserne parte**: il proprio PG, la propria partecipazione, il proprio regno, il proprio famiglio;
-  4. **saperlo da un altro**: una condivisione, un report, un PNG che racconta (una riga scritta con la sua fonte).
+  4. **saperlo da un altro**: una condivisione, un report, un PNG che racconta (una riga scritta con la sua fonte). **Dalla 0147 è un ricordo, non una riga della visione (D591, D591-T).**
 
 Le fonti 1 e 4 sono **righe**; le fonti 2 e 3 si **calcolano** in lettura (come le concessioni vincolate). Il grado
 che vale è il più alto fra tutte le fonti; una riga negativa del Master vince su tutto il resto (come oggi

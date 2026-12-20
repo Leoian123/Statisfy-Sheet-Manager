@@ -6966,6 +6966,57 @@
     }
    }
   },
+  "/api/ricordi/archivi/{org_id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArchivioOrganizzazione"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/archivi/{org_id}/leggi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArchivioOrganizzazione"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/ascoltatori": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Ascoltatore"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/rules": {
    "get": {
     "responses": {
@@ -10683,6 +10734,49 @@
     "required": [
      "cid",
      "tipo",
+     "nome"
+    ]
+   },
+   "ArchivioOrganizzazione": {
+    "properties": {
+     "organizzazione": {
+      "$ref": "#/components/schemas/Ascoltatore"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceArchivio"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "organizzazione",
+     "voci"
+    ]
+   },
+   "Ascoltatore": {
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "pg",
+       "npc",
+       "creatura",
+       "organizzazione"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
      "nome"
     ]
    },
@@ -37763,7 +37857,7 @@
         "type": "null"
        }
       ],
-      "description": "di che cosa è; null se non c'è più: il ricordo resta"
+      "description": "di che cosa è; null se non c'è più (il ricordo resta) o se lo si sa da altri: si ha il nome che è stato detto, non di chi si parlava"
      },
      "nome": {
       "type": "string",
@@ -37775,9 +37869,6 @@
      },
      "campo_nome": {
       "type": "string"
-     },
-     "grado": {
-      "type": "integer"
      },
      "testo": {
       "type": "string",
@@ -37791,13 +37882,25 @@
       "type": "integer",
       "description": "l'ultima ora a cui l'ha rivista uguale"
      },
+     "saputo": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando l'ha saputo da altri; `ora` è allora il giorno che dichiara chi racconta"
+     },
      "fonte": {
       "type": "string",
       "enum": [
        "scontro",
        "gesto",
        "master",
-       "altri"
+       "altri",
+       "archivio"
       ]
      },
      "come": {
@@ -37823,6 +37926,28 @@
        }
       ],
       "description": "chi gliel'ha detto, con il nome che conosce"
+     },
+     "archivio": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'organizzazione nel cui archivio l'ha letto (D593)"
+     },
+     "si_racconta": {
+      "type": "boolean",
+      "description": "falso per le missioni, che si condividono (D267)"
+     },
+     "catena": {
+      "items": {
+       "$ref": "#/components/schemas/RicordoCatena"
+      },
+      "type": "array",
+      "description": "solo per il Master: da quale ricordo viene, e quello da quale"
      }
     },
     "type": "object",
@@ -37832,16 +37957,50 @@
      "nome",
      "campo",
      "campo_nome",
-     "grado",
      "testo",
      "ora",
      "vista_fino",
+     "saputo",
      "fonte",
      "come",
      "scontro",
-     "da"
+     "da",
+     "archivio",
+     "si_racconta"
     ],
     "description": "Ciò che si è visto, com'era: non si aggiorna da solo (D587, D588)."
+   },
+   "RicordoCatena": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "chi": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string"
+     },
+     "ora": {
+      "type": "integer"
+     },
+     "come": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "chi",
+     "nome",
+     "testo",
+     "ora",
+     "come"
+    ],
+    "description": "Il ricordo da cui viene un racconto (D591), dal più vicino."
    },
    "RicordoSu": {
     "properties": {
@@ -39322,12 +39481,17 @@
        "$ref": "#/components/schemas/ScelteDati"
       },
       "type": "array"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "l'ora di gioco, da cui si parte per scegliere un altro giorno (D592)"
      }
     },
     "type": "object",
     "required": [
      "osservatori",
-     "dati"
+     "dati",
+     "ora"
     ]
    },
    "ScelteDati": {
@@ -46053,22 +46217,24 @@
      "nome_grado": {
       "type": "string"
      },
-     "fonte": {
-      "type": "string",
-      "enum": [
-       "master",
-       "altri"
-      ]
+     "dal": {
+      "type": "integer",
+      "description": "da quando vale, in secondi dell'orologio di gioco (D592)"
      },
-     "da": {
+     "al": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/VisioneDa"
+        "type": "integer"
        },
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "fino a quando è valsa; null se il Master non l'ha tolta"
+     },
+     "vale": {
+      "type": "boolean",
+      "description": "vale adesso, al presente di chi guarda"
      },
      "nota": {
       "type": "string"
@@ -46085,29 +46251,11 @@
      "campo",
      "grado",
      "nome_grado",
-     "fonte",
-     "da",
+     "dal",
+     "al",
+     "vale",
      "nota",
      "at"
-    ]
-   },
-   "VisioneDa": {
-    "properties": {
-     "tipo": {
-      "$ref": "#/components/schemas/TipoPortatore"
-     },
-     "id": {
-      "type": "integer"
-     },
-     "nome": {
-      "type": "string"
-     }
-    },
-    "type": "object",
-    "required": [
-     "tipo",
-     "id",
-     "nome"
     ]
    },
    "VisioneDato": {
@@ -47356,6 +47504,69 @@
     "required": [
      "zona"
     ]
+   },
+   "VoceArchivio": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "campo_nome": {
+      "type": "string"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "il giorno della notizia, secondo chi l'ha depositata"
+     },
+     "saputo": {
+      "type": "integer",
+      "description": "quando è stata depositata"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "letta": {
+      "type": "boolean"
+     },
+     "testo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "catena": {
+      "items": {
+       "$ref": "#/components/schemas/RicordoCatena"
+      },
+      "type": "array",
+      "description": "solo per il Master"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "campo_nome",
+     "ora",
+     "saputo",
+     "da",
+     "letta",
+     "testo"
+    ],
+    "description": "Una voce dell'archivio di un'organizzazione: il testo c'è dopo averla letta (per il Master sempre)."
    },
    "VoceCalendario": {
     "properties": {

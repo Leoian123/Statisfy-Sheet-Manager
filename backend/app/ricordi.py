@@ -5,11 +5,13 @@ si aggiorna da solo. Nasce da un fatto di gioco, mai da una pagina aperta:
 - **lo scontro** (`dallo_scontro`), quando finisce: chi ha combattuto ricorda gli altri come li ha visti per ultimo; chi
   è uscito prima, com'erano alla sua uscita (`all_uscita`: attendono nello stato, e «Annulla» li toglie con l'azione);
 - **il gesto** fuori dallo scontro (`nel_gesto`): chi agisce e i bersagli, e i PG al tavolo che lo vedono fare (D423);
-- **ciò che il Master mostra** (`mostrato`): la cosa rivelata, com'è in quel momento.
+- **ciò che il Master mostra** (`mostrato`): la cosa rivelata, com'è in quel momento;
+- **ciò che si sa da altri** (`saputo`): raccontato, anche il falso, o letto in un archivio (app/passaparola.py).
 
 **Una riga finché non cambia nulla**: lo stesso valore rivisto sposta `vista_fino`; un valore, un grado o un nome
 diversi sono una riga nuova, e la vecchia resta. Il programma non confronta un ricordo con il mondo e non dice mai che è
-superato o falso.
+superato o falso. **Ciò che si sa da altri è sempre una riga a sé**, e chi la riceve ha le parole, non il filo: gli si
+dice il nome che gli è stato detto, mai di chi si parlava davvero (D591).
 
 Solo questo modulo scrive la tabella. Nessuna funzione qui fa `commit`.
 """
@@ -17,12 +19,13 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import engine as E
 from . import estremi, png_nomi, presenti, quando, regni, rules, sessioni, status, visione, viste
 from . import portatore as PT
+from . import organizzazioni as OR
 from . import portatore_motore as PM
 from . import status_istanze as SI
 from .accesso import per_id
@@ -30,8 +33,9 @@ from .mech import STAT_DIFESE
 from .models import (_FONTI_RICORDO, Character, Legame, Npc, PngAlias, Regno, Ricordo, Scontro, SegretoLegame,
                      StatusIstanza, Voce)
 
-SCONTRO, GESTO, MASTER, ALTRI = _FONTI_RICORDO
-COME = {SCONTRO: "in uno scontro", GESTO: "in un gesto", MASTER: "mostrato dal Master", ALTRI: "saputo da un altro"}
+SCONTRO, GESTO, MASTER, ALTRI, ARCHIVIO = _FONTI_RICORDO
+COME = {SCONTRO: "in uno scontro", GESTO: "in un gesto", MASTER: "mostrato dal Master", ALTRI: "saputo da un altro",
+        ARCHIVIO: "letto in un archivio"}
 ATTESA = "ricordi"  # nello stato dello scontro: i ricordi di chi è uscito, scritti alla chiusura
 NOMI_CAMPI = {"": "Chi è", "vita": "Vita", "risorse": "Risorse", "statistiche": "Statistiche", "livello": "Livello",
               "difese": "Difese", "status": "Status", "abilita": "Abilità", "legame": "Legame"}
@@ -48,7 +52,7 @@ class RicordoNonValido(ValueError):
 
 
 def ricorda(p: Any) -> bool:
-    """Chi ha una memoria: un PG o un PNG (D593). L'archivio di un'organizzazione viene dopo."""
+    """Chi ha una memoria: un PG o un PNG (D593). Un'organizzazione ha un archivio (app/passaparola.py)."""
     return isinstance(p, (Character, Npc))
 
 
@@ -58,7 +62,7 @@ def _n(v: Any) -> Any:
     return rules.clean(round(rules.num(v), 2))
 
 
-def _letto(p: Any, cb: dict, vista: E.Vista) -> dict[str, tuple[int, dict]]:
+def letto(p: Any, cb: dict, vista: E.Vista) -> dict[str, tuple[int, dict]]:
     """{campo: (grado, valore)} di ciò che la vista lascia passare di un combattente che è un portatore."""
     c = dict(cb)
     c["status"] = [x for x in cb.get("status") or []
@@ -119,23 +123,20 @@ def testo(campo: str, valore: dict) -> str:
 
 # ---------------------------------------------------------------- scrivere
 
-def _ora(db: Session, oss: Any) -> int:
-    return presenti.presente(db, oss) if isinstance(oss, Character) else sessioni.ora_di_gioco(db)
-
-
 def _voci(oss: Any, p: Any, nome: str, letto: dict[str, tuple[int, dict]], ora: int) -> list[dict]:
     """I ricordi di un portatore, come dati semplici (possono attendere nello stato dello scontro)."""
     return [{"chi": oss.portatore_id, "col": "di_portatore_id", "id": p.portatore_id, "campo": k, "grado": g,
              "valore": v, "nome": nome, "ora": ora} for k, (g, v) in {"": (E.ESISTE, {}), **letto}.items()]
 
 
-def _scrivi(db: Session, voci: Iterable[dict], fonte: str, scontro_id: int | None = None, da: int | None = None) -> None:
-    """Una riga per ciò che è nuovo o cambiato; il resto è stato rivisto uguale."""
+def _scrivi(db: Session, voci: Iterable[dict], fonte: str, scontro_id: int | None = None) -> None:
+    """Una riga per ciò che è nuovo o cambiato; il resto è stato rivisto uguale. Ciò che si è saputo da altri non conta:
+    averlo sentito dire non è averlo visto."""
     voci = list(voci)
     ultimi: dict[tuple, Ricordo] = {}
     for col in {v["col"] for v in voci}:
         sue = [v for v in voci if v["col"] == col]
-        for r in db.scalars(select(Ricordo).where(Ricordo.portatore_id.in_({v["chi"] for v in sue}),
+        for r in db.scalars(select(Ricordo).where(Ricordo.saputo.is_(None), Ricordo.portatore_id.in_({v["chi"] for v in sue}),
                                                   getattr(Ricordo, col).in_({v["id"] for v in sue})).order_by(Ricordo.id)):
             ultimi[r.portatore_id, col, getattr(r, col), r.campo] = r
     for v in voci:
@@ -147,11 +148,21 @@ def _scrivi(db: Session, voci: Iterable[dict], fonte: str, scontro_id: int | Non
         if r is None and v["valore"].get("righe") == []:  # «nessuno status» dice qualcosa solo a chi ne ricordava uno
             continue
         r = Ricordo(portatore_id=v["chi"], campo=v["campo"], grado=v["grado"], valore=v["valore"], nome=nome,
-                    ora=v["ora"], vista_fino=v["ora"], fonte=fonte, scontro_id=scontro_id, da_portatore_id=da,
+                    ora=v["ora"], vista_fino=v["ora"], fonte=fonte, scontro_id=scontro_id,
                     created_at=quando.adesso(), **{v["col"]: v["id"]})
         ultimi[k] = r
         db.add(r)
     db.flush()
+
+
+def saputo(db: Session, chi: dict, fonte: str, quando_: int, *, di: dict, campo: str, grado: int, nome: str,
+           valore: dict, ora: int, **da: int | None) -> Ricordo:
+    """Una cosa saputa da altri: una riga nuova, sempre. `chi` e `di` = la colonna e l'id di chi la sa e di che cosa è."""
+    r = Ricordo(fonte=fonte, saputo=quando_, campo=campo, grado=grado, nome=nome[:250], valore=valore, ora=ora,
+                vista_fino=ora, created_at=quando.adesso(), **chi, **di, **da)
+    db.add(r)
+    db.flush()
+    return r
 
 
 # ---------------------------------------------------------------- lo scontro
@@ -166,13 +177,13 @@ def _dello_stato(db: Session, state: dict, solo: str | None = None) -> list[dict
             continue
         suoi = viste.propri(state, cid)
         f = viste.foto(db, state, oss, suoi)
-        vista, nomi, ora = viste.vista(f), viste.nomi(f), _ora(db, oss)
+        vista, nomi, ora = viste.vista(f), viste.nomi(f), presenti.ora_di(db, oss)
         for altro, p in chi.items():
             if altro in suoi or altro in f["ignoti"] or (solo is not None and solo not in (cid, altro)):
                 continue
             v = PT.visto(db, cs[altro], p)  # D590: si ricorda la personalità che si aveva davanti
             nome = nomi[v.id] if isinstance(v, Npc) else str(cs[altro].get("nome") or SI.nome_di(p))
-            out += _voci(oss, v, nome, _letto(p, cs[altro], vista), ora)
+            out += _voci(oss, v, nome, letto(p, cs[altro], vista), ora)
     return out
 
 
@@ -213,7 +224,7 @@ def nel_gesto(db: Session, state: dict, attore: Any, bersagli: dict[str, Any], c
 
 def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campo: str = "") -> list[dict]:
     """Ciò che `oss` vede adesso di quei combattenti (`campo`: solo quello, e chi è)."""
-    nomi, ora = png_nomi.Nomi(db, oss), _ora(db, oss)
+    nomi, ora = png_nomi.Nomi(db, oss), presenti.ora_di(db, oss)
     lettore = nomi.lettore
     vista = visione.vista_scontro(db, state, oss, lettore=lettore)
     out: list[dict] = []
@@ -221,14 +232,14 @@ def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campo: str =
         v = PT.visto(db, state["combattenti"][cid], p)
         if lettore.grado(v) < E.ESISTE:
             continue
-        letto = _letto(p, state["combattenti"][cid], vista)
+        sa = letto(p, state["combattenti"][cid], vista)
         if campo:
-            letto = {k: v for k, v in letto.items() if k == campo}
-        out += _voci(oss, v, nomi(v) if isinstance(v, Npc) else SI.nome_di(p), letto, ora)
+            sa = {k: v for k, v in sa.items() if k == campo}
+        out += _voci(oss, v, nomi(v) if isinstance(v, Npc) else SI.nome_di(p), sa, ora)
     return out
 
 
-def mostrato(db: Session, oss: Any, dat: Any, campo: str = "", *, fonte: str = MASTER, da: Any = None) -> None:
+def mostrato(db: Session, oss: Any, dat: Any, campo: str = "") -> None:
     """**Ciò che il Master ha mostrato** a un PG o a un PNG, com'è adesso. Uno status si ricorda su chi lo porta, un
     altro nome sul suo PNG. Se chi guarda non vede comunque nulla, o non ha una memoria (un'organizzazione, un
     esemplare), niente."""
@@ -236,7 +247,7 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "", *, fonte: str = M
         return
     oss = PT.corpo(oss)  # D590: la memoria è del corpo
     if isinstance(dat, visione.Identita):
-        _stessa_persona(db, oss, dat.npc, fonte, da)
+        _stessa_persona(db, oss, dat.npc)
         return
     if isinstance(dat, StatusIstanza):
         dat, campo = PT.volto(PT.entita(db, dat.portatore_id)), "status"
@@ -245,23 +256,22 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "", *, fonte: str = M
         dat = db.get(Npc, dat.npc_id)
     if dat is None or PT.corpo(dat) is oss:
         return
-    da_id = da.portatore_id if da is not None else None
     if PT.e_portatore(dat):
         corpo = PT.corpo(dat)
         cb, _ = PM.carica(db, corpo, cid="x")
         cb["volto"] = dat.id if isinstance(dat, Npc) else None  # si mostra proprio questa, chiunque sia in scena
         voci = _visti(db, oss, {"combattenti": {"x": cb}}, {"x": corpo}, campo)
-        _scrivi(db, [v for v in voci if not solo_nome or v["campo"] == ""], fonte, da=da_id)
+        _scrivi(db, [v for v in voci if not solo_nome or v["campo"] == ""], MASTER)
         return
     if not visione.Lettore(db, oss).conosce(dat):
         return
     rif = visione.chiave_api(db, dat, dato_=True)
-    nome, nota = _narrativo(db, oss, dat, rif["nome"])
+    nome, nota = narrativo(db, oss, dat, rif["nome"])
     _scrivi(db, [{"chi": oss.portatore_id, "col": DATI[rif["tipo"]], "id": rif["id"], "campo": "", "grado": E.ESATTO,
-                  "valore": {"testo": nota} if nota else {}, "nome": nome, "ora": _ora(db, oss)}], fonte, da=da_id)
+                  "valore": {"testo": nota} if nota else {}, "nome": nome, "ora": presenti.ora_di(db, oss)}], MASTER)
 
 
-def _stessa_persona(db: Session, oss: Any, n: Npc, fonte: str, da: Any) -> None:
+def _stessa_persona(db: Session, oss: Any, n: Npc) -> None:
     """D590: chi ricorda viene a sapere che `n` e altre personalità che conosce sono la stessa persona."""
     nomi = png_nomi.Nomi(db, oss)
     altre = [x for x in PT.tutte(n) if x is not n and nomi.lettore.conosce(visione.Identita(x))]
@@ -269,10 +279,10 @@ def _stessa_persona(db: Session, oss: Any, n: Npc, fonte: str, da: Any) -> None:
         return
     _scrivi(db, [{"chi": oss.portatore_id, "col": "di_portatore_id", "id": n.portatore_id, "campo": "",
                   "grado": E.ESATTO, "valore": {"testo": f"È la stessa persona di {', '.join(nomi(x) for x in altre)}."},
-                  "nome": nomi(n), "ora": _ora(db, oss)}], fonte, da=da.portatore_id if da is not None else None)
+                  "nome": nomi(n), "ora": presenti.ora_di(db, oss)}], MASTER)
 
 
-def _narrativo(db: Session, oss: Any, dat: Any, nome: str) -> tuple[str, str]:
+def narrativo(db: Session, oss: Any, dat: Any, nome: str) -> tuple[str, str]:
     """(il nome, ciò che dice) di un dato del narrativo, con i PNG e i regni come chi ricorda li conosce."""
     legame = db.get(Legame, dat.legame_id) if isinstance(dat, SegretoLegame) else dat if isinstance(dat, Legame) else None
     nota = str(dat.nota or "") if legame is not None else ""
@@ -287,17 +297,19 @@ def _narrativo(db: Session, oss: Any, dat: Any, nome: str) -> tuple[str, str]:
 
 # ---------------------------------------------------------------- leggere
 
-def _suoi(oss: Any) -> list[int]:
+def suoi(oss: Any) -> list[int]:
     """La memoria di un PNG è di tutte le sue personalità (D590)."""
     return [x.portatore_id for x in PT.tutte(oss)] if isinstance(oss, Npc) else [oss.portatore_id]
 
 
 def di_allora(db: Session, oss: Any, p: Any, campo: str = "", al: str = "") -> Ricordo | None:
-    """Il ricordo che `oss` aveva di `p` in quel momento vero (`al`); None se non ne aveva (D588: la cronaca)."""
+    """Il ricordo che `oss` aveva di `p` in quel momento vero (`al`), visto da sé; None se non ne aveva (D588: la
+    cronaca)."""
     if not al or not ricorda(oss) or not PT.e_portatore(p):
         return None
     return db.scalar(select(Ricordo).where(
-        Ricordo.portatore_id.in_(_suoi(oss)), Ricordo.di_portatore_id == p.portatore_id, Ricordo.campo == campo,
+        Ricordo.saputo.is_(None), Ricordo.portatore_id.in_(suoi(oss)), Ricordo.di_portatore_id == p.portatore_id,
+        Ricordo.campo == campo,
         Ricordo.created_at <= al).order_by(Ricordo.id.desc()).limit(1))
 
 
@@ -309,24 +321,60 @@ def _su(db: Session, r: Ricordo) -> dict | None:
     return next(({"tipo": t, "id": i} for t, c in DATI.items() if (i := getattr(r, c)) is not None), None)
 
 
-def per_api(db: Session, oss: Any, su: Any = None) -> list[dict]:
-    """I ricordi di un PG o di un PNG, dal più recente; `su` = solo quelli di un PG, di un PNG o di un esemplare."""
-    q = select(Ricordo).where(Ricordo.portatore_id.in_(_suoi(oss)))
-    if su is not None:
-        q = q.where(Ricordo.di_portatore_id == su.portatore_id)
-    nomi = png_nomi.Nomi(db, oss)
-    out = []
-    for r in db.scalars(q.order_by(Ricordo.vista_fino.desc(), Ricordo.id.desc()).limit(LIMITE)):
-        da = PT.entita(db, r.da_portatore_id)
-        s = db.get(Scontro, r.scontro_id) if r.scontro_id is not None else None
-        di_che = _su(db, r)
-        campo_nome = NOMI_CAMPI[r.campo] if r.campo or di_che is None or di_che["tipo"] in PT.TIPI \
-            else visione.NOMI_DATI[di_che["tipo"]]
-        out.append({"id": r.id, "su": di_che, "nome": r.nome, "campo": r.campo, "campo_nome": campo_nome,
-                    "grado": r.grado, "testo": testo(r.campo, r.valore), "ora": r.ora, "vista_fino": r.vista_fino,
-                    "fonte": r.fonte, "come": COME[r.fonte], "scontro": s.name if s is not None else None,
-                    "da": (nomi(da) if isinstance(da, Npc) else SI.nome_di(da)) if da is not None else None})
+def campo_nome(db: Session, r: Ricordo) -> str:
+    di_che = _su(db, r)
+    return NOMI_CAMPI[r.campo] if r.campo or di_che is None or di_che["tipo"] in PT.TIPI \
+        else visione.NOMI_DATI[di_che["tipo"]]
+
+
+def chi_e(nomi: png_nomi.Nomi, p: Any) -> str | None:
+    """Chi l'ha detto, con il nome che gli dà chi legge."""
+    return None if p is None else nomi(p) if isinstance(p, Npc) else SI.nome_di(p)
+
+
+def come(r: Ricordo) -> str:
+    return "detto dal Master" if r.fonte == MASTER and r.saputo is not None else COME[r.fonte]
+
+
+def catena(db: Session, r: Ricordo) -> list[dict]:
+    """Per il Master: da quale ricordo viene, e quello da quale, fino al primo (D591)."""
+    nomi, out = png_nomi.Nomi(db, master=True), []
+    while r.origine_id is not None and (r := db.get(Ricordo, r.origine_id)) is not None:
+        out.append({"id": r.id, "chi": chi_e(nomi, PT.entita(db, r.portatore_id)) or OR.nome_org(db, r.regno_id),
+                    "nome": r.nome, "testo": testo(r.campo, r.valore), "ora": r.vista_fino, "come": come(r)})
     return out
+
+
+def _nomi_noti(nomi: png_nomi.Nomi, p: Any) -> set[str]:
+    return ({nomi(p), *nomi.noti(p)} if isinstance(p, Npc) else {SI.nome_di(p)}) - {png_nomi.SEGNAPOSTO}
+
+
+def per_api(db: Session, oss: Any, su: Any = None, *, master: bool = False) -> list[dict]:
+    """I ricordi di un PG o di un PNG, dal più recente; `su` = solo quelli di un PG, di un PNG o di un esemplare: di
+    quelli saputi da altri, quelli che lo nominano con un nome che chi ricorda gli conosce. `master` = con la catena."""
+    nomi = png_nomi.Nomi(db, oss)
+    q = select(Ricordo).where(Ricordo.portatore_id.in_(suoi(oss)))
+    if su is not None:
+        q = q.where(or_(and_(Ricordo.saputo.is_(None), Ricordo.di_portatore_id == su.portatore_id),
+                        and_(Ricordo.saputo.is_not(None), Ricordo.nome.in_(_nomi_noti(nomi, su)))))
+    out = []
+    for r in db.scalars(q.order_by(func.coalesce(Ricordo.saputo, Ricordo.vista_fino).desc(), Ricordo.id.desc()).limit(LIMITE)):
+        s = db.get(Scontro, r.scontro_id) if r.scontro_id is not None else None
+        x = {"id": r.id, "su": _su(db, r) if r.saputo is None else None, "nome": r.nome, "campo": r.campo,
+             "campo_nome": campo_nome(db, r), "testo": testo(r.campo, r.valore), "ora": r.ora, "vista_fino": r.vista_fino,
+             "saputo": r.saputo, "fonte": r.fonte, "come": come(r), "scontro": s.name if s is not None else None,
+             "da": chi_e(nomi, PT.entita(db, r.da_portatore_id)),
+             "archivio": OR.nome_org(db, r.da_regno_id) if r.da_regno_id is not None else None,
+             "si_racconta": racconto_vietato(r) is None}
+        out.append({**x, "catena": catena(db, r)} if master else x)
+    return out
+
+
+def racconto_vietato(r: Ricordo) -> str | None:
+    """D591, D267: le missioni restano fuori, si condividono."""
+    if r.di_missione_id is not None or r.di_obiettivo_id is not None or r.di_finale_id is not None:
+        return "Una missione non si racconta: si condivide dalla pagina delle missioni (D267)."
+    return None
 
 
 def togli(db: Session, ricordo_id: int) -> None:
