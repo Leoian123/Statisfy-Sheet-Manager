@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5846: il prossimo comincia da 5847), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5850: il prossimo comincia da 5851), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -108,6 +108,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5820–5832 | 13 | I fatti di un PG al suo presente (D540, 13/12) (5820–5829) | [5820_i_fatti_di_un_pg_al.md](5820_i_fatti_di_un_pg_al.md) |
 | 5833–5835 | 3 | La pagina dello scontro, i bersagli dal nucleo e il riconoscimento del combattente (17–18/12) (5833–5835) | [5833_la_pagina_dello_scontro_i_bersagli.md](5833_la_pagina_dello_scontro_i_bersagli.md) |
 | 5840–5846 | 7 | Il seme delle istantanee (D561, 14/12) (5840–5846) | [5840_il_seme_delle_istantanee.md](5840_il_seme_delle_istantanee.md) |
+| 5847–5850 | 4 | Gli incontri fra PG e PNG (D586, 20/12) (5847–5850) | [5847_gli_incontri_fra_pg_e_png.md](5847_gli_incontri_fra_pg_e_png.md) |
 
 ## I blocchi scritti solo nei file di passo
 

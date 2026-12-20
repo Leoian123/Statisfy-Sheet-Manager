@@ -598,4 +598,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D583 | Che cosa porta con sé chi torna | [game design](DECISIONI_GAME_DESIGN.md) |
 | D584 | Il paradosso conta i fatti caduti, ognuno con il suo peso | [game design](DECISIONI_GAME_DESIGN.md) |
 | D585 | Una correzione si annuncia solo se il fatto è pubblico | [game design](DECISIONI_GAME_DESIGN.md) |
-| D586 | Un PNG entra nei Legami di chi l'ha incontrato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D586 | Un PNG entra nei Legami di chi l'ha incontrato | [game design](DECISIONI_GAME_DESIGN.md) + D586-T ([tecniche](DECISIONI_TECNICHE.md)) |

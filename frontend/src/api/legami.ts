@@ -57,6 +57,14 @@ export const segretiApi = {
   elimina: (id: number) => request<void>("DELETE", `/legami/segreti/${id}`),
 };
 
+/** D586: chi ha incontrato un PNG (solo Master). Ogni chiamata ritorna l'elenco aggiornato del PNG. */
+export type IncontroPng = Risposte["IncontroPng"];
+export const incontriApi = {
+  di: (npcId: number) => request<IncontroPng[]>("GET", `/legami/incontri?npc_id=${npcId}`),
+  presenta: (npcId: number, pg: number[]) => request<IncontroPng[]>("POST", "/legami/incontri", { npc_id: npcId, pg }),
+  togli: (id: number) => request<IncontroPng[]>("DELETE", `/legami/incontri/${id}`),
+};
+
 export type TipoGestito = Risposte["TipoGestito"];
 export type Impostazioni = Risposte["Impostazioni"];
 

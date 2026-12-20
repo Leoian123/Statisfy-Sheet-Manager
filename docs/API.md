@@ -901,7 +901,7 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
 - **Un legame è di chi lo prova** (D370): ogni legame nasce `nessuno`, cioè lo vedono solo chi l'ha scritto e il Master,
   anche quando punta al PG di un altro giocatore. Solo il Master lo rivela a PG scelti: `visibilita` `nessuno` | `alcuni`
   (`visibile_a`: id dei PG), anche sui legami dei giocatori (dal giocatore → 403). `tutti` non esiste più (422).
-- Un giocatore collega PG qualsiasi, i PNG che già conosce (compaiono in un legame che vede) e le persone che ha scritto lui.
+- Un giocatore collega PG qualsiasi, i PNG che già conosce (compaiono in un legame che vede, o il suo PG li ha incontrati, D586) e le persone che ha scritto lui.
   Una persona collegata dal Master a un PNG resta, per il giocatore, un nodo a sé col nome che le ha dato lui: chiave, nome e
   legami del PNG non trapelano (il PNG non diventa «conosciuto»). Il Master la vede fusa nel PNG (`alias` sul nodo).
 - `GET /api/legami?char_id` (giocatore) · `GET /api/legami[?come=<pg>]` (Master; `come` = anteprima di sola lettura di quel PG)
@@ -915,6 +915,10 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
 - `GET /api/legami/gettoni?keys=png:1,png:4[&char_id][&come]` → `{"png:1": "<data URL>", …}`: le immagini dei gettoni dei PNG chiesti (al più 60). Il giocatore riceve solo quelli dei PNG nella mappa del suo PG; un PNG senza ritratto non compare.
 - `PUT /api/legami/disposizione` `{vista, pos: {"png:3": {x, y}, …}}` → 204: dove l'utente ha trascinato i nodi, per sé e per
   quella vista (`master`, `come:<pg>`, `pg:<pg>`, la `chiave_disposizione` della mappa). `pos` vuoto = rimetti in ordine.
+- **Gli incontri** (D586, solo Master): `GET /api/legami/incontri?npc_id` → `[{id, pg_id, pg, npc_id, ora, modo, come}]`, i PG
+  che hanno incontrato il PNG (`modo`: `scontro`, `gesto`, `presentato`; `ora` = l'ora di gioco del PG). `POST /api/legami/incontri`
+  `{npc_id, pg: [id]}` → 201, «Presenta»; chi l'aveva già incontrato resta com'è. `DELETE /api/legami/incontri/{id}` lo toglie.
+  Tutte ritornano l'elenco del PNG. Scontri e gesti li segnano da soli. Nella mappa del PG il PNG è un nodo senza frecce.
 - `POST /api/legami/png` (Master) `{nome, ruolo?, luogo?, nota?}` → 201 nodo: PNG creato sul momento, finisce nell'archivio.
 - `POST /api/legami/persone` `{char_id, nome ≤60, nota ≤300}` → 201 nodo (60 per PG, nomi unici per mappa).
   `PATCH /api/legami/persone/{id}` `{nome, nota, version}`; solo Master `{npc_id}` o `{scollega: true}`.

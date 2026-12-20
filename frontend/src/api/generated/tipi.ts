@@ -3651,6 +3651,19 @@ export interface components {
         };
         /** @enum {string} */
         Incassano: "apertura" | "chiusura";
+        /** @description D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri). */
+        IncontroPng: {
+            id: number;
+            pg_id: number;
+            pg: string;
+            npc_id: number;
+            /** @description l'ora di gioco del PG al primo incontro, in secondi */
+            ora: number;
+            /** @description scontro, gesto o presentato */
+            modo: string;
+            /** @description il modo, come si mostra */
+            come: string;
+        };
         InneschiConcessioniScrittoEsito: {
             innesco: components["schemas"]["Innesco"];
             note: string[];

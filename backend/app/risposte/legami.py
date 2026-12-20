@@ -117,6 +117,17 @@ class Mappa(Forma):
     disposizione: Posizioni
 
 
+class IncontroPng(Forma):
+    """D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri)."""
+    id: int
+    pg_id: int
+    pg: str
+    npc_id: int
+    ora: int = campo("l'ora di gioco del PG al primo incontro, in secondi")
+    modo: str = campo("scontro, gesto o presentato")
+    come: str = campo("il modo, come si mostra")
+
+
 class TipoGestito(TipoLegame):
     """Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): i tipi di legame e un riepilogo."""
     usati: int

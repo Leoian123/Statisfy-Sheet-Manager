@@ -5846,4 +5846,4 @@ L'autore (17/12: «sì»; 19/12: «Confermo»), domande 13 e 16 del tavolo di gr
   - uno dei due ha usato qualcosa sull'altro, anche fuori da uno scontro;
   - il Master lo presenta, per chi si incontra solo a voce.
 - **Un PNG nascosto, che il PG non riesce a vedere, non è incontrato** finché non viene scoperto.
-- Da costruire.
+- *Come è fatto.* D586-T.

@@ -4037,6 +4037,61 @@
     }
    }
   },
+  "/api/legami/incontri": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IncontroPng"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IncontroPng"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/legami/incontri/{incontro_id}": {
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IncontroPng"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/legami/persone": {
    "post": {
     "responses": {
@@ -24387,6 +24442,45 @@
      "apertura",
      "chiusura"
     ]
+   },
+   "IncontroPng": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "pg_id": {
+      "type": "integer"
+     },
+     "pg": {
+      "type": "string"
+     },
+     "npc_id": {
+      "type": "integer"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "l'ora di gioco del PG al primo incontro, in secondi"
+     },
+     "modo": {
+      "type": "string",
+      "description": "scontro, gesto o presentato"
+     },
+     "come": {
+      "type": "string",
+      "description": "il modo, come si mostra"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "pg_id",
+     "pg",
+     "npc_id",
+     "ora",
+     "modo",
+     "come"
+    ],
+    "description": "D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri)."
    },
    "InneschiConcessioniScrittoEsito": {
     "properties": {

@@ -2858,6 +2858,25 @@ Realizza **D581** e **D582**. Nessun codice ancora.
 
 ---
 
+## D586-T — Il registro degli incontri (parte tecnica)
+
+Realizza **D586** (l'autore, 20/12: «Sì, costruiscilo»). Revisione 0144.
+
+- **Un fatto a parte, non una fonte di visione**: la tabella `png_incontrato`, una riga per PG e PNG, quella del primo
+  incontro, con l'ora di gioco del PG (il suo presente, D468) e il modo (`scontro`, `gesto`, `presentato`). Nessun grado
+  di visione cambia. La scrive solo `app/incontrati.py`.
+- **Dove nasce**: a ogni salvataggio di uno scontro per i PG e i PNG che ci sono (`routers/scontri.py`), quando un gesto
+  si applica (`app/gesto.py`), con «Presenta» del Master. I primi due chiedono che il PG veda il PNG almeno al grado
+  «esiste»: chi è nascosto si incontra quando viene scoperto.
+- **Chi la legge**: la mappa dei legami (`routers/legami.py`), che mette il PNG fra i nodi e fra le scelte del PG; da lì
+  anche il diario, che cita le persone della mappa.
+- **Le rotte**, solo Master: `GET`, `POST` e `DELETE /api/legami/incontri`. **Interfaccia**: «Chi l'ha incontrato», nella
+  scheda del PNG, nell'archivio della Campagna (dove ci sono anche i PNG senza scheda) e nella mappa del Master.
+- La tabella nasce vuota: gli incontri di prima non si ricavano, li aggiunge il Master.
+- Test: `test_d586.py`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

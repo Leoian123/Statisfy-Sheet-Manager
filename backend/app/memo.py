@@ -132,6 +132,8 @@ STATO: frozenset[str] = frozenset({
     # (la scelta prudente); `calendario_luna` è catalogo, come i mesi
     # D508 (revisione 0125): gli altri nomi di un PNG
     "png_alias",
+    # D586 (revisione 0144): i PNG che un PG ha incontrato
+    "png_incontrato",
     # D515 (revisione 0126): da quali preset è nato un PNG e quali spunti ha pescato
     "npc_preset", "npc_spunto",
 })

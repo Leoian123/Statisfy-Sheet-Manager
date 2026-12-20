@@ -2,7 +2,10 @@
 PNG e persone scritte a mano.
 
 - Ogni giocatore compone la mappa del proprio PG: i legami che scrive stanno nella sua mappa (`char_id`).
-  Può collegare qualsiasi PG, i PNG che già conosce (compaiono in un legame che vede) e le persone che scrive lui.
+  Può collegare qualsiasi PG, i PNG che già conosce (compaiono in un legame che vede, o il suo PG li ha incontrati) e
+  le persone che scrive lui.
+- **I PNG incontrati** (D586, app/incontrati.py) compaiono da soli nella mappa del PG, senza frecce: il legame lo scrive
+  il giocatore. Il Master presenta un PNG e toglie un incontro segnato per sbaglio (`/incontri`).
 - Un legame è di chi lo prova (D370): lo vedono solo chi l'ha scritto (il PG nella cui mappa sta) e il Master, anche
   quando punta al PG di un altro giocatore. Il Master lo **rivela** a PG scelti ("alcuni", `visibile_a` nelle rotte);
   a tutti insieme no. La mappa completa è solo del Master. Dal passo 4 di D354 (D373, revisione 0083) chi vede un
@@ -29,12 +32,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .. import accesso, classi, estremi
+from .. import accesso, classi, estremi, incontrati
 from .. import tipi_legame as TL
 from .. import regni as RG
 from .. import visione as V
 from .. import risposte as RISP
-from ..auth import current_user
+from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import (Character, CreaturaIstanza, Legame, Possedimento, Regno, Voce, MappaDisposizione, MappaPersona,
                       MappaPosizione, Npc, SegretoLegame, User, Visione)
@@ -176,6 +179,13 @@ class PngIn(BaseModel):
     _n = field_validator("nota")(testo)
 
 
+class PresentaIn(BaseModel):
+    """D586: il Master presenta un PNG a dei PG."""
+    model_config = ConfigDict(extra="forbid")
+    npc_id: int = Field(gt=0, lt=2 ** 62)
+    pg: list[int] = Field(min_length=1, max_length=100)
+
+
 class DisposizioneIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     vista: str = Field(max_length=40)
@@ -199,6 +209,7 @@ class Ctx:
         self.ese = {e.id: e for e in db.scalars(select(CreaturaIstanza))}  # D522: anche un esemplare
         self._ignoti: dict[int, dict[int, str]] = {}
         self._nomi: dict = {}
+        self._incontrati: dict[int, list[int]] = {}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
         self.tipi = TL.tipi(db)
@@ -208,6 +219,12 @@ class Ctx:
         if viewer not in self._lettori:
             self._lettori[viewer] = V.Lettore(self.db, self.pg.get(viewer) or self.db.get(Character, viewer))
         return self._lettori[viewer]
+
+    def incontrati(self, viewer: int) -> list[int]:
+        """D586: i PNG che il PG che guarda ha incontrato."""
+        if viewer not in self._incontrati:
+            self._incontrati[viewer] = [i for i in incontrati.di(self.db, viewer) if i in self.png]
+        return self._incontrati[viewer]
 
     def nome_png(self, n: Npc, viewer: int | None) -> str:
         """D508: il nome del PNG come lo vede chi guarda (app/png_nomi.py): il Master tutti i nomi, il PG quelli che
@@ -283,8 +300,9 @@ def visibili(ctx: Ctx, viewer: int | None) -> list[Legame]:
 
 
 def png_noti(ctx: Ctx, viewer: int, tipo: str = "png") -> set[int]:
-    """PNG (o organizzazioni, possedimenti: `tipo`) che il PG conosce: compaiono in un legame che vede."""
-    out = set()
+    """PNG (o organizzazioni, possedimenti: `tipo`) che il PG conosce: compaiono in un legame che vede; un
+    PNG anche se l'ha incontrato (D586)."""
+    out = set(ctx.incontrati(viewer)) if tipo == "png" else set()
     for l in visibili(ctx, viewer):
         for k in (l.da, l.a):
             if k.startswith(f"{tipo}:"):
@@ -402,6 +420,8 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
         for p in ctx.per.values():
             if p.char_id == viewer:
                 add(f"per:{p.id}")
+        for i in ctx.incontrati(viewer):  # D586: chi ha incontrato, anche senza legami
+            add(f"png:{i}")
     nodi = [nodo(ctx, k, viewer) for k in keys]
     if viewer is None:
         scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in ctx.png] + \
@@ -579,6 +599,46 @@ def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query
         if g:
             out[k] = g[1]
     return out
+
+
+# ---------------- D586: chi ha incontrato chi (solo Master) ----------------
+def _incontri(db: Session, npc_id: int) -> list[dict]:
+    try:
+        return incontrati.per_api(db, npc_id)
+    except incontrati.IncontroNonValido as ex:
+        raise HTTPException(404, str(ex)) from None
+
+
+@router.get("/incontri", responses=RISP.forma(list[RISP.IncontroPng]), dependencies=[Depends(require_master)])
+def incontri(npc_id: int = Query(gt=0, lt=2 ** 62), db: Session = Depends(get_db)):
+    """Quali PG hanno incontrato il PNG, da quando e come."""
+    return _incontri(db, npc_id)
+
+
+@router.post("/incontri", status_code=201, responses=RISP.forma(list[RISP.IncontroPng], 201),
+             dependencies=[Depends(require_master)])
+@in_fila
+def presenta(data: PresentaIn, db: Session = Depends(get_db)):
+    """«Presenta»: quei PG hanno incontrato il PNG. Chi l'aveva già incontrato resta com'è."""
+    try:
+        incontrati.presenta(db, data.npc_id, data.pg)
+    except incontrati.IncontroNonValido as ex:
+        raise HTTPException(404, str(ex)) from None
+    db.commit()
+    return _incontri(db, data.npc_id)
+
+
+@router.delete("/incontri/{incontro_id}", responses=RISP.forma(list[RISP.IncontroPng]),
+               dependencies=[Depends(require_master)])
+@in_fila
+def togli_incontro(incontro_id: int, db: Session = Depends(get_db)):
+    """Toglie un incontro segnato per sbaglio. Ritorna quelli rimasti del PNG."""
+    try:
+        npc_id = incontrati.togli(db, incontro_id)
+    except incontrati.IncontroNonValido as ex:
+        raise HTTPException(404, str(ex)) from None
+    db.commit()
+    return _incontri(db, npc_id)
 
 
 @router.post("", status_code=201, responses=RISP.forma(RISP.Legame, 201))

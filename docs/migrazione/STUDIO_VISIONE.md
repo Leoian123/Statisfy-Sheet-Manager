@@ -154,11 +154,11 @@ Ogni passo ha i suoi test, la revisione provata sulla copia dei dati veri e la p
 5. **Le organizzazioni sono osservatori.** Una visione data a un'organizzazione vale per ogni membro finché ne fa
    parte; chi esce la perde, chi entra la trova.
 
-## 9. Punto aperto: «l'ho incontrato» (18/12)
+## 9. «L'ho incontrato» (18/12; chiuso il 20/12)
 
 L'autore (18/12) ha messo nel perimetro di questo studio la domanda 16 di
-[DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), nata dalla seconda metà della 13 (D556). La regola è D586; resta
-aperto come si registra.
+[DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), nata dalla seconda metà della 13 (D556). La regola è D586, come
+si registra è D586-T: un fatto a parte, costruito.
 
 - **Già deciso (17/12):** un PNG visto entra nei Legami di chi lo vede.
 - **Che cosa manca:** nessuna delle quattro fonti (§2) dice «l'ho incontrato», e il programma non registra chi ha visto
@@ -166,7 +166,6 @@ aperto come si registra.
   `visione_partenza_entita`, D371), quindi la visione da sola metterebbe nella mappa di ognuno tutti i PNG del mondo.
 - **Deciso (19/12, D586):** che cosa conta come incontro (stesso scontro, un gesto fra loro, il Master lo presenta), e che
   chi è nascosto non è incontrato finché non viene scoperto.
-- **Da decidere:** se l'incontro è una fonte di visione in più, con un suo grado, o un fatto a parte che i Legami leggono
-  accanto alla visione. Ipotesi: un fatto a parte, una riga per PG e PNG con l'ora e il modo. Incontrare qualcuno dice
-  che lo si conosce, non quanto se ne sa: quello resta alla visione.
-- **Intanto:** i Legami restano come oggi: un PNG compare solo se c'è un legame che lo nomina e che il PG vede.
+- **Deciso (20/12, D586-T):** l'incontro è un fatto a parte, una riga per PG e PNG con l'ora e il modo, che i Legami
+  leggono accanto alla visione. Incontrare qualcuno dice che lo si conosce, non quanto se ne sa: quello resta alla
+  visione. Le regole come valgono oggi: [legami](REGOLE/legami.md).

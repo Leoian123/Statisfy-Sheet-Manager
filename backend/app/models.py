@@ -1439,6 +1439,28 @@ class PngAlias(Base):
     created_at: Mapped[str] = istante()
 
 
+# D586: come un PG ha incontrato un PNG la prima volta
+_MODI_INCONTRO = ("scontro", "gesto", "presentato")
+
+
+class PngIncontrato(Base):
+    """**Un PNG che un PG ha incontrato** (D586, revisione 0144): una riga per coppia, quella del primo incontro, con
+    l'ora di gioco del PG (`ora`, il suo presente) e come è successo (`modo`). Non dice che cosa il PG sa del PNG: quello
+    è la visione. Non è un incontro di combattimento. Solo app/incontrati.py la scrive."""
+    __tablename__ = "png_incontrato"
+    __table_args__ = (
+        UniqueConstraint("pg_id", "npc_id"),
+        CheckConstraint("ora >= 0", name="ora"),
+        CheckConstraint(_in("modo", _MODI_INCONTRO), name="modo"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), index=True)
+    ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    modo: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[str] = istante()
+
+
 class OggettoIstanza(Base):
     """**La copia di un oggetto** che un portatore ha (D163): esattamente uno fra PG, PNG ed esemplare di creatura,
     come `status_istanza` e `gruppo_membro`. Indica la definizione per id e non ne copia nulla.

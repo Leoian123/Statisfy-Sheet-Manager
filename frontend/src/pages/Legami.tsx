@@ -1,5 +1,6 @@
 /* Mappa dei legami (alla «relationship map» di Vampire: the Masquerade).
    - Giocatore (Diario → Legami): compone la mappa del suo PG. Frecce verso PG, PNG che conosce e persone che scrive.
+     I PNG che il suo PG ha incontrato ci sono già, senza frecce (D586).
      I suoi legami li vedono lui e il Master: chi altro li vede lo decide il Master.
    - Master (Mondo → Legami): vede tutte le mappe, decide la visibilità di ogni legame, aggiunge verità nascoste
      (rotte a parte, /api/legami/segreti), crea PNG sul momento e collega le persone dei giocatori ai PNG veri.
@@ -26,6 +27,7 @@ import {
   tipoDi, viewBox, visLabel, vicini, zoomA, type Filtro, type Inquadra, type Punto,
 } from "../lib/legami";
 import { useGuardaCome } from "../lib/guardaCome";
+import { Incontrati } from "../components/png/Incontrati";
 import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/legami.css";
 
@@ -647,6 +649,7 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
         ) : n.tipo === "persona" && n.sotto ? <p className="small lg-pre">{n.sotto}</p> : null}
         {isMaster && n.tipo === "persona" && <CollegaPng m={m} n={n} onCambio={onCambio} />}
         {isMaster && n.tipo === "png" && !!n.alias?.length && <AliasPng n={n} onCambio={onCambio} />}
+        {isMaster && n.tipo === "png" && <Incontrati npcId={n.id} nome={n.nome} />}
         <div className="lg-azioni">
           {puoScrivere && <button type="button" className="btn primary" onClick={() => onNuovo(n.key)}>+ Legame con {corto(n.nome, 18)}</button>}
           {puoScrivere && (n.tipo === "png" || n.tipo === "persona") && <button type="button" className="btn" onClick={annota}>Annota nel diario</button>}

@@ -44,7 +44,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
-from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
+from .. import classi, creature, decisioni, famigli, gruppi, incontrati, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
 from .. import png_nomi, presenti, visione
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
@@ -505,6 +505,7 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     tabelle presa da `pull` (D228)."""
     tabelle = state.get("_tabelle")
     push(db, state, utente, caricati, scontro_id=s.id)
+    incontrati.nello_scontro(db, [c.portatore for c in PM.caricati_di(db, state)])  # D586: anche chi è appena entrato
     # D261: ogni round passato è tempo del tavolo (un turno, `rules.turno_secondi()`: 6 secondi nel seme, D461): l'orologio della campagna avanza
     round_passati = int(rules.num(state.get("round")) or 1) - int(rules.num((before or {}).get("round")) or 1)
     passati = 0
@@ -782,6 +783,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
                 ora_inizio=tempo.ora_di_gioco(db))  # D409
     db.add(s)
     db.flush()  # serve l'id dello scontro
+    incontrati.nello_scontro(db, [c.portatore for c in PM.caricati_di(db, state)])  # D586
     creature.entra_in_scontro(db, nati + [c["creatura_id"] for c in dall_enc], s.id)
     if pendenti:
         status.proponi_combinazioni(db, s.id, {**state, "combinazioni": pendenti})
