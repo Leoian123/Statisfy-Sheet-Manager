@@ -11,12 +11,12 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D589); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D590); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | M4–M7, R2–R4, R6, R7, R9–R11; che cosa appartiene a una personalità di un PNG (D589) | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
+| 1 | M4–M7, R2–R4, R6, R7, R9–R11 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 |
 | 2 | Le domande 4–12 del viaggio nel tempo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 |
 | 3 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 4 | La mappa e il denaro, quando si faranno | la tabella qui sotto |

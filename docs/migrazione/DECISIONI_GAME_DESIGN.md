@@ -5896,6 +5896,8 @@ D587:
 
 ## D589 — Un PNG può avere più personalità
 
+> **Precisata da D590.** Che cosa appartiene alla personalità e che cosa al PNG.
+
 L'autore (20/12: «da uno stesso png possono avvenire più personalità che vale la pena distinguere»). Precisa D508 e
 D586, e viene da D588:
 
@@ -5907,4 +5909,22 @@ D586, e viene da D588:
 - **Alla rivelazione le due si possono sovrapporre.**
 - Un altro nome (D508) resta ciò che è: un nome in più della stessa persona, e chi lo conosce sa di chi è.
 - Resta aperto che cosa appartiene alla personalità e che cosa al PNG.
+- Da costruire.
+
+---
+
+## D590 — Che cosa è della personalità e che cosa è del PNG
+
+L'autore (20/12: «Confermo»). Completa D589:
+
+- **Della personalità**: il nome, l'aspetto e la descrizione, i legami sulla mappa, gli incontri, l'organizzazione e il
+  rango, la reputazione.
+- **Del PNG, in comune fra tutte**: il corpo (vita, ferite, status), le statistiche, il livello, le abilità, gli oggetti e
+  la memoria. Robin sa ciò che ha visto Diapason.
+- **In scena ce n'è una alla volta**, e la sceglie il Master: il PG incontra quella.
+- **Il corpo in comune può tradire**: se Erica ferisce Diapason e poi vede Robin ferito, il programma non commenta (D588).
+- **La rivelazione vale per ogni PG separatamente.** Sulla mappa di chi sa, le due persone si uniscono e tengono i legami di
+  tutte e due; gli altri continuano a vederne due. I ricordi di prima restano con il nome di chi si aveva davanti (D588).
+- **Chi lo sospetta soltanto** può scrivere da sé un legame fra le due. Il programma non dice se ha ragione.
+- **Vale solo per i PNG.**
 - Da costruire.
