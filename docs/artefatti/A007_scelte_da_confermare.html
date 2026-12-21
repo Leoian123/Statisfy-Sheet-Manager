@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<!-- ARTEFATTO
+id: A007
+tipo: confronto
+stato: attuale
+data: 2026-12-21
+ramo: Post_Migrazione_1
+revisione_schema: 0148
+coppia: —
+decisioni: [D587, D588, D589, D590, D591, D592, D593, D588-T, D589-T, D591-T]
+lato: entrambi
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scelte da confermare</title>
+<meta name="claude:search" content="Una pagina per decidere 34 scelte di progetto di un gioco di ruolo: ricordi, personalità dei PNG, racconti. Una matrice impatto per costo di disfarle mostra dove guardare; ogni scelta si apre in una scheda con domanda, scelta presa, alternativa e collegamenti. Ci sono anche il grafo delle decisioni e la tabella delle dipendenze, e in fondo una risposta pronta da copiare.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#55606b,#a4adb6);--line:light-dark(#dfe3e8,#2a323a);--soft:light-dark(#f3f5f7,#182028);--y:#ffd84a;
+--a:light-dark(#1d4ed8,#7aa2ff);--b:light-dark(#0f766e,#4fd1c5);--c:light-dark(#c2410c,#ff9a62);--ok:light-dark(#166534,#6ee7a0);--ko:light-dark(#b91c1c,#ff8a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:700}
+h2{font-size:24px;line-height:1.15;margin:0 0 8px}
+h3{font-size:18px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.mute{color:var(--mute)}
+.key{background:var(--y);color:#101418;padding:0 .2em;border-radius:3px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+nav a,button{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,nav a:focus-visible,textarea:focus-visible,.chip:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.legenda{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0 0;font-size:14px}
+.legenda span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--k)}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+.mx{display:grid;grid-template-columns:88px repeat(3,minmax(0,1fr));gap:6px}
+.mx .ax{font-size:13px;color:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center;padding:4px}
+.cell{background:var(--soft);border-radius:8px;padding:8px;min-height:120px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;border:2px solid transparent}
+.cell.hot{border-color:var(--y)}
+.chip{font:inherit;font-size:14px;font-weight:700;min-height:44px;min-width:58px;padding:4px 8px;border-radius:7px;border:2px solid var(--k);background:var(--bg);color:var(--k);cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.chip small{font-size:13px;font-weight:600}
+.chip[data-s=si]{background:var(--k);color:var(--bg)}
+.chip[data-s=no]{border-style:dashed}
+.chip[data-s=parla]{outline:3px dotted var(--k);outline-offset:1px}
+.chip.sel{box-shadow:0 0 0 3px var(--y)}
+.yx{display:flex;flex-direction:column;justify-content:space-around}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px;position:sticky;top:12px;background:var(--bg)}
+@media(max-width:900px){.card{position:static}}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:var(--k);margin-bottom:4px}
+.qoc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0}
+@media(max-width:600px){.qoc{grid-template-columns:minmax(0,1fr)}}
+.op{border-radius:8px;padding:10px 12px;font-size:15px}
+.op b{display:block;font-size:13px;margin-bottom:2px}
+.op.scelta{border:2px solid var(--ok)}
+.op.alt{border:2px dashed var(--line)}
+.lim{font-size:15px;border-left:3px solid var(--c);padding-left:10px;margin:8px 0}
+.meta{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin:8px 0}
+.meta span{background:var(--soft);border-radius:6px;padding:3px 8px}
+.voto{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.voto button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);margin-top:8px}
+.lnk button{min-height:36px;font-size:14px;padding:4px 10px;margin:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;min-width:760px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--mute);vertical-align:bottom}
+td .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--k)}
+tr.riga{cursor:pointer}tr.riga:hover{background:var(--soft)}
+.coppie{columns:2 320px;padding-left:18px}
+.coppie li{break-inside:avoid;margin-bottom:6px}
+svg text{font:600 13px Manrope,system-ui,sans-serif;fill:var(--ink)}
+svg .e{stroke:var(--mute);stroke-width:1.4;fill:none}
+svg .e.p{stroke-dasharray:5 4}
+svg .n rect{fill:var(--soft);stroke:var(--line)}
+svg .n.t rect{stroke:var(--k);stroke-width:2.5;fill:var(--bg)}
+svg .n{cursor:pointer}
+.out{background:var(--soft)}
+.conta{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;margin:6px 0 10px}
+.conta b{font-size:24px;display:block;line-height:1}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="w">
+<h1>34 scelte da confermare: <span class="key">9</span> da guardare, le altre in blocco</h1>
+<p>Le scelte di <b>D588-T</b> (ricordi), <b>D589-T</b> (personalità di un PNG) e <b>D591-T</b> (racconti, permessi, archivi), prese senza di te e già costruite. Ognuna è un quadratino: più è in alto, più cambia ciò che succede al tavolo; più è a destra, più costa tornare indietro. Toccalo per leggerne la scheda e dire la tua.</p>
+<p class="mute">L'impatto al tavolo è una mia stima; il costo è quello scritto nella decisione. La pagina mostra, non decide: le risposte le scrivo nei documenti quando me le mandi.</p>
+<nav aria-label="Viste"><a href="#matrice" id="n-matrice">Dove guardare</a><a href="#grafo" id="n-grafo">Il grafo delle decisioni</a><a href="#dipendenze" id="n-dipendenze">Che cosa toccano</a><a href="#risposta" id="n-risposta">La tua risposta</a></nav>
+<div class="legenda"><span style="--k:var(--a)">D588-T · ricordi (12)</span><span style="--k:var(--b)">D589-T · personalità (10)</span><span style="--k:var(--c)">D591-T · racconti (12)</span></div>
+</div>
+</header>
+
+<main class="band" style="padding-top:0">
+<div class="w split">
+<div>
+<section id="v-matrice">
+<h2>Dove guardare</h2>
+<p class="mute">Bordo giallo: le caselle che cambiano molto il tavolo o costano molto da disfare.</p>
+<div class="mx" id="mx"></div>
+</section>
+<section id="v-grafo" hidden>
+<h2>Il grafo delle decisioni</h2>
+<p class="mute">A sinistra le decisioni di prima che queste scelte toccano, al centro le tue decisioni di game design, a destra i tre blocchi da confermare (e D595-T, già confermato). Linea piena: realizza; tratteggiata: precisa o si appoggia. Tocca un blocco per scorrerne le scelte.</p>
+<div class="scroll"><svg id="g" viewBox="0 0 900 560" width="900" height="560" role="img" aria-label="Grafo delle decisioni"></svg></div>
+</section>
+<section id="v-dipendenze" hidden>
+<h2>Che cosa toccano</h2>
+<p class="mute">Una riga per scelta, una colonna per parte del gioco. Tocca una riga per aprirne la scheda.</p>
+<div class="scroll"><table id="dsm"></table></div>
+<h3>Si decidono insieme</h3>
+<p class="mute">Cambiarne una porta a ripensare l'altra.</p>
+<ul class="coppie" id="coppie"></ul>
+</section>
+<section id="v-risposta" hidden>
+<h2>La tua risposta</h2>
+<div class="conta" id="conta"></div>
+<div class="voto"><button id="b-blocco">Confermo tutte quelle fuori dal giallo</button><button id="b-tutte">Confermo tutte le restanti</button><button id="b-azzera">Ricomincia</button></div>
+<p class="mute" style="margin-top:12px">Copia il testo e incollalo nella conversazione: lo registro io.</p>
+<textarea id="out" class="out" rows="9" readonly aria-label="Testo della risposta"></textarea>
+<div class="voto"><button id="b-copia">Copia</button><span id="copiato" class="mute" role="status"></span></div>
+</section>
+</div>
+<aside class="card" id="card" aria-live="polite"></aside>
+</div>
+</main>
+
+<script>
+{
+const BL={"D588-T":{k:"var(--a)",n:"Ricordi"},"D589-T":{k:"var(--b)",n:"Personalità"},"D591-T":{k:"var(--c)",n:"Racconti"}};
+const PARTI=["Scontro","Ricordi","Visione e segreti","Legami e mappa","PNG","Organizzazioni","Tempo","Novità e schermo"];
+const COSTO=["basso","medio","alto"],IMP=["","si vede poco","si nota a volte","cambia il tavolo"];
+// b blocco, n numero, i impatto 1-3, c costo 0-2, p parti, t scelta, q domanda, tav al tavolo, alt alternativa, lim limite, d decisioni citate
+const S=[
+{b:"D588-T",n:1,i:1,c:1,p:[0,1],q:"Come si rilegge uno scontro com'era per ognuno?",t:"Un registro solo; ogni riga sa con quale «vista» è nata, e ognuno lo rilegge com'era per lui.",tav:"Nessuna differenza visibile: ognuno rilegge lo scontro come l'ha visto.",alt:"Un registro scritto a parte per ogni PG: più semplice, ma i testi si moltiplicano.",d:["D588"]},
+{b:"D588-T",n:2,i:2,c:0,p:[0,2],q:"Una rivelazione a metà scontro cambia le righe già scritte?",t:"No: i combattenti si leggono con la visione di adesso, le righe con quella di allora.",tav:"Se a metà scontro sveli che «????» è Merrow, le righe di prima restano «????».",alt:"Le righe si aggiornano con la rivelazione (com'era prima, contro D588).",d:["D354","D588"]},
+{b:"D588-T",n:3,i:1,c:0,p:[0],q:"Come si leggono gli scontri chiusi prima della revisione 0145?",t:"Al grado di partenza, senza ciò che è stato rivelato dopo.",tav:"I pochi scontri vecchi si rileggono più «al buio» di prima.",alt:"Con la visione di oggi, come prima.",d:["D588"]},
+{b:"D588-T",n:4,i:2,c:1,p:[0,1],q:"Quando nascono i ricordi di uno scontro, e che cosa fa «Annulla»?",t:"Alla chiusura dello scontro; «Annulla» porta via anche ciò che si era visto nell'azione annullata.",tav:"I ricordi di uno scontro compaiono solo quando lo chiudi.",alt:"Scriverli a ogni azione, una riga per colpo.",d:["D587"]},
+{b:"D588-T",n:5,i:1,c:0,p:[0,1],q:"Che cosa ricorda chi esce prima dalla fine?",t:"Com'era lo scontro quando è uscito.",tav:"Chi fugge non sa come è finita.",alt:"Anche lui ricorda la fine.",d:["D587"]},
+{b:"D588-T",n:6,i:3,c:1,p:[1,3,4],q:"Sotto quale nome stanno i ricordi di una persona di cui si scopre il nome dopo?",t:"Ogni ricordo tiene il nome di allora; i ricordi della stessa persona stanno insieme sotto l'ultimo nome saputo. La mappa dei legami mostra il presente.",tav:"Appena sveli che «????» è Merrow, il giocatore vede i suoi ricordi di «????» sotto Merrow.",alt:"Tenere separati «????» e il nome vero finché il giocatore non li collega da sé.",lim:"È lo stesso nodo che le personalità (D589-T, 8) e i racconti (D591-T, 4) risolvono in un altro modo.",d:["D511","D588"]},
+{b:"D588-T",n:7,i:1,c:0,p:[1,4],q:"Chi ricorda?",t:"I PG e i PNG; non gli esemplari (i mostri).",tav:"Un lupo non ha memoria; un PNG sì.",alt:"Anche gli esemplari.",d:["D587"]},
+{b:"D588-T",n:8,i:2,c:0,p:[0,1],q:"Chi ricorda un gesto fatto fuori da uno scontro?",t:"Chi agisce, i bersagli e i PG dichiarati al tavolo.",tav:"Se Kelvin è dichiarato presente, ricorda il gesto di Eric anche se non è coinvolto.",alt:"Solo chi agisce e i bersagli.",d:["D423","D593"]},
+{b:"D588-T",n:9,i:2,c:0,p:[1],q:"Con quali nomi si scrive la cronaca della sessione?",t:"Con nomi e abilità del ricordo di allora.",tav:"La cronaca dice «????» se allora non si sapeva chi era.",alt:"Con i nomi di oggi.",d:["D588"]},
+{b:"D588-T",n:10,i:2,c:0,p:[1,2,5],q:"Una rivelazione del Master lascia un ricordo?",t:"Sì, «mostrato dal Master», a un PG o a un PNG. Non a ogni membro di un gruppo o di un'organizzazione.",tav:"Rivelare un segreto a Kelvin gli lascia un ricordo che resta anche se poi lo nascondi.",alt:"Un ricordo anche per ogni membro.",d:["D592"]},
+{b:"D588-T",n:11,i:1,c:0,p:[1,6],q:"I ricordi si cancellano da soli?",t:"No; rivedere una cosa uguale sposta solo la data.",tav:"Nessuna differenza; la potatura si farà se servirà spazio.",alt:"Tenere solo l'ultimo ricordo di ogni cosa sotto la frontiera (D587 lo permette).",d:["D587"]},
+{b:"D588-T",n:12,i:1,c:0,p:[1],q:"Che cosa succede ai ricordi di una cosa cancellata dal programma?",t:"Il ricordo resta, con nome e valore; il Master può toglierlo a mano.",tav:"Un PNG cancellato resta nei ricordi di chi l'ha visto.",alt:"Il ricordo sparisce con la cosa.",lim:"Ciò che fosse stato cancellato non tornerebbe.",d:["D263"]},
+{b:"D589-T",n:1,i:1,c:2,p:[4],q:"Che cos'è una personalità nei dati?",t:"Un PNG senza corpo suo, che indica il PNG che ha il corpo.",tav:"Invisibile al tavolo. Protegge il segreto: un punto del programma che non sapesse delle personalità mostra comunque la persona giusta.",alt:"Una tabella delle personalità a parte, oppure una personalità per ogni PNG.",lim:"È la più costosa da disfare: cambia come sono salvati i PNG.",d:["D589"]},
+{b:"D589-T",n:2,i:3,c:0,p:[0,4],q:"Che cosa è in comune fra le personalità?",t:"Ciò che è del corpo va al corpo: status, oggetti, abilità, statistiche, talenti, ricordi. Il resto è della personalità.",tav:"Ferire Diapason ferisce Robin; lo stesso pugnale è nelle mani di entrambi.",alt:"Spostare qualche voce dall'elenco del corpo a quello della personalità.",d:["D590"]},
+{b:"D589-T",n:3,i:2,c:0,p:[0,4],q:"Come si decide quale personalità è in scena?",t:"Usarla la mette in scena (entra in uno scontro, agisce, colpisce); altrimenti «Metti in scena».",tav:"Fai agire Diapason e Diapason è in scena, senza un passo in più.",alt:"Solo a mano.",d:["D589"]},
+{b:"D589-T",n:4,i:2,c:0,p:[0,4],q:"Su quali personalità può agire un giocatore?",t:"Solo su quella in scena.",tav:"Erica non può colpire Robin mentre in scena c'è Diapason.",alt:"Anche sulle altre che conosce, ma colpire chi non c'è direbbe che sono la stessa persona.",d:["D589"]},
+{b:"D589-T",n:5,i:3,c:0,p:[0,2,4],q:"Che cosa succede se una personalità cambia a metà scontro?",t:"Cambia il nome di chi è in campo, il segnalino resta lo stesso: chi c'era ha visto il cambio.",tav:"Se Robin diventa Diapason davanti a Erica, Erica lo vede succedere.",alt:"Vietarlo.",d:["D589"]},
+{b:"D589-T",n:6,i:2,c:1,p:[4,5],q:"Ciò che un'organizzazione dà a una personalità vale per l'altra?",t:"Abilità e status sì, perché sono del corpo; rango e reputazione restano della personalità.",tav:"Un'abilità avuta come Diapason la usa anche Robin.",alt:"Vale solo quando è in scena quella personalità.",d:["D590"]},
+{b:"D589-T",n:7,i:3,c:1,p:[1,2,4],q:"Che cosa si sa di una personalità sapendo dell'altra?",t:"La memoria è in comune, ciò che gli altri sanno di lei no.",tav:"Aver visto la vita di Diapason non dice quella di Robin, finché non si sa che sono la stessa persona.",alt:"Una sola visione per il corpo.",d:["D590"]},
+{b:"D589-T",n:8,i:3,c:1,p:[2,3,4],q:"Come si rappresenta che un PG sa che due personalità sono la stessa persona?",t:"Un dato della visione, sì o no, per ogni PG. Sulla mappa si uniscono se il PG ne conosce almeno due; resta un ricordo «È la stessa persona di…».",tav:"Quando sveli a Erica che Robin è Diapason, sulla sua mappa i due nodi diventano uno.",alt:"Un sì o no per ogni coppia di personalità.",lim:"Chi sapesse due coppie diverse dello stesso PNG le vedrebbe unite tutte.",d:["D589"]},
+{b:"D589-T",n:9,i:1,c:0,p:[4],q:"Un PNG che c'è già può diventare la personalità di un altro?",t:"Sì; il suo corpo resta da parte e torna se le si separa.",tav:"Puoi scoprire a metà campagna che un PNG noto era un altro.",alt:"Fondere i due corpi, senza ritorno.",d:["D589"]},
+{b:"D589-T",n:10,i:1,c:0,p:[0,4],q:"Si possono unire o separare personalità durante uno scontro?",t:"No, non per chi c'è dentro.",tav:"Aspetti la fine dello scontro per farlo.",alt:"Permetterlo.",d:["D589"]},
+{b:"D591-T",n:1,i:3,c:1,p:[1,2],q:"Ciò che si sa da un altro è un permesso o un ricordo?",t:"Un ricordo: la visione dice che cosa si vede adesso, e la scrive solo il Master.",tav:"Ciò che Orsino racconta a Kelvin non si aggiorna da solo: se la cosa cambia, Kelvin non lo sa.",alt:"Tenerlo come permesso, ma si aggiornerebbe da solo, contro D591.",d:["D354","D591"]},
+{b:"D591-T",n:2,i:2,c:0,p:[2,6],q:"A quale momento si legge un permesso del Master?",t:"Al presente di chi guarda: un PG al suo, PNG ed esemplari all'orologio del mondo.",tav:"Un PG indietro nel tempo non vede ciò che gli rivelerai dopo.",alt:"All'orologio del mondo per tutti.",d:["D592"]},
+{b:"D591-T",n:3,i:1,c:0,p:[2,6],q:"Che cosa succede a un permesso tolto o cambiato?",t:"Si chiude e resta fra i «finiti»; cambiare il grado ne apre uno nuovo.",tav:"Chi è indietro nel tempo continua a vedere ciò che allora vedeva.",alt:"Cancellarlo.",d:["D592"]},
+{b:"D591-T",n:4,i:3,c:1,p:[1,3,4],q:"Chi ascolta un racconto sa di chi si parla davvero?",t:"No: riceve il nome che gli è stato detto; i racconti si raggruppano per nome.",tav:"Se Eric mente sul nome, Kelvin non ha modo di accorgersene; una personalità non si tradisce.",alt:"Legare il racconto alla persona vera, che però svelerebbe bugie e personalità.",lim:"Due persone con lo stesso nome finiscono sotto un titolo solo.",d:["D589","D591"]},
+{b:"D591-T",n:5,i:2,c:0,p:[1],q:"Un racconto si fonde con ciò che si è visto?",t:"No: è un ricordo a sé, e la cronaca usa solo ciò che si è visto.",tav:"Il giocatore distingue sempre «visto» da «sentito dire».",alt:"Fonderli.",d:["D591"]},
+{b:"D591-T",n:6,i:2,c:0,p:[1,7],q:"Come si mente raccontando?",t:"Si cambiano nome, testo e giorno, a testo libero (fino a 500 caratteri).",tav:"Il giocatore scrive la bugia con parole sue.",alt:"Scegliere un valore falso da un elenco.",d:["D591"]},
+{b:"D591-T",n:7,i:3,c:0,p:[1,3,5],q:"A chi può raccontare un PG?",t:"A chi conosce: i PG a cui può passare un oggetto, i PNG che ha incontrato, le sue organizzazioni. Per un PNG racconta il Master.",tav:"Kelvin non può raccontare a un PNG mai incontrato.",alt:"A tutti.",d:["D504","D586"]},
+{b:"D591-T",n:8,i:2,c:0,p:[6],q:"Si può raccontare a chi vive in un altro momento?",t:"Sì, ma il Master riceve un avviso; il programma non lo vieta.",tav:"Decidi tu se i due potevano davvero parlarsi.",alt:"Vietarlo.",d:["D473"]},
+{b:"D591-T",n:9,i:2,c:1,p:[1,5],q:"Come si legge l'archivio di un'organizzazione?",t:"Si scorre l'indice; leggere una voce è un fatto di gioco e ne lascia un ricordo. Chi esce tiene ciò che ha letto.",tav:"Un membro deve leggere davvero le voci per saperle.",alt:"Ricordare tutto ciò che c'è il giorno in cui si esce.",d:["D593"]},
+{b:"D591-T",n:10,i:1,c:0,p:[5,6],q:"Chi è indietro nel tempo trova le voci depositate dopo?",t:"No, come per i permessi.",tav:"L'archivio di un PG indietro è com'era al suo giorno.",alt:"Sì, le trova tutte.",d:["D592"]},
+{b:"D591-T",n:11,i:2,c:0,p:[1,2,5],q:"Che cosa può essere «Glielo dici» del Master?",t:"Vera o falsa, detta da qualcuno (un PNG può fare da voce); a un'organizzazione va nell'archivio.",tav:"Puoi far arrivare una voce falsa a Kelvin per bocca di Orsino.",alt:"Solo notizie vere, senza voce.",d:["D592"]},
+{b:"D591-T",n:12,i:2,c:0,p:[7],q:"Come si accorge un giocatore di un racconto o di una notizia?",t:"Fra le novità. Se il Master la toglie, nessuna novità lo dice; le voci nuove di un archivio non danno novità.",tav:"Il giocatore vede «Hai saputo…» alla prossima apertura.",alt:"Nessuna novità; o anche per l'archivio.",d:["D591"]}
+];
+const id=s=>s.b+"."+s.n,lbl=s=>s.b.slice(0,4)+" · "+s.n,hot=s=>s.i===3||s.c===2;
+const COPPIE=[["D588-T.6","D589-T.8","Come si uniscono due nomi della stessa persona: da soli (ricordi) o quando lo sa (personalità)."],["D588-T.6","D591-T.4","I ricordi si uniscono sotto il nome saputo; i racconti restano sotto il nome detto."],["D589-T.7","D589-T.8","Sapere separato per personalità e il dato che dice che sono la stessa persona."],["D589-T.2","D589-T.6","Che cosa è del corpo decide che cosa passa da un'organizzazione."],["D589-T.3","D589-T.4","Chi è in scena decide su chi agisce un giocatore."],["D589-T.5","D588-T.6","Il cambio visto in scontro lascia due ricordi con due nomi."],["D591-T.1","D588-T.10","Il permesso mostra il presente; la rivelazione lascia il ricordo."],["D591-T.11","D588-T.10","La notizia è un ricordo senza permesso."],["D591-T.2","D591-T.3","Il presente di chi guarda richiede che i permessi tengano la loro storia."],["D591-T.2","D591-T.10","Archivio e permessi seguono lo stesso orologio."],["D588-T.4","D588-T.5","Ricordi scritti alla chiusura, e per chi esce prima."],["D588-T.2","D588-T.3","Rilettura degli scontri aperti e chiusi."]];
+const $=x=>document.getElementById(x),esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let st={v:{},note:{},sel:"D588-T.6"};
+try{const r=JSON.parse(localStorage.getItem("a007")||"null");if(r)st={...st,...r}}catch(e){}
+const salva=()=>{try{localStorage.setItem("a007",JSON.stringify(st))}catch(e){}};
+const by=x=>S.find(s=>id(s)===x);
+function chip(s){const v=st.v[id(s)]||"";return `<button class="chip${st.sel===id(s)?" sel":""}" style="--k:${BL[s.b].k}" data-id="${id(s)}" data-s="${v}" title="${esc(s.t)}" aria-label="${esc(s.b+" scelta "+s.n+": "+s.t)}"><span>${s.n}</span><small>${s.b.slice(1,4)}</small></button>`}
+function matrice(){let h=`<div></div>${COSTO.map(c=>`<div class="ax">costo per disfarla: ${c}</div>`).join("")}`;
+for(const i of [3,2,1]){h+=`<div class="ax">${IMP[i]}</div>`;for(const c of [0,1,2]){const xs=S.filter(s=>s.i===i&&s.c===c);h+=`<div class="cell${(i===3||c===2)?" hot":""}">${xs.map(chip).join("")}</div>`}}
+$("mx").innerHTML=h}
+function scheda(){const s=by(st.sel);if(!s){$("card").innerHTML="";return}const v=st.v[id(s)]||"";
+const coll=COPPIE.filter(c=>c[0]===id(s)||c[1]===id(s));
+$("card").style.setProperty("--k",BL[s.b].k);
+$("card").innerHTML=`<span class="tag">${esc(s.b)} · scelta ${s.n} · ${esc(BL[s.b].n)}</span>
+<h2>${esc(s.q)}</h2>
+<div class="meta"><span>Al tavolo: ${IMP[s.i]}</span><span>Costo per disfarla: ${COSTO[s.c]}</span><span>Tocca: ${s.p.map(p=>PARTI[p]).join(", ")}</span></div>
+<div class="qoc"><div class="op scelta"><b>Scelta presa</b>${esc(s.t)}</div><div class="op alt"><b>Alternativa</b>${esc(s.alt)}</div></div>
+<p><b>Che cosa vedi al tavolo.</b> ${esc(s.tav)}</p>
+${s.lim?`<p class="lim"><b>Attenzione.</b> ${esc(s.lim)}</p>`:""}
+<p class="mute">Decisioni collegate: ${s.d.map(esc).join(", ")}</p>
+${coll.length?`<div class="lnk"><b>Si decide insieme a</b><br>${coll.map(c=>{const o=c[0]===id(s)?c[1]:c[0];return `<button data-id="${o}">${esc(o.replace("."," · "))}</button> <span class="mute">${esc(c[2])}</span><br>`}).join("")}</div>`:""}
+<div class="voto" role="group" aria-label="La tua risposta">${[["si","Confermo"],["no","Da cambiare"],["parla","Ne parliamo"]].map(([k,t])=>`<button data-voto="${k}" aria-pressed="${v===k}">${t}</button>`).join("")}</div>
+<label for="nota" class="mute" style="display:block;margin-top:10px">Che cosa cambieresti (facoltativo)</label>
+<textarea id="nota" rows="3">${esc(st.note[id(s)]||"")}</textarea>
+<div class="voto"><button id="b-prev">‹ Precedente</button><button id="b-next">Successiva ›</button></div>`}
+function dsm(){$("dsm").innerHTML=`<thead><tr><th>Scelta</th>${PARTI.map(p=>`<th>${p}</th>`).join("")}<th>Al tavolo</th><th>Costo</th></tr></thead><tbody>${S.map(s=>`<tr class="riga" data-id="${id(s)}" style="--k:${BL[s.b].k}"><td><b style="color:var(--k)">${esc(lbl(s))}</b> ${esc(s.q)}</td>${PARTI.map((p,j)=>`<td>${s.p.includes(j)?'<span class="dot" aria-label="sì"></span>':""}</td>`).join("")}<td>${"●".repeat(s.i)}</td><td>${COSTO[s.c]}</td></tr>`).join("")}</tbody>`;
+$("coppie").innerHTML=COPPIE.map(c=>`<li><b>${esc(c[0].replace("."," · "))}</b> e <b>${esc(c[1].replace("."," · "))}</b>: ${esc(c[2])}</li>`).join("")}
+function grafo(){const N=[["D263",20,40,0],["D354",20,100,0],["D423",20,160,0],["D473",20,220,0],["D504",20,280,0],["D511",20,340,0],["D586",20,400,0],["D587",330,60,1],["D588",330,130,1],["D593",330,200,1],["D589",330,270,1],["D590",330,340,1],["D591",330,410,1],["D592",330,480,1],["D588-T",640,110,2],["D589-T",640,290,2],["D591-T",640,440,2],["D595-T",640,30,3]];
+const P=Object.fromEntries(N.map(n=>[n[0],n]));const E=[["D587","D588-T"],["D588","D588-T"],["D593","D588-T"],["D589","D589-T"],["D590","D589-T"],["D591","D591-T"],["D592","D591-T"],["D593","D591-T"]];
+const Pr=[["D591-T","D588-T"],["D595-T","D588-T"],["D595-T","D591-T"],["D589-T","D588-T"]];
+const usi={};for(const s of S)for(const d of s.d){if(P[d]&&P[d][3]===0)(usi[d+">"+s.b]=1)}
+const W=140,H=36;const pt=(a,b)=>{const A=P[a],B=P[b];const ax=A[1]+(A[1]<B[1]?W:0),bx=B[1]+(A[1]<B[1]?0:W);if(A[1]===B[1]){const x=A[1]+W;return `M${x} ${A[2]+H/2} C${x+60} ${A[2]+H/2} ${x+60} ${B[2]+H/2} ${x} ${B[2]+H/2}`}const m=(ax+bx)/2;return `M${ax} ${A[2]+H/2} C${m} ${A[2]+H/2} ${m} ${B[2]+H/2} ${bx} ${B[2]+H/2}`};
+let h=E.map(e=>`<path class="e" d="${pt(e[0],e[1])}"/>`).join("")+Pr.map(e=>`<path class="e p" d="${pt(e[0],e[1])}"/>`).join("")+Object.keys(usi).map(k=>{const [a,b]=k.split(">");return `<path class="e p" d="${pt(a,b)}"/>`}).join("");
+h+=N.map(([n,x,y,t])=>{const k=BL[n]?BL[n].k:(t===3?"var(--ok)":"var(--line)");const sub=BL[n]?`${S.filter(s=>s.b===n).length} scelte`:t===3?"confermato":t===1?"game design":"di prima";return `<g class="n${t>=2?" t":""}" data-n="${n}" style="--k:${k}" tabindex="0" role="button" aria-label="${n}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="8"/><text x="${x+10}" y="${y+23}">${n}<tspan fill="var(--mute)" font-weight="400"> · ${sub}</tspan></text></g>`}).join("");
+h+=`<text x="20" y="20" fill="var(--mute)">Decisioni di prima</text><text x="330" y="40" fill="var(--mute)">Game design</text><text x="640" y="95" fill="var(--mute)">Da confermare</text>`;
+$("g").innerHTML=h}
+function risposta(){const c={si:[],no:[],parla:[],"":[]};for(const s of S)c[st.v[id(s)]||""].push(s);
+$("conta").innerHTML=[["si","Confermate"],["no","Da cambiare"],["parla","Ne parliamo"],["","Senza risposta"]].map(([k,t])=>`<div><b>${c[k].length}</b>${t}</div>`).join("");
+const g=xs=>Object.keys(BL).map(b=>{const n=xs.filter(s=>s.b===b).map(s=>s.n);return n.length?`${b} ${n.join(", ")}`:""}).filter(Boolean).join("; ");
+let t="";if(c.si.length)t+=`Confermo: ${g(c.si)}.\n`;
+for(const s of c.no)t+=`Da cambiare ${id(s).replace("."," scelta ")}: ${st.note[id(s)]||"(senza nota)"}\n`;
+for(const s of c.parla)t+=`Ne parliamo ${id(s).replace("."," scelta ")}${st.note[id(s)]?": "+st.note[id(s)]:""}\n`;
+if(c[""].length)t+=`Ancora senza risposta: ${g(c[""])}.`;
+$("out").value=t.trim()}
+function tutto(){matrice();scheda();dsm();risposta();salva();window.claude?.hot?.snapshot?.(()=>st)}
+function vista(){const v=(location.hash||"#matrice").slice(1);const ok=["matrice","grafo","dipendenze","risposta"].includes(v)?v:"matrice";
+for(const k of ["matrice","grafo","dipendenze","risposta"]){$("v-"+k).hidden=k!==ok;$("n-"+k).toggleAttribute("aria-current",k===ok);if(k===ok)$("n-"+k).setAttribute("aria-current","page")}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b){st.sel=b.dataset.id;tutto();if(innerWidth<900)$("card").scrollIntoView({block:"start"});return}
+const g=e.target.closest("[data-n]");if(g&&BL[g.dataset.n]){st.sel=g.dataset.n+".1";location.hash="#matrice";tutto();return}
+const v=e.target.closest("[data-voto]");if(v){const k=v.dataset.voto;st.v[st.sel]=st.v[st.sel]===k?"":k;tutto();return}
+const i=S.findIndex(s=>id(s)===st.sel);
+if(e.target.id==="b-prev"){st.sel=id(S[(i+S.length-1)%S.length]);tutto()}
+if(e.target.id==="b-next"){st.sel=id(S[(i+1)%S.length]);tutto()}
+if(e.target.id==="b-blocco"){for(const s of S)if(!hot(s)&&!st.v[id(s)])st.v[id(s)]="si";tutto()}
+if(e.target.id==="b-tutte"){for(const s of S)if(!st.v[id(s)])st.v[id(s)]="si";tutto()}
+if(e.target.id==="b-azzera"){st.v={};st.note={};tutto()}
+if(e.target.id==="b-copia"){navigator.clipboard.writeText($("out").value).then(()=>$("copiato").textContent="Copiato.",()=>{$("out").select();$("copiato").textContent="Selezionato: copialo con Ctrl+C."})}});
+document.addEventListener("keydown",e=>{const g=e.target.closest?.("[data-n]");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();g.dispatchEvent(new MouseEvent("click",{bubbles:true}))}});
+document.addEventListener("input",e=>{if(e.target.id==="nota"){st.note[st.sel]=e.target.value;risposta();salva();window.claude?.hot?.snapshot?.(()=>st)}});
+addEventListener("hashchange",vista);
+addEventListener("claude:export",e=>e.detail.setRows("#dsm",S.map(s=>({Blocco:s.b,Scelta:s.n,Domanda:s.q,"Scelta presa":s.t,Alternativa:s.alt,"Al tavolo":s.tav,Impatto:IMP[s.i],Costo:COSTO[s.c],Risposta:st.v[id(s)]||"",Nota:st.note[id(s)]||""}))));
+const avvia=d=>{if(d&&d.v)st={...st,...d};grafo();vista();tutto()};
+window.claude?.hot?.ready?window.claude.hot.ready(avvia):avvia(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>
