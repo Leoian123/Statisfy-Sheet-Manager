@@ -3031,6 +3031,8 @@ cambiare.
 
 ## D595-T — I luoghi a gradi, e sapere che qualcosa c'è (parte tecnica)
 
+> **Confermate dall'autore il 21/12/2026** («Confermo tutte»): le dodici scelte qui sotto non sono più da confermare.
+
 Realizza **D595** e **D596**; precisa D373, D588-T e D591-T. Revisione 0148. L'autore, 20/12: «Trova le tensioni, giro di triz
 per chiuderle senza aspettare la mia conferma e costruisci», poi «Sì, costruiscilo».
 
