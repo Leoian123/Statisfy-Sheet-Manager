@@ -27,7 +27,7 @@ from . import oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
-from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, OggettoIstanza, User, Voce
+from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, User, Voce
 
 NOTA_MAX = 300
 VOCI_MAX = 20
@@ -96,14 +96,8 @@ def _decide(user: User, x: PT.Portatore) -> bool:
     return user.role == "master" or (isinstance(x, Character) and e_suo(user, x))
 
 
-def _copie(db: Session, x: PT.Portatore, oggetto_id: int) -> list[OggettoIstanza]:
-    return list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == PT.corpo(x).portatore_id,
-                                                        OggettoIstanza.oggetto_id == oggetto_id)
-                           .order_by(OggettoIstanza.alternativa.is_not(None), OggettoIstanza.id)))
-
-
 def _ha(db: Session, x: PT.Portatore, oggetto_id: int) -> int:
-    return sum(i.quantita for i in _copie(db, x, oggetto_id))
+    return oggetti.quante(db, x, oggetto_id)
 
 
 def _nome_oggetto(db: Session, oggetto_id: int) -> str:
@@ -219,16 +213,9 @@ def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, 
     if v.dal_catalogo:
         oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
         return
-    resta = v.quantita
-    copie = _copie(db, chi, v.oggetto_id)
-    if sum(i.quantita for i in copie) < resta:
+    if _ha(db, chi, v.oggetto_id) < v.quantita:
         raise OffertaNonValida(f"{_nome(chi)} non ha {v.quantita} × «{_nome_oggetto(db, v.oggetto_id)}».")
-    for ist in copie:
-        if resta <= 0:
-            break
-        q = min(resta, ist.quantita)
-        oggetti.sposta(db, ist.id, verso, q if q < ist.quantita else None, note=note, causa=causa)
-        resta -= q
+    oggetti.sposta_quantita(db, chi, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
 
 
 def decidi(db: Session, user: User, o: Offerta, esito: str) -> list[str]:

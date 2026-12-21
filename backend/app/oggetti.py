@@ -35,7 +35,7 @@ e ciò che un oggetto fa (pacchetto B).
   Il motore la riceve fra le azioni del portatore (`usi_per_motore`) e la esegue come ogni abilità. Se l'uso
   consuma (`uso_consuma`), usarlo toglie una copia (`consuma`): a zero l'istanza sparisce. L'arma è un oggetto il cui
   uso è un attacco: chi ne impugna due ha due attacchi; senza, resta l'attacco base (D165).
-Il valore non si legge mai per calcolare nulla (D161); peso e durabilità si mostrano soltanto (D167).
+Il valore lo leggono il registro (app/registro.py) e i pagamenti (app/valute.py, D605); peso e durabilità si mostrano soltanto (D167).
 """
 from __future__ import annotations
 
@@ -731,6 +731,55 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
     return arrivata
 
 
+def copie_di(db: Session, p: Portatore, oggetto_id: int) -> list[OggettoIstanza]:
+    """Le istanze di un oggetto che un portatore ha, nell'ordine in cui se ne separa: prima quelle nella borsa, poi
+    quelle indossate; fra pari, la più vecchia."""
+    return list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == PT.corpo(p).portatore_id,
+                                                        OggettoIstanza.oggetto_id == oggetto_id)
+                           .order_by(OggettoIstanza.alternativa.is_not(None), OggettoIstanza.id)))
+
+
+def quante(db: Session, p: Portatore, oggetto_id: int) -> int:
+    """Quante copie di un oggetto ha un portatore, su tutte le sue pile."""
+    return sum(i.quantita for i in copie_di(db, p, oggetto_id))
+
+
+def _giro(db: Session, p: Portatore, oggetto_id: int, n: int) -> list[tuple[OggettoIstanza, int | None]]:
+    """Da quali istanze escono `n` copie, e quante da ciascuna (vuoto = tutta l'istanza). Se non bastano, errore: non
+    si è ancora mosso nulla."""
+    n = _quantita(n)
+    copie = copie_di(db, p, oggetto_id)
+    ha = sum(i.quantita for i in copie)
+    if ha < n:
+        raise OggettoNonValido(f"{p.name} non ha {n} × «{catalogo.nome(db, oggetto_id)}»: ne ha {ha}.")
+    out, resta = [], n
+    for ist in copie:
+        if resta <= 0:
+            break
+        q = min(resta, ist.quantita)
+        out.append((ist, q if q < ist.quantita else None))
+        resta -= q
+    return out
+
+
+def sposta_quantita(db: Session, da: Portatore, verso: Portatore, oggetto_id: int, n: int, *, causa: registro.Causa,
+                    note: list[str] | None = None) -> None:
+    """**`n` copie di un oggetto passano da un portatore a un altro**, girando sulle sue pile (D605-T): prima le copie
+    nella borsa, poi quelle indossate. Vale per ogni oggetto (D112). Se le copie non bastano non si muove nulla. Ogni
+    pila toccata è un `sposta`, con la sua riga nel registro. Per la copia precisa resta `sposta`."""
+    da, verso = PT.corpo(da), PT.corpo(verso)  # D590: gli oggetti sono del corpo
+    for ist, q in _giro(db, da, oggetto_id, n):
+        sposta(db, ist.id, verso, q, note=note, causa=causa)
+
+
+def togli_quantita(db: Session, p: Portatore, oggetto_id: int, n: int, *, causa: registro.Causa,
+                   note: list[str] | None = None) -> None:
+    """**`n` copie di un oggetto tornano al mondo**, girando sulle pile come `sposta_quantita`. Se non bastano non si
+    toglie nulla."""
+    for ist, q in _giro(db, PT.corpo(p), oggetto_id, n):
+        togli(db, ist.id, q, note=note, causa=causa)
+
+
 def togli(db: Session, istanza_id: int, quantita: int | None = None, *, causa: registro.Causa,
           note: list[str] | None = None) -> None:
     """Toglie un'istanza, oppure `quantita` copie della sua pila: a quantità zero l'istanza sparisce (D166). Chi non
@@ -1375,6 +1424,20 @@ def valute(db: Session) -> list[dict]:
     scelte = [o for o in tutti if o.voce.stato != "archiviata" and (c is None or c.categoria_monete_id is None or _in_categoria(db, o, c.categoria_monete_id))]
     return sorted(({"id": o.voce_id, "nome": o.voce.nome, "valore": _pulito(o.valore)} for o in scelte),
                   key=lambda v: v["nome"].casefold())
+
+
+def oggetti_valuta(db: Session) -> list[Oggetto]:
+    """D325: le definizioni che sono valute, cioè gli oggetti della categoria delle monete della campagna e delle sue
+    sotto categorie, archiviati compresi (una moneta fuori corso che qualcuno ha in borsa resta una moneta). Senza
+    una categoria scelta nessun oggetto è riconosciuto come valuta."""
+    c = _campagna(db)
+    if c is None or c.categoria_monete_id is None:
+        return []
+    genitori = _genitori_di(db)
+    dentro = {k for k in genitori if k == c.categoria_monete_id or c.categoria_monete_id in antenati(db, k, genitori)}
+    dentro.add(c.categoria_monete_id)
+    ids = set(db.scalars(select(OggettoCategoria.oggetto_id).where(OggettoCategoria.categoria_id.in_(dentro))))
+    return list(db.scalars(select(Oggetto).where(Oggetto.voce_id.in_(ids)).order_by(Oggetto.voce_id))) if ids else []
 
 
 def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> list[str]:

@@ -3264,6 +3264,28 @@ Realizza **D609**; precisa **D605-T**. L'autore, 21/12/2026, alla domanda su com
 
 ---
 
+## D615-T — Pagare in monete, costruito (tappa 2 di D613)
+
+Realizza **D615** e il punto 4 di **D605**; precisa **D605-T**. Nessuna revisione dello schema.
+
+- **`oggetti.sposta_quantita(db, da, verso, oggetto_id, n, *, causa, note=None)`**: il giro sulle pile che stava in
+  `offerte._passa`, per ogni oggetto; prima le copie nella borsa, poi quelle indossate; se non bastano non si muove
+  nulla. Le offerte la usano. Accanto: `copie_di`, `quante`, `togli_quantita` (le copie che tornano al mondo) e
+  `oggetti_valuta` (le definizioni della categoria delle monete, D325).
+- **`app/valute.py`**: `valute` e `unita` (le valute con un valore e la più piccola), `anteprima` (sola lettura: un
+  `Piano` con le monete, il resto, il resto che manca, o il motivo per cui non si può), `paga` (rifà l'anteprima e muove
+  le monete dentro un punto di salvataggio, con la causa ricevuta), `ricchezza` (il valore di una borsa e delle sole
+  valute; ciò che non ha un valore non conta e si dice quante copie sono, D6).
+- **Chi è sfavorito dall'arrotondamento** lo dice chi chiama (`agisce`: «paga» arrotonda in su, «incassa» in giù).
+- **La conferma di D615** è l'argomento `resto_mancante_accettato`; senza, `paga` solleva `RestoMancante` con il piano.
+- **Il mondo** è una parte vuota: `paga` usa `oggetti.dai` e `togli_quantita`. Un PNG che dà «dal catalogo» è un
+  pagamento dal mondo. Nessuna rotta lo chiama ancora: serve alla tappa 3 (bottino, consumo, tributo come scambio).
+- *Da fare nelle tappe dopo.* Le rotte e le pagine; chi può confermare il resto che manca; il valore delle monete
+  secondo il cambio del regno del luogo (A011, esempio 4): oggi il valore è quello della definizione.
+- *Costo del cambio.* La proposta delle monete è una funzione sola (`valute._proposta`); cambiarla non tocca i dati.
+
+---
+
 ## Scelte tecniche
 
 Prese da chi implementa secondo D31: nessuna cambia ciò che succede al tavolo. Dal 15/12/2026 stanno in un file per

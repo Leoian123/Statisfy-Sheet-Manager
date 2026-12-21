@@ -6280,3 +6280,24 @@ L'autore (21/12): «Nucleo, poi il resto». Risponde alla domanda 4 dello studio
   valuta. Poi si prova al tavolo.
 - **Poi, in quest'ordine**: paghe, debiti, tributi e cassa (D612); il mercato che si muove (D607); il guadagno e le
   passive (D610, D611); i luoghi collegati (D608).
+
+---
+
+## D615 — Pagare: le monete le sceglie chi paga, e il resto che manca chiede una conferma
+
+L'autore (21/12), a tre domande sul pagamento («Decide il giocatore»; «Avviso e conferma», poi «Rende ciò che può»;
+«Del catalogo»). Precisa D605, punto 4:
+
+- **Quali monete escono dalla borsa lo decide chi paga.** Il sistema propone una scelta e non la impone (D10): prima le
+  monete grandi fino all'importo esatto; se l'esatto non riesce, una moneta in più. Chi ha gli scellini può dare lo
+  stesso solo corone e farsi dare il resto.
+- **Il resto lo dà chi incassa, con le monete che ha.** Se non le ha tutte, il pagamento non avviene da solo: un avviso
+  dice quale resto manca e quanto si perde, e chi paga conferma o rinuncia. Confermato, chi incassa rende ciò che può e
+  la differenza resta a lui. Senza conferma non si muove nulla.
+- **L'arrotondamento è alla valuta più piccola fra tutte quelle della campagna**, non a quelle che le parti hanno in
+  borsa: lo stesso prezzo è uguale per tutti e ovunque. Oggi è lo scellino: 493,71 corone sono 493,75 per chi compra e
+  493,70 per chi vende.
+- **Chi non ha abbastanza non paga**: nulla si muove, e il sistema dice quanto ha e quanto serve.
+- **Pagare a nessuno fa sparire le monete, ricevere da nessuno le fa nascere** (D605): il mondo ha ogni moneta, e dà
+  sempre il resto.
+- Vale per ogni portatore.
