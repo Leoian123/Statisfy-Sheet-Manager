@@ -19,7 +19,7 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from .. import png_nomi, preset
+from .. import png_nomi, preset, registro
 from .. import risposte as RISP
 from ..serialize import bearer_input, maxes_of, npc_input, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
@@ -374,7 +374,8 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
             if c is None:
                 raise HTTPException(404, "Personaggio non trovato.")
             try:
-                oggetti.dai(db, c, oggetto.voce_id, entry.get("qty") or 1)
+                oggetti.dai(db, c, oggetto.voce_id, entry.get("qty") or 1,
+                            causa=registro.Causa("forgia", autore_id=user.id))  # D609
             except oggetti.OggettoNonValido as ex:
                 raise HTTPException(422, str(ex)) from None
             messages.append(f"{c.name} riceve «{oggetto.voce.nome}» ×{entry.get('qty') or 1}.")

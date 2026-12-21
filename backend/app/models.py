@@ -4186,6 +4186,77 @@ class OffertaDono(Base):
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+# ---------- Il registro dei movimenti (D609, D605-T, revisione 0149) ----------
+
+# Le cause di un movimento: vocabolario del motore, la sola fonte (app/registro.py lo importa e dice che cosa indica
+# ognuna). Forma scelta dall'autore il 21/12/2026: un tipo da un elenco chiuso più gli id di ciò che l'ha causato,
+# come l'azione di un `Innesco`.
+_CAUSE_MOVIMENTO = ("master", "giocatore", "offerta", "ricompensa", "missione", "concessione", "uso", "richiesta",
+                    "forgia", "scambio", "rettifica")
+
+
+class Scambio(Quando, Base):
+    """**Uno scambio avvenuto** (D605, D609; revisione 0149): l'insieme dei movimenti di un gesto. L'`Offerta` resta la
+    proposta fra due parti; lo scambio è ciò che è successo. `possedimento_id` = il luogo (vuoto = non detto, D6);
+    `eseguito_da` = l'utente che lo ha eseguito; sessione, ora di gioco e ora vera come ogni registro (`Quando`).
+    Le righe del prezzo, l'anteprima e l'esecuzione arrivano con le tappe dopo (D613). Solo app/registro.py la scrive."""
+    __tablename__ = "scambio"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
+                                                        nullable=True, default=None, index=True)
+    eseguito_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None)
+
+
+class Movimento(Quando, Base):
+    """**Un movimento di copie di un oggetto** (D609; revisione 0149): che cosa (`oggetto_id`), quanto (`quantita`),
+    da chi e a chi (`da_portatore_id`, `a_portatore_id`: vuoto = il mondo, D605: ciò che arriva da nessuno nasce, ciò che
+    va a nessuno sparisce), quando (`Quando`), per quale causa e a quale valore. **Solo aggiunte**: una riga non si
+    corregge e non si toglie (D263); l'ordine dei fatti è l'`id`, non l'ora, perché l'orologio può tornare indietro
+    (D269). Tolto un portatore, le sue righe restano con il lato vuoto.
+    - `causa`: una di `_CAUSE_MOVIMENTO`; le colonne per id dicono che cosa l'ha causato, quando c'è una riga da
+      indicare (un'offerta, uno scontro, un incontro della Forgia, una richiesta, una missione, la voce che concede o
+      l'abilità usata, l'utente che ha agito). Vuote se non c'è o non c'è più.
+    - `valore`: il valore di una copia in quel momento, nella moneta di conto; vuoto = non definito (D6).
+    - `scambio_id`: lo scambio di cui fa parte, se ce n'è uno.
+    Solo app/registro.py la scrive."""
+    __tablename__ = "movimento"
+    __table_args__ = (
+        CheckConstraint("quantita >= 1", name="quantita"),
+        CheckConstraint(_in("causa", _CAUSE_MOVIMENTO), name="causa"),
+        CheckConstraint("da_portatore_id IS NULL OR a_portatore_id IS NULL OR da_portatore_id <> a_portatore_id",
+                        name="altro"),
+        CheckConstraint("valore IS NULL OR valore >= 0", name="valore"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False)
+    da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                        nullable=True, default=None, index=True)
+    a_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                       nullable=True, default=None, index=True)
+    causa: Mapped[str] = mapped_column(String(12), nullable=False)
+    valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    scambio_id: Mapped[int | None] = mapped_column(ForeignKey("scambio.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    offerta_id: Mapped[int | None] = mapped_column(ForeignKey("offerta.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    incontro_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"),
+                                                    nullable=True, default=None, index=True)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id", ondelete="SET NULL"), nullable=True,
+                                                default=None, index=True)
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+
+
 # ---------- I preset dei PNG (D515, revisione 0126; studio dei preset, docs/migrazione/STUDIO_PRESET_PNG.md) ----------
 
 _MODI_PEZZO = ("aggiungi", "solo", "togli")

@@ -102,7 +102,7 @@ from . import attori
 from .portatore import e_portatore
 from . import portatore as PT
 from . import concessioni as CN
-from . import accesso, decisioni, gruppi, inneschi, rules, sessioni
+from . import accesso, decisioni, gruppi, inneschi, registro, rules, sessioni
 from . import organizzazioni as OR
 from . import reputazione as RP
 from . import regni as RG
@@ -1581,7 +1581,7 @@ def _chi_riceve_una_sola(db: Session, p: MissionePartecipazione) -> Character | 
     return capo if isinstance(capo, Character) else None
 
 
-def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None) -> dict:
+def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None, causa: registro.Causa) -> dict:
     """D262: una ricompensa vera con una voce del catalogo arriva a un PG, con il `dai` del suo tipo di voce
     (`richieste_catalogo.dai_voce`), in un punto di salvataggio: se non si può dare (la ha già, non si dà a un
     personaggio…) resta registrata con il motivo e il resto della chiusura va avanti."""
@@ -1609,7 +1609,7 @@ def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None)
         esito["note"].append(f"«{v.nome}» si dà una volta: la quantità non conta.")
         q = 1
     try:
-        with db.begin_nested():
+        with db.begin_nested(), registro.per(db, causa):
             # D272: uno status dura quanto dice la ricompensa o, senza, quanto suggerisce lo status del catalogo
             esito["note"] += RC.dai_voce(db, pg, v.id, quantita=q, durata_s=r.durata_s,
                                          applicata_da=decisioni.master_che_agisce(db))
@@ -1624,16 +1624,17 @@ def _consegna_ricompense(db: Session, p: MissionePartecipazione, incassano: list
     (i PG; PNG ed esemplari no), «una sola» al capogruppo o al PG titolare. Un testo resta un testo."""
     out = []
     unico = _chi_riceve_una_sola(db, p)
+    causa = registro.Causa("missione", missione_id=p.missione_id, autore_id=decisioni.master_che_agisce(db))  # D609
     for r in _ricompense(db, partecipazione_id=p.id):
         if r.voce_id is None:
             continue
         if r.per_ciascuno:
             for x in incassano:
                 pg = db.get(Character, x["id"]) if x["tipo"] == "pg" and x["id"] is not None else None
-                out.append(_consegna(db, r, x, pg))
+                out.append(_consegna(db, r, x, pg, causa))
         else:
             out.append(_consegna(db, r, gruppi.chiave_api(unico) if unico else {"tipo": "", "id": None, "nome": ""},
-                                 unico))
+                                 unico, causa))
     return out
 
 

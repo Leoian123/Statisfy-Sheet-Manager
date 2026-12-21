@@ -47,7 +47,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
-from . import catalogo, concessioni, memo, rules
+from . import catalogo, concessioni, memo, registro, rules
 from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
                      Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot, Slot,
                      Statistica, Voce)
@@ -660,13 +660,13 @@ def _nuova(db: Session, p: Portatore, oggetto_id: int, quantita: int, durabilita
     return ist
 
 
-def dai(db: Session, p: Portatore, oggetto_id: int, quantita: int = 1, *,
+def dai(db: Session, p: Portatore, oggetto_id: int, quantita: int = 1, *, causa: registro.Causa,
         note: list[str] | None = None) -> list[OggettoIstanza]:
     """**Il Master dà un oggetto del catalogo** a un portatore (D168), nella borsa. Un oggetto impilabile si unisce
     alla pila che il portatore ha già (una sola istanza con la quantità); uno che non si impila dà `quantita` istanze
     da 1. La durabilità attuale parte dalla massima della definizione (vuota se non è definita). Chi non lo
     possedeva lo riceve come fonte (D164): in `note` ciò che gli è stato consegnato.
-    Ritorna le istanze toccate."""
+    Le copie nascono dal mondo: il registro lo scrive con la `causa` (D609). Ritorna le istanze toccate."""
     o = _oggetto(db, oggetto_id)
     if o.voce.stato == "archiviata":
         raise OggettoNonValido(f"«{o.voce.nome}» è archiviato: riportalo nel catalogo per darlo.")
@@ -685,16 +685,17 @@ def dai(db: Session, p: Portatore, oggetto_id: int, quantita: int = 1, *,
         if quantita > COPIE_MAX:
             raise OggettoNonValido(f"«{o.voce.nome}» non si impila: se ne danno al più {COPIE_MAX} copie per volta.")
         toccate = [_nuova(db, p, o.voce_id, 1, dur) for _ in range(quantita)]
+    registro.scrivi(db, o.voce_id, quantita, None, p.portatore_id, causa)
     _annota(note, _cambio(db, p, o.voce_id, prima))
     return toccate
 
 
-def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None = None, *,
+def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None = None, *, causa: registro.Causa,
            note: list[str] | None = None) -> OggettoIstanza:
     """**Un'istanza passa a un altro portatore** (D168: scambio, furto, bottino raccolto), tutta o una parte della
     pila (`quantita`; vuota = tutta). Arriva nella borsa: chi la indossava se la toglie. Un oggetto impilabile si unisce
     alla pila che il nuovo portatore ha già. Chi la lascia perde ciò che valeva mentre la aveva, chi la riceve lo
-    riceve (D164; in `note`). Ritorna l'istanza arrivata."""
+    riceve (D164; in `note`). Il registro scrive il passaggio con la `causa` (D609). Ritorna l'istanza arrivata."""
     ist = istanza_esistente(db, istanza_id)
     da = portatore_di(db, ist)
     q = ist.quantita if quantita is None else _quantita(quantita)
@@ -724,14 +725,17 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
             arrivata = pila
         else:
             arrivata = _nuova(db, verso, ist.oggetto_id, q, ist.durabilita)
+    registro.scrivi(db, oid, q, da.portatore_id, verso.portatore_id, causa)
     _annota(note, _cambio(db, da, oid, prima_da))
     _annota(note, _cambio(db, verso, oid, prima_verso))
     return arrivata
 
 
-def togli(db: Session, istanza_id: int, quantita: int | None = None, *, note: list[str] | None = None) -> None:
+def togli(db: Session, istanza_id: int, quantita: int | None = None, *, causa: registro.Causa,
+          note: list[str] | None = None) -> None:
     """Toglie un'istanza, oppure `quantita` copie della sua pila: a quantità zero l'istanza sparisce (D166). Chi non
-    ne ha più una copia perde ciò che l'oggetto dava mentre lo possedeva (D164)."""
+    ne ha più una copia perde ciò che l'oggetto dava mentre lo possedeva (D164). Le copie tornano al mondo: il registro lo scrive con la
+    `causa` (D609)."""
     ist = istanza_esistente(db, istanza_id)
     q = ist.quantita if quantita is None else _quantita(quantita)
     if q > ist.quantita:
@@ -743,6 +747,7 @@ def togli(db: Session, istanza_id: int, quantita: int | None = None, *, note: li
     else:
         ist.quantita -= q
     db.flush()
+    registro.scrivi(db, oid, q, p.portatore_id, None, causa)
     _annota(note, _cambio(db, p, oid, prima))
 
 
@@ -825,6 +830,7 @@ def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
                 if getattr(r, k) != x[k]:
                     setattr(r, k, x[k])
     db.flush()
+    registro.rettifica(db, p.portatore_id)  # D609: l'annullamento non conosce una causa
     note: list[str] = []
     for oid in sorted(toccati):
         note += _cambio(db, p, oid, prima[oid])
@@ -1282,7 +1288,8 @@ def armato(usi: list[dict]) -> bool:
     return any((u.get("mech") or {}).get("tipo") == CON_ATTACCO for u in usi)
 
 
-def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> bool:
+def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None, scontro_id: int | None = None,
+            autore_id: int | None = None) -> bool:
     """**L'oggetto è stato usato** (D166): se l'uso ha la carica sull'istanza se ne spende una (`_spendi_carica`); se
     consuma, si toglie una copia; a zero l'istanza sparisce, e con lei ciò che l'oggetto dava (D164). Ritorna True se
     una copia è stata consumata."""
@@ -1296,7 +1303,8 @@ def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> b
             note.append(f"{ist.oggetto.voce.nome}: restano {c['disponibili']}/{c['max']} cariche.")
     if not ist.oggetto.uso_consuma:
         return False
-    togli(db, ist.id, 1, note=note)
+    togli(db, ist.id, 1, note=note, causa=registro.Causa("uso", voce_id=ist.oggetto.uso_id, scontro_id=scontro_id,
+                                                         autore_id=autore_id))
     return True
 
 
@@ -1309,6 +1317,8 @@ def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> b
 # consegna di nuovo.
 concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI, detentori_in=_detentori_in,
                            vincolata_proposta=True, una_consegna=True)
+# D609: il valore che il registro scrive su ogni movimento è quello di una copia adesso (scritto, o dalla rarità)
+registro.registra_valore(lambda o: derivati(o)["valori"]["valore"])
 
 
 # ---------------------------------------------------------------- la moneta di conto (D323)

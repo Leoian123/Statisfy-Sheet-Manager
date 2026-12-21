@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from . import avvisi
 from . import libreria_forgia as LF
-from . import modificatori, oggetti, regole, risorse, rules, serialize, sessioni, statistiche
+from . import modificatori, oggetti, registro, regole, risorse, rules, serialize, sessioni, statistiche
 from . import status as ST
 from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
@@ -367,6 +367,7 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
     if al_tavolo is not None:  # D434: chi ha combattuto prende il bottino anche se non era al tavolo
         al_tavolo = [*al_tavolo, *(c.id for c in partecipanti(db, s))]
     disponibili = {x["istanza_id"]: x for x in _bottino_disponibile(db, s)}
+    causa = registro.Causa("ricompensa", scontro_id=s.id, autore_id=user.id)  # D609
     out = []
     for x in righe:
         c = db.get(Character, x.get("a")) if isinstance(x.get("a"), int) else None
@@ -383,7 +384,7 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
                 if d is None:
                     raise RicompensaNonValida("Quell'oggetto non è nella borsa di un nemico sconfitto in questo scontro.")
                 oid, da = d["oggetto_id"], d["da"]
-                oggetti.sposta(db, x["istanza_id"], c, q)
+                oggetti.sposta(db, x["istanza_id"], c, q, causa=causa)
                 q = q or d["quantita"]
                 if q == d["quantita"]:
                     disponibili.pop(x["istanza_id"])
@@ -391,7 +392,7 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
                     disponibili[x["istanza_id"]] = {**d, "quantita": d["quantita"] - q}
             elif x.get("oggetto_id") is not None:
                 oid, q = x["oggetto_id"], q or 1
-                oggetti.dai(db, c, oid, q)
+                oggetti.dai(db, c, oid, q, causa=causa)
             else:
                 raise RicompensaNonValida("Una riga del bottino indica un oggetto della borsa o del catalogo.")
         except oggetti.OggettoNonValido as e:

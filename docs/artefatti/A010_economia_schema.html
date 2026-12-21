@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<!-- ARTEFATTO
+id: A010
+tipo: soluzione
+stato: superato da A011
+data: 2026-12-21
+ramo: Post_Migrazione_1
+revisione_schema: 0148
+coppia: — (lo stato di partenza è STUDIO_DENARO.md; sostituisce A009)
+decisioni: [D6, D10, D13, D17, D26, D30, D43, D112, D113, D119, D121, D161, D162, D164, D180, D193, D224, D263, D293, D295, D299, D302, D306, D311, D323, D329, D354, D358, D395, D457, D500, D515, D521, D522, D540, D553, D554, D561, D566, D592]
+lato: entrambi
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motore economico: lo schema (A010)</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#55606b,#a4adb6);--line:light-dark(#dfe3e8,#2a323a);--soft:light-dark(#f3f5f7,#182028);--y:#ffd84a;
+--a:light-dark(#1d4ed8,#7aa2ff);--b:light-dark(#0f766e,#4fd1c5);--c:light-dark(#c2410c,#ff9a62);--ok:light-dark(#166534,#6ee7a0);--ko:light-dark(#b91c1c,#ff8a8a);--p:light-dark(#7e22ce,#d0a2ff)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-inline:max(5vw,16px);border-bottom:1px solid var(--line)}
+.w{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,46px);line-height:1.05;margin:0 0 12px}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px}
+h3{font-size:18px;margin:20px 0 6px}
+p{margin:0 0 10px;max-width:72ch}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.key{background:var(--y);color:#101418;padding:0 .25em;border-radius:3px}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px max(5vw,16px);display:flex;gap:6px;flex-wrap:wrap}
+nav.top a{font-size:14px;font-weight:600;padding:6px 10px;border-radius:7px;background:var(--soft);color:var(--ink);text-decoration:none}
+nav.top a:hover{background:var(--ink);color:var(--bg)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.card h3{margin-top:0}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mute);margin-right:4px}
+.five{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.five div{border-radius:10px;padding:12px;border:2px solid var(--k);}
+.five b{display:block;color:var(--k);font-size:17px}
+svg{max-width:100%;height:auto;display:block}
+svg text{fill:var(--ink);font:13px system-ui,sans-serif}
+svg .m{fill:var(--mute);font-size:12px}
+svg .box{fill:var(--soft);stroke:var(--line);stroke-width:1.5}
+svg .core{fill:var(--bg);stroke:var(--a);stroke-width:2.5}
+svg .ar{stroke:var(--mute);stroke-width:1.6;fill:none;marker-end:url(#fr)}
+svg .ar2{stroke:var(--b);stroke-width:1.6;fill:none;marker-end:url(#fr2);stroke-dasharray:5 4}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+tr.sez td{background:var(--soft);font-weight:700;font-size:13px;color:var(--mute)}
+.chain{overflow-x:auto}
+.warn{border-left:4px solid var(--c);background:var(--soft);padding:10px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.good{border-left:4px solid var(--ok);background:var(--soft);padding:10px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+/* gesto */
+.gesto{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+.lato{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:14px;min-height:48px}
+.lato b{display:block;font-size:12px;color:var(--mute)}
+.freccia{text-align:center;font-size:22px;color:var(--a)}
+.caso{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.caso h3{margin:0 0 4px;font-size:16px}
+.caso .causa{font-size:13px;color:var(--mute)}
+/* mockup */
+.mock{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 6px 24px rgb(0 0 0 / .08)}
+.mock .bar{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
+.mock .bar i{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}
+.mock .body{padding:14px}
+.tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.tabs span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:7px;background:var(--soft)}
+.tabs span.on{background:var(--ink);color:var(--bg)}
+.col2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.col2{grid-template-columns:1fr}}
+.slot{border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:14px;min-height:90px}
+.slot .r{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dotted var(--line)}
+.bilancia{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--b) 0 50%,var(--c) 50% 100%);margin:8px 0 2px}
+.btn{display:inline-block;font-size:13px;font-weight:700;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--soft);margin:6px 6px 0 0}
+.btn.pri{background:var(--a);color:#fff;border-color:var(--a)}
+.big{font-size:28px;font-weight:800}
+.term{display:flex;align-items:flex-end;gap:5px;height:90px;margin:8px 0}
+.term div{flex:1;border-radius:3px 3px 0 0}
+ol.dec{padding-left:0;list-style:none;counter-reset:d}
+ol.dec li{counter-increment:d;border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 54px;margin-bottom:10px;position:relative}
+ol.dec li::before{content:counter(d);position:absolute;left:14px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:14px}
+ol.dec .rac{display:block;margin-top:6px;font-size:15px}
+ol.dec .rac::before{content:"Raccomando: ";font-weight:800;color:var(--ok)}
+.tappe{display:grid;gap:8px}
+.tappa{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px}
+.tappa .num{width:36px;height:36px;border-radius:8px;background:var(--a);color:#fff;display:grid;place-items:center;font-weight:800}
+.tappa p{margin:0;font-size:15px}
+ul.inv{padding-left:20px}
+ul.inv li{margin-bottom:6px}
+</style>
+</head>
+<body>
+
+<nav class="top" aria-label="Sezioni">
+  <a href="#colpo">Colpo d'occhio</a><a href="#prezzo">Prezzo</a><a href="#casi">Casi d'uso</a><a href="#passive">Passive</a><a href="#mock">Mockup</a><a href="#solidita">Solidità</a><a href="#tappe">Tappe</a><a href="#decisioni">Decisioni</a><a href="#revisioni">Revisioni</a>
+</nav>
+
+<header class="band">
+  <div class="w">
+    <span class="pill">Proposta · A010</span><span class="pill">sostituisce A009</span><span class="pill">4 decisioni</span><span class="pill">nessun codice scritto</span><span class="pill">21/12/2026 · revisione 0148</span>
+    <h1>Il motore economico, in una pagina</h1>
+    <p>Pagare, comprare, cambiare, ricevere un bottino o versare un tributo sono <b>lo stesso gesto</b>: uno scambio a due lati. Ogni prezzo si calcola dai fattori del mondo e <b>dice perché costa così</b>. Ogni scambio resta nel <b>registro</b> con il suo perché, e le passive possono leggerlo: una classe Mercante si scrive con i pezzi, senza un ramo nel codice. Prosegue lo <a href="../migrazione/STUDIO_DENARO.md">studio del denaro</a>. La bozza è passata da una ricerca e da due revisioni avversarie (in fondo, <a href="#revisioni">che cosa è cambiato</a>).</p>
+    <div class="good small"><b>Che cosa cambia rispetto ad A009.</b> Lo stesso disegno, costruito con i pezzi che il programma ha già. L'<b>impegno</b> è un tipo di azione degli inneschi (D358), non una tabella. La <b>cassa</b> è la borsa della sede, il portatore che D162 aveva già previsto. Lo <b>scarto</b> e le grandezze economiche sono <b>statistiche emergenti con un flag</b>, come la Fede. L'<b>indice dei prezzi</b> è una misura del luogo (D295). Le decisioni scendono <b>da 18 a 4</b> (<a href="#decisioni">sezione 8</a>).</div>
+    <p class="mute small">I numeri degli esempi sono di prova: Kelvin, il fabbro e i valori dei regni non sono nel seme. Il valore 50 della spada è quello della rarità Non comune (D457, D521). Tutto ciò che il Master può cambiare è un valore di partenza provvisorio (D26).</p>
+  </div>
+</header>
+
+<!-- ================= 1. COLPO D'OCCHIO ================= -->
+<section class="band" id="colpo">
+<div class="w">
+  <h2>1. Il disegno in un colpo d'occhio</h2>
+  <p>Il Master impara <b>sei cose</b>. Tutto il resto lavora sotto, senza un nome da ricordare.</p>
+  <div class="five">
+    <div style="--k:var(--a)"><b>Borsa</b>ciò che un portatore ha, con il suo valore totale</div>
+    <div style="--k:var(--b)"><b>Scambio</b>Dai | Ricevi. Prima la stima, poi l'esecuzione. È l'Offerta di oggi (D500), estesa</div>
+    <div style="--k:var(--c)"><b>Prezzo, con il perché</b>una riga per ogni fattore, come le statistiche</div>
+    <div style="--k:var(--p)"><b>Impegno</b>paga, debito o tributo: un innesco che propone uno scambio (D358)</div>
+    <div style="--k:var(--ok)"><b>Cassa</b>la borsa della sede di una gilda o di un regno (D162)</div>
+    <div style="--k:var(--ko)"><b>Registro</b>la storia di ogni scambio con il suo perché; le passive la leggono</div>
+  </div>
+
+  <svg viewBox="0 0 1100 470" role="img" aria-label="Schema dell'architettura: chi chiede, il gesto dello scambio, prezzo e pagamento, borse e registro">
+    <defs>
+      <marker id="fr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a949e"/></marker>
+      <marker id="fr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker>
+    </defs>
+    <!-- chi chiede -->
+    <text x="20" y="22" class="m">CHI CHIEDE</text>
+    <rect class="box" x="20" y="34" width="190" height="52" rx="10"/><text x="36" y="58">Sezione Economia</text><text x="36" y="76" class="m">giocatore e Master</text>
+    <rect class="box" x="20" y="100" width="190" height="52" rx="10"/><text x="36" y="124">Scontro e abilità</text><text x="36" y="142" class="m">bottino, consumo</text>
+    <rect class="box" x="20" y="166" width="190" height="52" rx="10"/><text x="36" y="190">Orologio della campagna</text><text x="36" y="208" class="m">inneschi scattati (D358)</text>
+    <rect class="box" x="20" y="232" width="190" height="52" rx="10"/><text x="36" y="256">Strumenti per un LLM</text><text x="36" y="274" class="m">in futuro, stesse azioni</text>
+    <path class="ar" d="M210 60 L300 150"/><path class="ar" d="M210 126 L300 160"/><path class="ar" d="M210 192 L300 172"/><path class="ar" d="M210 258 L300 184"/>
+    <!-- nucleo -->
+    <rect class="core" x="300" y="96" width="250" height="140" rx="14"/>
+    <text x="318" y="124" style="font-weight:800;font-size:16px">SCAMBIO</text>
+    <text x="318" y="146">chi · Dai | Ricevi · dove · causa</text>
+    <text x="318" y="172" style="font-weight:700">1 · stima</text><text x="390" y="172" class="m">niente effetti → gettone</text>
+    <text x="318" y="196" style="font-weight:700">2 · esegui</text><text x="396" y="196" class="m">tutto o niente</text>
+    <text x="318" y="220" class="m">un PG propone, l'altro accetta (D500)</text>
+    <!-- prezzo e pagamento -->
+    <rect class="box" x="620" y="40" width="210" height="92" rx="10"/>
+    <text x="636" y="64" style="font-weight:700">Prezzo</text><text x="636" y="84" class="m">A · valore di mercato</text><text x="636" y="102" class="m">B · scarto: Commercio delle parti</text><text x="636" y="120" class="m">con il perché, riga per riga</text>
+    <rect class="box" x="620" y="150" width="210" height="92" rx="10"/>
+    <text x="636" y="174" style="font-weight:700">Pagamento</text><text x="636" y="194" class="m">in quale moneta, al tasso</text><text x="636" y="212" class="m">quali monete escono</text><text x="636" y="230" class="m">il resto, da chi incassa</text>
+    <path class="ar" d="M550 140 L620 90"/><path class="ar" d="M550 180 L620 196"/>
+    <!-- fonti del prezzo -->
+    <text x="880" y="22" class="m">IL PREZZO LEGGE</text>
+    <rect class="box" x="880" y="34" width="200" height="36" rx="8"/><text x="894" y="57">valore dell'oggetto / rarità</text>
+    <rect class="box" x="880" y="76" width="200" height="36" rx="8"/><text x="894" y="99">luogo → regno: produce, cerca</text>
+    <rect class="box" x="880" y="118" width="200" height="36" rx="8"/><text x="894" y="141">misura «Prezzi» del luogo</text>
+    <rect class="box" x="880" y="160" width="200" height="36" rx="8"/><text x="894" y="183">statistica Commercio delle parti</text>
+    <rect class="box" x="880" y="202" width="200" height="36" rx="8"/><text x="894" y="225">ritocco del Master</text>
+    <rect class="box" x="880" y="244" width="200" height="36" rx="8"/><text x="894" y="267">cambi del regno (moneta)</text>
+    <path class="ar2" d="M880 52 L830 70"/><path class="ar2" d="M880 94 L830 80"/><path class="ar2" d="M880 136 L830 92"/><path class="ar2" d="M880 178 L830 104"/><path class="ar2" d="M880 220 L830 114"/><path class="ar2" d="M880 262 L830 210"/>
+    <!-- esito -->
+    <path class="ar" d="M425 236 L425 320"/>
+    <rect class="box" x="230" y="320" width="200" height="104" rx="10"/>
+    <text x="246" y="346" style="font-weight:700">Borse</text><text x="246" y="366" class="m">copie degli oggetti (oggi)</text><text x="246" y="384" class="m">PG · PNG · esemplare</text><text x="246" y="402" class="m">+ la sede (un possedimento)</text>
+    <rect class="box" x="450" y="320" width="230" height="104" rx="10"/>
+    <text x="466" y="346" style="font-weight:700">Registro</text><text x="466" y="366" class="m">movimenti: cosa, quanto, da, a</text><text x="466" y="384" class="m">solo aggiunte · causa per id</text><text x="466" y="402" class="m">valore e costo di carico, salvati</text><text x="466" y="418" class="m">→ letto dalle passive (sez. 4)</text>
+    <rect class="box" x="700" y="320" width="200" height="104" rx="10"/>
+    <text x="716" y="346" style="font-weight:700">Richieste al Master</text><text x="716" y="366" class="m">innesco scattato, senza monete</text><text x="716" y="384" class="m">arbitraggio segnalato</text><text x="716" y="402" class="m">annullare non riesce</text>
+    <path class="ar" d="M400 236 L330 320"/><path class="ar" d="M450 236 L560 320"/><path class="ar" d="M540 236 L780 320"/>
+    <text x="20" y="455" class="m">«Nessuno» = il mondo: una gamba senza «da» crea monete (bottino, ricompensa), una senza «a» le distrugge (consumo). Sempre con la sua causa per id.</text>
+  </svg>
+
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h3>Che cosa c'è già (verificato)</h3><p class="small">Le monete sono copie di oggetti con una quantità (<code>models.py:1476</code>). <code>oggetti.sposta</code> muove <b>una pila</b>, tutta o in parte, la unisce a quella di chi riceve e passa ciò che l'oggetto concede (<code>oggetti.py:692</code>). Il giro su più pile dello stesso oggetto sta oggi dentro le offerte (<code>offerte.py:216</code>). Un modificatore di una passiva ha oggi un <b>valore fisso</b> (<code>models.py:2076</code>); le scale (<code>mech.SCALES</code>, <code>mech.py:106</code>) valgono solo dentro lo scontro. L'<b>Offerta</b> è già uno scambio a due lati, tutto o niente (<code>offerte.py:233</code>, D500). Il <b>calcolo unico</b> imposta → somma → aumenta → tetto esiste già (<code>calcolo.py:119</code>). Gli <b>inneschi</b> scattano sull'orologio, una volta o a ricorrenza, e «un sistema nuovo aggiunge un tipo di azione, non una tabella» (<code>models.py:3480</code>, <code>inneschi.py:131</code>); il «dovuto» del vassallo c'è già (D306). Le <b>statistiche emergenti con un flag</b> (Fede, Fortuna, Autorità: <code>catalogo.py:43</code>) e la formula di un effetto che legge una statistica (D193) ci sono già. Le <b>misure</b> dei possedimenti sono voci del catalogo con un valore (<code>models.py:3171</code>).</p></div>
+    <div class="card"><h3>Che cosa manca</h3><p class="small">Nessuno legge il valore né i cambi (<code>RegnoCambio</code>, <code>models.py:3064</code>). Manca un registro: oggi le monete nascono e spariscono senza traccia (<code>dai</code>, <code>togli</code>, l'annullamento dello scontro). Mancano il resto e il luogo attuale di un PG. Il possedimento non è ancora un portatore (D162 lo prevede come contratto). Un modificatore non sa ancora leggere una statistica: «+1 per ogni 10 di Guadagno» non si scrive.</p></div>
+    <div class="card"><h3>Che cosa non si fa</h3><p class="small">Nessun listino. Nessun ramo per «stalla», «negozio» o «cambiavalute». Nessun blocco: il valore si mostra e il Master giudica (D10, D30). Restano fuori i punti talento (D18) e il crafting (D162).</p></div>
+  </div>
+</div>
+</section>
+
+<!-- ================= 2. PREZZO ================= -->
+<section class="band" id="prezzo">
+<div class="w">
+  <h2>2. Il prezzo: due calcoli e poi il pagamento</h2>
+  <p>Il prezzo usa <b>il calcolo che il Master conosce già</b> dalle statistiche (D17): base, poi <code>imposta</code>, poi <code>somma</code>, poi le percentuali <code>aumenta</code> <span class="key">sommate fra loro</span> e applicate una volta sola, poi un eventuale <code>tetto</code> (D395). Nessuna grammatica nuova da imparare.</p>
+
+  <svg viewBox="0 0 1100 150" role="img" aria-label="La catena: valore di mercato, scarto, pagamento">
+    <rect class="box" x="10" y="20" width="330" height="110" rx="12"/>
+    <text x="28" y="46" style="font-weight:800">A · Valore di mercato</text>
+    <text x="28" y="68" class="m">uguale per chi compra e chi vende</text>
+    <text x="28" y="90">base · luogo (produce / cerca)</text>
+    <text x="28" y="110">indice dei prezzi · ritocco del Master</text>
+    <path class="ar" d="M340 75 L380 75"/>
+    <rect class="box" x="380" y="20" width="330" height="110" rx="12"/>
+    <text x="398" y="46" style="font-weight:800">B · Scarto</text>
+    <text x="398" y="68" class="m">s = margine di chi vende o compra per mestiere − bravura di chi agisce</text>
+    <text x="398" y="90">comprare = valore × (1 + s)</text>
+    <text x="398" y="110">vendere = valore × (1 − s)</text>
+    <path class="ar" d="M710 75 L750 75"/>
+    <rect class="box" x="750" y="20" width="340" height="110" rx="12"/>
+    <text x="768" y="46" style="font-weight:800">C · Pagamento</text>
+    <text x="768" y="68" class="m">non fa parte del prezzo</text>
+    <text x="768" y="90">moneta e tasso del regno · un arrotondamento</text>
+    <text x="768" y="110">quali monete escono · resto da chi incassa</text>
+  </svg>
+
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card small">
+      <h3>Da dove arriva ogni riga</h3>
+      <p><b>Base</b>: il valore dell'oggetto, oppure quello della sua rarità.</p>
+      <p><b>Luogo</b>: dove si trova la controparte (per un PNG <code>si_trova_id</code>), oppure il luogo che sceglie chi propone. Il regno si trova risalendo il titolare e il vassallaggio (D293). Se il regno produce l'oggetto o la sua categoria: <code>aumenta −20%</code>. Se lo cerca: <code>+25%</code>. Sono due regole di partenza.</p>
+      <p><b>Indice dei prezzi</b>: la misura «Prezzi» del luogo dello scambio (D295), che il Master cambia quando vuole; se il luogo non la ha, si risale al possedimento che lo contiene. Il prezzo di ogni scambio resta salvato nel registro, quindi la storia dell'inflazione non ha bisogno di una tabella. <span class="mute">Come darla a un regno intero in un gesto solo è da vedere costruendo.</span></p>
+      <p><b>Margine e bravura</b>: la statistica emergente <b>Commercio</b>, riconosciuta dal suo flag come la Fede (D16). Lo scarto è il Commercio della controparte meno quello di chi agisce, in punti percentuali. Passive, status e oggetti la cambiano con il bersaglio «statistica» di oggi. Il fabbro ha «Bottega» (+20 Commercio); Kelvin ha «Mercante astuto» (+10). Chi non la ha, la ha a 0: fra due PG senza passive lo scarto è zero.</p>
+      <p><b>Master</b>: un <code>imposta</code> o un <code>somma</code> sul valore, con il motivo, su una riga sua.</p>
+    </div>
+    <div class="card small">
+      <h3>Perché due calcoli e non uno</h3>
+      <p>Con un solo calcolo, un «−10%» di Kelvin abbasserebbe il prezzo sia quando compra sia quando vende. Allo stesso PNG comprerebbe a 0,9 e rivenderebbe a 1,1: un giro infinito.</p>
+      <p>Con due calcoli il valore di mercato è <b>uno solo</b>. Lo scarto lo apre sempre nello stesso verso: chi commercia per mestiere guadagna, chi è bravo restringe il margine.</p>
+      <p>Le <b>monete non passano mai</b> per il calcolo del prezzo: un regno che «cerca Valori» non fa salire il valore delle corone.</p>
+    </div>
+  </div>
+
+  <h3>Esempio 1 · Kelvin compra una spada a Lumengarde</h3>
+  <p class="small mute">Lumengarde produce armi. L'indice del regno è +15% (inflazione). Il fabbro ha «Bottega +20%», Kelvin ha «Mercante astuto +10%». Kelvin paga in corone; 1 scellino = 0,05 corone.</p>
+  <div class="chain"><table>
+    <tr><th>Riga</th><th>Da dove</th><th>Operazione</th><th class="n">Totale</th></tr>
+    <tr class="sez"><td colspan="4">A · Valore di mercato</td></tr>
+    <tr><td>Base</td><td>Spada di Ferro, rarità Non comune</td><td>valore 50</td><td class="n">50,00</td></tr>
+    <tr><td>Luogo</td><td>Lumengarde produce «Armi»</td><td>aumenta −20%</td><td></td></tr>
+    <tr><td>Inflazione</td><td>misura «Prezzi» di Lumengarde: +15</td><td>aumenta +15%</td><td></td></tr>
+    <tr><td></td><td class="mute">le percentuali si sommano: −20 + 15 = −5%</td><td>× 0,95</td><td class="n">47,50</td></tr>
+    <tr class="sez"><td colspan="4">B · Scarto (Kelvin compra)</td></tr>
+    <tr><td>Margine</td><td>Commercio del fabbro: 20 (passiva «Bottega»)</td><td>+20%</td><td></td></tr>
+    <tr><td>Bravura</td><td>Commercio di Kelvin: 10 (passiva «Mercante astuto»)</td><td>−10%</td><td></td></tr>
+    <tr><td></td><td class="mute">s = 20 − 10 = 10%</td><td>× 1,10</td><td class="n">52,25</td></tr>
+    <tr class="sez"><td colspan="4">C · Pagamento</td></tr>
+    <tr><td>Moneta</td><td>Kelvin paga in corone (il tasso è 1)</td><td>—</td><td class="n">52,25</td></tr>
+    <tr><td>Arrotondamento</td><td>alla moneta più piccola, contro chi paga</td><td>per eccesso</td><td class="n">52 c 5 s</td></tr>
+    <tr class="tot"><td>Prezzo</td><td colspan="2">Kelvin dà 53 corone, il fabbro gli rende 15 scellini dalla sua borsa</td><td class="n">52,25</td></tr>
+  </table></div>
+
+  <div class="grid g2">
+    <div>
+      <h3>Esempio 2 · Kelvin rivende la spada allo stesso fabbro</h3>
+      <table>
+        <tr><th>Riga</th><th>Operazione</th><th class="n">Totale</th></tr>
+        <tr><td>Valore di mercato</td><td>come sopra</td><td class="n">47,50</td></tr>
+        <tr><td>Scarto, Kelvin vende</td><td>s = 10% → × 0,90</td><td class="n">42,75</td></tr>
+        <tr><td>Arrotondamento</td><td>per difetto, contro chi incassa</td><td class="n">42 c 15 s</td></tr>
+        <tr class="tot"><td>Riceve</td><td></td><td class="n">42,75</td></tr>
+      </table>
+      <div class="good small">Compra a 52,25 e rivende a 42,75: nessun giro possibile. Il margine del fabbro è di 9,50 corone.</div>
+    </div>
+    <div>
+      <h3>Esempio 3 · Un PNG senza bottega</h3>
+      <table>
+        <tr><th>Riga</th><th>Operazione</th><th class="n">Totale</th></tr>
+        <tr><td>Valore di mercato</td><td></td><td class="n">47,50</td></tr>
+        <tr><td>Margine del PNG</td><td>nessuna passiva: 0</td><td></td></tr>
+        <tr><td>Bravura di Kelvin</td><td>−10% → s = −10%</td><td></td></tr>
+        <tr><td>Comprare</td><td>× 0,90</td><td class="n">42,75</td></tr>
+        <tr><td>Vendere</td><td>× 1,10</td><td class="n">52,25</td></tr>
+      </table>
+      <div class="warn small"><b>Avviso «arbitraggio»</b>: qui vendere rende più che comprare. La stima non blocca (D30), ma uno scambio proposto da un PG con s &lt; 0 va al Master come richiesta (D13).</div>
+    </div>
+  </div>
+
+  <h3>Esempio 4 · Il cambio di valuta</h3>
+  <div class="chain"><table>
+    <tr><th>Riga</th><th>Da dove</th><th class="n">Totale</th></tr>
+    <tr><td>10 Aurum a Valeria</td><td>tasso del regno: 1 Aurum = 1,10 corone</td><td class="n">11,00</td></tr>
+    <tr><td>Aggio del cambiavalute</td><td>la sua passiva «Aggio +5%»: Kelvin vende Aurum, × 0,95</td><td class="n">10,45</td></tr>
+    <tr class="tot"><td>Kelvin riceve</td><td>per difetto: 10 corone e 9 scellini</td><td class="n">10,45</td></tr>
+    <tr><td>E se torna indietro?</td><td>10,45 / (1,10 × 1,05) = 9,05 Aurum, per difetto 9</td><td class="n">9 Aurum</td></tr>
+  </table></div>
+  <p class="small mute">Il tasso è uno solo per moneta e regno, espresso nella moneta di conto. L'inverso si ricava, non si scrive. Così nessun giro di cambi (A → B → A, o a triangolo) rende più di quanto è partito.</p>
+</div>
+</section>
+
+<!-- ================= 3. CASI D'USO ================= -->
+<section class="band" id="casi">
+<div class="w">
+  <h2>3. Ogni caso d'uso è lo stesso gesto</h2>
+  <p>Ogni riquadro è uno scambio: chi dà, chi riceve, e la causa. Nessun caso ha codice proprio. Chi è «nessuno» è il mondo: da lì nascono le monete (fonte) e lì finiscono (pozzo).</p>
+  <div class="grid g2">
+    <div class="caso"><h3>Pagare</h3>
+      <div class="gesto"><div class="lato"><b>Kelvin dà</b>3 corone</div><div class="freccia">⇄</div><div class="lato"><b>Marta, fornaia, dà</b>— (o il pane)</div></div>
+      <div class="causa">causa: nessuna, nota «la colazione» · uno scambio senza nulla in Ricevi</div></div>
+    <div class="caso"><h3>Comprare</h3>
+      <div class="gesto"><div class="lato"><b>Kelvin dà</b>52,25 corone (prezzo stimato)</div><div class="freccia">⇄</div><div class="lato"><b>Il fabbro dà</b>Spada di Ferro × 1</div></div>
+      <div class="causa">il registro tiene il prezzo stimato e quello dato davvero: se si accordano su 50, si vede la differenza</div></div>
+    <div class="caso"><h3>Baratto con conguaglio</h3>
+      <div class="gesto"><div class="lato"><b>Kelvin dà</b>Pelle di lupo × 3 (vale 36) <br><span class="key">+ 14 corone</span> proposte dalla stima</div><div class="freccia">⇄</div><div class="lato"><b>Il conciatore dà</b>Scudo di Legno (vale 50)</div></div>
+      <div class="causa">la stima vede lo sbilancio e propone il conguaglio in monete; le parti lo accettano o lo cambiano</div></div>
+    <div class="caso"><h3>Cambio di valuta</h3>
+      <div class="gesto"><div class="lato"><b>Kelvin dà</b>Aurum × 10</div><div class="freccia">⇄</div><div class="lato"><b>Il cambiavalute dà</b>10 corone e 9 scellini</div></div>
+      <div class="causa">monete contro monete; il margine è la passiva «Aggio» del cambiavalute (esempio 4)</div></div>
+    <div class="caso"><h3>Paga ricorrente di un PNG assoldato</h3>
+      <div class="gesto"><div class="lato"><b>Innesco n. 12</b>di Kelvin · scambio con Brom, mercenario<br>5 corone ogni 7 giorni, fino al giorno 200</div><div class="freccia">→</div><div class="lato"><b>A ogni scadenza</b>uno scambio: Kelvin dà 5 corone a Brom</div></div>
+      <div class="causa">causa: l'innesco 12 · quando scatta è un avviso; il Master lo registra e lo scambio si esegue. Se Kelvin non ha 5 corone, l'avviso lo dice e il Master decide: paga in parte, rimanda o insolvenza (D13)</div></div>
+    <div class="caso"><h3>Debito con scadenza</h3>
+      <div class="gesto"><div class="lato"><b>Innesco n. 13</b>di Kelvin · scambio con il Banco dei Cambiatori<br>100 corone, una volta, entro il giorno 140</div><div class="freccia">→</div><div class="lato"><b>Al giorno 140</b>l'innesco scatta: il Master registra e Kelvin paga, oppure decide il Master</div></div>
+      <div class="causa">il prestito iniziale è un normale scambio (il Banco dà 100 corone); il debito è l'innesco che lo segue, non ricorrente</div></div>
+    <div class="caso"><h3>Tributo di una gilda</h3>
+      <div class="gesto"><div class="lato"><b>Innesco n. 14</b>della Gilda del Corvo · sede della Gilda → Palazzo di Valeria<br>200 corone ogni 30 giorni</div><div class="freccia">→</div><div class="lato"><b>A ogni scadenza</b>uno scambio fra le borse di due sedi</div></div>
+      <div class="causa">lo stesso pezzo della paga. Il «dovuto» in misure del dominio (D306) resta com'è: questo è il tributo in monete</div></div>
+    <div class="caso"><h3>Bottino e consumo</h3>
+      <div class="gesto"><div class="lato"><b>nessuno dà</b>12 corone<br><span class="causa">causa: lo scontro 31 (bottino dell'incontro, D553)</span></div><div class="freccia">→</div><div class="lato"><b>Kelvin riceve</b>12 corone</div></div>
+      <div class="gesto"><div class="lato"><b>Kelvin dà</b>5 corone</div><div class="freccia">→</div><div class="lato"><b>nessuno</b><span class="causa">causa: l'abilità «Pioggia d'oro»</span></div></div>
+      <div class="causa">un'abilità che costa monete è fuori da questo progetto: oggi un oggetto si consuma con il suo uso (<code>oggetti.consuma</code>)</div></div>
+  </div>
+  <p class="small mute" style="margin-top:12px">Altri casi, senza nulla di nuovo. La <b>stalla</b> e i <b>servizi</b>: lo scambio registra il pagamento, e il servizio si dà con i pezzi che esistono (un buono come «Una notte alla locanda», D521, oppure uno status). Le <b>informazioni</b>: si paga, poi il Master fa «Glielo dici» (D592). La <b>quota di un'organizzazione</b>: un innesco. <b>Multa, riscatto e corruzione</b>: si paga, con la causa e la nota. <b>Tasse</b>: per ora come inneschi; il dazio su ogni scambio è rimandato.</p>
+</div>
+</section>
+
+<!-- ================= 4. PASSIVE ================= -->
+<section class="band" id="passive">
+<div class="w">
+  <h2>4. Le passive che leggono l'economia</h2>
+  <p>Una passiva può crescere con le monete che hai o con quanto hai guadagnato. Si fa con pezzi che esistono già, più <b>uno piccolo</b>. Nessun pezzo sa che cosa sia un «mercante» (D112): il Mercante è una classe che concede passive scritte così.</p>
+
+  <h3>Tre statistiche emergenti, riconosciute da un flag</h3>
+  <p class="small">Come Fede, Fortuna e Autorità (<code>catalogo.FLAGS</code>): sono voci del catalogo, il Master le rinomina e le mostra in scheda, e il flag dice al motore quale leggere.</p>
+  <table>
+    <tr><th>Statistica</th><th>Che cos'è</th><th>Chi le dà il valore</th></tr>
+    <tr><td><b>Commercio</b></td><td>quanto sei bravo a trattare, in punti percentuali: è lo scarto della sezione 2</td><td>passive, status e oggetti, con il bersaglio «statistica» di oggi</td></tr>
+    <tr><td><b>Ricchezza</b></td><td>il valore di tutte le valute nella tua borsa, in moneta di conto</td><td>il motore, dalla borsa, adesso</td></tr>
+    <tr><td><b>Guadagno</b></td><td>ciò che hai incassato meno il costo di carico di ciò che hai dato (vedi sotto), nel periodo</td><td>il motore, dal registro. Il periodo è una regola: 30 giorni nel seme (D26)</td></tr>
+  </table>
+  <p class="small mute">«Valore scambiato» e «numero di scambi» non si costruiscono adesso: nascono quando una passiva li nomina (D6). Con loro sparisce l'exploit del ping-pong fra due PG. Un contatore che si accumula e si spende resta una risorsa del catalogo (D43): Ricchezza e Guadagno non si spendono, si leggono.</p>
+
+  <h3>Che cosa c'è già e che cosa manca</h3>
+  <svg viewBox="0 0 1100 150" role="img" aria-label="Un'abilità che legge una statistica esiste già; manca il modificatore che legge una statistica">
+    <rect class="box" x="10" y="20" width="500" height="110" rx="12"/>
+    <text x="28" y="46" style="font-weight:800">C'è già · il potere di un'abilità (D193)</text>
+    <text x="28" y="72">la formula di un effetto legge una statistica di chi la usa</text>
+    <text x="28" y="94">«Pioggia d'oro»: danno × 0,01 × Ricchezza</text>
+    <text x="28" y="116" class="m">niente da costruire, una volta che Ricchezza esiste</text>
+    <rect class="core" x="560" y="20" width="530" height="110" rx="12"/>
+    <text x="578" y="46" style="font-weight:800">Manca · il modificatore che legge una statistica</text>
+    <text x="578" y="72">bersaglio: Carisma · tipo: somma · valore: +1</text>
+    <text x="578" y="94">per ogni 10 di: Guadagno · tetto: +5 (il tetto c'è già, D395)</text>
+    <text x="578" y="116" class="m">lo specchio di D193 per le passive; vale per ogni statistica, non solo per queste</text>
+  </svg>
+
+  <h3>Che cos'è il guadagno: il costo di carico</h3>
+  <p class="small">Ogni copia che entra in una borsa porta un <b>costo di carico</b>. Per ogni portatore e ogni oggetto il registro tiene il <b>costo medio</b>: la quantità e il costo totale. Chi vende guadagna ciò che incassa meno il costo medio di ciò che dà.</p>
+  <div class="grid g3">
+    <div class="card small"><h3>Comprato</h3><p>Il carico è il prezzo pagato davvero. Kelvin compra la spada a 52,25: carico 52,25.</p></div>
+    <div class="card small"><h3>Ricevuto in dono, bottino, «Dai» del Master</h3><p>Il carico è il valore di mercato del luogo e del momento in cui arriva. Così un dono rivenduto al suo prezzo <b>non</b> è guadagno.</p></div>
+    <div class="card small"><h3>Annullato</h3><p>L'annullamento rifà i movimenti all'indietro e rimette il costo di prima. Il guadagno torna giù da solo.</p></div>
+  </div>
+
+  <h3>Esempio 5 · La via commerciale: Kelvin porta la spada a Valeria</h3>
+  <p class="small mute">Valeria cerca armi (+25%) e non ha inflazione. Il mercante di Valeria ha «Bottega +20%», Kelvin ha «Mercante astuto +10%».</p>
+  <div class="chain"><table>
+    <tr><th>Riga</th><th>Operazione</th><th class="n">Totale</th></tr>
+    <tr><td>Valore di mercato a Valeria</td><td>50 × (1 + 25%)</td><td class="n">62,50</td></tr>
+    <tr><td>Kelvin vende, s = 20 − 10 = 10%</td><td>× 0,90</td><td class="n">56,25</td></tr>
+    <tr><td>Costo di carico della spada</td><td>comprata a Lumengarde</td><td class="n">52,25</td></tr>
+    <tr class="tot"><td>Guadagno sul costo</td><td>56,25 − 52,25</td><td class="n">+4,00</td></tr>
+    <tr><td class="mute">Se il guadagno fosse il solo margine dello scambio</td><td class="mute">56,25 − 62,50 (valore di mercato di ciò che ha dato)</td><td class="n mute">−6,25</td></tr>
+  </table></div>
+  <div class="good small">Con il costo di carico la <b>via commerciale</b> conta: comprare dove si produce e vendere dove si cerca è un guadagno. Con il solo margine dello scambio, un PG che commercia fra regni risulterebbe sempre in perdita. Per questo raccomando il costo di carico (decisione 2).</div>
+
+  <div class="grid g2">
+    <div>
+      <h3>Esempio 6 · «Mercante astuto», il bonus spiegato</h3>
+      <p class="small mute">+1 Carisma per ogni 10 di Guadagno, al massimo +5. Il Guadagno conta gli ultimi 30 giorni.</p>
+      <table>
+        <tr><th>Giorno</th><th>Scambio</th><th class="n">Guadagno</th></tr>
+        <tr><td>121</td><td>52 · spada a Valeria</td><td class="n">+4,00</td></tr>
+        <tr><td>124</td><td>57 · 10 pelli di lupo</td><td class="n">+9,50</td></tr>
+        <tr><td>130</td><td>61 · Aurum al cambiavalute</td><td class="n">+11,20</td></tr>
+        <tr><td colspan="2">Guadagno di Kelvin</td><td class="n">24,70</td></tr>
+        <tr class="tot"><td colspan="2">24,70 ÷ 10 = 2</td><td class="n">+2 Carisma</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Esempio 7 · «Fortuna del ricco»</h3>
+      <p class="small mute">+1 Fortuna per ogni 100 di Ricchezza, al massimo +3.</p>
+      <table>
+        <tr><th>Moneta</th><th class="n">Valore</th></tr>
+        <tr><td>131 corone</td><td class="n">131,00</td></tr>
+        <tr><td>48 scellini</td><td class="n">2,40</td></tr>
+        <tr><td>10 Aurum</td><td class="n">11,00</td></tr>
+        <tr><td>Ricchezza di Kelvin</td><td class="n">144,40</td></tr>
+        <tr class="tot"><td>144,40 ÷ 100 = 1</td><td class="n">+1 Fortuna</td></tr>
+      </table>
+      <p class="small mute">La spada non conta: non è una valuta (D325).</p>
+    </div>
+  </div>
+
+  <h3>La trasparenza</h3>
+  <p class="small">Il bonus si spiega fino all'ultima riga: <b>+2 Carisma ← Mercante astuto ← Guadagno 24,70 ← scambi 52, 57, 61</b>. Ogni scambio porta salvati il valore di mercato e il costo di carico <b>di quel momento</b>: l'inflazione di domani non cambia i bonus di oggi (D263). Il mockup «Scheda» nella sezione 5 lo mostra.</p>
+  <div class="warn small"><b>Un punto del codice di oggi.</b> Quando il Master cambia la moneta di conto, <code>imposta_moneta_di_conto</code> riscala valori e cambi (<code>oggetti.py:1370</code>). Dovrà riscalare nello stesso momento anche i valori del registro, oppure un guadagno a metà periodo cambierebbe unità. Si fa nella tappa 1, in quel punto solo.</div>
+</div>
+</section>
+
+<!-- ================= 5. MOCKUP ================= -->
+<section class="band" id="mock">
+<div class="w">
+  <h2>5. La sezione Economia</h2>
+  <p>Una voce propria nel menu, <code>/economia</code>, fuori dalla plancia. Quattro schede: <b>Borsa</b>, <b>Scambio</b>, <b>Registro</b>, e per il Master <b>Mondo</b>. La cassa compare accanto alla borsa a chi può usarla. L'ultimo mockup è la scheda del PG, dove un bonus economico si spiega come ogni altro.</p>
+
+  <div class="grid g2">
+    <div class="mock">
+      <div class="bar"><i></i><i></i><i></i> Economia · Scambio</div>
+      <div class="body">
+        <div class="tabs"><span>Borsa</span><span class="on">Scambio</span><span>Registro</span><span>Mondo</span></div>
+        <div class="small mute" style="margin-bottom:8px">Dove: <b>Lumengarde</b>, dal fabbro Oswin · giorno 118 · regno di Lumengarde</div>
+        <div class="col2">
+          <div class="slot"><b class="small">Kelvin dà</b>
+            <div class="r"><span>Corone</span><span>52,25 ▾</span></div>
+            <div class="small mute" style="margin-top:6px">escono: 53 corone · resto: 15 scellini</div>
+            <span class="btn">+ oggetto</span></div>
+          <div class="slot"><b class="small">Oswin dà</b>
+            <div class="r"><span>Spada di Ferro</span><span>× 1</span></div>
+            <span class="btn">+ oggetto</span></div>
+        </div>
+        <div class="bilancia" aria-hidden="true"></div>
+        <div class="small mute">Bilancia del valore: 52,25 contro 52,25 · in pari</div>
+        <details class="small" open style="margin-top:8px"><summary><b>Perché costa 52,25</b></summary>
+          <div>50 base · −20% Lumengarde produce armi · +15% inflazione → 47,50<br>+20% Bottega di Oswin · −10% Mercante astuto → <b>52,25</b></div></details>
+        <span class="btn">Stima</span><span class="btn pri">Proponi a Oswin</span>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="bar"><i></i><i></i><i></i> Economia · Borsa e cassa</div>
+      <div class="body">
+        <div class="tabs"><span class="on">Borsa</span><span>Scambio</span><span>Registro</span></div>
+        <div class="col2">
+          <div><div class="small mute">Kelvin · valore della borsa</div><div class="big">187,15</div>
+            <div class="slot" style="min-height:0">
+              <div class="r"><span>Corone</span><span>131</span></div>
+              <div class="r"><span>Scellini</span><span>48 <span class="mute">(2,40)</span></span></div>
+              <div class="r"><span>Aurum</span><span>10 <span class="mute">(11,00)</span></span></div>
+              <div class="r"><span>Spada di Ferro</span><span class="mute">≈ 42,75 se la vende qui</span></div></div></div>
+          <div><div class="small mute">Sede della Gilda del Corvo · la cassa</div><div class="big">2.310</div>
+            <div class="slot" style="min-height:0">
+              <div class="r"><span>Entrate (30 g)</span><span style="color:var(--ok)">+640</span></div>
+              <div class="r"><span>Uscite (30 g)</span><span style="color:var(--ko)">−420</span></div>
+              <div class="r"><span>Tributo a Valeria</span><span>200 · g. 120</span></div>
+              <div class="r"><span>Paga di Brom</span><span>5 · g. 119</span></div></div>
+            <div class="small mute">Può spendere: chi ha il rango «Tesoriere»</div></div>
+        </div>
+        <p class="small mute" style="margin-top:8px">Il valore degli oggetti è stimato nel luogo di adesso; le monete al tasso del regno.</p>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="bar"><i></i><i></i><i></i> Economia · Registro</div>
+      <div class="body">
+        <div class="tabs"><span>Borsa</span><span>Scambio</span><span class="on">Registro</span></div>
+        <table class="small">
+          <tr><th>Giorno</th><th>Chi → chi</th><th>Che cosa</th><th>Causa</th><th class="n">Guadagno</th><th></th></tr>
+          <tr><td>121</td><td>Kelvin ⇄ mercante di Valeria</td><td>Spada di Ferro ⇄ 56,25 c</td><td>—</td><td class="n" style="color:var(--ok)">+4,00</td><td><span class="btn" style="margin:0">Annulla</span></td></tr>
+          <tr><td>118</td><td>Kelvin ⇄ Oswin</td><td>52,25 c ⇄ Spada di Ferro</td><td>—</td><td class="n mute">carico 52,25</td><td></td></tr>
+          <tr><td>117</td><td>nessuno → Kelvin</td><td>12 corone</td><td>scontro 31</td><td class="n mute">dono</td><td></td></tr>
+          <tr><td>112</td><td>Kelvin → Brom</td><td>5 corone</td><td>innesco 12</td><td class="n mute">—</td><td></td></tr>
+          <tr><td>110</td><td>Kelvin ⇄ cambiavalute</td><td>10 Aurum ⇄ 10 c 9 s</td><td>—</td><td class="n mute">0</td><td class="mute">annullato</td></tr>
+        </table>
+        <p class="small mute" style="margin-top:8px">Annullare chiede lo stesso consenso dell'originale (le due parti, o il Master) e si fa una volta sola.</p>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="bar"><i></i><i></i><i></i> Economia · Mondo (solo Master)</div>
+      <div class="body">
+        <div class="tabs"><span>Borsa</span><span>Scambio</span><span>Registro</span><span class="on">Mondo</span></div>
+        <div class="small"><b>Monete nate e sparite</b>, ultimi 4 periodi da 30 giorni (corone)</div>
+        <div class="term" aria-hidden="true">
+          <div style="height:60%;background:var(--b)"></div><div style="height:22%;background:var(--c)"></div>
+          <div style="height:72%;background:var(--b)"></div><div style="height:30%;background:var(--c)"></div>
+          <div style="height:80%;background:var(--b)"></div><div style="height:28%;background:var(--c)"></div>
+          <div style="height:94%;background:var(--b)"></div><div style="height:35%;background:var(--c)"></div>
+        </div>
+        <div class="small mute"><span style="color:var(--b)">■</span> nate (bottino, ricompense) · <span style="color:var(--c)">■</span> sparite (consumo, tributi a «nessuno»)</div>
+        <table class="small" style="margin-top:8px">
+          <tr><th>Luogo</th><th class="n">Monete in giro</th><th class="n">Prezzi</th><th></th></tr>
+          <tr><td>Lumengarde</td><td class="n">18.400</td><td class="n">+15%</td><td><span class="btn" style="margin:0">Cambia</span></td></tr>
+          <tr><td>Valeria</td><td class="n">52.100</td><td class="n">0%</td><td><span class="btn" style="margin:0">Cambia</span></td></tr>
+        </table>
+        <div class="warn small"><b>3 avvisi</b>: innesco 12 scattato, Kelvin non ha le monete · arbitraggio segnalato (Kelvin, PNG senza bottega) · annullamento non riuscito</div>
+        <p class="small mute">Il sistema mostra; il Master decide la misura «Prezzi» (D10, D30).</p>
+      </div>
+    </div>
+
+    <div class="mock">
+      <div class="bar"><i></i><i></i><i></i> Scheda di Kelvin · perché Carisma 14</div>
+      <div class="body">
+        <table class="small">
+          <tr><th>Riga</th><th>Da dove</th><th class="n">Carisma</th></tr>
+          <tr><td>Base</td><td>razza e livello</td><td class="n">12</td></tr>
+          <tr><td>▾ Mercante astuto</td><td>classe Mercante · +1 per ogni 10 di Guadagno, max +5</td><td class="n">+2</td></tr>
+          <tr><td></td><td class="mute">Guadagno 24,70 (30 giorni): scambi <u>52</u> (+4,00) · <u>57</u> (+9,50) · <u>61</u> (+11,20)</td><td></td></tr>
+          <tr><td></td><td class="mute">prossimo +1 a Guadagno 30 · lo scambio 52 esce dal periodo il giorno 151</td><td></td></tr>
+          <tr class="tot"><td>Totale</td><td></td><td class="n">14</td></tr>
+        </table>
+        <p class="small mute" style="margin-top:8px">Un clic su uno scambio apre la sua riga nel Registro, con il prezzo spiegato e il costo di carico.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================= 5. SOLIDITÀ ================= -->
+<section class="band" id="solidita">
+<div class="w">
+  <h2>6. Garanzie di solidità</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Invarianti: devono essere sempre vere</h3>
+      <ul class="inv small">
+        <li><b>Conservazione.</b> Per ogni oggetto, quante copie ci sono in tutte le borse = quante ne sono nate da «nessuno» − quante ne sono finite lì. Si conta in copie intere, mai in valore. Uno script lo verifica.</li>
+        <li><b>Nessuna via di fuga.</b> Ogni modo di cambiare una quantità scrive un movimento: <code>dai</code>, <code>togli</code>, l'annullamento dello scontro (<code>oggetti.ripristina</code>), l'eliminazione di un portatore (oggi le sue copie spariscono a cascata, <code>models.py:1497</code>).</li>
+        <li><b>Chi crea.</b> Una gamba da o verso «nessuno» la apre solo il Master, o una causa verificata per id (lo scontro chiuso, l'abilità usata). Uno scambio proposto da un PG non ne ha mai.</li>
+        <li><b>Tutto o niente, una volta sola.</b> Ogni scambio è una transazione unica e passa da «aperto» a «eseguito» una volta sola. Una chiave ripetuta dà lo stesso esito.</li>
+        <li><b>Stima onesta.</b> La stima non scrive nulla. L'esecuzione fa esattamente ciò che la stima ha detto, oppure si ferma con «stima scaduta» e una stima nuova. Mai un prezzo diverso in silenzio.</li>
+        <li><b>Il resto esce solo da chi incassa.</b> Il prezzo è ≥ 0, arrotondato una volta per scambio, contro chi agisce.</li>
+        <li><b>La storia resta.</b> Il registro si scrive solo in aggiunta e non si cancella a cascata (D263). Annullare rifà i movimenti salvati, non li ricalcola.</li>
+        <li><b>Il costo di carico torna.</b> Per ogni portatore e oggetto, il costo totale del registro = carichi entrati − costo medio delle copie uscite. Lo stesso script lo verifica.</li>
+        <li><b>Il valore di allora.</b> Valore di mercato e costo di carico si salvano quando lo scambio avviene. Un bonus non si ricalcola con i prezzi di oggi.</li>
+        <li><b>Il tempo non si inceppa.</b> Vale già per costruzione: un innesco scattato è un avviso che il Master registra, non una reazione dell'orologio (<code>inneschi.py</code>).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Exploit e contromisure</h3>
+      <table class="small">
+        <tr><th>Exploit</th><th>Contromisura</th></tr>
+        <tr><td>Due «accetta» insieme duplicano monete (oggi possibile: nessuna transazione esclusiva, <code>db.py:6</code>)</td><td>Transazione esclusiva (<code>BEGIN IMMEDIATE</code>). Cambio di stato condizionale («solo se ancora aperto»). Quantità scalate in SQL.</td></tr>
+        <tr><td>Comprare basso e rivendere alto nello stesso posto</td><td>Un solo valore di mercato. Lo scarto va sempre a favore di chi commercia. Se s &lt; 0, avviso e richiesta al Master.</td></tr>
+        <tr><td>Giro di cambi A → B → A</td><td>Un tasso per moneta e regno, l'inverso ricavato. Le monete non passano per il prezzo.</td></tr>
+        <tr><td>Arrotondamenti: cento frecce da 0,4 comprate una alla volta</td><td>Interi nella moneta minima. Un arrotondamento per scambio, contro chi agisce.</td></tr>
+        <tr><td>Resto creato dal nulla</td><td>Il resto esce dalla borsa di chi incassa. Se non c'è: «resto impossibile».</td></tr>
+        <tr><td>Annullare per riavere la spada nuova al posto di quella consumata</td><td>Annullare rifà i movimenti salvati (stessa copia, durabilità, cariche), oppure fallisce.</td></tr>
+        <tr><td>Annullare per rubare</td><td>Serve lo stesso consenso dell'originale, una volta sola.</td></tr>
+        <tr><td>Comprare nel passato e vendere nel futuro (presenti diversi, D561)</td><td>L'indice si legge all'ora della campagna, non al presente di chi agisce.</td></tr>
+        <tr><td>Lo stesso pagamento inviato due volte</td><td>Chiave di idempotenza unica.</td></tr>
+        <tr class="sez"><td colspan="2">Exploit delle passive economiche</td></tr>
+        <tr><td><b>Prestito prima dello scontro</b>: il gruppo dà tutto l'oro al Mercante, che sale di potere</td><td>Il sistema lo mostra e il Master giudica (D10, D30). La Ricchezza si legge adesso.</td></tr>
+        <tr><td><b>Dono rivenduto</b>: il Master dà 500 corone di merce, il PG la vende e «guadagna»</td><td>Il dono entra con il carico al valore di mercato: venduto al suo prezzo, il guadagno è zero.</td></tr>
+        <tr><td><b>Annullare dopo aver preso il bonus</b></td><td>L'annullamento scrive i movimenti inversi e rimette il carico: guadagno e bonus scendono da soli al prossimo calcolo.</td></tr>
+        <tr><td><b>Scarto negativo come fabbrica di guadagno</b> (esempio 3)</td><td>Resta l'avviso di arbitraggio e la richiesta al Master. La riga del guadagno mostra da quale scambio viene.</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card small"><h3>Veloce con molte gilde</h3>
+      <p>Il valore di una borsa è una sola query. Per una vetrina, i modificatori si raccolgono una volta per coppia di parti e luogo, non una per oggetto. Le monete saltano il calcolo di ciò che concedono (non concedono nulla). Il termometro legge totali per periodo, non tutta la storia. Ricchezza e Guadagno sono una somma sulla borsa e una sul registro (indice per portatore e tempo), lette una volta per calcolo (il memo di sessione c'è già, <code>app/memo.py</code>). Il costo medio è una riga per portatore e oggetto, aggiornata a ogni movimento: non si ricalcola dalla storia. Gli inneschi contano già da soli quante volte sono scattati (<code>inneschi.scatti</code>): un anno di paghe arretrate si registra in un gesto, con un solo scambio.</p></div>
+    <div class="card small"><h3>Pronto per un LLM (quando lo dirai)</h3>
+      <p>Cinque azioni: <code>stima</code>, <code>esegui(gettone, chiave)</code>, <code>annulla</code>, <code>borsa e registro</code>, e per paghe e debiti la rotta degli inneschi che c'è già. Gli ingressi sono id e quantità intere; gli errori hanno un codice (<code>manca</code>, <code>resto_impossibile</code>, <code>stima_scaduta</code>, <code>non_permesso</code>, <code>arbitraggio</code>) e un testo. Gli ordinamenti sono stabili e non c'è caso dentro il prezzo: un tiro di contrattazione entra come uno status già applicato. Lo stesso ingresso dà sempre lo stesso esito. Non si collega a un modello finché non lo dici tu (CLAUDE.md §1).</p></div>
+  </div>
+</div>
+</section>
+
+<!-- ================= 6. TAPPE ================= -->
+<section class="band" id="tappe">
+<div class="w">
+  <h2>7. Ordine di costruzione</h2>
+  <p>Ogni tappa è utile da sola. Le prime due tolgono già il «togli a mano le monete» di oggi.</p>
+  <div class="tappe">
+    <div class="tappa"><div class="num">1</div><p><b>Registro e conservazione.</b> Movimenti scritti da ogni via che tocca una quantità, con il valore di quel momento e il costo di carico; il costo medio per portatore e oggetto; transazione esclusiva, nessuna cascata, lo script degli invarianti; il cambio della moneta di conto riscala anche il registro. <span class="mute">Utile da sola: si sa da dove viene ogni moneta, e le duplicazioni di oggi si chiudono.</span></p></div>
+    <div class="tappa"><div class="num">2</div><p><b>Borsa e pagare.</b> Due funzioni sopra <code>oggetti.sposta</code>, che resta com'è per l'oggetto preciso (la spada <i>quella</i>). <code>oggetti.sposta_quantita</code> sposta N copie di un oggetto su tutte le sue pile: è il giro che oggi sta dentro le offerte, e serve anche per frecce e pelli (D112). <code>valute.paga</code> paga un importo: sceglie le monete, arrotonda e chiede il resto a chi incassa. Prima stima, poi esegue. <span class="mute">Il pagamento al tavolo diventa un clic.</span></p></div>
+    <div class="tappa"><div class="num">3</div><p><b>Prezzo e scambio.</b> Valore di mercato (base, luogo, Master) e scarto, con il perché; l'Offerta diventa la finestra di scambio con stima ed esecuzione. <span class="mute">Il negozio, senza listini.</span></p></div>
+    <div class="tappa"><div class="num">4</div><p><b>Annulla.</b> Lo specchio esatto, con il consenso. <span class="mute">Gli errori di mano si correggono.</span></p></div>
+    <div class="tappa"><div class="num">5</div><p><b>Cambio di valuta.</b> Un tasso per moneta e regno. <span class="mute">I regni contano qualcosa.</span></p></div>
+    <div class="tappa"><div class="num">6</div><p><b>La cassa.</b> Il possedimento diventa un portatore (D162): la sede della gilda ha la sua borsa; il rango dice chi la spende. <span class="mute">La base del gioco fra gilde.</span></p></div>
+    <div class="tappa"><div class="num">7</div><p><b>Paghe, debiti e tributi.</b> Un tipo di azione in più sugli inneschi, «scambio», con il riferimento allo scambio da proporre: nessuna tabella nuova. <span class="mute">PNG assoldati e vassallaggi con un costo.</span></p></div>
+    <div class="tappa"><div class="num">8</div><p><b>Inflazione e vista del Mondo.</b> La misura «Prezzi» dei luoghi, il termometro delle monete nate e sparite. <span class="mute">Il Master governa l'economia vedendola.</span></p></div>
+    <div class="tappa"><div class="num">9</div><p><b>Passive che leggono l'economia.</b> Le statistiche Ricchezza e Guadagno, il modificatore che legge una statistica, la spiegazione nella scheda fino agli scambi. (Commercio arriva già con la tappa 3.) <span class="mute">Ha bisogno delle tappe 1 e 3, non delle 4–8: si può anticipare subito dopo la 3. Da qui la classe Mercante si scrive con i pezzi.</span></p></div>
+  </div>
+</div>
+</section>
+
+<!-- ================= 7. DECISIONI ================= -->
+<section class="band" id="decisioni">
+<div class="w">
+  <h2>8. Le decisioni che spettano a te</h2>
+  <p>Erano 18. Riusando i pezzi che il programma ha già ne restano <b>quattro</b>: cambiano il modello dei dati o la grammatica del motore (CLAUDE.md §3), quindi non scrivo codice prima della tua risposta.</p>
+  <ol class="dec">
+    <li><b>Il registro.</b> Una tabella nuova, <code>movimento</code>: oggetto, quantità, da, a, tempo di campagna, scambio e causa per id, valore di mercato di quel momento; non si cancella a cascata. E alcune colonne in più sull'<code>offerta</code>: luogo, causa, «annullata da», chiave contro i doppi invii, e nelle sue voci il prezzo stimato e quello dato.
+      <span class="rac">sì. È l'unica tabella davvero nuova del progetto. Senza, le monete continuano a nascere e sparire senza traccia, e non c'è né trasparenza né passive.</span></li>
+    <li><b>Che cos'è il guadagno.</b> (a) Il margine dello scambio: incassato meno il valore di mercato di ciò che dai, dove sei. (b) Il guadagno sul costo: incassato meno il costo di carico di ciò che dai.
+      <span class="rac">(b). È l'unico modo in cui conta la via commerciale (esempio 5), e un dono o un bottino rivenduto al suo prezzo non è guadagno. Costa una seconda tabella piccola: il costo medio, una riga per portatore e oggetto.</span></li>
+    <li><b>Tre statistiche emergenti con un flag, e il modificatore che legge una statistica.</b> I flag nuovi sono <code>commercio</code>, <code>ricchezza</code> e <code>guadagno</code> (elenco chiuso, <code>catalogo.py:43</code>). Il modificatore prende «per ogni N di una statistica», per id. Sostituisce il bersaglio «scarto» e le «grandezze» di A009.
+      <span class="rac">sì. Ha tre precedenti (Fede, Fortuna, Autorità) e il pezzo nuovo serve anche fuori dall'economia («+1 Difesa per ogni 5 di Forza»). Il prezzo da pagare: il periodo del Guadagno è una regola sola per tutti, non un parametro di ogni passiva. Se un giorno servono due periodi, sono due statistiche.</span></li>
+    <li><b>La cassa è la borsa della sede.</b> Il possedimento entra fra i tipi di portatore (elenco chiuso, <code>models.py:98</code>). È il contratto di D162: «un portatore che non è un personaggio (casa, sede di gilda)».
+      <span class="rac">sì: è una conferma di ciò che hai già scritto. La cassa ha un luogo, il capo che se ne va non la porta via, e il rango dice chi la spende. Un'organizzazione senza sede non ha cassa: il suo denaro lo tiene qualcuno.</span></li>
+  </ol>
+
+  <h3>Le altre 14: perché non servono più</h3>
+  <table class="small">
+    <tr><th>Era in A009</th><th>Che fine fa</th></tr>
+    <tr class="sez"><td colspan="2">Già decise, o scritte con i pezzi di oggi</td></tr>
+    <tr><td>1 · Chi vede il valore</td><td>Di base si vede (D10). Il segreto, se servirà, è il pezzo della visione (D354).</td></tr>
+    <tr><td>2 · Scambio garantito fra PG</td><td>L'Offerta lo fa già (D500); il dare resta (D180).</td></tr>
+    <tr><td>3 · Contrattazione</td><td>Si narra. Chi vuole il tiro: un'abilità che applica uno status con +X Commercio.</td></tr>
+    <tr><td>10 · Scarto negativo</td><td>Avviso e richiesta al Master, senza blocco (D13, D30).</td></tr>
+    <tr><td>13 · Presenti diversi</td><td>I fatti del mondo all'ora della campagna (D540); il denaro si somma (D566).</td></tr>
+    <tr><td>14 · Chi annulla</td><td>Lo stesso consenso dell'Offerta, o il Master. La annoto fra le scelte tecniche.</td></tr>
+    <tr><td>18 · Monete possedute</td><td>Adesso; il Master giudica i prestiti di comodo (D30).</td></tr>
+    <tr class="sez"><td colspan="2">Sparite riusando un pezzo che c'è</td></tr>
+    <tr><td>6 · Paga e debiti, la tabella «impegno»</td><td>Un tipo di azione sugli inneschi (D358). Quando farli è un ordine di lavoro.</td></tr>
+    <tr><td>8 · Bersaglio «scarto a mio favore»</td><td>La statistica Commercio (decisione 3 di qui).</td></tr>
+    <tr><td>15 · Modificatore «per ogni grandezza»</td><td>Ridotta al modificatore che legge una statistica (decisione 3 di qui).</td></tr>
+    <tr><td>7 · La tabella «indice dei prezzi»</td><td>La misura «Prezzi» del luogo (D295).</td></tr>
+    <tr class="sez"><td colspan="2">Non servono adesso</td></tr>
+    <tr><td>4 · Il baratto di un regno</td><td>Alla tappa del cambio. Ipotesi: nessun tasso, avviso senza blocco.</td></tr>
+    <tr><td>9 · Tasso unico</td><td>Nessun cambio di modello: si legge la coppia verso la moneta di conto, e l'editor avvisa se le altre non tornano.</td></tr>
+    <tr><td>11 · Abilità che costa oggetti</td><td>Fuori dal progetto: non serve all'economia.</td></tr>
+    <tr><td>12 · Luogo del PG</td><td>Con la mappa. Ipotesi: il luogo della controparte, o quello che sceglie chi propone.</td></tr>
+    <tr><td>16 · Che cosa conta come «scambiato»</td><td>La grandezza non si costruisce finché una passiva non la nomina (D6).</td></tr>
+  </table>
+  <p class="small mute">Dove non sono sicuro: il numero di partenza di «Bottega» (20%) e di «Aggio» (5%) è una mia scelta, non viene da un precedente. Le regole produce −20% e cerca +25% sono semi provvisori (D26). Come risalire dal luogo al regno quando un possedimento non ha titolare (terra di nessuno, D304) va visto costruendo: l'ipotesi è nessun fattore del luogo, con un avviso. Tre punti del riuso sono da verificare costruendo. Primo: l'azione «scambio» ha bisogno di un riferimento sull'innesco, quindi di una colonna (come <code>missione_id</code>), e oggi un innesco è di un'organizzazione, di un vassallaggio o di un PG, non di un PNG. Secondo: le misure oggi si sommano nel dominio, e un indice non si somma: «Prezzi» va letto sul luogo. Terzo: Ricchezza e Guadagno sarebbero le prime statistiche emergenti il cui valore lo calcola il motore. Se uno dei tre non regge, torna come domanda. Le tre statistiche potrebbero non bastare per tutte le passive da mercante che hai in mente: se ne vedi una che non entra, è un pezzo che manca. Non ho verificato se lo scontro legge una statistica all'inizio o a ogni turno: un bonus economico seguirà la stessa regola delle altre statistiche.</p>
+</div>
+</section>
+
+<!-- ================= 8. REVISIONI ================= -->
+<section class="band" id="revisioni" style="border-bottom:0">
+<div class="w">
+  <h2>9. Che cosa hanno cambiato le due revisioni</h2>
+  <div class="grid g2">
+    <div class="card small"><h3>Accolte</h3>
+      <p><b>Game design.</b> Il prezzo usa il calcolo che esiste già, non una catena nuova di 8 passi. Sparisce la «vendita a metà» per tutti: il margine è del mercante, e fra PG non c'è. Niente tetto globale. Il «Mondo» non ha più un elenco di motivi: è «nessuno», con la causa per id. Un solo pezzo di scambio, l'Offerta estesa, e la cassa come portatore invece di un «conto» nuovo. La regola del luogo e del presente è dichiarata. I concetti scendono da 18 a 5.</p>
+      <p><b>Robustezza.</b> Due calcoli (valore di mercato e scarto) chiudono il giro compra-rivendi. Le monete escono dal prezzo, con un tasso solo. Sono state aggiunte la transazione esclusiva, il cambio di stato condizionale, la chiave di idempotenza e la stima che non scrive. Il resto esce solo da chi incassa. Le vie di fuga di oggi (<code>dai</code>, <code>togli</code>, l'annullamento dello scontro, la cascata) scrivono movimenti. Annullare rifà i movimenti salvati, con il consenso. Gli impegni elaborano gli arretrati in un solo scambio e senza far fallire il tempo. Gli errori hanno un codice.</p></div>
+    <div class="card small"><h3>Respinte o cambiate</h3>
+      <p>«Il registro sono solo le offerte eseguite»: <b>no</b>. Serve anche la tabella dei movimenti, perché le monete che escono davvero e il resto non coincidono con le voci dell'offerta, e perché bottino, consumo e impegni non sono offerte.</p>
+      <p>«Il bottino non viene dal mondo, ma dall'esemplare»: <b>solo in parte</b>. Il bottino dell'incontro è fatto di voci del catalogo (D553), quindi nasce davvero: resta «da nessuno», con lo scontro come causa.</p>
+      <p>Un contatore di versione su ogni copia di oggetto: <b>no</b>, basta un solo meccanismo (transazione esclusiva e decrementi in SQL). La modalità WAL di SQLite è una scelta tecnica da fare costruendo, non qui.</p>
+      <p>Il dazio su ogni scambio, come gamba in più: <b>rimandato</b>. Le tasse per ora sono inneschi.</p></div>
+  </div>
+  <p class="small" style="margin-top:14px"><b>Da A008 ad A010.</b> Le passive economiche (sezione 4) e il costo di carico sono stati aggiunti dopo le due revisioni (A009). In A010 il disegno è stato ripassato cercando ciò che il programma ha già: inneschi, sede come portatore, statistiche con flag, misure. Queste due aggiunte <b>non sono passate da una revisione avversaria</b>. La parte più esposta sono i tre punti «da verificare costruendo» della sezione 8.</p>
+  <p class="small mute">Fonti della ricerca, fra le altre: i rapporti economici mensili di EVE Online (fonti e pozzi con il loro motivo); le pagine della tassa e dei pozzi del Grand Exchange di Old School RuneScape; i Patterns for Accounting di Martin Fowler (storno invece di cancellare); Modern Treasury su idempotenza e blocchi ottimistici; i trasferimenti a due fasi di TigerBeetle; l'isolamento di SQLite (BEGIN IMMEDIATE); il limite di Skyrim (comprare ≥ vendere); «Writing effective tools for agents» di Anthropic e le specifiche degli strumenti MCP. Le formule esatte di Victoria 3 e Bannerlord non sono verificate: le ho prese solo come direzione.</p>
+</div>
+</section>
+</body>
+</html>

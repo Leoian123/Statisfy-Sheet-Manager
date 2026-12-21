@@ -225,14 +225,31 @@ def _db_modello() -> Path:
 
 
 @pytest.fixture
-def client(_db_modello):
+def client(_db_modello, request):
     """Il client dell'app su un DB appena seminato: identico, per il test, a `reset()` + avvio dell'app."""
     engine.dispose()  # nessuna connessione aperta sul DB che si sta per sostituire
     _copia_modello(_db_modello, _DB)
     login_limiter.reset()
     with TestClient(app) as c:
         yield c
+    _le_copie_tornano(request)
     engine.dispose()
+
+
+def _le_copie_tornano(request) -> None:
+    """D609, dopo **ogni** test: il registro dei movimenti e le borse coincidono (`registro.squilibri`). Una via che
+    cambia una quantità senza scrivere il suo movimento fa fallire il test che la percorre. Un test che scrive le
+    borse a mano, apposta, lo dice con `@pytest.mark.borse_a_mano`."""
+    if request.node.get_closest_marker("borse_a_mano") or not _DB.exists():
+        return
+    import sqlalchemy as sa
+    from app import registro
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        if not sa.inspect(db.connection()).has_table("movimento"):  # un test che ha portato il DB a una revisione di prima
+            return
+        fuori = registro.squilibri(db)
+    assert not fuori, f"Il registro dei movimenti e le borse non coincidono (D609): {fuori[:5]}"
 
 
 # Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.

@@ -645,12 +645,13 @@ def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, n
         raise HTTPException(422, str(ex)) from None
 
 
-def _consuma(db: Session, state: dict, abilita: str | None) -> None:
+def _consuma(db: Session, state: dict, abilita: str | None, scontro_id: int | None = None,
+             autore_id: int | None = None) -> None:
     """D166: l'azione era l'uso di un oggetto che consuma: se ne toglie una copia (a zero l'istanza sparisce, e lo
     scontro non la offre più dall'azione dopo)."""
     iid = oggetti.istanza_di_chiave(abilita)
     if iid is not None:
-        oggetti.consuma(db, iid)
+        oggetti.consuma(db, iid, scontro_id=scontro_id, autore_id=autore_id)
 
 
 def _cariche(db: Session, abilita: str | None) -> None:
@@ -950,7 +951,7 @@ def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
     if ab is not None:
         IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
                             uso_id=u.id if u is not None else None, scontro_id=s.id)
-    _consuma(db, state, data.abilita)
+    _consuma(db, state, data.abilita, s.id, utente)
     return state, before, cs, res
 
 
@@ -1160,7 +1161,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
         if ab is not None:
             IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
                                 uso_id=u.id if u is not None else None, scontro_id=s.id)
-        _consuma(db, state, data.abilita)
+        _consuma(db, state, data.abilita, s.id, user.id)
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
         USO.aggiungi_esito(db, in_sospeso, _esito(res, vista_di(db, state, w["attore"])))

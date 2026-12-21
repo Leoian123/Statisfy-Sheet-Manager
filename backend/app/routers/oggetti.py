@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
-from .. import oggetti, oggetto_parti, rules, statistiche
+from .. import oggetti, oggetto_parti, registro, rules, statistiche
 from .. import statistiche_fonte as SF
 from .. import risposte as RISP
 from .. import portatore as PT
@@ -314,6 +314,11 @@ def _portatore(db: Session, p: PortatoreIn):
     return chi
 
 
+def _mano(user: User) -> registro.Causa:
+    """D609: il Master dà, sposta o toglie a mano."""
+    return registro.Causa("master", autore_id=user.id)
+
+
 def _istanze(db: Session, chi) -> dict:
     return {"tipo": PT.tipo_di(chi), "id": chi.id,
             "istanze": oggetto_parti.leggi(db, chi, oggetti.di(db, chi), master=True)}  # D507
@@ -325,31 +330,32 @@ def istanze_di(tipo: Tipo, portatore_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/api/oggetti/dai", responses=RISP.forma(RISP.OggettiDaiNuovoEsito))
-def dai(data: DaiIn, db: Session = Depends(get_db)):
+def dai(data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     chi = _portatore(db, data.portatore)
     note: list[str] = []
-    toccate = _fai(oggetti.dai, db, chi, data.oggetto_id, data.quantita, note=note)
+    toccate = _fai(oggetti.dai, db, chi, data.oggetto_id, data.quantita, note=note, causa=_mano(user))
     db.commit()
     return {"ids": [i.id for i in toccate], "a": _istanze(db, chi), "note": note}
 
 
 @router.post("/api/oggetti/istanze/{istanza_id}/sposta", responses=RISP.forma(RISP.OggettiIstanzeSpostaNuovoEsito))
-def sposta(istanza_id: int, data: SpostaIn, db: Session = Depends(get_db)):
+def sposta(istanza_id: int, data: SpostaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     da = oggetti.portatore_di(db, ist)
     verso = _portatore(db, data.portatore)
     note: list[str] = []
-    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note)
+    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note, causa=_mano(user))
     db.commit()
     return {"id": arrivata.id, "da": _istanze(db, da), "a": _istanze(db, verso), "note": note}
 
 
 @router.delete("/api/oggetti/istanze/{istanza_id}", responses=RISP.forma(RISP.OggettiIstanzeToltoEsito))
-def togli(istanza_id: int, quantita: int | None = None, db: Session = Depends(get_db)):
+def togli(istanza_id: int, quantita: int | None = None, user: User = Depends(current_user),
+          db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     da = oggetti.portatore_di(db, ist)
     note: list[str] = []
-    _fai(oggetti.togli, db, istanza_id, quantita, note=note)
+    _fai(oggetti.togli, db, istanza_id, quantita, note=note, causa=_mano(user))
     db.commit()
     return {"da": _istanze(db, da), "note": note}
 

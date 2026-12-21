@@ -39,6 +39,7 @@ OGNI_TIPO: dict[str, str] = {  # → perché
     "fonte_statistica.fonte_id": "ogni fonte",
     "dono_statistica.fonte_id": "ogni fonte",
     "status_istanza.origine_voce_id": "ogni voce che applica uno status",
+    "movimento.voce_id": "ogni fonte che concede un oggetto, o l'abilità del suo uso (D609: app/registro.py)",
     "status.tipo_danno_voce_id": "una sfera, un dominio o uno status (app/tipi_danno.py)",
     "status_istanza.tipo_danno_voce_id": "una sfera, un dominio o uno status (app/tipi_danno.py)",
     "abilita_dato.tipo_danno_voce_id": "una sfera, un dominio o uno status (app/tipi_danno.py)",

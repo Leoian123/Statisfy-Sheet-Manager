@@ -138,6 +138,8 @@ STATO: frozenset[str] = frozenset({
     "ricordo",
     # D515 (revisione 0126): da quali preset è nato un PNG e quali spunti ha pescato
     "npc_preset", "npc_spunto",
+    # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti
+    "movimento", "scambio",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

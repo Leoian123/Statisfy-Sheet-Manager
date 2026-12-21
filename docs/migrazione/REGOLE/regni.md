@@ -72,4 +72,4 @@ Fuori da questo file: i titoli e ciò che concedono → fonti e concessioni; l'o
 
 ## Contratti
 
-- Le rivendicazioni (D305), il casato e i legami fra PNG (D303), la mappa emergente (D289), la simulazione del mercato (D299), la percezione graduale dei regni (D308) e il calendario (D261) non sono ancora nel programma: le scelte tecniche 4070–4075 dicono dove entreranno. La gilda della torre di Valheim (D309): la scelta 4085.
+- Le rivendicazioni (D305), il casato e i legami fra PNG (D303), la mappa emergente (D289), la simulazione del mercato (D299; decisa il 21/12 come D607 e D608, da costruire), la percezione graduale dei regni (D308) e il calendario (D261) non sono ancora nel programma: le scelte tecniche 4070–4075 dicono dove entreranno. La gilda della torre di Valheim (D309): la scelta 4085.

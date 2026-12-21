@@ -613,7 +613,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     incontrati.nel_gesto(db, g.attore, [x["portatore"] for x in g.bersagli])  # D586
     # D587: prima di registrare l'uso, così la cronaca trova il nome di allora (D588)
     ricordi.nel_gesto(db, g.state, g.attore, {x["cid"]: x["portatore"] for x in g.bersagli}, ATTORE)
-    consumata = oggetti.consuma(db, iid, note=note) if iid is not None else False
+    consumata = oggetti.consuma(db, iid, note=note, autore_id=user.id) if iid is not None else False
     vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
     pubbliche = _righe_registro(res, False, g, vista)
     if g.attore is not None:

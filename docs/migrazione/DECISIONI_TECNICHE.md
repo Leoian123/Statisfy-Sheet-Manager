@@ -3200,6 +3200,70 @@ Il codice non è ancora cominciato.
 
 ---
 
+## D605-T — Il motore economico (parte tecnica, da costruire)
+
+Realizza **D605–D613**. Lo schema è l'artefatto [A011](../artefatti/A011_economia_schema.html), approvato dall'autore il
+21/12/2026 («Confermo tutte») dopo tre revisioni avversarie di A010 (29 rilievi). Nessun codice è ancora scritto.
+
+- **Tabelle nuove**: `movimento` (solo aggiunte; `da` e `a` con `SET NULL`; scambio e causa per id; valore di mercato di
+  quel momento), `scambio` (ciò che è avvenuto: luogo, righe del prezzo; l'`Offerta` di D500 resta la proposta),
+  `costo_medio` e `pressione` (memorie che si ricostruiscono dal registro, nell'ordine di scrittura e non dell'ora:
+  l'orologio può tornare indietro, D269).
+- **Chi scrive una quantità passa dal registro**: `oggetti.dai`, `sposta` e `togli` chiedono una causa. Quattro vie non
+  la conoscono (`oggetti.ripristina`, la cascata di `attori`, `persone._ripunta`, `istantanee.rimetti`) e scrivono una
+  riga di rettifica. Le tabelle nuove entrano in `memo.STATO`.
+- **Pagare**: `oggetti.sposta_quantita(da, verso, oggetto_id, n)` (il giro sulle pile oggi in `offerte._passa`) e
+  `valute.paga(da, verso, importo)`; `oggetti.sposta` resta per la copia precisa.
+- **Prezzo**: il valore di mercato usa `calcolo.calcola` (D17, D395); il mercato è un fattore a parte dopo il calcolo; il
+  pavimento è un guscio come `calcolo.costo`; lo scarto ha la forma «base − bravura, mai sotto il minimo» del divisore
+  della magia (`rules.py`). Il regno del luogo si trova risalendo il contenitore, come in `regni.py`.
+- **Commercio**: un flag nuovo in `catalogo.FLAGS` per le statistiche, come `autorita`.
+- **Esecuzione**: la prima scrittura è il cambio di stato condizionale (`UPDATE … WHERE stato = …`), poi si leggono le
+  borse. Il prezzo si ricalcola all'esecuzione; oltre una tolleranza (regola) serve una nuova anteprima.
+- **Pagamenti a tempo**: un'azione nuova degli inneschi (`inneschi.nuova_azione`), con una colonna `oggetto_id` e il PG
+  fra i bersagli. Nessun legame con l'`Offerta`.
+- **Cassa**: la borsa di `Possedimento.amm_portatore_id`. Nessun tipo di portatore nuovo.
+- **Mercato**: la pressione è in copie, per (possedimento, categoria); il giro viene dalle misure del luogo
+  (`regni.misure_di`); il rientro è lineare, al ritmo del giro. Il mercato di riferimento e la sua distanza si chiedono
+  in un punto solo, che oggi legge `viaggi.ore_fra` (D510) e domani la mappa.
+- **Guadagno**: una funzione sola che somma i movimenti di un portatore per verso, forma e periodo; le voci sono righe
+  del catalogo con la formula come dato (D412).
+- **Passive**: un evento nuovo in `mech.EVENTS`, «alla conclusione di uno scambio».
+- I numeri sono righe di `regola` con un valore di partenza provvisorio (D26).
+
+**Da verificare costruendo**: la formula del giro dalle misure; la media del prezzo lungo la salita quando tocca il
+tetto, e l'arrotondamento (un test prima di fidarsi); che ciò che un evento concede (D385) possa toccare una misura del
+luogo; come la forza di uno status si calcola da una voce del guadagno; lo scambio fra PG in presenti diversi finché il
+merge di D562-T non c'è; «produce» e «cerca» per luogo e non solo per regno (D608).
+
+- *Ordine.* Quello di D613: registro; pagare; prezzo e scambio; annulla e cambio di valuta; poi la prova al tavolo.
+
+---
+
+## D614 — La causa di un movimento, e il registro costruito (tappa 1 di D613)
+
+Realizza **D609**; precisa **D605-T**. L'autore, 21/12/2026, alla domanda su come scrivere la causa di un movimento
+(«Tipo + id», fra tre forme: come l'`Innesco`, come la `Ricompensa`, una voce del catalogo).
+
+- **La causa è un tipo da un elenco chiuso più gli id di ciò che l'ha causata**, come l'azione di un `Innesco`. L'elenco
+  è grammatica del motore e ha una fonte sola (`models._CAUSE_MOVIMENTO`, che `registro.CAUSE` importa): `master`,
+  `giocatore`, `offerta`, `ricompensa`, `missione`, `concessione`, `uso`, `richiesta`, `forgia`, `scambio`, `rettifica`.
+  Gli id sono colonne facoltative di `movimento`, tutte con `SET NULL`: l'offerta, lo scontro, l'incontro della Forgia,
+  la richiesta, la missione, la voce che concede o l'abilità usata, l'utente che ha agito.
+- **Costruito (revisione 0149)**: `movimento` e `scambio`, `app/registro.py` (il solo modulo che le scrive), la causa
+  obbligatoria su `oggetti.dai`, `sposta` e `togli`, le quattro rettifiche, il controllo di conservazione
+  (`registro.squilibri`), che la serie dei test esegue dopo ogni test.
+- **Le borse che c'erano già** entrano nel registro con una riga di rettifica per portatore e oggetto, scritta dalla
+  revisione: da lì il registro e le borse coincidono.
+- **Lo `scambio` è lo scheletro**: luogo facoltativo, chi l'ha eseguito, quando. Oggi lo apre solo un'offerta accettata.
+  Righe del prezzo, anteprima, esecuzione e annullamento sono le tappe dopo.
+- *Costo del cambio.* Una causa nuova chiede una riga nell'elenco e una revisione del vincolo. Aggiungere un id è una
+  colonna. Passare a una voce del catalogo vorrebbe un tipo di voce nuovo e la conversione delle righe scritte.
+- *Da confermare costruendo* (D605-T): l'ora di un movimento è quella dell'orologio della campagna, non il presente di
+  chi agisce (D540); si decide con lo scambio fra PG in presenti diversi.
+
+---
+
 ## Scelte tecniche
 
 Prese da chi implementa secondo D31: nessuna cambia ciò che succede al tavolo. Dal 15/12/2026 stanno in un file per

@@ -1,4 +1,5 @@
 """D500: l'offerta fra due parti — oggetti dati e chiesti, monete, una missione; per un PNG decide il Master."""
+import pytest
 from sqlalchemy import select
 
 from app.db import SessionLocal
@@ -63,6 +64,7 @@ def test_il_png_vende_il_pane_e_offre_un_lavoro(client, master, p1, p2):
     assert client.post(f"{O}/{off['id']}", headers=p1, json={"esito": "accetta"}).status_code == 422
 
 
+@pytest.mark.borse_a_mano  # toglie le corone di Kelvin scrivendo la tabella: il registro non lo sa (D609)
 def test_tutto_o_niente_e_permessi(client, master, p1, p2):
     npc = _npc(client, master)
     corona = _oggetto("Corona")

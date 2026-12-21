@@ -58,6 +58,8 @@ valuta) e **il crafting** (materiali e reagenti, D162: consumano oggetti, non pa
 
 ## 4. Domande per l'autore
 
+> **Chiuse il 21/12/2026** con D605–D613 (schema [A011](../artefatti/A011_economia_schema.html)): la 1 e la 3 con D605 e D607 (nessun listino, il mercato si muove da solo), la 2 con D612 (la cassa è la borsa dell'amministratore), la 4 con D613 (prima il nucleo).
+
 1. **Le spese giuste**: la lista del §3 è completa? Ne togli o ne aggiungi qualcuna?
 2. **Chi tiene il denaro**: possedimenti, organizzazioni e regni devono avere una loro borsa (un inventario come quello
    di un PG), o il denaro che ricevono va al loro titolare?

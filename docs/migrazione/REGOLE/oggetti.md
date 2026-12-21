@@ -106,6 +106,17 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Un nemico chiude lo scontro abbattuto, catturato, arreso, fuggito o in allenamento; arreso, fuggito e allenamento valgono la parte dell'EXP di una regola del Master (seme 1, 0 e 0,5) (D506, D553). — test: `test_d553.py::test_d553_arreso_e_allenamento_valgono_la_parte_della_loro_regola`
 - **Contratto, dopo**: il bottino tirato che produce oggetti veri, e i negozi (D168). — test: nessuno
 
+## Il registro dei movimenti
+
+- Niente nasce o sparisce senza una riga che lo dice: ogni volta che le copie di un portatore cambiano, il registro scrive che cosa, quanto, da chi, a chi, quando, per quale causa e a quale valore (D609). «Nessuno» è il mondo: ciò che arriva da nessuno nasce, ciò che va a nessuno sparisce (D605). — test: `test_registro.py::test_dare_spostare_e_togliere_a_mano`, `test_registro.py::test_il_seme_torna_e_le_tabelle_sono_stato`
+- Ciò che è scritto non si corregge e non si toglie; l'ordine dei fatti è quello di scrittura, non l'ora di gioco (D609, D263, D269). — test: `test_registro.py::test_l_uso_consuma_e_l_annullamento_rettifica`, `test_registro.py::test_dare_spostare_e_togliere_a_mano`
+- Ogni movimento dice la sua causa: la mano del Master, il gesto del giocatore, un'offerta accettata, il bottino di uno scontro, la ricompensa di una missione, una concessione, l'uso che consuma, una richiesta accettata, la Forgia, uno scambio, una rettifica; e, quando c'è, indica per id ciò che l'ha causato (D609, D614). Senza una causa non si dà, non si sposta e non si toglie. — test: `test_registro.py::test_il_giocatore_passa_e_butta`, `test_registro.py::test_la_ricompensa_di_uno_scontro`, `test_registro.py::test_la_causa_di_chi_da_per_una_via_generica`, `test_registro.py::test_senza_causa_non_si_muove_nulla`
+- Un'offerta accettata è uno scambio avvenuto: i suoi movimenti lo indicano. Il luogo dello scambio può non essere detto (D605, D609). — test: `test_registro.py::test_l_offerta_accettata_e_uno_scambio`
+- Quattro vie non conoscono una causa e scrivono una rettifica, per differenza: l'annullamento di un'azione, l'eliminazione di un portatore, l'esemplare che diventa un PNG (le sue copie passano al PNG), la copia rimessa per leggere il passato (D609, D605-T). — test: `test_registro.py::test_l_uso_consuma_e_l_annullamento_rettifica`, `test_registro.py::test_l_esemplare_che_diventa_png_passa_le_sue_copie`, `test_registro.py::test_la_rettifica_riallinea_cio_che_e_scritto_a_mano`
+- Eliminato un portatore, i suoi movimenti restano con il suo lato vuoto (D609). — test: `test_registro.py::test_un_portatore_eliminato_lascia_i_movimenti_con_il_lato_vuoto`
+- Il valore scritto su un movimento è quello di una copia in quel momento (scritto sulla definizione, o dalla rarità); senza un valore resta vuoto, mai zero (D609, D6, D457). — test: `test_registro.py::test_un_oggetto_senza_valore_lascia_il_valore_vuoto`
+- La conservazione: per ogni portatore e oggetto, ciò che il registro dice che ha coincide con le copie nelle sue borse (D609). — test: `conftest.py` (`_le_copie_tornano`, dopo ogni test), `test_registro.py::test_la_rettifica_riallinea_cio_che_e_scritto_a_mano`
+
 ## Fonti che concedono oggetti
 
 - Una fonte (classe, razza, titolo, talento, dio…) può concedere oggetti: una concessione non vincolata, con la quantità, consegnata una volta quando si riceve la fonte. Una concessione di oggetti vincolata non si salva (D80, D170). — test: `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`, `frontend/tests/oggetti_b.test.ts` («D170: un oggetto concesso, con la quantità, mai vincolato»)
@@ -133,7 +144,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Da fare nel programma
 
-- Niente, per ora.
+- **Il motore economico** (D605–D613, D605-T; schema [A011](../../artefatti/A011_economia_schema.html)): lo scambio come gesto unico con il prezzo che dice il suo perché (D605), lo scarto con Commercio (D606), l'annullamento dell'ultimo scambio e chi vede il registro (D609), il guadagno come lettura (D610), le passive del mercante (D611), paghe, debiti, tributi e cassa (D612). Si costruisce dal nucleo (D613): la tappa 1, il registro dei movimenti, c'è (D614; sezione «Il registro dei movimenti»); le prossime sono pagare, poi prezzo e scambio, poi annulla e cambio di valuta. Il registro non ha ancora una pagina: si legge solo dal programma. Finché il resto non c'è, vale la sezione «Denaro e valore» qui sopra: il valore si scrive e si mostra, e pagare è spostare le monete a mano.
 
 ## Regole senza test
 

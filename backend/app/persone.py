@@ -22,7 +22,7 @@ from sqlalchemy import UniqueConstraint, delete, select, update
 from sqlalchemy.orm import Session
 
 from . import portatore as PT
-from . import memo, razze
+from . import memo, razze, registro
 from .models import Base, CreaturaIstanza, Npc, PgAbilita, PgStatistica, Possedimento, Visione
 
 
@@ -62,7 +62,8 @@ def _colonne_del_portatore() -> list[tuple[str, str]]:
     """[(tabella, colonna)] di ogni colonna che indica un portatore, dallo schema; non quelle delle tabelle dei
     portatori stessi. Ciò che indica l'esemplare in altro modo (la ricompensa che ricorda da chi viene) è storia."""
     suoi = {m.__tablename__ for m in PT.CLASSI}
-    return [(t.name, c.name) for t in Base.metadata.sorted_tables if t.name not in suoi
+    return [(t.name, c.name) for t in Base.metadata.sorted_tables
+            if t.name not in suoi and t.name not in registro.SOLO_AGGIUNTE  # D609: il registro non si riscrive
             for c in t.columns if any(fk.column.table.name == "portatore" for fk in c.foreign_keys)]
 
 
@@ -76,6 +77,7 @@ def _uno_per_portatore(t, colonna: str) -> bool:
 def _ripunta(db: Session, e: CreaturaIstanza, n: Npc) -> None:
     """Ogni riga che indica l'esemplare indica il PNG. Un'istruzione per colonna (i vincoli fra righe della stessa
     tabella, come la madre di un'istanza di abilità, valgono a fine istruzione). Le visioni riscrivono la loro chiave."""
+    copie = registro.borse(db, e.portatore_id)
     for tab, col in _colonne_del_portatore():
         t = Base.metadata.tables[tab]
         sua = t.c[col] == e.portatore_id
@@ -86,6 +88,7 @@ def _ripunta(db: Session, e: CreaturaIstanza, n: Npc) -> None:
     db.flush()
     db.expire_all()  # le righe già lette in sessione indicano ancora l'esemplare
     memo.dimentica(db)
+    registro.passaggio(db, e.portatore_id, n.portatore_id, copie)  # D609: le copie passano, il registro lo dice
     from . import visione as V  # import locale: la visione legge i portatori
     for v in db.scalars(select(Visione).where((Visione.portatore_id == n.portatore_id)
                                                | (Visione.di_portatore_id == n.portatore_id))):

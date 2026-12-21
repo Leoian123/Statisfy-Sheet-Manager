@@ -28,7 +28,7 @@ from functools import cache
 from sqlalchemy import Table, delete, func, insert, inspect, select, update
 from sqlalchemy.orm import Session
 
-from . import memo
+from . import memo, registro
 from .models import Base, CreaturaIstanza, Istantanea, Npc, TempoVissuto
 
 # Le tabelle con una colonna `portatore_id` che il tempo e il gesto cambiano: risorse, status addosso, ricariche,
@@ -136,3 +136,4 @@ def rimetti(db: Session, p, copia: Istantanea) -> None:
                .values(ora=copia.da))
     db.expire_all()
     memo.dimentica(db)
+    registro.rettifica(db, pid)  # D609: le borse rimesse tornano con il registro, finché il punto di salvataggio vive

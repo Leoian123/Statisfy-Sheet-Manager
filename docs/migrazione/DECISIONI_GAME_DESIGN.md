@@ -6122,3 +6122,161 @@ L'autore (21/12: «Confermo tutte»), domanda 12 della spec del viaggio nel temp
 - **«Viaggio nell'ipotetico»** è il viaggio oltre il presente più avanzato.
 - **«Effetto garante»** resta il nome della conferma di un fatto futuro osservato da un altro PG (D581).
 - Da costruire con il viaggio nel tempo.
+
+---
+
+## D605 — Lo scambio è il gesto unico del denaro, e ogni prezzo dice il suo perché
+
+L'autore (21/12), sullo schema del motore economico (A011: «Confermo tutte»). Risponde alle domande 1 e 3 dello
+studio del denaro; precisa D161 e D500.
+
+- **Pagare, comprare, vendere, barattare, cambiare valuta, ricevere un bottino e versare un tributo sono lo stesso
+  gesto**: uno scambio a due lati, «Dai» e «Ricevi», tutto o niente. Nessun gesto dipende dal tipo di bottega o di
+  merce (D112).
+- **«Nessuno» è il mondo**: ciò che arriva da nessuno nasce (bottino, ricompensa), ciò che va a nessuno sparisce
+  (consumo). Lo fa il Master, o una causa indicata.
+- **Prima l'anteprima, poi l'esecuzione.** L'anteprima non cambia nulla e non impegna nessuno; il prezzo che vale è
+  quello del momento in cui lo scambio avviene.
+- **Non esiste un listino.** Il prezzo si calcola in quattro passi, e ognuno è una riga che si legge:
+  1. il **valore di mercato**: il valore dell'oggetto o della sua rarità (D457), poi ciò che il regno del luogo produce
+     o cerca (D299), il livello dei prezzi del luogo, un ritocco del Master con il suo motivo;
+  2. il **mercato**: quanto il prezzo è salito o sceso per ciò che lì si è comprato e venduto (D607), mai sotto un
+     pavimento;
+  3. lo **scarto** fra le due parti (D606);
+  4. il **pagamento**: in quale moneta e a quale cambio, con un solo arrotondamento a sfavore di chi agisce; il resto lo
+     dà chi incassa.
+- **Se manca un dato, la riga non c'è** (D6). Senza un valore non c'è prezzo stimato: lo scambio si fa al prezzo che le
+  parti scrivono.
+- **Il luogo dello scambio è quello della controparte**, o lo dice il Master. Chi propone non lo sceglie.
+- **Le monete sono oggetti come gli altri** (D161): cambiare valuta è uno scambio, con il suo scarto.
+- I numeri (quanto pesa «produce», quanto «cerca», il pavimento) sono valori di partenza che il Master cambia (D26).
+- Da costruire.
+
+---
+
+## D606 — Lo scarto: Commercio, con un minimo
+
+L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). Precisa D605:
+
+- **Commercio è una statistica emergente**, riconosciuta dal sistema come la Fede (D16). La cambiano passive, status e
+  oggetti, come ogni statistica.
+- **Lo scarto è il margine della controparte meno la bravura di chi agisce**, cioè il Commercio dell'una meno quello
+  dell'altro. Chi compra paga il valore più lo scarto; chi vende incassa il valore meno lo scarto.
+- **Lo scarto non scende mai sotto un minimo.** Comprare e rivendere nello stesso luogo è sempre in perdita: si guadagna
+  portando la merce da dove vale poco a dove vale molto.
+- Chi non ha Commercio ha il margine di base. Margine di base e minimo sono valori di partenza (D26).
+- Da costruire.
+
+---
+
+## D607 — Il mercato si aggiorna da solo
+
+L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di aggiornarsi da solo»; e sugli attori:
+«Penso che questo rilevi la mancanza di attori nel sistema economico». Realizza il contratto di D299.
+**Eccezione voluta a D10 e D30**: qui il sistema non si limita a mostrare, cambia un prezzo da solo.
+
+- **Il perché.** Un numero calcolato è un fatto; un numero da scegliere è un'occasione di errore per chi guida il gioco.
+- **Gli attori che non si vedono sono una cosa sola: il giro d'affari del luogo.** Ogni luogo scambia da solo, ogni
+  giorno, una certa quantità di ogni categoria di merce; la quantità viene dalla sua taglia (abitanti, ricchezza: D295).
+  Nessuno commercia per conto suo: niente carovane, niente mercanti simulati.
+- **La pressione si conta per categoria, nel luogo.** Sale quando lì si compra e scende quando lì si vende. Sposta il
+  prezzo in rapporto al giro: lo stesso ordine scuote un villaggio e non si nota in una capitale.
+- **Il luogo riassorbe la pressione con il suo giro**: una capitale in ore, un villaggio in mesi.
+- **Un ordine costa lo stesso intero o a pezzi.**
+- **Contano gli scambi che hanno un prezzo.** Un dono e ciò che il Master dà non muovono il mercato.
+- **I mercati si sommano** qualunque sia l'ordine in cui arrivano i fatti (D566): la pressione è quella del mondo, non
+  del presente di chi compra.
+- **Ciò che il Master dichiara è un fatto del mondo**, con una durata: una carestia, una fiera. Il prezzo ne segue. Il
+  Master può sempre ritoccare un prezzo, con il suo motivo.
+- L'inflazione generale non si muove da sola: la muovono gli eventi.
+- I numeri sono valori di partenza (D26). Da costruire.
+
+---
+
+## D608 — Il mercato piccolo segue quello grande
+
+L'autore (21/12): «Possiamo adottare i tre stati prevedendo il futuro contratto della mappa?», poi «Sì, mettilo».
+Precisa D607 e D510:
+
+- **Un luogo collegato a un mercato più grande ne segue i prezzi**; la differenza che resta è il costo del viaggio fra i
+  due.
+- **Legge le distanze quando ci sono** (D510) e non le pretende: senza una distanza il luogo fa mercato da solo.
+- **Non vincola la mappa futura**: quando la mappa ci sarà, sarà lei a dire qual è il mercato di riferimento e quanto
+  dista.
+- Un passo solo, verso il luogo più grande fra quelli collegati. Catene e percorsi sono della mappa.
+- Da costruire, dopo D607.
+
+---
+
+## D609 — Il registro degli scambi, e che cosa si annulla
+
+L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011):
+
+- **Ogni scambio resta scritto**, con chi, che cosa, quanto, dove, quando, per quale causa e a quale valore. Ciò che è
+  scritto non si corregge (D263).
+- **Niente nasce o sparisce senza una riga che lo dice.**
+- **Si annulla solo l'ultimo scambio** di quel luogo e di quegli oggetti, con il consenso di chi c'era o del Master.
+  Per uno scambio più vecchio si fa lo scambio contrario, al prezzo di oggi.
+- **Il Master vede tutto il registro; ciascuno vede i suoi scambi.**
+- Il libro mastro di un'attività che qualcuno può falsificare resta fuori da questo lavoro: sarà una capacità concessa
+  («riscrivere una voce di un archivio»), da decidere a parte (D591, D593).
+- Da costruire.
+
+---
+
+## D610 — Il guadagno è una lettura del registro
+
+L'autore (21/12): «Kelvin che compra e vende in quel modo è ovviamente chi sta guadagnando, ma un fabbro che forgia la
+spada dovrebbe valutare il guadagno sul costo delle materie prime e della manodopera». Poi la scelta: «Una lettura, voci
+del Master».
+
+- **Non esiste una sola definizione di guadagno.** Il sistema sa sommare gli scambi di un portatore, per verso, per
+  forma (in cambio di oggetti, o senza) e per periodo.
+- **Le voci sono contenuto del catalogo**, ciascuna con la sua formula e il suo periodo, anche «da sempre». Di partenza:
+  il guadagno del mercante (incassato vendendo, meno il costo di ciò che ha venduto), l'utile di bottega (incassato,
+  meno speso, meno pagato senza ricevere oggetti), il reddito (ricevuto senza dare oggetti).
+- **Un incasso conta al massimo il valore di mercato** di ciò che si è venduto.
+- **Ogni cosa posseduta ha un costo**: ciò che si è pagato per averla; per un dono o un bottino, il suo valore.
+- **La ricchezza si mostra**: è il valore di ciò che si ha. Non è una statistica.
+- Valgono per ogni portatore. Da costruire.
+
+---
+
+## D611 — Le passive che crescono con il commercio sono status
+
+L'autore (21/12): «In futuro potrei volere delle passive che aumentano o diminuiscono il loro potere in base al numero
+di monete possedute, scambiate o guadagnate […] si sta sempre parlando di un gioco in cui la classe mercante può
+esistere». Poi la scelta: «Status dopo ogni scambio».
+
+- **Pezzo nuovo: un innesco «alla conclusione di uno scambio»**, per le abilità.
+- **Una passiva del mercante applica o aggiorna uno status** quando uno scambio si conclude; la forza dello status viene
+  da una voce del guadagno (D610). Ciò che dura è uno status (D121): cambia quando si commercia, non mentre passa il
+  tempo.
+- **Commercio non legge mai il guadagno**: il prezzo non dipende da ciò che lo scambio stesso cambia.
+- La classe mercante si scrive con i pezzi, senza una regola sua (D112). Chi scrive una passiva del genere le dà un
+  tetto: è un'indicazione per i contenuti, non una regola.
+- Da costruire.
+
+---
+
+## D612 — Paghe, debiti e tributi; la cassa
+
+L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). Risponde alla domanda 2 dello studio del
+denaro; precisa D162 e D358:
+
+- **Una paga, un debito, un tributo in monete sono un pagamento che scatta sull'orologio**, una volta o a ricorrenza.
+  Quando scatta è un avviso; il Master lo registra e le monete passano. Se chi paga non le ha, è una richiesta (D13).
+- **La cassa di un luogo è la borsa del suo amministratore** (D307), il tesoriere. Un luogo non ha una borsa sua.
+- Il dovuto di un vassallo (D306) resta com'è.
+- Da costruire.
+
+---
+
+## D613 — Il motore economico si costruisce dal nucleo
+
+L'autore (21/12): «Nucleo, poi il resto». Risponde alla domanda 4 dello studio del denaro (D14):
+
+- **Prima il nucleo**: il registro, pagare in monete, il prezzo con il suo perché, lo scambio, annullare, il cambio di
+  valuta. Poi si prova al tavolo.
+- **Poi, in quest'ordine**: paghe, debiti, tributi e cassa (D612); il mercato che si muove (D607); il guadagno e le
+  passive (D610, D611); i luoghi collegati (D608).

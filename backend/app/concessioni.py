@@ -100,6 +100,7 @@ from . import abilita as AB
 from . import consegne as CG
 from . import insight as INS
 from . import memo
+from . import registro
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import rules
@@ -1188,7 +1189,8 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
             return []
         note: list[str] = []
         try:
-            OG.dai(db, p, o.id, q, note=note)
+            OG.dai(db, p, o.id, q, note=note, causa=registro.Causa(
+                "concessione", voce_id=c.fonte_id, missione_id=c.missione_id, autore_id=applicata_da))
         except OG.OggettoNonValido as e:
             return [f"«{o.nome}» ({fonte}) non è stato dato a {p.name}: {e}"]
         CG.segna(db, p, c.id)

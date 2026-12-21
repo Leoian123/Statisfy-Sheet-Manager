@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from . import portatore as PT
 from . import missioni as MS
-from . import oggetti
+from . import oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
@@ -213,10 +213,11 @@ def voci(db: Session, o: Offerta) -> list[OffertaVoce]:
     return list(db.scalars(select(OffertaVoce).where(OffertaVoce.offerta_id == o.id).order_by(OffertaVoce.id)))
 
 
-def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, note: list[str]) -> None:
+def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, note: list[str],
+           causa: registro.Causa) -> None:
     verso = PT.corpo(verso)  # D590: offre e riceve una personalità, gli oggetti sono del corpo
     if v.dal_catalogo:
-        oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note)
+        oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
         return
     resta = v.quantita
     copie = _copie(db, chi, v.oggetto_id)
@@ -226,7 +227,7 @@ def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, 
         if resta <= 0:
             break
         q = min(resta, ist.quantita)
-        oggetti.sposta(db, ist.id, verso, q if q < ist.quantita else None, note=note)
+        oggetti.sposta(db, ist.id, verso, q if q < ist.quantita else None, note=note, causa=causa)
         resta -= q
 
 
@@ -250,14 +251,20 @@ def decidi(db: Session, user: User, o: Offerta, esito: str) -> list[str]:
         db.flush()
         return [f"{_nome(a)} ci pensa: l'offerta resta aperta."]
     if esito == "accetta":
-        for v in voci(db, o):
+        righe = voci(db, o)
+        # D609: l'offerta accettata è uno scambio avvenuto; i suoi movimenti lo indicano (luogo non detto, D6)
+        avvenuto = registro.apri_scambio(db, eseguito_da=user.id) if righe else None
+        causa = registro.Causa("offerta", offerta_id=o.id, autore_id=user.id,
+                               scambio_id=avvenuto.id if avvenuto is not None else None)
+        for v in righe:
             if v.lato == "dai":
-                _passa(db, da, a, v, note)
+                _passa(db, da, a, v, note, causa)
             else:
-                _passa(db, a, da, v, note)
+                _passa(db, a, da, v, note, causa)
         for d in doni(db, o):  # D554: con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
             try:
-                note += RC.dai_voce(db, a, d.voce_id, durata_s=d.durata_s, applicata_da=user.id)
+                with registro.per(db, causa):
+                    note += RC.dai_voce(db, a, d.voce_id, durata_s=d.durata_s, applicata_da=user.id)
             except Exception as e:  # noqa: BLE001  ogni modulo ha i suoi errori: l'offerta non si accetta
                 raise OffertaNonValida(f"«{_nome_voce(db, d.voce_id)}» non si dà a {_nome(a)}: {e}") from None
         if o.missione_id is not None:
