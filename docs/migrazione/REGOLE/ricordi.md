@@ -1,7 +1,7 @@
 # I ricordi e il passato
 
 Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0148). Fra parentesi la
-decisione da cui viene. Le scelte di D588-T e D591-T sono da confermare dall'autore; quelle di D595-T sono confermate (21/12).
+decisione da cui viene. Le scelte di D588-T, D591-T e D595-T sono confermate dall'autore (21/12).
 
 Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_VISIONE.md); gli incontri → [legami](legami.md).
 

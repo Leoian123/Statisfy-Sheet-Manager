@@ -21,7 +21,7 @@ Fuori da questo file: che cosa un PG sa di un PNG (vita, livello, nomi) → la v
 
 ## Le personalità di un PNG
 
-Le scelte di D589-T sono da confermare dall'autore.
+Le scelte di D589-T sono confermate dall'autore (21/12).
 
 - **Un PNG può avere più personalità, e sulla mappa sono persone diverse** anche per chi le ha incontrate tutte: il programma non suggerisce nulla (D589). — test: `test_d589_personalita.py::test_d590_due_persone_finche_non_lo_si_sa_e_poi_una_sola`
 - **Della personalità**: nome, aspetto, legami, incontri, organizzazione, rango, reputazione. **In comune**: corpo, statistiche, livello, abilità, oggetti, memoria (D590). — test: `test_d589_personalita.py::test_d590_il_corpo_e_uno_e_l_identita_no`

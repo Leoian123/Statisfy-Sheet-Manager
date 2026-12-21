@@ -2896,6 +2896,8 @@ Realizza **D587** (l'autore, 20/12: «Confermo tutte»; domanda M6 dello studio 
 
 ## D588-T — I ricordi e il passato che resta com'era (parte tecnica)
 
+> **Confermate dall'autore il 21/12/2026** (artefatto A007, «Confermo»): le dodici scelte qui sotto non sono più da confermare.
+
 > **Precisata da D591-T.** Ciò che si sa da un altro, e gli archivi delle organizzazioni.
 > **Precisata da D595-T.** I luoghi, e ciò di cui si sa solo che c'è.
 
@@ -2945,6 +2947,8 @@ cambiare.
 
 ## D589-T — Le personalità di un PNG (parte tecnica)
 
+> **Confermate dall'autore il 21/12/2026** (artefatto A007, «Confermo»): le dieci scelte qui sotto non sono più da confermare.
+
 Realizza **D589** e **D590**; precisa D508, D586-T e D588-T. Revisione 0146. L'autore, 20/12: «Trova le tensioni, giro di
 triz per chiuderle senza aspettare la mia conferma e costruisci», poi «Sì, costruiscile».
 
@@ -2983,6 +2987,8 @@ cambiare.
 ---
 
 ## D591-T — Raccontare, il permesso e la notizia, gli archivi (parte tecnica)
+
+> **Confermate dall'autore il 21/12/2026** (artefatto A007, «Confermo»): le dodici scelte qui sotto non sono più da confermare.
 
 Realizza **D591**, **D592** e, per le organizzazioni, **D593**; precisa D354 e D588-T. Revisione 0147. L'autore, 20/12:
 «Trova le tensioni, giro di triz per chiuderle senza aspettare la mia conferma e costruisci», poi «Sì, costruiscilo».
