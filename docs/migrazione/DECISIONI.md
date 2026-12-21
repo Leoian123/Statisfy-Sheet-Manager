@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D596**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D604**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -609,3 +609,11 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D594 | Il giocato è ciò che si è visto, al grado a cui lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) |
 | D595 | Un luogo si conosce un pezzo alla volta | [game design](DECISIONI_GAME_DESIGN.md) + D595-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D596 | Sapere che qualcosa c'è, senza sapere che cosa | [game design](DECISIONI_GAME_DESIGN.md) + D595-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D597 | Nel futuro visto da un viaggiatore, gli altri PG seguono la loro routine | [game design](DECISIONI_GAME_DESIGN.md) |
+| D598 | Un evento produce un ruolo, non una persona | [game design](DECISIONI_GAME_DESIGN.md) |
+| D599 | Il viaggiatore scopre un piano rovinato quando guarda | [game design](DECISIONI_GAME_DESIGN.md) |
+| D600 | Ciò che dipende da un fatto in attesa del Master aspetta con lui | [game design](DECISIONI_GAME_DESIGN.md) |
+| D601 | Una regola cambiata vale da sempre | [game design](DECISIONI_GAME_DESIGN.md) |
+| D602 | L'esperienza fatta in un futuro che non si avvera resta | [game design](DECISIONI_GAME_DESIGN.md) |
+| D603 | La portata presa dopo vale da quando la si ha | [game design](DECISIONI_GAME_DESIGN.md) |
+| D604 | I nomi del viaggio nel tempo | [game design](DECISIONI_GAME_DESIGN.md) |

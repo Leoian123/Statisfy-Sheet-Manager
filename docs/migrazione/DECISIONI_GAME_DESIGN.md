@@ -4116,6 +4116,8 @@ L'autore (05/12), rivede la riga dell'avanzo di D424:
 
 ## D432 — Una regola cambiata a metà scontro vale subito
 
+> **Precisata da D601.** Una regola cambiata vale da sempre, anche per il passato che si rilegge.
+
 L'autore (05/12): una regola cambiata vale subito per tutti, anche per chi è già in campo.
 
 - L'arma di un esemplare che la riga non scrive torna dalla regola a ogni lettura; il nucleo rilegge le regole a ogni gesto.
@@ -5501,6 +5503,7 @@ L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande 
 > **Precisata da D576 e D577.** Il paradosso lo paga chi impedisce il fatto che ha visto; se chi lo impedisce non sapeva, chi
 > ha viaggiato.
 > **Precisata da D584.** «Quanto cambia» conta anche i fatti caduti a catena, ognuno con il peso del suo genere.
+> **Precisata da D602.** L'esperienza fatta in un futuro che non si avvera resta: il freno è la fatica temporale.
 
 L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
 
@@ -5680,6 +5683,7 @@ L'autore (14/12, registrata il 19/12), domanda 2 della spec del viaggio nel temp
 
 > **Precisata da D576–D579.** Chi ha visto un fatto, che cosa può impedire e chi paga.
 > **Precisata da D582.** Da dove vengono le condizioni, e che cosa succede a un ruolo conteso.
+> **Precisata da D598.** Un evento produce un ruolo («il seggio va a chi la legge indica»), non una persona.
 
 L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio nel tempo:
 
@@ -5758,6 +5762,9 @@ L'autore (19/12: «Confermo entrambe»), domande G4 e G5 della spec del viaggio 
 
 ## D580 — Fin dove si viaggia in avanti
 
+> **Precisata da D603 e D604.** La portata presa dopo vale da quando la si ha; il viaggio oltre il presente più avanzato
+> si chiama «viaggio nell'ipotetico».
+
 L'autore (14/12, registrata il 19/12: «Sì, registrali»), dalla spec del viaggio nel tempo §2. Precisa D567:
 
 - **Fino al presente più avanzato basta Tempus**: lo usa il PG, o qualcuno nel futuro lo porta avanti. Il salto non fa
@@ -5773,6 +5780,8 @@ L'autore (14/12, registrata il 19/12: «Sì, registrali»), dalla spec del viagg
 ---
 
 ## D581 — Un fatto futuro si conferma quando un altro PG lo osserva
+
+> **Precisata da D600.** Resta in attesa anche ciò che dipende da un fatto che aspetta il Master.
 
 L'autore (14/12, registrata il 19/12), l'«effetto garante», spec §3.4 e §6.1. Precisa D562, D575 e D577:
 
@@ -6027,3 +6036,89 @@ L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel 
   solo che esiste.** Per esempio: «So che Eric ha un segreto su di me, non quale».
 - È un grado in mezzo, per tutti questi dati allo stesso modo.
 - *Come è fatto.* D595-T.
+
+---
+
+## D597 — Nel futuro visto da un viaggiatore, gli altri PG seguono la loro routine
+
+L'autore (21/12: «Confermo tutte»), domanda 4 della spec del viaggio nel tempo. Completa D381 e D583:
+
+- **Quando un PG vede un futuro che gli altri non hanno ancora vissuto, gli altri PG vi seguono la loro routine approvata**
+  (D381): non stanno fermi e non spariscono.
+- Per esempio: Erica salta avanti di un mese; Kelvin, che vive ancora oggi, nel futuro di Erica fa ciò che la sua
+  routine dice.
+- Ciò che Erica vede di Kelvin resta ipotetico finché non si conferma (D581).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D598 — Un evento produce un ruolo, non una persona
+
+L'autore (21/12: «Confermo tutte»), domanda 5 della spec del viaggio nel tempo. Precisa D575:
+
+- **Ciò che un evento produce è un ruolo**: «il seggio va a chi la legge indica», non «Erica è regina».
+- Se un altro viaggiatore cambia la legge o il consorte, il piano cade da solo, senza che il Master debba giudicare
+  (D582).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D599 — Il viaggiatore scopre un piano rovinato quando guarda
+
+L'autore (21/12: «Confermo tutte»), domanda 6 della spec del viaggio nel tempo. Completa D542 e D585:
+
+- **Chi ha viaggiato scopre che un suo fatto è stato impedito o riaperto quando guarda il suo diario**, non nel momento in
+  cui succede.
+- Un allarme immediato sarebbe un pezzo nuovo del motore, e non c'è: saperlo prima resta un vantaggio di chi agisce.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D600 — Ciò che dipende da un fatto in attesa del Master aspetta con lui
+
+L'autore (21/12: «Confermo tutte»), domanda 7 della spec del viaggio nel tempo. Precisa D581:
+
+- **Finché il Master non decide un fatto che non viene da un viaggio, i fatti che ne dipendono restano in attesa**, e
+  nessun piano si conferma su di essi.
+- Per esempio: il Master deve ancora decidere se la peste arriva in città; gli eventi del viaggio di Erica che la
+  richiedono aspettano.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D601 — Una regola cambiata vale da sempre
+
+L'autore (21/12: «Confermo tutte»), domanda 8 della spec del viaggio nel tempo. Precisa D432:
+
+- **Una regola cambiata dal Master vale da sempre**: anche il passato, quando si rilegge, usa i numeri nuovi.
+- Così nessuno torna indietro per sfruttare le regole di prima, e il programma non tiene la storia delle regole.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D602 — L'esperienza fatta in un futuro che non si avvera resta
+
+L'autore (21/12: «Confermo tutte»), domanda 9 della spec del viaggio nel tempo. Precisa D563 e D583:
+
+- **L'esperienza guadagnata in un futuro che poi diverge resta**, come tutto ciò che si è vissuto (D583).
+- Il freno è la fatica temporale (D563), che resta finché non si passa un turno intero al presente.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D603 — La portata presa dopo vale da quando la si ha
+
+L'autore (21/12: «Confermo tutte»), domanda 11 della spec del viaggio nel tempo. Precisa D567 e D580:
+
+- **Una capacità di viaggiare più lontano nel tempo vale dal giorno in cui la si ottiene**, non per i viaggi di prima.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D604 — I nomi del viaggio nel tempo
+
+L'autore (21/12: «Confermo tutte»), domanda 12 della spec del viaggio nel tempo. Precisa D580:
+
+- **«Viaggio nell'ipotetico»** è il viaggio oltre il presente più avanzato.
+- **«Effetto garante»** resta il nome della conferma di un fatto futuro osservato da un altro PG (D581).
+- Da costruire con il viaggio nel tempo.

@@ -1,6 +1,6 @@
 # Spec: il viaggio nel tempo, il socket e il grafo delle condizioni
 
-Stato al 19/12/2026, seconda stesura. Documento di specifica, non di decisione: raccoglie ciò che l'autore ha deciso
+Stato al 19/12/2026, seconda stesura; dal 21/12 tutte le domande del §9 hanno risposta (D597–D604). Documento di specifica, non di decisione: raccoglie ciò che l'autore ha deciso
 e ciò che resta aperto. La fonte di verità restano
 le decisioni (`docs/migrazione/DECISIONI_GAME_DESIGN.md`); lo studio è `docs/STUDIO_TEMPO_ASINCRONO.md` §10–§11; la
 visione, da cui dipendono l'effetto garante e il giocato, è in `docs/STUDIO_VISIONE_NEL_TEMPO.md`; il
@@ -35,7 +35,7 @@ il grafo delle condizioni non esistono ancora nel codice.
 | Socket temporale | L'insieme degli archi di un viaggio, con innesto, direzione e condizione di ritorno **[D582]** |
 | Finestra | Le condizioni di un socket non ancora verificate, con la loro scadenza **[D582]** |
 | Spatium | Il viaggio nel presente (nello spazio); non apre un socket **[D580]** |
-| Viaggio nell'ipotetico | Il viaggio oltre il presente più avanzato **[ipotesi: il nome]**; «prestito» è già un termine del vocabolario |
+| Viaggio nell'ipotetico | Il viaggio oltre il presente più avanzato **[D604]**; «prestito» è già un termine del vocabolario |
 
 ## 2. Dove si può andare
 
@@ -60,7 +60,7 @@ motore (§10).
 - **Un nodo è una condizione**: che cosa si legge, di quale entità, a quale data. Un tipo solo: uno stato o un ruolo
   letto a una data. Conta lo stato, non la strada: «Valeric è morto», non importa come.
 - **Un arco è un evento**: richiede alcuni nodi e, se avviene, ne produce altri. L'effetto stesso è un nodo prodotto
-  («la corona va al consorte»), non «Erica è regina» **[ipotesi: va confermato, §9 domanda 5]**.
+  («la corona va al consorte»), non «Erica è regina» **[D598]**.
 - Il valore atteso sta sul legame fra evento e nodo, non nel nodo: Erica si aspetta «amante = Erica», Jermaine
   «amante = Jermaine», lo stesso nodo.
 - **Più socket condividono un nodo** se leggono la stessa cosa della stessa entità nello stesso giorno. Il sistema non
@@ -115,7 +115,7 @@ Il programma reagisce a cinque momenti, e in ognuno fa solo calcoli.
 5. **Un altro PG osserva un nodo ipotetico** (visione, D354). Il nodo diventa garantito; sul calendario
    dell'osservatore si apre una finestra che si chiude quando il suo presente arriva alla data del nodo **[D581]**.
 6. **Un giocatore guarda.** Il suo diario si aggiorna con gli stati attuali dei nodi che lo riguardano. Solo ora scopre
-   una divergenza o una riapertura, a meno che abbia un innesco di allarme (§9 domanda 6).
+   una divergenza o una riapertura, senza allarme **[D599]**.
 
 La frontiera globale continua ad avanzare per le copie e per il recupero: aspettano solo i nodi toccati da un ramo
 aperto (§5, C1).
@@ -223,20 +223,20 @@ Risposte del 14/12, registrate il 19/12:
 **Le regole del gioco:**
 
 4. **Che cosa fanno gli altri PG nella proiezione del futuro**: la loro routine approvata (D381), fermi, o assenti?
-   Ipotesi: la routine approvata.
+   Risposta (21/12): la routine approvata. **[D597]**
 5. **L'effetto come nodo prodotto, sul ruolo** («il seggio va a chi la legge indica», non «Erica è regina»).
-   Ipotesi: sì.
+   Risposta (21/12): sì. **[D598]**
 6. **L'allarme**: un innesco «quando un nodo di un mio socket viene impedito o riaperto» è grammatica nuova. Con
-   l'effetto garante, il viaggiatore deve saperlo subito o quando guarda? Ipotesi: quando guarda.
-7. **Mentre un fatto naturale aspetta il Master**, i nodi che ne dipendono restano «in attesa»? Ipotesi: sì.
-8. **Una regola cambiata dal Master** vale da quando la cambia o da sempre? Ipotesi: da sempre.
-9. **L'esperienza guadagnata in un futuro che diverge** resta: basta la fatica temporale come freno? Ipotesi: basta.
+   l'effetto garante, il viaggiatore deve saperlo subito o quando guarda? Risposta (21/12): quando guarda. **[D599]**
+7. **Mentre un fatto naturale aspetta il Master**, i nodi che ne dipendono restano «in attesa»? Risposta (21/12): sì. **[D600]**
+8. **Una regola cambiata dal Master** vale da quando la cambia o da sempre? Risposta (21/12): da sempre. **[D601]**
+9. **L'esperienza guadagnata in un futuro che diverge** resta: basta la fatica temporale come freno? Risposta (21/12): basta. **[D602]**
 10. **Il giocato dei fatti naturali**: l'entità vista o il valore visto (D542)? Risposta (20/12): il valore visto, al suo
     grado. **[D594]** Ipotesi: il valore visto, al suo grado
     (studio della visione nel tempo, §4.1 e R6). Dipende dalla memoria delle osservazioni (M1); senza, resta l'entità,
     come oggi.
-11. **La portata ottenuta dopo** vale da quando la si ha. Basta una conferma.
-12. **I nomi**: «viaggio nell'ipotetico» per il viaggio oltre tutti; «effetto garante» resta il nome dell'autore.
+11. **La portata ottenuta dopo** vale da quando la si ha. Risposta (21/12): sì. **[D603]**
+12. **I nomi**: «viaggio nell'ipotetico» per il viaggio oltre tutti; «effetto garante» resta il nome dell'autore. Risposta (21/12): sì. **[D604]**
 
 ## 10. Che cosa prendiamo da Petri, e che cosa no
 
