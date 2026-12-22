@@ -6129,7 +6129,7 @@ L'autore (21/12: «Confermo tutte»), domanda 12 della spec del viaggio nel temp
 
 ## D605 — Lo scambio è il gesto unico del denaro, e ogni prezzo dice il suo perché
 
-> **Precisata da D618 e D619.** Il livello dei prezzi di un luogo, e l'offerta al prezzo.
+> **Precisata da D618, D619 e D622.** Il livello dei prezzi di un luogo, l'offerta al prezzo, e la borsa di un PNG.
 
 L'autore (21/12), sullo schema del motore economico (A011: «Confermo tutte»). Risponde alle domande 1 e 3 dello
 studio del denaro; precisa D161 e D500.
@@ -6213,6 +6213,8 @@ Precisa D607 e D510:
 ---
 
 ## D609 — Il registro degli scambi, e che cosa si annulla
+
+> **Precisata da D620, D621 e D622.** Chi dà il consenso, che cosa non si annulla, e che cosa si vede di un PNG.
 
 L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011):
 
@@ -6357,3 +6359,34 @@ L'autore (22/12): «Sì, Offerta al prezzo». Precisa D605 e D500:
   prezzo loro, con l'offerta di sempre.
 - Per chi non è un PG decide il Master, come per ogni offerta (D500).
 - L'offerta di sempre, con le monete scritte a mano, la missione e i doni, resta com'è.
+
+---
+
+## D620 — Il consenso per annullare uno scambio è di chi decide per tutte le parti
+
+L'autore (22/12): «Chi decide per tutte le parti». Precisa D609:
+
+- Il consenso che D609 chiede per annullare l'ultimo scambio lo dà **chi decide per le parti**, come in D616: per un
+  PG il suo giocatore, per un PNG e per il mondo il Master.
+- **Il Master annulla sempre da solo.**
+- Un giocatore annulla da solo soltanto se decide per tutti i PG dello scambio. Altrimenti gli si dice che serve il
+  Master.
+
+---
+
+## D621 — Un'offerta con una missione o con dei doni non si annulla
+
+L'autore (22/12): «No, si rifiuta». Precisa D609:
+
+- Si annulla soltanto uno scambio **di soli oggetti e monete**, al prezzo o con il prezzo scritto dalle parti.
+- Un'offerta accettata che dava anche una missione o dei doni non si annulla: ciò che serve lo disfa il Master, a mano.
+
+---
+
+## D622 — Di un PNG che il suo PG conosce, il giocatore vede la borsa
+
+L'autore (22/12): «La borsa del PNG, non indossata». Precisa D605 e D609:
+
+- Per proporre uno scambio, il giocatore vede e sceglie **ciò che un PNG conosciuto dal suo PG ha nella borsa**.
+- Ciò che il PNG indossa non si vede e non si chiede.
+- Di un PNG che il suo PG non conosce non vede nulla.

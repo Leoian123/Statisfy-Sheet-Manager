@@ -2475,10 +2475,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `controparte_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 | `prezzo` | FLOAT | sì |  |  |
 | `scarto` | FLOAT | sì |  |  |
+| `annulla_scambio_id` | INTEGER | sì |  | → `scambio.id` ON DELETE SET NULL |
 | `ora_gioco` | INTEGER | sì |  |  |
 | `at` | DATETIME | sì | '' |  |
 | `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
+- UNIQUE `uq_scambio_annulla_scambio_id`: `annulla_scambio_id`
 - INDEX `ix_scambio_agisce_portatore_id`: `agisce_portatore_id`
 - INDEX `ix_scambio_controparte_portatore_id`: `controparte_portatore_id`
 - INDEX `ix_scambio_offerta_id`: `offerta_id`

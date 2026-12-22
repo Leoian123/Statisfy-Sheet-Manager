@@ -1,0 +1,51 @@
+/* La sezione Economia (D605, D609, D613; A011 §6): fuori dalla plancia, con due viste.
+   - Scambio: scegli la controparte, componi «Dai» e «Ricevi», leggi il prezzo riga per riga, esegui o proponi.
+   - Registro: gli scambi avvenuti (il Master tutti, ciascuno i suoi), con «Annulla» quando si può.
+   La vista Mondo (il mercato che si muove, D607) è una tappa dopo. Che cosa si può fare lo decide il server. */
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import type { ScambioContrario } from "../api/economia";
+import { useAppData } from "../auth/AppData";
+import { useAuth } from "../auth/AuthContext";
+import { Registro } from "../components/economia/Registro";
+import { Scambio, type Precompilato } from "../components/economia/Scambio";
+import { Tabs, type TabDef } from "../components/Tabs";
+import { Win } from "../components/Win";
+import { useCurrentCharId } from "../layout/AppShell";
+import { daContrario } from "../lib/economia";
+import "../styles/offerte.css";
+import "../styles/economia.css";
+
+type Vista = "scambio" | "registro";
+const VISTE: TabDef<Vista>[] = [{ key: "scambio", label: "Scambio" }, { key: "registro", label: "Registro" }];
+
+export function Economia() {
+  const { user } = useAuth();
+  const { chars } = useAppData();
+  const [params, setParams] = useSearchParams();
+  const master = user?.role === "master";
+  const corrente = useCurrentCharId();
+  const miei = useMemo(() => (chars ?? []).filter((c) => c.owner_id === user?.id), [chars, user?.id]);
+  const [scelto, setScelto] = useState<number | null>(null);
+  const pgId = master ? null : (scelto ?? (miei.some((c) => c.id === corrente) ? corrente : miei[0]?.id ?? null));
+  const vista: Vista = params.get("vista") === "registro" ? "registro" : "scambio";
+  const [pre, setPre] = useState<Precompilato | null>(null);
+  const [giro, setGiro] = useState(0);
+
+  const vai = (v: Vista) => { const p = new URLSearchParams(params); p.set("vista", v); setParams(p, { replace: true }); };
+  const contrario = (c: ScambioContrario) => { setPre(daContrario(c)); vai("scambio"); };
+
+  return (
+    <div className="ec-root">
+      <Win title="Economia" right={!master && miei.length > 1 ? (
+        <select className="input ec-pg" aria-label="Con quale personaggio" value={pgId ?? ""} onChange={(e) => setScelto(Number(e.target.value))}>
+          {miei.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>) : undefined}>
+        <Tabs tabs={VISTE} active={vista} onChange={vai} label="Viste dell'economia">
+          {vista === "scambio"
+            ? <Scambio key={pgId ?? "master"} pgId={pgId} pre={pre} onFatto={() => setGiro((x) => x + 1)} />
+            : <Registro pgId={pgId} master={!!master} onContrario={contrario} giro={giro} />}
+        </Tabs>
+      </Win>
+    </div>
+  );
+}

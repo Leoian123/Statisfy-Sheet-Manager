@@ -31,6 +31,7 @@ import { Amministrazione } from "./pages/Amministrazione";
 import { Missioni } from "./pages/Missioni";
 import { Organizzazioni } from "./pages/Organizzazioni";
 import { Regni } from "./pages/Regni";
+import { Economia } from "./pages/Economia";
 import { RegniMaster } from "./pages/RegniMaster";
 import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
 import { Visione } from "./pages/Visione";
@@ -77,6 +78,7 @@ function Gate() {
           <Route path="/diario" element={<Diario />} />
           <Route path="/legami" element={<Legami />} />
           <Route path="/regni" element={<Regni />} />
+          <Route path="/economia" element={<Economia />} />
           <Route path="/organizzazioni" element={<Organizzazioni />} />
           <Route path="/calendario" element={<Calendario />} />
           <Route path="/richieste" element={<Richieste />} />

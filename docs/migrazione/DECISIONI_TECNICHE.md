@@ -3268,7 +3268,8 @@ Realizza **D609**; precisa **D605-T**. L'autore, 21/12/2026, alla domanda su com
 
 ## D615-T — Pagare in monete, costruito (tappa 2 di D613)
 
-> **Precisata da D619-T.** Le rotte, e chi conferma il resto che manca (D616).
+> **Precisata da D619-T e D623.** Le rotte, chi conferma il resto che manca (D616), e il valore di una moneta nel
+> luogo dello scambio.
 
 Realizza **D615** e il punto 4 di **D605**; precisa **D605-T**. Nessuna revisione dello schema.
 
@@ -3291,6 +3292,8 @@ Realizza **D615** e il punto 4 di **D605**; precisa **D605-T**. Nessuna revision
 ---
 
 ## D619-T — Il prezzo e lo scambio, costruiti (tappa 3 di D613)
+
+> **Precisata da D623.** Annullare, il cambio di valuta, le pagine; che cosa sono le monete scritte da chi agisce.
 
 Realizza **D605** (passi 1–3), **D606**, **D609** per lo scambio, e **D616–D619**; precisa **D605-T**, **D614** e
 **D615-T**. Revisione **0150**, di sole aggiunte.
@@ -3344,6 +3347,54 @@ Realizza **D605** (passi 1–3), **D606**, **D609** per lo scambio, e **D616–D
   dalla visione. Togliere una colonna nuova è una revisione; le righe di `scambio_riga` sono storia (D263).
 - *Da fare nelle tappe dopo.* Annullare uno scambio; il cambio di valuta; il mercato (D607); le pagine. Un PNG che
   compra senza avere monete non paga dal mondo: il Master usa l'offerta di sempre, «dal catalogo».
+
+---
+
+## D623 — Annullare, il cambio di valuta e la sezione Economia, costruiti (tappa 4 di D613)
+
+Realizza **D609** (annullare, chi vede il registro), **D605** (il cambio di valuta) e **D620–D622**; precisa
+**D605-T**, **D615-T** e **D619-T**. Revisione **0151**, di sole aggiunte. Con questa tappa il nucleo di D613 è
+costruito.
+
+- **L'annullamento è uno scambio** (scelta dell'autore, 22/12: «L'annullamento è uno scambio»). Su `scambio` la colonna
+  `annulla_scambio_id` (verso `scambio`, unica): la riga nuova rifà all'indietro i movimenti di quella annullata, con la
+  causa «scambio», e la riga annullata non si tocca (D263). L'unicità fa passare una sola di due richieste insieme.
+- **`scambi.annullabile` / `scambi.annulla`.** Si annulla se: non è un annullamento e non è già annullato; l'offerta
+  da cui viene non dava una missione, dei doni o una voce del catalogo (D621); le parti ci sono ancora; nello stesso
+  luogo non c'è stato dopo un altro scambio che conta; nessun oggetto o moneta dello scambio è stato mosso dopo nelle
+  borse delle due parti; chi chiede decide per tutte e due le parti (D620). Uno scambio annullato e il suo annullamento
+  non contano per decidere qual è l'ultimo. Tutto dentro un punto di salvataggio: tutto o niente.
+- **Lo scambio contrario** (`scambi.contrario`): quando non si annulla perché non è più l'ultimo, la risposta porta le
+  voci dello scambio a parti invertite, senza le monete, da proporre al prezzo di oggi.
+- **Il cambio di valuta** (`prezzi.cambio_del_luogo`). Nel luogo dello scambio una moneta vale il cambio scritto dal
+  regno del luogo (`regno_cambio`), altrimenti il valore della sua definizione. Un'offerta al prezzo ammette monete
+  da tutti e due i lati. `valute.anteprima` e `valute.paga` ricevono il cambio del luogo: pagamento, resto e
+  arrotondamento contano le monete a quel valore.
+- **Le rotte** (`/api/economia`): `GET /registro` (il Master tutto, ciascuno i suoi), `POST /scambi/{id}/annulla`,
+  `GET /merce` (ciò che una parte può dare; D622), `GET /ricchezza`, `GET /luoghi` (solo Master). I nomi dei passi del
+  prezzo e delle cause arrivano dal server (`prezzi.NOMI_PASSI`, le etichette di `registro`).
+- **La pagina** `/economia`, scheda accanto alla plancia per il Master e per il giocatore: **Scambio** (comporre,
+  anteprima riga per riga, eseguire o proporre, proposte in attesa) e **Registro** (scambi, annulla, scambio contrario,
+  altri movimenti). L'inventario della scheda mostra la ricchezza e quante cose non hanno un valore (D610).
+- **«Dal catalogo» anche dal lato chiesto**: in un'offerta scritta dal Master, un PNG a cui si chiede può dare una voce
+  del catalogo che non ha in borsa (nasce dal mondo, D605). Prima valeva solo per ciò che chi offre dà.
+- *Da confermare* (scelte di lettura di chi ha costruito, non dell'autore), oltre alle cinque di D619-T, che restano:
+  6. le monete che chi agisce scrive fra ciò che dà sono **pagamento** (senza scarto, D605) se, senza contarle, il
+     conguaglio lo deve lui; altrimenti sono **merce**, cioè un cambio di valuta con il suo scarto. Le monete chieste
+     sono sempre merce;
+  7. una moneta non riceve le righe del luogo («produce», «cerca», il livello dei prezzi, il ritocco del Master): vale
+     solo il cambio. Altrimenti le stesse monete varrebbero diversamente come pagamento e come merce;
+  8. il cambio si legge a un passo: la riga del regno che dice la moneta in un'altra, per il valore di definizione di
+     quest'altra. Non si concatenano più cambi;
+  9. «quegli oggetti» di D609 comprende le monete: un pagamento fatto dopo con le stesse monete impedisce di annullare;
+  10. l'annullamento rende le quantità, non le stesse copie: un oggetto reso torna nella borsa, non indossato;
+  11. il valore scritto sui movimenti e la ricchezza restano al valore di definizione (D614), non al cambio del luogo.
+- *Costo del cambio.* Le letture 6–8 stanno in `scambi.anteprima` e `prezzi.py`; la 9 e la 10 in `scambi.annullabile`
+  e `scambi.annulla`; nessuna tocca i dati. Togliere la colonna è una revisione; gli annullamenti scritti sono storia.
+- *Non costruito.* Un PNG senza monete non paga dal mondo. Chi accetta sceglie le monete della controparte solo dalle
+  proposte in attesa. Il consenso in due passi fra due giocatori (oggi serve il Master, D620). Il mercato che si muove
+  (D607), la vista Mondo, il guadagno (D610), le passive (D611), paghe, debiti, tributi e cassa (D612). L'anteprima non
+  passa ancora dalla visione (lettura 5 di D619-T).
 
 ---
 

@@ -1,0 +1,43 @@
+/* La sezione Economia (ec-*; D605, D609, A011 §6): a sinistra si compone lo scambio, a destra il prezzo riga per riga
+   (sotto, su schermi stretti). Le liste lunghe scorrono dentro il pannello. Solo token del tema. */
+.ec-root { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ec-pg { max-width: 200px; padding-top: 3px; padding-bottom: 3px; font-size: var(--fs-sm); }
+.ec-scambio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
+.ec-comp, .ec-prev { min-width: 0; }
+.ec-attesa { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 12px; }
+.ec-lati { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ec-lato { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.ec-lato .input { min-width: 0; max-width: 100%; }
+.ec-master { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.ec-master .field { flex: 1 1 12em; }
+.ec-master .field.ec-rit { flex: 0 1 8em; }
+.ec-ante { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.ec-righe.scroll-y { --scroll-max: min(46vh, 360px); display: flex; flex-direction: column; gap: 8px; }
+.ec-passo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ec-riga { display: flex; gap: 8px; align-items: baseline; min-width: 0; padding: 2px 0; border-bottom: 1px dotted var(--line); }
+.ec-riga-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ec-num { flex: none; min-width: 4.5em; text-align: right; font-family: var(--font-mono); }
+.ec-esito { padding: 6px 8px; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius); overflow-wrap: anywhere; }
+.ec-resto { align-items: flex-start; flex-wrap: nowrap; gap: 6px; }
+.ec-aperta { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.ec-aperta:first-of-type { border-top: 0; }
+
+.ec-filtro { max-width: 240px; }
+.ec-reg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.ec-reg.scroll-y { --scroll-max: min(52vh, 460px); }
+.ec-reg-mov.scroll-y { --scroll-max: 240px; }
+.ec-reg-riga { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-top: 1px solid var(--line); min-width: 0; }
+.ec-reg-riga.is-annullato .ec-reg-t { text-decoration: line-through; opacity: .75; }
+.ec-reg-h { display: flex; gap: 8px; align-items: center; min-width: 0; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
+button.ec-reg-h { cursor: pointer; }
+button.ec-reg-h:hover .ec-reg-t { color: var(--gold); }
+.ec-reg-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ec-reg-q { flex: none; }
+.ec-reg-d { padding: 6px 0 4px 10px; border-left: 2px solid var(--line); }
+.ec-mov { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.inv-ricchezza { margin: 0; }
+
+@media (max-width: 760px) {
+  .ec-scambio { grid-template-columns: minmax(0, 1fr); }
+  .ec-reg-h { flex-wrap: wrap; }
+}

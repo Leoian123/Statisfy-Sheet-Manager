@@ -200,11 +200,14 @@ def test_senza_valore_non_c_e_un_prezzo_stimato(client, master, mondo):
     off = _ok(client.post(O, headers=master, json=corpo), 201)
     assert not off["al_prezzo"] and off["prezzo_visto"] is None
     _ok(client.post(f"{O}/{off['id']}", headers=master, json={"esito": "accetta"}))
-    # luogo, ritocco e prezzo visto non valgono senza «al prezzo»; un'offerta al prezzo non porta doni né monete chieste
+    # luogo, ritocco e prezzo visto non valgono senza «al prezzo»
     assert client.post(O, headers=master, json={**corpo, "luogo_id": m["fucina"]}).status_code == 422
+    # una moneta chiesta in un'offerta al prezzo è la merce di un cambio di valuta (D605, tappa 4): si compra, con lo
+    # scarto (tests/test_economia.py)
     chiede_monete = _compra(m)
     chiede_monete["voci"].append({"lato": "chiedi", "oggetto_id": m["corona"], "quantita": 1})
-    assert client.post(O, headers=master, json=chiede_monete).status_code == 422
+    an = _ok(client.post(f"{O}/anteprima", headers=master, json=chiede_monete))
+    assert an["si_puo"] and [v["moneta"] and not v["pagamento"] for v in an["voci"]] == [False, True]
 
 
 def test_il_luogo_non_lo_sceglie_chi_propone(client, master, p1, mondo):

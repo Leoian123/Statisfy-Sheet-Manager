@@ -105,6 +105,7 @@ class RigaPrezzo(Forma):
     """Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),
     che cosa dice e il totale dopo di lei, se lo dice."""
     passo: PassoPrezzo
+    passo_nome: str
     oggetto_id: int | None
     testo: str
     effetto: str
@@ -117,7 +118,8 @@ class VoceScambio(Forma):
     nome: str
     quantita: int
     dal_catalogo: bool
-    moneta: bool = campo("è una moneta: non passa dal valore di mercato; dal lato «dai» è quella con cui si paga")
+    moneta: bool = campo("è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605)")
+    pagamento: bool = campo("è una moneta con cui chi agisce paga (D615): non ha scarto; le altre monete sono merce")
     valore_di_mercato: float | None
     prezzo: float | None = campo("di una copia, con lo scarto")
     totale: float | None

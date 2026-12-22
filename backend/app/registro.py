@@ -18,7 +18,8 @@ scrive qui un `Movimento`. È il solo modulo che scrive `movimento`, `scambio` e
 - **Il valore** di una riga è quello di una copia in quel momento: scritto sulla definizione, o dalla sua rarità
   (`oggetti.derivati`); vuoto = non definito (D6). Il prezzo con il luogo e il mercato arriva con le tappe dopo.
 
-Pagare, prezzo, anteprima, esecuzione e annullamento di uno scambio non sono qui: sono le tappe dopo (D613).
+Pagare, prezzo, anteprima, esecuzione e annullamento di uno scambio non sono qui: app/valute.py, app/prezzi.py,
+app/scambi.py.
 """
 from __future__ import annotations
 
@@ -157,13 +158,15 @@ def scrivi(db: Session, oggetto_id: int, quantita: int, da: int | None, a: int |
 
 def apri_scambio(db: Session, *, possedimento_id: int | None = None, eseguito_da: int | None = None,
                  offerta_id: int | None = None, agisce: int | None = None, controparte: int | None = None,
-                 prezzo: float | None = None, scarto: float | None = None, righe=()) -> Scambio:
+                 prezzo: float | None = None, scarto: float | None = None, righe=(),
+                 annulla: int | None = None) -> Scambio:
     """Uno scambio avvenuto, che raggruppa i movimenti di un gesto (`Causa.scambio_id`). `agisce` e `controparte`
     sono `portatore_id`; `righe` sono le righe del prezzo, nell'ordine in cui si leggono: dizionari {passo,
-    oggetto_id, testo, effetto, totale} (D619)."""
+    oggetto_id, testo, effetto, totale} (D619). `annulla` = lo scambio che questo rifà all'indietro (D623): uno
+    scambio si annulla una volta sola, e la seconda scrittura è un errore del DB (il vincolo di unicità)."""
     s = Scambio(possedimento_id=possedimento_id, eseguito_da=eseguito_da, offerta_id=offerta_id,
                 agisce_portatore_id=agisce, controparte_portatore_id=controparte, prezzo=prezzo, scarto=scarto,
-                **_quando(db))
+                annulla_scambio_id=annulla, **_quando(db))
     db.add(s)
     db.flush()
     for i, r in enumerate(righe, 1):
@@ -172,6 +175,21 @@ def apri_scambio(db: Session, *, possedimento_id: int | None = None, eseguito_da
                            totale=float(r["totale"]) if r.get("totale") is not None else None))
     db.flush()
     return s
+
+
+def movimenti_di(db: Session, scambio_id: int) -> list[Movimento]:
+    """I movimenti di uno scambio, nell'ordine in cui sono stati scritti."""
+    return list(db.scalars(select(Movimento).where(Movimento.scambio_id == scambio_id).order_by(Movimento.id)))
+
+
+def fuori_conto(db: Session) -> set[int]:
+    """Gli scambi che non contano per dire qual è l'ultimo (D609): quelli annullati e i loro annullamenti. Insieme
+    non hanno mosso nulla."""
+    out: set[int] = set()
+    for sid, annullato in db.execute(select(Scambio.id, Scambio.annulla_scambio_id)
+                                     .where(Scambio.annulla_scambio_id.is_not(None))):
+        out |= {sid, annullato}
+    return out
 
 
 def righe_di(db: Session, scambio_id: int) -> list[ScambioRiga]:

@@ -1,0 +1,132 @@
+"""La sezione Economia (D609, D610, D620–D623; app/scambi.py). Comporre uno scambio e vederne l'anteprima passa
+dalle offerte al prezzo (`/api/offerte`, D619); qui sta ciò che si legge e l'annullamento.
+
+- `GET /api/economia/registro?pg_id=&limit=` → {scambi, movimenti}: il Master vede tutto (o solo ciò che tocca un
+  PG), il giocatore ciò che tocca i suoi PG (D609). Ogni scambio dice se chi legge lo può annullare, e perché no.
+- `POST /api/economia/scambi/{id}/annulla` → l'annullamento (uno scambio) e le note. 422 con il motivo se non è più
+  l'ultimo di quel luogo e di quegli oggetti, 403 se chi chiede non decide per tutte e due le parti (D620).
+- `GET /api/economia/merce?tipo=&id=&pg_id=` → ciò che una parte può dare in uno scambio, e la sua ricchezza per chi
+  decide per lei. Il giocatore: tutto dei suoi PG; di un PNG che il suo PG (`pg_id`) conosce, la borsa (D622).
+- `GET /api/economia/ricchezza?tipo=&id=` → il valore di ciò che un portatore ha (D610); il giocatore solo dei suoi PG.
+- `GET /api/economia/luoghi` → i luoghi fra cui il Master sceglie quello di uno scambio (D605).
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import catalogo, offerte as OF
+from .. import png_nomi, prezzi, scambi
+from .. import portatore as PT
+from .. import risposte as RISP
+from ..accesso import e_suo, ids_suoi, pg_visibile
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..models import Character, Npc, Possedimento, Scambio, User
+from .offerte import _errore, _png_visibili
+
+router = APIRouter(prefix="/api/economia", tags=["economia"])
+TipoParte = Literal["pg", "npc", "creatura"]
+
+
+def _portatori(db: Session, pg_ids: list[int]) -> set[int]:
+    return set(db.scalars(select(Character.portatore_id).where(Character.id.in_(pg_ids)))) if pg_ids else set()
+
+
+def _maschera(db: Session, user: User, x, pg: Character | None, png: list):
+    """D508: i nomi dei PNG come li conosce il PG del giocatore, anche dentro i testi."""
+    if user.role == "master" or pg is None:
+        return x
+    return png_nomi.Nomi(db, pg).maschera(x, testi=png)
+
+
+def _png_di(db: Session, x: dict) -> list:
+    ids = {p["id"] for s in x.get("scambi", [x]) for p in (s.get("agisce"), s.get("controparte"))
+           if p is not None and p["tipo"] == "npc"}
+    return [n for n in (db.get(Npc, i) for i in ids) if n is not None]
+
+
+@router.get("/registro", responses=RISP.forma(RISP.Registro))
+def registro(pg_id: int | None = Query(None), limit: int = Query(60, ge=1, le=200),
+             user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pg = pg_visibile(db, user, pg_id) if pg_id is not None else None
+    if user.role == "master":
+        portatori = {pg.portatore_id} if pg is not None else None
+    else:
+        suoi = ids_suoi(db, user)
+        if pg is not None and pg.id not in suoi:
+            raise HTTPException(404, "Personaggio non trovato.")
+        portatori = _portatori(db, [pg.id] if pg is not None else suoi)
+        pg = pg or (db.get(Character, suoi[0]) if suoi else None)
+    out = scambi.registro_per(db, user, portatori, limite=limit)
+    return _maschera(db, user, out, pg, _png_di(db, out))
+
+
+def _scambio(db: Session, user: User, sid: int) -> Scambio:
+    """Lo scambio, se chi chiede lo vede: il giocatore solo quelli dei suoi PG (D609)."""
+    s = db.get(Scambio, sid)
+    if s is not None and user.role != "master":
+        suoi = _portatori(db, ids_suoi(db, user))
+        if s.agisce_portatore_id not in suoi and s.controparte_portatore_id not in suoi:
+            s = None
+    if s is None:
+        raise HTTPException(404, "Scambio non trovato.")
+    return s
+
+
+@router.post("/scambi/{sid}/annulla", responses=RISP.forma(RISP.AnnullamentoEsito))
+def annulla(sid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s = _scambio(db, user, sid)
+    try:
+        nuovo, note = scambi.annulla(db, user, s)
+    except OF.ERRORI as e:
+        db.rollback()
+        raise _errore(e) from None
+    db.commit()
+    x = scambi.scambio_out(db, user, nuovo)
+    pg = next((p for p in (PT.entita(db, nuovo.agisce_portatore_id), PT.entita(db, nuovo.controparte_portatore_id))
+               if isinstance(p, Character) and p.owner_id == user.id), None)
+    return _maschera(db, user, {"scambio": x, "note": note}, pg, _png_di(db, x))
+
+
+def _parte(db: Session, tipo: str, ident: int) -> PT.Portatore:
+    p = PT.prendi(db, tipo, ident)
+    if p is None:
+        raise HTTPException(404, "Non trovato.")
+    return p
+
+
+@router.get("/merce", responses=RISP.forma(RISP.Merce))
+def merce(tipo: TipoParte, id: int, pg_id: int | None = Query(None), user: User = Depends(current_user),
+          db: Session = Depends(get_db)):
+    p = _parte(db, tipo, id)
+    decide = OF._decide(user, p)
+    if not decide:
+        # D622: di un PNG che il suo PG conosce il giocatore vede la borsa; di nessun altro
+        if not isinstance(p, Npc) or pg_id is None:
+            raise HTTPException(404, "Non trovato.")
+        pg = pg_visibile(db, user, pg_id)
+        if not e_suo(user, pg) or p.id not in _png_visibili(db, user, pg.id):
+            raise HTTPException(404, "Non trovato.")
+    return {"voci": scambi.merce_di(db, p, tutto=decide),
+            "ricchezza": scambi.ricchezza_out(db, p) if decide else None}
+
+
+@router.get("/ricchezza", responses=RISP.forma(RISP.Ricchezza))
+def ricchezza(tipo: TipoParte, id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _parte(db, tipo, id)
+    if not OF._decide(user, p):
+        raise HTTPException(404, "Non trovato.")
+    return scambi.ricchezza_out(db, p)
+
+
+@router.get("/luoghi", responses=RISP.forma(list[RISP.LuogoScambio]))
+def luoghi(_: User = Depends(require_master), db: Session = Depends(get_db)):
+    out = []
+    for p in db.scalars(select(Possedimento).order_by(Possedimento.nome)):
+        rid = prezzi.regno_del_luogo(db, p)
+        out.append({"id": p.id, "nome": p.nome, "regno": catalogo.nome(db, rid) if rid is not None else None})
+    return out

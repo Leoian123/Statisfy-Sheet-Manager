@@ -24,6 +24,7 @@ from .routers import classi as rotte_classi
 from .routers import avvisi_combinazione as rotte_avvisi_combinazione
 from .routers import novita as rotte_novita
 from .routers import offerte as rotte_offerte
+from .routers import economia as rotte_economia
 from .routers import razze as rotte_razze
 from .routers import richieste_abilita as rotte_richieste_abilita
 from .routers import talenti as rotte_talenti
@@ -146,6 +147,7 @@ app.include_router(rotte_avvisi_combinazione.pubblico)  # D490: gli avvisi che v
 app.include_router(rotte_avvisi_combinazione.router)  # D490: gli avvisi per le combinazioni poco adatte (Master)
 app.include_router(rotte_novita.router)  # D497: le novità per il giocatore (differenza da ciò che ha già visto)
 app.include_router(rotte_offerte.router)  # D500: l'offerta fra due parti (oggetti, monete, missione)
+app.include_router(rotte_economia.router)  # D609, D620: il registro degli scambi, annullare, la ricchezza
 app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tutti i sistemi
 app.include_router(rotte_ricordi.router)  # D587: i ricordi di PG e PNG
 app.include_router(rotte_luoghi.router)  # D595: i luoghi che un personaggio conosce

@@ -429,6 +429,19 @@ export interface components {
             nome: string;
             tipo: string;
         };
+        AnnullaScambio: {
+            /** @description chi legge lo può annullare adesso */
+            si_puo: boolean;
+            /** @description perché non si può */
+            motivo: string | null;
+            /** @description quando non è più l'ultimo: lo scambio contrario da proporre */
+            contrario: components["schemas"]["ScambioContrario"] | null;
+        };
+        AnnullamentoEsito: {
+            /** @description l'annullamento, che è uno scambio */
+            scambio: components["schemas"]["ScambioRegistro"];
+            note: string[];
+        };
         AnteprimaExp: {
             quanta: number;
             livello_prima: number;
@@ -1299,6 +1312,8 @@ export interface components {
             archiviata: boolean;
             skill: number;
         };
+        /** @enum {string} */
+        CausaMovimento: "master" | "giocatore" | "offerta" | "ricompensa" | "missione" | "concessione" | "uso" | "richiesta" | "forgia" | "scambio" | "rettifica";
         Character: {
             id: number;
             owner_id: number;
@@ -4032,6 +4047,11 @@ export interface components {
             descrizione: string;
             tipo: string;
         };
+        LuogoScambio: {
+            id: number;
+            nome: string;
+            regno: string | null;
+        };
         /** @description Una cosa che sa di una parte del luogo. */
         LuogoVoce: {
             /** @enum {string} */
@@ -4406,6 +4426,18 @@ export interface components {
             rango: components["schemas"]["Breve"] | null;
             entrato_at: string;
         };
+        /** @description Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa). */
+        Merce: {
+            voci: components["schemas"]["MerceVoce"][];
+            /** @description solo per chi decide per quella parte */
+            ricchezza: components["schemas"]["Ricchezza"] | null;
+        };
+        MerceVoce: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            moneta: boolean;
+        };
         Mezzo: {
             id: number;
             nome: string;
@@ -4757,6 +4789,25 @@ export interface components {
             oggetto_id: number;
             nome: string;
             quantita: number;
+        };
+        /**
+         * @description Una riga del registro (D609): quante copie di che cosa, da chi a chi (vuoto = il mondo, D605), per quale
+         *     causa e a quale valore.
+         */
+        MovimentoRegistro: {
+            id: number;
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            da: components["schemas"]["OffertaDa"] | null;
+            a: components["schemas"]["OffertaDa"] | null;
+            /** @description di una copia in quel momento, nella moneta di conto; vuoto = non definito (D6) */
+            valore: number | null;
+            causa: components["schemas"]["CausaMovimento"];
+            causa_nome: string;
+            scambio_id: number | null;
+            ora_gioco: number | null;
+            at: string;
         };
         NemicoChiusura: {
             cid: string;
@@ -6056,6 +6107,11 @@ export interface components {
             istanza_id: number;
             volte: number;
         };
+        Registro: {
+            scambi: components["schemas"]["ScambioRegistro"][];
+            /** @description i movimenti fuori da uno scambio: dati a mano, bottino, consumo */
+            movimenti: components["schemas"]["MovimentoRegistro"][];
+        };
         RegniPossedimentiModificaEsito: {
             id: number;
             nome: string;
@@ -6464,6 +6520,17 @@ export interface components {
             codice: string;
             nome: string;
         };
+        /** @description D610: il valore di ciò che un portatore ha. Vuoto = non definito, mai zero (D6). */
+        Ricchezza: {
+            totale: number | null;
+            /** @description delle sole monete */
+            valute: number | null;
+            /** @description quante copie non hanno un valore, e non contano */
+            senza_valore: number;
+            valute_senza_valore: number;
+            /** @description la moneta di conto */
+            moneta: components["schemas"]["Breve"] | null;
+        };
         Richiesta: {
             key: string;
             /** @enum {string} */
@@ -6597,6 +6664,7 @@ export interface components {
          */
         RigaPrezzo: {
             passo: components["schemas"]["PassoPrezzo"];
+            passo_nome: string;
             oggetto_id: number | null;
             testo: string;
             effetto: string;
@@ -6868,6 +6936,39 @@ export interface components {
             id: number;
             nome: string | null;
             flag: string[];
+        };
+        /** @description D609: lo scambio contrario a uno che non si annulla più, da proporre al prezzo di oggi. */
+        ScambioContrario: {
+            da: components["schemas"]["OffertaDa"];
+            a: components["schemas"]["OffertaDa"];
+            luogo_id: number | null;
+            voci: components["schemas"]["VoceContraria"][];
+        };
+        /** @description Uno scambio avvenuto (D609): l'insieme dei movimenti di un gesto, con il luogo e le righe del prezzo. */
+        ScambioRegistro: {
+            id: number;
+            at: string;
+            ora_gioco: number | null;
+            offerta_id: number | null;
+            agisce: components["schemas"]["OffertaDa"] | null;
+            controparte: components["schemas"]["OffertaDa"] | null;
+            luogo: components["schemas"]["Breve"] | null;
+            causa: components["schemas"]["CausaMovimento"];
+            causa_nome: string;
+            /** @description il conguaglio prima dell'arrotondamento: più di zero = ha pagato chi agisce; vuoto = il prezzo lo hanno scritto le parti, o è un annullamento */
+            prezzo: number | null;
+            scarto: number | null;
+            /** @description il valore di tutto ciò che si è mosso; vuoto = nulla aveva un valore */
+            valore: number | null;
+            /** @description quante copie mosse non avevano un valore, e non contano (D6) */
+            senza_valore: number;
+            movimenti: components["schemas"]["MovimentoRegistro"][];
+            righe: components["schemas"]["RigaPrezzo"][];
+            /** @description D623: lo scambio che questo annulla */
+            annulla_scambio_id: number | null;
+            /** @description lo scambio che lo ha annullato */
+            annullato_da: number | null;
+            annulla: components["schemas"]["AnnullaScambio"];
         };
         /** @description D606: lo scarto fra le due parti, in punti percentuali. */
         ScartoScambio: {
@@ -8650,6 +8751,12 @@ export interface components {
             tipo: string;
             id: number;
         };
+        VoceContraria: {
+            lato: components["schemas"]["Lato"];
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+        };
         VoceDiAvviso: {
             id: number;
             nome: string;
@@ -8703,8 +8810,10 @@ export interface components {
             nome: string;
             quantita: number;
             dal_catalogo: boolean;
-            /** @description è una moneta: non passa dal valore di mercato; dal lato «dai» è quella con cui si paga */
+            /** @description è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605) */
             moneta: boolean;
+            /** @description è una moneta con cui chi agisce paga (D615): non ha scarto; le altre monete sono merce */
+            pagamento: boolean;
             valore_di_mercato: number | null;
             /** @description di una copia, con lo scarto */
             prezzo: number | null;

@@ -19,8 +19,12 @@ Non esiste un listino: il prezzo di un oggetto si calcola quando serve, e ogni p
 **Il luogo** (`luogo_di`) è quello della controparte: per un PNG dove si trova, altrimenti dove vive. Il regno del
 luogo si trova risalendo il contenitore (`regno_del_luogo`), come in `regni.parte_del_regno`.
 
-**Le monete non passano dal valore di mercato**: una valuta vale quanto dice la sua definizione, senza righe e senza
-scarto (il cambio secondo il regno del luogo è la tappa 4).
+**Le monete** (D605, tappa 4) sono oggetti come gli altri, con una differenza sola: il loro valore non è una merce
+del luogo ma **il cambio del regno del luogo** (`cambio_del_luogo`, da `RegnoCambio`), altrimenti il valore della
+definizione. Non prendono le righe di «produce», «cerca», del livello dei prezzi e del ritocco: sono anche il mezzo
+con cui si paga, e una moneta che valesse di più come merce che come pagamento darebbe guadagno senza muoversi.
+Quando una moneta è la merce di uno scambio (il cambio di valuta) lo scarto vale anche per lei; quando è il
+pagamento no (app/scambi.py).
 
 Qui non si scrive nulla. I conti del prezzo sono frazioni esatte, come in app/valute.py: 47,50 × 1,10 fa 52,25.
 """
@@ -34,8 +38,8 @@ from sqlalchemy.orm import Session
 
 from . import calcolo, catalogo, oggetti, regole, rules
 from . import portatore as PT
-from .models import (_PASSI_PREZZO, CategoriaOggetto, Npc, Oggetto, OggettoCategoria, Possedimento,
-                     PossedimentoMisura, RegnoMercato, Voce)
+from .models import (_PASSI_PREZZO, Campaign, CategoriaOggetto, Npc, Oggetto, OggettoCategoria, Possedimento,
+                     PossedimentoMisura, RegnoCambio, RegnoMercato, Voce)
 from .valute import frazione, testo
 
 FLAG_COMMERCIO = "commercio"  # D606: la statistica del Commercio (`catalogo.FLAGS`)
@@ -48,6 +52,10 @@ MOTIVO_MAX = 200
 # per il vincolo di `scambio_riga`
 PASSI: tuple[str, ...] = _PASSI_PREZZO
 VALORE, MERCATO, SCARTO, PAGAMENTO = PASSI
+# che cosa dice ogni passo, per chi legge le righe del prezzo
+NOMI_PASSI: dict[str, str] = {VALORE: "Valore di mercato", MERCATO: "Mercato", SCARTO: "Scarto",
+                              PAGAMENTO: "Pagamento"}
+assert set(NOMI_PASSI) == set(PASSI)
 _CIFRE = 6  # il calcolo di sempre lavora con la virgola: il suo esito torna una frazione a sei cifre
 
 
@@ -151,6 +159,36 @@ def regno_del_luogo(db: Session, luogo: Possedimento | None) -> int | None:
     return None
 
 
+# ---------------------------------------------------------------- il cambio
+
+def _cambi(db: Session, luogo: Possedimento | None) -> dict[int, tuple[Fraction, RegnoCambio]]:
+    """Per ogni moneta di cui il regno del luogo pratica un cambio: (quanto vale nella moneta di conto, la riga).
+    «Una moneta vale `tasso` di un'altra»: il suo valore è il tasso per il valore della definizione dell'altra. Se il
+    regno ha più cambi della stessa moneta vale quello espresso nella moneta di conto, altrimenti il primo scritto; un
+    cambio verso una moneta senza valore non dice nulla (D6)."""
+    rid = regno_del_luogo(db, luogo)
+    if rid is None:
+        return {}
+    conto = db.scalar(select(Campaign.moneta_conto_id).order_by(Campaign.id))
+    out: dict[int, tuple[Fraction, RegnoCambio]] = {}
+    for c in db.scalars(select(RegnoCambio).where(RegnoCambio.regno_id == rid).order_by(RegnoCambio.id)):
+        altra = db.get(Oggetto, c.in_moneta_id)
+        v = oggetti.derivati(altra)["valori"]["valore"] if altra is not None else None
+        if v is None or frazione(v) <= 0:
+            continue
+        if c.moneta_id not in out or (c.in_moneta_id == conto and out[c.moneta_id][1].in_moneta_id != conto):
+            out[c.moneta_id] = (frazione(c.tasso) * frazione(v), c)
+    return out
+
+
+def cambio_del_luogo(db: Session, luogo: Possedimento | None) -> dict[int, Fraction]:
+    """**Quanto vale ogni moneta nel luogo di uno scambio** (D605): {oggetto_id: valore nella moneta di conto}, per le
+    sole monete di cui il regno del luogo pratica un cambio. Le altre valgono quanto dice la loro definizione. Vale
+    per tutte le monete di quello scambio, pagate o cambiate: così due regni con cambi diversi non danno guadagno a
+    chi non si sposta."""
+    return {k: v for k, (v, _) in _cambi(db, luogo).items()}
+
+
 # ---------------------------------------------------------------- il valore di mercato
 
 def _categorie(db: Session, o: Oggetto) -> set[int]:
@@ -209,16 +247,26 @@ def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto) -> Riga | None
 def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None, *,
                       ritocco: Ritocco | None = None) -> Stima | None:
     """**Quanto vale una copia di `o` nel `luogo`**, con le righe che lo spiegano; `None` se l'oggetto non ha un
-    valore, né scritto né dalla rarità (D6): allora non c'è un prezzo stimato. Una valuta vale quanto la sua
-    definizione, senza altre righe."""
+    valore, né scritto né dalla rarità (D6): allora non c'è un prezzo stimato. Una valuta vale il cambio del regno del
+    luogo, altrimenti quanto dice la sua definizione, senza altre righe (D605)."""
     v = oggetti.derivati(o)["valori"]["valore"]
+    nome = o.voce.nome
+    if o.voce_id in {x.voce_id for x in oggetti.oggetti_valuta(db)}:
+        righe = [Riga(VALORE, f"Base: «{nome}»", f"valore {testo(frazione(v))}", frazione(v))] if v is not None else []
+        locale = _cambi(db, luogo).get(o.voce_id)
+        if locale is not None:
+            valore, c = locale
+            righe.append(Riga(VALORE, f"Cambio di {catalogo.nome(db, c.regno_id)}: 1 «{nome}» = {testo(frazione(c.tasso))} "
+                              f"«{catalogo.nome(db, c.in_moneta_id)}»", "", valore))
+        elif v is None:
+            return None
+        else:
+            valore = frazione(v)
+        return Stima(o.voce_id, frazione(v) if v is not None else valore, valore, valuta=True, righe=tuple(righe))
     if v is None:
         return None
     base = frazione(v)
-    nome = o.voce.nome
     prima = Riga(VALORE, f"Base: «{nome}»", f"valore {testo(base)}", base)
-    if o.voce_id in {x.voce_id for x in oggetti.oggetti_valuta(db)}:
-        return Stima(o.voce_id, base, base, valuta=True, righe=(prima,))
     mods: list[dict] = []
     rid = regno_del_luogo(db, luogo)
     if rid is not None:

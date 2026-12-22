@@ -4236,6 +4236,10 @@ class Scambio(Quando, Base):
                                                                  nullable=True, default=None, index=True)
     prezzo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     scarto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D620, D623 (revisione 0151): **l'annullamento è uno scambio**. Questa riga rifà all'indietro i movimenti dello
+    # scambio indicato; la riga annullata non si tocca (D263). Uno scambio si annulla una volta sola (indice unico).
+    annulla_scambio_id: Mapped[int | None] = mapped_column(ForeignKey("scambio.id", ondelete="SET NULL"),
+                                                           nullable=True, default=None, unique=True)
 
 
 # I passi del prezzo (D605): vocabolario del motore, la sola fonte (app/prezzi.py lo importa).

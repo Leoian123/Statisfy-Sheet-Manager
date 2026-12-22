@@ -2888,6 +2888,89 @@
     }
    }
   },
+  "/api/economia/luoghi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LuogoScambio"
+         },
+         "type": "array"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/merce": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Merce"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/registro": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Registro"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/ricchezza": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ricchezza"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scambi/{sid}/annulla": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnnullamentoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/famigli/fonti/{esemplare_id}": {
    "get": {
     "responses": {
@@ -10506,6 +10589,61 @@
      "tipo"
     ]
    },
+   "AnnullaScambio": {
+    "properties": {
+     "si_puo": {
+      "type": "boolean",
+      "description": "chi legge lo può annullare adesso"
+     },
+     "motivo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "perché non si può"
+     },
+     "contrario": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScambioContrario"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando non è più l'ultimo: lo scambio contrario da proporre"
+     }
+    },
+    "type": "object",
+    "required": [
+     "si_puo",
+     "motivo",
+     "contrario"
+    ]
+   },
+   "AnnullamentoEsito": {
+    "properties": {
+     "scambio": {
+      "$ref": "#/components/schemas/ScambioRegistro",
+      "description": "l'annullamento, che è uno scambio"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambio",
+     "note"
+    ]
+   },
    "AnteprimaExp": {
     "properties": {
      "quanta": {
@@ -14410,6 +14548,22 @@
      "alias",
      "archiviata",
      "skill"
+    ]
+   },
+   "CausaMovimento": {
+    "type": "string",
+    "enum": [
+     "master",
+     "giocatore",
+     "offerta",
+     "ricompensa",
+     "missione",
+     "concessione",
+     "uso",
+     "richiesta",
+     "forgia",
+     "scambio",
+     "rettifica"
     ]
    },
    "Character": {
@@ -26429,6 +26583,32 @@
     ],
     "description": "Un luogo da cui si può partire (`GET /api/regni/partenza/luoghi`, D527)."
    },
+   "LuogoScambio": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "regno": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "regno"
+    ]
+   },
    "LuogoVoce": {
     "properties": {
      "campo": {
@@ -27886,6 +28066,56 @@
      "entrato_at"
     ],
     "description": "Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha)."
+   },
+   "Merce": {
+    "properties": {
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/MerceVoce"
+      },
+      "type": "array"
+     },
+     "ricchezza": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ricchezza"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo per chi decide per quella parte"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci",
+     "ricchezza"
+    ],
+    "description": "Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa)."
+   },
+   "MerceVoce": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "moneta": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "moneta"
+    ]
    },
    "Mezzo": {
     "properties": {
@@ -29804,6 +30034,98 @@
      "nome",
      "quantita"
     ]
+   },
+   "MovimentoRegistro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di una copia in quel momento, nella moneta di conto; vuoto = non definito (D6)"
+     },
+     "causa": {
+      "$ref": "#/components/schemas/CausaMovimento"
+     },
+     "causa_nome": {
+      "type": "string"
+     },
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "da",
+     "a",
+     "valore",
+     "causa",
+     "causa_nome",
+     "scambio_id",
+     "ora_gioco",
+     "at"
+    ],
+    "description": "Una riga del registro (D609): quante copie di che cosa, da chi a chi (vuoto = il mondo, D605), per quale\ncausa e a quale valore."
    },
    "NemicoChiusura": {
     "properties": {
@@ -36225,6 +36547,28 @@
      "volte"
     ]
    },
+   "Registro": {
+    "properties": {
+     "scambi": {
+      "items": {
+       "$ref": "#/components/schemas/ScambioRegistro"
+      },
+      "type": "array"
+     },
+     "movimenti": {
+      "items": {
+       "$ref": "#/components/schemas/MovimentoRegistro"
+      },
+      "type": "array",
+      "description": "i movimenti fuori da uno scambio: dati a mano, bottino, consumo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambi",
+     "movimenti"
+    ]
+   },
    "RegniPossedimentiModificaEsito": {
     "properties": {
      "id": {
@@ -38179,6 +38523,58 @@
      "nome"
     ]
    },
+   "Ricchezza": {
+    "properties": {
+     "totale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valute": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "delle sole monete"
+     },
+     "senza_valore": {
+      "type": "integer",
+      "description": "quante copie non hanno un valore, e non contano"
+     },
+     "valute_senza_valore": {
+      "type": "integer"
+     },
+     "moneta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la moneta di conto"
+     }
+    },
+    "type": "object",
+    "required": [
+     "totale",
+     "valute",
+     "senza_valore",
+     "valute_senza_valore",
+     "moneta"
+    ],
+    "description": "D610: il valore di ciò che un portatore ha. Vuoto = non definito, mai zero (D6)."
+   },
    "Richiesta": {
     "properties": {
      "key": {
@@ -38783,6 +39179,9 @@
      "passo": {
       "$ref": "#/components/schemas/PassoPrezzo"
      },
+     "passo_nome": {
+      "type": "string"
+     },
      "oggetto_id": {
       "anyOf": [
        {
@@ -38813,6 +39212,7 @@
     "type": "object",
     "required": [
      "passo",
+     "passo_nome",
      "oggetto_id",
      "testo",
      "effetto",
@@ -40029,6 +40429,201 @@
      "nome",
      "flag"
     ]
+   },
+   "ScambioContrario": {
+    "properties": {
+     "da": {
+      "$ref": "#/components/schemas/OffertaDa"
+     },
+     "a": {
+      "$ref": "#/components/schemas/OffertaDa"
+     },
+     "luogo_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceContraria"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "da",
+     "a",
+     "luogo_id",
+     "voci"
+    ],
+    "description": "D609: lo scambio contrario a uno che non si annulla più, da proporre al prezzo di oggi."
+   },
+   "ScambioRegistro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "string"
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "offerta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "agisce": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "controparte": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "causa": {
+      "$ref": "#/components/schemas/CausaMovimento"
+     },
+     "causa_nome": {
+      "type": "string"
+     },
+     "prezzo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il conguaglio prima dell'arrotondamento: più di zero = ha pagato chi agisce; vuoto = il prezzo lo hanno scritto le parti, o è un annullamento"
+     },
+     "scarto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il valore di tutto ciò che si è mosso; vuoto = nulla aveva un valore"
+     },
+     "senza_valore": {
+      "type": "integer",
+      "description": "quante copie mosse non avevano un valore, e non contano (D6)"
+     },
+     "movimenti": {
+      "items": {
+       "$ref": "#/components/schemas/MovimentoRegistro"
+      },
+      "type": "array"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/RigaPrezzo"
+      },
+      "type": "array"
+     },
+     "annulla_scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D623: lo scambio che questo annulla"
+     },
+     "annullato_da": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "lo scambio che lo ha annullato"
+     },
+     "annulla": {
+      "$ref": "#/components/schemas/AnnullaScambio"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "ora_gioco",
+     "offerta_id",
+     "agisce",
+     "controparte",
+     "luogo",
+     "causa",
+     "causa_nome",
+     "prezzo",
+     "scarto",
+     "valore",
+     "senza_valore",
+     "movimenti",
+     "righe",
+     "annulla_scambio_id",
+     "annullato_da",
+     "annulla"
+    ],
+    "description": "Uno scambio avvenuto (D609): l'insieme dei movimenti di un gesto, con il luogo e le righe del prezzo."
    },
    "ScartoScambio": {
     "properties": {
@@ -48300,6 +48895,29 @@
      "id"
     ]
    },
+   "VoceContraria": {
+    "properties": {
+     "lato": {
+      "$ref": "#/components/schemas/Lato"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lato",
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ]
+   },
    "VoceDiAvviso": {
     "properties": {
      "id": {
@@ -48474,7 +49092,11 @@
      },
      "moneta": {
       "type": "boolean",
-      "description": "è una moneta: non passa dal valore di mercato; dal lato «dai» è quella con cui si paga"
+      "description": "è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605)"
+     },
+     "pagamento": {
+      "type": "boolean",
+      "description": "è una moneta con cui chi agisce paga (D615): non ha scarto; le altre monete sono merce"
      },
      "valore_di_mercato": {
       "anyOf": [
@@ -48516,6 +49138,7 @@
      "quantita",
      "dal_catalogo",
      "moneta",
+     "pagamento",
      "valore_di_mercato",
      "prezzo",
      "totale"

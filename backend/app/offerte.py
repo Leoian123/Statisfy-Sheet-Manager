@@ -5,7 +5,7 @@ niente) o rifiuta; chi la fa la ritira.
 - **Chi decide.** Per un PG il suo giocatore; per un PNG il Master (il PNG non ha un giocatore). Il Master può tutto.
 - **Gli oggetti** si indicano per definizione e quantità. All'accettazione si prendono le copie di quella definizione
   dalla borsa di chi le dà (prima quelle non indossate); un PNG può dare dal catalogo (`dal_catalogo`, solo il
-  Master), come «Dai». Le monete sono oggetti (D161): pagare è chiedere Corona ×4.
+  Master), come «Dai», sia quando offre sia quando è a lui che si chiede. Le monete sono oggetti (D161): pagare è chiedere Corona ×4.
 - **La missione** (solo il Master, a un PG): accettando, il PG la prende (nasce la sua partecipazione, D244).
 - **I doni** (D554, solo il Master, a un PG): voci del catalogo che non sono oggetti (una razza, un titolo, un talento,
   uno status…), date accettando con il `dai` del loro tipo (`richieste_catalogo.dai_voce`), come le ricompense di una
@@ -182,7 +182,8 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
             raise OffertaNonValida(f"«{_nome_oggetto(db, v.oggetto_id)}» compare due volte dallo stesso lato.")
         visti.add(chiave)
         if v.dal_catalogo:
-            if v.lato != "dai" or isinstance(da, Character) or user.role != "master":
+            # chi dà è chi offre (lato «dai») o il destinatario (lato «chiedi»): dal catalogo dà solo un PNG
+            if isinstance(da if v.lato == "dai" else a, Character) or user.role != "master":
                 raise OffertaNonValida("Dal catalogo dà solo un PNG, a nome del Master.")
         elif v.lato == "dai" and _ha(db, da, v.oggetto_id) < v.quantita:
             raise OffertaNonValida(f"{_nome(da)} non ha {v.quantita} × «{_nome_oggetto(db, v.oggetto_id)}».")

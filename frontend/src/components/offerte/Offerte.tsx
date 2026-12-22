@@ -44,6 +44,7 @@ function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: Es
     <div className={`off-riga is-${o.stato}`}>
       <div className="off-chi small"><b>{o.da.nome}</b> → <b>{o.a.nome}</b>
         {o.stato !== "aperta" && <span className={`chip ${o.stato === "accettata" ? "good" : "muted"}`}>{o.stato}</span>}
+        {o.al_prezzo && <span className="chip gold" title="Le monete le calcola il prezzo: il suo perché si legge in Economia → Scambio (D619)">al prezzo</span>}
         {o.stato === "aperta" && o.rimandata_at && <span className="chip muted" title="Il destinatario ci sta pensando: l'offerta resta aperta">rimandata</span>}</div>
       {dai.length > 0 && <div className="small">Dà: {vociTesto(dai)}{vd != null && <span className="xs muted"> · vale {nf(vd)}</span>}</div>}
       {o.doni.length > 0 && <div className="small">Dà anche: {doniTesto(o.doni)}</div>}

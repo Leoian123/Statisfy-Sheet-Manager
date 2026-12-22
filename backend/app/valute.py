@@ -16,8 +16,12 @@ Un importo scritto nella moneta di conto (D323) diventa monete che passano da un
   l'anteprima e muove le monete dentro un punto di salvataggio. Ogni moneta passa da `oggetti`, con la causa ricevuta:
   il registro lo scrive (D609).
 
+- **Il cambio del luogo** (D605, tappa 4). In uno scambio una moneta vale quanto dice il cambio del regno del luogo
+  (`prezzi.cambio_del_luogo`), altrimenti quanto dice la sua definizione: chi chiama passa `cambio`
+  ({oggetto_id: valore}) ad `anteprima` e a `paga`, e vale per le monete pagate, per il resto e per l'arrotondamento.
+
 I conti sono frazioni esatte, non numeri con la virgola: 0,05 × 20 fa 1.
-Prezzo, scarto, anteprima ed esecuzione di uno scambio, cambio di valuta: le tappe dopo.
+Prezzo, scarto, anteprima ed esecuzione di uno scambio: app/prezzi.py e app/scambi.py.
 """
 from __future__ import annotations
 
@@ -111,11 +115,14 @@ def _valore(o: Oggetto) -> Fraction | None:
     return frazione(v) if v is not None else None
 
 
-def valute(db: Session) -> list[Valuta]:
-    """Le valute che hanno un valore maggiore di zero, dalla più grande (D325)."""
+def valute(db: Session, cambio: dict[int, Fraction] | None = None) -> list[Valuta]:
+    """Le valute che hanno un valore maggiore di zero, dalla più grande (D325). `cambio` = il valore che alcune
+    monete hanno nel luogo dello scambio ({oggetto_id: valore}, D605): prevale su quello della definizione."""
     out = []
     for o in oggetti.oggetti_valuta(db):
-        v = _valore(o)
+        v = (cambio or {}).get(o.voce_id)
+        if v is None:
+            v = _valore(o)
         if v is not None and v > 0:
             out.append(Valuta(o.voce_id, o.voce.nome, v, o.voce.stato != "archiviata"))
     return sorted(out, key=lambda x: (-x.valore, x.oggetto_id))
@@ -196,11 +203,13 @@ def _proposta(dovuto: Fraction, vv: list[Valuta], borsa: dict[int, int] | None,
 
 
 def anteprima(db: Session, da: PT.Portatore | None, verso: PT.Portatore | None, importo, *,
-              monete: dict[int, int] | None = None, agisce: str = PAGA) -> Piano:
+              monete: dict[int, int] | None = None, agisce: str = PAGA,
+              cambio: dict[int, Fraction] | None = None) -> Piano:
     """**Che cosa succederebbe pagando**, senza scrivere nulla: quali monete escono, quale resto torna, o perché non
     si può (`Piano.motivo`). `importo` è nella moneta di conto; `monete` sono quelle scelte da chi paga
     ({oggetto_id: quante}; vuoto = la proposta del programma); `agisce` dice chi è sfavorito dall'arrotondamento.
-    `da` o `verso` vuoto è il mondo. Un dato scritto male (importo non positivo, due volte lo stesso portatore) è un
+    `da` o `verso` vuoto è il mondo; `cambio` = il valore delle monete nel luogo dello scambio (`valute`). Un dato
+    scritto male (importo non positivo, due volte lo stesso portatore) è un
     errore, non un motivo."""
     if agisce not in AGISCE:
         raise PagamentoNonValido(f"Chi agisce è uno fra {', '.join(AGISCE)}.")
@@ -216,7 +225,7 @@ def anteprima(db: Session, da: PT.Portatore | None, verso: PT.Portatore | None, 
     def no(motivo: str, u=None, dovuto=None, scelte=None) -> Piano:
         return Piano(imp, u, dovuto, dict(scelte or {}), monete is None, {}, zero, zero, motivo)
 
-    vv = valute(db)
+    vv = valute(db, cambio)
     u = unita(vv)
     if u is None:
         return no("Nessuna valuta ha un valore: scegli la categoria delle monete e dai un valore alle monete (D325).")
@@ -267,15 +276,15 @@ def _muovi(db: Session, da: PT.Portatore | None, verso: PT.Portatore | None, ogg
 
 def paga(db: Session, da: PT.Portatore | None, verso: PT.Portatore | None, importo, *, causa: registro.Causa,
          monete: dict[int, int] | None = None, agisce: str = PAGA, resto_mancante_accettato: bool = False,
-         note: list[str] | None = None) -> Piano:
+         note: list[str] | None = None, cambio: dict[int, Fraction] | None = None) -> Piano:
     """**Un pagamento**: `importo` (nella moneta di conto) passa da `da` a `verso` in monete, con il resto, tutto o
     niente. Gli argomenti sono quelli di `anteprima`, che qui si rifà sulle borse di adesso. Se non si può,
     `PagamentoNonValido` e nulla si muove; se chi incassa non ha le monete per tutto il resto, `RestoMancante`,
     salvo `resto_mancante_accettato`: allora rende ciò che può (D615). Ritorna il piano eseguito."""
     if not isinstance(causa, registro.Causa):
         raise TypeError("Un pagamento chiede una causa (registro.Causa).")
-    p = anteprima(db, da, verso, importo, monete=monete, agisce=agisce)
-    vv = valute(db)
+    p = anteprima(db, da, verso, importo, monete=monete, agisce=agisce, cambio=cambio)
+    vv = valute(db, cambio)
     if p.motivo is not None:
         raise PagamentoNonValido(p.motivo)
     if p.resto_mancante > 0 and not resto_mancante_accettato:
