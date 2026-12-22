@@ -1,9 +1,8 @@
-# Stato del prodotto — 20 dicembre 2026
+# Stato del prodotto — 22 dicembre 2026
 
-Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
-manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
-Decisioni dell'autore: **D1–D604** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
-database: **0148**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
+Ramo: **`main`**, il solo su cui si lavora. Dal 22 dicembre contiene tutto `Post_Migrazione_1`.
+Decisioni: **D1–D641** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
+database: **0156**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 
@@ -56,20 +55,21 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Il tempo di ciascuno, dopo il primo passo** | i fatti di un PG portano il suo presente; chi è indietro recupera giocando o a forfait; le letture che osservano; il programma tiene le copie di com'erano PNG ed esemplari (revisione 0142), che le letture del giocatore non usano ancora; chi rientra nella conta riparte dalla frontiera | D540–D542, D561, D569 |
 | **Le risposte del tavolo di gruppo del 16 dicembre** | l'improvvisato del giocatore come richiesta; gli effetti di talenti, razze e oggetti scritti dove il Master li incontra; un costo in ogni risorsa; il motivo di una correzione; «Annulla» che conserva i dadi; gli esiti e il bottino della chiusura; le offerte che danno una fonte, con «Rimanda»; il critico e i dadi in chiaro; la proposta di chiudere una missione; «A terra» come status e «inerme» a 0 HP; la scala dei talenti per livello (revisioni 0138–0141, 0143); i PNG incontrati nei Legami, con «Presenta» del Master (revisione 0144) | D543–D560, D570, D586 |
 | **La memoria** | un PG e un PNG ricordano ciò che hanno visto, com'era; i registri e la cronaca non cambiano quando si impara qualcosa dopo; i ricordi si raccontano, anche falsi, e si depositano nell'archivio di un'organizzazione; il Master dà un permesso o una notizia; i luoghi si conoscono un pezzo alla volta, con la data, e di una cosa si può sapere solo che c'è | D587, D588, D591–D593, D595, D596 |
+| **Il motore economico** | pagare in monete, con il resto; lo scambio e l'offerta al prezzo, con il perché di ogni prezzo; il cambio di valuta; il registro dei movimenti e che cosa si annulla; paghe, debiti, tributi e casse, a scadenza; il mercato che si muove da solo e i luoghi collegati; il guadagno e le passive del mercante; gli eventi che, mentre durano, pesano sui luoghi (una carestia); la sezione Economia, dove il giocatore legge solo ciò che il suo PG conosce (revisione 0156) | D605–D641 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 2353, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 419, controllo dei tipi (`npx tsc -b`) pulito.
-- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0148; `test_migrazioni.py` prova la copia di sicurezza, le foreign
+- **Test backend**: 2493, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 448, controllo dei tipi (`npx tsc -b`) pulito.
+- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0156; `test_migrazioni.py` prova la copia di sicurezza, le foreign
   key e il rifiuto di un DB troppo vecchio.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0148 al prossimo avvio del server, che prima ne
+- Il database vero (`backend/statisfy.db`) è alla **0155**: passa alla 0156 al prossimo avvio del server, che prima ne
   fa una copia. La copia di prima del 4 dicembre è conservata, portata alla
   0136, in `backend/statisfy-ripristino-0136.db`.
 - Un DB più vecchio della 0136 si porta alla 0136 con il programma del commit `1d40634`, l'ultimo con la catena intera.
@@ -77,23 +77,33 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 
 ## Aperto
 
-**Ripresi il 12/12, con l'autore**
-- **Il tempo asincrono fra giocatori, dopo il primo passo** (D468–D474, D480–D484): il resto del registro delle
+**Deciso, da costruire**
+- **Il viaggio nel tempo** e il resto del tempo asincrono (D468–D474, D480–D484): il resto del registro delle
   osservazioni (oggi le letture di un regno, D481), le
   istantanee, le differite, l'aggregazione, il recupero scelto dal giocatore, gli annunci per presente, Tempus e i
   portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2, §8). Ripreso il 12/12:
   fatti il 13/12 i fatti di un PG al suo presente (D540), il recupero di chi è indietro con R-2 (D541) e le letture
   che osservano (D542). Il seme delle istantanee (D561, revisione 0142) tiene le
   copie; il passo dopo sono le letture del giocatore dalla copia. Decisi e da costruire: scrivere nel passato e il ramo
-  di chi viaggia (D562, D563, D566, D567), la crescita datata dei PNG (D564).
+  di chi viaggia (D562, D563, D566, D567), la crescita datata dei PNG (D564), il viaggio nel futuro e il
+  paradosso (D574–D585, D594, D597–D604). Le domande della
+  [spec](SPEC_VIAGGIO_NEL_TEMPO.md) sono chiuse; restano da confermare le tre ipotesi segnate nel suo testo.
 
 - **Le routine, passi R-3–R-6**: l'esito accettato in blocco, i blocchi con una preda (R-4), l'abitudine e la fonte
   che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). R-2 fatto il 13/12, dentro il
   recupero di chi è indietro (D541).
 
 **Da fare, con uno studio già scritto**
-- Il denaro: prezzi, stalle, entrate periodiche ([STUDIO_DENARO.md](migrazione/STUDIO_DENARO.md)).
 - La mappa dei luoghi e dei regni ([STUDIO_MAPPA.md](migrazione/STUDIO_MAPPA.md)).
+
+**Da fare, ancora senza studio**
+- Il crafting e le professioni (D162, D167): portano il costo di ciò che si forgia (D632), la riparazione e la
+  durabilità.
+- La chat fra giocatori.
+
+**Il motore economico, ciò che manca** ([REGOLE/oggetti.md](migrazione/REGOLE/oggetti.md), «Da fare nel programma»)
+- Un PNG senza monete non paga dal mondo; fra due giocatori l'annullamento di uno scambio passa dal Master.
+- Che cosa cambia per un periodo quanto gira una categoria è rimandato (D630).
 
 **Contratti ancora senza codice**
 - D209, i miracoli analoghi fra dei diversi; il PNG immortale; la missione segreta che si apre a un'ora; la

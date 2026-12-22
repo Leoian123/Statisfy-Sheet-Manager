@@ -1,6 +1,7 @@
 # Studio — dove si spende denaro nel gioco: la mappa dei contratti
 
-Stato: mappa (04/12/2026), nessun codice. Nasce da D375: la stalla per ora non costa nulla, ma l'autore vuole sapere
+Stato: **chiuso il 21/12/2026**. Le domande hanno risposta (D605–D613) e il motore economico è costruito (D614–D641): come
+funziona oggi sta in [REGOLE/oggetti.md](REGOLE/oggetti.md). Ciò che segue è la mappa del 04/12, di prima del codice. Nasce da D375: la stalla per ora non costa nulla, ma l'autore vuole sapere
 dove il denaro servirà. Riferimenti: D18, D161, D162, D168, D169, D180, D194, D251, D252, D293, D295, D299, D311, D312, D323, D375.
 Nessuna decisione è presa qui: le domande sono in fondo (§4).
 

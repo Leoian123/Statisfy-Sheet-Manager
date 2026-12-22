@@ -9,15 +9,16 @@ Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma nelle
 [scelte tecniche](scelte/INDICE.md) e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
 
-## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
+## La coda: tutto ciò che è aperto (22/12/2026)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D614); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D641); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
 | 1 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 2 | La mappa, quando si farà | la tabella qui sotto |
+| 3 | Le ipotesi rimaste nel testo della spec del viaggio nel tempo (da dove vengono le condizioni di un evento, in che ordine si applicano gli eventi, il dado di un PNG), prima di costruirlo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §3.3, §4, §5 (C6) |
 
 ### I quattro contrasti del 19/12
 
