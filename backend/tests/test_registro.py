@@ -272,3 +272,31 @@ def test_la_rettifica_riallinea_cio_che_e_scritto_a_mano(client, master):
             assert registro.squilibri(db) == [] and registro.rettifica(db) == []
             db.commit()
         assert len(_dopo(ultimo, oid)) == 1
+
+
+@pytest.mark.borse_a_mano
+def test_verifica_dice_dove_il_registro_e_le_borse_non_coincidono(client, master, capsys):
+    """`python -m migrations verifica` controlla anche la conservazione (D609): con le copie che tornano non dice
+    nulla; una borsa cambiata senza il suo movimento è un problema, con il nome di chi e di che cosa; non scrive."""
+    from app.db import engine
+    from migrations import runner
+    from migrations.__main__ import main
+    oid = nuovo(client, master, nome="Bottone", impilabile=True)["id"]
+    iid = dai(client, master, oid, "pg", KELVIN, 5)["ids"][0]
+    k = _pid("pg", KELVIN)
+    assert runner.conservazione(engine) == [] and main(["verifica"]) == 0
+    with SessionLocal() as db:
+        db.get(OggettoIstanza, iid).quantita = 8
+        db.commit()
+    ultimo = _ultimo_id()
+    [riga] = runner.conservazione(engine)
+    assert "«Bottone»" in riga and "il registro dice 5" in riga and "le borse 8" in riga
+    with SessionLocal() as db:
+        assert db.get(Character, KELVIN).name in riga
+    capsys.readouterr()
+    assert main(["verifica"]) == 1 and riga in capsys.readouterr().out
+    assert _ultimo_id() == ultimo  # il controllo legge soltanto
+    with SessionLocal() as db:
+        registro.rettifica(db, k)
+        db.commit()
+    assert runner.conservazione(engine) == [] and main(["verifica"]) == 0

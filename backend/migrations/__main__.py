@@ -1,7 +1,8 @@
 """Da terminale, nella cartella backend:
 
     .venv\\Scripts\\python -m migrations            applica le migrazioni (con copia datata del DB)
-    .venv\\Scripts\\python -m migrations verifica   controlla integrità, foreign key e schema, senza modificare nulla
+    .venv\\Scripts\\python -m migrations verifica   controlla integrità, foreign key e schema, e che il registro dei
+                                                  movimenti coincida con le borse (D609), senza modificare nulla
 
 Il DB è quello di STATISFY_DB_URL (predefinito backend/statisfy.db). Lo stesso avviene all'avvio del server.
 """
@@ -9,7 +10,7 @@ import sys
 
 from sqlalchemy import create_engine, pool
 
-from migrations.runner import MigrazioneFallita, corrente, prepara, testa, verifica
+from migrations.runner import MigrazioneFallita, conservazione, corrente, prepara, testa, verifica
 
 
 def main(argv: list[str]) -> int:
@@ -18,6 +19,8 @@ def main(argv: list[str]) -> int:
         eng = create_engine(config.DATABASE_URL, poolclass=pool.NullPool)
         try:
             problemi = verifica(eng)
+            if corrente(eng) == testa():  # su uno schema di un'altra revisione il registro non si legge
+                problemi += conservazione(eng)
             print(f"Revisione {corrente(eng)} (ultima: {testa()}).")
         finally:
             eng.dispose()

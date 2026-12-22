@@ -80,6 +80,36 @@ def verifica(engine: Engine, schema: bool = True) -> list[str]:
     return problemi
 
 
+CONSERVAZIONE_MAX = 20  # quante differenze si elencano: oltre, si dice quante sono
+
+
+def conservazione(engine: Engine) -> list[str]:
+    """**Il registro dei movimenti e le borse coincidono?** (D609, `registro.squilibri`). Una riga per ogni portatore e
+    oggetto in cui non coincidono (lista vuota = le copie tornano). Solo lettura. Sta fuori da `verifica`, che decide
+    se una migrazione è riuscita e se il server parte: una differenza qui dice che una via ha cambiato una borsa senza
+    scrivere il suo movimento, e non deve fermare né l'una né l'altro. Un DB senza il registro non ha nulla da dire."""
+    from sqlalchemy.orm import Session
+
+    from app import catalogo, registro
+    from app import portatore as PT
+    with engine.connect() as c:
+        if not inspect(c).has_table("movimento"):
+            return []
+        with Session(bind=c) as db:
+            fuori = registro.squilibri(db)
+            righe = []
+            for x in fuori[:CONSERVAZIONE_MAX]:
+                chi = PT.entita(db, x["portatore_id"])
+                nome = getattr(chi, "name", None) or f"portatore {x['portatore_id']}"
+                cosa = catalogo.nome(db, x["oggetto_id"]) or f"oggetto {x['oggetto_id']}"
+                righe.append(f"conservazione: {nome}, «{cosa}»: il registro dice {x['registro']}, "
+                             f"le borse {x['borse']}")
+            if len(fuori) > CONSERVAZIONE_MAX:
+                righe.append(f"conservazione: altre {len(fuori) - CONSERVAZIONE_MAX} differenze")
+            db.rollback()
+    return righe
+
+
 def _file_sqlite(url: str) -> Path | None:
     u = make_url(url)
     if u.get_backend_name() != "sqlite" or not u.database or u.database == ":memory:":
