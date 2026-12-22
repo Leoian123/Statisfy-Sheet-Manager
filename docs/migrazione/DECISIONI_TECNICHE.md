@@ -3701,6 +3701,9 @@ Realizza **D640**; precisa **D619-T**. Nessuna revisione.
 
 ## D641-T — Un evento concede ai luoghi: come è costruito
 
+> **Confermate dall'autore il 22/12/2026** («Confermo le nove letture di D641-T»): le letture 50–58 qui sotto non sono
+> più da confermare.
+
 Realizza **D641**; precisa **D631** (dove era scritto «manca un pezzo») e **D619-T**. Revisione `0156`.
 
 - **Il modello.** `innesco.possedimento_id`: il proprietario «luogo» (`inneschi.PROPRIETARI`; il vincolo «al più un
