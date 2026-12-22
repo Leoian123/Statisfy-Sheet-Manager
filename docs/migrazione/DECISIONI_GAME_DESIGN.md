@@ -6175,6 +6175,9 @@ L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). 
 
 ## D607 — Il mercato si aggiorna da solo
 
+> **Precisata da D628, D629 e D630.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
+> il giro.
+
 L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di aggiornarsi da solo»; e sugli attori:
 «Penso che questo rilevi la mancanza di attori nel sistema economico». Realizza il contratto di D299.
 **Eccezione voluta a D10 e D30**: qui il sistema non si limita a mostrare, cambia un prezzo da solo.
@@ -6430,3 +6433,49 @@ L'autore (22/12): «Chi siede nel seggio o chi ha l'incarico in quell'organizzaz
   quell'incarico nella sua organizzazione. Se il seggio cambia occupante, la cassa è la borsa del nuovo.
 - Un luogo senza amministratore, o con il seggio vuoto, non ha una cassa: un pagamento da o verso quel luogo non
   avviene, ed è una richiesta (D624).
+
+---
+
+## D628 — Il mercato di un oggetto è quello della sua categoria più stretta
+
+L'autore (22/12): «Una sola, la più stretta». Precisa D607:
+
+- **Un oggetto legge e muove un mercato solo**: quello della sua categoria più vicina fra quelle che hanno un mercato.
+- Una categoria ha un mercato quando il Master le ha scritto quanto gira. Un oggetto che non sta in nessuna categoria
+  di mercato non ne ha: il suo prezzo non si muove da solo.
+- Comprare spade muove il mercato delle armi, non anche quello di tutta la merce.
+
+---
+
+## D629 — Del mercato il giocatore vede la riga nell'anteprima
+
+L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
+
+- Nell'anteprima del suo scambio il giocatore legge la riga del mercato: **il luogo, la categoria e di quanto il prezzo
+  è spostato**.
+- Non vede quanto gira il luogo, quanta scorta ha, né quante copie sono state comprate o vendute.
+- La vista dei mercati del mondo è del Master.
+
+---
+
+## D630 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
+
+L'autore (22/12), sulla formula del giro: «la formula deve poter cambiare in base ad un'eventuale passiva di
+organizzazione (che ne so "stagione del raccolto" il regno di Valeria produce il doppio di scorte fino a data x) o in
+base alle abilità di chi lo amministra. In minima parte certo, ma se iniziamo a mascherare l'emergenza da motore,
+finiamo per scrivere un simulatore»; poi «possiamo ignorare la cosa adesso e ritoccare dopo? Perché è plausibile che un
+giocatore che voglia fare l'amministratore reale vorrebbe avere impatto direttamente, anche se in minima parte sulle
+statistiche di commercio e raccolto». Sul riassorbimento: «Rendi il conto una lista di conti a cui puoi passare 1 (l'intero
+intervallo) o n (Intervallo spezzato a sessioni) con un controllo sui giorni e un taglio netto se si sfora», con
+«Sessioni inteso come spezzone temporali». Precisa D607:
+
+- **Il giro d'affari di un luogo viene dalla sua taglia e da quanto gira la categoria.** Quali misure fanno la taglia,
+  quanto pesa ciascuna e quanto gira ogni categoria li scrive il Master; anche la proporzione fra taglia e giro è un
+  numero suo, mai fisso.
+- **Stagioni e amministratori sono rimandati.** Ciò che cambia il giro per un periodo (un raccolto, chi amministra
+  bene) non c'è ancora, e si aggiungerà senza rifare ciò che è stato vissuto.
+- **Il riassorbimento si conta a tratti di tempo**: uno solo, l'intero intervallo, oppure più tratti, ognuno con il
+  suo giro. Se i tratti superano il tempo passato si tagliano; il tempo che non coprono vale al giro di base; arrivata
+  a zero la pressione si ferma; se l'orologio è tornato indietro non si riassorbe nulla.
+- **Limite accettato**: se il Master cambia a mano gli abitanti di un luogo, il conto rifatto dal registro usa il
+  valore di oggi.

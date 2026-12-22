@@ -7,9 +7,12 @@ Non esiste un listino: il prezzo di un oggetto si calcola quando serve, e ogni p
    c'è: il regno del luogo produce o cerca l'oggetto o una sua categoria (`RegnoMercato`, D299), il livello dei
    prezzi del luogo (una misura con il flag `prezzi`, D618), il ritocco del Master con il suo motivo. **Se manca un dato, la riga non c'è** (D6); senza la base non c'è un valore (`None`), e lo
    scambio va al prezzo scritto dalle parti.
-2. **Il mercato** (D607) è un fattore a parte, dopo il calcolo: è la tappa 6, e qui c'è solo il punto in cui entrerà
-   (`_mercato`). Il risultato **non scende mai sotto il pavimento** (la regola `prezzo_pavimento`, una percentuale
-   della base): un guscio come `calcolo.costo`.
+2. **Il mercato** (D607, tappa 6; app/mercato.py) è un fattore a parte, dopo il calcolo (`_mercato`): quanto il
+   prezzo è salito o sceso per ciò che in quel luogo si è comprato e venduto. Chi chiede il prezzo di un ordine
+   (`quantita`, `compra`) paga **la media lungo la pendenza**, dalla pressione di prima a quella di dopo. Il
+   risultato **non scende mai sotto il pavimento** (la regola `prezzo_pavimento`, una percentuale della base): con
+   il mercato il pavimento sta dentro la media, senza resta un guscio come `calcolo.costo`. **«Produce» e «cerca»
+   (strato 2) stanno nel passo 1**: sono il valore a cui il prezzo torna, e la pressione si muove attorno a quello.
 3. **Lo scarto** (`scarto`, D606): il margine della controparte meno la bravura di chi agisce, mai sotto il minimo; la
    forma del divisore della magia (`rules.magic_divisor`). Margine e bravura sono la statistica con il flag
    `commercio` (`catalogo.FLAGS`), con i suoi modificatori; una controparte che non la ha ha il margine di base, chi
@@ -36,7 +39,7 @@ from fractions import Fraction
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calcolo, catalogo, oggetti, regole, rules
+from . import calcolo, catalogo, mercato, oggetti, regole, rules
 from . import portatore as PT
 from .models import (_PASSI_PREZZO, Campaign, CategoriaOggetto, Npc, Oggetto, OggettoCategoria, Possedimento,
                      PossedimentoMisura, RegnoCambio, RegnoMercato, Voce)
@@ -103,6 +106,7 @@ class Stima:
     al_pavimento: bool = False
     valuta: bool = False
     righe: tuple[Riga, ...] = field(default_factory=tuple)
+    spostamento: Fraction | None = None  # D607: di quanto il mercato ha spostato il valore, in percentuale
 
 
 @dataclass(frozen=True)
@@ -238,17 +242,53 @@ def _del_luogo(db: Session, luogo: Possedimento | None) -> list[dict]:
     return out
 
 
-def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto) -> Riga | None:
-    """**Il punto in cui entrerà il mercato** (D607, tappa 6): il fattore per ciò che nel luogo si è comprato e
-    venduto, dopo il calcolo e prima del pavimento. Finché non c'è, la riga non c'è."""
-    return None
+def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto, valore: Fraction, pavimento: Fraction,
+             quantita: int | None, compra: bool, corso: dict | None) -> tuple[list[Riga], Fraction, bool] | None:
+    """**Il mercato** (D607, app/mercato.py): il fattore per ciò che nel luogo si è comprato e venduto, dopo il
+    calcolo. Ritorna le righe, il valore di una copia e se il pavimento lo ha fermato; `None` se il luogo non ha un
+    mercato per l'oggetto (D6: la riga non c'è).
+
+    Senza `quantita` è lo spostamento di adesso. Con `quantita` è **la media dell'ordine**: chi compra porta la
+    pressione in su di tante copie, chi vende in giù, e paga la media fra prima e dopo. `corso` ricorda quanto le voci
+    già contate dello stesso scambio hanno premuto ({(luogo, categoria): copie}), e si aggiorna.
+
+    Il moltiplicatore sta fra il tetto in giù e il tetto in su; il pavimento alza il limite basso, così sta dentro la
+    media e un ordine spezzato non lo aggira."""
+    m = mercato.di(db, luogo, o.voce_id)
+    if m is None or valore <= 0:
+        return None
+    basso = max(1 - m.tetto, pavimento / valore)
+    alto = max(1 + m.tetto, basso)
+    prima = m.pressione + (corso.get(m.chiave, 0) if corso is not None else 0)
+    if quantita:
+        dopo = prima + quantita if compra else prima - quantita
+        molt = mercato.media(prima, dopo, m.scorta, basso, alto)
+        if corso is not None:
+            corso[m.chiave] = corso.get(m.chiave, 0) + (quantita if compra else -quantita)
+    else:
+        dopo = prima
+        molt = mercato.moltiplicatore(prima, m.scorta, basso, alto)
+    nome = f"Mercato di {m.luogo.nome}, «{m.categoria}»"
+    if quantita and quantita > 1:
+        nome += f": la media di {quantita} copie"
+    nuovo = valore * molt
+    righe = [Riga(MERCATO, nome, _perc(round((molt - 1) * 100, 2)), nuovo)]
+    fermo = pavimento / valore > 1 - m.tetto and 1 + min(prima, dopo) / m.scorta < pavimento / valore
+    if fermo:
+        righe.append(Riga(MERCATO, "Pavimento: il prezzo non scende sotto il "
+                          f"{testo(_regola(db, 'prezzo_pavimento'))}% della base", "", nuovo))
+    return righe, nuovo, fermo
 
 
 def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None, *,
-                      ritocco: Ritocco | None = None) -> Stima | None:
+                      ritocco: Ritocco | None = None, quantita: int | None = None, compra: bool = True,
+                      corso: dict | None = None) -> Stima | None:
     """**Quanto vale una copia di `o` nel `luogo`**, con le righe che lo spiegano; `None` se l'oggetto non ha un
     valore, né scritto né dalla rarità (D6): allora non c'è un prezzo stimato. Una valuta vale il cambio del regno del
-    luogo, altrimenti quanto dice la sua definizione, senza altre righe (D605)."""
+    luogo, altrimenti quanto dice la sua definizione, senza altre righe (D605).
+
+    `quantita` e `compra` dicono l'ordine di chi agisce: il valore è allora quello medio di una copia di quell'ordine,
+    lungo la pendenza del mercato (D607); `corso` è la pressione delle voci già contate dello stesso scambio."""
     v = oggetti.derivati(o)["valori"]["valore"]
     nome = o.voce.nome
     if o.voce_id in {x.voce_id for x in oggetti.oggetti_valuta(db)}:
@@ -283,11 +323,12 @@ def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None
         somma = "le percentuali si sommano: " + _perc(aumenta) if len([m for m in esito["applicati"]
                                                                          if m["tipo"] == "aumenta"]) > 1 else "Valore di mercato"
         righe.append(Riga(VALORE, somma, "", valore))
-    m = _mercato(db, luogo, o)  # D607: un fattore a parte, dopo il calcolo
-    if m is not None:
-        righe.append(m)
-        valore = m.totale if m.totale is not None else valore
     pavimento = base * _regola(db, "prezzo_pavimento") / 100
+    m = _mercato(db, luogo, o, valore, pavimento, quantita, compra, corso)  # D607: un fattore a parte, dopo il calcolo
+    if m is not None:
+        spostato = (m[1] / valore - 1) * 100
+        righe += m[0]
+        return Stima(o.voce_id, base, m[1], pavimento, m[2], False, tuple(righe), spostato)
     sotto = valore < pavimento
     if sotto:
         valore = pavimento

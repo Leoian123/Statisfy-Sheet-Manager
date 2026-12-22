@@ -35,6 +35,7 @@ from .modificatori import *
 from .novita import *
 from .offerte import *
 from .economia import *
+from .mercato import *
 from .oggetti import *
 from .oggetto_parti import *
 from .organizzazioni import *

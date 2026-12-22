@@ -27,7 +27,8 @@ offre dà e che cosa riceve, e il conguaglio lo calcola il programma (D619). Acc
   si rifanno all'indietro, tutto o niente, e l'annullamento è uno scambio che dice quale annulla (D623).
 - **Il registro** (`registro_per`): il Master vede tutto, ciascuno i suoi scambi (D609).
 
-Il mercato (D607): la tappa dopo.
+Il mercato (D607, tappa 6; app/mercato.py): il prezzo di un ordine è la media lungo la pendenza, e uno scambio
+eseguito preme sul mercato del suo luogo; annullarlo toglie la sua pressione.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import offerte as OF
-from . import oggetti, presenti, prezzi, regole, registro, valute
+from . import mercato, oggetti, presenti, prezzi, regole, registro, valute
 from . import portatore as PT
 from .models import Character, Movimento, Offerta, Oggetto, OggettoIstanza, Possedimento, Scambio, User
 from .valute import frazione, testo
@@ -192,19 +193,22 @@ def anteprima(db: Session, pr: Proposta, *, monete: dict[int, int] | None = None
     totale = Fraction(0)
     mie: dict[int, int] = {}
     date: list[tuple[VoceProposta, dict]] = []  # le monete che chi agisce dà: pagamento o merce, si sa dopo
+    corso: dict = {}  # D607: quanto le voci già contate di questo scambio hanno premuto sul mercato
 
     def merce(v: VoceProposta, riga: dict) -> None:
         """Una voce che si compra o si vende: il suo valore di mercato, lo scarto, e se chi la dà la ha."""
         nonlocal totale
         o = db.get(Oggetto, v.oggetto_id)
         nome = riga["nome"]
-        st = prezzi.valore_di_mercato(db, o, luogo, ritocco=pr.ritocco)
+        compra = v.lato == "chiedi"
+        # D607: il prezzo di un ordine è la media lungo la pendenza del mercato; `corso` tiene il conto fra le voci
+        st = prezzi.valore_di_mercato(db, o, luogo, ritocco=pr.ritocco, quantita=v.quantita, compra=compra,
+                                      corso=corso)
         if st is None:
             an.impedisce.append(f"«{nome}» non ha un valore, né scritto né dalla rarità: non c'è un prezzo stimato. "
                                 "Il prezzo lo scrivete voi, con un'offerta non al prezzo (D6).")
             an.senza_prezzo = True
             return
-        compra = v.lato == "chiedi"
         uno = sc.compra(st.valore) if compra else sc.vende(st.valore)
         tot = uno * v.quantita
         totale += tot if compra else -tot
@@ -360,6 +364,7 @@ def esegui(db: Session, user: User, o: Offerta, *, prezzo_visto=None, monete: di
                                 resto_mancante_accettato=confermato, note=note, cambio=an.cambio)
                 except valute.PagamentoNonValido as e:
                     raise ScambioNonValido(str(e)) from None
+            mercato.conta(db, avvenuto)  # D607: ciò che si è comprato e venduto preme sul mercato del luogo
     db.refresh(o)
     if an.piano is not None and an.piano.dovuto:
         note.insert(0, f"Scambio eseguito: {an.paga.name} paga {testo(an.piano.dovuto)} a {an.incassa.name}.")
@@ -517,6 +522,7 @@ def annulla(db: Session, user: User, s: Scambio) -> tuple[Scambio, list[str]]:
                         oggetti.togli_quantita(db, poi, m.oggetto_id, m.quantita, causa=causa, note=note)
                     elif prima is not None:  # era tornato al mondo: rinasce
                         oggetti.dai(db, PT.corpo(prima), m.oggetto_id, m.quantita, causa=causa, note=note)
+            mercato.ricostruisci_per(db, s)  # D607: annullato, lo scambio non preme più sul mercato
     except IntegrityError:
         raise ScambioNonValido("È già stato annullato.") from None
     except oggetti.OggettoNonValido as e:

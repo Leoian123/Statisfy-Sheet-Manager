@@ -4263,6 +4263,42 @@ class Scambio(Quando, Base):
     # la scadenza, lo scambio resta (D263): che cos'era lo dice la sua riga del prezzo.
     innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, index=True)
+    # D607 (revisione 0153): l'ora dell'orologio del mondo quando lo scambio è avvenuto. `ora_gioco` è il presente di
+    # chi agisce (D617); la pressione del mercato si conta e si riassorbe sul mondo (D566). Vuota = scritto prima
+    # che il mercato ci fosse: non conta per la pressione.
+    ora_mondo: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class Pressione(Base):
+    """**La pressione di un mercato** (D607, D605-T; revisione 0153): per un luogo e una categoria di oggetti, quante
+    copie sono state comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite. `copie` valeva all'ora
+    `ora` dell'orologio del mondo: il riassorbimento si calcola alla lettura dal tempo trascorso, senza scrivere.
+    **È una memoria**: si ricostruisce dal registro (gli scambi, nell'ordine di scrittura) e dai ritocchi del Master
+    (`pressione_ritocco`). Il giro e la scorta non si salvano: si calcolano. Solo app/mercato.py la scrive."""
+    __tablename__ = "pressione"
+    possedimento_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), primary_key=True)
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categoria_oggetto.voce_id", ondelete="CASCADE"),
+                                              primary_key=True, index=True)
+    copie: Mapped[float] = mapped_column(Float, nullable=False)
+    ora: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class PressioneRitocco(Quando, Base):
+    """**Una correzione del Master alla pressione di un mercato** (D607; revisione 0153): da quel momento la pressione
+    di quel luogo e di quella categoria vale `copie` (0 = azzerata), per il `motivo` scritto. Solo aggiunte (D263):
+    serve a ricostruire la pressione. `ora_gioco` è l'ora del mondo; `dopo_scambio_id` = l'ultimo scambio scritto prima
+    della correzione (vuoto = nessuno): dice dove sta nell'ordine dei fatti. Solo app/mercato.py la scrive."""
+    __tablename__ = "pressione_ritocco"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    possedimento_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categoria_oggetto.voce_id", ondelete="CASCADE"), index=True)
+    copie: Mapped[float] = mapped_column(Float, nullable=False)
+    motivo: Mapped[str] = mapped_column(String(200), nullable=False)
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    dopo_scambio_id: Mapped[int | None] = mapped_column(ForeignKey("scambio.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None)
 
 
 # I passi del prezzo (D605): vocabolario del motore, la sola fonte (app/prezzi.py lo importa).

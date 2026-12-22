@@ -57,3 +57,22 @@ button.ec-reg-h:hover .ec-reg-t { color: var(--gold); }
   .ec-scambio { grid-template-columns: minmax(0, 1fr); }
   .ec-reg-h { flex-wrap: wrap; }
 }
+
+/* La vista Mondo (D607): una riga per luogo e categoria; i numeri a destra, a spaziatura fissa. */
+.ec-mondo { min-width: 0; }
+.ec-mondo-t.scroll-y { --scroll-max: min(56vh, 520px); overflow-x: auto; }
+.ec-mondo-tab { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ec-mondo-tab th, .ec-mondo-tab td { padding: 4px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: baseline; font-weight: normal; }
+.ec-mondo-tab thead th { border-top: 0; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.ec-mondo-tab .ec-n { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+.ec-mondo-tab tr.is-mosso th[scope="row"] { color: var(--gold); }
+.ec-su { color: var(--bad); }
+.ec-giu { color: var(--good); }
+.ec-mondo-scrivi { padding: 6px 0 6px 10px; border-left: 2px solid var(--line); }
+.ec-mondo-fa > summary { cursor: pointer; }
+.ec-mondo-due { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding: 8px 0; }
+.ec-mondo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ec-mondo-lista.scroll-y { --scroll-max: 280px; }
+.ec-mondo-num { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ec-mondo-num .input { flex: 0 0 7em; min-width: 0; text-align: right; }
+@media (max-width: 760px) { .ec-mondo-due { grid-template-columns: minmax(0, 1fr); } }

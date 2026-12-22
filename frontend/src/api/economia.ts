@@ -25,6 +25,8 @@ export interface ScadenzaCorpo {
   testo: string; da: ParteScadenzaCorpo | null; a: ParteScadenzaCorpo | null; oggetto_id: number | null; quantita: number;
   residuo: number | null; ogni_s: number | null; tra_s?: number | null;
 }
+export type Mondo = Risposte["Mondo"];
+export type MercatoRiga = Risposte["MercatoRiga"];
 
 const parte = (p: Parte) => `tipo=${enc(p.tipo)}&id=${enc(p.id)}`;
 
@@ -41,4 +43,11 @@ export const economiaApi = {
   modificaScadenza: (id: number, b: Partial<ScadenzaCorpo> & { attivo?: boolean }) => request<Scadenza>("PATCH", `${E}/scadenze/${enc(id)}`, b),
   chiudiScadenza: (id: number) => request<void>("DELETE", `${E}/scadenze/${enc(id)}`),
   registraScadenza: (id: number) => request<ScadenzaRegistrata>("POST", `${E}/scadenze/${enc(id)}/registra`),
+  /** D607, solo il Master: i mercati del mondo, e ciò che li fa (pesi delle misure, giri delle categorie, regole) */
+  mondo: () => request<Mondo>("GET", `${E}/mondo`),
+  pressione: (luogo_id: number, categoria_id: number, copie: number, motivo: string) =>
+    request<Mondo>("POST", `${E}/mondo/pressione`, { luogo_id, categoria_id, copie, motivo }),
+  giro: (categoriaId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/categorie/${enc(categoriaId)}`, { valore }),
+  peso: (misuraId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/misure/${enc(misuraId)}`, { valore }),
+  ricostruisci: () => request<Risposte["RicostruzioneMercato"]>("POST", `${E}/mondo/ricostruisci`),
 };

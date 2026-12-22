@@ -5,7 +5,8 @@ import type { MovimentoRegistro, Ricchezza, ScambioContrario } from "../src/api/
 import type { AnteprimaScambio, RigaPrezzo } from "../src/api/offerte.ts";
 import {
   aggiungiRiga, avvisoResto, corpoScambio, daContrario, decidePer, esitoAnteprima, gruppiRighe, importo, parteDaChiave, quantitaValida,
-  ritoccoValido, scelteLato, statoScambio, testoMovimento, testoRicchezza, testoValore,
+  numeroScritto, ritoccoValido, scelteLato, statoScambio, testoCopie, testoMovimento, testoPressione, testoRicchezza, testoSpostamento, testoValore,
+  valoreDiMercato,
 } from "../src/lib/economia.ts";
 
 const KELVIN = { tipo: "pg" as const, id: 1, nome: "Kelvin" };
@@ -110,4 +111,25 @@ test("D610: la ricchezza dice quante copie non hanno un valore", () => {
   assert.deepEqual(testoRicchezza(r), { testo: "Ricchezza: 245,50 in Corona", dettaglio: "in monete 200 · 3 copie non hanno un valore e non contano" });
   assert.deepEqual(testoRicchezza({ ...r, totale: null, valute: null, senza_valore: 1 }), { testo: "Ricchezza: non definita", dettaglio: "1 copia non ha un valore e non conta" });
   assert.deepEqual(testoRicchezza({ ...r, totale: 0, valute: 0, senza_valore: 0 }), { testo: "Ricchezza: 0 in Corona", dettaglio: "in monete 0" });
+});
+
+test("D607: lo spostamento del prezzo e la pressione si leggono col loro verso", () => {
+  assert.equal(testoSpostamento(12.5), "+12,5%");
+  assert.equal(testoSpostamento(-3), "−3%");
+  assert.equal(testoSpostamento(0.001), "0%");
+  assert.equal(testoPressione(7), "7 comprate");
+  assert.equal(testoPressione(-2.5), "2,5 vendute");
+  assert.equal(testoPressione(0), "in pari");
+  assert.equal(testoCopie(0.125), "0,125");
+  assert.equal(testoCopie(28), "28");
+});
+
+test("D607: un peso o un giro vuoto si toglie, e scritto deve essere più di zero", () => {
+  assert.deepEqual(valoreDiMercato("  "), { ok: true, valore: null });
+  assert.deepEqual(valoreDiMercato("0,4"), { ok: true, valore: 0.4 });
+  assert.deepEqual(valoreDiMercato("0"), { ok: false });
+  assert.deepEqual(valoreDiMercato("-1"), { ok: false });
+  assert.deepEqual(valoreDiMercato("abc"), { ok: false });
+  assert.equal(numeroScritto("-12,5"), -12.5);
+  assert.equal(numeroScritto(""), null);
 });

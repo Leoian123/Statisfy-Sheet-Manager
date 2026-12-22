@@ -2923,6 +2923,86 @@
     }
    }
   },
+  "/api/economia/mondo": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/categorie/{cid}": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/misure/{mid}": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/pressione": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/ricostruisci": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RicostruzioneMercato"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/economia/registro": {
    "get": {
     "responses": {
@@ -14594,6 +14674,33 @@
      "$ref": "#/components/schemas/VoceMech"
     },
     "type": "object"
+   },
+   "CategoriaGiro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "giro": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "copie al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "giro"
+    ]
    },
    "CategoriaOggetto": {
     "properties": {
@@ -28247,6 +28354,70 @@
     ],
     "description": "Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha)."
    },
+   "MercatoRiga": {
+    "properties": {
+     "luogo": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "categoria": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "taglia": {
+      "type": "number",
+      "description": "la taglia del luogo: la somma pesata delle sue misure che contano"
+     },
+     "giro": {
+      "type": "number",
+      "description": "copie al giorno"
+     },
+     "scorta": {
+      "type": "number",
+      "description": "il giro dei giorni di scorta, in copie"
+     },
+     "pressione": {
+      "type": "number",
+      "description": "copie comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite"
+     },
+     "spostamento": {
+      "type": "number",
+      "description": "di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto"
+     },
+     "torna_in": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è"
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoPressione"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "luogo",
+     "categoria",
+     "taglia",
+     "giro",
+     "scorta",
+     "pressione",
+     "spostamento",
+     "torna_in",
+     "ritocco"
+    ],
+    "description": "Il mercato di una categoria in un luogo, adesso (D607)."
+   },
    "Merce": {
     "properties": {
      "voci": {
@@ -29876,6 +30047,33 @@
      "valore"
     ]
    },
+   "MisuraTaglia": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "peso": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = la misura non conta per la taglia"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "peso"
+    ]
+   },
    "Modificatore": {
     "properties": {
      "id": {
@@ -30106,6 +30304,47 @@
      "aggiunge",
      "sostituisce"
     ]
+   },
+   "Mondo": {
+    "properties": {
+     "ora": {
+      "type": "integer",
+      "description": "l'ora dell'orologio del mondo a cui la pressione è calcolata"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/MercatoRiga"
+      },
+      "type": "array"
+     },
+     "misure": {
+      "items": {
+       "$ref": "#/components/schemas/MisuraTaglia"
+      },
+      "type": "array"
+     },
+     "categorie": {
+      "items": {
+       "$ref": "#/components/schemas/CategoriaGiro"
+      },
+      "type": "array"
+     },
+     "regole": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ora",
+     "righe",
+     "misure",
+     "categorie",
+     "regole"
+    ],
+    "description": "D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le tre regole)."
    },
    "MonetaDiConto": {
     "properties": {
@@ -39322,6 +39561,22 @@
      "id"
     ]
    },
+   "RicostruzioneMercato": {
+    "properties": {
+     "righe": {
+      "type": "integer",
+      "description": "quante pressioni restano scritte"
+     },
+     "mondo": {
+      "$ref": "#/components/schemas/Mondo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "righe",
+     "mondo"
+    ]
+   },
    "RientroCreato": {
     "properties": {
      "user": {
@@ -39959,6 +40214,44 @@
      "valore",
      "motivo"
     ]
+   },
+   "RitoccoPressione": {
+    "properties": {
+     "motivo": {
+      "type": "string"
+     },
+     "copie": {
+      "type": "number"
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "motivo",
+     "copie",
+     "ora_gioco",
+     "at"
+    ],
+    "description": "L'ultima correzione del Master alla pressione di un mercato."
    },
    "Ritratto": {
     "properties": {

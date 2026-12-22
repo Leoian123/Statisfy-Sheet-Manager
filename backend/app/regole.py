@@ -438,6 +438,16 @@ ECONOMIA: dict[str, tuple] = {
     "scambio_tolleranza": (1.0, 0.0, 100.0, "Economia: tolleranza fra anteprima ed esecuzione",
                            "Se fra l'anteprima e l'esecuzione il prezzo è cambiato di più di questa percentuale, lo "
                            "scambio non avviene e serve un'anteprima nuova"),
+    # D607 (tappa 6): il mercato che si muove da solo. Valori di partenza provvisori (D26), presi da A011
+    "mercato_scorta_giorni": (14.0, 0.01, 3650.0, "Mercato: giorni di scorta",
+                              "La scorta di un luogo, per ogni categoria di mercato, è il suo giro d'affari di questi "
+                              "giorni: più è grande, meno un ordine sposta il prezzo"),
+    "mercato_tetto": (50.0, 0.0, 100.0, "Mercato: tetto dello spostamento",
+                      "Di quanto, al massimo e in percentuale, ciò che in un luogo si è comprato e venduto sposta il "
+                      "prezzo, in su e in giù"),
+    "mercato_taglia_riferimento": (1000.0, 0.000001, 1000000000.0, "Mercato: taglia di riferimento",
+                                   "Il giro scritto su una categoria è quello di un luogo di questa taglia: un luogo "
+                                   "grande il doppio gira il doppio"),
 }
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
