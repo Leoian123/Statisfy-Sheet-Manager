@@ -298,13 +298,13 @@ def api(db: Session, i: Innesco) -> dict:
     def breve(vid):
         return {"id": vid, "nome": catalogo.nome(db, vid) or ""} if vid is not None else None
     mercato = []
-    for r in db.scalars(select(InnescoMercato).where(InnescoMercato.innesco_id == i.id).order_by(InnescoMercato.id)):
+    for r in _righe(db, InnescoMercato).get(i.id, []):
         regola, segno = REGOLA_DEL_VERSO[r.verso]
         quanto = r.percentuale if r.percentuale is not None else regole.valore(db, regola)
         mercato.append({"id": r.id, "verso": r.verso, "oggetto": breve(r.oggetto_id), "categoria": breve(r.categoria_id),
                         "percentuale": r.percentuale, "vale": segno * float(quanto)})
     misure = [{"id": r.id, "misura": breve(r.misura_id), "tipo": r.tipo, "valore": r.valore}
-              for r in db.scalars(select(InnescoMisura).where(InnescoMisura.innesco_id == i.id).order_by(InnescoMisura.id))]
+              for r in _righe(db, InnescoMisura).get(i.id, [])]
     return {"mercato": mercato, "misure": misure}
 
 

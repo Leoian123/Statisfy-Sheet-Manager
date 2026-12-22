@@ -705,12 +705,26 @@ def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, l
 
 def di_esterna(db: Session, fonte: FonteEsterna) -> list[dict]:
     """Le concessioni di una fonte fuori dal catalogo (D264), come `di_fonti` le dà per una voce."""
-    righe = list(db.scalars(select(Concessione).where(getattr(Concessione, fonte.colonna) == fonte.id)
-                            .order_by(Concessione.id)))
+    righe = _delle_esterne(db, fonte.colonna).get(fonte.id)
+    if not righe:
+        return []
     voci = _nomi(db, {c.oggetto_id for c in righe})
     passive = [i for i, v in voci.items() if v.tipo == "abilita" and v.sottotipo == MOD.ABILITA_CON_MODIFICATORI]
     mods = MOD.di_voci(db, passive)
     return [_out(c, voci, mods) for c in righe]
+
+
+def _delle_esterne(db: Session, colonna: str) -> dict[int, list[Concessione]]:
+    """Le concessioni delle fonti fuori dal catalogo che usano quella colonna, {id della fonte: [le sue, in ordine]}:
+    una lettura sola per sessione finché nessuno scrive (app/memo.py), invece di una per fonte (l'elenco degli eventi
+    la chiede per ognuno). Chi chiama non modifica gli elenchi."""
+    def leggi() -> dict[int, list[Concessione]]:
+        col = getattr(Concessione, colonna)
+        out: dict[int, list[Concessione]] = {}
+        for c in db.scalars(select(Concessione).where(col.is_not(None)).order_by(Concessione.id)):
+            out.setdefault(getattr(c, colonna), []).append(c)
+        return out
+    return memo.di_sessione(db, ("concessioni_esterne", colonna), leggi, copia=False)
 
 
 def bonus_fissi(righe: Iterable[Mapping] | None, statistiche: Iterable[Mapping] | None = None) -> dict[str, float]:

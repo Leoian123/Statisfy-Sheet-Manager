@@ -40,6 +40,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo
+from . import memo
 from . import portatore as PT
 from .accesso import per_id
 from .models import Character, Dio, Innesco, Missione, Npc, Oggetto, Possedimento, Regno, Vassallaggio
@@ -298,11 +299,16 @@ def _imposta_parte(db: Session, i: Innesco, lato: str, b) -> None:
 
 
 def nome_entita(db: Session, tipo: str | None, eid) -> str:
-    """Il nome di chi possiede un innesco o del bersaglio, per id; "" se non c'è."""
+    """Il nome di chi possiede un innesco o del bersaglio, per id; "" se non c'è. Letto una volta per sessione finché
+    nessuno scrive (app/memo.py): un elenco lo chiede per ogni innesco, e molti hanno lo stesso proprietario."""
     if tipo == MONDO:
         return "il mondo"
     if eid is None:
         return ""
+    return memo.di_sessione(db, ("inneschi_nome_entita", tipo, eid), lambda: _nome_entita(db, tipo, eid), copia=False)
+
+
+def _nome_entita(db: Session, tipo: str | None, eid) -> str:
     if tipo == "pg":
         c = db.get(Character, eid)
         return c.name if c else ""

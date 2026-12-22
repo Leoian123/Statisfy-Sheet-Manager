@@ -192,14 +192,15 @@ def _luna_def(x: CalendarioLuna) -> dict:
             "fasi": list(x.fasi) if x.fasi else None}
 
 
-def definizioni(db: Session, *, archiviati: bool = False) -> list[dict]:
+def definizioni(db: Session, *, archiviati: bool = False, _copia: bool = True) -> list[dict]:
     """I calendari, il principale per primo e poi per nome; senza gli archiviati, salvo `archiviati`. Si leggono una
-    volta finché il catalogo non cambia (app/memo.py, `di_catalogo`)."""
+    volta finché il catalogo non cambia (app/memo.py, `di_catalogo`). `_copia=False` solo per chi li legge senza
+    modificarli né passarli ad altri (`leggi`): niente copia a ogni chiamata."""
     def calcola() -> list[dict]:
         cs = db.scalars(select(Calendario).join(Voce, Voce.id == Calendario.voce_id).order_by(Voce.nome_norm))
         out = [_definizione(db, c) for c in cs]
         return sorted(out, key=lambda d: not d["principale"])
-    tutte = memo.di_catalogo(db, "calendari.definizioni", calcola)
+    tutte = memo.di_catalogo(db, "calendari.definizioni", calcola, copia=_copia)
     return tutte if archiviati else [d for d in tutte if not d["archiviato"]]
 
 
@@ -208,7 +209,7 @@ def leggi(db: Session, ora: int) -> dict:
     di ogni calendario, il principale per primo]}. Senza calendari (un DB prima della revisione 0086) il testo è
     «Giorno N · hh:mm», come si leggeva prima."""
     ora = int(ora)
-    date = [data(d, ora) for d in definizioni(db)]
+    date = [data(d, ora) for d in definizioni(db, _copia=False)]  # `data` legge e fa dizionari nuovi
     if date:
         return {"secondi": ora, "testo": date[0]["testo"], "date": date}
     g, s = divmod(max(0, ora), GIORNO_S)
