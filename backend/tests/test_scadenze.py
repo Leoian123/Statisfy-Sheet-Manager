@@ -118,6 +118,10 @@ def test_un_debito_si_chiude_all_ultima_rata(client, master, mondo):
     assert v["dovuto"] == totale - 2 * rata
     out = _registra(client, master, s["id"])
     assert out["pagamento"]["pagato"] == totale - 2 * rata
+    # il registro dice le rate pagate, non gli scatti: con il residuo ne restavano due, l'ultima più piccola
+    voce = next(x for x in _ok(client.get(f"{E}/registro", headers=master))["scambi"]
+                if x["id"] == out["pagamento"]["scambio_id"])
+    assert "(2 volte)" in voce["righe"][0]["testo"]
     assert (out["scadenza"]["residuo"], out["scadenza"]["stato"], out["scadenza"]["attivo"]) == (0, "finita", False)
     dopo = _monete(fabbro=m["fabbro"])
     assert prima["kelvin"] - dopo["kelvin"] == totale == dopo["fabbro"] - prima["fabbro"]

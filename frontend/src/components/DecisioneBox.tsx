@@ -325,7 +325,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <div className="field"><label className="label" htmlFor={`rq-dec-pag-${t.id}`}>Importo da pagare adesso</label>
                 <input className="input num" id={`rq-dec-pag-${t.id}`} inputMode="decimal" value={moduloPag.importo} onChange={(e) => setModuloPag({ ...moduloPag, importo: e.target.value })} />
                 <span className="hint">Una parte, uno sconto o una mora: lo decidi tu.</span></div>
-              <label className="row small"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
+              <label className="row small rq-casella"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
                 Va bene se chi incassa non ha le monete per tutto il resto: la differenza resta a lui</label>
             </div>
           )}

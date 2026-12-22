@@ -27,6 +27,7 @@ Le viste per chi legge (`scadenza_out`, `elenco_per`) sono qui; le rotte in app/
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Literal
@@ -138,6 +139,15 @@ def dovuto(i: Innesco, scatti: int) -> Fraction:
     """Quanto si deve per `scatti` scatti: la rata per ogni scatto, mai più del residuo (D625)."""
     tot = valute.frazione(i.quantita or 0) * scatti
     return tot if i.residuo is None else min(tot, valute.frazione(i.residuo))
+
+
+def rate(i: Innesco, scatti: int) -> int:
+    """Quante rate si devono per `scatti` scatti: una per scatto, ma non più di quelle che il residuo contiene (D625);
+    l'ultima può essere più piccola."""
+    rata = valute.frazione(i.quantita or 0)
+    if i.residuo is None or rata <= 0:
+        return scatti
+    return min(scatti, math.ceil(valute.frazione(i.residuo) / rata))
 
 
 def _puo(db: Session, da: Lato, oggetto_id: int | None) -> Fraction | None:
@@ -334,7 +344,7 @@ def _avviso(db: Session, i: Innesco, n: int) -> str:
         da, a = lati(db, i)
     except NonPagato as e:
         return f"{i.testo or 'Pagamento'}: {e}"
-    t = f"{da.nome} deve {_quanto(db, dovuto(i, n), i.oggetto_id)} a {a.nome}{IN.volte(n)}."
+    t = f"{da.nome} deve {_quanto(db, dovuto(i, n), i.oggetto_id)} a {a.nome}{IN.volte(rate(i, n))}."
     return f"{t[0].upper()}{t[1:]} {i.testo}".strip()
 
 
@@ -346,7 +356,7 @@ def _registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
     pagato, motivo, scambio = Fraction(0), "", None
     if tot > 0:
         try:
-            scambio = _esegui(db, tot, da, a, i.oggetto_id, testo=_testo(db, i, da, a, n), innesco_id=i.id)
+            scambio = _esegui(db, tot, da, a, i.oggetto_id, testo=_testo(db, i, da, a, rate(i, n)), innesco_id=i.id)
             pagato = tot
         except NonPagato as e:
             motivo = str(e)

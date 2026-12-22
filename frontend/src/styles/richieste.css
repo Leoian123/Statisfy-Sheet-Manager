@@ -122,3 +122,6 @@
 .rq-dec-mod { padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel-2); }
 .rq-dec-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); min-width: 0; }
 .rq-json { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 240px; overflow-y: auto; }
+/* una casella con il suo testo accanto, anche quando il testo va a capo */
+.rq-casella { align-items: flex-start; flex-wrap: nowrap; gap: 6px; }
+.rq-casella input[type="checkbox"] { flex: 0 0 auto; width: auto; margin: 3px 0 0; }
