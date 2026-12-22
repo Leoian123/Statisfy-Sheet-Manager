@@ -3202,6 +3202,8 @@ Il codice non è ancora cominciato.
 
 ## D605-T — Il motore economico (parte tecnica, da costruire)
 
+> **Precisata da D627.** Il mercato che si muove: il modello della pressione, com'è costruito.
+
 Realizza **D605–D613**. Lo schema è l'artefatto [A011](../artefatti/A011_economia_schema.html), approvato dall'autore il
 21/12/2026 («Confermo tutte») dopo tre revisioni avversarie di A010 (29 rilievi). Nessun codice è ancora scritto.
 
@@ -3395,6 +3397,69 @@ costruito.
   proposte in attesa. Il consenso in due passi fra due giocatori (oggi serve il Master, D620). Il mercato che si muove
   (D607), la vista Mondo, il guadagno (D610), le passive (D611), paghe, debiti, tributi e cassa (D612). L'anteprima non
   passa ancora dalla visione (lettura 5 di D619-T).
+
+---
+
+## D627 — Il mercato che si muove, costruito (tappa 6 di D613)
+
+Realizza **D607** (gli strati 1 e 2 di [A011](../artefatti/A011_economia_schema.html): il giro d'affari e la
+pressione) e **D624–D626**; precisa **D605-T**, **D619-T** e **D623**. Revisione **0152**, di sole aggiunte. Il modulo è
+`app/mercato.py`; il prezzo lo chiama da `prezzi._mercato`, il punto lasciato da D619-T.
+
+- **La taglia e il giro sono dati** (D626). Due flag nuovi in `catalogo.FLAGS`: `taglia_mercato` su una misura (il
+  valore è il peso; nel seme «Abitanti» pesa 1) e `giro` su una categoria di oggetti (copie al giorno in un luogo
+  della taglia di riferimento; nel seme nove categorie). Tre regole in `regole.ECONOMIA`, valori di partenza (D26):
+  `mercato_scorta_giorni` 14, `mercato_tetto` 50 (%), `mercato_taglia_riferimento` 1000. Giro = taglia × giro della
+  categoria ÷ taglia di riferimento; scorta = giro × giorni. **Il giro si calcola solo in `mercato.giro` e non si
+  salva in nessuna tabella**: ciò che lo cambierà a tempo entra lì e in `mercato.tratti`.
+- *Da confermare* (la forma della formula; l'autore ha rimandato il tema, D626, e non ha scelto fra le due). Adottata:
+  **i due flag con il loro valore**, come il livello dei prezzi di D618. Alternativa: un albero di espressione come le
+  statistiche derivate (D412), con un nodo nuovo «misura del luogo». *Costo del cambio*: si riscrive `mercato.giro` e
+  una revisione converte i flag; la pressione è in copie e non si tocca.
+- **Produce e cerca** (D299) stanno nel passo del valore, la pressione nel passo del mercato, dopo: il regno dice il
+  valore a cui il prezzo torna, la pressione gli si muove attorno. Sono due fattori che si moltiplicano, e il
+  pavimento vale sul risultato.
+- **Il prezzo.** Moltiplicatore = 1 + pressione ÷ scorta, fra 1 − tetto e 1 + tetto; il limite basso sale fino al
+  pavimento, che così vince. **Un ordine paga la media** (`mercato.media`): l'integrale esatto, a frazioni, del
+  moltiplicatore fra la pressione di prima e quella di dopo. La formula chiusa «a metà strada» vale solo dove non si
+  tocca un limite; l'integrale a pezzi **regge anche al tetto e al pavimento**, e dieci copie insieme valgono quanto
+  dieci una alla volta. Il prezzo di ogni scambio si arrotonda come prima (D615-T): chi spezza paga uguale o di più,
+  mai di meno. Le voci di uno stesso scambio che premono sullo stesso mercato si contano una dopo l'altra.
+- **Il modello** (approvato dall'autore, 22/12: «Cache, ritocchi, ora del mondo»). `pressione` (luogo, categoria,
+  copie, ora del mondo a cui valgono): una memoria. `pressione_ritocco` (solo aggiunte: luogo, categoria, copie,
+  motivo, autore, dopo quale scambio, quando): ciò che il Master scrive a mano. `scambio.ora_mondo`: l'ora
+  dell'orologio del mondo allo scambio, perché l'ora dello scambio è il presente di chi agisce (D617) e i mercati si
+  sommano sull'orologio del mondo (D566).
+- **Che cosa conta** (`mercato.conta`): gli scambi con un prezzo calcolato, eseguiti in un luogo. Una copia che arriva
+  a chi agisce vale +1, una che va alla controparte −1; le monete no. Doni, offerte con il prezzo scritto dalle parti,
+  bottini e ciò che il Master dà non contano.
+- **Il riassorbimento** (`mercato.riassorbi`, `mercato.tratti`; D626): lineare, al ritmo del giro, calcolato alla
+  lettura; mai a ogni passo del tempo. Oggi il tratto è uno solo.
+- **La ricostruzione** (`mercato.calcolata`, `ricostruisci`, `differenze`): scambi e ritocchi in ordine di scrittura,
+  ognuno con la sua ora del mondo; gli scambi annullati e i loro annullamenti non contano. **Annullare uno scambio
+  ricostruisce il suo mercato** (`scambi.annulla`), così la pressione torna quella che sarebbe stata senza.
+- **Le rotte** (`/api/economia/mondo`, solo Master): `GET`, `POST /pressione` (0 = azzera; il motivo è obbligatorio),
+  `PUT /categorie/{id}` e `PUT /misure/{id}` (il giro e il peso; vuoto = toglie), `POST /ricostruisci`.
+- **La pagina**: la vista **Mondo** della sezione Economia, per il Master (luogo, categoria, giro, scorta, pressione,
+  spostamento, fra quanto si riassorbe; scrivere la pressione; pesi e giri). Il giocatore ha solo la riga
+  «Mercato di …» nell'anteprima (D625).
+- **Gli eventi** (D385, D607 «ciò che il Master dichiara è un fatto del mondo»): verificato, **manca un pezzo**. Un
+  evento concede status e abilità a portatori; un modificatore di misura ha per fonte una voce (forma di governo, tipo
+  di possedimento) e vale solo nel totale del dominio. Niente oggi dà a un luogo, per una durata, un effetto su una
+  sua misura o sul giro. Non costruito: la domanda è in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md).
+- *Da confermare* (letture di chi ha costruito, oltre alle undici di D619-T e D623, che restano):
+  12. un luogo senza una taglia fa mercato con **il primo dei suoi contenitori che ne ha una** (la bottega con la città);
+  13. fra due categorie di mercato alla stessa distanza dall'oggetto vale **quella che gira di meno**;
+  14. non contano gli scambi di prima della revisione 0152 (non hanno l'ora del mondo), e uno scambio fatto dove il
+      mercato non c'era non lascia pressione se il mercato nasce dopo;
+  15. la riga del mercato c'è ogni volta che il mercato esiste, anche a 0%;
+  16. il Master che scrive la pressione la **fissa** a quel valore all'ora del mondo, e da lì si riassorbe;
+  17. il tempo già passato si riassorbe al giro di oggi (il limite accettato in D626 vale anche per pesi e giri);
+  18. una moneta non ha un mercato (segue la lettura 7).
+- *Costo del cambio.* Le letture 12–18 stanno in `mercato.py` e non toccano i dati, salvo la 14. Togliere le due
+  tabelle e la colonna è una revisione; la pressione si rifà dal registro.
+- *Non costruito.* I luoghi collegati (D608). Dalla riga di un mercato, aprire gli scambi che l'hanno mosso. I
+  pulsanti «Ritocca un prezzo» e «Nuovo evento» del bozzetto di A011. Stagioni e amministratori (D626).
 
 ---
 

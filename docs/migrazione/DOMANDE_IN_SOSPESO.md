@@ -35,7 +35,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | — | Chiuse. 4–9, 11 e 12 sono D597–D604 (21/12); la 10 è D594. Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T), D589 e D590 (D589-T), D591, D592 e gli archivi di D593 (D591-T), D595 e D596 (D595-T); le scelte tecniche sono confermate il 21/12. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
-| [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Da costruire (D605-T) |
+| [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Dal mercato che si muove (D627) restano le due domande in fondo a questo file |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
 | [Visione](STUDIO_VISIONE.md) §8 (D354), §9 | — | Chiuse: §8 D371, §9 («l'ho incontrato», domanda 16) D586 |
 | [Calendario](STUDIO_CALENDARIO.md) §7 | — | Chiuse: D380 |
@@ -1220,3 +1220,26 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
   come bersaglio di un gesto, o esserlo di un suo gesto; (c) un «Presenta» del Master (una riga di visione «il Master
   rivela»). Il dato nuovo sarebbe una riga per PG e PNG, con il momento e la fonte.
 - **Senza risposta:** i Legami restano come oggi.
+
+## Dal mercato che si muove (22/12/2026, D627)
+
+### 17. Un fatto del mondo che muove un prezzo per una durata: quale pezzo? (D607, D385)
+
+- **Oggi:** un evento concede status e abilità a personaggi, PNG ed esemplari. Niente dà a un **luogo**, per una
+  durata, un effetto su una sua misura (gli abitanti, il livello dei prezzi) o sul giro di una categoria. Per una
+  carestia il Master scrive a mano la pressione del mercato, che poi si riassorbe, o ritocca il prezzo di uno scambio.
+- **Il pezzo che manca:** un modificatore di una misura di un luogo, con una fonte e una durata, che un evento possa
+  concedere. La stessa cosa servirà per le stagioni e per chi amministra (D626).
+- **Cosa cambierebbe al tavolo:** il Master dichiara «carestia a Lumengarde per un mese» una volta, e i prezzi del
+  cibo lo seguono da soli fino alla fine.
+- **Senza risposta:** resta com'è; nulla di ciò che è scritto va rifatto.
+
+### 18. La formula del giro: due numeri del Master, o una formula scritta? (D626, «Da confermare» in D627)
+
+- **Oggi:** il Master scrive quanto pesa ogni misura nella taglia di un luogo e quanto gira ogni categoria; il conto
+  che li unisce (taglia × giro ÷ taglia di riferimento) è fisso.
+- **L'alternativa:** una formula scritta dal Master, come quelle delle statistiche derivate (D412), che può usare più
+  misure in modi diversi (per esempio la ricchezza che moltiplica invece di sommarsi).
+- **Cosa cambierebbe al tavolo:** nulla finché serve solo la somma pesata. Con la formula il Master potrebbe dire che
+  una città ricca compra in proporzione di più.
+- **Senza risposta:** restano i due numeri.

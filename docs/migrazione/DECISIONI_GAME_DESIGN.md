@@ -6175,6 +6175,9 @@ L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). 
 
 ## D607 — Il mercato si aggiorna da solo
 
+> **Precisata da D624, D625 e D626.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
+> il giro.
+
 L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di aggiornarsi da solo»; e sugli attori:
 «Penso che questo rilevi la mancanza di attori nel sistema economico». Realizza il contratto di D299.
 **Eccezione voluta a D10 e D30**: qui il sistema non si limita a mostrare, cambia un prezzo da solo.
@@ -6390,3 +6393,46 @@ L'autore (22/12): «La borsa del PNG, non indossata». Precisa D605 e D609:
 - Per proporre uno scambio, il giocatore vede e sceglie **ciò che un PNG conosciuto dal suo PG ha nella borsa**.
 - Ciò che il PNG indossa non si vede e non si chiede.
 - Di un PNG che il suo PG non conosce non vede nulla.
+
+---
+
+## D624 — Il mercato di un oggetto è quello della sua categoria più stretta
+
+L'autore (22/12): «Una sola, la più stretta». Precisa D607:
+
+- **Un oggetto legge e muove un mercato solo**: quello della sua categoria più vicina fra quelle che hanno un mercato.
+- Una categoria ha un mercato quando il Master le ha scritto quanto gira. Un oggetto che non sta in nessuna categoria
+  di mercato non ne ha: il suo prezzo non si muove da solo.
+- Comprare spade muove il mercato delle armi, non anche quello di tutta la merce.
+
+---
+
+## D625 — Del mercato il giocatore vede la riga nell'anteprima
+
+L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
+
+- Nell'anteprima del suo scambio il giocatore legge la riga del mercato: **il luogo, la categoria e di quanto il prezzo
+  è spostato**.
+- Non vede quanto gira il luogo, quanta scorta ha, né quante copie sono state comprate o vendute.
+- La vista dei mercati del mondo è del Master.
+
+---
+
+## D626 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
+
+L'autore (22/12), sulla formula del giro: deve poter cambiare, perché una stagione del raccolto o un bravo
+amministratore (anche un giocatore) devono poter incidere su commercio e raccolto; poi «possiamo ignorare la cosa
+adesso e ritoccare dopo?». Sul riassorbimento: «Rendi il conto una lista di conti a cui puoi passare 1 (l'intero
+intervallo) o n (Intervallo spezzato a sessioni) con un controllo sui giorni e un taglio netto se si sfora», con
+«Sessioni inteso come spezzone temporali». Precisa D607:
+
+- **Il giro d'affari di un luogo viene dalla sua taglia e da quanto gira la categoria.** Quali misure fanno la taglia,
+  quanto pesa ciascuna e quanto gira ogni categoria li scrive il Master; anche la proporzione fra taglia e giro è un
+  numero suo, mai fisso.
+- **Stagioni e amministratori sono rimandati.** Ciò che cambia il giro per un periodo (un raccolto, chi amministra
+  bene) non c'è ancora, e si aggiungerà senza rifare ciò che è stato vissuto.
+- **Il riassorbimento si conta a tratti di tempo**: uno solo, l'intero intervallo, oppure più tratti, ognuno con il
+  suo giro. Se i tratti superano il tempo passato si tagliano; il tempo che non coprono vale al giro di base; arrivata
+  a zero la pressione si ferma; se l'orologio è tornato indietro non si riassorbe nulla.
+- **Limite accettato**: se il Master cambia a mano gli abitanti di un luogo, il conto rifatto dal registro usa il
+  valore di oggi.

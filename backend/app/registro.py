@@ -129,6 +129,12 @@ def _quando(db: Session) -> dict:
     return {"sessione_id": sid, "ora_gioco": adesso.ora_di_gioco(db) if ora is None else int(ora), "at": Q.adesso()}
 
 
+def _ora_mondo(db: Session) -> int | None:
+    """L'ora dell'orologio del mondo, qualunque sia l'ora dello scambio in corso (D607: la pressione del mercato si
+    conta sul mondo). Vuota senza campagna."""
+    return adesso.ora_di_gioco(db) if db.scalar(select(Campaign.id).order_by(Campaign.id)) is not None else None
+
+
 _VALORE: list = []  # come si legge il valore di una copia: lo dice chi conosce gli oggetti (app/oggetti.py)
 
 
@@ -166,7 +172,7 @@ def apri_scambio(db: Session, *, possedimento_id: int | None = None, eseguito_da
     scambio si annulla una volta sola, e la seconda scrittura è un errore del DB (il vincolo di unicità)."""
     s = Scambio(possedimento_id=possedimento_id, eseguito_da=eseguito_da, offerta_id=offerta_id,
                 agisce_portatore_id=agisce, controparte_portatore_id=controparte, prezzo=prezzo, scarto=scarto,
-                annulla_scambio_id=annulla, **_quando(db))
+                annulla_scambio_id=annulla, ora_mondo=_ora_mondo(db), **_quando(db))
     db.add(s)
     db.flush()
     for i, r in enumerate(righe, 1):

@@ -143,3 +143,38 @@ export function testoRicchezza(r: Ricchezza): { testo: string; dettaglio: string
   if (r.senza_valore > 0) parti.push(`${r.senza_valore} ${r.senza_valore === 1 ? "copia non ha" : "copie non hanno"} un valore e non ${r.senza_valore === 1 ? "conta" : "contano"}`);
   return { testo: `Ricchezza: ${tot}`, dettaglio: parti.join(" · ") };
 }
+
+// ── Il mercato che si muove (D607): la vista Mondo del Master ────────────────────────────────────────────────────────
+const cifre = (x: number, max = 2): string => x.toLocaleString("it-IT", { maximumFractionDigits: max });
+
+/** Di quanto il prezzo è spostato, col segno: «+12,5%», «−3%», «0%». */
+export function testoSpostamento(percento: number): string {
+  const x = Math.round(percento * 100) / 100;
+  if (x === 0) return "0%";
+  return `${x > 0 ? "+" : "−"}${cifre(Math.abs(x))}%`;
+}
+
+/** La pressione in parole: copie comprate o vendute che il mercato non ha ancora riassorbito. */
+export function testoPressione(copie: number): string {
+  const x = Math.round(copie * 100) / 100;
+  if (x === 0) return "in pari";
+  return `${cifre(Math.abs(x))} ${x > 0 ? "comprate" : "vendute"}`;
+}
+
+/** Copie e copie al giorno: fino a due decimali, tre per i numeri sotto l'unità. */
+export const testoCopie = (x: number): string => cifre(x, Math.abs(x) < 1 ? 3 : 2);
+
+/** Un numero scritto a mano, con la virgola o col punto; vuoto o non valido = null. */
+export function numeroScritto(testo: string): number | null {
+  const t = testo.trim().replace(",", ".");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Il peso di una misura o il giro di una categoria come li scrive il Master: vuoto = toglilo; altrimenti più di zero. */
+export function valoreDiMercato(testo: string): { ok: true; valore: number | null } | { ok: false } {
+  if (!testo.trim()) return { ok: true, valore: null };
+  const n = numeroScritto(testo);
+  return n != null && n > 0 ? { ok: true, valore: n } : { ok: false };
+}

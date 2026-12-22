@@ -91,6 +91,9 @@
   "magia_ricarica_minima": 1.0,
   "magia_via_traversa": 1.0,
   "magia_zona_sintonia": 2.0,
+  "mercato_scorta_giorni": 14.0,
+  "mercato_taglia_riferimento": 1000.0,
+  "mercato_tetto": 50.0,
   "miracolo_costo_coefficiente": 12.5,
   "miracolo_potenza_grado": 1.0,
   "miracolo_progresso_iniziale": 1.0,
@@ -9764,6 +9767,12 @@
        "id": 150
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 0.2
+     }
     ]
    }
   },
@@ -9863,6 +9872,12 @@
        "nome": "Equipaggiamento",
        "id": 150
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 0.4
      }
     ]
    }
@@ -10092,6 +10107,12 @@
        "nome": "Consumabili",
        "id": 156
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 32.0
      }
     ]
    }
@@ -10549,6 +10570,12 @@
        "id": 162
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 4.0
+     }
     ]
    }
   },
@@ -10608,6 +10635,12 @@
        "nome": "Equipaggiamento",
        "id": 150
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 2.0
      }
     ]
    }
@@ -10698,6 +10731,12 @@
        "id": 156
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 0.5
+     }
     ]
    }
   },
@@ -10736,6 +10775,12 @@
        "id": 162
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 10.0
+     }
     ]
    }
   },
@@ -10755,6 +10800,12 @@
        "nome": "Equipaggiamento",
        "id": 150
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 0.1
      }
     ]
    }
@@ -10846,7 +10897,15 @@
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 0.5
+     }
+    ]
+   }
   },
   {
    "tipo": "categoria_oggetto",
@@ -13040,7 +13099,15 @@
    "descrizione": "Quante persone vivono nel possedimento.",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "taglia_mercato",
+      "valore": 1.0
+     }
+    ]
+   }
   },
   {
    "tipo": "misura",

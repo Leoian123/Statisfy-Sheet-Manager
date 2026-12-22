@@ -15,6 +15,8 @@ export type Merce = Risposte["Merce"];
 export type MerceVoce = Risposte["MerceVoce"];
 export type Ricchezza = Risposte["Ricchezza"];
 export type LuogoScambio = Risposte["LuogoScambio"];
+export type Mondo = Risposte["Mondo"];
+export type MercatoRiga = Risposte["MercatoRiga"];
 
 const parte = (p: Parte) => `tipo=${enc(p.tipo)}&id=${enc(p.id)}`;
 
@@ -25,4 +27,11 @@ export const economiaApi = {
   merce: (p: Parte, pgId?: number | null) => request<Merce>("GET", `${E}/merce?${parte(p)}${pgId != null ? `&pg_id=${enc(pgId)}` : ""}`),
   ricchezza: (p: Parte) => request<Ricchezza>("GET", `${E}/ricchezza?${parte(p)}`),
   luoghi: () => request<LuogoScambio[]>("GET", `${E}/luoghi`),
+  /** D607, solo il Master: i mercati del mondo, e ciò che li fa (pesi delle misure, giri delle categorie, regole) */
+  mondo: () => request<Mondo>("GET", `${E}/mondo`),
+  pressione: (luogo_id: number, categoria_id: number, copie: number, motivo: string) =>
+    request<Mondo>("POST", `${E}/mondo/pressione`, { luogo_id, categoria_id, copie, motivo }),
+  giro: (categoriaId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/categorie/${enc(categoriaId)}`, { valore }),
+  peso: (misuraId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/misure/${enc(misuraId)}`, { valore }),
+  ricostruisci: () => request<Risposte["RicostruzioneMercato"]>("POST", `${E}/mondo/ricostruisci`),
 };

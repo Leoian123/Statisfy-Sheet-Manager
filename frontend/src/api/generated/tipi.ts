@@ -1290,6 +1290,12 @@ export interface components {
         CatalogoVoci: {
             [key: string]: components["schemas"]["VoceMech"];
         };
+        CategoriaGiro: {
+            id: number;
+            nome: string;
+            /** @description copie al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato */
+            giro: number | null;
+        };
         CategoriaOggetto: {
             id: number;
             nome: string;
@@ -4426,6 +4432,24 @@ export interface components {
             rango: components["schemas"]["Breve"] | null;
             entrato_at: string;
         };
+        /** @description Il mercato di una categoria in un luogo, adesso (D607). */
+        MercatoRiga: {
+            luogo: components["schemas"]["Breve"];
+            categoria: components["schemas"]["Breve"];
+            /** @description la taglia del luogo: la somma pesata delle sue misure che contano */
+            taglia: number;
+            /** @description copie al giorno */
+            giro: number;
+            /** @description il giro dei giorni di scorta, in copie */
+            scorta: number;
+            /** @description copie comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite */
+            pressione: number;
+            /** @description di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto */
+            spostamento: number;
+            /** @description fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è */
+            torna_in: number | null;
+            ritocco: components["schemas"]["RitoccoPressione"] | null;
+        };
         /** @description Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa). */
         Merce: {
             voci: components["schemas"]["MerceVoce"][];
@@ -4725,6 +4749,12 @@ export interface components {
             nome: string;
             valore: number;
         };
+        MisuraTaglia: {
+            id: number;
+            nome: string;
+            /** @description vuoto = la misura non conta per la taglia */
+            peso: number | null;
+        };
         /**
          * @description Una riga salvata, con i nomi letti dal catalogo. `valore` vuoto = l'intensità della fonte che concede l'abilità
          *     (lo status applicato, o il valore scritto nella concessione).
@@ -4769,6 +4799,17 @@ export interface components {
         Modo: "aggiungi" | "solo" | "togli";
         /** @enum {string} */
         ModoParte: "aggiunge" | "sostituisce";
+        /** @description D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le tre regole). */
+        Mondo: {
+            /** @description l'ora dell'orologio del mondo a cui la pressione è calcolata */
+            ora: number;
+            righe: components["schemas"]["MercatoRiga"][];
+            misure: components["schemas"]["MisuraTaglia"][];
+            categorie: components["schemas"]["CategoriaGiro"][];
+            regole: {
+                [key: string]: number;
+            };
+        };
         MonetaDiConto: {
             moneta: components["schemas"]["MonetaDiContoMoneta"] | null;
             categoria: components["schemas"]["Breve"] | null;
@@ -6613,6 +6654,11 @@ export interface components {
             tipo: "pg" | "npc" | "creatura" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte";
             id: number;
         };
+        RicostruzioneMercato: {
+            /** @description quante pressioni restano scritte */
+            righe: number;
+            mondo: components["schemas"]["Mondo"];
+        };
         /** @description D505: il link di rientro appena creato. Il segreto e il percorso arrivano una sola volta. */
         RientroCreato: {
             user: components["schemas"]["AdminUser"];
@@ -6756,6 +6802,13 @@ export interface components {
             tipo: string;
             valore: number;
             motivo: string;
+        };
+        /** @description L'ultima correzione del Master alla pressione di un mercato. */
+        RitoccoPressione: {
+            motivo: string;
+            copie: number;
+            ora_gioco: number | null;
+            at: string | null;
         };
         Ritratto: {
             descrizione: string;

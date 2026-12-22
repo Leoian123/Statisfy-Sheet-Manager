@@ -1,0 +1,52 @@
+"""La vista Mondo della sezione Economia (D607; app/mercato.py): il mercato di ogni luogo, per il Master."""
+from __future__ import annotations
+
+from .base import Forma, campo
+from .comuni import Breve
+
+
+class RitoccoPressione(Forma):
+    """L'ultima correzione del Master alla pressione di un mercato."""
+    motivo: str
+    copie: float
+    ora_gioco: int | None
+    at: str | None
+
+
+class MercatoRiga(Forma):
+    """Il mercato di una categoria in un luogo, adesso (D607)."""
+    luogo: Breve
+    categoria: Breve
+    taglia: float = campo("la taglia del luogo: la somma pesata delle sue misure che contano")
+    giro: float = campo("copie al giorno")
+    scorta: float = campo("il giro dei giorni di scorta, in copie")
+    pressione: float = campo("copie comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite")
+    spostamento: float = campo("di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto")
+    torna_in: int | None = campo("fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è")
+    ritocco: RitoccoPressione | None
+
+
+class MisuraTaglia(Forma):
+    id: int
+    nome: str
+    peso: float | None = campo("vuoto = la misura non conta per la taglia")
+
+
+class CategoriaGiro(Forma):
+    id: int
+    nome: str
+    giro: float | None = campo("copie al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato")
+
+
+class Mondo(Forma):
+    """D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le tre regole)."""
+    ora: int = campo("l'ora dell'orologio del mondo a cui la pressione è calcolata")
+    righe: list[MercatoRiga]
+    misure: list[MisuraTaglia]
+    categorie: list[CategoriaGiro]
+    regole: dict[str, float]
+
+
+class RicostruzioneMercato(Forma):
+    righe: int = campo("quante pressioni restano scritte")
+    mondo: Mondo
