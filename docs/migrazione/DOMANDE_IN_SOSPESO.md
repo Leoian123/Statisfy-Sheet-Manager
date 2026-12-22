@@ -9,16 +9,17 @@ Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma nelle
 [scelte tecniche](scelte/INDICE.md) e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
 
-## La coda: tutto ciò che è aperto (22/12/2026)
+## La coda: tutto ciò che è aperto (23/12/2026)
 
 In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D641); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
-| 2 | La mappa, quando si farà | la tabella qui sotto |
-| 3 | Le ipotesi rimaste nel testo della spec del viaggio nel tempo (da dove vengono le condizioni di un evento, in che ordine si applicano gli eventi, il dado di un PNG), prima di costruirlo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §3.3, §4, §5 (C6) |
+| 1 | Il crafting e le professioni: sei domande. Per la prima tappa bastano la 1, la 3 e la 4 | [studio](STUDIO_CRAFTING.md) §6 |
+| 2 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
+| 3 | La mappa, quando si farà | la tabella qui sotto |
+| 4 | Le ipotesi rimaste nel testo della spec del viaggio nel tempo (da dove vengono le condizioni di un evento, in che ordine si applicano gli eventi, il dado di un PNG), prima di costruirlo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §3.3, §4, §5 (C6) |
 
 ### I quattro contrasti del 19/12
 
@@ -35,6 +36,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 |---|---|---|
 | [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | — | Chiuse. 4–9, 11 e 12 sono D597–D604 (21/12); la 10 è D594. Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T), D589 e D590 (D589-T), D591, D592 e gli archivi di D593 (D591-T), D595 e D596 (D595-T); le scelte tecniche sono confermate il 21/12. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
+| [Crafting e professioni](STUDIO_CRAFTING.md) §6 | 1–6 | **Aperte** (23/12). Nasce da D632: il costo di ciò che si forgia |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Le due domande nate dal mercato che si muove (D631), in fondo a questo file, hanno avuto risposta (D640, D641) |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
