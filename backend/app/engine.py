@@ -958,6 +958,19 @@ def statistica_di(ab: dict | None, rif) -> float:
     return num(((ab or {}).get("statistiche") or {}).get(str(vid))) if vid is not None else 0.0
 
 
+def punti_del_guadagno(f, g: float) -> float:
+    """La forza che una voce del guadagno che vale `g` dà con la formula `f` (D634): 1 per ogni `ogni` interi, mai sotto
+    `min` e, con un `max`, mai sopra."""
+    v = max(num(f.min), float(math.floor(round(num(g) / num(f.ogni), 9))))
+    return min(num(f.max), v) if num(f.max) else v
+
+
+def prossimo_punto(f, g: float) -> float | None:
+    """A quanto deve arrivare la voce perché la forza salga di uno; vuoto se è già al tetto."""
+    v = punti_del_guadagno(f, g)
+    return None if num(f.max) and v >= num(f.max) else (v + 1) * num(f.ogni)
+
+
 def forza_del_guadagno(ctx: Ctx, f, ab: dict | None, label: str) -> float:
     """**La forza che viene da una voce del guadagno di chi usa** (D611, D634): 1 per ogni `ogni` interi della voce, mai
     sotto `min` e, con un `max`, mai sopra. Il valore della voce lo porta l'abilità (`ab["guadagni"]` = {id: valore},
@@ -967,9 +980,7 @@ def forza_del_guadagno(ctx: Ctx, f, ab: dict | None, label: str) -> float:
     if g is None or num(f.ogni) <= 0:
         ctx.step(f"{label}: la voce del guadagno non è definita, forza 0")
         return 0.0
-    v = max(num(f.min), float(math.floor(round(num(g) / num(f.ogni), 9))))
-    if num(f.max):
-        v = min(num(f.max), v)
+    v = punti_del_guadagno(f, g)
     ctx.step(f"{label}: 1 ogni {fmt(f.ogni)} di {fmt(num(g))} = {fmt(v)}")
     return v
 

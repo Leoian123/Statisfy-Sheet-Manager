@@ -46,3 +46,17 @@ test("D641: scrive di quanto si sposta il prezzo", () => {
   assert.equal(testoVale(25), "+25%");
   assert.equal(testoVale(-12.5), "−12,5%");
 });
+
+test("di chi è l'evento nuovo chiesto da un'altra pagina", async () => {
+  const { chiDaParametro } = await import("../src/lib/eventiLuoghi.ts");
+  assert.equal(chiDaParametro("luogo:3"), "luogo:3");
+  assert.equal(chiDaParametro("mondo"), "mondo");
+  for (const no of [null, "", "luogo:", "luogo:0", "luogo:3x", "regno:3", "mondo:1"]) assert.equal(chiDaParametro(no), null);
+});
+
+test("il prossimo punto di uno status che viene dal guadagno", async () => {
+  const { testoPunto } = await import("../src/lib/guadagno.ts");
+  const p = { abilita: "Fiuto per gli affari", status: "Fiuto", voce: { nome: "Guadagno" }, valore: 340, forza: 3, prossimo: 400 };
+  assert.equal(testoPunto(p), "Fiuto: 3 (Guadagno 340, prossimo punto a 400)");
+  assert.equal(testoPunto({ ...p, status: null, valore: 512.5, forza: 5, prossimo: null }), "Fiuto per gli affari: 5 (Guadagno 512,5, al massimo)");
+});

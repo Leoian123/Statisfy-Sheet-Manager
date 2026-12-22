@@ -4942,6 +4942,20 @@ export interface components {
             nome: string;
             quantita: number;
         };
+        /** @description Un fatto che ha mosso un mercato: uno scambio, o una correzione del Master (uno dei due). */
+        MossaMercato: {
+            scambio: components["schemas"]["ScambioRegistro"] | null;
+            /** @description da una correzione il conto della pressione riparte dal suo valore */
+            ritocco: components["schemas"]["RitoccoPressione"] | null;
+            /** @description di quanto lo scambio ha premuto, in valore: più di zero comprata, meno di zero venduta */
+            preme: number | null;
+        };
+        /** @description A011: gli scambi che hanno mosso una riga della vista Mondo, dal più recente. */
+        MosseMercato: {
+            mosse: components["schemas"]["MossaMercato"][];
+            /** @description quante più vecchie non sono nell'elenco */
+            altre: number;
+        };
         /**
          * @description Una riga del registro (D609): quante copie di che cosa, da chi a chi (vuoto = il mondo, D605), per quale
          *     causa e a quale valore.
@@ -6027,6 +6041,20 @@ export interface components {
             ok: boolean;
             dettagli: string[];
             note: string[];
+        };
+        /** @description La forza che una voce del guadagno dà adesso per un'abilità passiva, e quanto manca al prossimo punto (D634). */
+        PuntoGuadagno: {
+            abilita: string;
+            /** @description lo status che l'effetto applica; vuoto = l'effetto fa altro */
+            status: string | null;
+            voce: components["schemas"]["Breve"];
+            /** @description quanto vale la voce adesso */
+            valore: number;
+            ogni: number;
+            /** @description la forza che la formula dà adesso; lo status addosso la prende al prossimo scambio (D633) */
+            forza: number;
+            /** @description a quanto deve arrivare la voce per il punto dopo; vuoto = è al tetto */
+            prossimo: number | null;
         };
         /** @enum {string} */
         Pvp: "Bianco" | "Grigio" | "Rosso";

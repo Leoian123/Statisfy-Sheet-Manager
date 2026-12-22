@@ -86,14 +86,14 @@ function errore(v: Campi): string | null {
 }
 
 /** **Il Master** crea o cambia un evento. `evento` = quello da cambiare (chi lo possiede non cambia). */
-export function EventoMaster({ evento, ora, pg, organizzazioni, luoghi, onFatto, onAnnulla }: {
-  evento?: Innesco | null; ora: number; pg: Scelta[]; organizzazioni: Scelta[]; luoghi: Scelta[];
+export function EventoMaster({ evento, ora, pg, organizzazioni, luoghi, chiIniziale, onFatto, onAnnulla }: {
+  evento?: Innesco | null; ora: number; pg: Scelta[]; organizzazioni: Scelta[]; luoghi: Scelta[]; chiIniziale?: string;
   onFatto: () => void; onAnnulla: () => void;
 }) {
   const toast = useToast();
   const [v, setV] = useState<Campi>({ testo: evento?.testo ?? "", ora: evento?.prossima_ora ?? ora, durata: evento?.durata_s ?? null,
     ogni: evento?.ogni_s ?? null });
-  const [chi, setChi] = useState("mondo");
+  const [chi, setChi] = useState(chiIniziale ?? "mondo");
   const [pubblico, setPubblico] = useState(evento?.pubblico ?? false);
   const [avvisa, setAvvisa] = useState(evento?.avvisa ?? false);
   const [busy, setBusy] = useState(false);

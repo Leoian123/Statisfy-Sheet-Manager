@@ -60,3 +60,9 @@ export function corpoVoce(m: ModuloVoce, composta: boolean): VoceGuadagnoCorpo |
   if (periodo_s === undefined) return "Il periodo è un numero maggiore di zero; vuoto = da sempre.";
   return { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, periodo_s, ...(composta ? {} : { pesi: Object.keys(pesi).length ? pesi : null }) };
 }
+
+/** A011: «Fiuto per gli affari: 3 (Guadagno 340, prossimo punto a 400)». Al tetto non c'è un punto dopo. */
+export function testoPunto(p: { abilita: string; status: string | null; voce: { nome: string }; valore: number; forza: number; prossimo: number | null }): string {
+  const n = (x: number) => String(Math.round(x * 100) / 100).replace(".", ",");
+  return `${p.status ?? p.abilita}: ${n(p.forza)} (${p.voce.nome} ${n(p.valore)}, ${p.prossimo != null ? `prossimo punto a ${n(p.prossimo)}` : "al massimo"})`;
+}

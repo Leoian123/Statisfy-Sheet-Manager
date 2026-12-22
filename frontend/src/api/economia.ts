@@ -35,6 +35,9 @@ export type VoceGuadagnoDef = Risposte["VoceGuadagnoDef"];
 export interface VoceGuadagnoCorpo { nome: string; descrizione: string | null; periodo_s: number | null; pesi?: Record<string, number> | null }
 export type Mondo = Risposte["Mondo"];
 export type MercatoRiga = Risposte["MercatoRiga"];
+export type MosseMercato = Risposte["MosseMercato"];
+export type MossaMercato = Risposte["MossaMercato"];
+export type PuntoGuadagno = Risposte["PuntoGuadagno"];
 
 const parte = (p: Parte) => `tipo=${enc(p.tipo)}&id=${enc(p.id)}`;
 
@@ -46,6 +49,8 @@ export const economiaApi = {
   ricchezza: (p: Parte) => request<Ricchezza>("GET", `${E}/ricchezza?${parte(p)}`),
   /** D610: solo chi decide per quella parte (il giocatore per i suoi PG, il Master per tutti) */
   guadagno: (p: Parte) => request<Guadagno>("GET", `${E}/guadagno?${parte(p)}`),
+  /** A011: la forza che il guadagno dà adesso a un portatore, e a quanto arriva il punto dopo */
+  puntiGuadagno: (p: Parte) => request<PuntoGuadagno[]>("GET", `${E}/guadagno/punti?${parte(p)}`),
   vociGuadagno: () => request<VociGuadagno>("GET", "/catalogo/voci-guadagno"),
   creaVoceGuadagno: (b: VoceGuadagnoCorpo) => request<VociGuadagno>("POST", "/catalogo/voci-guadagno", b),
   modificaVoceGuadagno: (id: number, b: Partial<VoceGuadagnoCorpo> & { archiviata?: boolean; sposta?: -1 | 1 }) =>
@@ -63,5 +68,7 @@ export const economiaApi = {
     request<Mondo>("POST", `${E}/mondo/pressione`, { luogo_id, categoria_id, valore, motivo }),
   giro: (categoriaId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/categorie/${enc(categoriaId)}`, { valore }),
   peso: (misuraId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/misure/${enc(misuraId)}`, { valore }),
+  /** A011: gli scambi e le correzioni che hanno mosso un mercato, dal più recente */
+  mosse: (luogoId: number, categoriaId: number) => request<MosseMercato>("GET", `${E}/mondo/mosse?luogo_id=${enc(luogoId)}&categoria_id=${enc(categoriaId)}`),
   ricostruisci: () => request<Risposte["RicostruzioneMercato"]>("POST", `${E}/mondo/ricostruisci`),
 };

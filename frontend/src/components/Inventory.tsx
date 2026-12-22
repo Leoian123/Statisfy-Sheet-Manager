@@ -7,11 +7,12 @@
 // passa a un altro PG e butta le copie del suo PG (D180: «Passa», «Butta» su ogni riga).
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
-import { economiaApi, type Ricchezza } from "../api/economia";
+import { economiaApi, type PuntoGuadagno, type Ricchezza } from "../api/economia";
 import { oggettiApi, type BersaglioUso } from "../api/oggetti";
 import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { testoRicchezza } from "../lib/economia";
+import { testoPunto } from "../lib/guadagno";
 import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { SchedaOggetto } from "./oggetti/SchedaOggetto";
@@ -44,6 +45,13 @@ export function Inventory({ c, onChange, master, onReload }: {
     return () => { vivo = false; };
   }, [c.id, firmaBorsa]);
   const ric = ricchezza ? testoRicchezza(ricchezza) : null;
+  // A011: la forza che il guadagno dà adesso, e a quanto arriva il punto dopo; la legge chi legge il guadagno
+  const [punti, setPunti] = useState<PuntoGuadagno[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    economiaApi.puntiGuadagno({ tipo: "pg", id: c.id }).then((r) => { if (vivo) setPunti(r); }, () => { if (vivo) setPunti([]); });
+    return () => { vivo = false; };
+  }, [c.id, firmaBorsa]);
   const [busy, setBusy] = useState(false);
   const [uso, setUso] = useState<IstanzaOggetto | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -143,6 +151,7 @@ export function Inventory({ c, onChange, master, onReload }: {
       {inScheda && <SchedaOggetto x={inScheda} slot={slotDefs} chiudi={() => setScheda(null)} />}
       <p className="small muted">{oggetti.length} {oggetti.length === 1 ? "oggetto" : "oggetti"}{peso ? ` · ${nf(peso)} kg` : ""}</p>
       {ric && <p className="small inv-ricchezza" title="Il valore di ciò che ha, nella moneta di conto (D610)">{ric.testo}{ric.dettaglio && <span className="xs muted"> · {ric.dettaglio}</span>}</p>}
+      {punti.map((p, i) => <p key={i} className="small inv-ricchezza" title={`«${p.abilita}»: 1 ogni ${p.ogni} di «${p.voce.nome}». Lo status prende questa forza alla conclusione del prossimo scambio.`}>{testoPunto(p)}</p>)}
       {slotDefs.length > 0 && (
         <fieldset className="ab-gruppo" title="Il manichino: dove sono indossati gli oggetti. Uno slot, un'istanza">
           <legend className="label">Indossato</legend>

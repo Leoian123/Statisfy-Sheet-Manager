@@ -420,6 +420,23 @@ def calcolata(db: Session, luogo_id: int | None = None) -> dict[tuple[int, int],
     nell'ordine dell'ora (D269). Gli scambi annullati e i loro annullamenti non contano. `luogo_id` = solo quel luogo
     di mercato. Non scrive nulla."""
     L = _Letture(db)
+    stato: dict[tuple[int, int], tuple[Fraction, int]] = {}
+    for f in _in_ordine(db, luogo_id):
+        if isinstance(f, PressioneRitocco):
+            stato[(f.possedimento_id, f.categoria_id)] = (frazione(f.valore), int(f.ora_gioco or 0))
+            continue
+        luogo, delta = _delta(db, f, L)
+        if luogo is None or (luogo_id is not None and luogo.id != luogo_id):
+            continue
+        for cat, n in delta.items():
+            p, ora = stato.get((luogo.id, cat), (Fraction(0), f.ora_mondo))
+            p = riassorbi(p, tratti(db, luogo, cat, ora, f.ora_mondo), f.ora_mondo - ora, L.giro(luogo, cat))
+            stato[(luogo.id, cat)] = (p + n, f.ora_mondo)
+    return stato
+
+
+def _in_ordine(db: Session, luogo_id: int | None = None) -> list:
+    """Gli scambi che contano e i ritocchi del Master, nell'ordine di scrittura (vedi `calcolata`)."""
     fuori = registro.fuori_conto(db)
     fatti: list[tuple[tuple, object]] = []
     for s in db.scalars(select(Scambio).where(Scambio.prezzo.is_not(None), Scambio.possedimento_id.is_not(None),
@@ -432,19 +449,26 @@ def calcolata(db: Session, luogo_id: int | None = None) -> dict[tuple[int, int],
         q = q.where(PressioneRitocco.possedimento_id == luogo_id)
     for r in db.scalars(q):
         fatti.append(((r.dopo_scambio_id or 0, 1, r.id), r))
-    stato: dict[tuple[int, int], tuple[Fraction, int]] = {}
-    for _, f in sorted(fatti, key=lambda x: x[0]):
+    return [f for _, f in sorted(fatti, key=lambda x: x[0])]
+
+
+def mosse(db: Session, luogo_id: int, categoria_id: int, limite: int = 50) -> tuple[list[dict], int]:
+    """**Che cosa ha mosso un mercato** (A011: «ogni riga apre gli scambi che l'hanno mossa»): gli scambi che hanno
+    premuto su quella categoria in quel luogo, con il valore di cui hanno premuto, e le correzioni del Master, dal più
+    recente; e quanti ne restano fuori oltre `limite`. Sono gli stessi fatti di `calcolata`. Non scrive nulla."""
+    luogo = _luogo(db, luogo_id)
+    L = _Letture(db)
+    out: list[dict] = []
+    for f in _in_ordine(db, luogo.id):
         if isinstance(f, PressioneRitocco):
-            stato[(f.possedimento_id, f.categoria_id)] = (frazione(f.valore), int(f.ora_gioco or 0))
+            if f.categoria_id == categoria_id:
+                out.append({"scambio": None, "ritocco": f, "preme": None})
             continue
-        luogo, delta = _delta(db, f, L)
-        if luogo is None or (luogo_id is not None and luogo.id != luogo_id):
-            continue
-        for cat, n in delta.items():
-            p, ora = stato.get((luogo.id, cat), (Fraction(0), f.ora_mondo))
-            p = riassorbi(p, tratti(db, luogo, cat, ora, f.ora_mondo), f.ora_mondo - ora, L.giro(luogo, cat))
-            stato[(luogo.id, cat)] = (p + n, f.ora_mondo)
-    return stato
+        dove, delta = _delta(db, f, L)
+        if dove is not None and dove.id == luogo.id and categoria_id in delta:
+            out.append({"scambio": f, "ritocco": None, "preme": delta[categoria_id]})
+    out.reverse()
+    return out[:limite], max(0, len(out) - limite)
 
 
 def ricostruisci(db: Session, luogo_id: int | None = None) -> int:

@@ -50,3 +50,8 @@ export function corpoLuoghi(mercato: BozzaMercato[], misure: BozzaMisura[]): Luo
 
 /** «+25%», «−12,5%»: di quanto una riga sposta il prezzo. */
 export const testoVale = (vale: number): string => `${vale >= 0 ? "+" : "−"}${Math.abs(vale).toLocaleString("it-IT")}%`;
+
+/** Di chi è l'evento nuovo che un'altra pagina chiede al calendario (`?nuovo=`): «mondo», «luogo:3»… Vuoto se non vale. */
+export function chiDaParametro(x: string | null | undefined): string | null {
+  return x != null && /^(mondo|(luogo|organizzazione|pg):[1-9]\d*)$/.test(x) ? x : null;
+}

@@ -690,3 +690,27 @@ def test_il_seme_ha_un_villaggio_e_una_capitale_con_il_loro_mercato(client, mast
     righe = _ok(client.get(M, headers=master))["righe"]
     assert {r["luogo"]["nome"] for r in righe} >= {"Lumengarde", "Alba Chiara"}
     assert all(r["pressione"] == 0 and r["torna_in"] is None for r in righe)
+
+
+def test_ogni_riga_apre_cio_che_l_ha_mossa(client, master, mondo):
+    """A011: dalla riga di un mercato il Master legge gli scambi che l'hanno mossa, con quanto hanno premuto, e le sue
+    correzioni, dal più recente. Uno scambio annullato non c'è più; un giocatore non legge nulla."""
+    with SessionLocal() as db:
+        m = _apri(db, mondo, 1500)
+        V = float(_in_valore(db, m, 1))
+    chi = {"luogo_id": m["citta"], "categoria_id": m["cat"]}
+    assert _ok(client.get(f"{M}/mosse", headers=master, params=chi)) == {"mosse": [], "altre": 0}
+    primo = _scambia(client, master, _compra(m, 4))
+    _ok(client.post(f"{M}/pressione", headers=master, json={**chi, "valore": 2 * V, "motivo": "Una carovana"}))
+    secondo = _scambia(client, master, _vende(m, 3))
+    x = _ok(client.get(f"{M}/mosse", headers=master, params=chi))
+    assert x["altre"] == 0
+    assert [(f["scambio"]["id"] if f["scambio"] else None, f["ritocco"]["motivo"] if f["ritocco"] else None)
+            for f in x["mosse"]] == [(secondo, None), (None, "Una carovana"), (primo, None)]
+    assert [f["preme"] for f in x["mosse"]] == [pytest.approx(-3 * V), None, pytest.approx(4 * V)]
+    _ok(client.post(f"{E}/scambi/{secondo}/annulla", headers=master))
+    x = _ok(client.get(f"{M}/mosse", headers=master, params=chi))
+    assert [f["scambio"]["id"] for f in x["mosse"] if f["scambio"]] == [primo]
+    assert client.get(f"{M}/mosse", headers=master, params={**chi, "luogo_id": 999999}).status_code == 404
+    from conftest import login
+    assert client.get(f"{M}/mosse", headers=login(client, "giocatore1"), params=chi).status_code == 403

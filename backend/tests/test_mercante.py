@@ -402,3 +402,29 @@ def test_il_seme_da_solo_tiene_il_costo(tmp_path):
         r = subprocess.run([sys.executable, *comando], env=amb, capture_output=True, text=True,
                            cwd=Path(__file__).resolve().parents[1])
         assert r.returncode == 0, r.stderr[-2000:]
+
+
+def test_il_prossimo_punto_si_legge(client, master, mercante):
+    """A011: «Fiuto per gli affari: +3 (Guadagno 340, prossimo punto a 400)». La forza è quella della formula sulla
+    voce di adesso; al tetto non c'è un punto dopo. Lo legge chi legge il guadagno."""
+    m = mercante
+    chi = {"tipo": "pg", "id": KELVIN}
+
+    def letto() -> dict:
+        (p,) = _ok(client.get(f"{E}/guadagno/punti", headers=master, params=chi))
+        return p
+    with SessionLocal() as db:
+        g = _vale(db, m["voce"], _k(db))
+    p = letto()
+    assert (p["abilita"], p["status"], p["voce"]["id"], p["ogni"]) == ("Fiuto per gli affari", "Fiuto di prova", m["voce"], 10)
+    assert (p["valore"], p["forza"], p["prossimo"]) == (pytest.approx(g), floor(g / 10), (floor(g / 10) + 1) * 10)
+    _a_mano(client, master, m, dai=[(m["corona"], 23)], chiedi=[(m["spada"], 1)])
+    with SessionLocal() as db:
+        g = _vale(db, m["voce"], _k(db))
+        assert _forza(db, m["fiuto"], _k(db).portatore_id) == letto()["forza"] == floor(g / 10)
+    assert letto()["prossimo"] == (floor(g / 10) + 1) * 10 > g
+    _a_mano(client, master, m, dai=[(m["corona"], 90)], chiedi=[(m["spada"], 1)])
+    assert (letto()["forza"], letto()["prossimo"]) == (5, None)  # al tetto
+    from conftest import login
+    assert _ok(client.get(f"{E}/guadagno/punti", headers=login(client, "giocatore1"), params=chi))[0]["forza"] == 5
+    assert client.get(f"{E}/guadagno/punti", headers=login(client, "giocatore2"), params=chi).status_code == 404

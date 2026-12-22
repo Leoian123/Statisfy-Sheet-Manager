@@ -53,7 +53,9 @@ function Pillola({ c, x, adesso, scelta, onApri, mostraOra = true }: {
   );
 }
 
-export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIniziale?: number | null }) {
+export function VistaCalendario({ master, pgIniziale, nuovoDi, onNuovoAperto }: {
+  master: boolean; pgIniziale?: number | null; nuovoDi?: string | null; onNuovoAperto?: () => void;
+}) {
   const { chars, versioneCalendari } = useAppData();
   const [calId, setCalId] = useState<number | null>(null);
   const cal: Calendario | null = useMemo(() => (versioneCalendari >= 0 ? calendari().find((c) => c.id === calId) ?? principale() : null),
@@ -65,7 +67,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
   const [lettura, setLettura] = useState<Lettura | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [aperta, setAperta] = useState<VoceCalendario | null>(null);
-  const [modulo, setModulo] = useState<{ evento: Innesco | null; ora: number } | null>(null);
+  const [modulo, setModulo] = useState<{ evento: Innesco | null; ora: number; chi?: string } | null>(null);
   const [eventi, setEventi] = useState<Innesco[]>([]);  // gli eventi che chi guarda può cambiare
   const [organizzazioni, setOrganizzazioni] = useState<Scelta[]>([]);
   const [luoghi, setLuoghi] = useState<Scelta[]>([]);  // D641: un evento può essere di un luogo
@@ -108,6 +110,13 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
     [cal, giorni, lettura]);
   const eventoDi = (v: VoceCalendario): Innesco | null =>
     v.genere === "evento" && v.dato.tipo === "innesco" ? eventi.find((i) => i.id === v.dato.id) ?? null : null;
+
+  // un'altra pagina chiede un evento nuovo di qualcuno (`?nuovo=`): la maschera si apre una volta, su adesso
+  const pronto = cal != null && cursore != null && lettura != null;
+  useEffect(() => {
+    if (!nuovoDi || !pronto) return;
+    setAperta(null); setModulo({ evento: null, ora: adesso, chi: nuovoDi }); onNuovoAperto?.();
+  }, [nuovoDi, pronto]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cal) return <p className="small muted">Nessun calendario: il Master li crea in Catalogo → Calendari.</p>;
   if (!cursore) return err ? <InlineError message={err} /> : <Loading />;
@@ -224,7 +233,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
       <header className="win-h">{modulo.evento ? "Cambia l'evento" : "Nuovo evento"}</header>
       <div className="win-b">
         {master
-          ? <EventoMaster key={modulo.evento?.id ?? `n${modulo.ora}`} evento={modulo.evento} ora={modulo.ora} pg={pg} organizzazioni={organizzazioni} luoghi={luoghi} onFatto={fatto} onAnnulla={() => setModulo(null)} />
+          ? <EventoMaster key={modulo.evento?.id ?? `n${modulo.ora}`} evento={modulo.evento} ora={modulo.ora} pg={pg} organizzazioni={organizzazioni} luoghi={luoghi} chiIniziale={modulo.chi} onFatto={fatto} onAnnulla={() => setModulo(null)} />
           : <EventoGiocatore key={modulo.evento?.id ?? `n${modulo.ora}`} evento={modulo.evento} ora={modulo.ora} pg={pg} pgId={pgVista} onFatto={fatto} onAnnulla={() => setModulo(null)} />}
       </div>
     </aside>

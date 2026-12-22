@@ -2,12 +2,14 @@
  * Economia · Mondo (D607; A011 §6). Solo il Master. Per ogni luogo con una taglia e ogni categoria di mercato: il giro
  * d'affari, la scorta, la pressione di adesso, di quanto il prezzo è spostato e fra quanto torna al suo valore. Il
  * Master scrive la pressione (zero = la azzera) con un motivo, e ciò che fa il mercato: quanto pesa ogni misura nella
- * taglia dei luoghi, quanto gira ogni categoria. Nessun conto qui: i numeri arrivano dal server.
+ * taglia dei luoghi, quanto gira ogni categoria. Ogni riga apre gli scambi e le correzioni che l'hanno mossa, e «Nuovo
+ * evento» porta al calendario con il luogo scelto (D641). Nessun conto qui: i numeri arrivano dal server.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { economiaApi, type MercatoRiga, type Mondo as Dati } from "../../api/economia";
-import { numeroScritto, testoNumero, testoPressione, testoSegue, testoSpostamento, valoreDiMercato } from "../../lib/economia";
+import { economiaApi, type MercatoRiga, type Mondo as Dati, type MosseMercato } from "../../api/economia";
+import { numeroScritto, testoNumero, testoPressione, testoSegue, testoSpostamento, titoloScambio, valoreDiMercato } from "../../lib/economia";
 import { durataBreve, testoOrologio } from "../../lib/missioni";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
@@ -36,6 +38,35 @@ function Scrivi({ r, onScrivi }: { r: MercatoRiga; onScrivi: (valore: number, mo
   );
 }
 
+/** Ciò che ha mosso la riga: gli scambi, con quanto hanno premuto, e le correzioni del Master, dal più recente. */
+function Mosse({ r }: { r: MercatoRiga }) {
+  const [dati, setDati] = useState<MosseMercato | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    economiaApi.mosse(r.luogo.id, r.categoria.id).then((x) => { if (vivo) setDati(x); }, (e) => { if (vivo) setErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [r.luogo.id, r.categoria.id, r.pressione]);
+  if (err) return <InlineError message={err} />;
+  if (dati == null) return <Loading />;
+  if (dati.mosse.length === 0) return <p className="small muted">Nessuno scambio e nessuna correzione hanno mosso questo mercato.</p>;
+  return (
+    <div className="stack">
+      <ul className="ec-reg scroll-y">{dati.mosse.map((m, i) => m.scambio
+        ? <li key={`s${m.scambio.id}`} className="ec-reg-riga">
+          <div className="ec-reg-h"><span className="ec-reg-t small">{titoloScambio(m.scambio)}</span>
+            <span className="xs muted ec-reg-q">{m.scambio.ora_gioco != null ? testoOrologio(m.scambio.ora_gioco) : ""}</span></div>
+          <div className="xs muted">n. {m.scambio.id} · ha premuto di {testoPressione(m.preme ?? 0)}</div></li>
+        : m.ritocco && <li key={`r${i}`} className="ec-reg-riga">
+          <div className="ec-reg-h"><span className="ec-reg-t small">Correzione del Master: «{m.ritocco.motivo}»</span>
+            <span className="xs muted ec-reg-q">{m.ritocco.ora_gioco != null ? testoOrologio(m.ritocco.ora_gioco) : ""}</span></div>
+          <div className="xs muted">pressione scritta a {testoPressione(m.ritocco.valore)} · da qui il conto riparte</div></li>)}</ul>
+      {dati.altre > 0 && <p className="xs muted">Altri {dati.altre} più vecchi non sono nell'elenco.</p>}
+      <p className="xs muted">Ogni scambio si apre per intero nel <Link to="/economia?vista=registro">Registro</Link>, con il suo numero.</p>
+    </div>
+  );
+}
+
 function Numero({ id, nome, valore, etichetta, onSalva }: { id: string; nome: string; valore: number | null; etichetta: string; onSalva: (v: number | null) => void }) {
   const [testo, setTesto] = useState(valore == null ? "" : String(valore));
   const v = valoreDiMercato(testo);
@@ -54,6 +85,7 @@ export function Mondo() {
   const toast = useToast();
   const [dati, setDati] = useState<Dati | null>(null);
   const [aperto, setAperto] = useState<string | null>(null);
+  const [mosse, setMosse] = useState<string | null>(null);
   const [luogo, setLuogo] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
@@ -79,6 +111,9 @@ export function Mondo() {
           <select className="input" id="ec-mondo-luogo" value={luogo} onChange={(e) => setLuogo(e.target.value)}>
             <option value="">tutti</option>{luoghi.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></div>
         <span className="xs muted">Orologio del mondo: {testoOrologio(dati.ora)}</span>
+        <Link className="btn tv-mini" to={`/master/calendario?nuovo=${luogo ? `luogo:${luogo}` : "mondo"}`}
+          title="Una carestia, una fiera, una peste: un evento che, mentre dura, cambia ciò che il luogo cerca o produce e le sue misure">
+          Nuovo evento{luogo ? ` di ${luoghi.find(([id]) => String(id) === luogo)?.[1] ?? "questo luogo"}` : ""}…</Link>
       </div>
       {righe.length === 0
         ? <p className="small muted">Nessun mercato: serve un luogo con una misura che pesa nella taglia, e una categoria con un giro.</p>
@@ -95,9 +130,12 @@ export function Mondo() {
                 <td className="ec-n">{testoPressione(r.pressione)}</td>
                 <td className={`ec-n${r.spostamento > 0 ? " ec-su" : r.spostamento < 0 ? " ec-giu" : ""}`}>{testoSpostamento(r.spostamento)}</td>
                 <td className="ec-n">{r.torna_in != null ? durataBreve(r.torna_in) : "—"}</td>
-                <td><button type="button" className="btn tv-mini" aria-expanded={aperto === k} onClick={() => setAperto(aperto === k ? null : k)}>Pressione</button></td>
+                <td><button type="button" className="btn tv-mini" aria-expanded={aperto === k} onClick={() => { setAperto(aperto === k ? null : k); setMosse(null); }}>Pressione</button>
+                  <button type="button" className="btn tv-mini" aria-expanded={mosse === k} title="Gli scambi e le correzioni che hanno mosso questo mercato"
+                    onClick={() => { setMosse(mosse === k ? null : k); setAperto(null); }}>Scambi</button></td>
               </tr>,
               aperto === k && <tr key={`${k}-s`}><td colSpan={8}><Scrivi r={r} onScrivi={(valore, motivo) => { void fai(() => economiaApi.pressione(r.luogo.id, r.categoria.id, valore, motivo), `${r.luogo.nome}, «${r.categoria.nome}»: ${testoPressione(valore)}`); setAperto(null); }} /></td></tr>,
+              mosse === k && <tr key={`${k}-m`}><td colSpan={8}><Mosse r={r} /></td></tr>,
             ];
           })}</tbody></table></div>}
 

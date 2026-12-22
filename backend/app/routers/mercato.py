@@ -6,6 +6,7 @@ nell'anteprima del suo scambio, e nient'altro.
 - `POST /api/economia/mondo/pressione` → il Master scrive la pressione di un mercato, in valore (0 = la azzera), con un motivo.
 - `PUT /api/economia/mondo/categorie/{id}` → il giro di una categoria di oggetti (vuoto = non è più di mercato).
 - `PUT /api/economia/mondo/misure/{id}` → il peso di una misura nella taglia dei luoghi (vuoto = non conta).
+- `GET /api/economia/mondo/mosse?luogo_id=&categoria_id=` → gli scambi e le correzioni che hanno mosso quel mercato.
 - `POST /api/economia/mondo/ricostruisci` → riscrive la memoria della pressione dal registro.
 """
 from __future__ import annotations
@@ -14,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import mercato
+from .. import mercato, scambi
 from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
@@ -43,6 +44,19 @@ def _errore(e: Exception) -> HTTPException:
 @router.get("", responses=RISP.forma(RISP.Mondo))
 def mondo(_: User = Depends(require_master), db: Session = Depends(get_db)):
     return mercato.mondo(db)
+
+
+@router.get("/mosse", responses=RISP.forma(RISP.MosseMercato))
+def mosse(luogo_id: int, categoria_id: int, user: User = Depends(require_master), db: Session = Depends(get_db)):
+    try:
+        fatti, altre = mercato.mosse(db, luogo_id, categoria_id)
+    except mercato.MercatoNonValido as e:
+        raise _errore(e) from None
+    return {"altre": altre, "mosse": [
+        {"scambio": scambi.scambio_out(db, user, f["scambio"]) if f["scambio"] is not None else None,
+         "ritocco": {"motivo": r.motivo, "valore": r.valore, "ora_gioco": r.ora_gioco, "at": r.at}
+         if (r := f["ritocco"]) is not None else None,
+         "preme": float(f["preme"]) if f["preme"] is not None else None} for f in fatti]}
 
 
 @router.post("/pressione", responses=RISP.forma(RISP.Mondo))

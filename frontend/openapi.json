@@ -2950,6 +2950,25 @@
     }
    }
   },
+  "/api/economia/guadagno/punti": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PuntoGuadagno"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/economia/luoghi": {
    "get": {
     "responses": {
@@ -3026,6 +3045,22 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/mosse": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MosseMercato"
         }
        }
       }
@@ -30899,6 +30934,69 @@
      "quantita"
     ]
    },
+   "MossaMercato": {
+    "properties": {
+     "scambio": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScambioRegistro"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoPressione"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "da una correzione il conto della pressione riparte dal suo valore"
+     },
+     "preme": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di quanto lo scambio ha premuto, in valore: più di zero comprata, meno di zero venduta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambio",
+     "ritocco",
+     "preme"
+    ],
+    "description": "Un fatto che ha mosso un mercato: uno scambio, o una correzione del Master (uno dei due)."
+   },
+   "MosseMercato": {
+    "properties": {
+     "mosse": {
+      "items": {
+       "$ref": "#/components/schemas/MossaMercato"
+      },
+      "type": "array"
+     },
+     "altre": {
+      "type": "integer",
+      "description": "quante più vecchie non sono nell'elenco"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mosse",
+     "altre"
+    ],
+    "description": "A011: gli scambi che hanno mosso una riga della vista Mondo, dal più recente."
+   },
    "MovimentoRegistro": {
     "properties": {
      "id": {
@@ -36139,6 +36237,60 @@
      "dettagli",
      "note"
     ]
+   },
+   "PuntoGuadagno": {
+    "properties": {
+     "abilita": {
+      "type": "string"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "lo status che l'effetto applica; vuoto = l'effetto fa altro"
+     },
+     "voce": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "valore": {
+      "type": "number",
+      "description": "quanto vale la voce adesso"
+     },
+     "ogni": {
+      "type": "number"
+     },
+     "forza": {
+      "type": "number",
+      "description": "la forza che la formula dà adesso; lo status addosso la prende al prossimo scambio (D633)"
+     },
+     "prossimo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "a quanto deve arrivare la voce per il punto dopo; vuoto = è al tetto"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita",
+     "status",
+     "voce",
+     "valore",
+     "ogni",
+     "forza",
+     "prossimo"
+    ],
+    "description": "La forza che una voce del guadagno dà adesso per un'abilità passiva, e quanto manca al prossimo punto (D634)."
    },
    "Pvp": {
     "type": "string",

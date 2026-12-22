@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .base import Forma, campo
 from .comuni import Breve
+from .economia import ScambioRegistro
 
 
 class RitoccoPressione(Forma):
@@ -60,3 +61,16 @@ class Mondo(Forma):
 class RicostruzioneMercato(Forma):
     righe: int = campo("quante pressioni restano scritte")
     mondo: Mondo
+
+
+class MossaMercato(Forma):
+    """Un fatto che ha mosso un mercato: uno scambio, o una correzione del Master (uno dei due)."""
+    scambio: ScambioRegistro | None
+    ritocco: RitoccoPressione | None = campo("da una correzione il conto della pressione riparte dal suo valore")
+    preme: float | None = campo("di quanto lo scambio ha premuto, in valore: più di zero comprata, meno di zero venduta")
+
+
+class MosseMercato(Forma):
+    """A011: gli scambi che hanno mosso una riga della vista Mondo, dal più recente."""
+    mosse: list[MossaMercato]
+    altre: int = campo("quante più vecchie non sono nell'elenco")

@@ -10,6 +10,8 @@ dalle offerte al prezzo (`/api/offerte`, D619); qui sta ciò che si legge e l'an
 - `GET /api/economia/ricchezza?tipo=&id=` → il valore di ciò che un portatore ha (D610); il giocatore solo dei suoi PG.
 - `GET /api/economia/guadagno?tipo=&id=` → le voci del guadagno di un portatore (D610), con gli scambi da cui vengono e
   il costo di ciò che ha; il giocatore solo dei suoi PG, il Master di tutti.
+- `GET /api/economia/guadagno/punti?tipo=&id=` → per ogni abilità passiva che legge una voce del guadagno (D634): la
+  forza che ne viene adesso e a quanto la voce deve arrivare per il punto dopo.
 - `GET /api/economia/luoghi` → i luoghi fra cui il Master sceglie quello di uno scambio (D605).
 - **Le scadenze** (D612, D624–D627; app/scadenze.py): i pagamenti che scattano sull'orologio.
   `GET /api/economia/scadenze?pg_id=` → {ora_gioco, scadenze}: il Master tutte (o quelle che toccano un PG), il
@@ -29,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import catalogo, offerte as OF
+from .. import catalogo, dopo_scambio, offerte as OF
 from .. import inneschi as IN
 from .. import png_nomi, prezzi, rotte, scambi, scambio_visto, visione
 from .. import lettura_guadagno as LG
@@ -174,6 +176,15 @@ def guadagno(tipo: TipoParte, id: int, user: User = Depends(current_user), db: S
     png = [db.get(Npc, i) for i in {f["controparte"]["id"] for f in out["fatti"]
                                     if f["controparte"] is not None and f["controparte"]["tipo"] == "npc"}]
     return _maschera(db, user, out, p if isinstance(p, Character) else None, png)
+
+
+@router.get("/guadagno/punti", responses=RISP.forma(list[RISP.PuntoGuadagno]))
+def punti_del_guadagno(tipo: TipoParte, id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """La forza che il guadagno dà a un portatore e quanto manca al prossimo punto; chi lo legge è chi legge il guadagno."""
+    p = _parte(db, tipo, id)
+    if not OF._decide(user, p):
+        raise HTTPException(404, "Non trovato.")
+    return dopo_scambio.punti(db, p)
 
 
 @router.get("/luoghi", responses=RISP.forma(list[RISP.LuogoScambio]))

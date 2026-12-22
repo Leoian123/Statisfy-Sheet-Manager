@@ -239,6 +239,17 @@ class CostoDiCioCheHa(Forma):
     ignote: int = campo("copie il cui costo non è definito (D6)")
 
 
+class PuntoGuadagno(Forma):
+    """La forza che una voce del guadagno dà adesso per un'abilità passiva, e quanto manca al prossimo punto (D634)."""
+    abilita: str
+    status: str | None = campo("lo status che l'effetto applica; vuoto = l'effetto fa altro")
+    voce: Breve
+    valore: float = campo("quanto vale la voce adesso")
+    ogni: float
+    forza: float = campo("la forza che la formula dà adesso; lo status addosso la prende al prossimo scambio (D633)")
+    prossimo: float | None = campo("a quanto deve arrivare la voce per il punto dopo; vuoto = è al tetto")
+
+
 class Guadagno(Forma):
     """D610: il guadagno di un portatore, riletto dal registro."""
     adesso: int = campo("il presente di chi si legge, da cui si contano i periodi")
