@@ -13,7 +13,7 @@ export function Anteprima({ an }: { an: AnteprimaScambio }) {
       <div className="ec-ante-h small">
         <b>{an.agisce.nome}</b> ⇄ <b>{an.controparte.nome}</b>
         {an.luogo ? <span className="muted" title={an.luogo_scritto ? "Il luogo lo ha scritto il Master" : "Il luogo è quello della controparte"}> · a {an.luogo.nome}</span>
-          : <span className="muted" title="Senza un luogo non ci sono le righe del regno e dei prezzi del luogo"> · luogo non detto</span>}
+          : <span className="muted" title="Il luogo non è scritto, o il tuo personaggio non lo conosce"> · luogo non detto</span>}
       </div>
       {an.righe.length > 0 && (
         <div className="ec-righe scroll-y">

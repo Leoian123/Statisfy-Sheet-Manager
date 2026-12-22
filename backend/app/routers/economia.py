@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from .. import catalogo, offerte as OF
 from .. import inneschi as IN
-from .. import png_nomi, prezzi, rotte, scambi
+from .. import png_nomi, prezzi, rotte, scambi, scambio_visto, visione
 from .. import lettura_guadagno as LG
 from .. import registro as RG
 from .. import scadenze as SC
@@ -59,6 +59,14 @@ def _maschera(db: Session, user: User, x, pg: Character | None, png: list):
     return png_nomi.Nomi(db, pg).maschera(x, testi=png)
 
 
+def _scambi_visti(db: Session, user: User, x: list[dict], pg: Character | None) -> list[dict]:
+    """Gli scambi del registro come li legge chi chiede: il giocatore, con ciò che il suo PG conosce (D640)."""
+    if user.role == "master" or not x:
+        return x
+    lettore = png_nomi.Nomi(db, pg).lettore or visione.Lettore(db)
+    return [scambio_visto.scambio(db, user, lettore, s) for s in x]
+
+
 def _png_di(db: Session, x: dict) -> list:
     ids = {p["id"] for s in x.get("scambi", [x]) for p in (s.get("agisce"), s.get("controparte"))
            if p is not None and p["tipo"] == "npc"}
@@ -78,6 +86,7 @@ def registro(pg_id: int | None = Query(None), limit: int = Query(60, ge=1, le=20
         portatori = _portatori(db, [pg.id] if pg is not None else suoi)
         pg = pg or (db.get(Character, suoi[0]) if suoi else None)
     out = scambi.registro_per(db, user, portatori, limite=limit)
+    out["scambi"] = _scambi_visti(db, user, out["scambi"], pg)
     return _maschera(db, user, out, pg, _png_di(db, out))
 
 
@@ -105,6 +114,7 @@ def annulla(sid: int, user: User = Depends(current_user), db: Session = Depends(
     x = scambi.scambio_out(db, user, nuovo)
     pg = next((p for p in (PT.entita(db, nuovo.agisce_portatore_id), PT.entita(db, nuovo.controparte_portatore_id))
                if isinstance(p, Character) and p.owner_id == user.id), None)
+    x = _scambi_visti(db, user, [x], pg)[0]
     return _maschera(db, user, {"scambio": x, "note": note}, pg, _png_di(db, x))
 
 

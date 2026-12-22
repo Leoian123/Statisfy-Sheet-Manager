@@ -23,12 +23,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import offerte as OF
-from .. import oggetti, png_nomi, scambi, valute
+from .. import oggetti, png_nomi, scambi, scambio_visto, valute
 from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
-from ..models import Character, Npc, User
+from ..models import Character, Npc, Possedimento, User
 
 router = APIRouter(prefix="/api/offerte", tags=["offerte"])
 
@@ -77,7 +77,12 @@ def _per_giocatore(db: Session, user: User, o, pg_id: int | None = None) -> dict
         return x
     pg = db.get(Character, pg_id) if pg_id is not None else next(
         (p for p in (OF.da_di(db, o), OF.a_di(db, o)) if isinstance(p, Character) and p.owner_id == user.id), None)
-    return png_nomi.Nomi(db, pg).maschera(x) if pg is not None else x
+    if pg is None:
+        return x
+    nomi = png_nomi.Nomi(db, pg)
+    if o.possedimento_id is not None:  # D640
+        x = scambio_visto.offerta(nomi.lettore, db.get(Possedimento, o.possedimento_id), x)
+    return nomi.maschera(x)
 
 
 def _puo_offrire(db: Session, user: User, data: OF.OffertaIn) -> None:
@@ -92,13 +97,16 @@ def _puo_offrire(db: Session, user: User, data: OF.OffertaIn) -> None:
 
 
 def _anteprima_per(db: Session, user: User, an: scambi.Anteprima) -> dict:
-    """D508: l'anteprima con i nomi dei PNG che il PG del giocatore conosce."""
+    """L'anteprima come la legge chi la chiede: il giocatore, con ciò che il suo PG conosce (D508, D640)."""
     x = scambi.out(db, an)
     if user.role == "master":
         return x
     pg = next((p for p in (an.proposta.da, an.proposta.a) if isinstance(p, Character) and p.owner_id == user.id), None)
     png = [p for p in (an.proposta.da, an.proposta.a) if isinstance(p, Npc)]
-    return png_nomi.Nomi(db, pg).maschera(x, testi=png) if pg is not None else x
+    if pg is None:
+        raise OF.OffertaNonPermessa("L'anteprima la legge chi ha un personaggio fra le due parti.")
+    nomi = png_nomi.Nomi(db, pg)
+    return nomi.maschera(scambio_visto.anteprima(db, user, nomi.lettore, an, x), testi=png)
 
 
 @router.post("/anteprima", responses=RISP.forma(RISP.AnteprimaScambio))

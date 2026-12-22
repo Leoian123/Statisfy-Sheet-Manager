@@ -10977,14 +10977,23 @@
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "vuoto = non c'è, o il PG di chi legge non lo conosce (D640)"
      },
      "luogo_scritto": {
       "type": "boolean",
       "description": "il luogo lo ha scritto il Master; altrimenti è quello della controparte"
      },
      "scarto": {
-      "$ref": "#/components/schemas/ScartoScambio"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScartoScambio"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = il PG di chi legge non conosce il Commercio dell'altro (D640)"
      },
      "voci": {
       "items": {

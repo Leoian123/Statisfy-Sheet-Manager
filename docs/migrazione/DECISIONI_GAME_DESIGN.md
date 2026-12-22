@@ -6458,6 +6458,8 @@ L'autore (22/12): «Una sola, la più stretta». Precisa D607:
 
 ## D629 — Del mercato il giocatore vede la riga nell'anteprima
 
+> **Precisata da D640.** Il nome del luogo si legge se il personaggio lo conosce.
+
 L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
 
 - Nell'anteprima del suo scambio il giocatore legge la riga del mercato: **il luogo, la categoria e di quanto il prezzo
@@ -6468,6 +6470,8 @@ L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
 ---
 
 ## D630 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
+
+> **Precisata da D640.** La forma del giro è confermata: due numeri del Master.
 
 L'autore (22/12), sulla formula del giro: «la formula deve poter cambiare in base ad un'eventuale passiva di
 organizzazione (che ne so "stagione del raccolto" il regno di Valeria produce il doppio di scorte fino a data x) o in
@@ -6565,5 +6569,17 @@ L'autore (22/12) ha scelto fra le opzioni proposte: «Entro il costo del viaggio
   48, se varrebbe 60 scende a 52.
 - **Ciò che il luogo produce, cerca o rincara conta ancora**, dentro il margine.
 - Un luogo lontanissimo ha un margine così largo che non cambia quasi nulla.
+
+---
+
+## D640 — Di uno scambio il giocatore non legge ciò che il suo personaggio non conosce
+
+L'autore (22/12) ha letto le 49 letture di chi ha costruito il motore economico. Alla proposta di confermarle tutte
+tranne la 5, e di correggere quella, ha risposto: «Sì, correggi la 5».
+
+- **Le letture 1–4 e 6–49 sono confermate**, e così la forma del giro: due numeri che il Master scrive, il peso di una
+  misura e il giro di una categoria (chiude ciò che D630 aveva rimandato).
+- **La 5 è corretta** (D354): il giocatore vede sempre il prezzo finale, ma non le righe che rivelano ciò che il suo
+  personaggio non conosce: il luogo della controparte, il suo regno, il Commercio. Precisa D605 e D629.
 
 ---

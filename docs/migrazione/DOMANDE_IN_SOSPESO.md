@@ -1236,6 +1236,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 
 ### 18. La formula del giro: due numeri del Master, o una formula scritta? (D630, «Da confermare» in D631)
 
+> **Risposta il 22/12: restano i due numeri (D640).**
+
 - **Oggi:** il Master scrive quanto pesa ogni misura nella taglia di un luogo e quanto gira ogni categoria; il conto
   che li unisce (taglia × giro ÷ taglia di riferimento) è fisso.
 - **L'alternativa:** una formula scritta dal Master, come quelle delle statistiche derivate (D412), che può usare più

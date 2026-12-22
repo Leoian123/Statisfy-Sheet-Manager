@@ -156,9 +156,9 @@ class AnteprimaScambio(Forma):
     """D619: che cosa succederebbe eseguendo lo scambio. Non è stato scritto nulla."""
     agisce: OffertaDa
     controparte: OffertaA
-    luogo: Breve | None
+    luogo: Breve | None = campo("vuoto = non c'è, o il PG di chi legge non lo conosce (D640)")
     luogo_scritto: bool = campo("il luogo lo ha scritto il Master; altrimenti è quello della controparte")
-    scarto: ScartoScambio
+    scarto: ScartoScambio | None = campo("vuoto = il PG di chi legge non conosce il Commercio dell'altro (D640)")
     voci: list[VoceScambio]
     righe: list[RigaPrezzo]
     prezzo: float | None = campo("il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = "

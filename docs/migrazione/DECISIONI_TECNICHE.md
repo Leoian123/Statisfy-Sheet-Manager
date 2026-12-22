@@ -3298,6 +3298,8 @@ Realizza **D615** e il punto 4 di **D605**; precisa **D605-T**. Nessuna revision
 
 ## D619-T — Il prezzo e lo scambio, costruiti (tappa 3 di D613)
 
+> **Letture confermate da D640** (22/12), tranne la 5, corretta lì e in D640-T.
+
 > **Precisata da D623.** Annullare, il cambio di valuta, le pagine; che cosa sono le monete scritte da chi agisce.
 
 Realizza **D605** (passi 1–3), **D606**, **D609** per lo scambio, e **D616–D619**; precisa **D605-T**, **D614** e
@@ -3357,6 +3359,8 @@ Realizza **D605** (passi 1–3), **D606**, **D609** per lo scambio, e **D616–D
 
 ## D623 — Annullare, il cambio di valuta e la sezione Economia, costruiti (tappa 4 di D613)
 
+> **Letture confermate da D640** (22/12).
+
 > **Precisata da D627.** Paghe, debiti, tributi e cassa sono costruiti; il pagamento di una scadenza non si annulla.
 
 Realizza **D609** (annullare, chi vede il registro), **D605** (il cambio di valuta) e **D620–D622**; precisa
@@ -3406,6 +3410,8 @@ costruito.
 ---
 
 ## D627 — I pagamenti a scadenza e la cassa, costruiti (tappa 5 del motore economico)
+
+> **Letture confermate da D640** (22/12).
 
 > **Corretta da D638.** Gli arretrati di un debito non superano mai il residuo.
 
@@ -3465,6 +3471,8 @@ aggiunte. Nessuna regola nuova in `regola`, nessun cambio al seme.
 ---
 
 ## D631 — Il mercato che si muove, costruito (tappa 6 di D613)
+
+> **Letture confermate da D640** (22/12), con la forma del giro.
 
 > **Corretta da D637-T.** Giro, scorta e pressione sono in valore, non in copie; le colonne si chiamano `valore`.
 
@@ -3530,6 +3538,8 @@ pressione) e **D628–D630**; precisa **D605-T**, **D619-T** e **D623**. Revisio
 ---
 
 ## D636 — Il guadagno e le passive del mercante, costruiti (tappa 7 di D613)
+
+> **Letture confermate da D640** (22/12).
 
 Realizza **D610**, **D611** e **D632–D635**; precisa **D605-T**. Revisione **0154**, di sole aggiunte: le tabelle
 `voce_guadagno` e `costo_medio`, la colonna `movimento.valore_mercato`.
@@ -3638,6 +3648,8 @@ richiesta di una rata intera, e la somma degli arretrati superava il debito.
 
 ## D639-T — I luoghi collegati, costruiti (tappa 8 di D613)
 
+> **Letture confermate da D640** (22/12).
+
 Realizza **D608** e **D639** (lo strato 3 di [A011](../artefatti/A011_economia_schema.html)); precisa **D631** e
 **D510-T**. **Nessuna revisione e nessuna tabella**: legge le distanze che il Master scrive già (D510).
 
@@ -3664,6 +3676,24 @@ Realizza **D608** e **D639** (lo strato 3 di [A011](../artefatti/A011_economia_s
   49. il grande si legge senza guardare chi segue a sua volta (D608: un passo solo).
 - *Costo del cambio.* Tutto sta in `mercato.riferimento` e `prezzi._segue`; i dati non cambiano.
 - *Non costruito.* «Produce» e «cerca» per luogo e non per regno. Catene e percorsi: sono della mappa (D608).
+
+---
+
+## D640-T — Che cosa legge un giocatore di uno scambio
+
+Realizza **D640**; precisa **D619-T**. Nessuna revisione.
+
+- **Un punto solo** (`app/scambio_visto.py`), dopo il calcolo: l'anteprima, l'offerta e il **registro**, che portava le
+  stesse righe e aveva la stessa falla. Il Master legge tutto come prima; il registro salvato non cambia.
+- **Il Commercio di un altro** si legge con il grado «esatto» sulle sue statistiche. Senza, `scarto` è vuoto, non ci sono
+  le righe del margine e della bravura, e di ogni voce resta il prezzo.
+- **Un luogo** si legge dal grado «esiste» (D595); altrimenti è «????» nelle righe e nei motivi. Il regno segue il luogo;
+  un regno nascosto segue D489. Le percentuali restano: dicono di quanto, non dove.
+- **Un PNG che si trova lontano da dove vive** (D508): l'anteprima non dice dov'è, salvo a chi lo vede «intero». A
+  scambio avvenuto il personaggio era lì, e conta solo se conosce il luogo.
+- *Limite.* Il valore di mercato resta fra le righe (D605): chi lo confronta con il prezzo ricava lo scarto, e se conosce
+  il proprio Commercio anche quello dell'altro. Toglierlo toglierebbe al giocatore ogni perché del prezzo.
+- *Costo del cambio.* Un file; i dati non cambiano.
 
 ---
 

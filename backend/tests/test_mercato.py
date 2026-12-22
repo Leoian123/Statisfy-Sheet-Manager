@@ -14,7 +14,7 @@ from math import ceil
 import pytest
 from sqlalchemy import select
 
-from app import catalogo, mercato, oggetti, prezzi, regni, tempo, valute
+from app import catalogo, mercato, oggetti, prezzi, regni, tempo, valute, visione
 from app.db import SessionLocal
 from app.models import (Character, Npc, Oggetto, Possedimento, PossedimentoMisura, Pressione, PressioneRitocco,
                         Scambio)
@@ -625,6 +625,11 @@ def test_la_vista_mondo_e_del_master_e_il_giocatore_vede_solo_la_riga(client, ma
     off = _ok(client.post(O, headers=master, json={
         "da": {"tipo": "npc", "id": m["fabbro"]}, "a": {"tipo": "pg", "id": KELVIN}, "al_prezzo": True,
         "luogo_id": m["fucina"], "voci": [{"lato": "dai", "oggetto_id": m["spada"], "quantita": 2}]}), 201)
+    an = _ok(client.post(f"{O}/{off['id']}/anteprima", headers=p1, json={}))
+    assert "????" in _riga_mercato(an)["testo"]  # D640: Kelvin non conosce ancora la città
+    with SessionLocal() as db:
+        visione.rivela(db, db.get(Character, KELVIN), db.get(Possedimento, m["citta"]), "", visione.ESISTE)
+        db.commit()
     an = _ok(client.post(f"{O}/{off['id']}/anteprima", headers=p1, json={}))
     riga = _riga_mercato(an)
     # la riga dice il luogo, la categoria e di quanto: né il giro, né la scorta, né le copie degli altri

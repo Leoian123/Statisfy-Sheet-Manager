@@ -471,10 +471,12 @@ export interface components {
         AnteprimaScambio: {
             agisce: components["schemas"]["OffertaDa"];
             controparte: components["schemas"]["OffertaA"];
+            /** @description vuoto = non c'è, o il PG di chi legge non lo conosce (D640) */
             luogo: components["schemas"]["Breve"] | null;
             /** @description il luogo lo ha scritto il Master; altrimenti è quello della controparte */
             luogo_scritto: boolean;
-            scarto: components["schemas"]["ScartoScambio"];
+            /** @description vuoto = il PG di chi legge non conosce il Commercio dell'altro (D640) */
+            scarto: components["schemas"]["ScartoScambio"] | null;
             voci: components["schemas"]["VoceScambio"][];
             righe: components["schemas"]["RigaPrezzo"][];
             /** @description il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = non c'è un prezzo stimato */
