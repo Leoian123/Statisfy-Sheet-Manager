@@ -3352,6 +3352,8 @@ Realizza **D605** (passi 1–3), **D606**, **D609** per lo scambio, e **D616–D
 
 ## D623 — Annullare, il cambio di valuta e la sezione Economia, costruiti (tappa 4 di D613)
 
+> **Precisata da D627.** Paghe, debiti, tributi e cassa sono costruiti; il pagamento di una scadenza non si annulla.
+
 Realizza **D609** (annullare, chi vede il registro), **D605** (il cambio di valuta) e **D620–D622**; precisa
 **D605-T**, **D615-T** e **D619-T**. Revisione **0151**, di sole aggiunte. Con questa tappa il nucleo di D613 è
 costruito.
@@ -3395,6 +3397,63 @@ costruito.
   proposte in attesa. Il consenso in due passi fra due giocatori (oggi serve il Master, D620). Il mercato che si muove
   (D607), la vista Mondo, il guadagno (D610), le passive (D611), paghe, debiti, tributi e cassa (D612). L'anteprima non
   passa ancora dalla visione (lettura 5 di D619-T).
+
+---
+
+## D627 — I pagamenti a scadenza e la cassa, costruiti (tappa 5 del motore economico)
+
+Realizza **D612** e **D624–D626**; precisa **D605-T**, **D358** (gli inneschi) e **D623**. Revisione **0152**, di sole
+aggiunte. Nessuna regola nuova in `regola`, nessun cambio al seme.
+
+- **Un pagamento a scadenza è un innesco con l'azione `pagamento`** (`app/scadenze.py`, registrata in
+  `inneschi.AZIONI` come le altre). Scatta sull'orologio come ogni innesco: è un avviso calcolato in lettura, e le
+  monete passano quando il Master lo **registra**, una volta per tutti gli scatti arretrati (D612, D124).
+- **Da chi a chi sta in colonne** (scelta dell'autore, 22/12: «Colonne da/a»). Su `innesco`: `da_portatore_id`,
+  `a_portatore_id` (verso `portatore`), `da_possedimento_id`, `a_possedimento_id` (verso `possedimento`: la cassa del
+  luogo), `oggetto_id` (in che cosa si paga; vuoto = in monete, a valore), `residuo` (D625). Un lato senza portatore e
+  senza luogo è **il mondo**: le monete nascono o spariscono, come in D605. Tre CHECK: un lato non è insieme un
+  portatore e un luogo; il residuo non è negativo.
+- **`scambio.innesco_id`**: lo scambio scritto da un pagamento indica la sua scadenza. Il pagamento è uno scambio
+  con una riga del prezzo sola, il passo «pagamento» che c'era già, e i suoi movimenti portano la causa «scambio»:
+  nessuna causa nuova (D614).
+- **Il tesoriere** (`scadenze.tesoriere`): il portatore amministratore del possedimento, o l'occupante del suo seggio
+  (D626). Si legge quando si paga, non quando si scrive la scadenza.
+- **Il tipo di richiesta `pagamento`** (D624), in `models._TIPI_DECISIONE` e nel CHECK di `tickets`. La apre il
+  programma, intestata come dice D151, indirizzata al giocatore del PG coinvolto. Accettata: paga l'importo scritto;
+  con modifiche: un altro importo, e il Master può confermare il resto che manca (D616); rifiutata: condonato.
+- **Il residuo** (D625): scende a ogni pagamento avvenuto, dalla registrazione o da una richiesta accettata. A zero
+  l'innesco si spegne e le richieste ancora aperte di quella scadenza si ritirano (D153). Un pagamento che non
+  ricorre e non ha un residuo scritto prende per residuo il suo importo: si paga una volta.
+- **Le rotte** (`/api/economia/scadenze`): `GET` (il Master tutte; un giocatore quelle che toccano i suoi PG, con i
+  PNG che non conosce senza nome), `POST`, `PATCH /{id}`, `DELETE /{id}`, `POST /{id}/registra` (solo Master). Le
+  rotte degli inneschi (`/api/inneschi`) accettano e mostrano gli stessi dati.
+- **La pagina**: nella sezione Economia la vista **Scadenze** (scrivere una paga, un debito, un tributo, un affitto;
+  vedere che cosa è scattato e quanto si deve; registrare; fermare, riprendere, chiudere; l'arretrato con il rimando
+  alle richieste). Nel **Registro** lo scambio di un pagamento porta la sua scadenza. Nelle **Richieste** il tipo
+  «Pagamento non avvenuto», con l'importo da pagare adesso.
+- *Da confermare* (scelte di lettura di chi ha costruito, non dell'autore), oltre alle undici di D619-T e D623, che
+  restano:
+  12. l'ora di un pagamento, e l'«adesso» su cui scatta, è il presente del PG che paga; se chi paga non è un PG,
+      quello del PG che incassa; senza PG, l'ora del mondo (D617 esteso alle scadenze);
+  13. con più scatti arretrati passano, in uno scambio solo, **le rate intere che chi paga riesce a pagare**; il resto
+      va in una richiesta sola. Una rata non si paga a metà da sola;
+  14. un solo arrotondamento per scambio, alla valuta più piccola, a sfavore di chi paga (D615);
+  15. il resto che manca (D616) alla registrazione non lo conferma nessuno: il pagamento non avviene e va nella
+      richiesta, dove il Master lo conferma accettando con modifiche;
+  16. il pagamento di una scadenza **non si annulla** dal registro: si fa lo scambio contrario (precisa D623);
+  17. una rata non pagata **non abbassa il residuo**: un debito condonato in parte resta da pagare, finché il Master
+      non cambia il residuo a mano;
+  18. tolto un portatore o un luogo, le scadenze che lo indicano se ne vanno con lui; gli scambi già scritti restano
+      (D263);
+  19. «chi ha l'incarico in quell'organizzazione» (D626) è letto come l'occupante del seggio: nel modello un incarico
+      è un seggio occupato, non un pezzo a sé;
+  20. lo stato di una scadenza (attiva, ferma, finita) è calcolato, non salvato.
+- *Costo del cambio.* Le letture 12–17 e 19–20 stanno in `app/scadenze.py` e non toccano i dati. La 18 è il
+  `ON DELETE CASCADE` delle quattro colonne: cambiarla è una revisione. Togliere le colonne è una revisione; i
+  pagamenti scritti sono storia.
+- *Non costruito.* Un interesse o una conseguenza automatica del mancato pagamento (D624: giudica il Master). Il
+  dovuto di un vassallo (D306) resta com'è, non passa da qui. Il mercato che si muove (D607), la vista Mondo, il
+  guadagno (D610), le passive (D611). Un giocatore non scrive né registra una scadenza.
 
 ---
 

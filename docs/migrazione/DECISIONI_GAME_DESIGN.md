@@ -6267,6 +6267,9 @@ esistere». Poi la scelta: «Status dopo ogni scambio».
 
 ## D612 — Paghe, debiti e tributi; la cassa
 
+> **Precisata da D624, D625 e D626.** Che cosa succede al dovuto non pagato, il debito che si chiude, e chi è il
+> tesoriere quando amministra un seggio.
+
 L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). Risponde alla domanda 2 dello studio del
 denaro; precisa D162 e D358:
 
@@ -6390,3 +6393,40 @@ L'autore (22/12): «La borsa del PNG, non indossata». Precisa D605 e D609:
 - Per proporre uno scambio, il giocatore vede e sceglie **ciò che un PNG conosciuto dal suo PG ha nella borsa**.
 - Ciò che il PNG indossa non si vede e non si chiede.
 - Di un PNG che il suo PG non conosce non vede nulla.
+
+---
+
+## D624 — Il dovuto non pagato è la richiesta, e resta finché il Master la decide
+
+L'autore (22/12): «La richiesta è l'arretrato». Precisa D612 e D13:
+
+- Quando un pagamento che scatta non può avvenire, **non si muove nulla**: nasce una richiesta che dice chi doveva
+  pagare, a chi, quanto e perché non è avvenuto. Finché è aperta, quella richiesta **è** l'arretrato.
+- I tre esiti: **accettata**, il pagamento avviene adesso; **accettata con modifiche**, avviene per un altro importo;
+  **rifiutata**, il dovuto è condonato.
+- Nessun interesse e nessuna conseguenza nascono da soli: ciò che segue a un mancato pagamento lo giudica il Master
+  (D10, D30).
+- Il gioco non si ferma: il pagamento continua a scattare alle sue scadenze.
+
+---
+
+## D625 — Un debito è un pagamento con un residuo
+
+L'autore (22/12): «Il residuo». Precisa D612:
+
+- Un pagamento che scatta può avere un **residuo**: quanto resta ancora da pagare in tutto.
+- Ogni pagamento avvenuto lo abbassa. A zero il pagamento è finito e non scatta più.
+- Non si paga mai più del residuo: l'ultima rata è ciò che resta.
+- Un pagamento senza residuo (una paga, un tributo, un affitto) continua finché il Master lo ferma.
+
+---
+
+## D626 — Il tesoriere di un luogo amministrato da un seggio è chi siede in quel seggio
+
+L'autore (22/12): «Chi siede nel seggio o chi ha l'incarico in quell'organizzazione». Precisa D612 e D307:
+
+- Quando un luogo è amministrato da una persona, la sua cassa è la borsa di quella persona (D612).
+- Quando è amministrato da un seggio, la cassa è la borsa di **chi siede in quel seggio**, cioè di chi ha
+  quell'incarico nella sua organizzazione. Se il seggio cambia occupante, la cassa è la borsa del nuovo.
+- Un luogo senza amministratore, o con il seggio vuoto, non ha una cassa: un pagamento da o verso quel luogo non
+  avviene, ed è una richiesta (D624).

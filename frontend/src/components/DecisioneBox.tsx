@@ -56,6 +56,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const improvvisato = tipo === "improvvisato";
   const defImp = improvvisato ? ((t.contenuto ?? {}) as { definizione?: { nome?: string; descrizione?: string; livello_lancio?: number; sfere?: unknown[] } }).definizione ?? {} : null;
   const [livelloImp, setLivelloImp] = useState<string | null>(null);
+  // D624: un pagamento a scadenza che non è avvenuto; il Master può scrivere un altro importo o confermare il resto che manca (D616)
+  const pagamento = tipo === "pagamento";
+  const contPag = (pagamento ? t.contenuto ?? {} : {}) as { importo?: number; motivo?: string; resto_mancante_accettato?: boolean };
+  const [moduloPag, setModuloPag] = useState<{ importo: string; resto: boolean } | null>(null);
   const [moduloP, setModuloP] = useState<ContenutoProgresso | null>(null);
   const [statusCat, setStatusCat] = useState<StatusDef[] | null>(null);
   const [moduloC, setModuloC] = useState<ContenutoCombinazione | null>(null);
@@ -116,6 +120,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     else if (combinazione) setModuloC(structuredClone((t.contenuto ?? {}) as unknown as ContenutoCombinazione));
     else if (progresso) setModuloP(structuredClone((t.contenuto ?? {}) as unknown as ContenutoProgresso));
     else if (improvvisato) setLivelloImp(String(defImp?.livello_lancio ?? 1));
+    else if (pagamento) setModuloPag({ importo: String(contPag.importo ?? ""), resto: !!contPag.resto_mancante_accettato });
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -155,6 +160,11 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const lv = Number(livelloImp);
         if (!(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello richiesto è un intero da 1 in su."); return; }
         contenuto = { ...(t.contenuto ?? {}), definizione: { ...(defImp ?? {}), livello_lancio: lv } };
+      } else if (pagamento) {
+        if (!moduloPag) return;
+        const imp = Number(moduloPag.importo.trim().replace(",", "."));
+        if (!(Number.isFinite(imp) && imp > 0)) { setErrore("L'importo è un numero maggiore di zero; per non far pagare nulla, rifiuta la richiesta."); return; }
+        contenuto = { ...(t.contenuto ?? {}), importo: imp, resto_mancante_accettato: moduloPag.resto };
       } else if (progresso) {
         if (!moduloP) return;
         if (!moduloP.righe.some((x) => (x.punti ?? 0) > 0)) { setErrore("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta."); return; }
@@ -210,7 +220,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           {defImp.descrizione && <span className="small rq-pre"><span className="muted">Descrizione</span> {defImp.descrizione}</span>}
           <span className="small muted">Accettata, parte subito {((t.contenuto ?? {}) as { scontro_id?: number | null }).scontro_id != null ? "nello scontro" : "fuori dagli scontri"} come se lo lanciassi tu.</span>
         </>}
-        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {pagamento && <>
+          <span className="small rq-pre"><span className="muted">Non pagato</span> {contPag.importo ?? "—"}</span>
+          {contPag.motivo && <span className="small rq-pre"><span className="muted">Perché</span> {contPag.motivo}</span>}
+          <span className="small muted">Accettata, il pagamento avviene adesso; rifiutata, il dovuto è condonato.</span>
+        </>}
+        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -305,7 +320,16 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <input className="input num" id={`rq-dec-imp-${t.id}`} inputMode="numeric" value={livelloImp} onChange={(e) => setLivelloImp(e.target.value)} />
               <span className="hint">Lo giudichi tu: accettata con questo livello, parte subito.</span></div>
           )}
-          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && (
+          {modifica && pagamento && moduloPag && (
+            <div className="stack rq-dec-mod">
+              <div className="field"><label className="label" htmlFor={`rq-dec-pag-${t.id}`}>Importo da pagare adesso</label>
+                <input className="input num" id={`rq-dec-pag-${t.id}`} inputMode="decimal" value={moduloPag.importo} onChange={(e) => setModuloPag({ ...moduloPag, importo: e.target.value })} />
+                <span className="hint">Una parte, uno sconto o una mora: lo decidi tu.</span></div>
+              <label className="row small"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
+                Va bene se chi incassa non ha le monete per tutto il resto: la differenza resta a lui</label>
+            </div>
+          )}
+          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />

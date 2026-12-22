@@ -15,6 +15,16 @@ export type Merce = Risposte["Merce"];
 export type MerceVoce = Risposte["MerceVoce"];
 export type Ricchezza = Risposte["Ricchezza"];
 export type LuogoScambio = Risposte["LuogoScambio"];
+export type Scadenza = Risposte["Scadenza"];
+export type ParteScadenza = Risposte["ParteScadenza"];
+export type ScadenzaRegistrata = Risposte["ScadenzaRegistrata"];
+/** Chi paga o chi incassa, come lo si scrive: un portatore o un luogo (la sua cassa); vuoto = il mondo (D605). */
+export interface ParteScadenzaCorpo { tipo: Exclude<ParteScadenza["tipo"], "mondo">; id: number }
+/** Una scadenza da creare (D612): `oggetto_id` vuoto = monete; `residuo` vuoto = senza fine; `ogni_s` vuoto = una volta. */
+export interface ScadenzaCorpo {
+  testo: string; da: ParteScadenzaCorpo | null; a: ParteScadenzaCorpo | null; oggetto_id: number | null; quantita: number;
+  residuo: number | null; ogni_s: number | null; tra_s?: number | null;
+}
 
 const parte = (p: Parte) => `tipo=${enc(p.tipo)}&id=${enc(p.id)}`;
 
@@ -25,4 +35,10 @@ export const economiaApi = {
   merce: (p: Parte, pgId?: number | null) => request<Merce>("GET", `${E}/merce?${parte(p)}${pgId != null ? `&pg_id=${enc(pgId)}` : ""}`),
   ricchezza: (p: Parte) => request<Ricchezza>("GET", `${E}/ricchezza?${parte(p)}`),
   luoghi: () => request<LuogoScambio[]>("GET", `${E}/luoghi`),
+  /** D612: i pagamenti che scattano sull'orologio; il Master tutti (o di un PG), il giocatore quelli dei suoi PG */
+  scadenze: (pgId?: number | null) => request<Risposte["Scadenze"]>("GET", pgId != null ? `${E}/scadenze?pg_id=${enc(pgId)}` : `${E}/scadenze`),
+  creaScadenza: (b: ScadenzaCorpo) => request<Scadenza>("POST", `${E}/scadenze`, b),
+  modificaScadenza: (id: number, b: Partial<ScadenzaCorpo> & { attivo?: boolean }) => request<Scadenza>("PATCH", `${E}/scadenze/${enc(id)}`, b),
+  chiudiScadenza: (id: number) => request<void>("DELETE", `${E}/scadenze/${enc(id)}`),
+  registraScadenza: (id: number) => request<ScadenzaRegistrata>("POST", `${E}/scadenze/${enc(id)}/registra`),
 };

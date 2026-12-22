@@ -111,6 +111,14 @@ export function testoMovimento(m: MovimentoRegistro): string {
 }
 
 /** Che cos'è una riga del registro rispetto all'annullamento (D623). */
+/** Che cos'è stato uno scambio, in una riga: la causa scritta dal server; per il pagamento di una scadenza (D627),
+ *  anche di quale scadenza, che è il testo della sua riga del prezzo. */
+export function causaScambio(s: Pick<ScambioRegistro, "causa_nome" | "innesco_id" | "righe">): string {
+  if (s.innesco_id == null) return s.causa_nome;
+  const testo = s.righe[0]?.testo;
+  return testo ? `Pagamento a scadenza: ${testo}` : "Pagamento a scadenza";
+}
+
 export function statoScambio(s: Pick<ScambioRegistro, "annulla_scambio_id" | "annullato_da">): "annullato" | "annullamento" | null {
   if (s.annulla_scambio_id != null) return "annullamento";
   return s.annullato_da != null ? "annullato" : null;

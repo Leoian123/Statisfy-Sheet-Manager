@@ -159,14 +159,15 @@ def scrivi(db: Session, oggetto_id: int, quantita: int, da: int | None, a: int |
 def apri_scambio(db: Session, *, possedimento_id: int | None = None, eseguito_da: int | None = None,
                  offerta_id: int | None = None, agisce: int | None = None, controparte: int | None = None,
                  prezzo: float | None = None, scarto: float | None = None, righe=(),
-                 annulla: int | None = None) -> Scambio:
+                 annulla: int | None = None, innesco_id: int | None = None) -> Scambio:
     """Uno scambio avvenuto, che raggruppa i movimenti di un gesto (`Causa.scambio_id`). `agisce` e `controparte`
     sono `portatore_id`; `righe` sono le righe del prezzo, nell'ordine in cui si leggono: dizionari {passo,
     oggetto_id, testo, effetto, totale} (D619). `annulla` = lo scambio che questo rifà all'indietro (D623): uno
-    scambio si annulla una volta sola, e la seconda scrittura è un errore del DB (il vincolo di unicità)."""
+    scambio si annulla una volta sola, e la seconda scrittura è un errore del DB (il vincolo di unicità).
+    `innesco_id` = la scadenza da cui viene il pagamento (D612, app/scadenze.py)."""
     s = Scambio(possedimento_id=possedimento_id, eseguito_da=eseguito_da, offerta_id=offerta_id,
                 agisce_portatore_id=agisce, controparte_portatore_id=controparte, prezzo=prezzo, scarto=scarto,
-                annulla_scambio_id=annulla, **_quando(db))
+                annulla_scambio_id=annulla, innesco_id=innesco_id, **_quando(db))
     db.add(s)
     db.flush()
     for i, r in enumerate(righe, 1):

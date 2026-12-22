@@ -713,13 +713,26 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `durata_s` | INTEGER | sì |  |  |
 | `pubblico` | BOOLEAN | no | 0 |  |
 | `avvisa` | BOOLEAN | no | 1 |  |
+| `da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
+| `a_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE CASCADE |
+| `da_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `a_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
+| `residuo` | FLOAT | sì |  |  |
 
+- CHECK `ck_innesco_a`: `(a_portatore_id IS NOT NULL) + (a_possedimento_id IS NOT NULL) <= 1`
 - CHECK `ck_innesco_bersaglio`: `(bersaglio_npc_id IS NOT NULL) + (bersaglio_dio_id IS NOT NULL) + (bersaglio_regno_id IS NOT NULL) <= 1`
+- CHECK `ck_innesco_da`: `(da_portatore_id IS NOT NULL) + (da_possedimento_id IS NOT NULL) <= 1`
 - CHECK `ck_innesco_delta`: `delta IS NULL OR delta <> 0`
 - CHECK `ck_innesco_dovuto`: `(percentuale IS NULL) OR (quantita IS NULL)`
 - CHECK `ck_innesco_durata_s`: `durata_s IS NULL OR durata_s > 0`
 - CHECK `ck_innesco_ogni_s`: `ogni_s IS NULL OR ogni_s > 0`
 - CHECK `ck_innesco_proprietario`: `(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) <= 1`
+- CHECK `ck_innesco_residuo`: `residuo IS NULL OR residuo >= 0`
+- INDEX `ix_innesco_a_portatore_id`: `a_portatore_id`
+- INDEX `ix_innesco_a_possedimento_id`: `a_possedimento_id`
+- INDEX `ix_innesco_da_portatore_id`: `da_portatore_id`
+- INDEX `ix_innesco_da_possedimento_id`: `da_possedimento_id`
 - INDEX `ix_innesco_pg_id`: `pg_id`
 - INDEX `ix_innesco_regno_id`: `regno_id`
 - INDEX `ix_innesco_vassallaggio_id`: `vassallaggio_id`
@@ -2476,6 +2489,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `prezzo` | FLOAT | sì |  |  |
 | `scarto` | FLOAT | sì |  |  |
 | `annulla_scambio_id` | INTEGER | sì |  | → `scambio.id` ON DELETE SET NULL |
+| `innesco_id` | INTEGER | sì |  | → `innesco.id` ON DELETE SET NULL |
 | `ora_gioco` | INTEGER | sì |  |  |
 | `at` | DATETIME | sì | '' |  |
 | `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
@@ -2483,6 +2497,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - UNIQUE `uq_scambio_annulla_scambio_id`: `annulla_scambio_id`
 - INDEX `ix_scambio_agisce_portatore_id`: `agisce_portatore_id`
 - INDEX `ix_scambio_controparte_portatore_id`: `controparte_portatore_id`
+- INDEX `ix_scambio_innesco_id`: `innesco_id`
 - INDEX `ix_scambio_offerta_id`: `offerta_id`
 - INDEX `ix_scambio_possedimento_id`: `possedimento_id`
 - INDEX `ix_scambio_sessione_id`: `sessione_id`
@@ -2885,7 +2900,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_tickets_autore_tipo`: `autore_tipo IS NULL OR autore_tipo IN ('giocatore', 'master', 'sistema', 'modello')`
 - CHECK `ck_tickets_decisione_kind`: `(decisione_tipo IS NULL) = (kind <> 'decisione')`
-- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo', 'missione', 'evento', 'routine', 'ramo', 'recupero', 'progresso_routine', 'improvvisato', 'passo_missione')`
+- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo', 'missione', 'evento', 'routine', 'ramo', 'recupero', 'progresso_routine', 'improvvisato', 'passo_missione', 'pagamento')`
 - INDEX `ix_tickets_archived_at`: `archived_at`
 - INDEX `ix_tickets_author_id`: `author_id`
 - INDEX `ix_tickets_decisione_tipo`: `decisione_tipo`

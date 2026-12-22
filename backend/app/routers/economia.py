@@ -9,22 +9,34 @@ dalle offerte al prezzo (`/api/offerte`, D619); qui sta ciò che si legge e l'an
   decide per lei. Il giocatore: tutto dei suoi PG; di un PNG che il suo PG (`pg_id`) conosce, la borsa (D622).
 - `GET /api/economia/ricchezza?tipo=&id=` → il valore di ciò che un portatore ha (D610); il giocatore solo dei suoi PG.
 - `GET /api/economia/luoghi` → i luoghi fra cui il Master sceglie quello di uno scambio (D605).
+- **Le scadenze** (D612, D624–D627; app/scadenze.py): i pagamenti che scattano sull'orologio.
+  `GET /api/economia/scadenze?pg_id=` → {ora_gioco, scadenze}: il Master tutte (o quelle che toccano un PG), il
+  giocatore quelle che toccano i suoi PG. Solo il Master: `POST /api/economia/scadenze` {testo, da, a, oggetto_id,
+  quantita, residuo, ogni_s, prossima_ora | tra_s} (`da`, `a` = {tipo: pg | npc | creatura | luogo, id}; vuoto = il
+  mondo), `PATCH /api/economia/scadenze/{id}` (i campi inviati; `attivo` la ferma e la riprende),
+  `DELETE /api/economia/scadenze/{id}` (la chiude: ciò che ha pagato resta nel registro),
+  `POST /api/economia/scadenze/{id}/registra` → {scadenza, scatti, pagamento}: passa ciò che si deve per gli scatti
+  che aspettano; ciò che non passa diventa una richiesta (D624).
 """
 from __future__ import annotations
 
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import catalogo, offerte as OF
-from .. import png_nomi, prezzi, scambi
+from .. import inneschi as IN
+from .. import png_nomi, prezzi, rotte, scambi
+from .. import scadenze as SC
 from .. import portatore as PT
 from .. import risposte as RISP
 from ..accesso import e_suo, ids_suoi, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
+from ..errors import inviati
 from ..models import Character, Npc, Possedimento, Scambio, User
 from .offerte import _errore, _png_visibili
 
@@ -130,3 +142,92 @@ def luoghi(_: User = Depends(require_master), db: Session = Depends(get_db)):
         rid = prezzi.regno_del_luogo(db, p)
         out.append({"id": p.id, "nome": p.nome, "regno": catalogo.nome(db, rid) if rid is not None else None})
     return out
+
+
+# ---------------------------------------------------------------- le scadenze (D612, D624–D627)
+
+class ParteScadenzaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: SC.TipoParte
+    id: int
+
+
+class ScadenzaDati(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    testo: str | None = Field(None, max_length=IN.TESTO_MAX)
+    da: ParteScadenzaIn | None = None  # vuoto = il mondo (D605)
+    a: ParteScadenzaIn | None = None
+    oggetto_id: int | None = None  # vuoto = monete, per un importo nella moneta di conto
+    quantita: float | None = Field(None, gt=0, le=IN.VALORE_MAX)
+    residuo: float | None = Field(None, ge=0, le=IN.VALORE_MAX)
+    ogni_s: int | None = Field(None, ge=1)
+    prossima_ora: int | None = Field(None, ge=0)
+
+
+class ScadenzaIn(ScadenzaDati):
+    quantita: float = Field(gt=0, le=IN.VALORE_MAX)
+    tra_s: int | None = Field(None, ge=0)
+
+
+class ScadenzaModifica(ScadenzaDati):
+    attivo: bool | None = None
+
+
+def _fai(db: Session, fn, *args, **kw):
+    try:
+        return rotte.fai((IN.InnescoNonValido, SC.NonPagato), fn, *args, conflitti=(IN.InnescoConflitto,), **kw)
+    except Exception:
+        db.rollback()
+        raise
+
+
+@router.get("/scadenze", responses=RISP.forma(RISP.Scadenze))
+def scadenze(pg_id: int | None = Query(None), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pg = pg_visibile(db, user, pg_id) if pg_id is not None else None
+    if user.role == "master":
+        portatori = {pg.portatore_id} if pg is not None else None
+    else:
+        suoi = ids_suoi(db, user)
+        if pg is not None and pg.id not in suoi:
+            raise HTTPException(404, "Personaggio non trovato.")
+        portatori = _portatori(db, [pg.id] if pg is not None else suoi)
+        pg = pg or (db.get(Character, suoi[0]) if suoi else None)
+    voci = [SC.scadenza_out(db, i) for i in SC.elenco_per(db, portatori)]
+    return _maschera(db, user, {"ora_gioco": IN._adesso(db), "scadenze": voci}, pg, SC.png_di(db, voci))
+
+
+@router.post("/scadenze", status_code=201, responses=RISP.forma(RISP.Scadenza, 201))
+def crea_scadenza(data: ScadenzaIn, _: User = Depends(require_master), db: Session = Depends(get_db)):
+    campi = data.model_dump()
+    campi["testo"] = campi["testo"] or ""
+    i = _fai(db, IN.crea, db, azione=SC.AZIONE, proprietario={"tipo": IN.MONDO}, **campi)
+    db.commit()
+    return SC.scadenza_out(db, i)
+
+
+@router.patch("/scadenze/{iid}", responses=RISP.forma(RISP.Scadenza))
+def modifica_scadenza(iid: int, data: ScadenzaModifica, _: User = Depends(require_master),
+                      db: Session = Depends(get_db)):
+    campi = inviati(data)
+    if "quantita" in campi and campi["quantita"] is None:
+        raise HTTPException(422, "Un pagamento dice quanto per volta.")
+    _fai(db, SC.scadenza, db, iid)
+    i = _fai(db, IN.modifica, db, iid, **campi)
+    db.commit()
+    return SC.scadenza_out(db, i)
+
+
+@router.delete("/scadenze/{iid}", status_code=204)
+def chiudi_scadenza(iid: int, _: User = Depends(require_master), db: Session = Depends(get_db)):
+    _fai(db, SC.scadenza, db, iid)
+    _fai(db, IN.elimina, db, iid)
+    db.commit()
+
+
+@router.post("/scadenze/{iid}/registra", responses=RISP.forma(RISP.ScadenzaRegistrata))
+def registra_scadenza(iid: int, _: User = Depends(require_master), db: Session = Depends(get_db)):
+    _fai(db, SC.scadenza, db, iid)
+    out = _fai(db, IN.registra, db, iid)
+    db.commit()
+    return {"scadenza": SC.scadenza_out(db, IN.innesco(db, iid)), "scatti": out["scatti"],
+            "pagamento": out["pagamento"]}

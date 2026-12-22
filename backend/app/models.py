@@ -39,10 +39,11 @@ _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TONI_LEGAME = ("positivo", "neutro", "teso", "negativo")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
                    "class_up", "incantesimo", "missione", "evento", "routine", "ramo", "recupero",
-                   "progresso_routine", "improvvisato", "passo_missione")  # D6, D13 (revisione 0053): anche
+                   "progresso_routine", "improvvisato", "passo_missione", "pagamento")  # D6, D13 (revisione 0053): anche
 # la proposta di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088):
 # l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare;
 # D515 (P-7, revisione 0127): il ramo d'abilità che il Master (o un assistente) propone per una fonte
+# D624 (revisione 0152): il pagamento di una scadenza che non è avvenuto; la richiesta aperta è l'arretrato
 # D541 (revisione 0137): il salto a forfait che un giocatore chiede per un PG indietro, e il progresso che le routine
 # vissute nel salto propongono al Master
 # D543 (revisione 0138): l'incantesimo improvvisato che un giocatore chiede di lanciare in uno scontro
@@ -3499,6 +3500,9 @@ class Innesco(Base):
         CheckConstraint("ogni_s IS NULL OR ogni_s > 0", name="ogni_s"),
         CheckConstraint("(percentuale IS NULL) OR (quantita IS NULL)", name="dovuto"),
         CheckConstraint("delta IS NULL OR delta <> 0", name="delta"),
+        CheckConstraint("(da_portatore_id IS NOT NULL) + (da_possedimento_id IS NOT NULL) <= 1", name="da"),
+        CheckConstraint("(a_portatore_id IS NOT NULL) + (a_possedimento_id IS NOT NULL) <= 1", name="a"),
+        CheckConstraint("residuo IS NULL OR residuo >= 0", name="residuo"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -3528,6 +3532,21 @@ class Innesco(Base):
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     pubblico: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     avvisa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    # D612, D624–D627 (revisione 0152): **un pagamento che scatta sull'orologio** (azione «pagamento», app/scadenze.py).
+    # Chi paga (`da_…`) e chi incassa (`a_…`): un portatore, oppure un luogo (la sua cassa: il tesoriere si legge quando
+    # si registra); tutti e due vuoti da un lato = il mondo (D605). Tolto il portatore o il luogo, la scadenza se ne va
+    # con lui. `oggetto_id`: che cosa passa (vuoto = monete, per un importo nella moneta di conto); quanto per volta è
+    # `quantita`. `residuo`: quanto resta da pagare in tutto (vuoto = senza fine); a zero la scadenza è finita.
+    da_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), nullable=True,
+                                                        default=None, index=True)
+    a_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), nullable=True,
+                                                       default=None, index=True)
+    da_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                           nullable=True, default=None, index=True)
+    a_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                          nullable=True, default=None, index=True)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None)
+    residuo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class RazzaEvento(Quando, Base):
@@ -4240,6 +4259,10 @@ class Scambio(Quando, Base):
     # scambio indicato; la riga annullata non si tocca (D263). Uno scambio si annulla una volta sola (indice unico).
     annulla_scambio_id: Mapped[int | None] = mapped_column(ForeignKey("scambio.id", ondelete="SET NULL"),
                                                            nullable=True, default=None, unique=True)
+    # D612, D624 (revisione 0152): la scadenza da cui viene il pagamento (un innesco con l'azione «pagamento»). Tolta
+    # la scadenza, lo scambio resta (D263): che cos'era lo dice la sua riga del prezzo.
+    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
 
 
 # I passi del prezzo (D605): vocabolario del motore, la sola fonte (app/prezzi.py lo importa).

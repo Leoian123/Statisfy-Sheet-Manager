@@ -11,7 +11,9 @@ un'azione verso un'entità per id**: ogni sistema porta i suoi tipi di azione (`
 - `evento` (app/eventi.py, D383): un evento del calendario, anche **del mondo** (senza proprietario), con una durata;
   quando l'orologio ci passa sopra non succede niente, salvo che il Master chieda di essere avvisato (`avvisa`);
 - `routine` (app/routine.py, D390): il blocco di una routine di un PG, con la sua durata; nel calendario la voce è
-  «superata» quando in quel blocco prevale un'altra routine del PG (`Azione.stato`).
+  «superata» quando in quel blocco prevale un'altra routine del PG (`Azione.stato`);
+- `pagamento` (app/scadenze.py, D612): monete o oggetti passano da chi paga (`da`) a chi incassa (`a`), una volta per
+  scatto; le parti sono un portatore, un luogo (la sua cassa) o il mondo, e `residuo` dice quanto resta in tutto.
 Ogni innesco può essere `pubblico` (lo sanno tutti, D383) e può non avvisare (`avvisa` falso: scattato non è un
 avviso e non c'è niente da registrare).
 Una tabella (`innesco`), un motore (questo modulo), una rotta (`/api/inneschi`, routers/inneschi.py); le viste dei
@@ -37,8 +39,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo
+from . import portatore as PT
 from .accesso import per_id
-from .models import Character, Dio, Innesco, Missione, Npc, Regno, Vassallaggio
+from .models import Character, Dio, Innesco, Missione, Npc, Oggetto, Possedimento, Regno, Vassallaggio
 
 # quante ricorrenze si contano al più in un solo avviso: oltre, l'avviso dice «almeno»
 SCATTI_MAX = 10_000
@@ -89,7 +92,11 @@ MONDO = "mondo"
 BERSAGLI = {"npc": ("bersaglio_npc_id", Npc), "dio": ("bersaglio_dio_id", Dio),
             "organizzazione": ("bersaglio_regno_id", Regno)}
 # i dati di un'azione (oltre a quando scatta, il testo e la missione da proporre)
-DATI = ("bersaglio", "delta", "misura_id", "percentuale", "quantita", "durata_s")
+DATI = ("bersaglio", "delta", "misura_id", "percentuale", "quantita", "durata_s", "da", "a", "oggetto_id", "residuo")
+# le parti di un pagamento (D612, D627): un portatore per tipo e id, oppure un luogo (la sua cassa); vuoto = il mondo
+LUOGO = "luogo"
+PARTI = (*PT.TIPI, LUOGO)
+LATI = ("da", "a")
 
 
 class InnescoNonValido(ValueError):
@@ -123,6 +130,8 @@ class Azione:
     chi_tocca: Callable[[Session, Innesco], list] | None = None
     # D390: lo stato di una sua voce del calendario all'ora data (una routine superata da un'altra), se l'azione lo dice
     stato: Callable[[Session, Innesco, int], str] | None = None
+    # D617, D627: l'adesso a cui scatta, se l'azione ne ha uno suo (il presente del PG che paga); vuoto = come gli altri
+    adesso: Callable[[Session, Innesco], int | None] | None = None
 
 
 AZIONI: dict[str, Azione] = {}
@@ -135,7 +144,9 @@ def nuova_azione(a: Azione) -> Azione:
 
 
 def azioni() -> dict[str, Azione]:
-    """I tipi di azione, con quelli dei sistemi che li portano (import locali: i sistemi usano questo modulo)."""
+    """I tipi di azione, con quelli dei sistemi che li portano (import locali: i sistemi usano questo modulo).
+    Il pagamento (`app/scadenze.py`) si registra quando l'applicazione monta le sue rotte (`routers/inneschi.py`,
+    `routers/economia.py`): importarlo da qui allargherebbe il ciclo degli import (scelta 5911)."""
     from . import eventi, regni, reputazione, routine  # noqa: F401
     return AZIONI
 
@@ -154,7 +165,13 @@ def _adesso(db: Session) -> int:
 
 def adesso_di(db: Session, i: Innesco, adesso: int | None = None) -> int:
     """**L'adesso di un innesco** (D472): quello di un PG scatta al presente del PG (app/presenti.py); gli altri
-    all'adesso dato o all'orologio della campagna. Se tutti i presenti sono l'orologio, è lo stesso."""
+    all'adesso dato o all'orologio della campagna. Se tutti i presenti sono l'orologio, è lo stesso. Un'azione può
+    avere il suo (`Azione.adesso`: un pagamento scatta al presente del PG che paga, D617)."""
+    a = azioni().get(i.azione)
+    if a is not None and a.adesso is not None:
+        p = a.adesso(db, i)
+        if p is not None:
+            return p
     if i.pg_id is not None:
         from . import presenti  # import locale: presenti usa il tempo
         p = presenti.presente_di_id(db, i.pg_id)
@@ -225,6 +242,35 @@ def _imposta_bersaglio(db: Session, i: Innesco, b) -> None:
     setattr(i, col, x.id if isinstance(x, Npc) else x.voce_id)
 
 
+def parte(db: Session, i: Innesco, lato: str) -> tuple[str, int] | tuple[None, None]:
+    """(tipo, id) di chi paga (`da`) o di chi incassa (`a`): un portatore con il suo tipo, o («luogo», id); (None,
+    None) = il mondo."""
+    pid, lid = getattr(i, f"{lato}_portatore_id"), getattr(i, f"{lato}_possedimento_id")
+    if lid is not None:
+        return LUOGO, lid
+    x = PT.entita(db, pid)
+    return (PT.tipo_di(x), x.id) if x is not None else (None, None)
+
+
+def _imposta_parte(db: Session, i: Innesco, lato: str, b) -> None:
+    setattr(i, f"{lato}_portatore_id", None)
+    setattr(i, f"{lato}_possedimento_id", None)
+    if b is None:
+        return
+    tipo, bid = (b.get("tipo"), b.get("id")) if isinstance(b, dict) else (None, None)
+    if tipo == LUOGO:
+        x = per_id(db, Possedimento, bid)
+        if x is None:
+            raise InnescoNonValido(f"Luogo non trovato: {bid}.")
+        setattr(i, f"{lato}_possedimento_id", x.id)
+        return
+    x = PT.prendi(db, tipo, bid)
+    if x is None:
+        raise InnescoNonValido("Chi paga e chi incassa sono un PG (pg), un PNG (npc), un esemplare (creatura) o un "
+                               "luogo con la sua cassa (luogo); vuoto = il mondo.")
+    setattr(i, f"{lato}_portatore_id", x.portatore_id)
+
+
 def nome_entita(db: Session, tipo: str | None, eid) -> str:
     """Il nome di chi possiede un innesco o del bersaglio, per id; "" se non c'è."""
     if tipo == MONDO:
@@ -240,6 +286,12 @@ def nome_entita(db: Session, tipo: str | None, eid) -> str:
     if tipo == "vassallaggio":
         from . import regni  # import locale: i regni usano questo modulo
         return regni.nome_vassallaggio(db, eid)
+    if tipo == LUOGO:
+        x = db.get(Possedimento, eid)
+        return x.nome if x else ""
+    if tipo in PT.TIPI:
+        x = PT.prendi(db, tipo, eid)
+        return x.name if x else ""
     return catalogo.nome(db, eid) or ""
 
 
@@ -267,9 +319,16 @@ def _imposta(db: Session, i: Innesco, a: Azione, campi: dict) -> None:
         if d is not None and (isinstance(d, bool) or not isinstance(d, int) or d == 0 or abs(d) > VALORE_MAX):
             raise InnescoNonValido("Il cambio è un intero diverso da zero.")
         i.delta = d
-    for k in ("misura_id", "percentuale", "quantita"):
+    for k in ("misura_id", "percentuale", "quantita", "residuo"):
         if k in campi:
             setattr(i, k, campi[k])
+    for lato in LATI:
+        if lato in campi:
+            _imposta_parte(db, i, lato, campi[lato])
+    if "oggetto_id" in campi:
+        if campi["oggetto_id"] is not None and per_id(db, Oggetto, campi["oggetto_id"]) is None:
+            raise InnescoNonValido("Oggetto non trovato.")
+        i.oggetto_id = campi["oggetto_id"]
     if "durata_s" in campi:
         d = campi["durata_s"]
         i.durata_s = None if d is None else _intero(d, "La durata è un numero intero di secondi maggiore di zero.",
@@ -373,8 +432,8 @@ def scattato(db: Session, i: Innesco, adesso: int) -> int:
 def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
     """{id, azione, proprietario {tipo, id, nome}, regno_id, vassallaggio_id, pg {id, nome}, testo, prossima_ora,
     calendario, ogni_s, attivo, scattato, secondi_rimasti, missione {id, titolo}, bersaglio {tipo, id, nome}, delta,
-    misura {id, nome}, percentuale, quantita, durata_s, pubblico, avvisa, dovuto}: ciò che un'azione non usa è
-    vuoto."""
+    misura {id, nome}, percentuale, quantita, durata_s, pubblico, avvisa, dovuto, da {tipo, id, nome}, a, oggetto
+    {id, nome}, residuo}: ciò che un'azione non usa è vuoto (`da` e `a` vuoti = il mondo, per un pagamento)."""
     from . import tempo  # import locale: il tempo usa molti moduli
     adesso = adesso_di(db, i, adesso)  # D472: quello di un PG, al suo presente
     a = _azione(i.azione)
@@ -393,7 +452,11 @@ def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
            "delta": i.delta,
            "misura": {"id": i.misura_id, "nome": catalogo.nome(db, i.misura_id) or ""} if i.misura_id else None,
            "percentuale": i.percentuale, "quantita": i.quantita, "durata_s": i.durata_s,
-           "pubblico": bool(i.pubblico), "avvisa": bool(i.avvisa), "dovuto": None}
+           "pubblico": bool(i.pubblico), "avvisa": bool(i.avvisa), "dovuto": None,
+           **{lato: ({"tipo": t, "id": x, "nome": nome_entita(db, t, x)} if t else None)
+              for lato in LATI for t, x in (parte(db, i, lato),)},
+           "oggetto": {"id": i.oggetto_id, "nome": catalogo.nome(db, i.oggetto_id) or ""} if i.oggetto_id else None,
+           "residuo": i.residuo}
     if a.extra is not None:
         out.update(a.extra(db, i, max(n, 1)))
     return out

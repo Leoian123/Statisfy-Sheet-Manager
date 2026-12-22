@@ -44,6 +44,23 @@ class Dovuto(Forma):
     signore: EntitaRegno
 
 
+class ParteInnesco(Forma):
+    tipo: Literal[*inneschi.PARTI]
+    id: int
+    nome: str
+
+
+class PagamentoInnesco(Forma):
+    per_volta: float
+    scatti: int
+    totale: float
+    pagato: float
+    manca: float
+    motivo: str | None
+    scambio_id: int | None
+    richiesta_id: int | None
+
+
 class InnescoCalendario(Forma):
     secondi: int
     testo: str
@@ -78,6 +95,11 @@ class Innesco(Forma):
                                            "se dura adesso")
     dura: bool = forse()
     calendario: InnescoCalendario
+    da: ParteInnesco | None = campo("D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa "
+                                    "(vuoto = monete) e quanto resta in tutto")
+    a: ParteInnesco | None
+    oggetto: Breve | None
+    residuo: float | None
 
 
 class AvvisoInnescoCalendario(Forma):
@@ -98,3 +120,4 @@ class EsitoRegistra(Forma):
     dovuto: Dovuto | None = forse("l'esito dell'azione: il dovuto di un contratto, la riga di reputazione cambiata")
     riga: RigaReputazione = forse()
     contato: int = forse()
+    pagamento: PagamentoInnesco = forse()

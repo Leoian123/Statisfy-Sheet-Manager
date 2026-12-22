@@ -37,6 +37,22 @@ button.ec-reg-h:hover .ec-reg-t { color: var(--gold); }
 .ec-mov { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .inv-ricchezza { margin: 0; }
 
+/* Scadenze (D612): il modulo del Master e le righe dei pagamenti che ricorrono */
+.ec-sc-nuova { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: var(--panel-2); }
+.ec-sc-nuova > summary { cursor: pointer; }
+.ec-sc-nuova[open] > summary { margin-bottom: 8px; }
+.ec-sc-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: 8px; margin-bottom: 8px; min-width: 0; }
+.ec-sc-form .field, .ec-sc-form .input { min-width: 0; max-width: 100%; }
+.ec-sc-largo { grid-column: 1 / -1; }
+.ec-sc-dur { flex-wrap: nowrap; gap: 4px; }
+.ec-sc-dur .input.num { flex: 1 1 4em; min-width: 0; }
+.ec-sc-dur select.input { flex: 0 1 6em; }
+.ec-sc-chi { overflow-wrap: anywhere; }
+.ec-sc-riga.is-finita .ec-reg-t, .ec-sc-riga.is-finita .ec-sc-chi { opacity: .7; }
+.ec-sc-scattata { gap: 8px; align-items: center; padding: 4px 8px; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius); flex-wrap: wrap; }
+.ec-sc-arr { color: var(--bad, var(--gold)); overflow-wrap: anywhere; }
+.ec-sc-azioni { gap: 6px; }
+
 @media (max-width: 760px) {
   .ec-scambio { grid-template-columns: minmax(0, 1fr); }
   .ec-reg-h { flex-wrap: wrap; }

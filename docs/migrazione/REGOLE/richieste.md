@@ -55,6 +55,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 | `incantesimo` | il giocatore |
 | `voce_catalogo` | il giocatore, per il suo personaggio (o per il catalogo, una voce che non si dà a un personaggio) |
 | `missione` | il giocatore, per il suo personaggio (D254, vedi missioni) |
+| `pagamento` | il programma, quando un pagamento a scadenza non può avvenire (D624, vedi oggetti) |
 | `class_up` | il programma, alla soglia (solo contratto) |
 
 - Se il sistema non sa valutare se una via narrativa è legittima non ci prova: giudica il decisore (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
@@ -139,6 +140,11 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - Collegarla a una voce esistente è accettarla con modifiche (D6, D16). — test: `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`
 - Accettata: la voce nasce, e il personaggio per cui era proposta la riceve. Finché non è decisa non esiste nulla; rifiutata, nulla cambia (D6, D13). — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`, `test_passo11.py::test_the_master_links_a_proposal_to_an_existing_entry_or_refuses`
 - Prima di creare si cerca fra nomi e altri nomi: un nome che è già nel catalogo si sceglie, non si propone (D6). — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
+
+### Pagamento non avvenuto
+
+- Quando il Master registra un pagamento a scadenza e chi paga non può (non ha abbastanza, il luogo non ha una cassa, manca il resto), nasce una richiesta `pagamento` con chi, a chi, quanto e perché: è l'arretrato. Accettata: il pagamento avviene adesso; con modifiche: per un altro importo; rifiutata: condonato (D624, D13). Vedi oggetti, «Paghe, debiti, tributi e cassa». — test: `test_scadenze.py::test_chi_non_ha_abbastanza_paga_le_rate_che_puo_e_il_resto_e_una_richiesta`, `test_scadenze.py::test_un_arretrato_rifiutato_e_condonato`
+- Saldato il debito, le richieste ancora aperte di quel pagamento si ritirano da sole (D625, D153). — test: `test_scadenze.py::test_il_debito_saldato_chiude_da_solo_i_suoi_arretrati`
 
 ### Solo contratto
 

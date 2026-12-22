@@ -538,6 +538,13 @@ export interface components {
             organizzazione: components["schemas"]["Ascoltatore"];
             voci: components["schemas"]["VoceArchivio"][];
         };
+        /** @description Un pagamento non avvenuto: la richiesta aperta che il Master decide (D624). */
+        Arretrato: {
+            richiesta_id: number;
+            importo: number;
+            motivo: string;
+            at: string;
+        };
         Ascoltatore: {
             /** @enum {string} */
             tipo: "pg" | "npc" | "creatura" | "organizzazione";
@@ -687,6 +694,11 @@ export interface components {
             concessioni?: components["schemas"]["Concessione"][];
             dura?: boolean;
             calendario: components["schemas"]["AvvisoInnescoCalendario"];
+            /** @description D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto */
+            da: components["schemas"]["ParteInnesco"] | null;
+            a: components["schemas"]["ParteInnesco"] | null;
+            oggetto: components["schemas"]["Breve"] | null;
+            residuo: number | null;
             avviso: string;
         };
         AvvisoInnescoCalendario: {
@@ -2332,7 +2344,7 @@ export interface components {
             stack?: number;
         };
         /** @enum {string} */
-        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato" | "passo_missione";
+        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato" | "passo_missione" | "pagamento";
         /** @description Un incantesimo dato al momento (D401): le sfere per id, il livello richiesto lo conferma il Master. */
         Definizione: {
             nome: string;
@@ -2956,6 +2968,7 @@ export interface components {
             dovuto?: components["schemas"]["Dovuto"] | null;
             riga?: components["schemas"]["RigaReputazione"];
             contato?: number;
+            pagamento?: components["schemas"]["PagamentoInnesco"];
         };
         EsitoRicompense: {
             exp: components["schemas"]["RigaExp"][];
@@ -3758,6 +3771,11 @@ export interface components {
             concessioni?: components["schemas"]["Concessione"][];
             dura?: boolean;
             calendario: components["schemas"]["InnescoCalendario"];
+            /** @description D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto */
+            da: components["schemas"]["ParteInnesco"] | null;
+            a: components["schemas"]["ParteInnesco"] | null;
+            oggetto: components["schemas"]["Breve"] | null;
+            residuo: number | null;
         };
         InnescoCalendario: {
             secondi: number;
@@ -5310,6 +5328,29 @@ export interface components {
             aspetto?: components["schemas"]["ResourceLook"];
             turno: number | null;
         };
+        /** @description Che cosa è successo registrando una scadenza scattata. */
+        PagamentoEsito: {
+            per_volta: number;
+            scatti: number;
+            /** @description quanto si doveva */
+            totale: number;
+            pagato: number;
+            /** @description ciò che non è passato: è nella richiesta */
+            manca: number;
+            motivo: string | null;
+            scambio_id: number | null;
+            richiesta_id: number | null;
+        };
+        PagamentoInnesco: {
+            per_volta: number;
+            scatti: number;
+            totale: number;
+            pagato: number;
+            manca: number;
+            motivo: string | null;
+            scambio_id: number | null;
+            richiesta_id: number | null;
+        };
         PagamentoScambio: {
             /** @description il conguaglio arrotondato alla moneta più piccola */
             dovuto: number | null;
@@ -5397,6 +5438,12 @@ export interface components {
             valore: components["schemas"]["ValoreParte"];
             testo: string;
         };
+        ParteInnesco: {
+            /** @enum {string} */
+            tipo: "pg" | "npc" | "creatura" | "luogo";
+            id: number;
+            nome: string;
+        };
         /** @description Su una copia, per il Master: se il portatore la legge adesso e perché. */
         ParteLetta: {
             id: number;
@@ -5429,6 +5476,16 @@ export interface components {
             grado_min: number | null;
             /** @description la condizione a parole */
             condizione: string;
+        };
+        /**
+         * @description Chi paga o chi incassa: un portatore, un luogo (la sua cassa, con il tesoriere di adesso; vuoto = il luogo non
+         *     ha una cassa) o il mondo (senza id).
+         */
+        ParteScadenza: {
+            tipo: components["schemas"]["TipoParteScadenza"];
+            id: number | null;
+            nome: string;
+            tesoriere: components["schemas"]["OffertaDa"] | null;
         };
         Partecipazione: {
             id: number;
@@ -6899,6 +6956,39 @@ export interface components {
             label: string;
             help: string;
         };
+        /** @description Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi. */
+        Scadenza: {
+            id: number;
+            testo: string;
+            da: components["schemas"]["ParteScadenza"];
+            a: components["schemas"]["ParteScadenza"];
+            /** @description che cosa passa; vuoto = monete, per un importo nella moneta di conto */
+            oggetto: components["schemas"]["Breve"] | null;
+            /** @description la moneta di conto */
+            moneta: components["schemas"]["Breve"] | null;
+            /** @description quanto per volta */
+            quantita: number;
+            /** @description D625: quanto resta da pagare in tutto; vuoto = senza fine */
+            residuo: number | null;
+            ogni_s: number | null;
+            prossima_ora: number;
+            calendario: components["schemas"]["ScadenzaCalendario"];
+            /** @description l'adesso di questa scadenza: il presente del PG che paga, o l'ora del mondo (D617) */
+            ora_gioco: number;
+            secondi_rimasti: number | null;
+            attivo: boolean;
+            stato: components["schemas"]["StatoScadenza"];
+            stato_nome: string;
+            /** @description quante volte è scattata e aspetta che il Master la registri */
+            scattato: number;
+            /** @description quanto si deve per gli scatti che aspettano */
+            dovuto: number | null;
+            avviso: string | null;
+            arretrati: components["schemas"]["Arretrato"][];
+            arretrato: number;
+            /** @description quanto è già passato in monete; vuoto se si paga in oggetti */
+            pagato: number | null;
+        };
         /** @description Una scadenza che il cambio dell'ora attraversa (D269). */
         ScadenzaAttraversata: {
             /** @enum {string} */
@@ -6911,6 +7001,20 @@ export interface components {
             finale: string;
             scade_a: number;
             calendario: components["schemas"]["FinaleCalendario"] | null;
+        };
+        ScadenzaCalendario: {
+            secondi: number;
+            testo: string;
+            date: components["schemas"]["DataCalendario"][];
+        };
+        ScadenzaRegistrata: {
+            scadenza: components["schemas"]["Scadenza"];
+            scatti: number;
+            pagamento: components["schemas"]["PagamentoEsito"];
+        };
+        Scadenze: {
+            ora_gioco: number;
+            scadenze: components["schemas"]["Scadenza"][];
         };
         Scala: {
             id: number;
@@ -6950,6 +7054,8 @@ export interface components {
             at: string;
             ora_gioco: number | null;
             offerta_id: number | null;
+            /** @description D612: la scadenza da cui viene il pagamento; che cos'era lo dice la riga del prezzo */
+            innesco_id: number | null;
             agisce: components["schemas"]["OffertaDa"] | null;
             controparte: components["schemas"]["OffertaDa"] | null;
             luogo: components["schemas"]["Breve"] | null;
@@ -7620,6 +7726,8 @@ export interface components {
             regola: string;
             eccezione: boolean;
         };
+        /** @enum {string} */
+        StatoScadenza: "attiva" | "ferma" | "finita";
         /**
          * @description Uno status addosso a un portatore: la durata è in secondi (`null` = perenne), `turni` la stessa in turni di
          *     scontro (0 = perenne).
@@ -8206,6 +8314,8 @@ export interface components {
         };
         /** @enum {string} */
         TipoOss: "pg" | "npc" | "creatura" | "organizzazione";
+        /** @enum {string} */
+        TipoParteScadenza: "pg" | "npc" | "creatura" | "luogo" | "mondo";
         /** @enum {string} */
         TipoPortatore: "pg" | "npc" | "creatura";
         /** @enum {string} */

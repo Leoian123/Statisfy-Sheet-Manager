@@ -8,7 +8,7 @@ import { useCallback, useState } from "react";
 import { errorText } from "../../api/client";
 import { economiaApi, type MovimentoRegistro, type Registro as Dati, type ScambioContrario, type ScambioRegistro } from "../../api/economia";
 import { useAppData } from "../../auth/AppData";
-import { gruppiRighe, importo, statoScambio, testoMovimento, testoValore, titoloScambio } from "../../lib/economia";
+import { causaScambio, gruppiRighe, importo, statoScambio, testoMovimento, testoValore, titoloScambio } from "../../lib/economia";
 import { testoOrologio } from "../../lib/missioni";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
@@ -28,7 +28,7 @@ function RigaScambio({ s, aperto, apri, onAnnulla, onContrario }: {
         {stato === "annullamento" && <span className="chip warn" title={`Rifà all'indietro lo scambio n. ${s.annulla_scambio_id}`}>annullamento</span>}
         <span className="xs muted ec-reg-q">{quando(s)}</span>
       </button>
-      <div className="xs muted">n. {s.id} · {s.causa_nome} · {testoValore(s.valore, s.senza_valore)}
+      <div className="xs muted">n. {s.id} · {causaScambio(s)} · {testoValore(s.valore, s.senza_valore)}
         {s.prezzo != null && <> · conguaglio {importo(Math.abs(s.prezzo))}</>}</div>
       {aperto && <div className="ec-reg-d stack">
         <ul className="ec-mov">{s.movimenti.map((m) => <li key={m.id} className="small">{testoMovimento(m)}{m.valore != null && <span className="xs muted"> · {importo(m.valore)} l'uno</span>}</li>)}</ul>

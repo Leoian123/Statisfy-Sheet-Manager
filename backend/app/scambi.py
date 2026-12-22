@@ -454,6 +454,8 @@ def annullabile(db: Session, user: User, s: Scambio) -> Annullabile:
         return Annullabile("È un annullamento: non si annulla. Si rifà lo scambio.")
     if db.scalar(select(Scambio.id).where(Scambio.annulla_scambio_id == s.id)) is not None:
         return Annullabile("È già stato annullato.")
+    if s.innesco_id is not None:
+        return Annullabile("È il pagamento di una scadenza: non si annulla da qui. Si fa lo scambio contrario.")
     mm = registro.movimenti_di(db, s.id)
     if not mm:
         return Annullabile("Non ha mosso nulla.")
@@ -560,7 +562,7 @@ def scambio_out(db: Session, user: User, s: Scambio) -> dict:
     luogo = db.get(Possedimento, s.possedimento_id) if s.possedimento_id is not None else None
     causa = mm[0].causa if mm else "scambio"
     valori = [m.valore * m.quantita for m in mm if m.valore is not None]
-    return {"id": s.id, "at": s.at, "ora_gioco": s.ora_gioco, "offerta_id": s.offerta_id,
+    return {"id": s.id, "at": s.at, "ora_gioco": s.ora_gioco, "offerta_id": s.offerta_id, "innesco_id": s.innesco_id,
             "agisce": _parte(PT.entita(db, s.agisce_portatore_id)),
             "controparte": _parte(PT.entita(db, s.controparte_portatore_id)),
             "luogo": {"id": luogo.id, "nome": luogo.nome} if luogo is not None else None,

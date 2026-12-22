@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import Literal
 
+from .. import inneschi, scadenze
 from ..models import _CAUSE_MOVIMENTO
 from .base import Forma, campo
+from .calendari import DataCalendario
 from .comuni import Breve
 from .offerte import Lato, OffertaDa, RigaPrezzo
 
@@ -55,6 +57,7 @@ class ScambioRegistro(Forma):
     at: str
     ora_gioco: int | None
     offerta_id: int | None
+    innesco_id: int | None = campo("D612: la scadenza da cui viene il pagamento; che cos'era lo dice la riga del prezzo")
     agisce: OffertaDa | None
     controparte: OffertaDa | None
     luogo: Breve | None
@@ -108,3 +111,81 @@ class Merce(Forma):
     """Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa)."""
     voci: list[MerceVoce]
     ricchezza: Ricchezza | None = campo("solo per chi decide per quella parte")
+
+
+# ---------------------------------------------------------------- le scadenze (D612, D624–D627)
+
+type TipoParteScadenza = Literal[*inneschi.PARTI, "mondo"]
+type StatoScadenza = Literal[*scadenze.STATI]
+
+
+class ParteScadenza(Forma):
+    """Chi paga o chi incassa: un portatore, un luogo (la sua cassa, con il tesoriere di adesso; vuoto = il luogo non
+    ha una cassa) o il mondo (senza id)."""
+    tipo: TipoParteScadenza
+    id: int | None
+    nome: str
+    tesoriere: OffertaDa | None
+
+
+class Arretrato(Forma):
+    """Un pagamento non avvenuto: la richiesta aperta che il Master decide (D624)."""
+    richiesta_id: int
+    importo: float
+    motivo: str
+    at: str
+
+
+class ScadenzaCalendario(Forma):
+    secondi: int
+    testo: str
+    date: list[DataCalendario]
+
+
+class Scadenza(Forma):
+    """Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi."""
+    id: int
+    testo: str
+    da: ParteScadenza
+    a: ParteScadenza
+    oggetto: Breve | None = campo("che cosa passa; vuoto = monete, per un importo nella moneta di conto")
+    moneta: Breve | None = campo("la moneta di conto")
+    quantita: float = campo("quanto per volta")
+    residuo: float | None = campo("D625: quanto resta da pagare in tutto; vuoto = senza fine")
+    ogni_s: int | None
+    prossima_ora: int
+    calendario: ScadenzaCalendario
+    ora_gioco: int = campo("l'adesso di questa scadenza: il presente del PG che paga, o l'ora del mondo (D617)")
+    secondi_rimasti: int | None
+    attivo: bool
+    stato: StatoScadenza
+    stato_nome: str
+    scattato: int = campo("quante volte è scattata e aspetta che il Master la registri")
+    dovuto: float | None = campo("quanto si deve per gli scatti che aspettano")
+    avviso: str | None
+    arretrati: list[Arretrato]
+    arretrato: float
+    pagato: float | None = campo("quanto è già passato in monete; vuoto se si paga in oggetti")
+
+
+class Scadenze(Forma):
+    ora_gioco: int
+    scadenze: list[Scadenza]
+
+
+class PagamentoEsito(Forma):
+    """Che cosa è successo registrando una scadenza scattata."""
+    per_volta: float
+    scatti: int
+    totale: float = campo("quanto si doveva")
+    pagato: float
+    manca: float = campo("ciò che non è passato: è nella richiesta")
+    motivo: str | None
+    scambio_id: int | None
+    richiesta_id: int | None
+
+
+class ScadenzaRegistrata(Forma):
+    scadenza: Scadenza
+    scatti: int
+    pagamento: PagamentoEsito

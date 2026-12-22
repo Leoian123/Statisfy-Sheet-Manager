@@ -18,6 +18,7 @@ export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
   incantesimo: "Incantesimo", missione: "Missione proposta", evento: "Evento proposto", routine: "Routine",
   ramo: "Ramo d'abilità", recupero: "Recupero a forfait", progresso_routine: "Progresso dalle routine",
   improvvisato: "Incantesimo improvvisato", passo_missione: "Passo di una missione fatto",
+  pagamento: "Pagamento non avvenuto",
 };
 /** L'etichetta del tipo di una richiesta: per una decisione, il suo tipo. */
 export const kindLabel = (t: Pick<Ticket, "kind" | "decisione_tipo">): string =>

@@ -2955,6 +2955,68 @@
     }
    }
   },
+  "/api/economia/scadenze": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scadenze"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scadenza"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scadenze/{iid}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scadenza"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scadenze/{iid}/registra": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScadenzaRegistrata"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/economia/scambi/{sid}/annulla": {
    "post": {
     "responses": {
@@ -11105,6 +11167,30 @@
      "voci"
     ]
    },
+   "Arretrato": {
+    "properties": {
+     "richiesta_id": {
+      "type": "integer"
+     },
+     "importo": {
+      "type": "number"
+     },
+     "motivo": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "richiesta_id",
+     "importo",
+     "motivo",
+     "at"
+    ],
+    "description": "Un pagamento non avvenuto: la richiesta aperta che il Master decide (D624)."
+   },
    "Ascoltatore": {
     "properties": {
      "tipo": {
@@ -11807,6 +11893,47 @@
      "calendario": {
       "$ref": "#/components/schemas/AvvisoInnescoCalendario"
      },
+     "da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto"
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "residuo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "avviso": {
       "type": "string"
      }
@@ -11836,6 +11963,10 @@
      "pubblico",
      "avvisa",
      "calendario",
+     "da",
+     "a",
+     "oggetto",
+     "residuo",
      "avviso"
     ],
     "description": "Un innesco scattato, con il testo dell'avviso."
@@ -19064,7 +19195,8 @@
      "recupero",
      "progresso_routine",
      "improvvisato",
-     "passo_missione"
+     "passo_missione",
+     "pagamento"
     ]
    },
    "Definizione": {
@@ -21786,6 +21918,9 @@
      },
      "contato": {
       "type": "integer"
+     },
+     "pagamento": {
+      "$ref": "#/components/schemas/PagamentoInnesco"
      }
     },
     "type": "object",
@@ -25267,6 +25402,47 @@
      },
      "calendario": {
       "$ref": "#/components/schemas/InnescoCalendario"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto"
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "residuo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -25293,7 +25469,11 @@
      "durata_s",
      "pubblico",
      "avvisa",
-     "calendario"
+     "calendario",
+     "da",
+     "a",
+     "oggetto",
+     "residuo"
     ]
    },
    "InnescoCalendario": {
@@ -32519,6 +32699,129 @@
     ],
     "description": "Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice, colore e aspetto vengono\ndalla definizione. `turno` = quanto cambia a fine turno di scontro (null = in combattimento non si rigenera;\nnegativo = si disperde). I valori arrivano esatti, con i decimali: si arrotondano solo qui, quando si mostrano."
    },
+   "PagamentoEsito": {
+    "properties": {
+     "per_volta": {
+      "type": "number"
+     },
+     "scatti": {
+      "type": "integer"
+     },
+     "totale": {
+      "type": "number",
+      "description": "quanto si doveva"
+     },
+     "pagato": {
+      "type": "number"
+     },
+     "manca": {
+      "type": "number",
+      "description": "ciò che non è passato: è nella richiesta"
+     },
+     "motivo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "per_volta",
+     "scatti",
+     "totale",
+     "pagato",
+     "manca",
+     "motivo",
+     "scambio_id",
+     "richiesta_id"
+    ],
+    "description": "Che cosa è successo registrando una scadenza scattata."
+   },
+   "PagamentoInnesco": {
+    "properties": {
+     "per_volta": {
+      "type": "number"
+     },
+     "scatti": {
+      "type": "integer"
+     },
+     "totale": {
+      "type": "number"
+     },
+     "pagato": {
+      "type": "number"
+     },
+     "manca": {
+      "type": "number"
+     },
+     "motivo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "per_volta",
+     "scatti",
+     "totale",
+     "pagato",
+     "manca",
+     "motivo",
+     "scambio_id",
+     "richiesta_id"
+    ]
+   },
    "PagamentoScambio": {
     "properties": {
      "dovuto": {
@@ -32913,6 +33216,31 @@
      "testo"
     ]
    },
+   "ParteInnesco": {
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "pg",
+       "npc",
+       "creatura",
+       "luogo"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
+     "nome"
+    ]
+   },
    "ParteLetta": {
     "properties": {
      "id": {
@@ -33068,6 +33396,44 @@
      "grado_min",
      "condizione"
     ]
+   },
+   "ParteScadenza": {
+    "properties": {
+     "tipo": {
+      "$ref": "#/components/schemas/TipoParteScadenza"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tesoriere": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
+     "nome",
+     "tesoriere"
+    ],
+    "description": "Chi paga o chi incassa: un portatore, un luogo (la sua cassa, con il tesoriere di adesso; vuoto = il luogo non\nha una cassa) o il mondo (senza id)."
    },
    "Partecipazione": {
     "properties": {
@@ -40238,6 +40604,169 @@
      "help"
     ]
    },
+   "Scadenza": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "testo": {
+      "type": "string"
+     },
+     "da": {
+      "$ref": "#/components/schemas/ParteScadenza"
+     },
+     "a": {
+      "$ref": "#/components/schemas/ParteScadenza"
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "che cosa passa; vuoto = monete, per un importo nella moneta di conto"
+     },
+     "moneta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la moneta di conto"
+     },
+     "quantita": {
+      "type": "number",
+      "description": "quanto per volta"
+     },
+     "residuo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D625: quanto resta da pagare in tutto; vuoto = senza fine"
+     },
+     "ogni_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prossima_ora": {
+      "type": "integer"
+     },
+     "calendario": {
+      "$ref": "#/components/schemas/ScadenzaCalendario"
+     },
+     "ora_gioco": {
+      "type": "integer",
+      "description": "l'adesso di questa scadenza: il presente del PG che paga, o l'ora del mondo (D617)"
+     },
+     "secondi_rimasti": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "attivo": {
+      "type": "boolean"
+     },
+     "stato": {
+      "$ref": "#/components/schemas/StatoScadenza"
+     },
+     "stato_nome": {
+      "type": "string"
+     },
+     "scattato": {
+      "type": "integer",
+      "description": "quante volte è scattata e aspetta che il Master la registri"
+     },
+     "dovuto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto si deve per gli scatti che aspettano"
+     },
+     "avviso": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "arretrati": {
+      "items": {
+       "$ref": "#/components/schemas/Arretrato"
+      },
+      "type": "array"
+     },
+     "arretrato": {
+      "type": "number"
+     },
+     "pagato": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto è già passato in monete; vuoto se si paga in oggetti"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "testo",
+     "da",
+     "a",
+     "oggetto",
+     "moneta",
+     "quantita",
+     "residuo",
+     "ogni_s",
+     "prossima_ora",
+     "calendario",
+     "ora_gioco",
+     "secondi_rimasti",
+     "attivo",
+     "stato",
+     "stato_nome",
+     "scattato",
+     "dovuto",
+     "avviso",
+     "arretrati",
+     "arretrato",
+     "pagato"
+    ],
+    "description": "Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi."
+   },
    "ScadenzaAttraversata": {
     "properties": {
      "effetto": {
@@ -40299,6 +40828,65 @@
      "calendario"
     ],
     "description": "Una scadenza che il cambio dell'ora attraversa (D269)."
+   },
+   "ScadenzaCalendario": {
+    "properties": {
+     "secondi": {
+      "type": "integer"
+     },
+     "testo": {
+      "type": "string"
+     },
+     "date": {
+      "items": {
+       "$ref": "#/components/schemas/DataCalendario"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "secondi",
+     "testo",
+     "date"
+    ]
+   },
+   "ScadenzaRegistrata": {
+    "properties": {
+     "scadenza": {
+      "$ref": "#/components/schemas/Scadenza"
+     },
+     "scatti": {
+      "type": "integer"
+     },
+     "pagamento": {
+      "$ref": "#/components/schemas/PagamentoEsito"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scadenza",
+     "scatti",
+     "pagamento"
+    ]
+   },
+   "Scadenze": {
+    "properties": {
+     "ora_gioco": {
+      "type": "integer"
+     },
+     "scadenze": {
+      "items": {
+       "$ref": "#/components/schemas/Scadenza"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ora_gioco",
+     "scadenze"
+    ]
    },
    "Scala": {
     "properties": {
@@ -40492,6 +41080,17 @@
        }
       ]
      },
+     "innesco_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D612: la scadenza da cui viene il pagamento; che cos'era lo dice la riga del prezzo"
+     },
      "agisce": {
       "anyOf": [
        {
@@ -40608,6 +41207,7 @@
      "at",
      "ora_gioco",
      "offerta_id",
+     "innesco_id",
      "agisce",
      "controparte",
      "luogo",
@@ -43504,6 +44104,14 @@
      "eccezione"
     ]
    },
+   "StatoScadenza": {
+    "type": "string",
+    "enum": [
+     "attiva",
+     "ferma",
+     "finita"
+    ]
+   },
    "StatusAddosso": {
     "properties": {
      "id": {
@@ -46396,6 +47004,16 @@
      "npc",
      "creatura",
      "organizzazione"
+    ]
+   },
+   "TipoParteScadenza": {
+    "type": "string",
+    "enum": [
+     "pg",
+     "npc",
+     "creatura",
+     "luogo",
+     "mondo"
     ]
    },
    "TipoPortatore": {
