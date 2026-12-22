@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5954: il prossimo comincia da 5955), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5955: il prossimo comincia da 5956), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -125,6 +125,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5946 | 1 | La conservazione in «verifica» (D609, 22/12) (5946) | [5946_la_conservazione_in_verifica.md](5946_la_conservazione_in_verifica.md) |
 | 5947–5950 | 4 | Gli eventi e i luoghi (D641, 22/12) (5947–5950) | [5947_gli_eventi_e_i_luoghi.md](5947_gli_eventi_e_i_luoghi.md) |
 | 5951–5954 | 4 | Le mancanze dell'interfaccia dell'economia (A011, 22/12) (5951–5954) | [5951_le_mancanze_dell_interfaccia_dell_economia.md](5951_le_mancanze_dell_interfaccia_dell_economia.md) |
+| 5955 | 1 | La vista Mondo più veloce (22/12) (5955) | [5955_la_vista_mondo_piu_veloce.md](5955_la_vista_mondo_piu_veloce.md) |
 
 ## I blocchi scritti solo nei file di passo
 

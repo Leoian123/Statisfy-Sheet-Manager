@@ -49,7 +49,7 @@ from fractions import Fraction
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import adesso, catalogo, eventi_luoghi, inneschi, oggetti, regole, registro, viaggi
+from . import adesso, catalogo, eventi_luoghi, inneschi, memo, oggetti, regole, registro, viaggi
 from .mech import CD_SECONDI
 from .models import (CategoriaOggetto, OggettoCategoria, Possedimento, PossedimentoMisura, Pressione,
                      PressioneRitocco, Scambio, User, Voce, VoceFlag)
@@ -103,7 +103,8 @@ class Mercato:
 
 
 def _regola(db: Session, chiave: str) -> Fraction:
-    return frazione(regole.valore(db, chiave))
+    """Una regola del mercato, letta una volta per sessione finché nessuno scrive (app/memo.py)."""
+    return memo.di_sessione(db, ("mercato_regola", chiave), lambda: frazione(regole.valore(db, chiave)), copia=False)
 
 
 def _positivo(v) -> Fraction | None:
@@ -114,9 +115,11 @@ def _positivo(v) -> Fraction | None:
 
 
 def _flag(db: Session, tipo: str, flag: str) -> dict[int, object]:
-    """{id della voce: il valore del flag} per le voci di quel tipo che lo portano."""
-    return dict(db.execute(select(VoceFlag.voce_id, VoceFlag.valore).join(Voce, Voce.id == VoceFlag.voce_id)
-                           .where(VoceFlag.flag == flag, Voce.tipo == tipo).order_by(VoceFlag.voce_id)).all())
+    """{id della voce: il valore del flag} per le voci di quel tipo che lo portano. Letto una volta per sessione
+    finché nessuno scrive (app/memo.py); chi chiama non lo modifica (`pesi` e `giri` ne fanno un dizionario loro)."""
+    return memo.di_sessione(db, ("mercato_flag", tipo, flag), lambda: dict(db.execute(
+        select(VoceFlag.voce_id, VoceFlag.valore).join(Voce, Voce.id == VoceFlag.voce_id)
+        .where(VoceFlag.flag == flag, Voce.tipo == tipo).order_by(VoceFlag.voce_id)).all()), copia=False)
 
 
 # ---------------------------------------------------------------- strato 1: la taglia e il giro
@@ -135,9 +138,16 @@ def giri(db: Session) -> dict[int, Fraction]:
 def taglia(db: Session, luogo: Possedimento | None, ora: int | None = None) -> Fraction | None:
     """**La taglia di un luogo**: la somma delle sue misure che contano, ciascuna per il suo peso. Vuota se il luogo
     non ha nessuna di quelle misure, o se la somma non è più di zero (D6: non ha un mercato suo). Le misure sono
-    quelle di `ora` (vuota = adesso, sull'orologio del mondo), con ciò che gli eventi che durano fanno loro (D641)."""
+    quelle di `ora` (vuota = adesso, sull'orologio del mondo), con ciò che gli eventi che durano fanno loro (D641).
+    Calcolata una volta per sessione, luogo e ora finché nessuno scrive (app/memo.py): la vista Mondo la chiede per
+    ogni categoria di ogni luogo."""
     if luogo is None:
         return None
+    ora = adesso.ora_di_gioco(db) if ora is None else int(ora)
+    return memo.di_sessione(db, ("mercato_taglia", luogo.id, ora), lambda: _taglia(db, luogo, ora), copia=False)
+
+
+def _taglia(db: Session, luogo: Possedimento, ora: int) -> Fraction | None:
     p = pesi(db)
     if not p:
         return None

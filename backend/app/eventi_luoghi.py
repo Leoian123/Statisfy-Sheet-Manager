@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import adesso, calcolo, catalogo, regole
+from . import adesso, calcolo, catalogo, memo, regole
 from . import inneschi as IN
 from .models import (_TIPI_MODIFICATORE_MISURA, _VERSI_MERCATO, CategoriaOggetto, Innesco, InnescoMercato,
                      InnescoMisura, Oggetto, Possedimento, Voce)
@@ -54,11 +54,26 @@ def _ora(db: Session, ora: int | None) -> int:
 # ---------------------------------------------------------------- quali eventi, quali luoghi
 
 def _eventi(db: Session, tabella) -> list[Innesco]:
-    """Gli eventi che hanno almeno una riga in quella tabella. Quasi sempre nessuno."""
-    ids = set(db.scalars(select(tabella.innesco_id).distinct()))
-    if not ids:
-        return []
-    return list(db.scalars(select(Innesco).where(Innesco.id.in_(ids), Innesco.azione == AZIONE).order_by(Innesco.id)))
+    """Gli eventi che hanno almeno una riga in quella tabella. Quasi sempre nessuno. Letti una volta per sessione
+    finché nessuno scrive (app/memo.py)."""
+    def leggi() -> list[Innesco]:
+        ids = set(_righe(db, tabella))
+        if not ids:
+            return []
+        return list(db.scalars(select(Innesco).where(Innesco.id.in_(ids), Innesco.azione == AZIONE)
+                               .order_by(Innesco.id)))
+    return list(memo.di_sessione(db, ("eventi_luoghi", tabella.__tablename__), leggi, copia=False))
+
+
+def _righe(db: Session, tabella) -> dict[int, list]:
+    """Le righe di quella tabella, {evento: [le sue, in ordine]}: una lettura sola per sessione finché nessuno scrive,
+    invece di una per evento. Chi chiama non modifica gli elenchi."""
+    def leggi() -> dict[int, list]:
+        out: dict[int, list] = {}
+        for r in db.scalars(select(tabella).order_by(tabella.id)):
+            out.setdefault(r.innesco_id, []).append(r)
+        return out
+    return memo.di_sessione(db, ("eventi_luoghi_righe", tabella.__tablename__), leggi, copia=False)
 
 
 def _sopra(db: Session, luogo: Possedimento) -> list[Possedimento]:
@@ -111,8 +126,7 @@ def righe_mercato(db: Session, luogo: Possedimento | None, o: Oggetto, categorie
     for i in eventi:
         if not IN.dura_a(i, ora) or not tocca(db, i, luogo):
             continue
-        righe = list(db.scalars(select(InnescoMercato).where(InnescoMercato.innesco_id == i.id)
-                                .order_by(InnescoMercato.id)))
+        righe = _righe(db, InnescoMercato).get(i.id, [])
         for verso in VERSI:
             mie = [r for r in righe if r.verso == verso]
             m = next((r for r in mie if r.oggetto_id == o.voce_id), None) \
@@ -144,7 +158,7 @@ def modificatori(db: Session, luogo: Possedimento | None, misure: set[int] | Non
     for i in eventi:
         if not IN.dura_a(i, ora) or not tocca(db, i, luogo):
             continue
-        for r in db.scalars(select(InnescoMisura).where(InnescoMisura.innesco_id == i.id).order_by(InnescoMisura.id)):
+        for r in _righe(db, InnescoMisura).get(i.id, []):
             if misure is None or r.misura_id in misure:
                 out.setdefault(r.misura_id, []).append((i, r))
     return out
