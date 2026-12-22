@@ -1305,7 +1305,7 @@ export interface components {
         CategoriaGiro: {
             id: number;
             nome: string;
-            /** @description copie al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato */
+            /** @description valore al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato */
             giro: number | null;
         };
         CategoriaOggetto: {
@@ -4505,11 +4505,11 @@ export interface components {
             categoria: components["schemas"]["Breve"];
             /** @description la taglia del luogo: la somma pesata delle sue misure che contano */
             taglia: number;
-            /** @description copie al giorno */
+            /** @description valore della merce al giorno, nella moneta di conto */
             giro: number;
-            /** @description il giro dei giorni di scorta, in copie */
+            /** @description il giro dei giorni di scorta, in valore */
             scorta: number;
-            /** @description copie comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite */
+            /** @description valore della merce comprata (più di zero) o venduta (meno di zero) e non ancora riassorbita */
             pressione: number;
             /** @description di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto */
             spostamento: number;
@@ -6917,7 +6917,7 @@ export interface components {
         /** @description L'ultima correzione del Master alla pressione di un mercato. */
         RitoccoPressione: {
             motivo: string;
-            copie: number;
+            valore: number;
             ora_gioco: number | null;
             at: string | null;
         };

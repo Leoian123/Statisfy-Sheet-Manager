@@ -7,7 +7,7 @@
 import { useCallback, useState } from "react";
 import { errorText } from "../../api/client";
 import { economiaApi, type MercatoRiga, type Mondo as Dati } from "../../api/economia";
-import { numeroScritto, testoCopie, testoPressione, testoSpostamento, valoreDiMercato } from "../../lib/economia";
+import { numeroScritto, testoNumero, testoPressione, testoSpostamento, valoreDiMercato } from "../../lib/economia";
 import { durataBreve, testoOrologio } from "../../lib/missioni";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
@@ -15,23 +15,23 @@ import { useToast } from "../Toast";
 
 const chiave = (r: MercatoRiga) => `${r.luogo.id}:${r.categoria.id}`;
 
-function Scrivi({ r, onScrivi }: { r: MercatoRiga; onScrivi: (copie: number, motivo: string) => void }) {
-  const [copie, setCopie] = useState(String(Math.round(r.pressione * 100) / 100));
+function Scrivi({ r, onScrivi }: { r: MercatoRiga; onScrivi: (valore: number, motivo: string) => void }) {
+  const [valore, setValore] = useState(String(Math.round(r.pressione * 100) / 100));
   const [motivo, setMotivo] = useState("");
-  const n = numeroScritto(copie);
+  const n = numeroScritto(valore);
   const m = motivo.trim();
   return (
     <div className="ec-mondo-scrivi stack">
       <div className="ec-master">
-        <div className="field ec-rit"><label className="label" htmlFor={`ec-mp-${chiave(r)}`}>Copie</label>
-          <input className="input" id={`ec-mp-${chiave(r)}`} inputMode="decimal" value={copie} onChange={(e) => setCopie(e.target.value)} /></div>
+        <div className="field ec-rit"><label className="label" htmlFor={`ec-mp-${chiave(r)}`}>Valore</label>
+          <input className="input" id={`ec-mp-${chiave(r)}`} inputMode="decimal" value={valore} onChange={(e) => setValore(e.target.value)} /></div>
         <div className="field"><label className="label" htmlFor={`ec-mm-${chiave(r)}`}>Motivo</label>
           <input className="input" id={`ec-mm-${chiave(r)}`} maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="una carovana, una carestia…" /></div>
         <button type="button" className="btn tv-mini" disabled={n == null || !m} onClick={() => onScrivi(n ?? 0, m)}>Scrivi</button>
         <button type="button" className="btn tv-mini" disabled={!m || r.pressione === 0} onClick={() => onScrivi(0, m)}>Azzera</button>
       </div>
-      <p className="xs muted">Più di zero = copie comprate (il prezzo sale); meno di zero = copie vendute (il prezzo scende). Da qui si riassorbe al ritmo del giro.
-        {r.ritocco && <> Ultima correzione: {testoPressione(r.ritocco.copie)} · «{r.ritocco.motivo}»{r.ritocco.ora_gioco != null && <> · {testoOrologio(r.ritocco.ora_gioco)}</>}.</>}</p>
+      <p className="xs muted">Quanto vale la merce mossa, nella moneta di conto. Più di zero = comprata (il prezzo sale); meno di zero = venduta (il prezzo scende). Da qui si riassorbe al ritmo del giro.
+        {r.ritocco && <> Ultima correzione: {testoPressione(r.ritocco.valore)} · «{r.ritocco.motivo}»{r.ritocco.ora_gioco != null && <> · {testoOrologio(r.ritocco.ora_gioco)}</>}.</>}</p>
     </div>
   );
 }
@@ -83,21 +83,21 @@ export function Mondo() {
       {righe.length === 0
         ? <p className="small muted">Nessun mercato: serve un luogo con una misura che pesa nella taglia, e una categoria con un giro.</p>
         : <div className="ec-mondo-t scroll-y"><table className="ec-mondo-tab">
-          <thead><tr><th scope="col">Luogo</th><th scope="col">Categoria</th><th scope="col" className="ec-n" title="Copie che il luogo scambia in un giorno">Giro al giorno</th>
-            <th scope="col" className="ec-n" title={`Il giro di ${testoCopie(reg.mercato_scorta_giorni ?? 0)} giorni`}>Scorta</th><th scope="col" className="ec-n">Pressione</th>
-            <th scope="col" className="ec-n" title={`Fra −${testoCopie(reg.mercato_tetto ?? 0)}% e +${testoCopie(reg.mercato_tetto ?? 0)}%`}>Prezzo</th><th scope="col" className="ec-n">Torna in</th><th scope="col" aria-label="Azioni" /></tr></thead>
+          <thead><tr><th scope="col">Luogo</th><th scope="col">Categoria</th><th scope="col" className="ec-n" title="Quanto vale la merce che il luogo scambia da solo in un giorno, nella moneta di conto">Giro al giorno</th>
+            <th scope="col" className="ec-n" title={`Il giro di ${testoNumero(reg.mercato_scorta_giorni ?? 0)} giorni`}>Scorta</th><th scope="col" className="ec-n">Pressione</th>
+            <th scope="col" className="ec-n" title={`Fra −${testoNumero(reg.mercato_tetto ?? 0)}% e +${testoNumero(reg.mercato_tetto ?? 0)}%`}>Prezzo</th><th scope="col" className="ec-n">Torna in</th><th scope="col" aria-label="Azioni" /></tr></thead>
           <tbody>{righe.map((r) => {
             const k = chiave(r);
             return [
               <tr key={k} className={r.pressione !== 0 ? "is-mosso" : undefined}>
                 <th scope="row" className="small">{r.luogo.nome}</th><td className="small">{r.categoria.nome}</td>
-                <td className="ec-n">{testoCopie(r.giro)}</td><td className="ec-n">{testoCopie(r.scorta)}</td>
+                <td className="ec-n">{testoNumero(r.giro)}</td><td className="ec-n">{testoNumero(r.scorta)}</td>
                 <td className="ec-n">{testoPressione(r.pressione)}</td>
                 <td className={`ec-n${r.spostamento > 0 ? " ec-su" : r.spostamento < 0 ? " ec-giu" : ""}`}>{testoSpostamento(r.spostamento)}</td>
                 <td className="ec-n">{r.torna_in != null ? durataBreve(r.torna_in) : "—"}</td>
                 <td><button type="button" className="btn tv-mini" aria-expanded={aperto === k} onClick={() => setAperto(aperto === k ? null : k)}>Pressione</button></td>
               </tr>,
-              aperto === k && <tr key={`${k}-s`}><td colSpan={8}><Scrivi r={r} onScrivi={(copie, motivo) => { void fai(() => economiaApi.pressione(r.luogo.id, r.categoria.id, copie, motivo), `${r.luogo.nome}, «${r.categoria.nome}»: ${testoPressione(copie)}`); setAperto(null); }} /></td></tr>,
+              aperto === k && <tr key={`${k}-s`}><td colSpan={8}><Scrivi r={r} onScrivi={(valore, motivo) => { void fai(() => economiaApi.pressione(r.luogo.id, r.categoria.id, valore, motivo), `${r.luogo.nome}, «${r.categoria.nome}»: ${testoPressione(valore)}`); setAperto(null); }} /></td></tr>,
             ];
           })}</tbody></table></div>}
 
@@ -107,16 +107,16 @@ export function Mondo() {
           <div className="stack">
             <span className="label" title="La taglia di un luogo è la somma delle sue misure, ciascuna per il suo peso. Vuoto = la misura non conta.">Peso delle misure nella taglia</span>
             <ul className="ec-mondo-lista">{dati.misure.map((m) => <Numero key={`${m.id}:${m.peso}`} id={`ec-peso-${m.id}`} nome={m.nome} valore={m.peso} etichetta="Peso"
-              onSalva={(v) => void fai(() => economiaApi.peso(m.id, v), `${m.nome}: peso ${v == null ? "tolto" : testoCopie(v)}`)} />)}</ul>
+              onSalva={(v) => void fai(() => economiaApi.peso(m.id, v), `${m.nome}: peso ${v == null ? "tolto" : testoNumero(v)}`)} />)}</ul>
           </div>
           <div className="stack">
-            <span className="label" title={`Copie al giorno in un luogo di taglia ${testoCopie(reg.mercato_taglia_riferimento ?? 0)}. Vuoto = la categoria non ha un mercato.`}>Giro delle categorie</span>
+            <span className="label" title={`Valore della merce al giorno, nella moneta di conto, in un luogo di taglia ${testoNumero(reg.mercato_taglia_riferimento ?? 0)}. Vuoto = la categoria non ha un mercato.`}>Giro delle categorie</span>
             <ul className="ec-mondo-lista scroll-y">{dati.categorie.map((c) => <Numero key={`${c.id}:${c.giro}`} id={`ec-giro-${c.id}`} nome={c.nome} valore={c.giro} etichetta="Giro"
-              onSalva={(v) => void fai(() => economiaApi.giro(c.id, v), `${c.nome}: giro ${v == null ? "tolto" : testoCopie(v)}`)} />)}</ul>
+              onSalva={(v) => void fai(() => economiaApi.giro(c.id, v), `${c.nome}: giro ${v == null ? "tolto" : testoNumero(v)}`)} />)}</ul>
           </div>
         </div>
-        <p className="xs muted">Giro di un luogo = taglia × giro della categoria ÷ {testoCopie(reg.mercato_taglia_riferimento ?? 0)}. Scorta = giro × {testoCopie(reg.mercato_scorta_giorni ?? 0)} giorni.
-          Il prezzo si sposta di pressione ÷ scorta, fino a ±{testoCopie(reg.mercato_tetto ?? 0)}%. I tre numeri sono regole dell'economia e si cambiano fra le regole.</p>
+        <p className="xs muted">Giro di un luogo = taglia × giro della categoria ÷ {testoNumero(reg.mercato_taglia_riferimento ?? 0)}. Scorta = giro × {testoNumero(reg.mercato_scorta_giorni ?? 0)} giorni.
+          Il prezzo si sposta di pressione ÷ scorta, fino a ±{testoNumero(reg.mercato_tetto ?? 0)}%. I tre numeri sono regole dell'economia e si cambiano fra le regole.</p>
         <div className="row"><button type="button" className="btn tv-mini" onClick={async () => {
           setErr(null);
           try { const r = await economiaApi.ricostruisci(); setDati(r.mondo); toast("MONDO", [`Pressione ricostruita dal registro: ${r.righe} ${r.righe === 1 ? "mercato mosso" : "mercati mossi"}`], { gold: true }); } catch (e) { setErr(errorText(e)); }

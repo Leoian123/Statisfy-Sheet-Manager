@@ -162,15 +162,15 @@ export function testoSpostamento(percento: number): string {
   return `${x > 0 ? "+" : "−"}${cifre(Math.abs(x))}%`;
 }
 
-/** La pressione in parole: copie comprate o vendute che il mercato non ha ancora riassorbito. */
-export function testoPressione(copie: number): string {
-  const x = Math.round(copie * 100) / 100;
+/** La pressione in parole: il valore di ciò che si è comprato o venduto e il mercato non ha ancora riassorbito (D637). */
+export function testoPressione(valore: number): string {
+  const x = Math.round(valore * 100) / 100;
   if (x === 0) return "in pari";
-  return `${cifre(Math.abs(x))} ${x > 0 ? "comprate" : "vendute"}`;
+  return `${cifre(Math.abs(x))} ${x > 0 ? "in acquisti" : "in vendite"}`;
 }
 
-/** Copie e copie al giorno: fino a due decimali, tre per i numeri sotto l'unità. */
-export const testoCopie = (x: number): string => cifre(x, Math.abs(x) < 1 ? 3 : 2);
+/** Un numero del mercato (un valore, una regola): fino a due decimali, tre per i numeri sotto l'unità. */
+export const testoNumero = (x: number): string => cifre(x, Math.abs(x) < 1 ? 3 : 2);
 
 /** Un numero scritto a mano, con la virgola o col punto; vuoto o non valido = null. */
 export function numeroScritto(testo: string): number | null {

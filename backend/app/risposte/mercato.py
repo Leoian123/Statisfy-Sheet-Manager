@@ -8,7 +8,7 @@ from .comuni import Breve
 class RitoccoPressione(Forma):
     """L'ultima correzione del Master alla pressione di un mercato."""
     motivo: str
-    copie: float
+    valore: float
     ora_gioco: int | None
     at: str | None
 
@@ -18,9 +18,9 @@ class MercatoRiga(Forma):
     luogo: Breve
     categoria: Breve
     taglia: float = campo("la taglia del luogo: la somma pesata delle sue misure che contano")
-    giro: float = campo("copie al giorno")
-    scorta: float = campo("il giro dei giorni di scorta, in copie")
-    pressione: float = campo("copie comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite")
+    giro: float = campo("valore della merce al giorno, nella moneta di conto")
+    scorta: float = campo("il giro dei giorni di scorta, in valore")
+    pressione: float = campo("valore della merce comprata (più di zero) o venduta (meno di zero) e non ancora riassorbita")
     spostamento: float = campo("di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto")
     torna_in: int | None = campo("fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è")
     ritocco: RitoccoPressione | None
@@ -35,7 +35,7 @@ class MisuraTaglia(Forma):
 class CategoriaGiro(Forma):
     id: int
     nome: str
-    giro: float | None = campo("copie al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato")
+    giro: float | None = campo("valore al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato")
 
 
 class Mondo(Forma):

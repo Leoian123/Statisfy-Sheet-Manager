@@ -1857,7 +1857,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `possedimento_id` | INTEGER | no |  | PK → `possedimento.id` ON DELETE CASCADE |
 | `categoria_id` | INTEGER | no |  | PK → `categoria_oggetto.voce_id` ON DELETE CASCADE |
-| `copie` | FLOAT | no |  |  |
+| `valore` | FLOAT | no |  |  |
 | `ora` | INTEGER | no |  |  |
 
 - INDEX `ix_pressione_categoria_id`: `categoria_id`
@@ -1869,7 +1869,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `possedimento_id` | INTEGER | no |  | → `possedimento.id` ON DELETE CASCADE |
 | `categoria_id` | INTEGER | no |  | → `categoria_oggetto.voce_id` ON DELETE CASCADE |
-| `copie` | FLOAT | no |  |  |
+| `valore` | FLOAT | no |  |  |
 | `motivo` | VARCHAR(200) | no |  |  |
 | `autore_id` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
 | `dopo_scambio_id` | INTEGER | sì |  | → `scambio.id` ON DELETE SET NULL |

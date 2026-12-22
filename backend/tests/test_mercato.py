@@ -4,6 +4,9 @@ Il giro viene dalla taglia del luogo e dal giro della categoria; la pressione sa
 il prezzo in rapporto alla scorta fino al tetto, e il luogo la riassorbe al ritmo del giro. I numeri attesi si
 calcolano dalle regole e dalla formula (qui la media lungo la pendenza è una somma a passi, non la formula chiusa del
 programma), con una tolleranza: non si copiano dagli esempi di A011.
+
+La pressione è in valore (D637). Le prove con una merce sola la contano in **spade**: una spada preme di quanto vale
+prima del mercato (`_valore`), quindi giro, scorta e pressione divisi per quel valore sono numeri di spade.
 """
 from fractions import Fraction
 from math import ceil
@@ -20,7 +23,7 @@ from test_prezzi import R, luogo, png
 from test_scambi import KELVIN, MASTER, O, _compra, _ok, _porta, _scarto, _soldi, _valore, _vende, mondo  # noqa: F401
 
 M = f"{E}/mondo"
-GIRO_ARMI = 0.4  # copie al giorno per un luogo della taglia di riferimento: un dato della prova
+GIRO_ARMI = 0.4  # spade al giorno per un luogo della taglia di riferimento: un dato della prova
 GIORNO = mercato.GIORNO
 
 
@@ -49,12 +52,17 @@ def _categoria(db, m) -> int:
     return catalogo.trova(db, "categoria_oggetto", "Armi di prova").id
 
 
+def _in_valore(db, m, spade) -> float:
+    """Quanto valgono, prima del mercato, tante spade della prova."""
+    return float(spade * _valore(db, m))
+
+
 def _apri(db, m, abitanti: float, *, spade: int = 60) -> dict:
     """Il mercato delle armi nella città della Fucina: la città ha gli abitanti, la categoria ha il giro. Il fabbro
     ha spade e monete, Kelvin monete."""
     citta, cat = _citta(db, m), _categoria(db, m)
     _abitanti(db, citta.id, abitanti)
-    mercato.imposta_giro(db, cat, GIRO_ARMI)
+    mercato.imposta_giro(db, cat, _in_valore(db, m, Fraction(str(GIRO_ARMI))))
     k, f = db.get(Character, KELVIN), db.get(Npc, m["fabbro"])
     _porta(db, f, m["spada"], spade)
     for p in (k, f):
@@ -64,7 +72,7 @@ def _apri(db, m, abitanti: float, *, spade: int = 60) -> dict:
 
 
 def _numeri(db, abitanti: float) -> tuple[Fraction, Fraction, Fraction]:
-    """Giro (copie al giorno), scorta e tetto (una frazione), dalla formula e dalle regole."""
+    """Giro (spade al giorno), scorta in spade e tetto (una frazione), dalla formula e dalle regole."""
     giro = Fraction(str(abitanti)) * Fraction(str(GIRO_ARMI)) / R(db, "mercato_taglia_riferimento")
     return giro, giro * R(db, "mercato_scorta_giorni"), R(db, "mercato_tetto") / 100
 
@@ -79,9 +87,9 @@ def _a_passi(da, a, scorta, basso, alto, passi: int = 6000) -> float:
 
 
 def _pressione(db, m) -> float:
-    """La pressione del mercato delle armi nella città, adesso."""
+    """La pressione del mercato delle armi nella città, adesso, in spade."""
     x = mercato.del_luogo(db, db.get(Possedimento, m["citta"]), m["cat"])
-    return float(x.pressione) if x is not None else 0.0
+    return float(x.pressione / _valore(db, m)) if x is not None else 0.0
 
 
 def _riga_mercato(an: dict) -> dict | None:
@@ -152,7 +160,7 @@ def test_un_luogo_senza_misure_non_ha_mercato_e_la_riga_non_c_e(client, master, 
         atteso = _valore(db, m) * (100 + _scarto(db)) / 100
         assert Fraction(str(an["prezzo"])) == atteso
         # la categoria ha il giro ma il luogo non ha la taglia: ancora niente
-        mercato.imposta_giro(db, _categoria(db, m), GIRO_ARMI)
+        mercato.imposta_giro(db, _categoria(db, m), _in_valore(db, m, Fraction(str(GIRO_ARMI))))
         db.commit()
     assert _riga_mercato(_ok(client.post(f"{O}/anteprima", headers=master, json=_compra(m)))) is None
     assert all(r["luogo"]["nome"] != "Lumengarde di prova" for r in _ok(client.get(M, headers=master))["righe"])
@@ -164,12 +172,13 @@ def test_un_luogo_senza_misure_non_ha_mercato_e_la_riga_non_c_e(client, master, 
         db.commit()
         spada = db.get(Oggetto, m["spada"])
         assert mercato.di(db, db.get(Possedimento, m["fucina"]), spada.voce_id) is None
-        mercato.imposta_giro(db, _categoria(db, m), GIRO_ARMI)
+        mercato.imposta_giro(db, _categoria(db, m), _in_valore(db, m, Fraction(str(GIRO_ARMI))))
         db.commit()
         x = mercato.di(db, db.get(Possedimento, m["fucina"]), spada.voce_id)
         giro, scorta, tetto = _numeri(db, 3000)
         # il mercato della bottega è quello della città che la contiene
-        assert (x.luogo.id, x.giro, x.scorta, x.tetto, x.pressione) == (citta.id, giro, scorta, tetto, 0)
+        assert (x.luogo.id, x.giro, x.scorta, x.tetto, x.pressione) == (
+            citta.id, giro * _valore(db, m), scorta * _valore(db, m), tetto, 0)
         # uno scambio fatto senza un luogo che porti a un mercato non ha la riga
         altrove = luogo(db, "Radura di prova")
         assert mercato.di(db, altrove, spada.voce_id) is None and mercato.di(db, None, spada.voce_id) is None
@@ -242,7 +251,8 @@ def test_comprare_alza_e_vendere_abbassa(client, master, mondo):
     with SessionLocal() as db:
         assert _pressione(db, m) == -6
     r = _riga_mondo(client, master, m)
-    assert (r["giro"], r["scorta"], r["pressione"]) == (pytest.approx(float(giro)), pytest.approx(float(scorta)), -6)
+    assert (r["giro"], r["scorta"], r["pressione"]) == (
+        pytest.approx(float(giro * V)), pytest.approx(float(scorta * V)), pytest.approx(float(-6 * V)))
     assert r["spostamento"] == pytest.approx(-6 / float(scorta) * 100, abs=1e-3)
     assert r["torna_in"] == ceil(6 / float(giro) * GIORNO)
 
@@ -284,9 +294,10 @@ def test_comprare_e_rivendere_subito_perde_sempre_anche_con_la_pressione(client,
         m = _apri(db, mondo, 1500)
         sc = _scarto(db)
         assert sc > 0
+        vale = _in_valore(db, m, 1)
     for partenza in (0, 7, -7, 400, -400):  # a riposo, in salita, in discesa, ai due tetti
         _ok(client.post(f"{M}/pressione", headers=master, json={
-            "luogo_id": m["citta"], "categoria_id": m["cat"], "copie": partenza, "motivo": "La prova riparte"}))
+            "luogo_id": m["citta"], "categoria_id": m["cat"], "valore": partenza * vale, "motivo": "La prova riparte"}))
         with SessionLocal() as db:
             k = db.get(Character, KELVIN)
             _porta(db, k, m["spada"], 0)
@@ -313,6 +324,61 @@ def test_comprare_e_rivendere_subito_perde_sempre_anche_con_la_pressione(client,
             assert _soldi(db, db.get(Character, KELVIN)) < prima
 
 
+def _altre_armi(db, m, valori: dict[str, float]) -> dict[str, int]:
+    """Altri oggetti nella categoria della spada, con il loro valore; il fabbro ne ha, Kelvin no."""
+    cats = [catalogo.trova(db, "categoria_oggetto", "Spade di prova").id]
+    f = db.get(Npc, m["fabbro"])
+    out = {}
+    for nome, valore in valori.items():
+        out[nome] = oggetti.crea(db, nome, valore=valore, categorie=cats).voce_id
+        _porta(db, f, out[nome], 60)
+    return out
+
+
+@pytest.mark.parametrize("con_il_poco_all_andata", [True, False])
+def test_un_giro_fra_merci_diverse_della_stessa_categoria_perde_sempre(client, master, mondo, con_il_poco_all_andata):
+    """D637: chi compra cose da poco non alza il prezzo di una cosa cara. In qualunque ordine, un giro che lascia la
+    borsa com'era costa esattamente i due scarti; con la pressione in copie qui si guadagnava."""
+    with SessionLocal() as db:
+        m = _apri(db, mondo, 1500)
+        cose = _altre_armi(db, m, {"Coltellino di prova": 1, "Lama regale di prova": 2000})
+        sc = _scarto(db)
+        prima = _soldi(db, db.get(Character, KELVIN))
+        db.commit()
+    lama, poco = (cose["Lama regale di prova"], 1), (cose["Coltellino di prova"], 40)
+    giro = [("chiedi", *lama), ("chiedi", *poco), ("dai", *lama), ("dai", *poco)]
+    if not con_il_poco_all_andata:
+        giro = [("chiedi", *poco), ("chiedi", *lama), ("dai", *poco), ("dai", *lama)]
+    comprato = venduto = 0.0
+    for lato, oid, n in giro:
+        corpo = _compra(m, 1, voci=[{"lato": lato, "oggetto_id": oid, "quantita": n}])
+        prezzo = _ok(client.post(f"{O}/anteprima", headers=master, json=corpo))["prezzo"]
+        comprato, venduto = comprato + max(prezzo, 0), venduto - min(prezzo, 0)
+        _scambia(client, master, corpo)
+    assert venduto == pytest.approx(comprato * float(100 - sc) / float(100 + sc), rel=1e-6)
+    with SessionLocal() as db:
+        assert _soldi(db, db.get(Character, KELVIN)) < prima
+        assert _pressione(db, m) == pytest.approx(0, abs=1e-6)
+        assert mercato.differenze(db) == []
+
+
+def test_una_copia_preme_di_quanto_vale(client, master, mondo):
+    """D637: venti cose da uno premono come una da venti, e il ritocco del Master conta nel valore."""
+    with SessionLocal() as db:
+        m = _apri(db, mondo, 15000)
+        cose = _altre_armi(db, m, {"Coltellino di prova": 1, "Daga di prova": 20})
+        db.commit()
+
+    def premuto(oid, n, **altro) -> float:
+        prima = _riga_mondo(client, master, m)["pressione"]
+        _scambia(client, master, _compra(m, 1, voci=[{"lato": "chiedi", "oggetto_id": oid, "quantita": n}], **altro))
+        return _riga_mondo(client, master, m)["pressione"] - prima
+    una = premuto(cose["Daga di prova"], 1)
+    assert una > 0 and premuto(cose["Coltellino di prova"], 20) == pytest.approx(una, rel=1e-5)
+    mezza = premuto(cose["Daga di prova"], 1, ritocco={"tipo": "aumenta", "valore": -50, "motivo": "Rovinata"})
+    assert mezza == pytest.approx(una - 20 * 0.5, rel=1e-5)  # le percentuali si sommano sulla base (D17)
+
+
 def test_il_tetto(client, master, mondo):
     with SessionLocal() as db:
         m = _apri(db, mondo, 1500)
@@ -321,11 +387,11 @@ def test_il_tetto(client, master, mondo):
         _porta(db, db.get(Character, KELVIN), m["spada"], 2)
         db.commit()
     corpo = {"luogo_id": m["citta"], "categoria_id": m["cat"], "motivo": "Un'armata ha svuotato le botteghe"}
-    _ok(client.post(f"{M}/pressione", headers=master, json={**corpo, "copie": 100 * float(scorta)}))
+    _ok(client.post(f"{M}/pressione", headers=master, json={**corpo, "valore": 100 * float(scorta * V)}))
     an = _ok(client.post(f"{O}/anteprima", headers=master, json=_compra(m, 2)))
     assert Fraction(str(an["prezzo"])) == V * (1 + tetto) * (100 + sc) / 100 * 2
     assert _riga_mondo(client, master, m)["spostamento"] == float(tetto * 100)
-    _ok(client.post(f"{M}/pressione", headers=master, json={**corpo, "copie": -100 * float(scorta)}))
+    _ok(client.post(f"{M}/pressione", headers=master, json={**corpo, "valore": -100 * float(scorta * V)}))
     an = _ok(client.post(f"{O}/anteprima", headers=master, json=_vende(m, 2)))
     assert Fraction(str(-an["prezzo"])) == V * (1 - tetto) * (100 - sc) / 100 * 2
     assert _riga_mondo(client, master, m)["spostamento"] == -float(tetto * 100)
@@ -345,19 +411,20 @@ def test_il_pavimento_vince(client, master, mondo):
         _porta(db, db.get(Character, KELVIN), m["spada"], 2)
         db.commit()
     _ok(client.post(f"{M}/pressione", headers=master, json={
-        "luogo_id": m["citta"], "categoria_id": m["cat"], "copie": -100 * float(scorta), "motivo": "Un bottino"}))
+        "luogo_id": m["citta"], "categoria_id": m["cat"], "valore": -100 * float(scorta * V), "motivo": "Un bottino"}))
     corpo = _vende(m, 2, ritocco={"tipo": "aumenta", "valore": -sconto, "motivo": "Ruggine"})
     an = _ok(client.post(f"{O}/anteprima", headers=master, json=corpo))
     assert Fraction(str(-an["prezzo"])) == pav * (100 - sc) / 100 * 2
     assert any(r["passo"] == "mercato" and r["testo"].startswith("Pavimento") for r in an["righe"])
     # a metà strada: una parte dell'ordine sta sulla pendenza e una al pavimento
     _ok(client.post(f"{M}/pressione", headers=master, json={
-        "luogo_id": m["citta"], "categoria_id": m["cat"], "copie": 0, "motivo": "Azzerata"}))
+        "luogo_id": m["citta"], "categoria_id": m["cat"], "valore": 0, "motivo": "Azzerata"}))
     with SessionLocal() as db:
         _porta(db, db.get(Character, KELVIN), m["spada"], 8)
         db.commit()
     an = _ok(client.post(f"{O}/anteprima", headers=master, json=_vende(m, 8, ritocco=corpo["ritocco"])))
-    atteso = float(Vr) * _a_passi(0, -8, scorta, pav / Vr, 1 + tetto) * float(100 - sc) / 100 * 8
+    # con lo sconto ogni spada vale Vr, e preme di Vr: la scorta contiene più spade
+    atteso = float(Vr) * _a_passi(0, -8, scorta * V / Vr, pav / Vr, 1 + tetto) * float(100 - sc) / 100 * 8
     assert -an["prezzo"] == pytest.approx(atteso, rel=1e-6) and -an["prezzo"] > float(pav * (100 - sc) / 100 * 8)
 
 
@@ -371,15 +438,16 @@ def test_il_riassorbimento_dopo_un_avanzamento_del_tempo(client, master, mondo):
     subito = _ok(client.post(f"{O}/anteprima", headers=master, json=_compra(m, 1)))["prezzo"]
     with SessionLocal() as db:
         scritta = db.get(Pressione, (m["citta"], m["cat"]))
-        assert (scritta.copie, _pressione(db, m)) == (9, 9)
+        assert (scritta.valore, _pressione(db, m)) == (_in_valore(db, m, 9), 9)
         tempo.avanza_orologio(db, GIORNO // 2)
         db.commit()
         atteso = 9 - float(giro) / 2
         assert _pressione(db, m) == pytest.approx(atteso)
         # si calcola alla lettura: la riga scritta non è cambiata
-        assert db.get(Pressione, (m["citta"], m["cat"])).copie == 9
+        assert db.get(Pressione, (m["citta"], m["cat"])).valore == _in_valore(db, m, 9)
+        vale = _in_valore(db, m, 1)
     r = _riga_mondo(client, master, m)
-    assert r["pressione"] == pytest.approx(atteso) and r["torna_in"] == ceil(atteso / float(giro) * GIORNO)
+    assert r["pressione"] == pytest.approx(atteso * vale) and r["torna_in"] == ceil(atteso / float(giro) * GIORNO)
     dopo = _ok(client.post(f"{O}/anteprima", headers=master, json=_compra(m, 1)))["prezzo"]
     assert dopo < subito
     # uno scambio dopo: la pressione di prima si riassorbe fino a lì, poi prende le copie nuove
@@ -419,7 +487,7 @@ def test_villaggio_contro_citta(client, master):
     with SessionLocal() as db:
         cat = oggetti.crea_categoria(db, "Armi di prova").voce_id
         spada = db.get(Oggetto, oggetti.crea(db, "Spada goblin di prova", valore=40, categorie=[cat]).voce_id)
-        mercato.imposta_giro(db, cat, GIRO_ARMI)
+        mercato.imposta_giro(db, cat, GIRO_ARMI * 40)
         villaggio, capitale = luogo(db, "Villaggio di prova"), luogo(db, "Capitale di prova")
         _abitanti(db, villaggio.id, 2000)
         _abitanti(db, capitale.id, 500000)
@@ -431,7 +499,7 @@ def test_villaggio_contro_citta(client, master):
             assert float(st.valore) == pytest.approx(40 * atteso, rel=1e-6)
             assert float(st.spostamento) == pytest.approx((atteso - 1) * 100, rel=1e-4)
             x = mercato.di(db, posto, spada.voce_id)
-            assert (x.giro, x.scorta) == (giro, scorta)
+            assert (x.giro, x.scorta) == (giro * 40, scorta * 40)
             esiti[posto.id] = (float(st.spostamento), 12 / float(giro))
         (sv, giorni_v), (sc_, giorni_c) = esiti[villaggio.id], esiti[capitale.id]
         assert sv < -30 and -1 < sc_ < 0  # il villaggio crolla, la capitale non se ne accorge
@@ -459,8 +527,8 @@ def test_doni_offerte_a_mano_e_bottini_non_muovono_il_mercato(client, master, mo
     # il pagamento di uno scambio è in monete: le monete non premono su nessun mercato
     _scambia(client, master, _vende(m, 2))
     with SessionLocal() as db:
-        assert {(p.possedimento_id, p.categoria_id): p.copie for p in db.scalars(select(Pressione))} == {
-            (m["citta"], m["cat"]): -2}
+        assert {(p.possedimento_id, p.categoria_id): p.valore for p in db.scalars(select(Pressione))} == {
+            (m["citta"], m["cat"]): _in_valore(db, m, -2)}
 
 
 def test_annullare_rimette_la_pressione(client, master, mondo):
@@ -512,13 +580,13 @@ def test_la_pressione_si_ricostruisce_dal_registro(client, master, mondo):
     _ok(client.post(f"{E}/scambi/{da_annullare}/annulla", headers=master))
     passa(GIORNO // 50)
     _ok(client.post(f"{M}/pressione", headers=master, json={
-        "luogo_id": m["porto"], "categoria_id": m["cat"], "copie": -3, "motivo": "È arrivata una nave di armi"}))
+        "luogo_id": m["porto"], "categoria_id": m["cat"], "valore": -100, "motivo": "È arrivata una nave di armi"}))
     passa(GIORNO // 60)
     _scambia(client, master, al_porto("dai", 2))
     passa(GIORNO // 80)
     with SessionLocal() as db:
         assert mercato.differenze(db) == []
-        scritte = {(p.possedimento_id, p.categoria_id): (p.copie, p.ora) for p in db.scalars(select(Pressione))}
+        scritte = {(p.possedimento_id, p.categoria_id): (p.valore, p.ora) for p in db.scalars(select(Pressione))}
         assert set(scritte) == {(m["citta"], m["cat"]), (m["porto"], m["cat"])}
         adesso = {k: _pressione(db, {"citta": k[0], "cat": k[1]}) for k in scritte}
         assert all(v != 0 for v in adesso.values())
@@ -536,7 +604,7 @@ def test_la_pressione_si_ricostruisce_dal_registro(client, master, mondo):
             k: pytest.approx(v, abs=1e-5) for k, v in adesso.items()}
         # la correzione del Master è scritta, con chi e perché, e dice dopo quale scambio sta
         r = db.scalar(select(PressioneRitocco))
-        assert (r.possedimento_id, r.copie, r.motivo) == (m["porto"], -3, "È arrivata una nave di armi")
+        assert (r.possedimento_id, r.valore, r.motivo) == (m["porto"], -100, "È arrivata una nave di armi")
         assert r.autore_id is not None and r.dopo_scambio_id == da_annullare + 1  # l'annullamento è l'ultimo scambio
 
 
@@ -547,7 +615,7 @@ def test_la_vista_mondo_e_del_master_e_il_giocatore_vede_solo_la_riga(client, ma
         m = _apri(db, mondo, 15000)
     for metodo, url, corpo in (("get", M, None), ("post", f"{M}/ricostruisci", None),
                                ("post", f"{M}/pressione", {"luogo_id": m["citta"], "categoria_id": m["cat"],
-                                                           "copie": 0, "motivo": "x"}),
+                                                           "valore": 0, "motivo": "x"}),
                                ("put", f"{M}/categorie/{m['cat']}", {"valore": 1}),
                                ("put", f"{M}/misure/{m['cat']}", {"valore": 1})):
         r = getattr(client, metodo)(url, headers=p1, **({"json": corpo} if corpo is not None else {}))
@@ -566,7 +634,7 @@ def test_la_vista_mondo_e_del_master_e_il_giocatore_vede_solo_la_riga(client, ma
     vista = _ok(client.get(M, headers=master))
     assert vista["regole"] == {k: float(R(SessionLocal(), k)) for k in (
         "mercato_scorta_giorni", "mercato_tetto", "mercato_taglia_riferimento")}
-    assert next(x for x in vista["categorie"] if x["id"] == m["cat"])["giro"] == GIRO_ARMI
+    assert next(x for x in vista["categorie"] if x["id"] == m["cat"])["giro"] == _in_valore(SessionLocal(), m, Fraction(str(GIRO_ARMI)))
     assert next(x for x in vista["misure"] if x["nome"] == "Abitanti")["peso"] == 1
 
 
@@ -575,7 +643,8 @@ def test_il_master_scrive_la_pressione_con_un_motivo_e_cambia_pesi_e_giri(client
         m = _apri(db, mondo, 15000)
         giro, _scorta, _tetto = _numeri(db, 15000)
         mid = catalogo.trova(db, "misura", "Abitanti").id
-    corpo = {"luogo_id": m["citta"], "categoria_id": m["cat"], "copie": 12}
+        vale = _in_valore(db, m, 1)
+    corpo = {"luogo_id": m["citta"], "categoria_id": m["cat"], "valore": 12}
     assert client.post(f"{M}/pressione", headers=master, json=corpo).status_code == 422  # senza motivo
     assert client.post(f"{M}/pressione", headers=master, json={**corpo, "motivo": "  "}).status_code == 422
     assert client.post(f"{M}/pressione", headers=master,
@@ -585,15 +654,15 @@ def test_il_master_scrive_la_pressione_con_un_motivo_e_cambia_pesi_e_giri(client
                        json={**corpo, "luogo_id": m["fucina"], "motivo": "x"}).status_code == 422
     vista = _ok(client.post(f"{M}/pressione", headers=master, json={**corpo, "motivo": "Si arma la milizia"}))
     r = next(x for x in vista["righe"] if x["luogo"]["id"] == m["citta"] and x["categoria"]["id"] == m["cat"])
-    assert (r["pressione"], r["ritocco"]["motivo"], r["ritocco"]["copie"]) == (12, "Si arma la milizia", 12)
+    assert (r["pressione"], r["ritocco"]["motivo"], r["ritocco"]["valore"]) == (12, "Si arma la milizia", 12)
     # il peso della misura raddoppia la taglia: il giro raddoppia, e non è scritto da nessuna parte
     vista = _ok(client.put(f"{M}/misure/{mid}", headers=master, json={"valore": 2}))
     r = next(x for x in vista["righe"] if x["luogo"]["id"] == m["citta"] and x["categoria"]["id"] == m["cat"])
-    assert r["giro"] == pytest.approx(2 * float(giro)) and r["taglia"] == 30000
+    assert r["giro"] == pytest.approx(2 * float(giro) * vale) and r["taglia"] == 30000
     # tolto il giro alla categoria, quel mercato non c'è più; rimesso, la pressione scritta torna a valere
     vista = _ok(client.put(f"{M}/categorie/{m['cat']}", headers=master, json={"valore": None}))
     assert not [x for x in vista["righe"] if x["categoria"]["id"] == m["cat"]]
-    vista = _ok(client.put(f"{M}/categorie/{m['cat']}", headers=master, json={"valore": GIRO_ARMI}))
+    vista = _ok(client.put(f"{M}/categorie/{m['cat']}", headers=master, json={"valore": GIRO_ARMI * vale}))
     assert next(x for x in vista["righe"]
                 if x["luogo"]["id"] == m["citta"] and x["categoria"]["id"] == m["cat"])["pressione"] == 12
     assert client.put(f"{M}/categorie/{mid}", headers=master, json={"valore": 1}).status_code == 404

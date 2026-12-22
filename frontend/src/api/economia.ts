@@ -59,8 +59,8 @@ export const economiaApi = {
   registraScadenza: (id: number) => request<ScadenzaRegistrata>("POST", `${E}/scadenze/${enc(id)}/registra`),
   /** D607, solo il Master: i mercati del mondo, e ciò che li fa (pesi delle misure, giri delle categorie, regole) */
   mondo: () => request<Mondo>("GET", `${E}/mondo`),
-  pressione: (luogo_id: number, categoria_id: number, copie: number, motivo: string) =>
-    request<Mondo>("POST", `${E}/mondo/pressione`, { luogo_id, categoria_id, copie, motivo }),
+  pressione: (luogo_id: number, categoria_id: number, valore: number, motivo: string) =>
+    request<Mondo>("POST", `${E}/mondo/pressione`, { luogo_id, categoria_id, valore, motivo }),
   giro: (categoriaId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/categorie/${enc(categoriaId)}`, { valore }),
   peso: (misuraId: number, valore: number | null) => request<Mondo>("PUT", `${E}/mondo/misure/${enc(misuraId)}`, { valore }),
   ricostruisci: () => request<Risposte["RicostruzioneMercato"]>("POST", `${E}/mondo/ricostruisci`),

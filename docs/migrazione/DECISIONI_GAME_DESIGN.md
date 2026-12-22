@@ -6175,6 +6175,8 @@ L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). 
 
 ## D607 — Il mercato si aggiorna da solo
 
+> **Corretta da D637**: la pressione si conta in valore, non in copie.
+>
 > **Precisata da D628, D629 e D630.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
 > il giro.
 
@@ -6536,3 +6538,17 @@ L'autore (22/12) ha scelto fra le opzioni proposte: «Avvisa, e quella riga non 
   riga non conta**, con il motivo accanto al numero. Tutto il resto dello status vale.
 - Vale anche per le **vie indirette**: uno status che ne porta un altro, un'abilità concessa da uno status, una
   condizione che guarda uno status così.
+
+---
+
+## D637 — La pressione del mercato si conta in valore, non in copie
+
+Trovato rileggendo la tappa 6 (22/12): con la pressione contata in copie, comprare venti cose da poco alzava il prezzo di
+una cosa cara della stessa categoria, e rivendendo tutto si guadagnava senza muoversi. Alla proposta di contarla in
+monete l'autore ha risposto (22/12): «Sì, correggi». Corregge D607:
+
+- **Una copia preme sul mercato di quanto vale.** Venti coltellini da uno premono come una daga da venti.
+- Quanto gira una categoria, la scorta di un luogo e la pressione si leggono in **valore**, nella moneta di conto.
+- **Comprare e rivendere nello stesso luogo perde sempre lo scarto**, anche passando per merci diverse.
+
+---

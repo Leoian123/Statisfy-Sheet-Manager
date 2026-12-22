@@ -9771,7 +9771,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 0.2
+      "valore": 20
      }
     ]
    }
@@ -9877,7 +9877,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 0.4
+      "valore": 20
      }
     ]
    }
@@ -10112,7 +10112,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 32
+      "valore": 16
      }
     ]
    }
@@ -10574,7 +10574,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 4
+      "valore": 20
      }
     ]
    }
@@ -10735,7 +10735,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 0.5
+      "valore": 10
      }
     ]
    }
@@ -10805,7 +10805,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 0.1
+      "valore": 3
      }
     ]
    }
@@ -10902,7 +10902,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 0.5
+      "valore": 5
      }
     ]
    }

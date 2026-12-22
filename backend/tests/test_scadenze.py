@@ -252,6 +252,54 @@ def test_un_arretrato_rifiutato_e_condonato(client, master, mondo):
     assert _monete(fabbro=m["fabbro"]) == prima and _una(client, master, s["id"])["arretrato"] == 0
 
 
+def test_gli_arretrati_di_un_debito_non_superano_mai_il_residuo(client, master, mondo):
+    """D638: un debito mai pagato non chiede due volte lo stesso residuo, e gli arretrati scendono con lui."""
+    m = mondo
+    with SessionLocal() as db:
+        ha = int(_soldi(db, db.get(Character, KELVIN)))
+    rata = ha + 100
+    totale = 2 * rata + 30
+    s = _crea(client, master, testo="Debito grosso", da=PG(KELVIN), a=PNG(m["fabbro"]), quantita=rata, residuo=totale,
+              ogni_s=SETTIMANA)
+    chiesti, nuovi = [], []
+    for _ in range(5):
+        _passa(client, master, SETTIMANA)
+        chiesti.append(_registra(client, master, s["id"])["pagamento"])
+        v = _una(client, master, s["id"])
+        assert v["arretrato"] <= v["residuo"] == totale
+        nuovi.append(v["arretrato"])
+    assert nuovi == [rata, 2 * rata, totale, totale, totale]
+    assert all(p["manca"] == rata for p in chiesti)  # ogni rata è mancata, ma le ultime erano già chieste
+    assert [p["richiesta_id"] is None for p in chiesti] == [False, False, False, True, True]
+    assert v["arretrato"] == totale and len(v["arretrati"]) == 3
+    # un pagamento che copre una parte chiude gli arretrati di troppo, dal più vecchio: mai più di ciò che resta
+    with SessionLocal() as db:
+        _porta(db, db.get(Character, KELVIN), m["corona"], rata + 50)
+        db.commit()
+    _passa(client, master, 2 * SETTIMANA)
+    assert _registra(client, master, s["id"])["pagamento"]["pagato"] == rata
+    v = _una(client, master, s["id"])
+    assert v["residuo"] == totale - rata == v["arretrato"]
+    assert chiesti[0]["richiesta_id"] not in {a["richiesta_id"] for a in v["arretrati"]}
+
+
+def test_le_rate_intere_non_passano_mai_il_dovuto(client, master, mondo):
+    """Se tutto insieme non si può pagare, le rate che passano stanno dentro ciò che si deve."""
+    m = mondo
+    with SessionLocal() as db:
+        ha = int(_soldi(db, db.get(Character, KELVIN)))
+    rata = ha // 3
+    totale = 3 * rata + rata // 2 + 5  # più di quanto ha: tre rate intere e un resto
+    assert 3 * rata <= ha < totale
+    s = _crea(client, master, testo="Debito", da=PG(KELVIN), a=PNG(m["fabbro"]), quantita=rata, residuo=totale,
+              ogni_s=SETTIMANA)
+    _passa(client, master, 9 * SETTIMANA)
+    p = _registra(client, master, s["id"])["pagamento"]
+    assert (p["totale"], p["pagato"], p["manca"]) == (totale, 3 * rata, totale - 3 * rata)
+    v = _una(client, master, s["id"])
+    assert v["residuo"] == v["arretrato"] == totale - 3 * rata
+
+
 def test_il_debito_saldato_chiude_da_solo_i_suoi_arretrati(client, master, mondo):
     m = mondo
     with SessionLocal() as db:

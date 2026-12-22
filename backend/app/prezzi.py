@@ -249,8 +249,10 @@ def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto, valore: Fracti
     mercato per l'oggetto (D6: la riga non c'è).
 
     Senza `quantita` è lo spostamento di adesso. Con `quantita` è **la media dell'ordine**: chi compra porta la
-    pressione in su di tante copie, chi vende in giù, e paga la media fra prima e dopo. `corso` ricorda quanto le voci
-    già contate dello stesso scambio hanno premuto ({(luogo, categoria): copie}), e si aggiorna.
+    pressione in su di quanto le copie valgono (`valore`, prima del mercato: D637), chi vende in giù, e paga la media
+    fra prima e dopo. Che una copia prema esattamente di quanto vale è ciò che rende un giro di compere sempre in
+    perdita. `corso` ricorda quanto le voci già contate dello stesso scambio hanno premuto ({(luogo, categoria):
+    valore}), e si aggiorna.
 
     Il moltiplicatore sta fra il tetto in giù e il tetto in su; il pavimento alza il limite basso, così sta dentro la
     media e un ordine spezzato non lo aggira."""
@@ -261,10 +263,11 @@ def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto, valore: Fracti
     alto = max(1 + m.tetto, basso)
     prima = m.pressione + (corso.get(m.chiave, 0) if corso is not None else 0)
     if quantita:
-        dopo = prima + quantita if compra else prima - quantita
+        preme = valore * quantita if compra else -valore * quantita
+        dopo = prima + preme
         molt = mercato.media(prima, dopo, m.scorta, basso, alto)
         if corso is not None:
-            corso[m.chiave] = corso.get(m.chiave, 0) + (quantita if compra else -quantita)
+            corso[m.chiave] = corso.get(m.chiave, 0) + preme
     else:
         dopo = prima
         molt = mercato.moltiplicatore(prima, m.scorta, basso, alto)

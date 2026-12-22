@@ -14754,7 +14754,7 @@
         "type": "null"
        }
       ],
-      "description": "copie al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato"
+      "description": "valore al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato"
      }
     },
     "type": "object",
@@ -28628,15 +28628,15 @@
      },
      "giro": {
       "type": "number",
-      "description": "copie al giorno"
+      "description": "valore della merce al giorno, nella moneta di conto"
      },
      "scorta": {
       "type": "number",
-      "description": "il giro dei giorni di scorta, in copie"
+      "description": "il giro dei giorni di scorta, in valore"
      },
      "pressione": {
       "type": "number",
-      "description": "copie comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite"
+      "description": "valore della merce comprata (più di zero) o venduta (meno di zero) e non ancora riassorbita"
      },
      "spostamento": {
       "type": "number",
@@ -40499,7 +40499,7 @@
      "motivo": {
       "type": "string"
      },
-     "copie": {
+     "valore": {
       "type": "number"
      },
      "ora_gioco": {
@@ -40526,7 +40526,7 @@
     "type": "object",
     "required": [
      "motivo",
-     "copie",
+     "valore",
      "ora_gioco",
      "at"
     ],

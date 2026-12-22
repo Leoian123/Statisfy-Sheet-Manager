@@ -53,8 +53,8 @@ FLAGS = {
               "di mercato di ciò che lì si scambia (D605, D618).",
     "taglia_mercato": "Taglia del mercato: il valore di questa misura in un luogo, per il peso scritto nel flag (vuoto "
                       "= 1), fa la taglia da cui viene il giro d'affari del luogo (D607).",
-    "giro": "Giro d'affari: quante copie di questa categoria di oggetti un luogo della taglia di riferimento scambia "
-            "da solo in un giorno (il valore del flag). Una categoria con il giro è una categoria di mercato (D607).",
+    "giro": "Giro d'affari: quanta merce di questa categoria, in valore (la moneta di conto), un luogo della taglia di "
+            "riferimento scambia da solo in un giorno (il valore del flag). Una categoria con il giro è una categoria di mercato (D607).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "di_sistema": "Usata dal motore: ogni personaggio la ha, il codice non cambia e non si archivia (D526).",
     "cavalcabile": "Una creatura che si può cavalcare (D344, D526).",

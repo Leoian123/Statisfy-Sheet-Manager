@@ -5,7 +5,7 @@ import type { MovimentoRegistro, Ricchezza, ScambioContrario } from "../src/api/
 import type { AnteprimaScambio, RigaPrezzo } from "../src/api/offerte.ts";
 import {
   aggiungiRiga, avvisoResto, corpoScambio, daContrario, decidePer, esitoAnteprima, gruppiRighe, importo, parteDaChiave, quantitaValida,
-  numeroScritto, ritoccoValido, scelteLato, statoScambio, testoCopie, testoMovimento, testoPressione, testoRicchezza, testoSpostamento, testoValore,
+  numeroScritto, ritoccoValido, scelteLato, statoScambio, testoNumero, testoMovimento, testoPressione, testoRicchezza, testoSpostamento, testoValore,
   valoreDiMercato,
 } from "../src/lib/economia.ts";
 
@@ -117,11 +117,11 @@ test("D607: lo spostamento del prezzo e la pressione si leggono col loro verso",
   assert.equal(testoSpostamento(12.5), "+12,5%");
   assert.equal(testoSpostamento(-3), "−3%");
   assert.equal(testoSpostamento(0.001), "0%");
-  assert.equal(testoPressione(7), "7 comprate");
-  assert.equal(testoPressione(-2.5), "2,5 vendute");
+  assert.equal(testoPressione(7), "7 in acquisti");
+  assert.equal(testoPressione(-2.5), "2,5 in vendite");
   assert.equal(testoPressione(0), "in pari");
-  assert.equal(testoCopie(0.125), "0,125");
-  assert.equal(testoCopie(28), "28");
+  assert.equal(testoNumero(0.125), "0,125");
+  assert.equal(testoNumero(28), "28");
 });
 
 test("D607: un peso o un giro vuoto si toglie, e scritto deve essere più di zero", () => {

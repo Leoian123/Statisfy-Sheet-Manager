@@ -278,18 +278,36 @@ def _richiesta(db: Session, i: Innesco, manca: Fraction, motivo: str, da: Lato, 
         char_id=pg.id if pg is not None else None, destinatario_id=pg.owner_id if pg is not None else None)
 
 
+def _chiesto(t: Ticket) -> Fraction:
+    return valute.frazione((t.contenuto or {}).get("importo") or 0)
+
+
+def _scoperto(db: Session, i: Innesco) -> Fraction | None:
+    """**Ciò che del residuo nessuna richiesta aperta chiede già** (D638): un arretrato è residuo che aspetta il
+    Master, e uno scatto nuovo non lo chiede una seconda volta. Vuoto = il pagamento non ha un residuo."""
+    if i.residuo is None:
+        return None
+    return max(Fraction(0), valute.frazione(i.residuo) - sum(map(_chiesto, richieste_aperte(db, i.id)), Fraction(0)))
+
+
 def _abbassa(db: Session, i: Innesco, pagato: Fraction, *, salvo: Ticket | None = None) -> None:
     """D625: ciò che è passato abbassa il residuo; a zero la scadenza è finita e i suoi arretrati si chiudono da soli
-    (D153: il loro motivo non c'è più)."""
+    (D153: il loro motivo non c'è più). Prima di zero si chiudono, dal più vecchio, quelli che insieme chiederebbero più
+    di ciò che resta (D638)."""
     if i.residuo is None or pagato <= 0:
         return
     resta = max(Fraction(0), valute.frazione(i.residuo) - pagato)
     i.residuo = float(resta)
     if resta == 0:
         i.attivo = False
-        for t in richieste_aperte(db, i.id):
-            if salvo is None or t.id != salvo.id:
-                decisioni.ritira(db, t, "La scadenza è stata saldata per intero: non resta nulla da pagare.")
+    aperte = [t for t in richieste_aperte(db, i.id) if salvo is None or t.id != salvo.id]
+    chiesto = sum(map(_chiesto, aperte), Fraction(0))
+    for t in aperte:
+        if chiesto <= resta:
+            break
+        chiesto -= _chiesto(t)
+        decisioni.ritira(db, t, "La scadenza è stata saldata per intero: non resta nulla da pagare." if resta == 0 else
+                         "Un pagamento venuto dopo ha già abbassato il debito: ciò che resta è meno degli arretrati.")
 
 
 def _esegui_richiesta(db: Session, tk: Ticket, c: ContenutoPagamento) -> dict:
@@ -358,6 +376,7 @@ def _registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
     non riesce, passano le rate intere che chi paga riesce a pagare; ciò che manca diventa una richiesta (D624)."""
     da, a = lati(db, i)
     tot, rata = dovuto(i, n), valute.frazione(i.quantita)
+    conto = riepilogo(db, i, n)  # prima di pagare: dopo, il residuo è già sceso
     pagato, motivo, scambio = Fraction(0), "", None
     if tot > 0:
         try:
@@ -366,7 +385,8 @@ def _registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
         except NonPagato as e:
             motivo = str(e)
             ha = _puo(db, da, i.oggetto_id)
-            k = n - 1 if ha is None else min(n - 1, int(ha // rata))
+            k = min(n, math.ceil(tot / rata)) - 1  # meno rate di quelle dovute: mai più del dovuto
+            k = k if ha is None else min(k, int(ha // rata))
             for k in range(k, max(0, k - TENTATIVI), -1):
                 try:
                     scambio = _esegui(db, rata * k, da, a, i.oggetto_id, testo=_testo(db, i, da, a, k),
@@ -377,8 +397,10 @@ def _registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
                     continue
     manca = tot - pagato
     _abbassa(db, i, pagato)
-    tk = _richiesta(db, i, manca, motivo, da, a) if manca > 0 else None
-    return {"pagamento": {**riepilogo(db, i, n), "pagato": float(pagato), "manca": float(manca),
+    resta = _scoperto(db, i)  # D638: solo ciò che nessun arretrato chiede già
+    nuovo = manca if resta is None else min(manca, resta)
+    tk = _richiesta(db, i, nuovo, motivo, da, a) if nuovo > 0 else None
+    return {"pagamento": {**conto, "pagato": float(pagato), "manca": float(manca),
                           "motivo": motivo or None, "scambio_id": scambio.id if scambio is not None else None,
                           "richiesta_id": tk.id if tk is not None else None}}
 

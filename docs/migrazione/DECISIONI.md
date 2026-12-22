@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D636**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D638**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -649,3 +649,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D634 | La forza di uno status può venire da una voce del guadagno | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
 | D635 | Una riga che porterebbe il guadagno nel Commercio non vale, e si dice perché | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
 | D636 | Il guadagno e le passive del mercante, costruiti (tappa 7 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D637 | La pressione del mercato si conta in valore, non in copie | [game design](DECISIONI_GAME_DESIGN.md) + D637-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D638 | Gli arretrati di un debito non superano il residuo | [tecniche](DECISIONI_TECNICHE.md) |

@@ -3405,6 +3405,8 @@ costruito.
 
 ## D627 — I pagamenti a scadenza e la cassa, costruiti (tappa 5 del motore economico)
 
+> **Corretta da D638.** Gli arretrati di un debito non superano mai il residuo.
+
 Realizza **D612** e **D624–D626**; precisa **D605-T**, **D358** (gli inneschi) e **D623**. Revisione **0152**, di sole
 aggiunte. Nessuna regola nuova in `regola`, nessun cambio al seme.
 
@@ -3461,6 +3463,8 @@ aggiunte. Nessuna regola nuova in `regola`, nessun cambio al seme.
 ---
 
 ## D631 — Il mercato che si muove, costruito (tappa 6 di D613)
+
+> **Corretta da D637-T.** Giro, scorta e pressione sono in valore, non in copie; le colonne si chiamano `valore`.
 
 Realizza **D607** (gli strati 1 e 2 di [A011](../artefatti/A011_economia_schema.html): il giro d'affari e la
 pressione) e **D628–D630**; precisa **D605-T**, **D619-T** e **D623**. Revisione **0153**, di sole aggiunte. Il modulo è
@@ -3590,6 +3594,43 @@ Realizza **D610**, **D611** e **D632–D635**; precisa **D605-T**. Revisione **0
 Prese da chi implementa secondo D31: nessuna cambia ciò che succede al tavolo. Dal 15/12/2026 stanno in un file per
 blocco in [scelte/](scelte/INDICE.md), con l'indice e la regola per scriverne una nuova (D568). Il
 testo è quello che stava qui, parola per parola.
+
+---
+
+## D637-T — La pressione in valore, realizzata
+
+Realizza **D637**; corregge **D631** e la revisione 0153. Revisione **0155**.
+
+- **Il peso di una copia è il suo valore prima del mercato**: base, regno, livello dei prezzi, ritocco del Master (il
+  passo «valore» del prezzo). Il prezzo di un ordine diventa l'integrale del moltiplicatore sulla pressione, uguale per
+  ogni merce della categoria: un giro che torna al punto di partenza costa solo gli scarti. Con un altro peso (il
+  valore di base, le copie) non sarebbe vero.
+- **Nessuna colonna nuova**: il valore si rilegge dall'ultimo totale del passo «valore» in `scambio_riga`, che il
+  registro conserva per ogni scambio (`mercato._valori`). La ricostruzione vale quindi anche per gli scambi già fatti.
+- **`pressione.copie` e `pressione_ritocco.copie` diventano `valore`**; lo stesso nome nelle rotte e nella vista Mondo.
+- **Ciò che era in copie si toglie, non si converte** (D59): pressioni, correzioni del Master e giri delle categorie. In un
+  DB che c'è già le categorie restano **senza mercato** finché il Master non riscrive i giri nella vista Mondo. Un DB
+  nuovo li prende dal seme, già in valore (provvisori, D26).
+- *Limite noto.* Il pavimento alza il minimo del mercato per le sole merci che valgono meno di un quinto della base
+  (con le regole di partenza: pavimento 10%, tetto 50%). Lì la pendenza non è la stessa per tutti, e un giro con il
+  mercato molto in basso potrebbe ancora rendere. Serve uno sconto oltre l'80%.
+- *Costo del cambio.* Il peso sta in `mercato._valori` e `prezzi._mercato`; tornare alle copie è una revisione.
+
+---
+
+## D638 — Gli arretrati di un debito non superano il residuo
+
+Corregge **D627**; realizza **D624** e **D625** senza cambiarle. Prima un debito mai pagato apriva a ogni scatto una
+richiesta di una rata intera, e la somma degli arretrati superava il debito.
+
+- **Una richiesta nuova chiede solo ciò che del residuo nessuna richiesta aperta chiede già** (`scadenze._scoperto`). Se è
+  già chiesto tutto, non ne nasce un'altra.
+- **Il pagamento non cambia**: registrando, chi paga può saldare tutto il residuo, arretrati compresi (D625).
+- **Se un pagamento abbassa il residuo sotto la somma degli arretrati**, si chiudono da soli quelli di troppo, dal più
+  vecchio; a zero si chiudono tutti, come prima.
+- **Le rate intere** (lettura 13 di D627) stanno sempre dentro il dovuto: con un residuo che non è un multiplo della
+  rata, prima potevano passarlo.
+- Un pagamento senza residuo (una paga, un tributo) non cambia: ogni scatto non pagato è un arretrato suo.
 
 ---
 

@@ -6,19 +6,22 @@ Nessuno commercia per conto suo: gli attori che non si vedono sono una cosa sola
   scritto nel flag (vuoto = 1). Quali misure contano lo dicono i dati, non il loro nome (D112). Un luogo senza
   nessuna di quelle misure non ha una taglia; allora **il mercato è quello del primo dei suoi contenitori che ne ha
   una** (`luogo_di_mercato`, come il regno in `prezzi.regno_del_luogo`): la bottega fa mercato con la sua città.
-- **Una categoria di mercato** è una categoria di oggetti con il flag `giro`: il valore è quante copie al giorno ne
-  scambia da solo un luogo della taglia di riferimento (la regola `mercato_taglia_riferimento`). Un oggetto sta nel
+- **Una categoria di mercato** è una categoria di oggetti con il flag `giro`: il valore è quanta merce al giorno,
+  **in valore** (la moneta di conto), ne scambia da solo un luogo della taglia di riferimento (la regola
+  `mercato_taglia_riferimento`). Un oggetto sta nel
   mercato della categoria più vicina, salendo dalle sue, che ha un giro; a pari distanza vale quella con il giro più
   piccolo, il mercato più stretto (`categoria_di_mercato`). Senza, l'oggetto non ha mercato (D6).
-- **Il giro** (`giro`, copie al giorno) = taglia × giro della categoria ÷ taglia di riferimento. **Si calcola qui e
+- **Il giro** (`giro`, valore al giorno) = taglia × giro della categoria ÷ taglia di riferimento. **Si calcola qui e
   in nessun altro punto, e non si salva mai**: ciò che un giorno lo cambierà a tempo (una stagione, chi amministra)
   entrerà in `giro` e in `tratti`, senza toccare i dati. **La scorta** = giro × `mercato_scorta_giorni`.
-- **La pressione** (tabella `pressione`), in copie, per (luogo di mercato, categoria): +1 per ogni copia che chi
-  agisce compra lì, −1 per ogni copia che vende. Contano solo gli scambi con un prezzo calcolato eseguiti in un
-  luogo; le monete non hanno un mercato (valgono il cambio). **Lo spostamento del prezzo** è pressione ÷ scorta, fra
-  −tetto e +tetto (la regola `mercato_tetto`).
+- **La pressione** (tabella `pressione`), in valore, per (luogo di mercato, categoria): ogni copia che chi agisce
+  compra lì la alza, e ogni copia che vende la abbassa, **di quanto vale prima del mercato** (il passo «valore» del
+  prezzo, D637). Così una copia preme quanto pesa nel prezzo, e un giro di compere fra merci diverse della stessa
+  categoria non torna in guadagno: contata in copie, venti cose da poco alzavano il prezzo di una cara. Contano solo
+  gli scambi con un prezzo calcolato eseguiti in un luogo; le monete non hanno un mercato (valgono il cambio).
+  **Lo spostamento del prezzo** è pressione ÷ scorta, fra −tetto e +tetto (la regola `mercato_tetto`).
 - **Un ordine paga la media lungo la pendenza** (`media`): l'integrale del moltiplicatore fra la pressione di prima
-  e quella di dopo, diviso le copie. Così dieci copie insieme costano come dieci comprate una alla volta, anche al
+  e quella di dopo, diviso la distanza. Così dieci copie insieme costano come dieci comprate una alla volta, anche al
   tetto e al pavimento, che sono dentro l'integrale.
 - **Il riassorbimento** (`riassorbi`) è lineare, al ritmo del giro, e si calcola alla lettura dal tempo trascorso
   sull'orologio del mondo (D566), mai a ogni passo del tempo. Il tempo trascorso è **una lista di tratti**
@@ -49,10 +52,10 @@ from .models import (CategoriaOggetto, OggettoCategoria, Possedimento, Possedime
 from .valute import frazione
 
 FLAG_TAGLIA = "taglia_mercato"  # su una misura: conta per la taglia del luogo; il valore è il peso (`catalogo.FLAGS`)
-FLAG_GIRO = "giro"  # su una categoria di oggetti: copie al giorno per un luogo della taglia di riferimento
+FLAG_GIRO = "giro"  # su una categoria di oggetti: valore al giorno per un luogo della taglia di riferimento
 GIORNO = CD_SECONDI["giorni"]
 MOTIVO_MAX = 200
-COPIE_MAX = 1_000_000_000
+VALORE_MAX = 1_000_000_000
 _CIFRE = 6
 
 
@@ -67,8 +70,8 @@ class MercatoNonTrovato(MercatoNonValido):
 @dataclass(frozen=True)
 class Mercato:
     """Il mercato di una categoria in un luogo, adesso. `luogo` è il luogo di mercato (può essere un contenitore di
-    quello dello scambio); `giro` in copie al giorno; `tetto` è una frazione (un mezzo = 50%); `pressione` è quella
-    di adesso, già riassorbita fino all'ora del mondo."""
+    quello dello scambio); `giro`, `scorta` e `pressione` in valore; `tetto` è una frazione (un mezzo = 50%);
+    `pressione` è quella di adesso, già riassorbita fino all'ora del mondo."""
     luogo: Possedimento
     categoria_id: int
     categoria: str
@@ -120,7 +123,7 @@ def pesi(db: Session) -> dict[int, Fraction]:
 
 
 def giri(db: Session) -> dict[int, Fraction]:
-    """Le categorie di mercato: {categoria: copie al giorno per un luogo della taglia di riferimento}. Una categoria
+    """Le categorie di mercato: {categoria: valore al giorno per un luogo della taglia di riferimento}. Una categoria
     con il flag ma senza un numero maggiore di zero non è di mercato."""
     return {cid: g for cid, v in _flag(db, "categoria_oggetto", FLAG_GIRO).items() if (g := _positivo(v)) is not None}
 
@@ -175,7 +178,7 @@ def categoria_di_mercato(db: Session, oggetto_id: int, _giri: dict[int, Fraction
 
 
 def giro(db: Session, luogo: Possedimento | None, categoria_id: int | None) -> Fraction | None:
-    """**Il giro d'affari** di una categoria in un luogo di mercato, in copie al giorno: taglia × giro della categoria
+    """**Il giro d'affari** di una categoria in un luogo di mercato, in valore al giorno: taglia × giro della categoria
     ÷ taglia di riferimento. **Il solo punto che lo calcola**; non si salva. Vuoto = lì non c'è quel mercato."""
     if luogo is None or categoria_id is None:
         return None
@@ -186,7 +189,7 @@ def giro(db: Session, luogo: Possedimento | None, categoria_id: int | None) -> F
 
 
 def tratti(db: Session, luogo: Possedimento, categoria_id: int, da_ora: int, a_ora: int) -> list[tuple[int, Fraction]]:
-    """**I tratti di tempo** fra due ore del mondo, ciascuno con il giro che valeva: [(secondi, copie al giorno)].
+    """**I tratti di tempo** fra due ore del mondo, ciascuno con il giro che valeva: [(secondi, valore al giorno)].
     Oggi nulla cambia il giro a tempo, e il tratto è uno solo, al giro di adesso; quando qualcosa lo cambierà, si
     taglia qui dove il giro cambia. Vuota se il tempo non è passato (o l'orologio è tornato indietro)."""
     g = giro(db, luogo, categoria_id)
@@ -195,17 +198,17 @@ def tratti(db: Session, luogo: Possedimento, categoria_id: int, da_ora: int, a_o
     return [(a_ora - da_ora, g)]
 
 
-def riassorbi(copie: Fraction, pezzi: list[tuple[int, Fraction]], trascorso: int,
+def riassorbi(pressione: Fraction, pezzi: list[tuple[int, Fraction]], trascorso: int,
               giro_base: Fraction | None = None) -> Fraction:
-    """**La pressione dopo `trascorso` secondi**: torna verso zero di tante copie quante il giro ne muove, tratto per
+    """**La pressione dopo `trascorso` secondi**: torna verso zero di quanto il giro ne muove, tratto per
     tratto. I tratti non contano oltre il tempo trascorso (quello che sfora si taglia); il tempo che non coprono usa
     `giro_base`; arrivata a zero la pressione si ferma e non passa dall'altra parte."""
-    if trascorso <= 0 or copie == 0:
-        return copie
+    if trascorso <= 0 or pressione == 0:
+        return pressione
     resta = trascorso
     conto = [*pezzi]
     for i in range(len(conto) + 1):
-        if resta <= 0 or copie == 0:
+        if resta <= 0 or pressione == 0:
             break
         if i < len(conto):
             secondi, g = conto[i]
@@ -215,9 +218,9 @@ def riassorbi(copie: Fraction, pezzi: list[tuple[int, Fraction]], trascorso: int
         resta -= secondi
         if g is None or g <= 0 or secondi <= 0:
             continue
-        smaltite = g * secondi / GIORNO
-        copie = max(Fraction(0), copie - smaltite) if copie > 0 else min(Fraction(0), copie + smaltite)
-    return copie
+        smaltita = g * secondi / GIORNO
+        pressione = max(Fraction(0), pressione - smaltita) if pressione > 0 else min(Fraction(0), pressione + smaltita)
+    return pressione
 
 
 # ---------------------------------------------------------------- la pendenza
@@ -249,16 +252,16 @@ def _letta(db: Session, luogo: Possedimento, categoria_id: int, ora: int, g: Fra
     riga = db.get(Pressione, (luogo.id, categoria_id))
     if riga is None:
         return Fraction(0)
-    return riassorbi(frazione(riga.copie), tratti(db, luogo, categoria_id, riga.ora, ora), ora - riga.ora, g)
+    return riassorbi(frazione(riga.valore), tratti(db, luogo, categoria_id, riga.ora, ora), ora - riga.ora, g)
 
 
-def _scrivi(db: Session, luogo_id: int, categoria_id: int, copie: Fraction, ora: int) -> None:
+def _scrivi(db: Session, luogo_id: int, categoria_id: int, pressione: Fraction, ora: int) -> None:
     riga = db.get(Pressione, (luogo_id, categoria_id))
-    valore = round(float(copie), _CIFRE)
+    valore = round(float(pressione), _CIFRE)
     if riga is None:
-        db.add(Pressione(possedimento_id=luogo_id, categoria_id=categoria_id, copie=valore, ora=int(ora)))
+        db.add(Pressione(possedimento_id=luogo_id, categoria_id=categoria_id, valore=valore, ora=int(ora)))
     else:
-        riga.copie, riga.ora = valore, int(ora)
+        riga.valore, riga.ora = valore, int(ora)
     db.flush()
 
 
@@ -319,28 +322,39 @@ class _Letture:
         return self._giro[k]
 
 
-def _delta(db: Session, s: Scambio, L: _Letture) -> tuple[Possedimento | None, dict[int, int]]:
-    """**Quanto uno scambio preme**, dai suoi movimenti nel registro: il luogo di mercato e {categoria: copie}. Una
-    copia che arriva a chi ha agito è comprata (+1), una che arriva alla controparte è venduta (−1). Le monete e ciò
-    che non ha una categoria di mercato non contano."""
+def _valori(db: Session, s: Scambio) -> dict[int, Fraction]:
+    """Quanto valeva, prima del mercato, una copia di ogni oggetto dello scambio: {oggetto: valore}. È l'ultimo totale
+    del passo «valore» nelle righe del prezzo che il registro conserva (`scambio_riga`), lo stesso numero su cui
+    l'anteprima ha contato la pendenza (`prezzi._mercato`)."""
+    return {r.oggetto_id: frazione(r.totale) for r in registro.righe_di(db, s.id)
+            if r.passo == "valore" and r.oggetto_id is not None and r.totale is not None}
+
+
+def _delta(db: Session, s: Scambio, L: _Letture) -> tuple[Possedimento | None, dict[int, Fraction]]:
+    """**Quanto uno scambio preme**, dai suoi movimenti nel registro: il luogo di mercato e {categoria: valore}. Una
+    copia che arriva a chi ha agito è comprata (+ il suo valore), una che arriva alla controparte è venduta (−). Le
+    monete e ciò che non ha una categoria di mercato non contano."""
     luogo = L.luogo(s.possedimento_id)
-    out: dict[int, int] = {}
+    out: dict[int, Fraction] = {}
     if luogo is None:
         return None, out
+    vale = _valori(db, s)
     for m in registro.movimenti_di(db, s.id):
         cat = L.categoria(m.oggetto_id)
-        if cat is None or L.giro(luogo, cat) is None:
+        if cat is None or L.giro(luogo, cat) is None or m.oggetto_id not in vale:
             continue
+        preme = vale[m.oggetto_id] * m.quantita
         if m.a_portatore_id is not None and m.a_portatore_id == s.agisce_portatore_id:
-            out[cat] = out.get(cat, 0) + m.quantita
+            out[cat] = out.get(cat, Fraction(0)) + preme
         elif m.a_portatore_id is not None and m.a_portatore_id == s.controparte_portatore_id:
-            out[cat] = out.get(cat, 0) - m.quantita
+            out[cat] = out.get(cat, Fraction(0)) - preme
     return luogo, {c: n for c, n in out.items() if n}
 
 
 def conta(db: Session, s: Scambio) -> None:
     """**Uno scambio appena eseguito preme sul mercato**: per ogni categoria, la pressione scritta si riassorbe fino
-    all'ora del mondo dello scambio, poi prende le sue copie. Chi esegue lo chiama dopo aver mosso gli oggetti."""
+    all'ora del mondo dello scambio, poi prende il valore di ciò che si è mosso. Chi esegue lo chiama dopo aver
+    mosso gli oggetti."""
     if not _conta(s):
         return
     L = _Letture(db)
@@ -351,7 +365,7 @@ def conta(db: Session, s: Scambio) -> None:
 
 
 def calcolata(db: Session, luogo_id: int | None = None) -> dict[tuple[int, int], tuple[Fraction, int]]:
-    """**La pressione rifatta dal registro**: {(luogo di mercato, categoria): (copie, a quale ora del mondo)}. I fatti
+    """**La pressione rifatta dal registro**: {(luogo di mercato, categoria): (valore, a quale ora del mondo)}. I fatti
     si leggono nell'ordine di scrittura (l'id dello scambio; un ritocco del Master sta dopo lo scambio che dice), mai
     nell'ordine dell'ora (D269). Gli scambi annullati e i loro annullamenti non contano. `luogo_id` = solo quel luogo
     di mercato. Non scrive nulla."""
@@ -371,15 +385,15 @@ def calcolata(db: Session, luogo_id: int | None = None) -> dict[tuple[int, int],
     stato: dict[tuple[int, int], tuple[Fraction, int]] = {}
     for _, f in sorted(fatti, key=lambda x: x[0]):
         if isinstance(f, PressioneRitocco):
-            stato[(f.possedimento_id, f.categoria_id)] = (frazione(f.copie), int(f.ora_gioco or 0))
+            stato[(f.possedimento_id, f.categoria_id)] = (frazione(f.valore), int(f.ora_gioco or 0))
             continue
         luogo, delta = _delta(db, f, L)
         if luogo is None or (luogo_id is not None and luogo.id != luogo_id):
             continue
         for cat, n in delta.items():
-            copie, ora = stato.get((luogo.id, cat), (Fraction(0), f.ora_mondo))
-            copie = riassorbi(copie, tratti(db, luogo, cat, ora, f.ora_mondo), f.ora_mondo - ora, L.giro(luogo, cat))
-            stato[(luogo.id, cat)] = (copie + n, f.ora_mondo)
+            p, ora = stato.get((luogo.id, cat), (Fraction(0), f.ora_mondo))
+            p = riassorbi(p, tratti(db, luogo, cat, ora, f.ora_mondo), f.ora_mondo - ora, L.giro(luogo, cat))
+            stato[(luogo.id, cat)] = (p + n, f.ora_mondo)
     return stato
 
 
@@ -395,10 +409,10 @@ def ricostruisci(db: Session, luogo_id: int | None = None) -> int:
         if nuova is None:
             db.delete(riga)
         else:
-            riga.copie, riga.ora = round(float(nuova[0]), _CIFRE), int(nuova[1])
+            riga.valore, riga.ora = round(float(nuova[0]), _CIFRE), int(nuova[1])
     db.flush()
-    for (pid, cat), (copie, ora) in sorted(nuove.items()):
-        db.add(Pressione(possedimento_id=pid, categoria_id=cat, copie=round(float(copie), _CIFRE), ora=int(ora)))
+    for (pid, cat), (p, ora) in sorted(nuove.items()):
+        db.add(Pressione(possedimento_id=pid, categoria_id=cat, valore=round(float(p), _CIFRE), ora=int(ora)))
     db.flush()
     return db.scalar(select(func.count()).select_from(q.subquery()))
 
@@ -417,15 +431,15 @@ def differenze(db: Session, tolleranza: float = 1e-4) -> list[dict]:
     del mondo): [{possedimento_id, categoria_id, memoria, registro}]. Vuoto = coincidono."""
     ora = adesso.ora_di_gioco(db)
     rifatta = calcolata(db)
-    scritta = {(r.possedimento_id, r.categoria_id): (frazione(r.copie), r.ora) for r in db.scalars(select(Pressione))}
+    scritta = {(r.possedimento_id, r.categoria_id): (frazione(r.valore), r.ora) for r in db.scalars(select(Pressione))}
     out = []
     for pid, cat in sorted(set(rifatta) | set(scritta)):
         luogo = db.get(Possedimento, pid)
         g = giro(db, luogo, cat)
         valori = []
         for fonte in (scritta, rifatta):
-            copie, da = fonte.get((pid, cat), (Fraction(0), ora))
-            valori.append(riassorbi(copie, tratti(db, luogo, cat, da, ora), ora - da, g))
+            p, da = fonte.get((pid, cat), (Fraction(0), ora))
+            valori.append(riassorbi(p, tratti(db, luogo, cat, da, ora), ora - da, g))
         if abs(valori[0] - valori[1]) > tolleranza:
             out.append({"possedimento_id": pid, "categoria_id": cat, "memoria": float(valori[0]),
                         "registro": float(valori[1])})
@@ -441,7 +455,7 @@ def _luogo(db: Session, luogo_id) -> Possedimento:
     return p
 
 
-def ritocca(db: Session, user: User, luogo_id: int, categoria_id: int, copie, motivo: str) -> Mercato:
+def ritocca(db: Session, user: User, luogo_id: int, categoria_id: int, valore, motivo: str) -> Mercato:
     """**Il Master scrive la pressione di un mercato** (0 = la azzera), con il suo motivo (D607). La correzione resta
     scritta (`pressione_ritocco`, solo aggiunte): la ricostruzione la ritrova."""
     luogo = _luogo(db, luogo_id)
@@ -449,19 +463,19 @@ def ritocca(db: Session, user: User, luogo_id: int, categoria_id: int, copie, mo
     if m is None:
         raise MercatoNonValido(f"{luogo.nome} non ha un mercato di quella categoria: servono una misura che fa la "
                                "taglia e il giro della categoria.")
-    if isinstance(copie, bool) or not isinstance(copie, (int, float)) or not math.isfinite(copie) \
-            or abs(copie) > COPIE_MAX:
-        raise MercatoNonValido("La pressione è un numero di copie.")
+    if isinstance(valore, bool) or not isinstance(valore, (int, float)) or not math.isfinite(valore) \
+            or abs(valore) > VALORE_MAX:
+        raise MercatoNonValido("La pressione è un valore, nella moneta di conto.")
     motivo = str(motivo or "").strip()
     if not motivo:
         raise MercatoNonValido("Una correzione dice il suo motivo.")
     if len(motivo) > MOTIVO_MAX:
         raise MercatoNonValido(f"Il motivo ha al massimo {MOTIVO_MAX} caratteri.")
     ora = adesso.ora_di_gioco(db)
-    db.add(PressioneRitocco(possedimento_id=luogo.id, categoria_id=categoria_id, copie=round(float(copie), _CIFRE),
+    db.add(PressioneRitocco(possedimento_id=luogo.id, categoria_id=categoria_id, valore=round(float(valore), _CIFRE),
                             motivo=motivo, autore_id=user.id, dopo_scambio_id=db.scalar(select(func.max(Scambio.id))),
                             **adesso.quando(db, ora)))
-    _scrivi(db, luogo.id, categoria_id, frazione(round(float(copie), _CIFRE)), ora)
+    _scrivi(db, luogo.id, categoria_id, frazione(round(float(valore), _CIFRE)), ora)
     return del_luogo(db, luogo, categoria_id)
 
 
@@ -476,13 +490,13 @@ def _numero_o_vuoto(valore, cosa: str) -> float | None:
     if valore is None:
         return None
     if isinstance(valore, bool) or not isinstance(valore, (int, float)) or not math.isfinite(valore) or valore <= 0 \
-            or valore > COPIE_MAX:
+            or valore > VALORE_MAX:
         raise MercatoNonValido(f"{cosa} è un numero maggiore di zero, o vuoto.")
     return float(valore)
 
 
 def imposta_giro(db: Session, categoria_id: int, valore) -> None:
-    """Il giro di una categoria di oggetti (copie al giorno per un luogo della taglia di riferimento); vuoto = non è
+    """Il giro di una categoria di oggetti (valore al giorno per un luogo della taglia di riferimento); vuoto = non è
     più una categoria di mercato. Le pressioni già scritte su di lei restano, e tornano a valere se il giro torna."""
     v = _voce(db, categoria_id, "categoria_oggetto", "Categoria")
     n = _numero_o_vuoto(valore, "Il giro")
@@ -525,7 +539,7 @@ def mondo(db: Session) -> dict:
                           "giro": float(m.giro), "scorta": float(m.scorta),
                           "pressione": round(float(m.pressione), _CIFRE),
                           "spostamento": round(float(m.spostamento() * 100), 4), "torna_in": m.torna_in,
-                          "ritocco": {"motivo": r.motivo, "copie": r.copie, "ora_gioco": r.ora_gioco, "at": r.at}
+                          "ritocco": {"motivo": r.motivo, "valore": r.valore, "ora_gioco": r.ora_gioco, "at": r.at}
                           if r is not None else None})
     return {"ora": adesso.ora_di_gioco(db), "righe": righe,
             "misure": [{"id": i, "nome": n, "peso": float(p[i]) if i in p else None}

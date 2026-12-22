@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5940: il prossimo comincia da 5941), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5943: il prossimo comincia da 5944), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -120,6 +120,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5911–5918 | 8 | I pagamenti a scadenza e la cassa (D624–D627, 22/12) (5911–5918) | [5911_i_pagamenti_a_scadenza.md](5911_i_pagamenti_a_scadenza.md) |
 | 5919–5928 | 10 | Il mercato che si muove (D628–D631, 22/12) (5919–5928) | [5919_il_mercato_che_si_muove.md](5919_il_mercato_che_si_muove.md) |
 | 5929–5940 | 12 | Il guadagno e le passive del mercante (D632–D636, 22/12) (5929–5940) | [5929_il_guadagno.md](5929_il_guadagno.md) |
+| 5941–5943 | 3 | La pressione in valore e gli arretrati (D637–D638, 22/12) (5941–5943) | [5941_la_pressione_in_valore.md](5941_la_pressione_in_valore.md) |
 
 ## I blocchi scritti solo nei file di passo
 
