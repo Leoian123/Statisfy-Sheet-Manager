@@ -1,7 +1,7 @@
 """**Il registro dei movimenti** (D609, D605-T; tappa 1 del motore economico, D613).
 
 Niente nasce o sparisce senza una riga che lo dice: ogni via che cambia quante copie di un oggetto ha un portatore
-scrive qui un `Movimento`. È il solo modulo che scrive `movimento` e `scambio`.
+scrive qui un `Movimento`. È il solo modulo che scrive `movimento`, `scambio` e `scambio_riga`.
 
 - **Solo aggiunte.** Una riga non si corregge e non si toglie (D263). L'ordine dei fatti è l'ordine di scrittura
   (`id`), non l'ora di gioco: l'orologio può tornare indietro (D269).
@@ -29,7 +29,8 @@ from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from . import adesso, attori, quando as Q
-from .models import _CAUSE_MOVIMENTO, Campaign, Movimento, Oggetto, OggettoIstanza, Scambio, SessioneTavolo
+from .models import (_CAUSE_MOVIMENTO, Campaign, Movimento, Oggetto, OggettoIstanza, Scambio, ScambioRiga,
+                     SessioneTavolo)
 
 CAUSE: tuple[str, ...] = _CAUSE_MOVIMENTO
 # che cosa dice ogni causa, per chi legge il registro
@@ -97,15 +98,34 @@ def in_corso(db: Session) -> Causa | None:
     return db.info.get(_IN_CORSO)
 
 
+_ORA = "registro.ora"  # nella `info` della sessione: l'ora di gioco dello scambio in corso (D617)
+
+
+@contextmanager
+def all_ora(db: Session, ora: int | None):
+    """Dentro il blocco le righe del registro portano `ora` come ora di gioco, invece dell'ora del mondo: l'ora di
+    uno scambio è il presente di chi agisce (D617). `None` = l'ora del mondo, come sempre."""
+    prima = db.info.get(_ORA)
+    db.info[_ORA] = ora
+    try:
+        yield
+    finally:
+        if prima is None:
+            db.info.pop(_ORA, None)
+        else:
+            db.info[_ORA] = prima
+
+
 def _quando(db: Session) -> dict:
-    """I campi `Quando` di una riga scritta adesso: l'ora dell'orologio della campagna e la sessione in corso, se la
-    sua riga c'è. A differenza di `adesso.quando` non fa nascere nulla: il seme dà oggetti prima che la campagna e le
+    """I campi `Quando` di una riga scritta adesso: l'ora dell'orologio della campagna (o quella dello scambio in
+    corso, `all_ora`) e la sessione in corso, se la sua riga c'è. A differenza di `adesso.quando` non fa nascere nulla: il seme dà oggetti prima che la campagna e le
     sessioni esistano, e allora ora e sessione restano vuote (non si sa)."""
     c = db.scalar(select(Campaign).order_by(Campaign.id))
     if c is None:
         return {"sessione_id": None, "ora_gioco": None, "at": Q.adesso()}
     sid = db.scalar(select(SessioneTavolo.id).where(SessioneTavolo.numero == adesso.corrente(db)))
-    return {"sessione_id": sid, "ora_gioco": adesso.ora_di_gioco(db), "at": Q.adesso()}
+    ora = db.info.get(_ORA)
+    return {"sessione_id": sid, "ora_gioco": adesso.ora_di_gioco(db) if ora is None else int(ora), "at": Q.adesso()}
 
 
 _VALORE: list = []  # come si legge il valore di una copia: lo dice chi conosce gli oggetti (app/oggetti.py)
@@ -135,12 +155,29 @@ def scrivi(db: Session, oggetto_id: int, quantita: int, da: int | None, a: int |
     return m
 
 
-def apri_scambio(db: Session, *, possedimento_id: int | None = None, eseguito_da: int | None = None) -> Scambio:
-    """Uno scambio avvenuto, che raggruppa i movimenti di un gesto (`Causa.scambio_id`)."""
-    s = Scambio(possedimento_id=possedimento_id, eseguito_da=eseguito_da, **_quando(db))
+def apri_scambio(db: Session, *, possedimento_id: int | None = None, eseguito_da: int | None = None,
+                 offerta_id: int | None = None, agisce: int | None = None, controparte: int | None = None,
+                 prezzo: float | None = None, scarto: float | None = None, righe=()) -> Scambio:
+    """Uno scambio avvenuto, che raggruppa i movimenti di un gesto (`Causa.scambio_id`). `agisce` e `controparte`
+    sono `portatore_id`; `righe` sono le righe del prezzo, nell'ordine in cui si leggono: dizionari {passo,
+    oggetto_id, testo, effetto, totale} (D619)."""
+    s = Scambio(possedimento_id=possedimento_id, eseguito_da=eseguito_da, offerta_id=offerta_id,
+                agisce_portatore_id=agisce, controparte_portatore_id=controparte, prezzo=prezzo, scarto=scarto,
+                **_quando(db))
     db.add(s)
     db.flush()
+    for i, r in enumerate(righe, 1):
+        db.add(ScambioRiga(scambio_id=s.id, ordine=i, oggetto_id=r.get("oggetto_id"), passo=r["passo"],
+                           testo=str(r["testo"])[:300], effetto=str(r.get("effetto") or "")[:60],
+                           totale=float(r["totale"]) if r.get("totale") is not None else None))
+    db.flush()
     return s
+
+
+def righe_di(db: Session, scambio_id: int) -> list[ScambioRiga]:
+    """Le righe del prezzo di uno scambio, nell'ordine in cui si leggono."""
+    return list(db.scalars(select(ScambioRiga).where(ScambioRiga.scambio_id == scambio_id)
+                           .order_by(ScambioRiga.ordine)))
 
 
 # ---------------------------------------------------------------- la conservazione

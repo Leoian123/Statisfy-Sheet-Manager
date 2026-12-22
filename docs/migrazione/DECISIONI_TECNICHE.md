@@ -3242,6 +3242,8 @@ merge di D562-T non c'è; «produce» e «cerca» per luogo e non solo per regno
 
 ## D614 — La causa di un movimento, e il registro costruito (tappa 1 di D613)
 
+> **Precisata da D617 e D619-T.** L'ora dei movimenti di uno scambio è il presente di chi agisce.
+
 Realizza **D609**; precisa **D605-T**. L'autore, 21/12/2026, alla domanda su come scrivere la causa di un movimento
 («Tipo + id», fra tre forme: come l'`Innesco`, come la `Ricompensa`, una voce del catalogo).
 
@@ -3266,6 +3268,8 @@ Realizza **D609**; precisa **D605-T**. L'autore, 21/12/2026, alla domanda su com
 
 ## D615-T — Pagare in monete, costruito (tappa 2 di D613)
 
+> **Precisata da D619-T.** Le rotte, e chi conferma il resto che manca (D616).
+
 Realizza **D615** e il punto 4 di **D605**; precisa **D605-T**. Nessuna revisione dello schema.
 
 - **`oggetti.sposta_quantita(db, da, verso, oggetto_id, n, *, causa, note=None)`**: il giro sulle pile che stava in
@@ -3283,6 +3287,63 @@ Realizza **D615** e il punto 4 di **D605**; precisa **D605-T**. Nessuna revision
 - *Da fare nelle tappe dopo.* Le rotte e le pagine; chi può confermare il resto che manca; il valore delle monete
   secondo il cambio del regno del luogo (A011, esempio 4): oggi il valore è quello della definizione.
 - *Costo del cambio.* La proposta delle monete è una funzione sola (`valute._proposta`); cambiarla non tocca i dati.
+
+---
+
+## D619-T — Il prezzo e lo scambio, costruiti (tappa 3 di D613)
+
+Realizza **D605** (passi 1–3), **D606**, **D609** per lo scambio, e **D616–D619**; precisa **D605-T**, **D614** e
+**D615-T**. Revisione **0150**, di sole aggiunte.
+
+- **`app/prezzi.py`** (non scrive nulla). `valore_di_mercato(db, oggetto, luogo=None, *, ritocco=None) -> Stima | None`:
+  la base, poi `calcolo.calcola` con una riga per ogni dato che c'è (ciò che il regno del luogo produce o cerca, le
+  misure del luogo con il flag `prezzi`, il ritocco del Master), il punto in cui entrerà il mercato di D607
+  (`_mercato`, oggi vuoto) e il pavimento. `scarto(db, agisce, controparte) -> Scarto`. `luogo_di`, `regno_del_luogo`,
+  `commercio`.
+- **Due flag nuovi** in `catalogo.FLAGS` (nessuna revisione: i flag non hanno un vincolo nel DB): `commercio` per le
+  statistiche (D606) e `prezzi` per le misure (D618). Il seme ha la misura «Prezzi»; nessuna statistica del Commercio.
+- **Sei regole nuove** (`regole.ECONOMIA`), valori di partenza provvisori (D26) presi da A011: `commercio_margine_base`
+  20, `commercio_scarto_minimo` 5, `prezzo_produce` 20 (uno sconto: la tabella non ammette numeri negativi),
+  `prezzo_cerca` 25, `prezzo_pavimento` 10 (percentuale della base), `scambio_tolleranza` 1 (percentuale).
+- **`app/scambi.py`**. `anteprima(db, proposta, *, monete=None, prezzo_visto=None) -> Anteprima`: sola lettura; le
+  righe del prezzo, il pagamento da `valute.anteprima`, ciò che impedisce. `esegui(db, user, offerta, *,
+  prezzo_visto=None, monete=None, resto_mancante_accettato=False) -> (note, Anteprima)`: rifà l'anteprima; se il
+  prezzo si scosta da quello visto oltre la tolleranza solleva `PrezzoCambiato`; la prima scrittura è il cambio di
+  stato condizionale dell'offerta (di due esecuzioni ne passa una); poi oggetti (`oggetti.sposta_quantita`) e monete
+  (`valute.paga`) dentro un punto di salvataggio, con la causa «scambio». `rivedi`: chi ha offerto rivede il prezzo.
+- **La forma dei dati** (D619, scelta dall'autore). Su `offerta`: `al_prezzo`, `possedimento_id` (il luogo scritto dal
+  Master), `ritocco_tipo`, `ritocco_valore`, `ritocco_motivo`, `prezzo_visto`, `resto_mancante_accettato`. Su
+  `scambio`: `offerta_id`, `agisce_portatore_id`, `controparte_portatore_id`, `prezzo`, `scarto`. Tabella nuova
+  `scambio_riga` (le righe del prezzo com'erano all'esecuzione) con l'elenco chiuso `passo`: valore, mercato, scarto,
+  pagamento (`models._PASSI_PREZZO`, la sola fonte; `prezzi.PASSI` lo importa).
+- **Il conguaglio**: ciò che chi agisce compra meno ciò che vende, arrotondato una volta da `valute` a sfavore di chi
+  agisce. Se paga chi offre, le monete scritte dal lato «dai» sono quelle che sceglie (D615) e la conferma del resto
+  sta sull'offerta; se paga chi accetta, monete e conferma arrivano con l'accettazione (D616).
+- **Il prezzo visto** è di due persone: quello di chi offre sta sull'offerta, quello di chi accetta arriva con
+  l'accettazione. L'esecuzione li confronta tutti e due con il prezzo di adesso.
+- **L'ora** (D617): `scambi.ora_dello_scambio`, scritta sullo `scambio` e sui suoi movimenti con `registro.all_ora`.
+  Vale anche per l'offerta non al prezzo, che è uno scambio avvenuto (D609). **Cambia la tappa 1 solo qui**: i
+  movimenti di un'offerta accettata portavano l'ora del mondo, ora il presente di chi agisce. Tutti gli altri
+  movimenti (dare a mano, bottino, uso, rettifica) portano ancora l'ora del mondo, e le righe già scritte non cambiano.
+- **Le monete e lo scarto.** Le monete usate per pagare non passano dal valore di mercato e non hanno scarto. Il
+  **cambio di valuta** è un'altra cosa: è uno scambio con il suo scarto (D605) ed è la tappa 4. Qui non c'è e non è
+  escluso: oggi un'offerta al prezzo rifiuta le monete dal lato «ricevi».
+- **Le rotte** (nessuna pagina): `POST /api/offerte/anteprima`, `POST /api/offerte/{id}/anteprima`,
+  `POST /api/offerte/{id}/prezzo`; `POST /api/offerte/{id}` con `accetta` esegue (409 se il prezzo è cambiato o se il
+  resto va confermato).
+- *Da confermare* (scelte di lettura di chi ha costruito, non dell'autore; ognuna è una funzione sola o una regola):
+  1. il margine è il Commercio della controparte (se non lo ha, il margine di base) e la bravura è il Commercio di chi
+     agisce (se non lo ha, nulla);
+  2. il luogo di un PNG è dove si trova adesso, altrimenti dove vive; un PG non ha un luogo scritto;
+  3. il pavimento è una percentuale del valore di base, e vale anche dopo il ritocco del Master;
+  4. per «produce» e «cerca» conta al più una riga per verso: dell'oggetto se il regno lo nomina, altrimenti di una
+     sua categoria;
+  5. l'anteprima mostra a chi offre il luogo della controparte, il regno e il Commercio di tutti e due: se un PNG è
+     altrove o il suo Commercio è segreto, oggi si legge dalle righe del prezzo (D354 non è applicata qui).
+- *Costo del cambio.* Le letture 1–4 si cambiano in `prezzi.py` senza toccare i dati. La 5 chiede di passare le righe
+  dalla visione. Togliere una colonna nuova è una revisione; le righe di `scambio_riga` sono storia (D263).
+- *Da fare nelle tappe dopo.* Annullare uno scambio; il cambio di valuta; il mercato (D607); le pagine. Un PNG che
+  compra senza avere monete non paga dal mondo: il Master usa l'offerta di sempre, «dal catalogo».
 
 ---
 

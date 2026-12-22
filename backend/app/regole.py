@@ -415,6 +415,30 @@ NUMERI_RIMASTI: dict[str, tuple] = {
 }
 _NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
               "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
+# D605, D606 (tappa 3 del motore economico): i numeri del prezzo e dello scambio. {chiave: (seed, min, max, nome,
+# descrizione)}; i seed sono quelli degli esempi di A011, provvisori (D26). Nessuna revisione li scrive: finché la riga
+# manca vale il seme. Li legge app/prezzi.py (e app/scambi.py la tolleranza).
+ECONOMIA: dict[str, tuple] = {
+    "commercio_margine_base": (20.0, 0.0, 1000.0, "Economia: margine di base",
+                               "Il margine, in punti percentuali, di una controparte che non ha la statistica del "
+                               "Commercio: è lo scarto di uno scambio prima della bravura di chi agisce"),
+    "commercio_scarto_minimo": (5.0, 0.0, 100.0, "Economia: scarto minimo",
+                                "Sotto questi punti percentuali lo scarto fra le due parti non scende mai, per quanto "
+                                "sia bravo chi agisce: comprare e rivendere nello stesso luogo perde almeno due volte "
+                                "questo scarto"),
+    "prezzo_produce": (20.0, 0.0, 100.0, "Economia: sconto di ciò che il regno produce",
+                       "Di quanto, in percentuale, scende il valore di mercato di un oggetto nel regno che lo produce "
+                       "(lui o la sua categoria)"),
+    "prezzo_cerca": (25.0, 0.0, 1000.0, "Economia: rincaro di ciò che il regno cerca",
+                     "Di quanto, in percentuale, sale il valore di mercato di un oggetto nel regno che lo cerca "
+                     "(lui o la sua categoria)"),
+    "prezzo_pavimento": (10.0, 0.0, 100.0, "Economia: pavimento del prezzo",
+                         "Il valore di mercato non scende mai sotto questa percentuale del valore di base "
+                         "dell'oggetto, qualunque sconto si sommi"),
+    "scambio_tolleranza": (1.0, 0.0, 100.0, "Economia: tolleranza fra anteprima ed esecuzione",
+                           "Se fra l'anteprima e l'esecuzione il prezzo è cambiato di più di questa percentuale, lo "
+                           "scambio non avviene e serve un'anteprima nuova"),
+}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
                 "abilita": 0, "legame": 0}  # D376: il legame non lo vede nessuno
@@ -538,6 +562,8 @@ REGOLE: dict[str, dict] = {
        for k, (v, mn, mx, nome, descr, si_no) in NUMERI_PNG.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D528)."}
        for k, (v, mn, mx, nome, descr) in NUMERI_RIMASTI.items()},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D605, D606)."}
+       for k, (v, mn, mx, nome, descr) in ECONOMIA.items()},
 }
 
 

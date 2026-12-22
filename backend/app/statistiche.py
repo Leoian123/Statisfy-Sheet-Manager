@@ -324,10 +324,10 @@ def _codice(db: Session, codice, *, tranne: int | None = None) -> str:
 
 
 def _flag_liberi(db: Session, s: Statistica | None, flags: list[str]) -> None:
-    """Fede, Fortuna e Autorità sono una statistica sola ciascuna: le formule cercano «la statistica con quel flag». Un flag che
+    """Fede, Fortuna, Autorità e Commercio sono una statistica sola ciascuna: le formule cercano «la statistica con quel flag». Un flag che
     la statistica ha già non si ricontrolla."""
     if s is not None and s.di_sistema and flags:
-        raise StatisticaNonValida("Fede, Fortuna e Autorità sono statistiche emergenti: una statistica di sistema non può esserlo.")
+        raise StatisticaNonValida("Fede, Fortuna, Autorità e Commercio sono statistiche emergenti: una statistica di sistema non può esserlo.")
     suoi = set(catalogo.flag_di(db, [s.voce_id]).get(s.voce_id, ())) if s is not None else set()
     for f in flags:
         if f in suoi:

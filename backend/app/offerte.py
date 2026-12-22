@@ -11,6 +11,8 @@ niente) o rifiuta; chi la fa la ritira.
   uno status…), date accettando con il `dai` del loro tipo (`richieste_catalogo.dai_voce`), come le ricompense di una
   missione. Tutto o niente: se un dono non si può dare (la razza è già quella), l'offerta non si accetta.
 - **Rimanda** (D554): il destinatario ci pensa; l'offerta resta aperta, con l'ora in cui è stata rimandata.
+- **Al prezzo** (D619): l'offerta non scrive le monete; il conguaglio lo calcola il programma, e accettarla è eseguire
+  lo scambio (app/scambi.py). Solo oggetti: niente doni né missione.
 La condivisione di una partecipazione fra giocatori resta `missione_offerta` (D267)."""
 from __future__ import annotations
 
@@ -27,7 +29,8 @@ from . import oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
-from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, User, Voce
+from . import calcolo
+from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, Possedimento, User, Voce
 
 NOTA_MAX = 300
 VOCI_MAX = 20
@@ -46,6 +49,11 @@ class OffertaNonTrovata(LookupError):
 
 class OffertaNonPermessa(PermissionError):
     pass
+
+
+class OffertaInConflitto(OffertaNonValida):
+    """D619: l'offerta al prezzo non si esegue com'è (il prezzo è cambiato, il resto va confermato): si guarda
+    un'anteprima nuova."""
 
 
 class ParteIn(BaseModel):
@@ -70,6 +78,14 @@ class DonoIn(BaseModel):
     durata_s: int | None = Field(None, ge=1)
 
 
+class RitoccoIn(BaseModel):
+    """D605: il ritocco del Master al valore di mercato, con il suo motivo."""
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal[*calcolo.TIPI] = "aumenta"
+    valore: float
+    motivo: str = Field(min_length=1, max_length=200)
+
+
 class OffertaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     da: ParteIn
@@ -78,6 +94,22 @@ class OffertaIn(BaseModel):
     doni: list[DonoIn] = Field(default_factory=list, max_length=VOCI_MAX)
     missione_id: int | None = None
     nota: str = Field("", max_length=NOTA_MAX)
+    # D619: l'offerta al prezzo. Il luogo e il ritocco li scrive solo il Master; `prezzo_visto` è il conguaglio
+    # dell'anteprima che chi offre ha visto (vuoto = quello di adesso); la conferma del resto vale se paga chi offre.
+    al_prezzo: bool = False
+    luogo_id: int | None = None
+    ritocco: RitoccoIn | None = None
+    prezzo_visto: float | None = None
+    resto_mancante_accettato: bool = False
+
+
+_SCAMBI: dict = {}  # ciò che fa uno scambio al prezzo: lo dice app/scambi.py, che sta sopra (D619)
+
+
+def registra_scambi(esegui, anteprima, proposta_da, ora_dello_scambio) -> None:
+    """Le offerte stanno sotto gli scambi e non li importano: `scambi` si registra qui, come gli oggetti nel registro
+    (`registro.registra_valore`)."""
+    _SCAMBI.update(esegui=esegui, anteprima=anteprima, proposta_da=proposta_da, ora=ora_dello_scambio)
 
 
 def _ora() -> str:
@@ -120,6 +152,17 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
         raise OffertaNonValida("Un'offerta va a qualcun altro.")
     if not dati.voci and not dati.doni and dati.missione_id is None:
         raise OffertaNonValida("Un'offerta dà o chiede qualcosa, o propone una missione.")
+    if not dati.al_prezzo and (dati.luogo_id is not None or dati.ritocco is not None or dati.prezzo_visto is not None
+                               or dati.resto_mancante_accettato):
+        raise OffertaNonValida("Luogo, ritocco e prezzo visto valgono solo per un'offerta al prezzo.")
+    visto = None
+    if dati.al_prezzo:
+        an = _SCAMBI["anteprima"](db, _SCAMBI["proposta_da"](db, user, dati), prezzo_visto=dati.prezzo_visto)
+        if an.senza_prezzo:
+            raise OffertaNonValida(" ".join(an.impedisce))
+        if an.cambiato:
+            raise OffertaInConflitto("Il prezzo è cambiato dall'anteprima: guardala di nuovo.")
+        visto = round(float(an.prezzo), 6)
     _controlla_doni(db, user, a, dati.doni)
     m = None
     if dati.missione_id is not None:
@@ -145,7 +188,11 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
             raise OffertaNonValida(f"{_nome(da)} non ha {v.quantita} × «{_nome_oggetto(db, v.oggetto_id)}».")
     o = Offerta(da_portatore_id=da.portatore_id, a_portatore_id=a.portatore_id,
                 missione_id=m.id if m else None, nota=dati.nota.strip(), stato=APERTA, autore_id=user.id,
-                creata_at=_ora())
+                creata_at=_ora(), al_prezzo=dati.al_prezzo, possedimento_id=dati.luogo_id,
+                ritocco_tipo=dati.ritocco.tipo if dati.ritocco else None,
+                ritocco_valore=dati.ritocco.valore if dati.ritocco else None,
+                ritocco_motivo=dati.ritocco.motivo.strip() if dati.ritocco else None,
+                prezzo_visto=visto, resto_mancante_accettato=dati.resto_mancante_accettato)
     db.add(o)
     db.flush()
     for v in dati.voci:
@@ -218,11 +265,13 @@ def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, 
     oggetti.sposta_quantita(db, chi, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
 
 
-def decidi(db: Session, user: User, o: Offerta, esito: str) -> list[str]:
+def decidi(db: Session, user: User, o: Offerta, esito: str, *, prezzo_visto: float | None = None,
+           monete: dict[int, int] | None = None, resto_mancante_accettato: bool = False) -> list[str]:
     """Accetta, rifiuta o rimanda (chi decide per il destinatario), ritira (chi decide per chi offre). Rimandata,
     l'offerta resta aperta (D554). Accettando, ciò che
     chi offre dà passa al destinatario e ciò che chiede passa a chi offre, e la missione si apre per il PG: tutto o
-    niente (chi chiama annulla la transazione all'errore). Ritorna le note degli oggetti."""
+    niente (chi chiama annulla la transazione all'errore). Ritorna le note degli oggetti.
+    Un'offerta al prezzo accettata si esegue (D619: `scambi.esegui`, a cui vanno gli ultimi tre argomenti)."""
     if esito not in ESITI:
         raise OffertaNonValida(f"L'esito è uno fra {', '.join(ESITI)}.")
     if o.stato != APERTA:
@@ -238,30 +287,40 @@ def decidi(db: Session, user: User, o: Offerta, esito: str) -> list[str]:
         db.flush()
         return [f"{_nome(a)} ci pensa: l'offerta resta aperta."]
     if esito == "accetta":
-        righe = voci(db, o)
-        # D609: l'offerta accettata è uno scambio avvenuto; i suoi movimenti lo indicano (luogo non detto, D6)
-        avvenuto = registro.apri_scambio(db, eseguito_da=user.id) if righe else None
-        causa = registro.Causa("offerta", offerta_id=o.id, autore_id=user.id,
-                               scambio_id=avvenuto.id if avvenuto is not None else None)
-        for v in righe:
-            if v.lato == "dai":
-                _passa(db, da, a, v, note, causa)
-            else:
-                _passa(db, a, da, v, note, causa)
-        for d in doni(db, o):  # D554: con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
-            try:
-                with registro.per(db, causa):
-                    note += RC.dai_voce(db, a, d.voce_id, durata_s=d.durata_s, applicata_da=user.id)
-            except Exception as e:  # noqa: BLE001  ogni modulo ha i suoi errori: l'offerta non si accetta
-                raise OffertaNonValida(f"«{_nome_voce(db, d.voce_id)}» non si dà a {_nome(a)}: {e}") from None
-        if o.missione_id is not None:
-            m = db.get(Missione, o.missione_id)
-            p = MS.apri(db, m, MS.TitolareIn(tipo="pg", id=a.id))
-            o.partecipazione_id = p.id
+        if o.al_prezzo:
+            return _SCAMBI["esegui"](db, user, o, prezzo_visto=prezzo_visto, monete=monete,
+                                     resto_mancante_accettato=resto_mancante_accettato)[0]
+        with registro.all_ora(db, _SCAMBI["ora"](db, da, a)):  # D617: l'ora è il presente di chi agisce
+            _accetta(db, user, o, da, a, note)
     o.stato = {"accetta": "accettata", "rifiuta": "rifiutata", "ritira": "ritirata"}[esito]
     o.decisa_at = _ora()
     db.flush()
     return note
+
+
+def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portatore, note: list[str]) -> None:
+    """Ciò che un'offerta non al prezzo muove quando viene accettata."""
+    righe = voci(db, o)
+    # D609: l'offerta accettata è uno scambio avvenuto; i suoi movimenti lo indicano (luogo non detto, D6)
+    avvenuto = (registro.apri_scambio(db, eseguito_da=user.id, offerta_id=o.id, agisce=da.portatore_id,
+                                      controparte=a.portatore_id) if righe else None)
+    causa = registro.Causa("offerta", offerta_id=o.id, autore_id=user.id,
+                           scambio_id=avvenuto.id if avvenuto is not None else None)
+    for v in righe:
+        if v.lato == "dai":
+            _passa(db, da, a, v, note, causa)
+        else:
+            _passa(db, a, da, v, note, causa)
+    for d in doni(db, o):  # D554: con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
+        try:
+            with registro.per(db, causa):
+                note += RC.dai_voce(db, a, d.voce_id, durata_s=d.durata_s, applicata_da=user.id)
+        except Exception as e:  # noqa: BLE001  ogni modulo ha i suoi errori: l'offerta non si accetta
+            raise OffertaNonValida(f"«{_nome_voce(db, d.voce_id)}» non si dà a {_nome(a)}: {e}") from None
+    if o.missione_id is not None:
+        m = db.get(Missione, o.missione_id)
+        p = MS.apri(db, m, MS.TitolareIn(tipo="pg", id=a.id))
+        o.partecipazione_id = p.id
 
 
 def _ritira_della_missione(db: Session, m: Missione, pg_ids: list[int], ora: str) -> int:
@@ -280,6 +339,12 @@ def _parte_out(x: PT.Portatore) -> dict:
     return {"tipo": PT.tipo_di(x), "id": x.id, "nome": x.name}
 
 
+def _luogo_out(db: Session, o: Offerta) -> dict | None:
+    """Il luogo scritto dal Master sull'offerta (D605); vuoto = quello della controparte."""
+    p = db.get(Possedimento, o.possedimento_id) if o.possedimento_id is not None else None
+    return {"id": p.id, "nome": p.nome} if p is not None else None
+
+
 def out(db: Session, user: User, o: Offerta) -> dict:
     da, a = da_di(db, o), a_di(db, o)
     righe = []
@@ -296,7 +361,10 @@ def out(db: Session, user: User, o: Offerta) -> dict:
         regali.append({"id": d.id, "voce_id": d.voce_id, "nome": _nome_voce(db, d.voce_id), "durata_s": d.durata_s,
                        "tipo": tipo, "tipo_nome": catalogo.NOMI_TIPI_VOCE.get(tipo, tipo)})
     return {"id": o.id, "da": _parte_out(da), "a": _parte_out(a), "voci": righe, "doni": regali,
-            "rimandata_at": o.rimandata_at,
+            "rimandata_at": o.rimandata_at, "al_prezzo": bool(o.al_prezzo), "luogo": _luogo_out(db, o),
+            "ritocco": ({"tipo": o.ritocco_tipo, "valore": o.ritocco_valore, "motivo": o.ritocco_motivo}
+                        if o.ritocco_tipo is not None else None),
+            "prezzo_visto": o.prezzo_visto, "resto_mancante_accettato": bool(o.resto_mancante_accettato),
             "missione": {"id": m.id, "titolo": m.titolo} if m else None, "nota": o.nota, "stato": o.stato,
             "creata_at": o.creata_at, "decisa_at": o.decisa_at, "partecipazione_id": o.partecipazione_id,
             "puoi": {"decidere": aperta and _decide(user, a), "ritirare": aperta and _decide(user, da)}}

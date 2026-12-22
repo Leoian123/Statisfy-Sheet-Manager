@@ -4126,6 +4126,9 @@ class Offerta(Base):
     __table_args__ = (
         CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
         CheckConstraint("da_portatore_id <> a_portatore_id", name="altro"),
+        CheckConstraint("ritocco_tipo IS NULL OR " + _in("ritocco_tipo", _TIPI_MODIFICATORE), name="ritocco_tipo"),
+        CheckConstraint("(ritocco_tipo IS NULL) = (ritocco_valore IS NULL) "
+                        "AND (ritocco_tipo IS NULL) = (ritocco_motivo IS NULL)", name="ritocco"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -4149,6 +4152,21 @@ class Offerta(Base):
                                                           nullable=True, default=None)
     # D554 (revisione 0140): il destinatario l'ha rimandata (resta aperta: ci pensa); vuoto = mai rimandata
     rimandata_at: Mapped[str | None] = istante_o_nulla()
+    # D619 (revisione 0150): l'offerta **al prezzo**. Le parti non scrivono le monete: il conguaglio lo calcola il
+    # programma quando viene accettata (app/scambi.py), e accettare è eseguire lo scambio.
+    # - `possedimento_id`: il luogo scritto dal Master (vuoto = quello della controparte, D605);
+    # - `ritocco_*`: il ritocco del Master al valore di mercato, con il suo motivo (tutti e tre o nessuno);
+    # - `prezzo_visto`: il conguaglio dell'ultima anteprima che chi offre ha visto (più di zero = paga chi offre);
+    # - `resto_mancante_accettato`: chi offre, se paga lui, accetta che il resto non torni tutto (D615, D616).
+    al_prezzo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
+                                                        nullable=True, default=None, index=True)
+    ritocco_tipo: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
+    ritocco_valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    ritocco_motivo: Mapped[str | None] = mapped_column(String(200), nullable=True, default=None)
+    prezzo_visto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    resto_mancante_accettato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                                           server_default="0")
 
 
 class OffertaVoce(Base):
@@ -4199,7 +4217,7 @@ class Scambio(Quando, Base):
     """**Uno scambio avvenuto** (D605, D609; revisione 0149): l'insieme dei movimenti di un gesto. L'`Offerta` resta la
     proposta fra due parti; lo scambio è ciò che è successo. `possedimento_id` = il luogo (vuoto = non detto, D6);
     `eseguito_da` = l'utente che lo ha eseguito; sessione, ora di gioco e ora vera come ogni registro (`Quando`).
-    Le righe del prezzo, l'anteprima e l'esecuzione arrivano con le tappe dopo (D613). Solo app/registro.py la scrive."""
+    Le righe del prezzo sono in `scambio_riga`. Solo app/registro.py la scrive."""
     __tablename__ = "scambio"
     __table_args__ = ({"sqlite_autoincrement": True},)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -4207,6 +4225,43 @@ class Scambio(Quando, Base):
                                                         nullable=True, default=None, index=True)
     eseguito_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                     default=None)
+    # D619 (revisione 0150): lo scambio eseguito. `offerta_id` = la proposta da cui viene; chi ha agito (chi ha
+    # proposto) e la controparte; `prezzo` = il conguaglio nella moneta di conto prima dell'arrotondamento (più di zero
+    # = ha pagato chi agisce; vuoto = prezzo scritto dalle parti); `scarto` = lo scarto in punti percentuali.
+    offerta_id: Mapped[int | None] = mapped_column(ForeignKey("offerta.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    agisce_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                            nullable=True, default=None, index=True)
+    controparte_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"),
+                                                                 nullable=True, default=None, index=True)
+    prezzo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    scarto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+# I passi del prezzo (D605): vocabolario del motore, la sola fonte (app/prezzi.py lo importa).
+_PASSI_PREZZO = ("valore", "mercato", "scarto", "pagamento")
+
+
+class ScambioRiga(Base):
+    """**Una riga del prezzo di uno scambio eseguito** (D605, D619; revisione 0150): il perché del prezzo, com'era
+    quando lo scambio è avvenuto. `passo` è uno di `_PASSI_PREZZO`; `oggetto_id` = l'oggetto di cui parla (vuoto = di
+    tutto lo scambio: lo scarto, il pagamento); `testo` ed `effetto` si leggono; `totale` = il totale dopo la riga, se
+    lo dice. Solo aggiunte, come i movimenti (D263). Solo app/registro.py la scrive."""
+    __tablename__ = "scambio_riga"
+    __table_args__ = (
+        CheckConstraint(_in("passo", _PASSI_PREZZO), name="passo"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scambio_id: Mapped[int] = mapped_column(ForeignKey("scambio.id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    passo: Mapped[str] = mapped_column(String(10), nullable=False)
+    testo: Mapped[str] = mapped_column(String(300), nullable=False)
+    effetto: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="")
+    totale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
 
 
 class Movimento(Quando, Base):

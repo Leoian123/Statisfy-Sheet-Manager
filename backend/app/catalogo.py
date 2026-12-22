@@ -45,7 +45,11 @@ FLAGS = {
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "autorita": "Statistica dell'Autorità: fa crescere il controllo dei pet (D364).",
+    "commercio": "Statistica del Commercio: il margine di chi vende e la bravura di chi tratta nello scarto di uno "
+                 "scambio (D606).",
     "posti_pet": "Posti per pet: un possedimento con questa misura > 0 è una stalla con quei posti (D376).",
+    "prezzi": "Livello dei prezzi: il valore di questa misura in un luogo è una percentuale che si somma al valore "
+              "di mercato di ciò che lì si scambia (D605, D618).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "di_sistema": "Usata dal motore: ogni personaggio la ha, il codice non cambia e non si archivia (D526).",
     "cavalcabile": "Una creatura che si può cavalcare (D344, D526).",
@@ -442,11 +446,11 @@ ESTENDE_AI_PET = "estende_ai_pet"
 COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE, COMANDA_EVOCAZIONI, ESTENDE_AI_PET)
 
 FLAG_PER_TIPO = {
-    "statistica": ("fede", "fortuna", "autorita"),
+    "statistica": ("fede", "fortuna", "autorita", "commercio"),  # D606: app/prezzi.py
     "contesto": ("turno_scontro", "riposo"),
     "risorsa": ("segue_statistica", "legame_pet"),
     "sfera": ("sfera_pura",),
-    "misura": ("posti_pet",),  # D376 (app/famigli.py, le stalle)
+    "misura": ("posti_pet", "prezzi"),  # D376 (app/famigli.py, le stalle)
     # sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112); `nucleo_magico` (D398) su una skill
     "abilita": ("incantatore", "nucleo_magico", "frazionamento", "reazione_improvvisata", "ubiquita",
                 "fusione_ampia",

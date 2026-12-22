@@ -4789,6 +4789,8 @@ mente, il Kit da Scasso e la Furtività della scheda non si allegavano al tiro. 
 
 ## D500 — L'offerta come pezzo
 
+> **Precisata da D619.** L'offerta al prezzo: accettarla è eseguire lo scambio.
+
 > Divisa nel riordino del 10/12/2026: **D500-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
 
 Dal tavolo simulato del 7 dicembre: comprare il pane da Marta, dare corone a Elena e a Piero, accettare il lavoro di
@@ -6127,6 +6129,8 @@ L'autore (21/12: «Confermo tutte»), domanda 12 della spec del viaggio nel temp
 
 ## D605 — Lo scambio è il gesto unico del denaro, e ogni prezzo dice il suo perché
 
+> **Precisata da D618 e D619.** Il livello dei prezzi di un luogo, e l'offerta al prezzo.
+
 L'autore (21/12), sullo schema del motore economico (A011: «Confermo tutte»). Risponde alle domande 1 e 3 dello
 studio del denaro; precisa D161 e D500.
 
@@ -6285,6 +6289,8 @@ L'autore (21/12): «Nucleo, poi il resto». Risponde alla domanda 4 dello studio
 
 ## D615 — Pagare: le monete le sceglie chi paga, e il resto che manca chiede una conferma
 
+> **Precisata da D616.** Chi conferma il resto che manca.
+
 L'autore (21/12), a tre domande sul pagamento («Decide il giocatore»; «Avviso e conferma», poi «Rende ciò che può»;
 «Del catalogo»). Precisa D605, punto 4:
 
@@ -6301,3 +6307,53 @@ L'autore (21/12), a tre domande sul pagamento («Decide il giocatore»; «Avviso
 - **Pagare a nessuno fa sparire le monete, ricevere da nessuno le fa nascere** (D605): il mondo ha ogni moneta, e dà
   sempre il resto.
 - Vale per ogni portatore.
+
+---
+
+## D616 — Il resto che manca lo conferma chi decide per chi paga
+
+L'autore (22/12): «Chi decide per chi paga». Precisa D615:
+
+- La conferma che D615 chiede quando chi incassa non ha le monete per tutto il resto la dà **chi decide per chi
+  paga**: il giocatore per il suo PG, il Master per un PNG. Il Master può sempre.
+- Chi incassa non può confermare al posto di chi paga: è lui che terrebbe la differenza.
+
+---
+
+## D617 — L'ora di uno scambio è il presente di chi agisce
+
+L'autore (22/12): «Il presente di chi agisce». Risponde al punto lasciato aperto da D614:
+
+- Uno scambio avviene **all'ora del PG che agisce**, cioè al suo presente (D540).
+- Se chi agisce non è un PG, vale il presente del PG che è la controparte.
+- Se nello scambio non c'è nessun PG, vale l'ora del mondo.
+
+---
+
+## D618 — Il livello dei prezzi di un luogo è una sua misura
+
+L'autore (22/12): «Flag e voce nel seme». Precisa D605, passo 1:
+
+- Il livello dei prezzi di un luogo è **una misura del luogo**, come le altre (D295): il suo valore è una percentuale
+  che si somma al valore di mercato di ciò che lì si scambia. +15 vuol dire che lì tutto costa il 15% in più.
+- Un luogo che non ha la misura non ha la riga (D6).
+- Una campagna nuova nasce con la misura «Prezzi»; nella campagna che c'è già la crea il Master, quando gli serve.
+- Quale misura è il livello dei prezzi lo dice la misura stessa, non il suo nome (D112).
+
+---
+
+## D619 — L'offerta al prezzo: accettare è eseguire lo scambio
+
+L'autore (22/12): «Sì, Offerta al prezzo». Precisa D605 e D500:
+
+- L'offerta (D500) resta **la proposta** fra due parti. Un'offerta può essere **al prezzo**: chi offre dice che cosa
+  dà e che cosa vuole ricevere, e **le monete non le scrive nessuno**. La differenza la calcola il sistema, con il
+  prezzo che dice il suo perché (D605) e lo scarto (D606).
+- **Chi agisce è chi offre**, la controparte è chi riceve l'offerta: ciò che chi offre riceve lo compra, ciò che dà lo
+  vende. Il luogo è quello della controparte, o quello scritto dal Master; chi offre non lo sceglie (D605).
+- **Accettare un'offerta al prezzo è eseguire lo scambio.** Prima di accettare si vede l'anteprima; se nel frattempo
+  il prezzo è cambiato oltre la tolleranza, lo scambio non avviene e si guarda un'anteprima nuova.
+- Se un oggetto non ha un valore non c'è un prezzo stimato (D6): l'offerta al prezzo non si fa, e le parti scrivono il
+  prezzo loro, con l'offerta di sempre.
+- Per chi non è un PG decide il Master, come per ogni offerta (D500).
+- L'offerta di sempre, con le monete scritte a mano, la missione e i doni, resta com'è.

@@ -4886,6 +4886,22 @@
     }
    }
   },
+  "/api/offerte/anteprima": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnteprimaScambio"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/offerte/destinatari": {
    "get": {
     "responses": {
@@ -4911,6 +4927,38 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/OfferteNuovoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/offerte/{oid}/anteprima": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnteprimaScambio"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/offerte/{oid}/prezzo": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnteprimaScambio"
         }
        }
       }
@@ -10570,6 +10618,132 @@
      "destinatari"
     ],
     "description": "D408: ciò che la chiusura di uno scontro darebbe (GET /api/scontri/{id}/ricompense)."
+   },
+   "AnteprimaScambio": {
+    "properties": {
+     "agisce": {
+      "$ref": "#/components/schemas/OffertaDa"
+     },
+     "controparte": {
+      "$ref": "#/components/schemas/OffertaA"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "luogo_scritto": {
+      "type": "boolean",
+      "description": "il luogo lo ha scritto il Master; altrimenti è quello della controparte"
+     },
+     "scarto": {
+      "$ref": "#/components/schemas/ScartoScambio"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceScambio"
+      },
+      "type": "array"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/RigaPrezzo"
+      },
+      "type": "array"
+     },
+     "prezzo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = non c'è un prezzo stimato"
+     },
+     "paga": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "incassa": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pagamento": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PagamentoScambio"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "impedisce": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "senza_prezzo": {
+      "type": "boolean"
+     },
+     "prezzo_visto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cambiato": {
+      "type": "boolean",
+      "description": "il prezzo si scosta da quello visto oltre la tolleranza"
+     },
+     "si_puo": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "agisce",
+     "controparte",
+     "luogo",
+     "luogo_scritto",
+     "scarto",
+     "voci",
+     "righe",
+     "prezzo",
+     "paga",
+     "incassa",
+     "pagamento",
+     "impedisce",
+     "senza_prezzo",
+     "prezzo_visto",
+     "cambiato",
+     "si_puo"
+    ],
+    "description": "D619: che cosa succederebbe eseguendo lo scambio. Non è stato scritto nulla."
    },
    "AnteprimaUso": {
     "properties": {
@@ -29612,6 +29786,25 @@
      "valore"
     ]
    },
+   "MonetaScambio": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ]
+   },
    "NemicoChiusura": {
     "properties": {
      "cid": {
@@ -30262,6 +30455,47 @@
       ],
       "description": "D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai"
      },
+     "al_prezzo": {
+      "type": "boolean",
+      "description": "D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il luogo scritto dal Master; vuoto = quello della controparte"
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoOfferta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il ritocco del Master al valore di mercato"
+     },
+     "prezzo_visto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D619: il conguaglio visto da chi offre (più di zero = paga lui)"
+     },
+     "resto_mancante_accettato": {
+      "type": "boolean",
+      "description": "D616: chi offre, se paga lui, accetta che il resto non torni tutto"
+     },
      "missione": {
       "anyOf": [
        {
@@ -30707,6 +30941,47 @@
        }
       ],
       "description": "D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai"
+     },
+     "al_prezzo": {
+      "type": "boolean",
+      "description": "D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il luogo scritto dal Master; vuoto = quello della controparte"
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoOfferta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il ritocco del Master al valore di mercato"
+     },
+     "prezzo_visto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D619: il conguaglio visto da chi offre (più di zero = paga lui)"
+     },
+     "resto_mancante_accettato": {
+      "type": "boolean",
+      "description": "D616: chi offre, se paga lui, accetta che il resto non torni tutto"
      },
      "missione": {
       "anyOf": [
@@ -31922,6 +32197,68 @@
     ],
     "description": "Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice, colore e aspetto vengono\ndalla definizione. `turno` = quanto cambia a fine turno di scontro (null = in combattimento non si rigenera;\nnegativo = si disperde). I valori arrivano esatti, con i decimali: si arrotondano solo qui, quando si mostrano."
    },
+   "PagamentoScambio": {
+    "properties": {
+     "dovuto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il conguaglio arrotondato alla moneta più piccola"
+     },
+     "unita": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "monete": {
+      "items": {
+       "$ref": "#/components/schemas/MonetaScambio"
+      },
+      "type": "array"
+     },
+     "proposta": {
+      "type": "boolean",
+      "description": "le monete le ha proposte il programma"
+     },
+     "resto": {
+      "items": {
+       "$ref": "#/components/schemas/MonetaScambio"
+      },
+      "type": "array"
+     },
+     "resto_dovuto": {
+      "type": "number"
+     },
+     "resto_mancante": {
+      "type": "number"
+     },
+     "serve_conferma": {
+      "type": "boolean",
+      "description": "D615, D616: il resto non torna tutto, lo conferma chi decide per chi paga"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dovuto",
+     "unita",
+     "monete",
+     "proposta",
+     "resto",
+     "resto_dovuto",
+     "resto_mancante",
+     "serve_conferma"
+    ]
+   },
    "ParadigmCheck": {
     "properties": {
      "alberi": {
@@ -32759,6 +33096,15 @@
      "modificatori"
     ],
     "description": "Una particolarità di un'istanza. Una **variante** aggiunge qualcosa alla meccanica di base (`mech`). Una\n**specializzazione** (D112) non ha effetti né modificatori suoi: nasce alla chiusura di un ciclo e concede\nun'abilità del catalogo, passiva o attiva (`abilita_id`); il personaggio ne ha l'istanza finché la\nspecializzazione c'è (`AbilitaConosciuta.particolarita_id`)."
+   },
+   "PassoPrezzo": {
+    "type": "string",
+    "enum": [
+     "valore",
+     "mercato",
+     "scarto",
+     "pagamento"
+    ]
    },
    "Percorso": {
     "properties": {
@@ -38432,6 +38778,48 @@
     ],
     "description": "D408: una riga dell'EXP che la chiusura dà a un PG (ricalcolata sul suo livello)."
    },
+   "RigaPrezzo": {
+    "properties": {
+     "passo": {
+      "$ref": "#/components/schemas/PassoPrezzo"
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "testo": {
+      "type": "string"
+     },
+     "effetto": {
+      "type": "string"
+     },
+     "totale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "passo",
+     "oggetto_id",
+     "testo",
+     "effetto",
+     "totale"
+    ],
+    "description": "Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),\nche cosa dice e il totale dopo di lei, se lo dice."
+   },
    "RigaReputazione": {
     "properties": {
      "id": {
@@ -38785,6 +39173,25 @@
      "livello",
      "exp_pct",
      "saliti"
+    ]
+   },
+   "RitoccoOfferta": {
+    "properties": {
+     "tipo": {
+      "type": "string"
+     },
+     "valore": {
+      "type": "number"
+     },
+     "motivo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "valore",
+     "motivo"
     ]
    },
    "Ritratto": {
@@ -39622,6 +40029,47 @@
      "nome",
      "flag"
     ]
+   },
+   "ScartoScambio": {
+    "properties": {
+     "valore": {
+      "type": "number"
+     },
+     "margine": {
+      "type": "number"
+     },
+     "margine_di_base": {
+      "type": "boolean",
+      "description": "la controparte non ha il Commercio"
+     },
+     "bravura": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = chi agisce non ha il Commercio"
+     },
+     "minimo": {
+      "type": "number"
+     },
+     "al_minimo": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "valore",
+     "margine",
+     "margine_di_base",
+     "bravura",
+     "minimo",
+     "al_minimo"
+    ],
+    "description": "D606: lo scarto fra le due parti, in punti percentuali."
    },
    "Scelta": {
     "properties": {
@@ -42146,7 +42594,7 @@
        "type": "string"
       },
       "type": "array",
-      "description": "fra `fede`, `fortuna` e `autorita` (D364)"
+      "description": "fra `fede`, `fortuna`, `autorita` (D364) e `commercio` (D606)"
      },
      "portatori": {
       "type": "integer",
@@ -48005,6 +48453,72 @@
      "da",
      "dove",
      "nota"
+    ]
+   },
+   "VoceScambio": {
+    "properties": {
+     "lato": {
+      "$ref": "#/components/schemas/Lato"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "dal_catalogo": {
+      "type": "boolean"
+     },
+     "moneta": {
+      "type": "boolean",
+      "description": "è una moneta: non passa dal valore di mercato; dal lato «dai» è quella con cui si paga"
+     },
+     "valore_di_mercato": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prezzo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di una copia, con lo scarto"
+     },
+     "totale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "lato",
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "dal_catalogo",
+     "moneta",
+     "valore_di_mercato",
+     "prezzo",
+     "totale"
     ]
    },
    "VoceScelta": {

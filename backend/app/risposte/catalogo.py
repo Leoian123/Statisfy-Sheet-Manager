@@ -35,7 +35,7 @@ class StatisticaDef(VoceCatalogo):
     codice: str
     descrizione: str
     di_sistema: bool
-    flags: list[str] = campo("fra `fede`, `fortuna` e `autorita` (D364)")
+    flags: list[str] = campo("fra `fede`, `fortuna`, `autorita` (D364) e `commercio` (D606)")
     portatori: int = campo("quante schede la hanno")
 
 

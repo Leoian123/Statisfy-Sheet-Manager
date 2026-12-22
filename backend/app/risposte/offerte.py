@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from ..models import _PASSI_PREZZO
 from .base import Forma, campo, forse
 from .comuni import Breve, TipoPortatore
 
@@ -55,6 +56,12 @@ class DonoOfferta(Forma):
     durata_s: int | None
 
 
+class RitoccoOfferta(Forma):
+    tipo: str
+    valore: float
+    motivo: str
+
+
 class Offerta(Forma):
     id: int
     da: OffertaDa
@@ -62,6 +69,11 @@ class Offerta(Forma):
     voci: list[VoceOfferta]
     doni: list[DonoOfferta]
     rimandata_at: str | None = forse("D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai")
+    al_prezzo: bool = forse("D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio")
+    luogo: Breve | None = forse("D605: il luogo scritto dal Master; vuoto = quello della controparte")
+    ritocco: RitoccoOfferta | None = forse("D605: il ritocco del Master al valore di mercato")
+    prezzo_visto: float | None = forse("D619: il conguaglio visto da chi offre (più di zero = paga lui)")
+    resto_mancante_accettato: bool = forse("D616: chi offre, se paga lui, accetta che il resto non torni tutto")
     missione: OffertaMissioneBreve | None
     nota: str
     stato: StatoOfferta
@@ -82,3 +94,78 @@ class DestinatariOfferta(Forma):
     pg: list[Breve]
     npc: list[Breve]
     valute: list[DestinatariOffertaValute]
+
+
+# ---------------------------------------------------------------- lo scambio (D619)
+
+type PassoPrezzo = Literal[*_PASSI_PREZZO]  # l'elenco chiuso sta in app/models.py
+
+
+class RigaPrezzo(Forma):
+    """Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),
+    che cosa dice e il totale dopo di lei, se lo dice."""
+    passo: PassoPrezzo
+    oggetto_id: int | None
+    testo: str
+    effetto: str
+    totale: float | None
+
+
+class VoceScambio(Forma):
+    lato: Lato
+    oggetto_id: int
+    nome: str
+    quantita: int
+    dal_catalogo: bool
+    moneta: bool = campo("è una moneta: non passa dal valore di mercato; dal lato «dai» è quella con cui si paga")
+    valore_di_mercato: float | None
+    prezzo: float | None = campo("di una copia, con lo scarto")
+    totale: float | None
+
+
+class ScartoScambio(Forma):
+    """D606: lo scarto fra le due parti, in punti percentuali."""
+    valore: float
+    margine: float
+    margine_di_base: bool = campo("la controparte non ha il Commercio")
+    bravura: float | None = campo("vuoto = chi agisce non ha il Commercio")
+    minimo: float
+    al_minimo: bool
+
+
+class MonetaScambio(Forma):
+    oggetto_id: int
+    nome: str
+    quantita: int
+
+
+class PagamentoScambio(Forma):
+    dovuto: float | None = campo("il conguaglio arrotondato alla moneta più piccola")
+    unita: float | None
+    monete: list[MonetaScambio]
+    proposta: bool = campo("le monete le ha proposte il programma")
+    resto: list[MonetaScambio]
+    resto_dovuto: float
+    resto_mancante: float
+    serve_conferma: bool = campo("D615, D616: il resto non torna tutto, lo conferma chi decide per chi paga")
+
+
+class AnteprimaScambio(Forma):
+    """D619: che cosa succederebbe eseguendo lo scambio. Non è stato scritto nulla."""
+    agisce: OffertaDa
+    controparte: OffertaA
+    luogo: Breve | None
+    luogo_scritto: bool = campo("il luogo lo ha scritto il Master; altrimenti è quello della controparte")
+    scarto: ScartoScambio
+    voci: list[VoceScambio]
+    righe: list[RigaPrezzo]
+    prezzo: float | None = campo("il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = "
+                                 "non c'è un prezzo stimato")
+    paga: OffertaDa | None
+    incassa: OffertaDa | None
+    pagamento: PagamentoScambio | None
+    impedisce: list[str]
+    senza_prezzo: bool
+    prezzo_visto: float | None
+    cambiato: bool = campo("il prezzo si scosta da quello visto oltre la tolleranza")
+    si_puo: bool

@@ -150,6 +150,7 @@ FUORI = frozenset((
     "png_alias",  # D508 (revisione 0125): gli altri nomi di un PNG, stato del portatore come il suo nome
     "mappa_posizione",  # D533 (revisione 0133): dove un utente ha messo i nodi della mappa dei legami
     "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato
+    "scambio_riga",  # D619 (revisione 0150): le righe del prezzo di uno scambio avvenuto
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 

@@ -25,6 +25,8 @@
   "bottino_tiri_max": 6.0,
   "colpire_massimo": 95.0,
   "colpire_minimo": 5.0,
+  "commercio_margine_base": 20.0,
+  "commercio_scarto_minimo": 5.0,
   "creatura_danno_base": 10.0,
   "creatura_danno_per_livello": 6.0,
   "creatura_vita_base": 40.0,
@@ -155,6 +157,9 @@
   "png_tetto_atteggiamento": 50.0,
   "png_veterano_abilita_max": 2.0,
   "png_veterano_abilita_min": 1.0,
+  "prezzo_cerca": 25.0,
+  "prezzo_pavimento": 10.0,
+  "prezzo_produce": 20.0,
   "rapporto_gradi": 1.6,
   "resurrezione_vita": 10.0,
   "rivela_turni": 1.0,
@@ -167,6 +172,7 @@
   "scala_iniziativa_base": 10.0,
   "scala_iniziativa_divisore": 10.0,
   "scala_precisione": 75.0,
+  "scambio_tolleranza": 1.0,
   "scontro_azioni_bonus": 1.0,
   "scontro_azioni_principali": 1.0,
   "scontro_reazioni": 1.0,
@@ -13057,6 +13063,23 @@
     "voce_flag": [
      {
       "flag": "posti_pet",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "misura",
+   "nome": "Prezzi",
+   "id": 874,
+   "descrizione": "Il livello dei prezzi del luogo: una percentuale che si somma al valore di mercato di ciò che lì si scambia (+15 = tutto costa il 15% in più). Vuota = nessun effetto (D605, D618).",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "prezzi",
       "valore": null
      }
     ]

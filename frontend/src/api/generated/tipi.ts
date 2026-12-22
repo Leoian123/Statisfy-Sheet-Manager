@@ -454,6 +454,28 @@ export interface components {
             esiti: components["schemas"]["EsitoNemicoChiusura"][];
             destinatari: components["schemas"]["Breve"][];
         };
+        /** @description D619: che cosa succederebbe eseguendo lo scambio. Non è stato scritto nulla. */
+        AnteprimaScambio: {
+            agisce: components["schemas"]["OffertaDa"];
+            controparte: components["schemas"]["OffertaA"];
+            luogo: components["schemas"]["Breve"] | null;
+            /** @description il luogo lo ha scritto il Master; altrimenti è quello della controparte */
+            luogo_scritto: boolean;
+            scarto: components["schemas"]["ScartoScambio"];
+            voci: components["schemas"]["VoceScambio"][];
+            righe: components["schemas"]["RigaPrezzo"][];
+            /** @description il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = non c'è un prezzo stimato */
+            prezzo: number | null;
+            paga: components["schemas"]["OffertaDa"] | null;
+            incassa: components["schemas"]["OffertaDa"] | null;
+            pagamento: components["schemas"]["PagamentoScambio"] | null;
+            impedisce: string[];
+            senza_prezzo: boolean;
+            prezzo_visto: number | null;
+            /** @description il prezzo si scosta da quello visto oltre la tolleranza */
+            cambiato: boolean;
+            si_puo: boolean;
+        };
         AnteprimaUso: {
             stima: {
                 [key: string]: {
@@ -4731,6 +4753,11 @@ export interface components {
             nome: string;
             valore: number | null;
         };
+        MonetaScambio: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+        };
         NemicoChiusura: {
             cid: string;
             nome: string;
@@ -4890,6 +4917,16 @@ export interface components {
             doni: components["schemas"]["DonoOfferta"][];
             /** @description D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai */
             rimandata_at?: string | null;
+            /** @description D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio */
+            al_prezzo?: boolean;
+            /** @description D605: il luogo scritto dal Master; vuoto = quello della controparte */
+            luogo?: components["schemas"]["Breve"] | null;
+            /** @description D605: il ritocco del Master al valore di mercato */
+            ritocco?: components["schemas"]["RitoccoOfferta"] | null;
+            /** @description D619: il conguaglio visto da chi offre (più di zero = paga lui) */
+            prezzo_visto?: number | null;
+            /** @description D616: chi offre, se paga lui, accetta che il resto non torni tutto */
+            resto_mancante_accettato?: boolean;
             missione: components["schemas"]["OffertaMissioneBreve"] | null;
             nota: string;
             stato: components["schemas"]["StatoOfferta"];
@@ -4972,6 +5009,16 @@ export interface components {
             doni: components["schemas"]["DonoOfferta"][];
             /** @description D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai */
             rimandata_at?: string | null;
+            /** @description D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio */
+            al_prezzo?: boolean;
+            /** @description D605: il luogo scritto dal Master; vuoto = quello della controparte */
+            luogo?: components["schemas"]["Breve"] | null;
+            /** @description D605: il ritocco del Master al valore di mercato */
+            ritocco?: components["schemas"]["RitoccoOfferta"] | null;
+            /** @description D619: il conguaglio visto da chi offre (più di zero = paga lui) */
+            prezzo_visto?: number | null;
+            /** @description D616: chi offre, se paga lui, accetta che il resto non torni tutto */
+            resto_mancante_accettato?: boolean;
             missione: components["schemas"]["OffertaMissioneBreve"] | null;
             nota: string;
             stato: components["schemas"]["StatoOfferta"];
@@ -5212,6 +5259,19 @@ export interface components {
             aspetto?: components["schemas"]["ResourceLook"];
             turno: number | null;
         };
+        PagamentoScambio: {
+            /** @description il conguaglio arrotondato alla moneta più piccola */
+            dovuto: number | null;
+            unita: number | null;
+            monete: components["schemas"]["MonetaScambio"][];
+            /** @description le monete le ha proposte il programma */
+            proposta: boolean;
+            resto: components["schemas"]["MonetaScambio"][];
+            resto_dovuto: number;
+            resto_mancante: number;
+            /** @description D615, D616: il resto non torna tutto, lo conferma chi decide per chi paga */
+            serve_conferma: boolean;
+        };
         /** @description Il paradigma verificato dal server per l'anteprima: i gradi per albero e l'overcast (D10, D30). */
         ParadigmCheck: {
             alberi: components["schemas"]["ParadigmCheckAlberi"][];
@@ -5388,6 +5448,8 @@ export interface components {
             tiene_istanza: boolean;
             modificatori: components["schemas"]["Modificatore"][];
         };
+        /** @enum {string} */
+        PassoPrezzo: "valore" | "mercato" | "scarto" | "pagamento";
         /**
          * @description D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha
          *     più d'una (lui per primo); ogni altra voce ne ha una sola.
@@ -6529,6 +6591,17 @@ export interface components {
             parti: string[];
             bonus_exp: number;
         };
+        /**
+         * @description Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),
+         *     che cosa dice e il totale dopo di lei, se lo dice.
+         */
+        RigaPrezzo: {
+            passo: components["schemas"]["PassoPrezzo"];
+            oggetto_id: number | null;
+            testo: string;
+            effetto: string;
+            totale: number | null;
+        };
         RigaReputazione: {
             /** @description l'id della riga (stringa, come la scheda di sempre) */
             id: string;
@@ -6610,6 +6683,11 @@ export interface components {
             livello: number;
             exp_pct: number;
             saliti: number;
+        };
+        RitoccoOfferta: {
+            tipo: string;
+            valore: number;
+            motivo: string;
         };
         Ritratto: {
             descrizione: string;
@@ -6790,6 +6868,17 @@ export interface components {
             id: number;
             nome: string | null;
             flag: string[];
+        };
+        /** @description D606: lo scarto fra le due parti, in punti percentuali. */
+        ScartoScambio: {
+            valore: number;
+            margine: number;
+            /** @description la controparte non ha il Commercio */
+            margine_di_base: boolean;
+            /** @description vuoto = chi agisce non ha il Commercio */
+            bravura: number | null;
+            minimo: number;
+            al_minimo: boolean;
         };
         Scelta: {
             key: string;
@@ -7354,7 +7443,7 @@ export interface components {
             codice: string;
             descrizione: string;
             di_sistema: boolean;
-            /** @description fra `fede`, `fortuna` e `autorita` (D364) */
+            /** @description fra `fede`, `fortuna`, `autorita` (D364) e `commercio` (D606) */
             flags: string[];
             /** @description quante schede la hanno */
             portatori: number;
@@ -8607,6 +8696,19 @@ export interface components {
             da: string;
             dove: string;
             nota: string;
+        };
+        VoceScambio: {
+            lato: components["schemas"]["Lato"];
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            dal_catalogo: boolean;
+            /** @description è una moneta: non passa dal valore di mercato; dal lato «dai» è quella con cui si paga */
+            moneta: boolean;
+            valore_di_mercato: number | null;
+            /** @description di una copia, con lo scarto */
+            prezzo: number | null;
+            totale: number | null;
         };
         VoceScelta: {
             id: number;
