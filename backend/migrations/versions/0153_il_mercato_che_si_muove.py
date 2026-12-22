@@ -1,6 +1,6 @@
 """Il mercato che si muove da solo (D607, D605-T): tappa 6 del motore economico (D613).
 
-Revisione 0152 (precedente: 0151). Solo aggiunte:
+Revisione 0153 (precedente: 0152). Solo aggiunte:
 - **`scambio`**: `ora_mondo`, l'ora dell'orologio del mondo quando lo scambio è avvenuto (`ora_gioco` è il presente di
   chi agisce, D617). Gli scambi che ci sono già restano con la colonna vuota: sono avvenuti prima che il mercato ci
   fosse e non contano per la pressione.
@@ -16,8 +16,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '0152'
-down_revision = '0151'
+revision = '0153'
+down_revision = '0152'
 branch_labels = None
 depends_on = None
 

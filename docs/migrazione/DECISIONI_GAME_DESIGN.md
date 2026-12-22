@@ -6175,7 +6175,7 @@ L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). 
 
 ## D607 — Il mercato si aggiorna da solo
 
-> **Precisata da D624, D625 e D626.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
+> **Precisata da D628, D629 e D630.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
 > il giro.
 
 L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di aggiornarsi da solo»; e sugli attori:
@@ -6396,7 +6396,7 @@ L'autore (22/12): «La borsa del PNG, non indossata». Precisa D605 e D609:
 
 ---
 
-## D624 — Il mercato di un oggetto è quello della sua categoria più stretta
+## D628 — Il mercato di un oggetto è quello della sua categoria più stretta
 
 L'autore (22/12): «Una sola, la più stretta». Precisa D607:
 
@@ -6407,7 +6407,7 @@ L'autore (22/12): «Una sola, la più stretta». Precisa D607:
 
 ---
 
-## D625 — Del mercato il giocatore vede la riga nell'anteprima
+## D629 — Del mercato il giocatore vede la riga nell'anteprima
 
 L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
 
@@ -6418,7 +6418,7 @@ L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
 
 ---
 
-## D626 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
+## D630 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
 
 L'autore (22/12), sulla formula del giro: «la formula deve poter cambiare in base ad un'eventuale passiva di
 organizzazione (che ne so "stagione del raccolto" il regno di Valeria produce il doppio di scorte fino a data x) o in

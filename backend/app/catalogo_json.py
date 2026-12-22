@@ -151,7 +151,7 @@ FUORI = frozenset((
     "mappa_posizione",  # D533 (revisione 0133): dove un utente ha messo i nodi della mappa dei legami
     "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato
     "scambio_riga",  # D619 (revisione 0150): le righe del prezzo di uno scambio avvenuto
-    "pressione", "pressione_ritocco",  # D607 (revisione 0152): la pressione dei mercati e le sue correzioni
+    "pressione", "pressione_ritocco",  # D607 (revisione 0153): la pressione dei mercati e le sue correzioni
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 

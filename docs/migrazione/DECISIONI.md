@@ -636,7 +636,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D621 | Un'offerta con una missione o con dei doni non si annulla | [game design](DECISIONI_GAME_DESIGN.md) + D623 ([tecniche](DECISIONI_TECNICHE.md)) |
 | D622 | Di un PNG che il suo PG conosce, il giocatore vede la borsa | [game design](DECISIONI_GAME_DESIGN.md) + D623 ([tecniche](DECISIONI_TECNICHE.md)) |
 | D623 | Annullare, il cambio di valuta e la sezione Economia, costruiti (tappa 4 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
-| D624 | Il mercato di un oggetto è quello della sua categoria più stretta | [game design](DECISIONI_GAME_DESIGN.md) + D627 ([tecniche](DECISIONI_TECNICHE.md)) |
-| D625 | Del mercato il giocatore vede la riga nell'anteprima | [game design](DECISIONI_GAME_DESIGN.md) + D627 ([tecniche](DECISIONI_TECNICHE.md)) |
-| D626 | Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo | [game design](DECISIONI_GAME_DESIGN.md) + D627 ([tecniche](DECISIONI_TECNICHE.md)) |
-| D627 | Il mercato che si muove, costruito (tappa 6 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D628 | Il mercato di un oggetto è quello della sua categoria più stretta | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D629 | Del mercato il giocatore vede la riga nell'anteprima | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D630 | Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D631 | Il mercato che si muove, costruito (tappa 6 di D613) | [tecniche](DECISIONI_TECNICHE.md) |

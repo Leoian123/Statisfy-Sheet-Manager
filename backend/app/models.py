@@ -4240,14 +4240,14 @@ class Scambio(Quando, Base):
     # scambio indicato; la riga annullata non si tocca (D263). Uno scambio si annulla una volta sola (indice unico).
     annulla_scambio_id: Mapped[int | None] = mapped_column(ForeignKey("scambio.id", ondelete="SET NULL"),
                                                            nullable=True, default=None, unique=True)
-    # D607 (revisione 0152): l'ora dell'orologio del mondo quando lo scambio è avvenuto. `ora_gioco` è il presente di
+    # D607 (revisione 0153): l'ora dell'orologio del mondo quando lo scambio è avvenuto. `ora_gioco` è il presente di
     # chi agisce (D617); la pressione del mercato si conta e si riassorbe sul mondo (D566). Vuota = scritto prima
     # che il mercato ci fosse: non conta per la pressione.
     ora_mondo: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class Pressione(Base):
-    """**La pressione di un mercato** (D607, D605-T; revisione 0152): per un luogo e una categoria di oggetti, quante
+    """**La pressione di un mercato** (D607, D605-T; revisione 0153): per un luogo e una categoria di oggetti, quante
     copie sono state comprate (più di zero) o vendute (meno di zero) e non ancora riassorbite. `copie` valeva all'ora
     `ora` dell'orologio del mondo: il riassorbimento si calcola alla lettura dal tempo trascorso, senza scrivere.
     **È una memoria**: si ricostruisce dal registro (gli scambi, nell'ordine di scrittura) e dai ritocchi del Master
@@ -4261,7 +4261,7 @@ class Pressione(Base):
 
 
 class PressioneRitocco(Quando, Base):
-    """**Una correzione del Master alla pressione di un mercato** (D607; revisione 0152): da quel momento la pressione
+    """**Una correzione del Master alla pressione di un mercato** (D607; revisione 0153): da quel momento la pressione
     di quel luogo e di quella categoria vale `copie` (0 = azzerata), per il `motivo` scritto. Solo aggiunte (D263):
     serve a ricostruire la pressione. `ora_gioco` è l'ora del mondo; `dopo_scambio_id` = l'ultimo scambio scritto prima
     della correzione (vuoto = nessuno): dice dove sta nell'ordine dei fatti. Solo app/mercato.py la scrive."""
