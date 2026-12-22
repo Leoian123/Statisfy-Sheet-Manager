@@ -50,7 +50,7 @@ D30, D59).
 """
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -623,6 +623,7 @@ def _per_motore(db: Session, p: Portatore) -> list[dict]:
         salvata = MECH.dump(m)
         nomi = AB.mech_con_nomi(tab, salvata) or {}
         lette = MECH.statistiche_citate(salvata)  # D193: le statistiche di chi usa che le formule leggono
+        del_guadagno = guadagni_per_motore(db, p, salvata)  # D634
         if lette and totali is None:
             totali = PA.statistiche_di(db, p)
         trees = alberi(db, p, r)
@@ -635,8 +636,28 @@ def _per_motore(db: Session, p: Portatore) -> list[dict]:
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])},
                     "paradigma": trees, **({"gradi_sfere": sfere} if sfere else {}),
                     **({"statistiche": {str(TD.voce_di(x)): (totali or {}).get(str(TD.voce_di(x)), 0)
-                                        for x in lette if TD.voce_di(x) is not None}} if lette else {})})
+                                        for x in lette if TD.voce_di(x) is not None}} if lette else {}),
+                    **del_guadagno})
     return out
+
+
+_GUADAGNO: list[Callable] = []
+
+
+def registra_guadagno(fn: Callable) -> None:
+    """`fn(db, portatore) -> {id della voce: valore}` (app/lettura_guadagno.py): il registro sta sopra l'uso, che non lo
+    importa."""
+    _GUADAGNO[:] = [fn]
+
+
+def guadagni_per_motore(db: Session, p: Portatore | None, salvata: Mapping) -> dict:
+    """**Le voci del guadagno di chi usa che le formule leggono** (D634), come il motore le riceve: `{"guadagni": {id:
+    valore}}`, una voce non definita vuota. Niente se la meccanica non ne legge: il registro si rilegge solo se serve."""
+    lette = [x for x in (TD.voce_di(r) for r in MECH.voci_guadagno_citate(salvata)) if x is not None]
+    if not lette:
+        return {}
+    valori = _GUADAGNO[0](db, p) if p is not None else {}
+    return {"guadagni": {str(x): valori.get(x) for x in lette}}
 
 
 # ---------------------------------------------------------------- lo storico d'uso (D2)
@@ -802,6 +823,8 @@ def abilita_improvvisata(db: Session, p: Portatore, d: Mapping, chiave_motore: s
     if m is None or errori:
         raise UsoNonValido((errori or ["Meccanica non valida."])[0])
     salvata = MECH.dump(m)
+    if MECH.voci_guadagno_citate(salvata):  # D611: ciò che dipende dal guadagno si segue nel catalogo
+        raise UsoNonValido("Una voce del guadagno la legge solo un'abilità del catalogo, non un incantesimo improvvisato.")
     nomi = AB.mech_con_nomi(tab, salvata) or {}
     lette = MECH.statistiche_citate(salvata)
     totali = PA.statistiche_di(db, p) if lette and p is not None else {}

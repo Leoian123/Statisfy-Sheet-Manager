@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from . import config, regole
+from . import config, guadagno, regole
 from .db import SessionLocal
 from .quadro import Quadro
 from .errors import message
@@ -34,6 +34,7 @@ from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import catalogo_json as rotte_catalogo_json
 from .routers import voci as rotte_voci
 from .routers import elenchi as rotte_elenchi
+from .routers import voci_guadagno as rotte_voci_guadagno
 from .routers import fonti as rotte_fonti
 from .routers import preset as rotte_preset
 from .routers import titoli as rotte_titoli
@@ -65,6 +66,8 @@ async def lifespan(app: FastAPI):
     prepara()  # schema all'ultima revisione, con copia datata del DB prima di ogni migrazione (D5)
     with SessionLocal() as db:
         seed_if_empty(db)
+        if guadagno.riempi_se_vuota(db):  # D610 (revisione 0154): il costo di ciò che si ha, dal registro che c'è già
+            db.commit()
         tickets.rotate(db)  # archivia le richieste chiuse da più dei giorni di conservazione
     yield
 
@@ -123,6 +126,7 @@ for r in (auth.router, rules.router, characters.router, combat.router, master.ro
 app.include_router(rotte_presenti.router)  # D468–D474: i presenti dei PG, la frontiera, i contatti
 app.include_router(rotte_catalogo_json.router)  # D355: import ed export JSON del catalogo
 app.include_router(rotte_elenchi.router)  # D535: gli elenchi del mondo
+app.include_router(rotte_voci_guadagno.router)  # D610, D632: le voci del guadagno
 app.include_router(rotte_voci.router)  # D426: una sola via per creare una voce del catalogo, con i nomi alla soglia
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
 app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e gli insight

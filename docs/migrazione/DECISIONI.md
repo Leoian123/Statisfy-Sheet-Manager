@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D631**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D636**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -644,3 +644,8 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D629 | Del mercato il giocatore vede la riga nell'anteprima | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
 | D630 | Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
 | D631 | Il mercato che si muove, costruito (tappa 6 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D632 | Una voce del guadagno è una voce del catalogo, e il tetto è il valore di mercato di quel momento | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D633 | L'innesco dello scambio scatta a ogni scambio, per tutte e due le parti | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D634 | La forza di uno status può venire da una voce del guadagno | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D635 | Una riga che porterebbe il guadagno nel Commercio non vale, e si dice perché | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D636 | Il guadagno e le passive del mercante, costruiti (tappa 7 di D613) | [tecniche](DECISIONI_TECNICHE.md) |

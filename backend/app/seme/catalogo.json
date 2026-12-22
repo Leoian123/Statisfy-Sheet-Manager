@@ -10112,7 +10112,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 32.0
+      "valore": 32
      }
     ]
    }
@@ -10574,7 +10574,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 4.0
+      "valore": 4
      }
     ]
    }
@@ -10640,7 +10640,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 2.0
+      "valore": 2
      }
     ]
    }
@@ -10779,7 +10779,7 @@
     "voce_flag": [
      {
       "flag": "giro",
-      "valore": 10.0
+      "valore": 10
      }
     ]
    }
@@ -13104,7 +13104,7 @@
     "voce_flag": [
      {
       "flag": "taglia_mercato",
-      "valore": 1.0
+      "valore": 1
      }
     ]
    }
@@ -26555,6 +26555,90 @@
    "alias": [],
    "dati": {
     "ordine": 4
+   }
+  },
+  {
+   "tipo": "voce_guadagno",
+   "nome": "Guadagno del mercante",
+   "id": 875,
+   "descrizione": "Quanto rende comprare e rivendere: ciò che ha incassato vendendo, meno quanto gli era costato ciò che ha venduto.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "formula": {
+     "somma": [
+      {
+       "parametro": "incassato"
+      },
+      {
+       "per": [
+        -1,
+        {
+         "parametro": "costo_venduto"
+        }
+       ]
+      }
+     ]
+    },
+    "periodo_s": 2592000,
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "voce_guadagno",
+   "nome": "Reddito",
+   "id": 877,
+   "descrizione": "Ciò che ha ricevuto senza dare oggetti: paghe, ricompense, doni, bottino.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "formula": {
+     "somma": [
+      {
+       "parametro": "ricevuto"
+      }
+     ]
+    },
+    "periodo_s": 2592000,
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "voce_guadagno",
+   "nome": "Utile di bottega",
+   "id": 876,
+   "descrizione": "Quanto resta a chi tiene una bottega: ciò che ha incassato vendendo, meno ciò che ha speso comprando e ciò che ha pagato senza ricevere oggetti (paghe, affitti, tributi).",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "formula": {
+     "somma": [
+      {
+       "parametro": "incassato"
+      },
+      {
+       "per": [
+        -1,
+        {
+         "parametro": "speso"
+        }
+       ]
+      },
+      {
+       "per": [
+        -1,
+        {
+         "parametro": "pagato"
+        }
+       ]
+      }
+     ]
+    },
+    "periodo_s": 2592000,
+    "ordine": 1
    }
   }
  ],

@@ -35,7 +35,8 @@ NOMI_TIPI_VOCE = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": 
                   "preset": "Preset dei PNG", "spunto": "Spunto", "tipo_legame": "Tipo di legame",
                   "dotazione": "Dotazione", "rarita": "Rarità", "slot": "Slot",
                   "ambiente": "Ambiente", "categoria_bottino": "Categoria di bottino",
-                  "modo_acquisizione": "Modo di acquisizione", "rapporto_razze": "Rapporto fra razze"}
+                  "modo_acquisizione": "Modo di acquisizione", "rapporto_razze": "Rapporto fra razze",
+                  "voce_guadagno": "Voce del guadagno"}
 SOTTOTIPI = {"abilita": _TIPI_ABILITA}
 STATI = _STATI_VOCE
 

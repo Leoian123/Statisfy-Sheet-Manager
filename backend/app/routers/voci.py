@@ -27,6 +27,7 @@ from . import abilita as R_abilita
 from . import catalogo as R_catalogo
 from . import classi as R_classi
 from . import elenchi as R_elenchi
+from . import voci_guadagno as R_guadagno
 from . import oggetti as R_oggetti
 from . import razze as R_razze
 from . import status as R_status
@@ -71,6 +72,7 @@ TIPI: dict[str, _Tipo] = {
     "etichetta": _Tipo(R_catalogo.EtichettaIn, R_catalogo.crea_etichetta, "etichette", "etichetta"),
     # D535: gli elenchi del mondo (ambienti, categorie di bottino, modi di acquisizione, rapporti fra razze)
     **{t: _Tipo(R_elenchi.ElencoVoceIn, R_elenchi.crea, "voci", t, tipo=t) for t in elenchi.TIPI},
+    "voce_guadagno": _Tipo(R_guadagno.VoceGuadagnoIn, R_guadagno.crea, "voci", "voce_guadagno"),  # D610, D632
 }
 # Le voci con una chiave al posto dell'id (D412, D413): le scrive il loro servizio, come l'import JSON
 CON_CHIAVE = ("rarita", "slot", "derivata")

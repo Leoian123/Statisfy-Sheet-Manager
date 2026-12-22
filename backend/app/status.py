@@ -46,6 +46,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import applicazione as AP
+from . import anello_commercio
 from . import catalogo, decisioni, dei, etichette, memo, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
@@ -1150,3 +1151,11 @@ def proponi_combinazioni(db: Session, scontro_id: int | None, stato: dict) -> li
         aperte.append(contenuto)
         fatte.append(tk)
     return fatte
+
+
+# D611: i legami che app/anello_commercio.py segue
+anello_commercio.registra("scadenze", lambda db: [tuple(r) for r in db.execute(
+    select(StatusAllaScadenza.status_id, StatusAllaScadenza.applica_status_id))])
+anello_commercio.registra("combinazioni", lambda db: [tuple(r) for r in db.execute(select(
+    StatusCombinazione.status_a_id, StatusCombinazione.status_b_id, StatusCombinazione.risultato_id)
+    .where(StatusCombinazione.risultato_id.is_not(None)))])

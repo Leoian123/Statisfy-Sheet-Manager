@@ -337,6 +337,17 @@ def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None
     return Stima(o.voce_id, base, valore, pavimento, sotto, False, tuple(righe))
 
 
+def valori_nel(db: Session, luogo: Possedimento | None, oggetti_id) -> dict[int, Fraction | None]:
+    """**Quanto vale adesso, sul mercato del luogo, una copia di ognuno di questi oggetti** (vuoto = non definito):
+    ciò che il registro scrive accanto a uno scambio il cui prezzo non viene da un'anteprima (D610)."""
+    out: dict[int, Fraction | None] = {}
+    for oid in dict.fromkeys(oggetti_id):
+        o = db.get(Oggetto, oid)
+        st = valore_di_mercato(db, o, luogo) if o is not None else None
+        out[oid] = st.valore if st is not None else None
+    return out
+
+
 # ---------------------------------------------------------------- lo scarto
 
 def commercio(db: Session, p: PT.Portatore) -> Fraction | None:

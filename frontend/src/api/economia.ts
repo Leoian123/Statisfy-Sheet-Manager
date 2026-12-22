@@ -25,6 +25,14 @@ export interface ScadenzaCorpo {
   testo: string; da: ParteScadenzaCorpo | null; a: ParteScadenzaCorpo | null; oggetto_id: number | null; quantita: number;
   residuo: number | null; ogni_s: number | null; tra_s?: number | null;
 }
+/** D610: il guadagno di un portatore riletto dal registro, e le voci del catalogo che lo sommano */
+export type Guadagno = Risposte["Guadagno"];
+export type VoceGuadagnoLetta = Risposte["VoceGuadagnoLetta"];
+export type FattoGuadagno = Risposte["FattoGuadagno"];
+export type VociGuadagno = Risposte["VociGuadagno"];
+export type VoceGuadagnoDef = Risposte["VoceGuadagnoDef"];
+/** `pesi` = quanto conta ogni grandezza; assente = la formula resta com'è; null = non definita (D6). */
+export interface VoceGuadagnoCorpo { nome: string; descrizione: string | null; periodo_s: number | null; pesi?: Record<string, number> | null }
 export type Mondo = Risposte["Mondo"];
 export type MercatoRiga = Risposte["MercatoRiga"];
 
@@ -36,6 +44,12 @@ export const economiaApi = {
   /** ciò che una parte può dare; `pgId` = il PG con cui guarda il giocatore (D622: la borsa di un PNG che conosce) */
   merce: (p: Parte, pgId?: number | null) => request<Merce>("GET", `${E}/merce?${parte(p)}${pgId != null ? `&pg_id=${enc(pgId)}` : ""}`),
   ricchezza: (p: Parte) => request<Ricchezza>("GET", `${E}/ricchezza?${parte(p)}`),
+  /** D610: solo chi decide per quella parte (il giocatore per i suoi PG, il Master per tutti) */
+  guadagno: (p: Parte) => request<Guadagno>("GET", `${E}/guadagno?${parte(p)}`),
+  vociGuadagno: () => request<VociGuadagno>("GET", "/catalogo/voci-guadagno"),
+  creaVoceGuadagno: (b: VoceGuadagnoCorpo) => request<VociGuadagno>("POST", "/catalogo/voci-guadagno", b),
+  modificaVoceGuadagno: (id: number, b: Partial<VoceGuadagnoCorpo> & { archiviata?: boolean; sposta?: -1 | 1 }) =>
+    request<VociGuadagno>("PATCH", `/catalogo/voci-guadagno/${enc(id)}`, b),
   luoghi: () => request<LuogoScambio[]>("GET", `${E}/luoghi`),
   /** D612: i pagamenti che scattano sull'orologio; il Master tutti (o di un PG), il giocatore quelli dei suoi PG */
   scadenze: (pgId?: number | null) => request<Risposte["Scadenze"]>("GET", pgId != null ? `${E}/scadenze?pg_id=${enc(pgId)}` : `${E}/scadenze`),

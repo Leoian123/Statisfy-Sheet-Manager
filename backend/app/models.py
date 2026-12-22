@@ -31,7 +31,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D523, D534 (revisione 0134): un gradino della scala delle rarità e uno slot dove si indossa un oggetto
               "rarita", "slot",
               # D535 (revisione 0135): gli elenchi del mondo che il Master cura (app/elenchi.py)
-              "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze")
+              "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze",
+              # D610, D632 (revisione 0154): una voce del guadagno, la lettura del registro con la formula come dato
+              "voce_guadagno")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -4337,6 +4339,9 @@ class Movimento(Quando, Base):
       indicare (un'offerta, uno scontro, un incontro della Forgia, una richiesta, una missione, la voce che concede o
       l'abilità usata, l'utente che ha agito). Vuote se non c'è o non c'è più.
     - `valore`: il valore di una copia in quel momento, nella moneta di conto; vuoto = non definito (D6).
+    - `valore_mercato` (D610, D632; revisione 0154): quanto valeva una copia **sul mercato** in quel momento, nel luogo
+      dello scambio (il regno, i prezzi del luogo, la pressione; per una moneta il cambio). Fuori da uno scambio non c'è
+      un luogo: è il valore. Vuoto = non definito, o un movimento scritto prima della 0154.
     - `scambio_id`: lo scambio di cui fa parte, se ce n'è uno.
     Solo app/registro.py la scrive."""
     __tablename__ = "movimento"
@@ -4346,6 +4351,7 @@ class Movimento(Quando, Base):
         CheckConstraint("da_portatore_id IS NULL OR a_portatore_id IS NULL OR da_portatore_id <> a_portatore_id",
                         name="altro"),
         CheckConstraint("valore IS NULL OR valore >= 0", name="valore"),
+        CheckConstraint("valore_mercato IS NULL OR valore_mercato >= 0", name="valore_mercato"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -4357,6 +4363,7 @@ class Movimento(Quando, Base):
                                                        nullable=True, default=None, index=True)
     causa: Mapped[str] = mapped_column(String(12), nullable=False)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    valore_mercato: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     scambio_id: Mapped[int | None] = mapped_column(ForeignKey("scambio.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, index=True)
     offerta_id: Mapped[int | None] = mapped_column(ForeignKey("offerta.id", ondelete="SET NULL"), nullable=True,
@@ -4373,6 +4380,37 @@ class Movimento(Quando, Base):
                                                 default=None, index=True)
     autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
+
+
+class CostoMedio(Base):
+    """**Quanto è costato ciò che un portatore ha** (D610, D605-T; revisione 0154): per un oggetto, le copie dal costo
+    noto (`copie`), quanto sono costate insieme (`costo`, nella moneta di conto) e le copie il cui costo non è definito
+    (`ignote`, D6). **È una memoria**: si ricostruisce dal registro, nell'ordine di scrittura (`guadagno.ricostruisci`).
+    Una riga senza copie non c'è. Solo app/guadagno.py la scrive."""
+    __tablename__ = "costo_medio"
+    __table_args__ = (CheckConstraint("copie >= 0 AND ignote >= 0 AND copie + ignote >= 1", name="copie"),
+                      CheckConstraint("costo >= 0", name="costo"))
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True,
+                                            index=True)
+    copie: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    costo: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    ignote: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class VoceGuadagno(Base):
+    """**Una voce del guadagno** (D610, D632; revisione 0154): una voce del catalogo (il guadagno del mercante, l'utile
+    di bottega, il reddito…) che legge il registro di un portatore. `formula` è un dato (D412): un piccolo albero sulle
+    grandezze del registro (`voci_guadagno.GRANDEZZE`); vuota = non definita (D6). `periodo_s` = quanto indietro guarda, in
+    secondi di tempo di gioco (D15); vuoto = da sempre. `ordine` = il posto nell'elenco. Solo app/voci_guadagno.py la
+    scrive."""
+    __tablename__ = "voce_guadagno"
+    __table_args__ = (CheckConstraint("periodo_s IS NULL OR periodo_s >= 1", name="periodo_s"),)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    formula: Mapped[Any] = mapped_column(JSON(none_as_null=True), nullable=True, default=None)
+    periodo_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    voce: Mapped[Voce] = relationship(lazy="joined")
 
 
 # ---------- I preset dei PNG (D515, revisione 0126; studio dei preset, docs/migrazione/STUDIO_PRESET_PNG.md) ----------

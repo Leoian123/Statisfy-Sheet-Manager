@@ -1,7 +1,8 @@
-/* La sezione Economia (D605, D609, D612, D613; A011 §6): fuori dalla plancia, con quattro viste.
+/* La sezione Economia (D605, D609, D612, D613; A011 §6): fuori dalla plancia, con cinque viste.
    - Scambio: scegli la controparte, componi «Dai» e «Ricevi», leggi il prezzo riga per riga, esegui o proponi.
    - Registro: gli scambi avvenuti (il Master tutti, ciascuno i suoi), con «Annulla» quando si può.
    - Scadenze: i pagamenti che ricorrono o scadono (paghe, debiti, tributi, affitti), con gli arretrati (D612, D624).
+   - Guadagno: le voci del guadagno di un portatore, e da quali scambi vengono (D610).
    - Mondo (solo il Master): il mercato che si muove (D607), luogo per luogo e categoria per categoria.
    Che cosa si può fare lo decide il server. */
 import { useMemo, useState } from "react";
@@ -9,6 +10,7 @@ import { useSearchParams } from "react-router-dom";
 import type { ScambioContrario } from "../api/economia";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
+import { Guadagno } from "../components/economia/Guadagno";
 import { Mondo } from "../components/economia/Mondo";
 import { Registro } from "../components/economia/Registro";
 import { Scadenze } from "../components/economia/Scadenze";
@@ -20,8 +22,8 @@ import { daContrario } from "../lib/economia";
 import "../styles/offerte.css";
 import "../styles/economia.css";
 
-type Vista = "scambio" | "registro" | "scadenze" | "mondo";
-const VISTE: TabDef<Vista>[] = [{ key: "scambio", label: "Scambio" }, { key: "registro", label: "Registro" }, { key: "scadenze", label: "Scadenze" }];
+type Vista = "scambio" | "registro" | "scadenze" | "guadagno" | "mondo";
+const VISTE: TabDef<Vista>[] = [{ key: "scambio", label: "Scambio" }, { key: "registro", label: "Registro" }, { key: "scadenze", label: "Scadenze" }, { key: "guadagno", label: "Guadagno" }];
 const MONDO: TabDef<Vista> = { key: "mondo", label: "Mondo" };
 
 export function Economia() {
@@ -50,6 +52,7 @@ export function Economia() {
           {vista === "mondo" ? <Mondo /> : vista === "scambio"
             ? <Scambio key={pgId ?? "master"} pgId={pgId} pre={pre} onFatto={() => setGiro((x) => x + 1)} />
             : vista === "registro" ? <Registro pgId={pgId} master={!!master} onContrario={contrario} giro={giro} />
+              : vista === "guadagno" ? <Guadagno pgId={pgId} master={!!master} />
               : <Scadenze pgId={pgId} master={!!master} onFatto={() => setGiro((x) => x + 1)} />}
         </Tabs>
       </Win>

@@ -36,7 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, decisioni, oggetti, presenti, registro, tempo, valute
+from . import catalogo, decisioni, dopo_scambio, oggetti, presenti, prezzi, registro, tempo, valute
 from . import inneschi as IN
 from . import portatore as PT
 from .models import Character, Innesco, Possedimento, Scambio, Seggio, Ticket, User
@@ -193,7 +193,11 @@ def _esegui(db: Session, importo: Fraction, da: Lato, a: Lato, oggetto_id: int |
     luogo = a.luogo or da.luogo
     pid = lambda x: PT.corpo(x.chi).portatore_id if x.chi is not None else None  # noqa: E731
     try:
-        with db.begin_nested(), registro.all_ora(db, _ora(db, da, a)):
+        # D610: una copia vale quanto sul mercato del luogo; le monete quanto le conta il pagamento, la definizione
+        valuta = {o.voce_id for o in oggetti.oggetti_valuta(db)}
+        merce = [oggetto_id] if oggetto_id is not None and oggetto_id not in valuta else []
+        with db.begin_nested(), registro.all_ora(db, _ora(db, da, a)), \
+                registro.al_mercato(db, prezzi.valori_nel(db, luogo, merce)):
             s = registro.apri_scambio(
                 db, possedimento_id=luogo.id if luogo is not None else None, eseguito_da=autore, agisce=pid(da),
                 controparte=pid(a), prezzo=float(importo) if oggetto_id is None else None, innesco_id=innesco_id,
@@ -209,6 +213,7 @@ def _esegui(db: Session, importo: Fraction, da: Lato, a: Lato, oggetto_id: int |
                 oggetti.togli_quantita(db, da.chi, oggetto_id, int(importo), causa=causa)
             else:
                 oggetti.sposta_quantita(db, da.chi, a.chi, oggetto_id, int(importo), causa=causa)
+            dopo_scambio.concludi(db, s)  # D610, D611
     except (valute.PagamentoNonValido, oggetti.OggettoNonValido) as e:
         raise NonPagato(str(e)) from None
     return s

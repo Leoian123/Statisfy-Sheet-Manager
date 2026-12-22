@@ -47,6 +47,7 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, derivate, rules
 from . import tipi_danno as TD
+from . import anello_commercio
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE, Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
 
 TIPO_DANNO = "tipo_danno"
@@ -285,3 +286,9 @@ def senza_dato(db: Session) -> list[dict]:
                        .order_by(Voce.id, VoceFlag.flag)).all()
     con = set(db.execute(select(AbilitaDato.abilita_id, AbilitaDato.comportamento)).all())
     return [{"id": i, "nome": n, "comportamento": f} for i, n, f in righe if (i, f) not in con]
+
+
+# D611: i legami che app/anello_commercio.py segue
+anello_commercio.registra(anello_commercio.FLAG_MODIFICA, lambda db: [
+    (r.abilita_id, r.statistica_id, r.derivata) for r in db.scalars(
+        select(AbilitaDato).where(AbilitaDato.comportamento == anello_commercio.FLAG_MODIFICA))])

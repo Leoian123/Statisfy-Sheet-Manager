@@ -76,3 +76,13 @@ button.ec-reg-h:hover .ec-reg-t { color: var(--gold); }
 .ec-mondo-num { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .ec-mondo-num .input { flex: 0 0 7em; min-width: 0; text-align: right; }
 @media (max-width: 760px) { .ec-mondo-due { grid-template-columns: minmax(0, 1fr); } }
+
+/* La vista Guadagno (D610): una scheda per voce, che sceglie i suoi scambi. */
+.ec-gu-voci { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: 8px; min-width: 0; }
+.ec-gu-voci > li { display: flex; min-width: 0; }
+.ec-gu-voce { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 8px; min-width: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ec-gu-voce:hover, .ec-gu-voce.attiva { border-color: var(--gold); }
+.ec-gu-voce > .xs { grid-column: 1 / -1; }
+.ec-gu-v { font-family: var(--font-mono); color: var(--gold); }
+.ec-gu-costi > summary { cursor: pointer; }
+.ec-gu-costi > .scroll-y { --scroll-max: 280px; }

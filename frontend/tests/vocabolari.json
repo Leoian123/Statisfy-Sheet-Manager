@@ -319,7 +319,8 @@
   "ambiente": "Ambiente",
   "categoria_bottino": "Categoria di bottino",
   "modo_acquisizione": "Modo di acquisizione",
-  "rapporto_razze": "Rapporto fra razze"
+  "rapporto_razze": "Rapporto fra razze",
+  "voce_guadagno": "Voce del guadagno"
  },
  "tipi_abilita": [
   {

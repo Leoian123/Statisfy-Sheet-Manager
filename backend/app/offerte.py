@@ -29,7 +29,7 @@ from . import oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
-from . import calcolo
+from . import calcolo, dopo_scambio, prezzi
 from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, Possedimento, User, Voce
 
 NOTA_MAX = 300
@@ -307,11 +307,13 @@ def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portat
                                       controparte=a.portatore_id) if righe else None)
     causa = registro.Causa("offerta", offerta_id=o.id, autore_id=user.id,
                            scambio_id=avvenuto.id if avvenuto is not None else None)
-    for v in righe:
-        if v.lato == "dai":
-            _passa(db, da, a, v, note, causa)
-        else:
-            _passa(db, a, da, v, note, causa)
+    luogo = prezzi.luogo_di(db, a) or prezzi.luogo_di(db, da)  # solo per dire quanto valeva ciò che si muove (D610)
+    with registro.al_mercato(db, prezzi.valori_nel(db, luogo, [v.oggetto_id for v in righe])):
+        for v in righe:
+            if v.lato == "dai":
+                _passa(db, da, a, v, note, causa)
+            else:
+                _passa(db, a, da, v, note, causa)
     for d in doni(db, o):  # D554: con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
         try:
             with registro.per(db, causa):
@@ -322,6 +324,8 @@ def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portat
         m = db.get(Missione, o.missione_id)
         p = MS.apri(db, m, MS.TitolareIn(tipo="pg", id=a.id))
         o.partecipazione_id = p.id
+    if avvenuto is not None:
+        dopo_scambio.concludi(db, avvenuto)  # D610, D611
 
 
 def _ritira_della_missione(db: Session, m: Missione, pg_ids: list[int], ora: str) -> int:

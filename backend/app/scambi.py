@@ -40,7 +40,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import offerte as OF
-from . import mercato, oggetti, presenti, prezzi, regole, registro, valute
+from . import dopo_scambio, mercato, oggetti, presenti, prezzi, regole, registro, valute
 from . import portatore as PT
 from .models import Character, Movimento, Offerta, Oggetto, OggettoIstanza, Possedimento, Scambio, User
 from .valute import frazione, testo
@@ -342,7 +342,10 @@ def esegui(db: Session, user: User, o: Offerta, *, prezzo_visto=None, monete: di
                            .execution_options(synchronize_session=False)).rowcount
         if fatto != 1:
             raise ScambioNonValido("L'offerta è già stata decisa.")
-        with registro.all_ora(db, ora_dello_scambio(db, pr.da, pr.a)):
+        # D610: il registro scrive il valore di mercato che l'anteprima ha appena detto (le monete: il cambio)
+        al_mercato = {**an.cambio, **{r["oggetto_id"]: r["valore_di_mercato"] for r in an.voci
+                                      if r["valore_di_mercato"] is not None}}
+        with registro.all_ora(db, ora_dello_scambio(db, pr.da, pr.a)), registro.al_mercato(db, al_mercato):
             avvenuto = registro.apri_scambio(
                 db, possedimento_id=an.luogo.id if an.luogo is not None else None, eseguito_da=user.id,
                 offerta_id=o.id, agisce=pr.da.portatore_id, controparte=pr.a.portatore_id, prezzo=float(an.prezzo),
@@ -365,6 +368,7 @@ def esegui(db: Session, user: User, o: Offerta, *, prezzo_visto=None, monete: di
                 except valute.PagamentoNonValido as e:
                     raise ScambioNonValido(str(e)) from None
             mercato.conta(db, avvenuto)  # D607: ciò che si è comprato e venduto preme sul mercato del luogo
+        dopo_scambio.concludi(db, avvenuto)  # D610, D611
     db.refresh(o)
     if an.piano is not None and an.piano.dovuto:
         note.insert(0, f"Scambio eseguito: {an.paga.name} paga {testo(an.piano.dovuto)} a {an.incassa.name}.")
@@ -523,6 +527,7 @@ def annulla(db: Session, user: User, s: Scambio) -> tuple[Scambio, list[str]]:
                     elif prima is not None:  # era tornato al mondo: rinasce
                         oggetti.dai(db, PT.corpo(prima), m.oggetto_id, m.quantita, causa=causa, note=note)
             mercato.ricostruisci_per(db, s)  # D607: annullato, lo scambio non preme più sul mercato
+            dopo_scambio.concludi(db, nuovo)  # D610, D611: anche un annullamento è uno scambio che si conclude
     except IntegrityError:
         raise ScambioNonValido("È già stato annullato.") from None
     except oggetti.OggettoNonValido as e:

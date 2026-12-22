@@ -12,6 +12,7 @@ const SEZIONE: Record<string, string> = {
   status: "status", titolo: "titoli", talento: "talenti", classe: "classi", razza: "razze", oggetto: "oggetti",
   categoria_oggetto: "categorie-oggetti", creatura: "bestiario", etichetta: "etichette", dotazione: "dotazioni",
   ambiente: "elenchi", categoria_bottino: "elenchi", modo_acquisizione: "elenchi", rapporto_razze: "elenchi",
+  voce_guadagno: "guadagno",
 };
 /** I tipi che hanno una pagina loro, fuori dal catalogo. */
 const PAGINA: Record<string, string> = {

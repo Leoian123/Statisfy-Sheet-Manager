@@ -243,13 +243,15 @@ def _le_copie_tornano(request) -> None:
     if request.node.get_closest_marker("borse_a_mano") or not _DB.exists():
         return
     import sqlalchemy as sa
-    from app import registro
+    from app import guadagno, registro
     from app.db import SessionLocal
     with SessionLocal() as db:
         if not sa.inspect(db.connection()).has_table("movimento"):  # un test che ha portato il DB a una revisione di prima
             return
         fuori = registro.squilibri(db)
+        costi = guadagno.differenze(db) if sa.inspect(db.connection()).has_table("costo_medio") else []
     assert not fuori, f"Il registro dei movimenti e le borse non coincidono (D609): {fuori[:5]}"
+    assert not costi, f"Il costo medio non è quello che si rilegge dal registro (D610): {costi[:5]}"
 
 
 # Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.

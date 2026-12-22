@@ -8,6 +8,8 @@ dalle offerte al prezzo (`/api/offerte`, D619); qui sta ciò che si legge e l'an
 - `GET /api/economia/merce?tipo=&id=&pg_id=` → ciò che una parte può dare in uno scambio, e la sua ricchezza per chi
   decide per lei. Il giocatore: tutto dei suoi PG; di un PNG che il suo PG (`pg_id`) conosce, la borsa (D622).
 - `GET /api/economia/ricchezza?tipo=&id=` → il valore di ciò che un portatore ha (D610); il giocatore solo dei suoi PG.
+- `GET /api/economia/guadagno?tipo=&id=` → le voci del guadagno di un portatore (D610), con gli scambi da cui vengono e
+  il costo di ciò che ha; il giocatore solo dei suoi PG, il Master di tutti.
 - `GET /api/economia/luoghi` → i luoghi fra cui il Master sceglie quello di uno scambio (D605).
 - **Le scadenze** (D612, D624–D627; app/scadenze.py): i pagamenti che scattano sull'orologio.
   `GET /api/economia/scadenze?pg_id=` → {ora_gioco, scadenze}: il Master tutte (o quelle che toccano un PG), il
@@ -30,6 +32,8 @@ from sqlalchemy.orm import Session
 from .. import catalogo, offerte as OF
 from .. import inneschi as IN
 from .. import png_nomi, prezzi, rotte, scambi
+from .. import lettura_guadagno as LG
+from .. import registro as RG
 from .. import scadenze as SC
 from .. import portatore as PT
 from .. import risposte as RISP
@@ -133,6 +137,33 @@ def ricchezza(tipo: TipoParte, id: int, user: User = Depends(current_user), db: 
     if not OF._decide(user, p):
         raise HTTPException(404, "Non trovato.")
     return scambi.ricchezza_out(db, p)
+
+
+def _fatto(db: Session, p: PT.Portatore, f: dict) -> dict:
+    """Un fatto del guadagno da leggere: con chi, che cosa si è mosso e perché."""
+    mm, mio = f.pop("movimenti"), p.portatore_id
+    s = db.get(Scambio, f["scambio_id"]) if f["scambio_id"] is not None else None
+    ids = ([s.agisce_portatore_id, s.controparte_portatore_id] if s is not None
+           else [mm[0].da_portatore_id, mm[0].a_portatore_id])
+    altri = [x for x in (PT.entita(db, i) for i in ids if i is not None)
+             if x is not None and PT.corpo(x).portatore_id != mio]
+    return {**f, "causa_nome": RG.NOMI_CAUSE[mm[0].causa],
+            "controparte": OF._parte_out(altri[0]) if altri else None,
+            "cose": [{"oggetto_id": m.oggetto_id, "nome": catalogo.nome(db, m.oggetto_id) or "", "quantita": m.quantita,
+                      "ricevuto": m.a_portatore_id == mio} for m in mm]}
+
+
+@router.get("/guadagno", responses=RISP.forma(RISP.Guadagno))
+def guadagno(tipo: TipoParte, id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _parte(db, tipo, id)
+    if not OF._decide(user, p):
+        raise HTTPException(404, "Non trovato.")  # D609: i guadagni di un PNG li vede solo il Master
+    out = LG.lettura(db, p)
+    corpo = PT.corpo(p)
+    out["fatti"] = [_fatto(db, corpo, f) for f in out["fatti"]]
+    png = [db.get(Npc, i) for i in {f["controparte"]["id"] for f in out["fatti"]
+                                    if f["controparte"] is not None and f["controparte"]["tipo"] == "npc"}]
+    return _maschera(db, user, out, p if isinstance(p, Character) else None, png)
 
 
 @router.get("/luoghi", responses=RISP.forma(list[RISP.LuogoScambio]))

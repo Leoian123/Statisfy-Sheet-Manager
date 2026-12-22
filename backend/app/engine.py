@@ -100,7 +100,7 @@ from . import tipi_danno as TD
 from . import applicazione as AP
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE
 from .mech import STAT_COMBATTIMENTO, STAT_DIFESE
-from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
+from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, VOCE_GUADAGNO, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .mech import ricarica_di, usi_al_giorno
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
@@ -958,6 +958,22 @@ def statistica_di(ab: dict | None, rif) -> float:
     return num(((ab or {}).get("statistiche") or {}).get(str(vid))) if vid is not None else 0.0
 
 
+def forza_del_guadagno(ctx: Ctx, f, ab: dict | None, label: str) -> float:
+    """**La forza che viene da una voce del guadagno di chi usa** (D611, D634): 1 per ogni `ogni` interi della voce, mai
+    sotto `min` e, con un `max`, mai sopra. Il valore della voce lo porta l'abilità (`ab["guadagni"]` = {id: valore},
+    app/uso.py), come le statistiche di D193. Una voce non definita, o che chi usa non ha, dà 0."""
+    vid = TD.voce_di(f.voce)
+    g = ((ab or {}).get("guadagni") or {}).get(str(vid)) if vid is not None else None
+    if g is None or num(f.ogni) <= 0:
+        ctx.step(f"{label}: la voce del guadagno non è definita, forza 0")
+        return 0.0
+    v = max(num(f.min), float(math.floor(round(num(g) / num(f.ogni), 9))))
+    if num(f.max):
+        v = min(num(f.max), v)
+    ctx.step(f"{label}: 1 ogni {fmt(f.ogni)} di {fmt(num(g))} = {fmt(v)}")
+    return v
+
+
 def con_miracolo(passiva: dict, m: Mech, in_uso: dict | None) -> dict:
     """**La passiva `passiva` che aggiunge i suoi effetti all'azione compiuta con `in_uso`** (D112), pronta per
     `run_effects`. Se l'abilità in uso è un miracolo (porta la sua potenza), l'effetto aggiunto può avere come base la
@@ -1325,6 +1341,8 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         lo = hi = ctx.last_damage * f.pct / 100
     elif b == BASE_POTENZA:
         return potenza_effetto(ctx, eff, src, tgt, ab, label) * ridotto(ctx, ab, label)
+    elif b == VOCE_GUADAGNO:
+        return forza_del_guadagno(ctx, f, ab, label)
     else:
         lo = hi = ctx.overkill * f.pct / 100
     v = ctx.value(key, label, lo, hi)
@@ -2373,6 +2391,8 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         # D4, D131: l'applicazione nella forma comune; la durata vuota è quella suggerita dallo status, poi perenne
         ap = a.applicazione
         v = amount(ctx, f"val:{key}", eff, src, tgt, ab, label) if f else num(ap.valore)
+        if f and f.base == VOCE_GUADAGNO and v == 0:  # D634: senza forza non c'è uno status da dare
+            return
         sid = ST.risolvi(catalogo(s), ap.status_id)
         secondi, mantenuto = AP.durata(ap.model_dump(), ST.definizione(catalogo(s), sid).get("durata_suggerita_s"))
         add_status(ctx, src, tgt, ap.status_id if sid is None else sid, ap.stack, 0, v, a.stat, a.polarita,

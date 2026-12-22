@@ -2209,6 +2209,22 @@ export interface components {
             prove: components["schemas"]["Prova"][];
             prove_ok: boolean;
         };
+        CosaMossa: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            ricevuto: boolean;
+        };
+        CostoDiCioCheHa: {
+            oggetto_id: number;
+            nome: string;
+            /** @description dal costo noto */
+            copie: number;
+            /** @description quanto è costata in media una copia */
+            medio: number | null;
+            /** @description copie il cui costo non è definito (D6) */
+            ignote: number;
+        };
         /** @description D496: l'esito di `POST /api/png/in-blocco`. */
         CreaInBloccoEsito: {
             png: components["schemas"]["CreaInBloccoEsitoPng"][];
@@ -3143,6 +3159,20 @@ export interface components {
             nome: string;
             soglia: number;
         };
+        /** @description Uno scambio, o un movimento fuori da uno scambio, com'è contato per chi si legge. */
+        FattoGuadagno: {
+            /** @description vuoto = un movimento fuori da uno scambio: un dono del Master, un bottino */
+            scambio_id: number | null;
+            ora_gioco: number | null;
+            causa_nome: string;
+            /** @description vuoto = il mondo, o chi non c'è più */
+            controparte: components["schemas"]["OffertaDa"] | null;
+            cose: components["schemas"]["CosaMossa"][];
+            grandezze: components["schemas"]["QuotaGuadagno"][];
+            /** @description le voci a cui conta, per id */
+            voci: number[];
+            fuori: number;
+        };
         Finale: {
             id: number;
             titolo: string;
@@ -3596,6 +3626,11 @@ export interface components {
             affine: string[];
             vows: string[];
         };
+        /** @description D610: ciò che si legge del registro di un portatore, e che una voce del guadagno può sommare. */
+        GrandezzaRegistro: {
+            chiave: string;
+            nome: string;
+        };
         Grimorio: {
             oggetto_istanza_id: number;
             oggetto_id: number;
@@ -3660,6 +3695,17 @@ export interface components {
             tipo: components["schemas"]["TipoPortatore"];
             id: number;
             nome: string;
+        };
+        /** @description D610: il guadagno di un portatore, riletto dal registro. */
+        Guadagno: {
+            /** @description il presente di chi si legge, da cui si contano i periodi */
+            adesso: number;
+            voci: components["schemas"]["VoceGuadagnoLetta"][];
+            /** @description dal più recente */
+            fatti: components["schemas"]["FattoGuadagno"][];
+            /** @description quanti fatti più vecchi non sono nell'elenco; i valori li contano lo stesso */
+            altri: number;
+            costi: components["schemas"]["CostoDiCioCheHa"][];
         };
         IdNome: {
             id: number;
@@ -4216,7 +4262,7 @@ export interface components {
             probabilita?: number;
         };
         /** @enum {string} */
-        MechBase: "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza";
+        MechBase: "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza" | "voce_guadagno";
         /** @enum {string} */
         MechCdUnit: "turni" | "minuti" | "ore" | "giorni" | "settimana" | "mesi" | "anni";
         /**
@@ -4268,7 +4314,7 @@ export interface components {
             figli?: components["schemas"]["MechEffect"][];
         };
         /** @enum {string} */
-        MechEvent: "al_lancio" | "inizio_turno" | "fine_turno" | "quando_colpito" | "quando_colpisce" | "uccide" | "muore" | "morte_alleato" | "azione_nemica" | "dopo_abilita" | "soglia_hp" | "passivo";
+        MechEvent: "al_lancio" | "inizio_turno" | "fine_turno" | "quando_colpito" | "quando_colpisce" | "uccide" | "muore" | "morte_alleato" | "azione_nemica" | "dopo_abilita" | "soglia_hp" | "scambio_concluso" | "passivo";
         MechFormula: {
             base: components["schemas"]["MechBase"];
             min?: number;
@@ -4288,6 +4334,9 @@ export interface components {
             /** @description molt «statistica» (D193): la statistica di chi usa che la formula legge (il codice o il nome; il server la salva per id) e il coefficiente (vuoto = 1): il valore si moltiplica per coefficiente × statistica. */
             stat?: string;
             coeff?: number;
+            /** @description base «voce_guadagno» (D634): la voce del guadagno di chi usa che la formula legge (`voce:<id>`); il valore è 1 per ogni `ogni` interi, mai sotto `min` e, se c'è, mai sopra `max`. */
+            voce?: string;
+            ogni?: number;
         };
         MechInterazioni: {
             dopo: string;
@@ -5963,6 +6012,11 @@ export interface components {
         QuadroPresentiOrologio: {
             ora: number;
             calendario: string;
+        };
+        QuotaGuadagno: {
+            chiave: string;
+            nome: string;
+            valore: number;
         };
         /** @description D409: il racconto di una sessione. «qualcuno» = chi il PG che guarda non sa che esiste. */
         RaccontoSessione: {
@@ -8755,6 +8809,7 @@ export interface components {
             status?: components["schemas"]["VocabolarioModMiracoli"][];
             /** @description D477: le etichette contro cui una riga può valere */
             etichette?: components["schemas"]["VocabolarioModMiracoli"][];
+            dal_guadagno: components["schemas"]["VocabolarioModDalGuadagno"];
             /** @description D113 §5: i parametri del contributo di una statistica (fattore: di base 1; divisore: quello della formula) */
             contributo?: components["schemas"]["VocabolarioModContributo"];
         };
@@ -8775,6 +8830,15 @@ export interface components {
         VocabolarioModContributoParametri: {
             nome: components["schemas"]["ParametroContributo"];
             predefinito: number | null;
+        };
+        /**
+         * @description D611: ciò che dipende dal guadagno. Una riga portata da una di queste `voci` su una di queste `statistiche` (quelle
+         *     con il flag `commercio`) non vale, e il `motivo` lo dice.
+         */
+        VocabolarioModDalGuadagno: {
+            voci: number[];
+            statistiche: number[];
+            motivo: string;
         };
         VocabolarioModInAzione: {
             bersagli: components["schemas"]["BersaglioMod"][];
@@ -8940,6 +9004,40 @@ export interface components {
             /** @description D342: una ricompensa può toglierla invece di darla (uno status) */
             si_toglie?: boolean;
         };
+        /** @description D610, D632: una voce del guadagno, con la formula come dato. */
+        VoceGuadagnoDef: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            /** @description l'albero sulle grandezze del registro (app/derivate.py); vuoto = non definita (D6) */
+            formula: unknown;
+            /** @description la formula da leggere; vuota = non definita */
+            formula_testo: string;
+            /** @description la formula come un peso per grandezza; vuoto = non è una somma di pesi, si legge e si importa soltanto */
+            pesi: {
+                [key: string]: number;
+            } | null;
+            /** @description quanto indietro guarda, in secondi di tempo di gioco; vuoto = da sempre */
+            periodo_s: number | null;
+            abbozzo: boolean;
+            archiviata: boolean;
+        };
+        /** @description Quanto vale una voce del guadagno per un portatore, adesso, e di che cosa è fatta. */
+        VoceGuadagnoLetta: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            formula_testo: string;
+            /** @description quanto indietro guarda; vuoto = da sempre */
+            periodo_s: number | null;
+            abbozzo: boolean;
+            /** @description vuoto = la voce non ha una formula (D6) */
+            valore: number | null;
+            /** @description ciò che la formula legge, nel periodo */
+            grandezze: components["schemas"]["QuotaGuadagno"][];
+            /** @description le copie vendute nel periodo che non contano: senza un valore di mercato o un costo definito */
+            fuori: number;
+        };
         /**
          * @description *D368: una voce che una meccanica indica**, nel vocabolario per id dell'editor (`vocab.voci`): il nome e gli
          *     altri nomi servono a mostrarla e a cercarla; `gruppo` raggruppa il menu; `abbozzo` = nata al volo, da
@@ -9017,6 +9115,11 @@ export interface components {
             nome: string;
             archiviata: boolean;
         };
+        VociGuadagno: {
+            id?: number;
+            voci: components["schemas"]["VoceGuadagnoDef"][];
+            grandezze: components["schemas"]["GrandezzaRegistro"][];
+        };
         /**
          * @description Ogni tipo di voce che l'editor delle meccaniche sceglie per id (backend: `abilita.voci_editor`). Gli status
          *     hanno il loro (`status.status`, D356). `etichette` comprende le sfere e gli dei, che una meccanica usa anche
@@ -9031,6 +9134,7 @@ export interface components {
             abilita: components["schemas"]["CatalogoVoci"];
             specie: components["schemas"]["CatalogoVoci"];
             etichette: components["schemas"]["CatalogoVoci"];
+            voci_guadagno: components["schemas"]["CatalogoVoci"];
         };
         Waiting: {
             id: string;

@@ -2143,6 +2143,52 @@
     }
    }
   },
+  "/api/catalogo/voci-guadagno": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VociGuadagno"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VociGuadagno"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/voci-guadagno/{voce_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VociGuadagno"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/characters": {
    "get": {
     "responses": {
@@ -2881,6 +2927,22 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/EsitoDevozionePng"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/guadagno": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guadagno"
         }
        }
       }
@@ -18669,6 +18731,66 @@
      "prove_ok"
     ]
    },
+   "CosaMossa": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "ricevuto": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "ricevuto"
+    ]
+   },
+   "CostoDiCioCheHa": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "copie": {
+      "type": "integer",
+      "description": "dal costo noto"
+     },
+     "medio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto è costata in media una copia"
+     },
+     "ignote": {
+      "type": "integer",
+      "description": "copie il cui costo non è definito (D6)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "copie",
+     "medio",
+     "ignote"
+    ]
+   },
    "CreaInBloccoEsito": {
     "properties": {
      "png": {
@@ -22744,6 +22866,79 @@
     ],
     "description": "Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme»."
    },
+   "FattoGuadagno": {
+    "properties": {
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = un movimento fuori da uno scambio: un dono del Master, un bottino"
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "causa_nome": {
+      "type": "string"
+     },
+     "controparte": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = il mondo, o chi non c'è più"
+     },
+     "cose": {
+      "items": {
+       "$ref": "#/components/schemas/CosaMossa"
+      },
+      "type": "array"
+     },
+     "grandezze": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaGuadagno"
+      },
+      "type": "array"
+     },
+     "voci": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "description": "le voci a cui conta, per id"
+     },
+     "fuori": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambio_id",
+     "ora_gioco",
+     "causa_nome",
+     "controparte",
+     "cose",
+     "grandezze",
+     "voci",
+     "fuori"
+    ],
+    "description": "Uno scambio, o un movimento fuori da uno scambio, com'è contato per chi si legge."
+   },
    "Finale": {
     "properties": {
      "id": {
@@ -24729,6 +24924,22 @@
     ],
     "description": "`domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»)."
    },
+   "GrandezzaRegistro": {
+    "properties": {
+     "chiave": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chiave",
+     "nome"
+    ],
+    "description": "D610: ciò che si legge del registro di un portatore, e che una voce del guadagno può sommare."
+   },
    "Grimorio": {
     "properties": {
      "oggetto_istanza_id": {
@@ -24993,6 +25204,46 @@
      "id",
      "nome"
     ]
+   },
+   "Guadagno": {
+    "properties": {
+     "adesso": {
+      "type": "integer",
+      "description": "il presente di chi si legge, da cui si contano i periodi"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceGuadagnoLetta"
+      },
+      "type": "array"
+     },
+     "fatti": {
+      "items": {
+       "$ref": "#/components/schemas/FattoGuadagno"
+      },
+      "type": "array",
+      "description": "dal più recente"
+     },
+     "altri": {
+      "type": "integer",
+      "description": "quanti fatti più vecchi non sono nell'elenco; i valori li contano lo stesso"
+     },
+     "costi": {
+      "items": {
+       "$ref": "#/components/schemas/CostoDiCioCheHa"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "adesso",
+     "voci",
+     "fatti",
+     "altri",
+     "costi"
+    ],
+    "description": "D610: il guadagno di un portatore, riletto dal registro."
    },
    "IdNome": {
     "properties": {
@@ -27514,7 +27765,8 @@
      "pct_hp",
      "pct_danno",
      "pct_eccesso",
-     "potenza"
+     "potenza",
+     "voce_guadagno"
     ]
    },
    "MechCdUnit": {
@@ -27698,6 +27950,7 @@
      "azione_nemica",
      "dopo_abilita",
      "soglia_hp",
+     "scambio_concluso",
      "passivo"
     ]
    },
@@ -27759,6 +28012,13 @@
       "description": "molt «statistica» (D193): la statistica di chi usa che la formula legge (il codice o il nome; il server la salva per id) e il coefficiente (vuoto = 1): il valore si moltiplica per coefficiente × statistica."
      },
      "coeff": {
+      "type": "number"
+     },
+     "voce": {
+      "type": "string",
+      "description": "base «voce_guadagno» (D634): la voce del guadagno di chi usa che la formula legge (`voce:<id>`); il valore è 1 per ogni `ogni` interi, mai sotto `min` e, se c'è, mai sopra `max`."
+     },
+     "ogni": {
       "type": "number"
      }
     },
@@ -35847,6 +36107,25 @@
     "required": [
      "ora",
      "calendario"
+    ]
+   },
+   "QuotaGuadagno": {
+    "properties": {
+     "chiave": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "valore": {
+      "type": "number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chiave",
+     "nome",
+     "valore"
     ]
    },
    "RaccontoSessione": {
@@ -49109,6 +49388,9 @@
       "type": "array",
       "description": "D477: le etichette contro cui una riga può valere"
      },
+     "dal_guadagno": {
+      "$ref": "#/components/schemas/VocabolarioModDalGuadagno"
+     },
      "contributo": {
       "$ref": "#/components/schemas/VocabolarioModContributo",
       "description": "D113 §5: i parametri del contributo di una statistica (fattore: di base 1; divisore: quello della formula)"
@@ -49121,7 +49403,8 @@
      "derivate",
      "statistiche",
      "risorse",
-     "miracoli"
+     "miracoli",
+     "dal_guadagno"
     ],
     "description": "Da dove un editor sceglie: i vocabolari chiusi e le voci del catalogo."
    },
@@ -49204,6 +49487,32 @@
      "nome",
      "predefinito"
     ]
+   },
+   "VocabolarioModDalGuadagno": {
+    "properties": {
+     "voci": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "statistiche": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "motivo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci",
+     "statistiche",
+     "motivo"
+    ],
+    "description": "D611: ciò che dipende dal guadagno. Una riga portata da una di queste `voci` su una di queste `statistiche` (quelle\ncon il flag `commercio`) non vale, e il `motivo` lo dice."
    },
    "VocabolarioModInAzione": {
     "properties": {
@@ -49896,6 +50205,135 @@
     ],
     "description": "Scelta 3910: le voci del catalogo per allegati e ricompense, con ciò che il loro tipo dichiara."
    },
+   "VoceGuadagnoDef": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "formula": {
+      "description": "l'albero sulle grandezze del registro (app/derivate.py); vuoto = non definita (D6)"
+     },
+     "formula_testo": {
+      "type": "string",
+      "description": "la formula da leggere; vuota = non definita"
+     },
+     "pesi": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "number"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la formula come un peso per grandezza; vuoto = non è una somma di pesi, si legge e si importa soltanto"
+     },
+     "periodo_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto indietro guarda, in secondi di tempo di gioco; vuoto = da sempre"
+     },
+     "abbozzo": {
+      "type": "boolean"
+     },
+     "archiviata": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "formula",
+     "formula_testo",
+     "pesi",
+     "periodo_s",
+     "abbozzo",
+     "archiviata"
+    ],
+    "description": "D610, D632: una voce del guadagno, con la formula come dato."
+   },
+   "VoceGuadagnoLetta": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "formula_testo": {
+      "type": "string"
+     },
+     "periodo_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto indietro guarda; vuoto = da sempre"
+     },
+     "abbozzo": {
+      "type": "boolean"
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = la voce non ha una formula (D6)"
+     },
+     "grandezze": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaGuadagno"
+      },
+      "type": "array",
+      "description": "ciò che la formula legge, nel periodo"
+     },
+     "fuori": {
+      "type": "integer",
+      "description": "le copie vendute nel periodo che non contano: senza un valore di mercato o un costo definito"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "formula_testo",
+     "periodo_s",
+     "abbozzo",
+     "valore",
+     "grandezze",
+     "fuori"
+    ],
+    "description": "Quanto vale una voce del guadagno per un portatore, adesso, e di che cosa è fatta."
+   },
    "VoceMech": {
     "properties": {
      "nome": {
@@ -50206,6 +50644,30 @@
      "archiviata"
     ]
    },
+   "VociGuadagno": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceGuadagnoDef"
+      },
+      "type": "array"
+     },
+     "grandezze": {
+      "items": {
+       "$ref": "#/components/schemas/GrandezzaRegistro"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci",
+     "grandezze"
+    ]
+   },
    "VociMech": {
     "properties": {
      "tipi_danno": {
@@ -50231,6 +50693,9 @@
      },
      "etichette": {
       "$ref": "#/components/schemas/CatalogoVoci"
+     },
+     "voci_guadagno": {
+      "$ref": "#/components/schemas/CatalogoVoci"
      }
     },
     "type": "object",
@@ -50242,7 +50707,8 @@
      "risorse",
      "abilita",
      "specie",
-     "etichette"
+     "etichette",
+     "voci_guadagno"
     ],
     "description": "Ogni tipo di voce che l'editor delle meccaniche sceglie per id (backend: `abilita.voci_editor`). Gli status\nhanno il loro (`status.status`, D356). `etichette` comprende le sfere e gli dei, che una meccanica usa anche\ncome etichette."
    },

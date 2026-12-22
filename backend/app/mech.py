@@ -43,10 +43,13 @@ EVENTS = {
     "azione_nemica": "Quando un nemico agisce (trappola, runa)",
     "dopo_abilita": "Dopo un'abilità specifica",
     "soglia_hp": "Quando la vita scende sotto una soglia",
+    "scambio_concluso": "Alla conclusione di uno scambio",  # D611, D633: fuori dagli scontri (app/dopo_scambio.py)
     "passivo": "Sempre (passivo)",
 }
 REACTIVE_EVENTS = {"quando_colpito", "quando_colpisce", "uccide", "muore", "morte_alleato", "azione_nemica",
-                   "dopo_abilita", "soglia_hp"}
+                   "dopo_abilita", "soglia_hp", "scambio_concluso"}
+# D611: gli eventi che nascono fuori da uno scontro, dove di un portatore ascoltano solo le abilità passive (D202)
+EVENTI_FUORI = ("scambio_concluso",)
 # D378: «pet» = i propri pet (gli esemplari legati a chi usa l'abilità e con lui; con il comportamento «comanda le
 # evocazioni» anche le sue evocazioni): le abilità di comando (D351)
 SIDES = {"se": "Sé stesso", "alleato": "Alleato", "nemico": "Nemico", "qualsiasi": "Chiunque", "pet": "I propri pet"}
@@ -73,7 +76,13 @@ FORMULA_BASES = {
     "arma": "Arma (base × molt. fisico)",
     "pct_hp": "% della vita", "pct_danno": "% del danno inflitto", "pct_eccesso": "% del danno in eccesso",
     "potenza": "Potenza del miracolo ((1 + c × (grado − 1)) × (a + b × Fede))",
+    "voce_guadagno": "Voce del guadagno (1 ogni N, con un minimo e un tetto)",
 }
+# **Una voce del guadagno di chi usa (D611, D634)**: 1 per ogni `ogni` interi della voce (`voce`: `voce:<id>`, una voce
+# del catalogo di tipo `voce_guadagno`, D610), mai sotto `min` e, con un `max`, mai sopra. Il valore della voce lo legge
+# chi prepara l'abilità (app/uso.py), come le statistiche di D193: il motore resta senza database. Una voce non
+# definita vale come una forza di 0; uno status applicato con una forza di 0 non arriva.
+VOCE_GUADAGNO = "voce_guadagno"
 # La base `potenza` (D16, D27, D67; SCHEMA §9): l'effetto vale `pct% × potenza`, con `pct` = 100 se non indicato, e
 # `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`. `a`, `b` e `c` stanno sulla definizione del miracolo (catalogo),
 # la Fede è la statistica con il flag `fede` di chi lo invoca, il grado è quello con cui il miracolo viene usato
@@ -204,6 +213,8 @@ class Formula(_M):
     # molt «statistica» (D193): quale statistica di chi usa, per riferimento (`voce:<id>`), e con che coefficiente
     stat: Short = ""
     coeff: Num = 1
+    voce: Short = ""  # base «voce_guadagno» (D634): quale voce, per riferimento (`voce:<id>`)
+    ogni: Pos = 0  # base «voce_guadagno»: 1 ogni quanto
 
     @model_serializer(mode="wrap")
     def _solo_se_c_e(self, handler):
@@ -213,6 +224,9 @@ class Formula(_M):
         if isinstance(d, dict) and d.get("molt") != STATISTICA:
             d.pop("stat", None)
             d.pop("coeff", None)
+        if isinstance(d, dict) and d.get("base") != VOCE_GUADAGNO:  # D634: come sopra
+            d.pop("voce", None)
+            d.pop("ogni", None)
         return d
 
 
@@ -425,6 +439,8 @@ def mech_errors(m: Mech) -> list[str]:
             errs.append(f"{where}: indica dopo quale abilità o #etichetta.")
         if ev == "soglia_hp" and not 0 < e.trigger.soglia < 100:
             errs.append(f"{where}: la soglia di vita va tra 1 e 99%.")
+        if ev in EVENTI_FUORI and m.tipo != "passiva":
+            errs.append(f"{where}: «{EVENTS[ev]}» lo ascolta solo un'abilità passiva (D611).")
         op = e.azione.op
         if op in ("danno", "cura", "danno_e_cura", "scudo", "risorsa") and e.formula is None:
             errs.append(f"{where}: «{OPS[op]}» ha bisogno di una formula.")
@@ -456,6 +472,15 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: il massimo è minore del minimo.")
             if f.base in ("pct_hp", "pct_danno", "pct_eccesso") and f.pct <= 0:
                 errs.append(f"{where}: indica la percentuale.")
+            if f.base == VOCE_GUADAGNO:
+                if not f.voce.strip():
+                    errs.append(f"{where}: scegli la voce del guadagno.")
+                if f.ogni <= 0:
+                    errs.append(f"{where}: indica ogni quanto della voce la forza sale di 1.")
+                if f.max and f.max < f.min:
+                    errs.append(f"{where}: il tetto è minore del minimo.")
+                if f.molt != "nessuno":
+                    errs.append(f"{where}: una voce del guadagno non prende moltiplicatori.")
             if f.base == "dadi" and not f.dadi.strip():
                 errs.append(f"{where}: scrivi i dadi (es. 2d6+3).")
             if f.base == BASE_POTENZA and m.tipo not in ("miracolo", "passiva"):
@@ -548,6 +573,9 @@ def describe_formula(f: Formula | None) -> str:
         s = f"{_n(f.pct)}% del danno inflitto"
     elif b == BASE_POTENZA:
         s = f"{_n(pct_potenza(f))}% della potenza"
+    elif b == VOCE_GUADAGNO:
+        s = f"1 ogni {_n(f.ogni)} di {f.voce or 'una voce del guadagno'}"
+        s += (f", minimo {_n(f.min)}" if f.min else "") + (f", massimo {_n(f.max)}" if f.max else "")
     else:
         s = f"{_n(f.pct)}% del danno in eccesso"
     if b == "incantesimo":
@@ -609,6 +637,7 @@ def describe_effect(e: Effetto) -> str:
         "scudo": f"dà uno scudo di {f} {who}{dur}",
         "status_applica": f"applica {st}" + (f" ×{ap.stack}" if ap is not None and ap.stack > 1 else "")
                           + (f" (intensità {_n(ap.valore)})" if ap is not None and ap.valore and not e.formula else "")
+                          + (f" (intensità: {f})" if e.formula is not None and e.formula.base == VOCE_GUADAGNO else "")
                           + f" {who}{dur_ap}",
         "status_rimuovi": f"rimuove {st} {who}",
         "status_consuma": f"consuma {st} {who}",
@@ -766,6 +795,26 @@ def statistiche_citate(m: "Mech | dict | None") -> list[str]:
             if f.get("molt") == STATISTICA and f.get("stat"):
                 out.append(str(f["stat"]))
             giu(e.get("figli"))
+    giu(d.get("effetti"))
+    giu([i.get("effetto") for i in d.get("interazioni") or []])
+    giu([r.get("effetto") for r in d.get("rider") or []])
+    return list(dict.fromkeys(out))
+
+
+def voci_guadagno_citate(m: "Mech | dict | None") -> list[str]:
+    """Le voci del guadagno che le formule leggono (D634, base `voce_guadagno`): un riferimento per ognuna, senza
+    ripetizioni. Lista vuota = nessuna formula ne legge una."""
+    if m is None:
+        return []
+    d = m if isinstance(m, dict) else dump(m)
+    out: list[str] = []
+
+    def giu(effs) -> None:
+        for e in effs or []:
+            f = (e or {}).get("formula") or {}
+            if f.get("base") == VOCE_GUADAGNO and f.get("voce"):
+                out.append(str(f["voce"]))
+            giu((e or {}).get("figli"))
     giu(d.get("effetti"))
     giu([i.get("effetto") for i in d.get("interazioni") or []])
     giu([r.get("effetto") for r in d.get("rider") or []])

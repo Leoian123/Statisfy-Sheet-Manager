@@ -97,6 +97,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import abilita as AB
+from . import anello_commercio
 from . import consegne as CG
 from . import insight as INS
 from . import memo
@@ -1297,3 +1298,8 @@ def persa(db: Session, p: Portatore) -> list[str]:
 # Gli status addosso sono fonti di concessioni (D81): chi li ha lo sa app/status_istanze.py, che questo modulo usa già
 # per applicare gli status concessi. Titoli, talenti, classi e razze si registrano dai loro moduli.
 registra_fonte("status", SI.fonti_addosso, SI.portatori_con)
+
+
+# D611: i legami che app/anello_commercio.py segue
+anello_commercio.registra("concessioni", lambda db: [tuple(r) for r in db.execute(
+    select(Concessione.fonte_id, Concessione.oggetto_id).where(Concessione.fonte_id.is_not(None)))])

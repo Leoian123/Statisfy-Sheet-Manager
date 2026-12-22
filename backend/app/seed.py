@@ -5,9 +5,11 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import (catalogo, catalogo_json, classi, concessioni, config, consegne, fonti_mondo, gruppi, maledizioni,
-               missioni, mondo, oggetti, presenti, quadro, razze, regole, reputazione, risorse, rules, sessioni,
-               statistiche, tempo, titoli)
+from . import (catalogo, catalogo_json, classi, concessioni, config, consegne, fonti_mondo, gruppi, guadagno,  # noqa: F401
+               maledizioni, missioni, mondo, oggetti, presenti, quadro, razze, regole, reputazione, risorse, rules,
+               sessioni, statistiche, tempo, titoli)
+# `guadagno` non è chiamato qui: importarlo lo registra nel registro dei movimenti, che gli fa tenere il costo di ciò
+# che i personaggi ricevono. Il server lo carica dalle sue rotte, il seme parte da solo
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User, Voce
@@ -285,9 +287,11 @@ def seed(db: Session) -> None:
     gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
     # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100.
     # D323, D325: la moneta di conto è la Corona, le valute stanno sotto «Valori»
-    db.add(Campaign(name="Campagna di Alba Chiara", mondo=MONDO_DI_PARTENZA, session=15, master_name=master.display_name,
-                    ora_gioco=tempo.ORA_DI_PARTENZA, moneta_conto_id=oggetti.per_nome(db, "Corona").voce_id,
-                    categoria_monete_id=oggetti.categoria_per_nome(db, oggetti.CATEGORIA_VALUTE).voce_id))
+    with oggetti.se_cambiano_le_monete(db):
+        db.add(Campaign(name="Campagna di Alba Chiara", mondo=MONDO_DI_PARTENZA, session=15,
+                        master_name=master.display_name, ora_gioco=tempo.ORA_DI_PARTENZA,
+                        moneta_conto_id=oggetti.per_nome(db, "Corona").voce_id,
+                        categoria_monete_id=oggetti.categoria_per_nome(db, oggetti.CATEGORIA_VALUTE).voce_id))
     sessioni.semina(db, 15, tempo.ORA_DI_PARTENZA)  # D389: le sessioni del tavolo, come la revisione 0093
     png = [_png_di_esempio(db, n) for n in NPCS]
     db.flush()

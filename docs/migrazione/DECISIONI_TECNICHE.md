@@ -3202,7 +3202,8 @@ Il codice non è ancora cominciato.
 
 ## D605-T — Il motore economico (parte tecnica, da costruire)
 
-> **Precisata da D631.** Il mercato che si muove: il modello della pressione, com'è costruito.
+> **Precisata da D631 e D636.** Il mercato che si muove: il modello della pressione, com'è costruito. Il guadagno, il
+> costo medio e le passive del mercante.
 
 Realizza **D605–D613**. Lo schema è l'artefatto [A011](../artefatti/A011_economia_schema.html), approvato dall'autore il
 21/12/2026 («Confermo tutte») dopo tre revisioni avversarie di A010 (29 rilievi). Nessun codice è ancora scritto.
@@ -3519,6 +3520,68 @@ pressione) e **D628–D630**; precisa **D605-T**, **D619-T** e **D623**. Revisio
   tabelle e la colonna è una revisione; la pressione si rifà dal registro.
 - *Non costruito.* I luoghi collegati (D608). Dalla riga di un mercato, aprire gli scambi che l'hanno mosso. I
   pulsanti «Ritocca un prezzo» e «Nuovo evento» del bozzetto di A011. Stagioni e amministratori (D630).
+
+---
+
+## D636 — Il guadagno e le passive del mercante, costruiti (tappa 7 di D613)
+
+Realizza **D610**, **D611** e **D632–D635**; precisa **D605-T**. Revisione **0154**, di sole aggiunte: le tabelle
+`voce_guadagno` e `costo_medio`, la colonna `movimento.valore_mercato`.
+
+- **La lettura** (`guadagno.conto`): una funzione sola, che non scrive, rilegge i movimenti di un portatore qualunque
+  nell'ordine di scrittura e dice, per ogni scambio, quanto conta in ognuna delle cinque grandezze. Gli scambi annullati
+  e i loro annullamenti si elidono (`registro.fuori_conto`).
+- **Le voci** (`app/voci_guadagno.py`): tipo di catalogo `voce_guadagno`. La formula è un albero (D412) sulle grandezze
+  di `voci_guadagno.GRANDEZZE`, l'elenco chiuso; il periodo è in secondi (D15), contato dal presente del portatore
+  (D561). Nel seme tre voci, con un periodo provvisorio di 30 giorni (D26): guadagno del mercante, utile di bottega,
+  reddito. Il valore lo calcola `app/lettura_guadagno.py`.
+- **Il tetto** (D632): `movimento.valore_mercato` è il valore di una copia nel luogo dello scambio, con il regno, il
+  livello dei prezzi e la pressione; fuori da uno scambio è il valore della definizione. I movimenti già scritti restano
+  vuoti (D6).
+- **Il costo** (`costo_medio`): copie dal costo noto, quanto sono costate insieme, copie dal costo non definito. È una
+  memoria: si aggiorna con la stessa funzione che rilegge il registro, si rifà con `guadagno.ricostruisci`, e
+  `guadagno.differenze` dice dove non coincide. I test lo controllano dopo ogni prova.
+- **L'evento** (D633): `scambio_concluso` in `mech.EVENTS`, solo per le passive. Lo fa scattare `dopo_scambio.concludi`,
+  la chiusura unica di uno scambio al prezzo, di un'offerta accettata, di un pagamento a scadenza e di un annullamento:
+  dopo che tutto si è mosso, nella stessa transazione. Le abilità agiscono come fuori da uno scontro (D202).
+- **La base di formula** (D634): `voce_guadagno` in `mech`, con `voce`, `ogni`, `min` e `max`, solo per l'operazione
+  «applica status». Il motore riceve i valori già letti da `app/uso.py` e resta senza database (D224-T).
+- **Commercio** (D635): `app/anello_commercio.py` trova nelle definizioni del catalogo tutto ciò che dipende dal
+  guadagno, a punto fisso, e una riga di lì sulla statistica con il flag `commercio` riceve `tace`. L'editor avvisa con
+  lo stesso elenco. Decide il percorso, mai un nome (D112).
+- **La classe mercante si scrive con i soli pezzi**: provato in un test. Non è nel seme.
+- **Le rotte**: `GET /api/economia/guadagno` (il giocatore solo i suoi PG, il Master tutti; per ciò che un giocatore non
+  vede la risposta è la stessa di ciò che non esiste, D354); `/api/catalogo/voci-guadagno`, solo Master.
+- **Le pagine**: la vista **Guadagno** della sezione Economia (voci, periodo, da quali scambi, costo di ciò che si ha); la
+  sezione **Guadagno** del Catalogo; nell'editor della meccanica l'evento e la base di formula nuovi.
+- *Da confermare* (letture di chi ha costruito, oltre alle ventisette di D619-T, D623, D627 e D631, che restano):
+  28. una **rettifica** non è né un'entrata né un'uscita; le copie che porta entrano al loro valore, e quelle scritte
+      dal registro all'apertura senza un valore hanno un costo non definito;
+  29. un **pagamento a scadenza** in monete conta come ricevuto, o pagato, senza oggetti;
+  30. una copia venduta dal **costo non definito**, o senza un valore, non entra né nell'incassato né nel costo: la
+      vista dice quante sono;
+  31. un **baratto** è una vendita e un acquisto insieme, al valore di mercato;
+  32. il periodo si conta dal presente del portatore; un movimento senza ora conta solo in «da sempre»;
+  33. un oggetto **consumato o perso** esce al costo medio e non è una vendita;
+  34. «pagato senza ricevere oggetti» conta solo le monete; «ricevuto senza dare oggetti» anche il valore degli oggetti;
+  35. escono prima le copie dal costo noto; il costo di più oggetti comprati insieme si divide in proporzione al loro
+      valore;
+  36. una merce venduta prima della revisione 0154 non ha un valore di mercato e non conta come vendita; le monete sì;
+  37. «1 ogni N» conta le parti intere; con forza 0 lo status non arriva;
+  38. la riga sul Commercio non vale per la definizione dello status, anche quando lo dà il Master a mano; dello status
+      generico «Modifica» si guarda l'abilità da cui viene;
+  39. il **ritocco del Master** sul prezzo fa parte del valore di mercato;
+  40. per un prezzo scritto a mano e per una scadenza il valore di mercato è quello del luogo, senza la pendenza del
+      mercato; le monete di una scadenza valgono quanto dice la loro definizione;
+  41. bottini, ricompense di missione e ciò che il Master dà a mano **non sono scambi**: cambiano le voci ma non fanno
+      scattare l'innesco, e lo status si aggiorna allo scambio dopo;
+  42. un incantesimo improvvisato non legge le voci del guadagno;
+  43. una moneta non ha un costo; se un oggetto diventa o smette di essere una moneta, il costo si rifà.
+- *Costo del cambio.* Le letture 28–43 stanno nel codice e non toccano i dati, salvo la 36 e la 40, scritte sui movimenti
+  da qui in avanti. Togliere le due tabelle e la colonna è una revisione; il costo si rifà dal registro.
+- *Non costruito.* Il costo di un oggetto forgiato, che arriva con il crafting (D632, D162): nessuna tabella,
+  causa o rotta è stata preparata. Sulla scheda, «prossimo punto a 400» dello schema A011. Una formula composta si legge nell'editor del catalogo ma si cambia
+  solo con Import/Export. I luoghi collegati (D608).
 
 ---
 

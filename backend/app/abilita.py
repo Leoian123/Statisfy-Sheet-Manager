@@ -55,6 +55,7 @@ from . import calcolo, catalogo, creature, dei, derivabili, etichette, mech as M
 from . import dati_comportamento as DC
 from . import passive_status as PS
 from . import tipi_danno as TD
+from . import voci_guadagno
 from .forge import CATALOGO_TIPO
 from .models import _TIPI_ABILITA, Abilita, AbilitaGenitore, CategoriaSkill, IncantesimoSfera, Voce
 
@@ -113,12 +114,13 @@ def _effetti(m: dict):
 RIF_ATTACCO = "attacco"  # l'attacco base: non è un'abilità del catalogo, è vocabolario del motore (come `fisico`)
 
 
-def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata, sfera=None) -> dict:
+def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata, sfera=None, voce=None) -> dict:
     """Copia della meccanica con ogni riferimento passato dalla sua funzione: `tipo` i tipi di danno, `st` gli status,
     `risorsa(testo, azione)` la risorsa di un costo o dell'azione «risorsa», `etichetta` le etichette (anche quella di
     un rider), `citata` le abilità citate (dopo quale abilità, combo, fusione), `stat` ciò a cui si riferisce una
     modifica o uno status (una statistica, un tipo di danno), `evocata` la specie di un'evocazione, `sfera` la sfera
-    di cui una formula legge il grado (D63; senza, resta com'è). È l'elenco completo di ciò che in una meccanica
+    di cui una formula legge il grado (D63; senza, resta com'è), `voce` la voce del guadagno che una formula legge
+    (D634; come sopra). È l'elenco completo di ciò che in una meccanica
     indica un'entità del catalogo."""
     out = copy.deepcopy(m)
     for e in _effetti(out):
@@ -128,6 +130,8 @@ def _traduci(m: dict, tipo, st, risorsa, etichetta, citata, stat, evocata, sfera
                 e["formula"]["sfera"] = sfera(e["formula"]["sfera"])
             if e["formula"].get("stat"):  # D193: la statistica di chi usa che la formula legge
                 e["formula"]["stat"] = stat(e["formula"]["stat"])
+            if voce is not None and e["formula"].get("voce"):  # D634: la voce del guadagno
+                e["formula"]["voce"] = voce(e["formula"]["voce"])
         for sc in e.get("scaling") or []:
             if sfera is not None and sc.get("sfera"):
                 sc["sfera"] = sfera(sc["sfera"])
@@ -303,8 +307,17 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
         if vid is None or vid not in sf.values():
             raise AbilitaNonValida(f"Meccanica: «{t}» non è una sfera del catalogo (la sfera di cui la formula legge il grado).")
         return TD.rif_voce(vid)
+
+    def voce(testo: str) -> str:
+        """La voce del guadagno che una formula legge (D634): per id, oppure con il nome."""
+        t = str(testo or "").strip()
+        vid = TD.voce_di(t)
+        v = db.get(Voce, vid) if vid is not None else catalogo.trova(db, "voce_guadagno", t)
+        if v is None or v.tipo != "voce_guadagno":
+            raise AbilitaNonValida(f"Meccanica: «{t}» non è una voce del guadagno del catalogo (D634).")
+        return TD.rif_voce(v.id)
     out = _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t) if t else "", st, risorsa, etichetta, citata, stat,
-                   evocata, sfera)
+                   evocata, sfera, voce)
     for e in _effetti(out):
         f = e.get("formula") or {}
         if f.get("molt") == MECH.STATISTICA and TD.voce_di(f.get("stat")) not in ids_stat:
@@ -326,6 +339,7 @@ def tabella(db: Session, tab: Mapping | None = None) -> dict:
     out["statistiche_codici"] = {v["stat_id"]: codice for codice, v in statistiche.mappa(db).items()}
     out["dei_nomi"] = {g["id"]: g["name"] for g in dei.definizioni(db)}
     out["etichette_nomi"] = etichette.nomi(db)  # D368
+    out["guadagno_nomi"] = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.tipo == "voce_guadagno")).all())
     return out
 
 
@@ -339,6 +353,7 @@ def voci_editor(db: Session) -> dict[str, dict[str, dict]]:
     - `statistiche`: quelle del catalogo (D193: le sole che una formula legge);
     - `stat_combattimento`: le statistiche di combattimento del motore (`MECH.STAT_COMBATTIMENTO`), con il loro codice;
     - `sfere`, `risorse` (il codice come nome), `abilita` (più «Attacco» = `attacco`), `specie` (il bestiario);
+    - `voci_guadagno`: le voci del guadagno che una formula legge (D634);
     - `etichette`: le voci di tipo `etichetta`, più le sfere e gli dei, che una meccanica usa anche come etichette."""
     def voce(nome, alias=(), gruppo=None, abbozzo=False, desc=None) -> dict:
         e: dict = {"nome": nome}
@@ -355,7 +370,8 @@ def voci_editor(db: Session) -> dict[str, dict[str, dict]]:
     tipi = status.tipi_danno(db)
     origini = {"sistema": "Di sistema", "sfera": "Sfere", "dominio": "Domini divini", "status": "Status"}
     out: dict[str, dict[str, dict]] = {"tipi_danno": {}, "statistiche": {}, "stat_combattimento": {}, "sfere": {},
-                                       "risorse": {}, "abilita": {}, "specie": {}, "etichette": {}}
+                                       "risorse": {}, "abilita": {}, "specie": {}, "etichette": {},
+                                       "voci_guadagno": {}}
     for r in tipi["ordine"]:
         t = tipi["tipi"][r]
         if not t["archiviata"]:
@@ -381,6 +397,8 @@ def voci_editor(db: Session) -> dict[str, dict[str, dict]]:
     for r in risorse.definizioni(db):
         if not r["archiviata"]:
             out["risorse"][TD.rif_voce(r["id"])] = voce(r["codice"], [r.get("name") or ""])
+    for vid, x in voci_guadagno.per_editor(db).items():
+        out["voci_guadagno"][TD.rif_voce(vid)] = voce(x["nome"], desc=x.get("desc"))
     out["abilita"][RIF_ATTACCO] = voce("Attacco", gruppo="Motore", desc="L'attacco base, con l'arma")
     for vid, nome, sottotipo, stato in db.execute(select(Voce.id, Voce.nome, Voce.sottotipo, Voce.stato)
                                                   .where(Voce.tipo == "abilita").order_by(Voce.nome_norm)):
@@ -533,7 +551,8 @@ def mech_con_nomi(tab: Mapping, m: dict | None, *, per_id: bool = False) -> dict
     def evocata(testo: str) -> str:
         return (tab.get("creature_nomi") or {}).get(TD.voce_di(testo)) or testo
     return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata,
-                    lambda t: TD.nome(tab.get("tipi_danno"), t))
+                    lambda t: TD.nome(tab.get("tipi_danno"), t),
+                    lambda t: (tab.get("guadagno_nomi") or {}).get(TD.voce_di(t)) or t)
 
 
 def descrivi(tab: Mapping, m: dict | None) -> str:

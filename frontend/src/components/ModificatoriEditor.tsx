@@ -33,7 +33,19 @@ const TIPO_AIUTO: Record<TipoMod, string> = {
 };
 const DALLA_FONTE = "Il valore non è scritto qui: è l'intensità di ciò che concede l'abilità. Per uno status è l'intensità scelta da chi lo applica («Potenziato al 20%»); per un titolo o un'altra fonte è il valore scritto nella concessione. Senza un'intensità la riga non dà nulla. Il numero accanto, se lo scrivi, moltiplica l'intensità: −1 la toglie invece di aggiungerla (D395)";
 
-export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando, chi = "abilita" }: {
+/** D611: la riga su Commercio di ciò che dipende dal guadagno non vale. Che cosa ne dipende cambia salvando un'altra voce
+ *  (la passiva che legge il guadagno), quindi qui si rilegge dal server. */
+function AvvisoGuadagno({ voce }: { voce: number }) {
+  const [motivo, setMotivo] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    modificatoriApi.vocabolario(true).then((v) => { if (vivo) setMotivo(v.dal_guadagno.voci.includes(voce) ? v.dal_guadagno.motivo : null); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [voce]);
+  return motivo ? <p className="hint warn-t" role="status">La riga su Commercio non vale: {motivo}</p> : null;
+}
+
+export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando, chi = "abilita", voce }: {
   righe: BozzaModificatore[]; onChange: (righe: BozzaModificatore[]) => void;
   /** righe che l'abilità riceve da altrove e che qui si leggono soltanto */
   ereditati?: Modificatore[]; disabled?: boolean; id?: string;
@@ -41,6 +53,8 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
   valeUsando?: string | null;
   /** che cosa porta le righe: decide le parole dell'avviso sul limite del gioco (D116) */
   chi?: keyof typeof AVVISO_LIMITE;
+  /** l'id di ciò che porta le righe, se esiste già: serve per l'avviso su Commercio e guadagno (D611) */
+  voce?: number | null;
 }) {
   const { voc, errore } = useVocabolarioMod();
   if (errore) return <p className="hint bad" role="alert">Elenco dei bersagli non disponibile: {errore}</p>;
@@ -191,6 +205,8 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
         )}
         <span className="xs muted">Ordine del calcolo: base → imposta → somma → percentuali sommate → tetto.</span>
       </div>
+      {voce != null && righe.some((r) => r.bersaglio_tipo === "statistica" && r.statistica_id != null && voc.dal_guadagno.statistiche.includes(r.statistica_id))
+        && <AvvisoGuadagno voce={voce} />}
       {avvisi.length > 0 && (
         <ul className="hint warn-t md-avvisi" role="status" aria-label="Avvisi sui modificatori">
           {avvisi.map((a) => <li key={a}>{a}</li>)}

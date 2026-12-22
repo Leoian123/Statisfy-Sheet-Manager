@@ -50,8 +50,9 @@ NOMI_CAUSE: dict[str, str] = {
 }
 assert set(NOMI_CAUSE) == set(CAUSE)
 RETTIFICA_TIPO = "rettifica"
-# le tabelle che non si riscrivono mai: chi sposta le righe di un portatore a un altro (`persone._ripunta`) le salta
-SOLO_AGGIUNTE: frozenset[str] = frozenset({"movimento"})
+# le tabelle che non si riscrivono mai: chi sposta le righe di un portatore a un altro (`persone._ripunta`) le salta.
+# `costo_medio` è una memoria del registro (D610): la aggiorna il passaggio delle copie, che il registro scrive
+SOLO_AGGIUNTE: frozenset[str] = frozenset({"movimento", "costo_medio"})
 
 _IN_CORSO = "registro.causa"  # nella `info` della sessione: la causa di ciò che si sta dando per una via generica
 
@@ -117,6 +118,25 @@ def all_ora(db: Session, ora: int | None):
             db.info[_ORA] = prima
 
 
+_MERCATO = "registro.mercato"  # nella `info` della sessione: quanto valgono le copie dello scambio in corso (D610)
+
+
+@contextmanager
+def al_mercato(db: Session, valori: dict[int, object]):
+    """Dentro il blocco le righe del registro portano come **valore di mercato** quello di `valori` ({oggetto_id:
+    numero, o vuoto se non è definito}): lo dice chi apre lo scambio, che conosce il luogo (app/prezzi.py). Un oggetto
+    che non c'è, e ogni movimento fuori da uno scambio, porta il suo valore."""
+    prima = db.info.get(_MERCATO)
+    db.info[_MERCATO] = valori
+    try:
+        yield
+    finally:
+        if prima is None:
+            db.info.pop(_MERCATO, None)
+        else:
+            db.info[_MERCATO] = prima
+
+
 def _quando(db: Session) -> dict:
     """I campi `Quando` di una riga scritta adesso: l'ora dell'orologio della campagna (o quella dello scambio in
     corso, `all_ora`) e la sessione in corso, se la sua riga c'è. A differenza di `adesso.quando` non fa nascere nulla: il seme dà oggetti prima che la campagna e le
@@ -136,12 +156,23 @@ def _ora_mondo(db: Session) -> int | None:
 
 
 _VALORE: list = []  # come si legge il valore di una copia: lo dice chi conosce gli oggetti (app/oggetti.py)
+_COSTO: dict = {}  # chi tiene il costo di ciò che si ha: lo dice chi legge il registro (app/guadagno.py)
 
 
 def registra_valore(fn) -> None:
     """`fn(oggetto) -> numero o vuoto`: il valore di una copia adesso. Il registro sta sotto gli oggetti e non li
     importa."""
     _VALORE[:] = [fn]
+
+
+def registra_costo(movimento, monete) -> None:
+    """Chi tiene il costo di ciò che si ha (app/guadagno.py): `movimento(db, m)` dopo ogni movimento fuori da uno
+    scambio, `monete(db, oggetti_id)` quando quegli oggetti diventano monete o non lo sono più."""
+    _COSTO.update(movimento=movimento, monete=monete)
+
+
+def monete_cambiate(db: Session, oggetti_id: set[int]) -> None:
+    _COSTO["monete"](db, oggetti_id)
 
 
 def _valore(db: Session, oggetto_id: int) -> float | None:
@@ -152,13 +183,19 @@ def _valore(db: Session, oggetto_id: int) -> float | None:
 
 def scrivi(db: Session, oggetto_id: int, quantita: int, da: int | None, a: int | None, causa: Causa) -> Movimento:
     """Una riga del registro: `quantita` copie di `oggetto_id` da un portatore a un altro (per `portatore_id`; vuoto =
-    il mondo), con l'ora dell'orologio della campagna e il valore di una copia adesso."""
+    il mondo), con l'ora dell'orologio della campagna, il valore di una copia adesso e quello di mercato (`al_mercato`).
+    Un movimento fuori da uno scambio aggiorna subito il costo di ciò che si ha; uno scambio lo aggiorna quando si
+    chiude (`dopo_scambio.concludi`), perché il costo dipende da tutti i suoi movimenti insieme."""
     if not isinstance(causa, Causa):
         raise TypeError("Un movimento chiede una causa (registro.Causa).")
-    m = Movimento(oggetto_id=oggetto_id, quantita=int(quantita), da_portatore_id=da, a_portatore_id=a,
-                  valore=_valore(db, oggetto_id), **causa.colonne(), **_quando(db))
+    valore, qui = _valore(db, oggetto_id), db.info.get(_MERCATO) or {}
+    mercato = qui[oggetto_id] if oggetto_id in qui else valore
+    m = Movimento(oggetto_id=oggetto_id, quantita=int(quantita), da_portatore_id=da, a_portatore_id=a, valore=valore,
+                  valore_mercato=float(mercato) if mercato is not None else None, **causa.colonne(), **_quando(db))
     db.add(m)
     db.flush()
+    if m.scambio_id is None:
+        _COSTO["movimento"](db, m)
     return m
 
 

@@ -379,7 +379,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
       </div>
       {open && <div className="mc-effb" id={bodyId}>
         <Axis label="Quando" tip="Trigger: quando scatta l'effetto">
-          <Sel label="Evento" value={ev} opts={entries(vocab.events)} onChange={(v) => up((e) => { e.trigger = { evento: v as MechEffect["trigger"]["evento"] }; })} />
+          <Sel label="Evento" value={ev} opts={entries(vocab.events).filter(([e]) => e === ev || k.kind === "passiva" || e !== "scambio_concluso")} onChange={(v) => up((e) => { e.trigger = { evento: v as MechEffect["trigger"]["evento"] }; })} />
           {(ev === "inizio_turno" || ev === "fine_turno") &&
             <Chips label="Turno di" value={t.chi ?? "se"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onPick={(v) => setT("chi", v)} />}
           {ev === "dopo_abilita" && <VoceSel label="Dopo l'abilità" cat={k.citabili} value={t.abilita} ph="Un'abilità o un'#etichetta…"
@@ -469,11 +469,12 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {!FORMULA_OPS.includes(op) &&
             <Check label="Usa una formula" checked={!!f} onChange={(v) => up((e) => { if (v) e.formula = defaultFormula(k.kind); else delete e.formula; })} />}
           {f && <>
-            <Sel label="Base" value={f.base} opts={entries(vocab.bases).filter(([b]) => b === f.base || (k.kind === "miracolo" ? b !== "incantesimo" && b !== "arma" : k.kind === "passiva" || b !== "potenza"))} onChange={(v) => up((e) => {
+            <Sel label="Base" value={f.base} opts={entries(vocab.bases).filter(([b]) => b === f.base || (k.kind === "miracolo" ? b !== "incantesimo" && b !== "arma" : k.kind === "passiva" || b !== "potenza") && (b !== "voce_guadagno" || op === "status_applica"))} onChange={(v) => up((e) => {
               const o = e.formula!;
               const nf: MechFormula = { base: v as MechFormula["base"] };
               for (const key of ["molt", "tipo", "penetrazione", "stat", "coeff"] as const) if (o[key] !== undefined) (nf as unknown as Obj)[key] = o[key];
               // D208: sopra il molt. magico o fisico di «incantesimo» e «arma» resta solo quello della statistica
+              if (v === "voce_guadagno") { for (const key of ["molt", "tipo", "penetrazione", "stat", "coeff"] as const) delete nf[key]; nf.ogni = 100; }
               if (v === "potenza" || ((v === "incantesimo" || v === "arma") && nf.molt !== "statistica")) { delete nf.molt; delete nf.stat; delete nf.coeff; }
               if (v === "potenza") nf.pct = 100;
               e.formula = nf;
@@ -482,6 +483,13 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <Num label="Della potenza" unit="%" min={0} max={1000} value={f.pct} ph="100"
                 title={k.kind === "passiva" ? "Quanta parte della potenza del miracolo in uso usa l'effetto che questa passiva aggiunge. Fuori da un miracolo vale 0. Vuoto = 100%." : "Quanta parte della potenza del miracolo (a + b × Fede) usa questo effetto. Vuoto = 100%."} onChange={(v) => setF("pct", v)} />}
             {f.base === "fissa" && <Num label="Valore" value={f.min} ph="0" onChange={(v) => setF("min", v)} />}
+            {f.base === "voce_guadagno" && <>
+              <VoceSel label="Voce" cat={k.voci.voci_guadagno} value={f.voce} ph="Cerca una voce del guadagno…"
+                tip="Quale voce del guadagno di chi ha l'abilità (Mondo → Catalogo → Guadagno)" onChange={(v) => setF("voce", v)} />
+              <Num label="1 ogni" value={f.ogni} ph="100" title="Un punto di forza ogni tanto della voce, contando solo i punti interi. A zero lo status non arriva" onChange={(v) => setF("ogni", v)} />
+              <Num label="Minimo" value={f.min} ph="0" onChange={(v) => setF("min", v)} />
+              <Num label="Massimo" value={f.max} ph="nessuno" title="Il tetto della forza; 0 o vuoto = senza tetto" onChange={(v) => setF("max", v)} />
+            </>}
             {f.base === "intervallo" && <>
               <Num label="Min" value={f.min} ph="0" onChange={(v) => setF("min", v)} />
               <Num label="Max" value={f.max} ph="0" onChange={(v) => setF("max", v)} />
@@ -493,7 +501,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <Chips label="Di" value={f.di ?? "bersaglio"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onPick={(v) => setF("di", v)} />
               <Chips label="Vita" value={f.quale ?? "max"} opts={[["max", "Massima"], ["attuale", "Attuale"], ["mancante", "Mancante"]]} onPick={(v) => setF("quale", v)} />
             </>}
-            {f.base !== "potenza" &&
+            {f.base !== "potenza" && f.base !== "voce_guadagno" &&
               <span title={f.base === "incantesimo" || f.base === "arma" ? `La base ha già il suo moltiplicatore (${f.base === "arma" ? "fisico" : "magico"}): sopra si può aggiungere solo la statistica di chi usa.` : undefined}>
               <Sel label={f.base === "incantesimo" || f.base === "arma" ? "In più" : "Moltiplicatore"} value={f.molt ?? "nessuno"}
                 opts={entries(vocab.mults).filter(([x]) => (f.base === "incantesimo" || f.base === "arma" ? x === "nessuno" || x === "statistica"
@@ -512,12 +520,12 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <span title="Quale statistica di chi usa legge la formula. Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
                 <VoceSel label="Statistica" cat={k.voci.statistiche} value={f.stat} ph="es. Fede" onChange={(v) => setF("stat", v)} />
                 <Num label="Coefficiente" value={f.coeff} ph="1" onChange={(v) => setF("coeff", v)} /></span>}
-            {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
+            {f.base === "voce_guadagno" ? null : k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
               ? <VoceSel label="Tipo di danno" cat={k.voci.tipi_danno} value={f.tipo} vuota="Il dominio del dio" onChange={(v) => setF("tipo", v)}
                   tip="Si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano; il server rifiuta gli altri. Vuoto = il dominio del dio. Scritto, resta quello." />
               : <VoceSel label={op === "danno" || op === "danno_e_cura" ? "Tipo di danno" : "Tipo"} cat={k.voci.tipi_danno} value={f.tipo}
                   ph="Cerca un tipo di danno…" onChange={(v) => setF("tipo", v)} />}
-            <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />
+            {f.base !== "voce_guadagno" && <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />}
           </>}
         </Axis>
 

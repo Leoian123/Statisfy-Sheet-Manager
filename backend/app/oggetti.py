@@ -40,6 +40,7 @@ Il valore lo leggono il registro (app/registro.py) e i pagamenti (app/valute.py,
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -147,6 +148,11 @@ def _ids(valori, cosa: str) -> list[int]:
 
 
 def _imposta_genitori(db: Session, c: CategoriaOggetto, genitori) -> None:
+    with se_cambiano_le_monete(db):
+        _scrivi_genitori(db, c, genitori)
+
+
+def _scrivi_genitori(db: Session, c: CategoriaOggetto, genitori) -> None:
     voluti = _ids(genitori, "Genitori")
     for g in voluti:
         _categoria(db, g)
@@ -302,6 +308,11 @@ def _requisiti(db: Session, righe) -> list[tuple[int, float]]:
 
 
 def _imposta_categorie(db: Session, o: Oggetto, ids) -> None:
+    with se_cambiano_le_monete(db):
+        _scrivi_categorie(db, o, ids)
+
+
+def _scrivi_categorie(db: Session, o: Oggetto, ids) -> None:
     voluti = _ids(ids, "Categorie")
     for c in voluti:
         _categoria(db, c)
@@ -1281,6 +1292,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     # la formula «arma» legge l'arma di chi la usa
                     **({"arma": arma} if (arma := _arma_dell_uso(o, salvata)) is not None else {}),
                     **({"statistiche": {str(i): (totali or {}).get(str(i), 0) for i in lette}} if lette else {}),
+                    **USO.guadagni_per_motore(db, p, salvata),  # D634
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})
@@ -1440,6 +1452,18 @@ def oggetti_valuta(db: Session) -> list[Oggetto]:
     return list(db.scalars(select(Oggetto).where(Oggetto.voce_id.in_(ids)).order_by(Oggetto.voce_id))) if ids else []
 
 
+@contextmanager
+def se_cambiano_le_monete(db: Session):
+    """Intorno a ciò che può cambiare **quali oggetti sono monete** (D325: la categoria delle monete, le sue sotto
+    categorie, le categorie di un oggetto): se cambiano, lo sa chi tiene il costo di ciò che si ha (D610)."""
+    prima = {o.voce_id for o in oggetti_valuta(db)}
+    yield
+    db.flush()
+    diverse = prima ^ {o.voce_id for o in oggetti_valuta(db)}
+    if diverse:
+        registro.monete_cambiate(db, diverse)
+
+
 def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> list[str]:
     """**Il Master sceglie la moneta di conto** (D323): un oggetto della categoria delle monete (o di una sua sotto
     categoria). `categoria_id` sceglie anche la categoria delle monete (Valori → Monete, D161). Cambiarla **riscala**
@@ -1474,6 +1498,6 @@ def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> l
         note.append(f"Valori riscalati: {n} oggetti, ora in «{nuova.voce.nome}» (1 «{catalogo.nome(db, vecchia)}» "
                     f"= {_pulito(round(1 / f, 4))}).")
         note += regni.riscala_cambi(db, vecchia, nuova.voce_id, f)
-    c.moneta_conto_id, c.categoria_monete_id = nuova.voce_id, cat_id
-    db.flush()
+    with se_cambiano_le_monete(db):
+        c.moneta_conto_id, c.categoria_monete_id = nuova.voce_id, cat_id
     return note

@@ -71,7 +71,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, aliased
 
 from .portatore import e_portatore, Portatore
-from . import calcolo, derivate, memo, rules
+from . import anello_commercio, calcolo, derivate, memo, rules
 from . import statistiche_fonte as SF
 from .models import (Abilita, Modificatore, PgAbilita, Risorsa,
                      Statistica, Status, StatusIstanza, Voce)
@@ -186,6 +186,7 @@ def per_editor(db: Session) -> dict:
             # D477: le etichette contro cui una riga può valere («+10% contro i non-morti»), per id
             "etichette": [{"id": d["id"], "nome": d["nome"], "archiviata": d["archiviata"]}
                           for d in etichette.definizioni(db)],
+            "dal_guadagno": anello_commercio.per_editor(db),  # D611: le righe che su Commercio non varrebbero
             "miracoli": [{"id": vid, "nome": nome, "archiviata": stato == "archiviata"}
                          for vid, nome, stato in db.execute(
                              select(Voce.id, Voce.nome, Voce.stato).join(Abilita, Abilita.voce_id == Voce.id)
@@ -812,6 +813,7 @@ def _del_portatore(db: Session, p: Portatore, in_uso: frozenset[int] | None) -> 
     for m in mods:  # D112: una riga senza valore e senza un'intensità da chi concede l'abilità non dà nulla, mai
         if m.pop("senza_intensita", False):
             m["tace"] = SENZA_INTENSITA
+    anello_commercio.zittisci(db, mods)  # D611: Commercio non legge mai il guadagno
     return mods
 
 

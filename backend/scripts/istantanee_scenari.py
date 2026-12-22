@@ -174,7 +174,7 @@ def _ora_del_passo(db, passo) -> int:
 
 def _esegui(passo, riferimento: bool, controlli: list, t0: int) -> int:
     """Esegue un passo e salva. Ritorna l'ora a cui è avvenuto. Un controllo legge e non salva."""
-    from app import istantanee, presenti, risorse, tempo
+    from app import guadagno, istantanee, presenti, risorse, tempo  # noqa: F401 (`guadagno` si registra nel registro)
     from app import status as ST
     from app import status_istanze as SI
     from app.db import SessionLocal

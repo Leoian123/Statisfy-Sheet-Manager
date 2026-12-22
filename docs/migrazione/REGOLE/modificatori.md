@@ -75,6 +75,9 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - Il bersaglio «intensità di uno status applicato» modifica l'intensità dello status che un'azione applica, mentre nasce («il Veleno che applichi vale il 20% in più»), per id dello status (D108, D112). — test: `test_d112_b.py::test_dardo_velenoso_poisons_20_percent_harder_and_only_through_that_ability`, `test_d112_a.py::test_a_cost_row_and_a_status_intensity_row_are_saved_and_read_back_with_names`
 - L'intensità si fissa alla nascita e resta sull'istanza, anche se chi l'ha applicato perde poi l'abilità (D114). Vedi status. — test: `test_d113_d.py::test_d114_a_strengthened_status_stays_as_it_was_born`
 
+- La forza di uno status può venire da una **voce del guadagno** di chi possiede l'abilità: «1 ogni N», parti intere, con un minimo e un tetto facoltativi. Con forza 0 lo status non arriva. Per aggiornarlo l'abilità lo toglie e lo riapplica, senza copie (D611, D634). — test: `test_mercante.py::test_la_classe_mercante_si_scrive_con_i_soli_pezzi`, `test_mercante.py::test_con_forza_zero_lo_status_non_c_e`
+- **Commercio non legge mai il guadagno**: una riga che cambia il Commercio e dipende da una voce del guadagno, anche per vie indirette, non vale; l'editor avvisa e la spiegazione del numero dice il motivo. Il resto dello status vale (D611, D635). — test: `test_mercante.py::test_uno_status_dal_guadagno_non_cambia_il_commercio`, `test_mercante.py::test_il_giro_piu_lungo_e_impedito_lo_stesso`, `test_mercante.py::test_le_altre_vie_indirette`, `test_mercante.py::test_senza_il_guadagno_il_commercio_cambia_come_sempre`
+
 ## Il contributo di una statistica
 
 - Gli effetti su una statistica agiscono sul suo **contributo** in ogni formula che la legge, non su una formula in particolare: la riga punta alla statistica e vale per qualunque statistica e qualunque derivata (D113). — test: `test_d113_b.py::test_a_factor_on_vit_doubles_its_contribution_in_every_formula`

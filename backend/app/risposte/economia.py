@@ -189,3 +189,60 @@ class ScadenzaRegistrata(Forma):
     scadenza: Scadenza
     scatti: int
     pagamento: PagamentoEsito
+
+
+# ---------------------------------------------------------------- il guadagno (D610)
+
+class QuotaGuadagno(Forma):
+    chiave: str
+    nome: str
+    valore: float
+
+
+class VoceGuadagnoLetta(Forma):
+    """Quanto vale una voce del guadagno per un portatore, adesso, e di che cosa è fatta."""
+    id: int
+    nome: str
+    descrizione: str
+    formula_testo: str
+    periodo_s: int | None = campo("quanto indietro guarda; vuoto = da sempre")
+    abbozzo: bool
+    valore: float | None = campo("vuoto = la voce non ha una formula (D6)")
+    grandezze: list[QuotaGuadagno] = campo("ciò che la formula legge, nel periodo")
+    fuori: int = campo("le copie vendute nel periodo che non contano: senza un valore di mercato o un costo definito")
+
+
+class CosaMossa(Forma):
+    oggetto_id: int
+    nome: str
+    quantita: int
+    ricevuto: bool
+
+
+class FattoGuadagno(Forma):
+    """Uno scambio, o un movimento fuori da uno scambio, com'è contato per chi si legge."""
+    scambio_id: int | None = campo("vuoto = un movimento fuori da uno scambio: un dono del Master, un bottino")
+    ora_gioco: int | None
+    causa_nome: str
+    controparte: OffertaDa | None = campo("vuoto = il mondo, o chi non c'è più")
+    cose: list[CosaMossa]
+    grandezze: list[QuotaGuadagno]
+    voci: list[int] = campo("le voci a cui conta, per id")
+    fuori: int
+
+
+class CostoDiCioCheHa(Forma):
+    oggetto_id: int
+    nome: str
+    copie: int = campo("dal costo noto")
+    medio: float | None = campo("quanto è costata in media una copia")
+    ignote: int = campo("copie il cui costo non è definito (D6)")
+
+
+class Guadagno(Forma):
+    """D610: il guadagno di un portatore, riletto dal registro."""
+    adesso: int = campo("il presente di chi si legge, da cui si contano i periodi")
+    voci: list[VoceGuadagnoLetta]
+    fatti: list[FattoGuadagno] = campo("dal più recente")
+    altri: int = campo("quanti fatti più vecchi non sono nell'elenco; i valori li contano lo stesso")
+    costi: list[CostoDiCioCheHa]

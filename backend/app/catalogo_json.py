@@ -50,10 +50,11 @@ from sqlalchemy import JSON, Boolean, Float, Integer, String, Table, and_, delet
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import catalogo, mech, modificatori, regole, tipi_voce
+from . import catalogo, mech, modificatori, oggetti, regole, tipi_voce
 from . import derivate as DV
 from . import rarita as RA
 from . import tabelle_nomi as TN
+from . import voci_guadagno as VG
 from .db import Base
 from .models import _STATI_VOCE, _TIPI_VOCE
 
@@ -72,7 +73,8 @@ TIPI_FUORI = ("regno",)
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
           "scala_reputazione", "calendario", "preset", "tipo_legame", "rarita", "slot",
-          "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze")
+          "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze",
+          "voce_guadagno")  # D610 (revisione 0154)
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -152,6 +154,7 @@ FUORI = frozenset((
     "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato
     "scambio_riga",  # D619 (revisione 0150): le righe del prezzo di uno scambio avvenuto
     "pressione", "pressione_ritocco",  # D607 (revisione 0153): la pressione dei mercati e le sue correzioni
+    "costo_medio",  # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 
@@ -712,6 +715,11 @@ class _Importa:
                 t = _t(tipo)
                 attuale = dict(self.db.execute(select(t).where(t.c.voce_id == vid)).mappings().one())
                 valori = self.riga(t, dati, salta=("voce_id", "sottotipo"), esistente=attuale)
+                if tipo == "voce_guadagno" and valori.get("formula") is not None:
+                    try:
+                        VG.valida(valori["formula"])
+                    except VG.VoceGuadagnoNonValida as ex:
+                        raise _Errore(str(ex)) from None
                 if tipo == "abilita" and "mech" in valori and valori["mech"] is not None:
                     _, errs = mech.parse(valori["mech"])
                     if errs:
@@ -1191,7 +1199,8 @@ def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = F
         # apre la transazione vera; i SAVEPOINT delle voci stanno dentro e il rollback finale li toglie tutti.
         r = _t("regola")
         db.execute(update(r).where(r.c.chiave.is_(None)).values(valore=r.c.valore))
-        imp.esegui()
+        with oggetti.se_cambiano_le_monete(db):  # il file può spostare le categorie degli oggetti
+            imp.esegui()
         rapporto = imp.rapporto(False)
         if applica and not rapporto["errori"]:
             db.commit()

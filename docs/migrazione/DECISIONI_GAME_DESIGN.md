@@ -6235,6 +6235,8 @@ L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011):
 
 ## D610 — Il guadagno è una lettura del registro
 
+> **Precisata da D632.** Che cos'è una voce, le cinque grandezze e il tetto di un incasso.
+
 L'autore (21/12): «Kelvin che compra e vende in quel modo è ovviamente chi sta guadagnando, ma un fabbro che forgia la
 spada dovrebbe valutare il guadagno sul costo delle materie prime e della manodopera». Poi la scelta: «Una lettura, voci
 del Master».
@@ -6252,6 +6254,9 @@ del Master».
 ---
 
 ## D611 — Le passive che crescono con il commercio sono status
+
+> **Precisata da D633, D634 e D635.** Quando scatta l'innesco, da dove viene la forza, e che cosa succede a una riga
+> sul Commercio.
 
 L'autore (21/12): «In futuro potrei volere delle passive che aumentano o diminuiscono il loro potere in base al numero
 di monete possedute, scambiate o guadagnate […] si sta sempre parlando di un gioco in cui la classe mercante può
@@ -6479,3 +6484,55 @@ intervallo) o n (Intervallo spezzato a sessioni) con un controllo sui giorni e u
   a zero la pressione si ferma; se l'orologio è tornato indietro non si riassorbe nulla.
 - **Limite accettato**: se il Master cambia a mano gli abitanti di un luogo, il conto rifatto dal registro usa il
   valore di oggi.
+
+---
+
+## D632 — Una voce del guadagno è una voce del catalogo, e il tetto è il valore di mercato di quel momento
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Tipo nuovo del catalogo» e «Colonna nuova sui movimenti». Precisa
+D610:
+
+- **Una voce del guadagno è una voce del catalogo**, con un nome, una formula e un periodo (vuoto = da sempre). Il
+  Master ne scrive quante vuole.
+- **La formula mette insieme cinque grandezze**: incassato vendendo, costo di ciò che si è venduto, speso comprando,
+  ricevuto senza dare oggetti, pagato senza ricevere oggetti.
+- **Il tetto di un incasso** è quanto valeva sul mercato, in quel momento e in quel luogo, ciò che si è venduto. Il
+  registro lo conserva. Di ciò che è avvenuto prima non si sa: resta non definito (D6), e non conta come vendita.
+- **Il fabbro di D610 arriva con il crafting** (D162, D167). Alla domanda se costruire adesso una «Lavorazione», che
+  trasforma i materiali in un oggetto, l'autore (22/12): «No, con il crafting». Il costo fatto di materie prime e
+  manodopera è un requisito del crafting. Fino ad allora un oggetto forgiato, dato a mano dal Master, costa quanto il
+  suo valore: il fabbro che lo vende a quel prezzo risulta guadagnare zero.
+
+---
+
+## D633 — L'innesco dello scambio scatta a ogni scambio, per tutte e due le parti
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Ogni scambio, tutte e due le parti». Precisa D611:
+
+- **«Alla conclusione di uno scambio» vale per ogni scambio**: una vendita, un prezzo scritto a mano, un dono accettato,
+  un pagamento a scadenza. Scatta una volta per scambio, per chi dà e per chi riceve.
+- **Anche annullare uno scambio lo fa scattare**: così ciò che dipende dal guadagno torna al suo valore.
+- **Conseguenza nota**: un'abilità che dà un premio fisso a ogni scambio si può ripetere passandosi una moneta. Chi
+  scrive l'abilità ne tiene conto; un premio che viene da una voce del guadagno non ha questo problema.
+
+---
+
+## D634 — La forza di uno status può venire da una voce del guadagno
+
+L'autore (22/12) ha scelto fra le opzioni proposte: una base di formula «Voce del guadagno», con un minimo e un tetto.
+Precisa D611:
+
+- **Pezzo nuovo**: un'abilità che applica uno status può prenderne la forza da una voce del guadagno di chi la possiede,
+  «1 ogni N», con un minimo e un tetto facoltativi.
+- Lo status si aggiorna in su e in giù senza accumulare copie: l'abilità lo toglie e lo riapplica.
+
+---
+
+## D635 — Una riga che porterebbe il guadagno nel Commercio non vale, e si dice perché
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Avvisa, e quella riga non vale». Precisa D611 e D606:
+
+- Il Master può scrivere uno status che dipende dal guadagno e cambia il Commercio: **chi lo scrive è avvisato, e quella
+  riga non conta**, con il motivo accanto al numero. Tutto il resto dello status vale.
+- Vale anche per le **vie indirette**: uno status che ne porta un altro, un'abilità concessa da uno status, una
+  condizione che guarda uno status così.

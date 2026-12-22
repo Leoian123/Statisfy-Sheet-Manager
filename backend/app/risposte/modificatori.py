@@ -73,6 +73,14 @@ class VocabolarioModContributo(Forma):
     parametri: list[VocabolarioModContributoParametri]
 
 
+class VocabolarioModDalGuadagno(Forma):
+    """D611: ciò che dipende dal guadagno. Una riga portata da una di queste `voci` su una di queste `statistiche` (quelle
+    con il flag `commercio`) non vale, e il `motivo` lo dice."""
+    voci: list[int]
+    statistiche: list[int]
+    motivo: str
+
+
 class VocabolarioMod(Forma):
     """Da dove un editor sceglie: i vocabolari chiusi e le voci del catalogo."""
     tipi: list[VocabolarioModTipi]
@@ -91,6 +99,7 @@ class VocabolarioMod(Forma):
                                                  "Se il server non li manda, l'editor li legge dal catalogo degli "
                                                  "status.")
     etichette: list[VocabolarioModMiracoli] = forse("D477: le etichette contro cui una riga può valere")
+    dal_guadagno: VocabolarioModDalGuadagno
     contributo: VocabolarioModContributo = forse("D113 §5: i parametri del contributo di una statistica (fattore: "
                                                  "di base 1; divisore: quello della formula)")
 

@@ -1,6 +1,6 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
    Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Etichette (D368) · Elenchi (D535) · Dotazioni (D527) · Titoli · Talenti · Classi · Razze · Oggetti ·
-   Categorie degli oggetti · Preset dei PNG (D515) · Bestiario · Gruppi · Calendari (D380) · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
+   Categorie degli oggetti · Guadagno (D610) · Preset dei PNG (D515) · Bestiario · Gruppi · Calendari (D380) · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Bestiario } from "./catalogo/Bestiario";
@@ -11,6 +11,7 @@ import { DaCompletare } from "./catalogo/DaCompletare";
 import { Dotazioni } from "./catalogo/Dotazioni";
 import { Elenchi } from "./catalogo/Elenchi";
 import { Etichette } from "./catalogo/Etichette";
+import { VociGuadagno } from "./catalogo/VociGuadagno";
 import { Gruppi } from "./catalogo/Gruppi";
 import { ImportExport } from "./catalogo/ImportExport";
 import { Magia } from "./catalogo/Magia";
@@ -39,6 +40,7 @@ const SEZIONI = [
   { key: "razze", label: "Razze", titolo: "Razze: altri nomi, bonus, abilità e status che concedono", vista: Razze },
   { key: "oggetti", label: "Oggetti", titolo: "Oggetti: categorie, slot, requisiti, valore, peso; dare a un PG, a un PNG o a una creatura", vista: Oggetti },
   { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori", vista: CategorieOggetti },
+  { key: "guadagno", label: "Guadagno", titolo: "Le voci del guadagno: che cosa sommano del registro degli scambi, e su quale periodo", vista: VociGuadagno },
   { key: "preset", label: "Preset", titolo: "I preset dei PNG: fasce, scale, nomi, spunti e pezzi per id, ambito, FONTE e PROPOSTA (D515)", vista: Preset },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
   { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature", vista: Gruppi },
