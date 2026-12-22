@@ -219,18 +219,22 @@ def test_l_esemplare_che_diventa_png_passa_le_sue_copie(client, master, p2):
 
 
 def test_la_causa_di_chi_da_per_una_via_generica(client, master):
-    """Il `dai` di un tipo di voce (richieste, missioni, offerte) trova la causa di chi sta dando; senza, è il Master."""
+    """Il `dai` di un tipo di voce (richieste, missioni, offerte) trova la causa di chi sta dando; senza una causa
+    dichiarata non dà nulla, invece di segnare il movimento come del Master."""
     oid = nuovo(client, master, nome="Medaglia", impilabile=True)["id"]
     ultimo = _ultimo_id()
     with SessionLocal() as db:
         pg = db.get(Character, KELVIN)
-        RC.dai_voce(db, pg, oid, quantita=2)
+        with pytest.raises(TypeError, match="chiede una causa"):
+            RC.dai_voce(db, pg, oid, quantita=2)
+        db.rollback()
+        pg = db.get(Character, KELVIN)
         with registro.per(db, registro.Causa("missione")):
             RC.dai_voce(db, pg, oid, quantita=1)
             assert registro.in_corso(db).tipo == "missione"
         assert registro.in_corso(db) is None
         db.commit()
-    assert [(m.quantita, m.causa) for m in _dopo(ultimo, oid)] == [(2, "master"), (1, "missione")]
+    assert [(m.quantita, m.causa) for m in _dopo(ultimo, oid)] == [(1, "missione")]
     _torna()
 
 

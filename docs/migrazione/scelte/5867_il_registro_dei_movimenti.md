@@ -13,7 +13,7 @@
 5870. **Il registro non fa nascere la sessione del tavolo**: se la sua riga non c'è ancora (il seme dà la dotazione prima della
   campagna), sessione e ora restano vuote, cioè «non si sa».
 5871. **Chi dà per una via generica trova la causa di chi sta dando** (una richiesta, una missione, un'offerta): la via è la
-  stessa per ogni tipo di voce, e solo gli oggetti la leggono. Senza, la causa è la mano del Master.
+  stessa per ogni tipo di voce, e solo gli oggetti la leggono. Senza una causa dichiarata la via rifiuta (corretta il 21/12: prima segnava «master»).
 5872. **Un'offerta accettata apre uno scambio** che raggruppa i suoi movimenti, con il luogo vuoto. È ciò che è avvenuto
   (D605-T); il prezzo e il luogo arrivano con le tappe dopo.
 5873. **L'esemplare che diventa un PNG non riscrive il registro**: le righe di prima restano dell'esemplare, e una rettifica per

@@ -363,9 +363,9 @@ def _registra_tipi() -> None:
 
     def _dai_oggetto(db, pg, vid, *, livello, applicata_da, quantita=1):
         note: list[str] = []
-        # D609: la causa è quella di chi sta dando (una richiesta, una missione, un'offerta); senza, la mano del Master
-        causa = registro.in_corso(db) or registro.Causa("master", autore_id=applicata_da)
-        oggetti.dai(db, pg, vid, quantita, note=note, causa=causa)
+        # D609: la causa è quella di chi sta dando (una richiesta, una missione, un'offerta), dichiarata con
+        # `registro.per`. Senza, `oggetti.dai` rifiuta: nessun ripiego, o una via nuova finirebbe segnata «master».
+        oggetti.dai(db, pg, vid, quantita, note=note, causa=registro.in_corso(db))
         return note
 
     def _dai_abilita(db, pg, vid, *, applicata_da):  # D262: un'abilità del catalogo, al grado I (app/pg_abilita.py)
