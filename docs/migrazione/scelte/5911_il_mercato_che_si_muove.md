@@ -1,8 +1,8 @@
-# Scelte tecniche: Il mercato che si muove (D624–D627, 22/12) (5911–5919)
+# Scelte tecniche: Il mercato che si muove (D624–D627, 22/12) (5911–5920)
 
 [Indice delle scelte](INDICE.md). Testo immutabile: si correggono solo i rimandi rotti (skill /rime).
 
-### Il mercato che si muove (D624–D627, 22/12) (5911–5919)
+### Il mercato che si muove (D624–D627, 22/12) (5911–5920)
 
 5911. **Il mercato ha un modulo e delle rotte sue** (`app/mercato.py`, `routers/mercato.py`), e nel prezzo e nello
   scambio entra in tre punti soli: lavori in parallelo toccano gli stessi file il meno possibile.
@@ -19,3 +19,6 @@
   sono valori di partenza provvisori (D26).
 5919. **L'interfaccia è stata provata con due server temporanei** (8061 e 5191) su un DB di prova fuori da `backend/`;
   non sono rimasti in `.claude/launch.json`.
+5920. **Il riassorbimento è una lista di tratti di tempo** (D626), ognuno con la sua durata e il suo giro: oggi la
+  lista ha sempre un tratto solo, e nessun risultato cambia. Il conto rifatto dal registro ridà lo stesso numero solo
+  se ciò che ha cambiato il giro è scritto con le sue date: una misura cambiata a mano non ha data, e vale quella di oggi.

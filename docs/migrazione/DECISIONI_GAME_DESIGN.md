@@ -6420,9 +6420,12 @@ L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
 
 ## D626 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
 
-L'autore (22/12), sulla formula del giro: deve poter cambiare, perché una stagione del raccolto o un bravo
-amministratore (anche un giocatore) devono poter incidere su commercio e raccolto; poi «possiamo ignorare la cosa
-adesso e ritoccare dopo?». Sul riassorbimento: «Rendi il conto una lista di conti a cui puoi passare 1 (l'intero
+L'autore (22/12), sulla formula del giro: «la formula deve poter cambiare in base ad un'eventuale passiva di
+organizzazione (che ne so "stagione del raccolto" il regno di Valeria produce il doppio di scorte fino a data x) o in
+base alle abilità di chi lo amministra. In minima parte certo, ma se iniziamo a mascherare l'emergenza da motore,
+finiamo per scrivere un simulatore»; poi «possiamo ignorare la cosa adesso e ritoccare dopo? Perché è plausibile che un
+giocatore che voglia fare l'amministratore reale vorrebbe avere impatto direttamente, anche se in minima parte sulle
+statistiche di commercio e raccolto». Sul riassorbimento: «Rendi il conto una lista di conti a cui puoi passare 1 (l'intero
 intervallo) o n (Intervallo spezzato a sessioni) con un controllo sui giorni e un taglio netto se si sfora», con
 «Sessioni inteso come spezzone temporali». Precisa D607:
 

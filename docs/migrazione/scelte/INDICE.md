@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5919: il prossimo comincia da 5920), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5920: il prossimo comincia da 5921), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -117,7 +117,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5879–5888 | 10 | Pagare in monete (D615, 21/12) (5879–5888) | [5879_pagare_in_monete.md](5879_pagare_in_monete.md) |
 | 5889–5900 | 12 | Il prezzo e lo scambio (D616–D619, 22/12) (5889–5900) | [5889_il_prezzo_e_lo_scambio.md](5889_il_prezzo_e_lo_scambio.md) |
 | 5901–5910 | 10 | Annullare, il cambio di valuta e la sezione Economia (D620–D623, 22/12) (5901–5910) | [5901_annullare_e_cambiare_valuta.md](5901_annullare_e_cambiare_valuta.md) |
-| 5911–5919 | 9 | Il mercato che si muove (D624–D627, 22/12) (5911–5919) | [5911_il_mercato_che_si_muove.md](5911_il_mercato_che_si_muove.md) |
+| 5911–5920 | 10 | Il mercato che si muove (D624–D627, 22/12) (5911–5920) | [5911_il_mercato_che_si_muove.md](5911_il_mercato_che_si_muove.md) |
 
 ## I blocchi scritti solo nei file di passo
 
