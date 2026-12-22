@@ -18,3 +18,4 @@
 5909. **I due lati dello scambio stanno uno sopra l'altro**, non affiancati: affiancati, i menu erano troppo stretti.
 5910. **Due server di prova in `.claude/launch.json`** (`economia-backend` 8101, `economia-frontend` 5193) su un DB di
   prova fuori da `backend/`, per provare l'interfaccia senza toccare il DB vero.
+  **Tolti il 22/12/2026**, a giro di prova finito: puntavano a un DB in una cartella temporanea.
