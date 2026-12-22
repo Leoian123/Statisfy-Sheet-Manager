@@ -28653,6 +28653,17 @@
       ],
       "description": "fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è"
      },
+     "segue": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MercatoSeguito"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = il luogo fa mercato da solo"
+     },
      "ritocco": {
       "anyOf": [
        {
@@ -28674,9 +28685,41 @@
      "pressione",
      "spostamento",
      "torna_in",
+     "segue",
      "ritocco"
     ],
     "description": "Il mercato di una categoria in un luogo, adesso (D607)."
+   },
+   "MercatoSeguito": {
+    "properties": {
+     "luogo": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "ore": {
+      "type": "number",
+      "description": "le ore di viaggio dal mercato grande a qui, con il mezzo più veloce"
+     },
+     "ritorno": {
+      "type": "number"
+     },
+     "sopra": {
+      "type": "number",
+      "description": "di quanto, al massimo, qui una merce vale più che lì, in percentuale"
+     },
+     "sotto": {
+      "type": "number",
+      "description": "di quanto, al massimo, qui una merce vale meno che lì, in percentuale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "luogo",
+     "ore",
+     "ritorno",
+     "sopra",
+     "sotto"
+    ],
+    "description": "Il mercato più grande che un luogo segue (D608, D639)."
    },
    "Merce": {
     "properties": {
@@ -30604,7 +30647,7 @@
      "categorie",
      "regole"
     ],
-    "description": "D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le tre regole)."
+    "description": "D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le regole)."
    },
    "MonetaDiConto": {
     "properties": {

@@ -13,6 +13,15 @@ class RitoccoPressione(Forma):
     at: str | None
 
 
+class MercatoSeguito(Forma):
+    """Il mercato più grande che un luogo segue (D608, D639)."""
+    luogo: Breve
+    ore: float = campo("le ore di viaggio dal mercato grande a qui, con il mezzo più veloce")
+    ritorno: float
+    sopra: float = campo("di quanto, al massimo, qui una merce vale più che lì, in percentuale")
+    sotto: float = campo("di quanto, al massimo, qui una merce vale meno che lì, in percentuale")
+
+
 class MercatoRiga(Forma):
     """Il mercato di una categoria in un luogo, adesso (D607)."""
     luogo: Breve
@@ -23,6 +32,7 @@ class MercatoRiga(Forma):
     pressione: float = campo("valore della merce comprata (più di zero) o venduta (meno di zero) e non ancora riassorbita")
     spostamento: float = campo("di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto")
     torna_in: int | None = campo("fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è")
+    segue: MercatoSeguito | None = campo("vuoto = il luogo fa mercato da solo")
     ritocco: RitoccoPressione | None
 
 
@@ -39,7 +49,7 @@ class CategoriaGiro(Forma):
 
 
 class Mondo(Forma):
-    """D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le tre regole)."""
+    """D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le regole)."""
     ora: int = campo("l'ora dell'orologio del mondo a cui la pressione è calcolata")
     righe: list[MercatoRiga]
     misure: list[MisuraTaglia]

@@ -448,6 +448,10 @@ ECONOMIA: dict[str, tuple] = {
     "mercato_taglia_riferimento": (1000.0, 0.000001, 1000000000.0, "Mercato: taglia di riferimento",
                                    "Il giro scritto su una categoria è quello di un luogo di questa taglia: un luogo "
                                    "grande il doppio gira il doppio"),
+    # D608, D639 (tappa 8): valore di partenza provvisorio (D26), preso da A011
+    "mercato_costo_viaggio": (0.25, 0.0, 100.0, "Mercato: costo di un'ora di viaggio",
+                              "In un luogo collegato a un mercato più grande il valore di una merce non si scosta da "
+                              "quello del grande più di questa percentuale per ogni ora di viaggio"),
 }
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,

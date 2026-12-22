@@ -242,6 +242,26 @@ def _del_luogo(db: Session, luogo: Possedimento | None) -> list[dict]:
     return out
 
 
+def _segue(db: Session, luogo: Possedimento | None, o: Oggetto, base: Fraction, qui: Fraction) -> list[dict]:
+    """**Il mercato piccolo segue quello grande** (D608, D639): se il valore di qui (`qui`, senza il ritocco) esce dalla
+    fascia del mercato di riferimento, la riga che ve lo riporta, in percentuale della base come le altre. Il valore del
+    grande è quello di adesso, con la sua pressione; di lui non si guarda che cosa segue (un passo solo). Vuota se il
+    valore sta nella fascia, se l'oggetto non ha una categoria di mercato (D628) o se il luogo non segue nessuno."""
+    m = mercato.di(db, luogo, o.voce_id)
+    rif = mercato.riferimento(db, m.luogo) if m is not None and base > 0 else None
+    la = valore_di_mercato(db, o, rif.luogo, _da_solo=True) if rif is not None else None
+    if la is None:
+        return []
+    basso, alto = rif.fascia(la.valore)
+    nuovo = max(basso, min(alto, qui))
+    if nuovo == qui:
+        return []
+    return [{"tipo": "aumenta", "effetto": calcolo.PERMANENTE, "valore": round(float((nuovo - qui) / base * 100), _CIFRE),
+             "origine": {"tipo": "possedimento", "id": rif.luogo.id,
+                         "nome": f"Segue il mercato di {rif.luogo.nome}, a {testo(rif.ore if nuovo < qui else rif.ritorno)} "
+                                 "ore"}}]
+
+
 def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto, valore: Fraction, pavimento: Fraction,
              quantita: int | None, compra: bool, corso: dict | None) -> tuple[list[Riga], Fraction, bool] | None:
     """**Il mercato** (D607, app/mercato.py): il fattore per ciò che nel luogo si è comprato e venduto, dopo il
@@ -285,13 +305,14 @@ def _mercato(db: Session, luogo: Possedimento | None, o: Oggetto, valore: Fracti
 
 def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None, *,
                       ritocco: Ritocco | None = None, quantita: int | None = None, compra: bool = True,
-                      corso: dict | None = None) -> Stima | None:
+                      corso: dict | None = None, _da_solo: bool = False) -> Stima | None:
     """**Quanto vale una copia di `o` nel `luogo`**, con le righe che lo spiegano; `None` se l'oggetto non ha un
     valore, né scritto né dalla rarità (D6): allora non c'è un prezzo stimato. Una valuta vale il cambio del regno del
     luogo, altrimenti quanto dice la sua definizione, senza altre righe (D605).
 
     `quantita` e `compra` dicono l'ordine di chi agisce: il valore è allora quello medio di una copia di quell'ordine,
-    lungo la pendenza del mercato (D607); `corso` è la pressione delle voci già contate dello stesso scambio."""
+    lungo la pendenza del mercato (D607); `corso` è la pressione delle voci già contate dello stesso scambio.
+    `_da_solo` = senza guardare il mercato più grande che il luogo segue (D608: un passo solo)."""
     v = oggetti.derivati(o)["valori"]["valore"]
     nome = o.voce.nome
     if o.voce_id in {x.voce_id for x in oggetti.oggetti_valuta(db)}:
@@ -315,6 +336,8 @@ def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None
     if rid is not None:
         mods += _del_regno(db, rid, o)
     mods += _del_luogo(db, luogo)
+    if not _da_solo:
+        mods += _segue(db, luogo, o, base, frazione(round(calcolo.calcola(float(base), mods)["valore"], _CIFRE)))
     if ritocco is not None:
         mods.append({"tipo": ritocco.tipo, "effetto": calcolo.IN_CORSO, "valore": ritocco.valore,
                      "origine": {"tipo": "master", "id": None, "nome": f"Ritocco del Master: {ritocco.motivo.strip()}"}})

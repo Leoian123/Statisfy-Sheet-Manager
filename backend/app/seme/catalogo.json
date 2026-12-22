@@ -91,6 +91,7 @@
   "magia_ricarica_minima": 1.0,
   "magia_via_traversa": 1.0,
   "magia_zona_sintonia": 2.0,
+  "mercato_costo_viaggio": 0.25,
   "mercato_scorta_giorni": 14.0,
   "mercato_taglia_riferimento": 1000.0,
   "mercato_tetto": 50.0,

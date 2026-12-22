@@ -4515,7 +4515,20 @@ export interface components {
             spostamento: number;
             /** @description fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è */
             torna_in: number | null;
+            /** @description vuoto = il luogo fa mercato da solo */
+            segue: components["schemas"]["MercatoSeguito"] | null;
             ritocco: components["schemas"]["RitoccoPressione"] | null;
+        };
+        /** @description Il mercato più grande che un luogo segue (D608, D639). */
+        MercatoSeguito: {
+            luogo: components["schemas"]["Breve"];
+            /** @description le ore di viaggio dal mercato grande a qui, con il mezzo più veloce */
+            ore: number;
+            ritorno: number;
+            /** @description di quanto, al massimo, qui una merce vale più che lì, in percentuale */
+            sopra: number;
+            /** @description di quanto, al massimo, qui una merce vale meno che lì, in percentuale */
+            sotto: number;
         };
         /** @description Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa). */
         Merce: {
@@ -4866,7 +4879,7 @@ export interface components {
         Modo: "aggiungi" | "solo" | "togli";
         /** @enum {string} */
         ModoParte: "aggiunge" | "sostituisce";
-        /** @description D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le tre regole). */
+        /** @description D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le regole). */
         Mondo: {
             /** @description l'ora dell'orologio del mondo a cui la pressione è calcolata */
             ora: number;

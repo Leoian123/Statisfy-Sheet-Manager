@@ -7,8 +7,8 @@
   ritorno, che allora vale lei (`ore_fra`). Così un percorso simmetrico si scrive una volta, e uno in salita o
   controcorrente si scrive due volte. Passare a righe sempre simmetriche o sempre orientate tocca solo questo modulo.
 - **Sono dati da leggere e da proporre**: «Il tempo passa» con il viaggio propone le ore (`proposta`), che il Master
-  cambia. Nessun pezzo ne dipende e nessun controllo li lega a una mappa: la mappa futura (punto aperto) potrà
-  incapsularli o sostituirli.
+  cambia. Li legge anche il mercato (`mercato.riferimento`, D608), quando ci sono e senza pretenderli. Nessun controllo
+  li lega a una mappa: la mappa futura (punto aperto) potrà incapsularli o sostituirli.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -167,6 +167,20 @@ def ore_fra(db: Session, da_id: int, a_id: int, mezzo_id: int) -> tuple[float, b
         if d is not None:
             return d.ore, diretta
     return None
+
+
+def collegati(db: Session, possedimento_id: int) -> set[int]:
+    """I possedimenti a cui una distanza scritta lega questo, in un verso o nell'altro."""
+    return {x for r in db.execute(select(Distanza.da_id, Distanza.a_id).where(
+        or_(Distanza.da_id == possedimento_id, Distanza.a_id == possedimento_id))) for x in r} - {possedimento_id}
+
+
+def ore_minime(db: Session, da_id: int, a_id: int) -> float | None:
+    """Le ore da `da_id` ad `a_id` con il mezzo più veloce fra quelli scritti; None se nessuna distanza li lega."""
+    mezzi_ = db.scalars(select(Distanza.mezzo_id).where(or_(
+        (Distanza.da_id == da_id) & (Distanza.a_id == a_id), (Distanza.da_id == a_id) & (Distanza.a_id == da_id)))
+        .distinct())
+    return min((t[0] for m in mezzi_ if (t := ore_fra(db, da_id, a_id, m)) is not None), default=None)
 
 
 def proposta(db: Session, da_id, a_id, mezzo_id) -> dict:

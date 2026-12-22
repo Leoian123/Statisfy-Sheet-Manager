@@ -3208,8 +3208,8 @@ class MezzoViaggio(Base):
 class Distanza(Base):
     """**Una distanza fra due possedimenti** (D510; revisione 0124), facoltativa: da `da_id` ad `a_id` con il mezzo
     `mezzo_id` servono `ore` ore. Una riga sola vale anche al ritorno, finché il Master non scrive la riga del ritorno
-    (app/viaggi.py). Un dato da leggere e da proporre: nessun altro pezzo ne dipende (la mappa futura potrà
-    incapsularlo)."""
+    (app/viaggi.py). Un dato da leggere e da proporre; lo legge anche il mercato, quando c'è (D608). La mappa futura
+    potrà incapsularlo."""
     __tablename__ = "distanza"
     __table_args__ = (UniqueConstraint("da_id", "a_id", "mezzo_id"),
                       CheckConstraint("da_id <> a_id", name="luoghi"),

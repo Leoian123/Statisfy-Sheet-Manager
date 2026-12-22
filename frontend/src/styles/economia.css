@@ -65,6 +65,7 @@ button.ec-reg-h:hover .ec-reg-t { color: var(--gold); }
 .ec-mondo-tab th, .ec-mondo-tab td { padding: 4px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: baseline; font-weight: normal; }
 .ec-mondo-tab thead th { border-top: 0; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .ec-mondo-tab .ec-n { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+.ec-mondo-segue { display: block; }
 .ec-mondo-tab tr.is-mosso th[scope="row"] { color: var(--gold); }
 .ec-su { color: var(--bad); }
 .ec-giu { color: var(--good); }

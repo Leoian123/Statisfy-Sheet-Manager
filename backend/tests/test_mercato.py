@@ -633,7 +633,7 @@ def test_la_vista_mondo_e_del_master_e_il_giocatore_vede_solo_la_riga(client, ma
     assert "3" not in riga["testo"]
     vista = _ok(client.get(M, headers=master))
     assert vista["regole"] == {k: float(R(SessionLocal(), k)) for k in (
-        "mercato_scorta_giorni", "mercato_tetto", "mercato_taglia_riferimento")}
+        "mercato_scorta_giorni", "mercato_tetto", "mercato_taglia_riferimento", "mercato_costo_viaggio")}
     assert next(x for x in vista["categorie"] if x["id"] == m["cat"])["giro"] == _in_valore(SessionLocal(), m, Fraction(str(GIRO_ARMI)))
     assert next(x for x in vista["misure"] if x["nome"] == "Abitanti")["peso"] == 1
 

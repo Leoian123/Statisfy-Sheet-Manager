@@ -1504,6 +1504,8 @@ Parte tecnica di **D509** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md))
 
 ## D510-T — Il tempo, la luna e le strade (parte tecnica)
 
+> **Precisata da D639-T**: le distanze le legge anche il mercato, quando ci sono.
+
 Parte tecnica di **D510** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
 
 **Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0124).**
@@ -3631,6 +3633,37 @@ richiesta di una rata intera, e la somma degli arretrati superava il debito.
 - **Le rate intere** (lettura 13 di D627) stanno sempre dentro il dovuto: con un residuo che non è un multiplo della
   rata, prima potevano passarlo.
 - Un pagamento senza residuo (una paga, un tributo) non cambia: ogni scatto non pagato è un arretrato suo.
+
+---
+
+## D639-T — I luoghi collegati, costruiti (tappa 8 di D613)
+
+Realizza **D608** e **D639** (lo strato 3 di [A011](../artefatti/A011_economia_schema.html)); precisa **D631** e
+**D510-T**. **Nessuna revisione e nessuna tabella**: legge le distanze che il Master scrive già (D510).
+
+- **Chi si segue** (`mercato.riferimento`, il solo punto che lo dice; un giorno lo dirà la mappa): fra i luoghi legati da
+  una distanza al luogo di mercato, quello di taglia maggiore, se è più grande di lui. Le ore sono quelle del mezzo più
+  veloce, nel verso in cui la merce viaggerebbe.
+- **La fascia**: il valore del grande, meno le ore del ritorno e più le ore dell'andata, ognuna per la regola nuova
+  `mercato_costo_viaggio` (0,25% per ora, provvisorio, D26).
+- **Nel prezzo è una riga del passo «valore»** (`prezzi._segue`): «Segue il mercato di Lumengarde, a 16 ore», una
+  percentuale che si somma alle altre. C'è solo se il valore del luogo esce dalla fascia. Il peso di una copia sulla
+  pressione (D637-T) e il valore di mercato nel registro la contano senza altro codice.
+- **Il ritocco del Master vale sopra la fascia**: non lo si annulla. Il pavimento e la pressione del luogo vengono dopo.
+- **La vista Mondo** dice sotto il nome del luogo chi segue, a quante ore ed entro quanto.
+- **Corregge A011**, che dava sempre il prezzo del grande più il viaggio («+4%»): così ciò che il luogo produce non
+  contava, e una distanza lunga scritta per un viaggio avrebbe alzato tutti i prezzi.
+- *Da confermare* (letture di chi ha costruito):
+  44. il valore del grande è quello **di adesso, con la sua pressione**: se a Lumengarde comprano tutte le armi, il prezzo
+      sale anche a Fenn;
+  45. comprare nel luogo piccolo **non muove** il mercato grande;
+  46. la pressione del luogo piccolo si muove attorno al valore che segue, e **può uscire dalla fascia** finché non si
+      riassorbe: un ordine grosso scuote ancora un villaggio;
+  47. **basta una distanza scritta** perché due luoghi siano collegati, anche se il Master l'ha scritta per un viaggio;
+  48. un luogo senza una taglia non segue nessuno, e due luoghi di taglia uguale non si seguono;
+  49. il grande si legge senza guardare chi segue a sua volta (D608: un passo solo).
+- *Costo del cambio.* Tutto sta in `mercato.riferimento` e `prezzi._segue`; i dati non cambiano.
+- *Non costruito.* «Produce» e «cerca» per luogo e non per regno. Catene e percorsi: sono della mappa (D608).
 
 ---
 

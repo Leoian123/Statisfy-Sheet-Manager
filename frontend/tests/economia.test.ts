@@ -5,7 +5,7 @@ import type { MovimentoRegistro, Ricchezza, ScambioContrario } from "../src/api/
 import type { AnteprimaScambio, RigaPrezzo } from "../src/api/offerte.ts";
 import {
   aggiungiRiga, avvisoResto, corpoScambio, daContrario, decidePer, esitoAnteprima, gruppiRighe, importo, parteDaChiave, quantitaValida,
-  numeroScritto, ritoccoValido, scelteLato, statoScambio, testoNumero, testoMovimento, testoPressione, testoRicchezza, testoSpostamento, testoValore,
+  numeroScritto, ritoccoValido, scelteLato, statoScambio, testoNumero, testoMovimento, testoPressione, testoRicchezza, testoSegue, testoSpostamento, testoValore,
   valoreDiMercato,
 } from "../src/lib/economia.ts";
 
@@ -122,6 +122,12 @@ test("D607: lo spostamento del prezzo e la pressione si leggono col loro verso",
   assert.equal(testoPressione(0), "in pari");
   assert.equal(testoNumero(0.125), "0,125");
   assert.equal(testoNumero(28), "28");
+});
+
+test("D608: il luogo che segue un mercato più grande dice chi, quanto dista e di quanto può scostarsi", () => {
+  const s = { luogo: { nome: "Lumengarde" }, ore: 16, ritorno: 16, sopra: 4, sotto: 4 };
+  assert.equal(testoSegue(s), "segue Lumengarde (16 ore): ±4%");
+  assert.equal(testoSegue({ ...s, ritorno: 20, sotto: 5 }), "segue Lumengarde (16 ore, 20 al ritorno): fra −5% e +4%");
 });
 
 test("D607: un peso o un giro vuoto si toglie, e scritto deve essere più di zero", () => {

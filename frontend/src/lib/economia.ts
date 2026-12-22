@@ -169,6 +169,13 @@ export function testoPressione(valore: number): string {
   return `${cifre(Math.abs(x))} ${x > 0 ? "in acquisti" : "in vendite"}`;
 }
 
+/** Il mercato più grande che un luogo segue (D608): chi, quanto dista e di quanto i prezzi possono scostarsene. */
+export function testoSegue(s: { luogo: { nome: string }; ore: number; ritorno: number; sopra: number; sotto: number }): string {
+  const ore = s.ore === s.ritorno ? `${cifre(s.ore)} ore` : `${cifre(s.ore)} ore, ${cifre(s.ritorno)} al ritorno`;
+  const quanto = s.sopra === s.sotto ? `±${cifre(s.sopra)}%` : `fra −${cifre(s.sotto)}% e +${cifre(s.sopra)}%`;
+  return `segue ${s.luogo.nome} (${ore}): ${quanto}`;
+}
+
 /** Un numero del mercato (un valore, una regola): fino a due decimali, tre per i numeri sotto l'unità. */
 export const testoNumero = (x: number): string => cifre(x, Math.abs(x) < 1 ? 3 : 2);
 

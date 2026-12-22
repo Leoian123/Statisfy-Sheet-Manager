@@ -7,7 +7,7 @@
 import { useCallback, useState } from "react";
 import { errorText } from "../../api/client";
 import { economiaApi, type MercatoRiga, type Mondo as Dati } from "../../api/economia";
-import { numeroScritto, testoNumero, testoPressione, testoSpostamento, valoreDiMercato } from "../../lib/economia";
+import { numeroScritto, testoNumero, testoPressione, testoSegue, testoSpostamento, valoreDiMercato } from "../../lib/economia";
 import { durataBreve, testoOrologio } from "../../lib/missioni";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
@@ -86,11 +86,11 @@ export function Mondo() {
           <thead><tr><th scope="col">Luogo</th><th scope="col">Categoria</th><th scope="col" className="ec-n" title="Quanto vale la merce che il luogo scambia da solo in un giorno, nella moneta di conto">Giro al giorno</th>
             <th scope="col" className="ec-n" title={`Il giro di ${testoNumero(reg.mercato_scorta_giorni ?? 0)} giorni`}>Scorta</th><th scope="col" className="ec-n">Pressione</th>
             <th scope="col" className="ec-n" title={`Fra −${testoNumero(reg.mercato_tetto ?? 0)}% e +${testoNumero(reg.mercato_tetto ?? 0)}%`}>Prezzo</th><th scope="col" className="ec-n">Torna in</th><th scope="col" aria-label="Azioni" /></tr></thead>
-          <tbody>{righe.map((r) => {
+          <tbody>{righe.map((r, i) => {
             const k = chiave(r);
             return [
               <tr key={k} className={r.pressione !== 0 ? "is-mosso" : undefined}>
-                <th scope="row" className="small">{r.luogo.nome}</th><td className="small">{r.categoria.nome}</td>
+                <th scope="row" className="small">{r.luogo.nome}{r.segue && righe[i - 1]?.luogo.id !== r.luogo.id && <span className="xs muted ec-mondo-segue" title="Il valore delle merci qui non si scosta da quello del mercato più grande oltre il costo del viaggio">{testoSegue(r.segue)}</span>}</th><td className="small">{r.categoria.nome}</td>
                 <td className="ec-n">{testoNumero(r.giro)}</td><td className="ec-n">{testoNumero(r.scorta)}</td>
                 <td className="ec-n">{testoPressione(r.pressione)}</td>
                 <td className={`ec-n${r.spostamento > 0 ? " ec-su" : r.spostamento < 0 ? " ec-giu" : ""}`}>{testoSpostamento(r.spostamento)}</td>
@@ -116,7 +116,7 @@ export function Mondo() {
           </div>
         </div>
         <p className="xs muted">Giro di un luogo = taglia × giro della categoria ÷ {testoNumero(reg.mercato_taglia_riferimento ?? 0)}. Scorta = giro × {testoNumero(reg.mercato_scorta_giorni ?? 0)} giorni.
-          Il prezzo si sposta di pressione ÷ scorta, fino a ±{testoNumero(reg.mercato_tetto ?? 0)}%. I tre numeri sono regole dell'economia e si cambiano fra le regole.</p>
+          Il prezzo si sposta di pressione ÷ scorta, fino a ±{testoNumero(reg.mercato_tetto ?? 0)}%. Un luogo con una distanza verso uno più grande ne segue i prezzi, entro {testoNumero(reg.mercato_costo_viaggio ?? 0)}% per ogni ora di viaggio. Questi numeri sono regole dell'economia e si cambiano fra le regole.</p>
         <div className="row"><button type="button" className="btn tv-mini" onClick={async () => {
           setErr(null);
           try { const r = await economiaApi.ricostruisci(); setDati(r.mondo); toast("MONDO", [`Pressione ricostruita dal registro: ${r.righe} ${r.righe === 1 ? "mercato mosso" : "mercati mossi"}`], { gold: true }); } catch (e) { setErr(errorText(e)); }

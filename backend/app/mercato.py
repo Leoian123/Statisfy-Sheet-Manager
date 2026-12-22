@@ -1,4 +1,4 @@
-"""**Il mercato che si muove da solo** (D607, D605-T; tappa 6 del motore economico, D613; strati 1 e 2 di A011).
+"""**Il mercato che si muove da solo** (D607, D608, D605-T; tappe 6 e 8 del motore economico, D613; A011).
 
 Nessuno commercia per conto suo: gli attori che non si vedono sono una cosa sola, **il giro d'affari del luogo**.
 
@@ -28,6 +28,10 @@ Nessuno commercia per conto suo: gli attori che non si vedono sono una cosa sola
   (`tratti`: quanti secondi, a quale giro): oggi è sempre uno solo. La somma dei tratti non supera mai il tempo
   trascorso (l'ultimo si taglia), ciò che non coprono usa il giro di base, e la pressione arrivata a zero si ferma.
   Se l'orologio è tornato indietro non si riassorbe nulla.
+- **Il mercato piccolo segue quello grande** (`riferimento`, D608, D639): un luogo di mercato legato da una distanza a uno
+  di taglia maggiore ne segue i prezzi. Il valore di una merce lì non si scosta da quello del grande più di quanto
+  costa il viaggio (`Riferimento.fascia`; la regola `mercato_costo_viaggio`). La fascia entra nel calcolo del valore
+  (`prezzi._segue`), prima della pressione del luogo. Senza una distanza scritta il luogo fa mercato da solo.
 - **La pressione è una memoria**: `calcolata` la rifà dal registro (gli scambi nell'ordine di scrittura, con l'ora
   del mondo di ciascuno) e dai ritocchi del Master (`pressione_ritocco`), `ricostruisci` la riscrive. Annullare uno
   scambio la ricostruisce senza di lui. **Limite**: i tratti passati usano il giro di oggi; se il Master ha cambiato
@@ -45,7 +49,7 @@ from fractions import Fraction
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import adesso, catalogo, oggetti, regole, registro
+from . import adesso, catalogo, oggetti, regole, registro, viaggi
 from .mech import CD_SECONDI
 from .models import (CategoriaOggetto, OggettoCategoria, Possedimento, PossedimentoMisura, Pressione,
                      PressioneRitocco, Scambio, User, Voce, VoceFlag)
@@ -156,6 +160,42 @@ def luogo_di_mercato(db: Session, luogo: Possedimento | None) -> Possedimento | 
         visti.add(c.id)
         c = db.get(Possedimento, c.contenitore_id) if c.contenitore_id else None
     return None
+
+
+@dataclass(frozen=True)
+class Riferimento:
+    """Il mercato più grande che un luogo segue (D608). `ore` = il viaggio da lì a qui, `ritorno` = da qui a lì;
+    `sopra` e `sotto` = quanto costa portare la merce in ognuno dei due versi, come frazione del valore."""
+    luogo: Possedimento
+    ore: Fraction
+    ritorno: Fraction
+    sopra: Fraction
+    sotto: Fraction
+
+    def fascia(self, valore: Fraction) -> tuple[Fraction, Fraction]:
+        """Fra quali valori sta qui ciò che lì vale `valore`: oltre, a qualcuno converrebbe portare la merce (D639)."""
+        return valore * max(Fraction(0), 1 - self.sotto), valore * (1 + self.sopra)
+
+
+def riferimento(db: Session, luogo: Possedimento | None) -> Riferimento | None:
+    """**Il mercato di riferimento di un luogo di mercato, e quanto dista** (D608): fra i luoghi a cui una distanza lo
+    lega, quello di taglia maggiore, se è più grande di lui; a pari taglia il più vicino. **Il solo punto che lo dice**:
+    oggi legge le distanze scritte (`viaggi`), domani la mappa. Vuoto = il luogo fa mercato da solo."""
+    mia = taglia(db, luogo)
+    if mia is None:
+        return None
+    trovati = []
+    for pid in viaggi.collegati(db, luogo.id):
+        altro = db.get(Possedimento, pid)
+        t = taglia(db, altro)
+        if t is not None and t > mia:
+            trovati.append((-t, viaggi.ore_minime(db, pid, luogo.id), pid, altro))
+    if not trovati:
+        return None
+    _, ore, pid, altro = min(trovati, key=lambda x: x[:3])
+    andata, ritorno = frazione(ore), frazione(viaggi.ore_minime(db, luogo.id, pid))
+    costo = _regola(db, "mercato_costo_viaggio") / 100
+    return Riferimento(altro, andata, ritorno, andata * costo, ritorno * costo)
 
 
 def categoria_di_mercato(db: Session, oggetto_id: int, _giri: dict[int, Fraction] | None = None,
@@ -518,8 +558,8 @@ def imposta_peso(db: Session, misura_id: int, valore) -> None:
 
 def mondo(db: Session) -> dict:
     """**La vista Mondo del Master** (A011): per ogni luogo con una taglia e ogni categoria di mercato, il giro, la
-    scorta, la pressione di adesso, lo spostamento del prezzo e fra quanto si riassorbe; più ciò che il Master
-    scrive per farla (i pesi delle misure, i giri delle categorie) e le tre regole."""
+    scorta, la pressione di adesso, lo spostamento del prezzo fra quanto si riassorbe e il mercato più grande che segue;
+    più ciò che il Master scrive per farla (i pesi delle misure, i giri delle categorie) e le regole."""
     g, p = giri(db), pesi(db)
     nomi = {v.id: v.nome for v in db.scalars(select(Voce).where(Voce.tipo.in_(("misura", "categoria_oggetto"))))}
     ultimo: dict[tuple[int, int], PressioneRitocco] = {}
@@ -529,6 +569,10 @@ def mondo(db: Session) -> dict:
     for luogo in db.scalars(select(Possedimento).order_by(Possedimento.nome, Possedimento.id)):
         if taglia(db, luogo) is None:
             continue
+        rif = riferimento(db, luogo)
+        segue = {"luogo": {"id": rif.luogo.id, "nome": rif.luogo.nome}, "ore": float(rif.ore),
+                 "ritorno": float(rif.ritorno), "sopra": float(rif.sopra * 100),
+                 "sotto": float(rif.sotto * 100)} if rif is not None else None
         for cat in sorted(g, key=lambda c: (nomi.get(c, "").lower(), c)):
             m = del_luogo(db, luogo, cat)
             if m is None:
@@ -539,6 +583,7 @@ def mondo(db: Session) -> dict:
                           "giro": float(m.giro), "scorta": float(m.scorta),
                           "pressione": round(float(m.pressione), _CIFRE),
                           "spostamento": round(float(m.spostamento() * 100), 4), "torna_in": m.torna_in,
+                          "segue": segue,
                           "ritocco": {"motivo": r.motivo, "valore": r.valore, "ora_gioco": r.ora_gioco, "at": r.at}
                           if r is not None else None})
     return {"ora": adesso.ora_di_gioco(db), "righe": righe,
@@ -549,4 +594,4 @@ def mondo(db: Session) -> dict:
                           for c in sorted(db.scalars(select(CategoriaOggetto)), key=lambda c: c.voce.nome.lower())
                           if c.voce.stato != "archiviata" or c.voce_id in g],
             "regole": {k: float(_regola(db, k)) for k in ("mercato_scorta_giorni", "mercato_tetto",
-                                                         "mercato_taglia_riferimento")}}
+                                                         "mercato_taglia_riferimento", "mercato_costo_viaggio")}}

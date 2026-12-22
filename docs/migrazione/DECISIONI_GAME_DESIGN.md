@@ -6204,6 +6204,8 @@ L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di ag
 
 ## D608 — Il mercato piccolo segue quello grande
 
+> **Precisata da D639**: di quanto il prezzo si può scostare.
+
 L'autore (21/12): «Possiamo adottare i tre stati prevedendo il futuro contratto della mappa?», poi «Sì, mettilo».
 Precisa D607 e D510:
 
@@ -6550,5 +6552,18 @@ monete l'autore ha risposto (22/12): «Sì, correggi». Corregge D607:
 - **Una copia preme sul mercato di quanto vale.** Venti coltellini da uno premono come una daga da venti.
 - Quanto gira una categoria, la scorta di un luogo e la pressione si leggono in **valore**, nella moneta di conto.
 - **Comprare e rivendere nello stesso luogo perde sempre lo scarto**, anche passando per merci diverse.
+
+---
+
+## D639 — Il mercato piccolo resta entro il costo del viaggio da quello grande
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Entro il costo del viaggio». Precisa D608 e D510:
+
+- **Un luogo che segue un mercato più grande tiene il suo prezzo finché non si scosta troppo.** Il margine è il costo del
+  viaggio fra i due: oltre, a qualcuno converrebbe portare la merce, e il prezzo si ferma lì.
+- Esempio: a Lumengarde una spada vale 50 e il viaggio pesa il 4%. A Fenn sta fra 48 e 52: se da sola varrebbe 40 sale a
+  48, se varrebbe 60 scende a 52.
+- **Ciò che il luogo produce, cerca o rincara conta ancora**, dentro il margine.
+- Un luogo lontanissimo ha un margine così largo che non cambia quasi nulla.
 
 ---
