@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<!-- ARTEFATTO
+id: A005
+tipo: soluzione # stato | soluzione | confronto
+stato: accettato → D561 # attuale | proposta | accettato → Dxxx | realizzato | superato da Axxx
+data: 2026-12-14
+ramo: Post_Migrazione_1
+revisione_schema: 0137
+coppia: —
+decisioni: [D261, D263, D270, D388, D468, D469, D470, D473, D540, D541, D542]
+lato: tecnica
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Istantanee, fattibilità</title>
+<meta name="claude:search" content="Studio di fattibilità tecnico sulle istantanee del tempo asincrono di un gestionale di gioco di ruolo: copie dello stato prese prima di un cambio e lette con il tempo pigro. Mostra una linea del tempo, il percorso di scrittura e di lettura prima e dopo, la mappa dei moduli toccati e le tensioni con la loro soluzione. Pagina su fondo acciaio con accenti rossi, simile a una revisione di architettura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--ink:light-dark(#0b0c0d,#eef1f3);--soft:light-dark(#4a5258,#a9b2b9);--red:#e8251a;--line:light-dark(#b7c0c7,#3a4249)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3.2vw,34px)}h3{font-size:18px;line-height:1.25}
+p{margin:0 0 .8em;max-width:70ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.panel{background:var(--panel)}
+.hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{font-family:"Inter Tight",sans-serif;font-size:clamp(40px,6vw,64px);line-height:1;color:var(--red)}
+.kpis{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:20px}
+.kpis div{font-size:14px;color:var(--soft)}.kpis b{display:block;font:600 30px/1.1 "Inter Tight",sans-serif;color:var(--ink)}
+.nav{display:flex;gap:18px;flex-wrap:nowrap;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.nav a{color:var(--ink);flex:none}
+a{color:inherit}
+figure{margin:0}figcaption{font-size:14px;color:var(--soft);margin-top:8px;max-width:80ch}
+svg{width:100%;height:auto;display:block}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--bg);border:1px solid var(--line);padding:18px}
+.panel .box{border-color:transparent}
+ol,ul{margin:0;padding-left:1.2em}li{margin-bottom:.35em}
+code{font-size:.9em;overflow-wrap:anywhere}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center;font-size:15px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+.bar{height:22px;background:var(--line);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.bar.n i{background:var(--red)}
+.bar span{position:absolute;left:8px;top:1px;font-size:13px;color:var(--bg);mix-blend-mode:normal;white-space:nowrap}
+.legend{font-size:14px;color:var(--soft)}
+.tens{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.t{background:var(--bg);padding:18px;border-top:4px solid var(--line)}
+.t.alta{border-top-color:var(--red)}
+.t small{display:block;color:var(--soft);font-size:13px;margin-bottom:6px}
+.t p{font-size:15px}.t .sol{border-left:3px solid var(--ink);padding-left:10px;font-size:15px}
+.steps{counter-reset:s;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9em);gap:12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+.step .bar{height:14px}
+.ok{list-style:none;padding:0;columns:2 260px}
+.ok li::before{content:"✓ ";font-weight:600}
+.note{border-left:4px solid var(--red);padding:12px 16px;background:var(--bg)}
+</style>
+</head>
+<body>
+
+<header class="band panel">
+<div class="in hero">
+<div>
+<h1>Le istantanee si possono fare con pezzi che esistono già</h1>
+<p>La copia dello stato presa prima di un cambio, letta con il tempo pigro, non tocca nessuno degli undici registri. Restano dieci tensioni: tre chiedono una scelta di costruzione precisa, nessuna un rifacimento.</p>
+<div class="kpis">
+<div><b>1</b>tabella nuova</div>
+<div><b>3</b>pezzi riusati</div>
+<div><b>~8</b>moduli toccati</div>
+<div><b>0</b>registri cambiati</div>
+</div>
+</div>
+<figure>
+<svg viewBox="0 0 640 300" role="img" aria-label="Linea del tempo: Lyra al giorno 10 legge Teodoro dalla copia del giorno 8 fatta vivere fino al 10, mentre il Teodoro vero è al giorno 12 dopo il colpo di Brann.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8251a"/></marker></defs>
+<g fill="none" stroke="currentColor">
+<line x1="40" y1="230" x2="610" y2="230" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="40" y="40" width="250" height="190" fill="currentColor" fill-opacity=".07" stroke="none"/>
+<line x1="290" y1="30" x2="290" y2="240" stroke-dasharray="5 4"/>
+</g>
+<g fill="currentColor" font-size="13" font-family="Inter,sans-serif">
+<text x="50" y="58">storia fissata</text><text x="300" y="58">storia in movimento</text>
+<text x="290" y="256" text-anchor="middle">frontiera · g10</text>
+<text x="170" y="256" text-anchor="middle">g8</text><text x="490" y="256" text-anchor="middle">g12</text>
+</g>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<circle cx="170" cy="150" r="9" fill="currentColor"/><text x="170" y="128" text-anchor="middle">copia di Teodoro</text>
+<rect x="481" y="141" width="18" height="18" fill="#e8251a"/><text x="490" y="128" text-anchor="middle">Teodoro vero</text>
+<text x="490" y="182" text-anchor="middle">ferito da Brann</text>
+<line x1="180" y1="150" x2="276" y2="150" stroke="#e8251a" stroke-width="3" marker-end="url(#arr)"/>
+<text x="228" y="174" text-anchor="middle" fill="#e8251a">tempo pigro</text>
+<circle cx="290" cy="150" r="9" fill="none" stroke="#e8251a" stroke-width="3"/>
+<text x="300" y="98">Lyra (g10) legge qui</text>
+<line x1="300" y1="104" x2="292" y2="136" stroke="currentColor" marker-end="url(#ar)"/>
+<text x="490" y="214" text-anchor="middle">Brann · g12</text>
+</g>
+</svg>
+<figcaption>Lyra non legge il Teodoro vero, già ferito al giorno 12: legge l'ultima copia non posteriore al suo presente e la fa vivere fino al 10. Se Lyra agisce su Teodoro, il colpo va sul Teodoro vero e nasce un contatto (D473).</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="nav"><a href="#percorsi">I due percorsi</a><a href="#riuso">Che cosa si riusa</a><a href="#impatto">Mappa dell'impatto</a><a href="#tensioni">Tensioni</a><a href="#correzione">Una correzione</a><a href="#passi">Passi</a><a href="#aperte">Scelte aperte</a></nav>
+
+<section class="band" id="percorsi"><div class="in">
+<h2>Si aggiunge un passo alla scrittura e uno alla lettura, nient'altro</h2>
+<div class="two">
+<figure class="box">
+<h3>Scrittura: prima del salvataggio, una copia</h3>
+<svg viewBox="0 0 420 250" role="img" aria-label="Percorso di scrittura: la rotta cambia lo stato, prima del flush l'ascoltatore guarda se l'entità sta sopra la frontiera e ne salva una copia, poi il salvataggio e i registri restano come oggi.">
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor" stroke="none">
+<g stroke="currentColor" fill="none"><rect x="10" y="20" width="150" height="40"/><rect x="10" y="100" width="150" height="40" stroke="#e8251a" stroke-width="2.5"/><rect x="10" y="180" width="150" height="40"/><rect x="250" y="100" width="160" height="40" stroke="#e8251a" stroke-width="2.5"/><rect x="250" y="180" width="160" height="40"/></g>
+<text x="85" y="45" text-anchor="middle">gesto, scontro, Master</text>
+<text x="85" y="125" text-anchor="middle">ascoltatore (prima del flush)</text>
+<text x="85" y="205" text-anchor="middle">stato vero salvato</text>
+<text x="330" y="125" text-anchor="middle">copia (tabella nuova)</text>
+<text x="330" y="205" text-anchor="middle">11 registri, tocchi</text>
+<g stroke="currentColor"><line x1="85" y1="60" x2="85" y2="96" marker-end="url(#ar)"/><line x1="85" y1="140" x2="85" y2="176" marker-end="url(#ar)"/><line x1="160" y1="200" x2="246" y2="200" marker-end="url(#ar)"/></g>
+<line x1="160" y1="120" x2="246" y2="120" stroke="#e8251a" stroke-width="2" marker-end="url(#arr)"/>
+<text x="203" y="112" text-anchor="middle" fill="#e8251a">sopra la frontiera</text>
+<text x="203" y="192" text-anchor="middle">come oggi</text>
+</g></svg>
+<figcaption>La copia nasce solo se l'entità sta già sopra la frontiera, o ci sta per andare. Con tutti i presenti uguali l'ascoltatore non scrive niente: il programma fa ciò che fa oggi.</figcaption>
+</figure>
+<figure class="box">
+<h3>Lettura: la copia vive in un punto di salvataggio, poi si annulla</h3>
+<svg viewBox="0 0 420 250" role="img" aria-label="Percorso di lettura: per un PG indietro si apre un savepoint, si rimette la copia, il tempo pigro la porta al presente del lettore, si serializza e si annulla il savepoint.">
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<g stroke="currentColor" fill="none"><rect x="10" y="20" width="400" height="36"/><rect x="10" y="76" width="190" height="36" stroke="#e8251a" stroke-width="2.5"/><rect x="220" y="76" width="190" height="36" stroke="#e8251a" stroke-width="2.5"/><rect x="10" y="132" width="400" height="36"/><rect x="10" y="188" width="400" height="36" stroke-dasharray="5 4"/></g>
+<text x="210" y="43" text-anchor="middle">lettore indietro rispetto alla marca dell'entità?</text>
+<text x="105" y="99" text-anchor="middle">rimetti l'ultima copia ≤ T</text>
+<text x="315" y="99" text-anchor="middle">tempo pigro fino a T</text>
+<text x="210" y="155" text-anchor="middle">serializza come oggi (visione, gesto, regno)</text>
+<text x="210" y="211" text-anchor="middle">annulla il punto di salvataggio: lo stato vero non cambia</text>
+<g stroke="currentColor"><line x1="105" y1="56" x2="105" y2="72" marker-end="url(#ar)"/><line x1="200" y1="94" x2="216" y2="94" marker-end="url(#ar)"/><line x1="315" y1="112" x2="315" y2="128" marker-end="url(#ar)"/><line x1="210" y1="168" x2="210" y2="184" marker-end="url(#ar)"/></g>
+</g></svg>
+<figcaption>Il tempo pigro scrive sulle righe vere (<code>tempo.py:372–379</code>) e sa andare solo avanti (<code>:368</code>). Dentro un punto di salvataggio, come già fa l'import del catalogo (<code>catalogo_json.py:934</code>), può scrivere senza lasciare traccia.</figcaption>
+</figure>
+</div>
+</div></section>
+
+<section class="band panel" id="riuso"><div class="in">
+<h2>Tre pezzi ci sono già</h2>
+<div class="two" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+<div class="box"><h3>La foto di «Annulla»</h3><p>Uno scontro salva già lo stato del motore (risorse, status, posizione) più ricariche, scudo e oggetti (<code>routers/scontri.py:505–517</code>, <code>portatore_motore.fotografa_tabelle</code> a :559) e lo sa rimettere (<code>ripristina_tabelle</code> a :570). La copia di un portatore è quella foto.</p></div>
+<div class="box"><h3>Il tempo pigro</h3><p><code>tempo.vivi</code> porta un PNG o un esemplare dalla sua marca al presente di chi legge (<code>leggi_al</code>, <code>adesso_di</code>). È la metà «ricalcolo» del seme: rigenerazione, durate, scatti.</p></div>
+<div class="box"><h3>Gli ascoltatori prima del flush</h3><p><code>attori.py:155</code>, <code>presenti.py:71</code> e <code>tempo.py:412</code> lavorano già lì: il portatore nasce e il presente si timbra prima del salvataggio. L'ascoltatore delle copie è un altro di loro.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="impatto"><div class="in">
+<h2>Cambiano otto moduli, nessun registro</h2>
+<p class="legend">Barra nera: modulo che cambia, lunga quanto il lavoro stimato. Barra rossa: codice nuovo.</p>
+<div class="rows" id="mappa"></div>
+<h3 style="margin-top:28px">Restano come sono</h3>
+<ul class="ok">
+<li>gli 11 registri con il loro «quando» (tiri, rettifiche, diario, usi, cambi delle regole, resoconti, reputazione, eventi dei regni, contatti, ricompense, novità)</li>
+<li>tocchi e contatti (D473, D481)</li>
+<li>il recupero e le routine (D541)</li>
+<li>le osservazioni (D542)</li>
+<li>le istantanee delle novità e della missione rifiutata</li>
+<li>il gesto che applica: scrive sempre sullo stato vero</li>
+<li>il catalogo e il suo seme</li>
+<li>il frontend del giocatore: riceve le stesse risposte</li>
+</ul>
+</div></section>
+
+<section class="band panel" id="tensioni"><div class="in">
+<h2>Dieci tensioni, tre alte</h2>
+<p>Per ognuna: dove sta nel codice e come la scioglie il principio TRIZ che la risolve. Bordo rosso: va risolta prima di scrivere il resto.</p>
+<div class="tens" id="tens"></div>
+</div></section>
+
+<section class="band" id="correzione"><div class="in">
+<div class="note">
+<h3>Una correzione a ciò che avevo scritto</h3>
+<p>Avevo detto che il tempo pigro non fa copie. Non basta: se Brann legge Teodoro per primo, il tempo pigro porta le righe vere dal giorno 8 al 12, e lo stato del giorno 8 sparisce. Senza quello, Lyra al giorno 10 non ha da dove partire.</p>
+<p>La regola giusta: il tempo pigro fa <strong>una</strong> copia, il seme, la prima volta che spinge un'entità sopra la frontiera dopo l'ultimo cambio vero. Le letture successive non ne fanno, perché seme più tempo pigro bastano.</p>
+</div>
+</div></section>
+
+<section class="band panel" id="passi"><div class="in">
+<h2>Cinque passi, il primo da solo è già utile</h2>
+<div class="steps" id="steps"></div>
+</div></section>
+
+<section class="band" id="aperte"><div class="in">
+<h2>Che cosa resta da scegliere</h2>
+<div class="two">
+<div class="box"><h3>Dall'autore (regole)</h3>
+<ul>
+<li><strong>Domanda 16, seconda parte</strong>: sotto la frontiera le copie si buttano? Il canone dice che lì non si viaggia: consigliato sì.</li>
+<li><strong>Domanda 2</strong>, già aperta: la rigenerazione si arrotonda a ogni scatto. Finché è così, «seme fino al 10, poi fino al 12» può differire di qualche punto da «seme fino al 12». Conta solo per ciò che legge chi è indietro.</li>
+<li><strong>Scarto massimo a 0</strong> (D484): un PG che resta indietro per sempre tiene in vita le copie per sempre. Il fermo e la conta già lo limitano; la regola resta del Master.</li>
+</ul></div>
+<div class="box"><h3>Da chi costruisce (modello, da chiedere prima del codice)</h3>
+<ul>
+<li><strong>Regni e luoghi</strong>: hanno già pezzi datati (<code>regno_relazione.dall_ora/all_ora</code>, <code>possedimento_posizione.da_ora/a_ora</code>). Copie per loro, o si estendono le date che ci sono? Due modi di raccontare la storia della stessa cosa vanno evitati.</li>
+<li><strong>La rotta del Master</strong> «il mondo a un'ora» (domanda 16, prima parte, già decisa: qualunque ora sopra la frontiera): una lettura in più, nessuna scrittura.</li>
+<li>Il primo passo coprirebbe PNG, esemplari e oggetti: i casi di Teodoro e della spada.</li>
+</ul></div>
+</div>
+</div></section>
+
+<script>
+{
+const M=[
+["tempo.py (tempo pigro)",.55,0,"il seme alla prima spinta sopra la frontiera; vivi dentro il punto di salvataggio"],
+["presenti.py",.3,0,"la frontiera letta una volta per transazione; la pulizia sotto la frontiera"],
+["gesto.py, visione.py",.35,0,"stima, entità e vista dello scontro leggono a T"],
+["routers/scontri.py (Annulla)",.3,0,"togliere le copie del round annullato"],
+["persone.py, regni.py",.25,0,"11 scritture fuori dalla sessione: copia a mano"],
+["routers/regni.py, oggetti_pg.py",.15,0,"le letture del giocatore passano dalla copia"],
+["istantanee.py",.6,1,"l'ascoltatore, la copia, «leggi a T»"],
+["revisione 0142 e la rotta del Master",.3,1,"la tabella delle copie; «il mondo a un'ora»"]];
+document.getElementById("mappa").innerHTML=M.map(([n,w,nuovo,d])=>`<div class="row"><div><b>${n}</b><br><span class="legend">${d}</span></div><div class="bar${nuovo?" n":""}"><i style="width:${w*100}%"></i></div></div>`).join("");
+
+const T=[
+[1,"Il tempo pigro scrive mentre legge","tempo.py:372–379","Leggere Teodoro lo porta avanti sulle righe vere: lo stato di prima va perso.","Azione preliminare: il seme si copia prima della prima spinta sopra la frontiera."],
+[1,"Il tempo pigro va solo avanti","tempo.py:368","Con la marca già oltre T, vivi non fa nulla: non sa dare uno stato di prima.","Fare in anticipo: si rimette la copia in un punto di salvataggio, si vive fino a T, si annulla."],
+[1,"Scritture che l'ascoltatore non vede","persone.py:84–85, :141; regni.py:514–592, :1673, :366; cascate da attori.py","11 istruzioni dirette sul DB e le cancellazioni a cascata saltano il flush.","Intermediario: la copia si chiama a mano in quei punti, con un test che le conta come fa il cricchetto degli import."],
+[0,"Lo stato di un portatore sta in molte tabelle","risorse, status, ricariche, scudo, scatti, oggetti, scheda, posizione","Una copia a pezzi sarebbe fragile.","Unire: la copia è la foto di «Annulla», intera, in una riga."],
+[0,"Gli ascoltatori si sommano","status_istanze.py:1694 rifà il flush fino a 5 volte","Il nuovo ascoltatore vedrebbe la stessa entità più volte.","Una copia per entità per transazione, presa al primo cambio, senza autoflush."],
+[0,"«Annulla» rimette lo stato","routers/scontri.py:1236–1262","Le copie nate nel round annullato resterebbero a raccontare un passato mai avvenuto.","Ritorno: «Annulla» toglie le copie posteriori alla foto. Già oggi le marche di PNG ed esemplari non tornano indietro: difetto da correggere a parte."],
+[0,"La frontiera costa","presenti.frontiera, presenti.py:300, nessuna cache","Chiederla a ogni flush rifà il conto dei presenti.","Una volta per transazione, come già fa il tempo pigro con _visti."],
+[0,"Regni e luoghi hanno già una storia","regno_relazione, possedimento_posizione","Copie e intervalli datati racconterebbero due volte la stessa cosa.","Separare per tipo: regni e luoghi restano ai loro intervalli; da decidere."],
+[0,"Arrotondamento non additivo","domanda 2 aperta","Due tratti di tempo pigro non danno sempre lo stesso risultato di uno solo.","Si accetta per le letture: lo stato vero non passa mai da una copia."],
+[0,"Lo spazio","tempo_scarto_massimo_giorni = 0","Senza scarto massimo le copie non hanno un tetto.","Separare nel tempo: si buttano sotto la frontiera; fermo e conta la fanno avanzare."]];
+document.getElementById("tens").innerHTML=T.map(([a,t,w,p,s])=>`<div class="t${a?" alta":""}"><small>${a?"alta · ":""}${w}</small><h3>${t}</h3><p>${p}</p><p class="sol">${s}</p></div>`).join("");
+
+const S=[
+["1. La tabella delle copie e l'ascoltatore, per PNG ed esemplari; il seme del tempo pigro. Con presenti uguali: nessuna copia, test che lo prova.",.8],
+["2. «Leggi a T» nel punto di salvataggio: gesto, visione, vista dello scontro.",.7],
+["3. Le scritture fuori dalla sessione, «Annulla», la pulizia sotto la frontiera.",.5],
+["4. Gli oggetti; la rotta del Master «il mondo a un'ora».",.4],
+["5. Regni e luoghi, secondo la scelta sui loro intervalli.",.35]];
+document.getElementById("steps").innerHTML=S.map(([t,w])=>`<div class="step"><div>${t}</div><div class="bar"><i style="width:${w*100}%"></i></div></div>`).join("");
+}
+</script>
+</body>
+</html>

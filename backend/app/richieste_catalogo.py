@@ -29,7 +29,7 @@ from typing import Callable
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
-from . import catalogo, decisioni
+from . import registro, catalogo, decisioni
 from .models import Character, Ticket, User, Voce
 
 TIPO = "voce_catalogo"
@@ -282,7 +282,8 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoVoceCatalogo) -> dict:
             voce = db.get(Voce, nata.voce_id)
         note: list[str] = []
         if pg is not None and t.dai is not None:
-            note = list(t.dai(db, pg, voce.id, livello=c.livello, applicata_da=tk.deciso_da) or [])
+            with registro.per(db, registro.Causa("richiesta", ticket_id=tk.id, autore_id=tk.deciso_da)):
+                note = list(t.dai(db, pg, voce.id, livello=c.livello, applicata_da=tk.deciso_da) or [])
     except decisioni.DecisioneNonValida:
         raise
     except ValueError as ex:  # ogni modulo rifiuta con la sua eccezione, che è un ValueError
@@ -362,7 +363,9 @@ def _registra_tipi() -> None:
 
     def _dai_oggetto(db, pg, vid, *, livello, applicata_da, quantita=1):
         note: list[str] = []
-        oggetti.dai(db, pg, vid, quantita, note=note)
+        # D609: la causa è quella di chi sta dando (una richiesta, una missione, un'offerta), dichiarata con
+        # `registro.per`. Senza, `oggetti.dai` rifiuta: nessun ripiego, o una via nuova finirebbe segnata «master».
+        oggetti.dai(db, pg, vid, quantita, note=note, causa=registro.in_corso(db))
         return note
 
     def _dai_abilita(db, pg, vid, *, applicata_da):  # D262: un'abilità del catalogo, al grado I (app/pg_abilita.py)

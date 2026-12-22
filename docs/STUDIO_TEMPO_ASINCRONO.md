@@ -19,6 +19,9 @@ e Spatium (`statisfy/Magic.txt.txt`).
 **Stato (05/12)**: il primo passo (§5) è fatto, con le risposte dell'autore del 5 dicembre: D468–D474, revisione
 `0108`, codice in `app/presenti.py` e `/api/presenti`. Il resto dello studio resta un modello, ancora senza codice.
 
+**Stato (12/12)**: dopo Post_Migrazione_1 (D486–D539) e la pulizia del nucleo, lo studio è aggiornato nella §8: che
+cosa è cambiato sotto, che cosa manca per ripartire.
+
 ## 0. Il problema in parole semplici
 
 **Al tavolo.** La stagione 2024/25 si è fermata per questo. Ogni giocatore gioca nei giorni in cui può, e dopo qualche
@@ -308,3 +311,322 @@ Solo domande di regola e di modello. Le risposte vengono prima di qualunque codi
     la frontiera, o solo ai presenti dei PG? Sotto la frontiera la storia si consolida e le istantanee si buttano?
 17. **Il primo passo.** Va bene partire dal §5 (presente per PG, frontiera, contatto come avviso, nessuna istantanea),
     con R-2 che riparte subito dopo?
+
+## 8. Aggiornamento del 12/12: dopo Post_Migrazione_1
+
+Il primo passo (§5.1, §5.2) è nel codice e i suoi test passano (`test_presenti.py` e i test del tempo, 39 su 39 il
+12/12). Le decisioni D486–D539 non hanno toccato il modello del tempo asincrono: lo hanno lasciato aperto (D533) e
+gli hanno cambiato il terreno sotto.
+
+### 8.1 Che cosa è cambiato sotto lo studio
+
+| Cambio | Dove | Che cosa vuol dire per il tempo asincrono |
+|---|---|---|
+| **Il portatore unico** (D522, revisione 0132) | `tempo_vissuto.portatore_id` verso `portatore` (`backend/app/models.py:3628`) | il presente è già una marca di qualunque portatore: PNG ed esemplari pigri e PG stanno nella stessa tabella. Tocchi e contatti restano dalla parte di un PG (`pg_id` verso `characters`), con l'altro capo tipato (portatore, oggetto, regno). |
+| **Ogni registro dice quando allo stesso modo** (D533, T7) | `app/adesso.py:46`, `quando(db, ora_gioco)` | ogni riga ha sessione, ora vera e ora di gioco. Ma **l'ora di gioco è quasi ovunque l'orologio della campagna**, non il presente di chi agisce: usi delle abilità (`app/uso.py:679`, `:824`, `:858`), ricompense (`app/ricompense.py:92`, `:361`), reputazione (`app/reputazione.py:263`), eventi dei regni (`app/regni.py:1239`). Solo i tiri (`app/routers/table.py:241`, D504) e il diario (D472) prendono il presente del PG. È il dato da cui partono l'ordine dei fatti e le istantanee (§3, riga «Gesto e scontro»). |
+| **`contatto_tempo.ora_gioco`** | D533, «Da confermare» | è l'orologio, accanto ai due presenti: si può togliere con una revisione se lo studio vuole altro. |
+| **Il nucleo non importa il dominio** (commit `bb83acd`, scelte 5800–5802) | `app/adesso.py`, `app/catena.py`, `tests/test_architettura_import.py` | l'«adesso» del tavolo ha un modulo suo, sotto tutto il resto: è il punto unico dove insegnare al codice a leggere «a T». Rende più economiche le istantanee (§6, «Le istantanee costano»). |
+| **Le strade e la luna** (D510) | `app/viaggi.py`, `distanza` in ore | le distanze ci sono come dati, ma restano un contratto della mappa futura, **senza pezzi che ne dipendano**: il margine del contatto (§2.4) resta zero. |
+| **Una migrazione sola** (D539, revisione 0136) | `migrations/` | le revisioni dei prossimi passi partono dalla 0137; al rilascio i dati si azzerano (D59). |
+
+### 8.2 Che cosa è aperto, per numero di domanda (§7)
+
+Le risposte del 5/12 (D468–D474, D480–D484) chiudono le domande 1, 2, 3, 4, 5, 8, 10, 11, 13, 14, 15 e 17. Restano:
+
+| Domanda | Che cosa manca | Serve per |
+|---|---|---|
+| **6** | dove atterra una conseguenza differita (frontiera, oltre il presente più avanzato, data del Master), e se un evento del mondo scatta per ciascuno al suo presente | §5.2 punto 3 |
+| **7** | quali effetti si sommano e con che cadenza | §5.2 punto 4 |
+| **9** | il recupero: a forfait o giocato, chi lo sceglie, se costa | §5.2 punto 5 e R-2 |
+| **12** | gli annunci: quando arrivano a chi è indietro, se fissano la storia | §5.2 punto 6 |
+| **16**, seconda metà | il Master guarda il mondo a qualunque ora sopra la frontiera o solo ai presenti dei PG; sotto la frontiera le versioni si buttano | §5.2 punto 2 |
+| **nuova (18)** | l'ora di gioco dei registri di un PG (usi, ricompense, reputazione) è il suo presente? D472 lo dice per diario, calendario e inneschi; estenderlo agli altri registri per analogia va chiesto (guida §1, punto 7). **Raccomandata: sì.** Senza, le istantanee non sanno ordinare i fatti di chi è avanti. | §5.2 punti 1 e 2 |
+
+### 8.3 Che cosa manca per ripartire
+
+**A. Chiudere il primo passo (solo documenti, nessuna domanda).** *Fatto il 12/12*: `REGOLE/tempo_e_durate.md` ha la sezione «Il presente di ciascuno», `REGOLE/missioni.md` la scadenza al presente (D482), D261, D270, D379 e D388 portano l'avviso «Precisata da». Resta la contraddizione su R-2, che è una domanda. Per la guida (§7) una decisione è chiusa quando il
+file di REGOLE/ è aggiornato. Non lo è:
+- `REGOLE/tempo_e_durate.md` non cita nessuna fra D468–D474 e D480–D484 e dice ancora «un orologio unico, l'"adesso"
+  del mondo, uguale per tutti» e «"Annulla" riporta indietro anche l'orologio»; mancano il presente, la frontiera, la
+  conta, il fermo, i contatti, gli eventi con i partecipanti, con i test di `test_presenti.py`;
+- D261, D270, D379 e D388 non portano l'avviso «precisata da D468/D469/D472»;
+- `REGOLE/routine.md` e `STATO_PRODOTTO.md` dicono R-2 ferma «finché il tempo asincrono non è ripreso», mentre D468
+  dice «poi riparte R-2». Va scritto quale delle due vale.
+
+**B. Le risposte dell'autore** della §8.2. Non servono tutte insieme: ogni passo ha la sua.
+
+**C. Due scelte di modello da chiedere prima del codice** (CLAUDE.md §3):
+- **Le istantanee**: quali entità hanno versioni datate (PNG, esemplari, oggetti, regni, possedimenti) e se la versione
+  è una copia intera dello stato o un registro dei cambi. È il pezzo più costoso e il «sottile equilibrio» (§6):
+  `portatore_motore` deve leggere a T.
+- **Il registro delle osservazioni esteso**: quali letture contano come osservazione (la scheda di un PNG, la visione,
+  il calendario, il forum). Oggi solo la scheda pubblica di un regno chiama `presenti.osserva`
+  (`app/routers/regni.py:113`); i tocchi arrivano da gesto, scontro, oggetti passati e regni. *Deciso e fatto il
+  13/12 (D542)*: osservano le letture che mostrano lo stato (la scheda di un regno o di un luogo, la visione rivelata
+  dal Master), non elenchi e mappe.
+
+**D. Ciò che non serve per iniziare**: la mappa (il margine resta zero, D473), il modello linguistico e il forum (§6,
+fuori dal perimetro finché l'autore non lo dice), il mondo reale della finzione (D474 lo ha già risolto con gli
+avvisi).
+
+**Risposte del 12/12**: la domanda 18 e la 9 sono chiuse. D540: ogni fatto di un PG è datato al suo presente.
+D541: chi è indietro recupera giocando o a forfait, a scelta; il salto lo chiede il giocatore e lo approva il Master,
+senza altro costo; R-2 riparte insieme al recupero. Restano aperte la 6, la 7, la 12 e la seconda metà della 16.
+
+### 8.4 L'ordine proposto
+
+1. **A**, subito: REGOLE/ e avvisi, senza codice; il primo passo diventa chiuso.
+2. **Domanda 18 e il registro delle osservazioni** (§5.2 punto 1). *D540 fatta il 13/12 (D540-T); le letture che
+   osservano decise e fatte il 13/12 (D542: ciò che mostra lo stato, cioè la scheda di un regno o di un luogo e la
+   visione rivelata dal Master; non elenchi e mappe).* Registri al presente di chi agisce, le letture che
+   osservano. Piccolo, nessuna entità nuova; prepara tutto il resto.
+3. **Il recupero di chi è indietro con R-2** (domanda 9): il pezzo che il tavolo usa di più, perché ferma meno
+   persone; le routine lo aspettano dal 4/12. *Fatto il 13/12 (D541-T, revisione 0137).*
+4. **Le istantanee** (domanda 16 e scelta C): il pezzo grosso, dopo che i registri sanno ordinare i fatti.
+5. Differite, aggregazione, annunci, Tempus e portali, paradosso nel backlash: ognuno con la sua domanda.
+
+## 9. Le istantanee: il seme, e TRIZ su ogni tensione (14/12)
+
+Lo studio di fattibilità è l'artefatto [A005](artefatti/A005_istantanee_fattibilita.html). L'autore ha risposto alla
+prima metà della domanda 16 (il Master guarda il mondo a qualunque ora sopra la frontiera) e ha chiesto un MVP del
+**seme**: la copia dello stato di un'entità presa prima che cambi, fatta rivivere con il tempo pigro fino all'ora di
+chi legge. La seconda metà della 16 (le copie sotto la frontiera si buttano?) resta aperta.
+
+### 9.1 Il seme, in una frase
+
+Una copia vale per un intervallo **[da, a)**: lo stato dell'entità da quando ha cominciato a valere (`da`) fino al
+cambio che l'ha superato (`a`). Chi legge all'ora T prende la copia con `da ≤ T < a` e la fa vivere da `da` a T col tempo
+pigro; se T sta oltre l'ultimo cambio, legge l'entità vera, come oggi. Una copia nasce solo se `a` supera la frontiera:
+con tutti i presenti uguali non ne nasce nessuna.
+
+### 9.2 Le tensioni, una per una
+
+Per ognuna: la contraddizione, il principio TRIZ che la scioglie, e che cosa resta coerente con le decisioni.
+
+1. **Il tempo pigro scrive mentre legge** (`tempo.py:372–379`). *Contraddizione*: la lettura deve portare avanti
+   l'entità (per mostrarla al presente di chi legge) e non deve cancellare com'era prima.
+   *Principi*: azione preliminare (10) e auto-servizio (25). La copia si prende **dentro `vivi`**, prima di `_avanza`,
+   nella stessa transazione: se la lettura non salva, non resta né l'avanzamento né la copia (oggi una lettura senza
+   salvare non scrive, D388); se salva, restano tutti e due. *Coerenza*: `vivi` resta l'unico punto del tempo pigro.
+
+2. **Il tempo pigro va solo avanti** (`tempo.py:368`). *Contraddizione*: per leggere al giorno 10 un'entità già al 12
+   serve andare indietro, ma il tempo pigro sa solo andare avanti.
+   *Principi*: copia (26) e scartare e rigenerare (34). Non si insegna al tempo pigro a tornare indietro: in un punto di
+   salvataggio si rimette la copia al posto delle righe vere, si lascia andare avanti il tempo pigro di sempre fino a
+   T, si legge, si annulla il punto di salvataggio (`catalogo_json.py:934` lo usa già). *Coerenza*: lo stato vero è uno
+   solo e nessuno scrive mai su una copia (D473: chi è indietro agisce sull'entità vera, ed è un contatto).
+
+3. **Scritture che non passano dalla sessione** (11 istruzioni dirette in `persone.py` e `regni.py`, le cascate).
+   *Contraddizione*: un ascoltatore del salvataggio dovrebbe vederle tutte, ma alcune lo saltano.
+   *Principi*: estrazione (2) e universalità (6). La copia non nasce in un ascoltatore: nasce **dove si legge**, perché
+   ogni regola legge l'entità prima di cambiarla (`serialize.bearer_input` e `status_istanze._righe` chiamano `vivi`).
+   Le scritture di `persone.py` ripuntano ogni tabella con una colonna verso `portatore`: la tabella delle copie ha
+   quella colonna, quindi le copie seguono l'esemplare promosso a PNG senza codice in più. Quelle di `regni.py`
+   riguardano i regni, fuori dall'MVP (tensione 8). *Retroazione* (23): gli scenari (§9.4) contano i buchi.
+
+4. **Lo stato di un portatore sta in molte tabelle**. *Contraddizione*: una copia a pezzi è fragile, una copia di
+   tutto è pesante.
+   *Principi*: unione (5) e universalità (6). Una copia è **una riga sola**, con le righe delle tabelle che il tempo e
+   il gesto cambiano: risorse, status addosso (con le loro aggiunte), ricariche, scudo speso, scatti, oggetti, più le
+   colonne dell'entità che cambiano (dove si trova, la scheda, vivo, esperienza). L'elenco sta in un punto solo
+   (`app/istantanee.py`), come chiede la §2 di CLAUDE.md. Ciò che cambia solo con la progressione (gradi, statistiche,
+   titoli) non sta nella copia: non lo cambia il tempo.
+
+5. **Gli ascoltatori si sommano** (`status_istanze.py:1694` rifà il salvataggio fino a 5 volte). *Sciolta*: per la
+   tensione 3 non c'è un ascoltatore nuovo (estrazione, 2). Una copia per entità e per ora la garantisce già `_visti`,
+   la memoria del tempo pigro per transazione.
+
+6. **«Annulla» di uno scontro** (`routers/scontri.py:1236–1262`). *Contraddizione*: «Annulla» riporta lo stato a
+   prima, ma le copie prese nel round annullato racconterebbero un passato che non c'è stato.
+   *Principi*: azione contraria (13) e auto-servizio (25). «Annulla» toglie le copie con `a` oltre l'ora a cui riporta
+   l'orologio. Fuori dall'MVP, con un test. Un difetto che c'è già: «Annulla» non riporta indietro la marca del tempo
+   vissuto di PNG ed esemplari; va corretto a parte.
+
+7. **La frontiera costa** (`presenti.frontiera` legge fermi, eventi e conta). *Principio*: sostituire con un
+   equivalente più economico (27, oggetti economici). Il seme usa la frontiera prudente: il presente più indietro fra
+   i PG in conta, con una sola istruzione e senza scrivere (scelta 5841). Al più nasce una copia in più, mai una in
+   meno; e nessuna memoria da tenere in pari.
+
+8. **Regni e luoghi hanno già una storia** (`regno_relazione.dall_ora/all_ora`, `possedimento_posizione.da_ora/a_ora`).
+   *Contraddizione*: copie e intervalli datati racconterebbero due volte la stessa cosa (CLAUDE.md §2, una fonte sola).
+   *Principio*: qualità locale (3): ogni entità ricorda nel modo che le è proprio. Regni e luoghi fuori dall'MVP; come
+   ricordano si chiede prima del codice.
+
+9. **L'arrotondamento non è additivo** (domanda 2, aperta). *Contraddizione*: «copia fino al 10» e poi «fino al 12»
+   può differire da «copia fino al 12» per l'arrotondamento a ogni scatto.
+   *Principio*: trasformare il danno in vantaggio (22). Non si nasconde: gli scenari misurano questa perdita da sola,
+   ed è un dato per rispondere alla domanda 2. Lo stato vero non passa mai da una copia, quindi la perdita resta nelle
+   letture di chi è indietro.
+
+10. **Lo spazio** (`tempo_scarto_massimo_giorni` = 0). *Principi*: separazione nel tempo e scartare e rigenerare
+    (34): le copie con `a` sotto la frontiera non servono a nessuno. Finché la seconda metà della domanda 16 è aperta
+    l'MVP **non butta niente** (la scelta più economica da disfare) e gli scenari misurano quante copie nascono.
+
+Tre tensioni nuove, trovate scrivendo il seme:
+
+11. **Chi è indietro scrive sull'entità avanti** (contatto, D473). Il suo colpo va sull'entità vera; le copie fra il
+    suo presente e la marca dell'entità non lo vedono. È voluto: lo decide il Master. Gli scenari lo misurano a parte.
+12. **Una marca che salta senza copia**. Un esemplare morto, o un combattente dello scontro aperto, ha la marca spostata
+    senza che il tempo pigro lo cambi (`tempo.py:370–373`): lì il seme si prende lo stesso, così l'intervallo resta
+    senza buchi. Resta un buco dove la marca si sposta fuori dal tempo pigro (`tempo.ha_vissuto` dopo uno scontro):
+    l'intervallo [da, a) lo rende visibile, e chi legge in un buco legge l'entità vera («buco»). *Principio*:
+    retroazione (23).
+13. **Il Master corregge all'ora del mondo un'entità già più avanti**: la correzione vale da lì in poi per chi è
+    avanti, non per chi è indietro. Come la 11, si misura.
+
+### 9.3 Che cosa fa l'MVP
+
+- La tabella delle copie (revisione 0142): portatore, `da`, `a`, lo stato in JSON.
+- Il seme dentro `vivi`, quando l'ora d'arrivo supera la frontiera.
+- `istantanee.leggi_a(db, portatore, T)`: lo stato a T, in un punto di salvataggio annullato.
+- PNG ed esemplari. Oggetti posseduti dentro la copia del loro portatore. Regni e luoghi no (tensione 8).
+- Nessuna lettura del giocatore cambia ancora: gesto, visione e vista dello scontro passano dalla copia al passo 2.
+
+### 9.4 Gli scenari che misurano la perdita
+
+`backend/scripts/istantanee_scenari.py` costruisce un DB di prova con situazioni vere: Teodoro colpito da chi è avanti
+e letto da chi è indietro, veleni e ricariche che scorrono, il Master che corregge, chi è indietro che colpisce, letture
+avanti e indietro nel tempo. Ogni scenario si gioca due volte su due copie dello stesso DB: **in ordine di gioco** (come
+i giocatori lo giocano, ognuno al suo presente) e **in ordine di tempo** (come se tutti avessero giocato insieme). Il
+secondo è il riferimento: la perdita è ciò che la lettura a T del primo dice di diverso dal secondo, campo per campo,
+divisa per causa (arrotondamento, contatto, correzione del Master, buco).
+
+### 9.5 Fatto (14/12, D561, D561-T, revisione 0142)
+
+Sul ramo `Post_Migrazione_1_istantanee`: la tabella delle copie, il seme nel tempo pigro, `tempo.leggi_a`, i test
+(`test_d561_istantanee.py`) e gli scenari. Al primo giro: 82 campi confrontati in 9 scenari; senza seme 29 diversi dal
+riferimento, col seme 2, entrambi voluti (il contatto e la correzione del Master). Nessuna perdita da arrotondamento
+negli scenari giocati: il riposo porta presto le risorse al massimo, e la domanda 2 resta da provare con scenari più
+lunghi senza riposo. Il passo dopo: le letture del giocatore dalla copia (scelta 5845).
+
+## 10. Le risposte del 14/12 e la radice 4
+
+### 10.1 Che cosa è deciso
+
+Tesi e antitesi sull'idea presa da Versu (anteprima della riscrittura, grandezza del paradosso, fatti che dipendono da
+fatti), poi le domande all'autore ordinate per radici. Le risposte sono **D562–D566**:
+
+- **D562**: si scrive nel passato con un merge: pulito se non tocca il giocato (ciò che un PG ha visto o toccato), al
+  Master se lo tocca; si controllano l'entità e i fatti che la citano; il bersaglio reagisce a quell'ora. Si costruisce
+  a tre vie (D562-T): base = la copia, A = base senza gesto, B = base con il gesto, effetto = B − A.
+- **D563**: il tempo proprio di chi viaggia va solo avanti; il paradosso pesa per chi l'ha visto, quanto cambia (solo i
+  conflitti, con un peso per genere) e la fatica temporale, uno status a +10% sul costo degli incantesimi.
+- **D564**: la crescita dei PNG diventa un fatto datato con prima e dopo; chi è indietro non la vede; regni e luoghi
+  ricordano con le date (D564-T).
+- **D565**: quando si può reagire lo dice la condizione della reazione («vede chi attacca»).
+- **D566**: la differita atterra dopo l'ultima osservazione (domanda 6); si sommano misure di regni e luoghi,
+  reputazione, denaro e mercati, ma non ciò che è unico (domanda 7); un annuncio arriva al presente di ciascuno e conta
+  come visto da allora (domanda 12).
+- **Correzione**: la tensione 9 della §9.2 e l'artefatto A005 dicono «domanda 2 aperta». È sbagliato: D38 (24/11) l'ha
+  chiusa. La rigenerazione è un ritmo sul tempo trascorso, con i decimali (`rules.regen_gain`), e vivere a pezzi o
+  tutto insieme dà lo stesso risultato. I conflitti finti del merge vengono invece dalle regole cambiate fra l'ora del
+  cambio e oggi, e il merge a tre vie li toglie.
+- **Fatti che dipendono da fatti**: accantonati; li sostituisce «l'entità e i fatti che la citano» (D562).
+
+### 10.2 La radice 4: viaggiare nella storia fissata
+
+La domanda dell'autore: se viaggio nella storia fissata, ritocco gli eventi giocati o narro una fase parallela? È il
+paradosso di «Ritorno al futuro». Con le decisioni del 14/12 si scompone così:
+
+1. **Il confine si sposta da solo.** La frontiera è il presente più indietro fra chi conta (D470): un PG che viaggia
+   sotto la frontiera, se conta, la porta con sé, e la storia fissata torna in movimento. La domanda vera è se chi
+   viaggia lì conta.
+2. **Il merge vale anche lì?** Sopra la frontiera il giocato è ciò che un PG ha visto o toccato (D562). Sotto, tutti
+   hanno vissuto tutto, ma non tutti hanno visto tutto: il merge permetterebbe cambi puliti anche lì. Il costo è che per
+   leggere com'era un'entità sotto la frontiera servirebbero ricordi di ogni cambio, anche con i presenti uguali: la
+   «storia bitemporale per tutto» che la §4 aveva scartato.
+3. **La cronaca.** Quando il Master accetta un cambio che contraddice il giocato, il diario e i registri lo raccontano
+   come prima (D263, ciò che è chiuso resta come storia), corretti, o come due versioni?
+4. **Il viaggiatore e la sua storia** (Marty che svanisce dalla foto): un cambio che toglie la ragione del viaggio o la
+   storia di chi viaggia.
+
+### 10.3 La radice 4 chiusa: ogni viaggio è un ramo (D567)
+
+La contraddizione era nel modello: la frontiera è una misura (il presente più indietro) e il canone la usava come muro
+per chi la misura; chi viaggiava sotto la portava con sé. La risposta dell'autore la stratifica: la frontiera va solo
+avanti, ogni viaggio apre un ramo che non la sposta, e attraversarla lo concede una passiva (D112). Il ramo si fonde al
+ritorno con il merge a tre vie (D562-T); i rami annidati si fondono a catena; la cronaca tiene il segno delle fusioni.
+La memoria si tiene fino alla portata più lunga fra le passive (domanda 16 chiusa).
+
+Da costruire, in ordine: la frontiera a cricchetto; lo stato di un ramo che dura più sessioni (la strada più
+economica: copie legate al ramo, con lo stesso giro di `leggi_a` per ogni gesto); la fusione; la pulizia delle copie
+sotto la portata. Nessuna domanda di regola aperta sul tempo asincrono, salvo i dettagli che il codice farà emergere.
+
+## 11. Il viaggio nel futuro (studio del 14/12)
+
+Il passato è deciso (D562–D567). Il futuro no: questa sezione lo ricava dalle stesse regole e lo confronta con i giochi
+che ci hanno già provato. Niente qui è deciso: le domande sono in §11.5.
+
+### 11.1 Che cosa hanno fatto altri
+
+| Gioco | Che cosa fa | Che cosa ci serve |
+|---|---|---|
+| **Achron** (strategia in tempo reale) | Le unità viaggiano avanti e indietro (*chronoport*). I cambi nel passato arrivano al presente con le **onde del tempo**, a velocità fissa; il futuro è una proiezione che si può ancora cambiare finché l'onda non passa. Ogni viaggio costa energia. | L'annuncio che arriva al presente di ciascuno (D566) è la nostra onda; il costo di ogni viaggio è la fatica temporale (D563). |
+| **Continuum** (gioco di ruolo, 1999) | Nessun mondo parallelo. Il paradosso (*frag*) colpisce chi cambia il proprio passato **o il futuro che ha già visto** (il suo *Yet*). La distanza percorribile dipende dal livello (*Span*). | Ciò che hai visto ti vincola: è la nostra osservazione che fissa (D542, D562), estesa al futuro. Lo *Span* è la portata come dato (D567). |
+| **TimeWatch** (GUMSHOE) | Ogni viaggio consuma un po' di stabilità cronale, «abbastanza da impedire salto dopo salto»; il paradosso ne consuma di più. | Uguale alla fatica temporale più il paradosso (D563). |
+| **Tavoli aperti e West Marches** | Ogni personaggio ha la sua data e la porta in pari prima di unirsi a una spedizione; il tempo saltato si riassume con prove o attività di riposo. | È il presente di ciascuno (D468) e il recupero (D541). |
+
+Nessuno dei quattro ha un mondo condiviso e persistente in cui **ciò che un viaggiatore vede nel futuro vincola chi ci
+arriverà dopo**: Continuum lo fa solo per il viaggiatore stesso. È il punto in cui il nostro modello è nuovo.
+
+### 11.2 Il futuro, in tre tratti
+
+Dal presente P di chi viaggia:
+
+1. **Da P fino al presente più avanzato** (Erica che salta fino a Brann). È tempo già vissuto da altri, non da lei.
+   Andarci non riscrive nulla: arrivata lì, Erica è allo stesso presente di Brann e agisce come chiunque, con i contatti
+   di sempre. Ci sono già due modi di arrivarci: il **recupero** (D541), che fa vivere il tempo (riposo, routine) e
+   quindi muove il tempo proprio, e un **salto** con Tempus, che sposta il presente senza farlo vivere. Per D563 il salto
+   non ricarica né rigenera nulla: si arriva com'eri. Il tratto saltato non ha fatti: dov'era Erica lo racconta il
+   Master.
+2. **Oltre il presente più avanzato** (il futuro che nessuno ha vissuto). Chi ci arriva diventa il più avanzato, come
+   oggi Brann quando vive più degli altri: PNG ed esemplari vivono fino al suo presente (D388), il calendario e gli
+   inneschi scattano al suo presente (D472). Il punto delicato: **ciò che vede e tocca è giocato** (D542, D562), quindi
+   fissa quel futuro per chi ci arriverà dopo. È lo *Yet* di Continuum, ma per tutto il tavolo. Il secondo punto
+   delicato: il Master può non aver ancora preparato il mondo lì (gli eventi che muove all'ora del mondo).
+3. **Il ritorno dal futuro.** Tornare al punto di partenza è un viaggio nel passato, dentro la zona in movimento: un
+   ramo (D567). Ciò che ha fatto nel futuro l'ha vissuto lui, quindi è giocato: contraddirlo tornando indietro è un
+   conflitto, come il caso di Marty (D567). Ciò che sa non è una scrittura: lo porta con sé senza costo.
+
+### 11.3 La simmetria
+
+Con il passato, la zona naturale di Tempus è la **zona in movimento**, fra la frontiera e il presente più avanzato: lì
+il mondo è vissuto almeno da qualcuno. Fuori ci sono due margini, e il passato ne ha già regolato uno:
+
+| Margine | Che cosa c'è | Regola |
+|---|---|---|
+| Sotto la frontiera | la storia fissata, vissuta da tutti | solo con una passiva, fino alla sua portata (D567) |
+| Oltre il presente più avanzato | il futuro che nessuno ha vissuto | da decidere: la simmetria suggerisce una passiva, con la sua portata |
+
+Con la simmetria Tempus resta un pezzo solo: di base si muove dove qualcuno ha vissuto, e le passive aprono i due
+margini.
+
+### 11.4 Ramo o no
+
+D567 dice che ogni viaggio apre un ramo, che si fonde quando il viaggio finisce. Per il futuro ci sono due letture:
+
+- **Il salto di sola andata** finisce appena arrivato: il ramo si fonde subito, cioè non c'è. Erica è semplicemente più
+  avanti.
+- **L'andata e ritorno** è un ramo solo: ciò che Erica fa nel futuro resta nel ramo e diventa vero quando torna. Finché
+  è lì, chi è allo stesso presente non la incontra nel mondo comune. È coerente con D567, ma strano al tavolo: Brann e
+  Erica allo stesso giorno 12 non si vedrebbero.
+
+La prima lettura è più semplice e non chiede pezzi nuovi oltre al ramo del ritorno (§11.2, punto 3).
+
+### 11.5 Le domande per l'autore
+
+1. **Fino a chi è più avanti**: oltre al recupero (D541), Tempus può far saltare il presente senza vivere il tempo?
+2. **Oltre tutti**: di base no e lo apre una passiva con la sua portata (la simmetria), oppure basta Tempus, oppure non
+   si può?
+3. **Ciò che chi è nel futuro vede e tocca** fissa il futuro per chi arriva dopo (giocato, D562), resta una possibilità
+   che si può ancora cambiare (come la proiezione di Achron), o diventa vero solo quando torna?
+4. **L'andata e ritorno**: il salto di sola andata non è un ramo e il ritorno è un ramo nel passato (§11.4, prima
+   lettura), oppure tutto il viaggio è un ramo solo?
+5. **L'ora del mondo**: chi va oltre tutti può superare l'ora del mondo, cioè arrivare dove il Master non ha ancora
+   mosso il mondo?
+
+Fonti: [Achron](https://en.wikipedia.org/wiki/Achron), [Continuum](https://en.wikipedia.org/wiki/Continuum_(role-playing_game)),
+[TimeWatch](https://pelgranepress.com/2016/09/21/an-overview-of-timewatch-for-gumshoe-gms-part-one-characters/),
+[il presente di ciascuno nei tavoli aperti](https://thealexandrian.net/?p=49681). Le regole di Continuum e la meccanica
+delle onde di Achron vengono da riassunti, non dai manuali.
+

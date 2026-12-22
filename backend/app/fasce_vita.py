@@ -3,7 +3,7 @@
 
 Sono dati che il Master scrive dalla scheda «Bilanciamento» delle regole: ogni fascia ha un nome e una soglia in %
 del massimo. Una fascia vale **sopra** la sua soglia; quella a 100 vale a vita piena, quella a 0 fino a 1 HP; a 0 HP
-si è «a terra» (lo stato del motore, D399). Il controllo quando si scrivono: le soglie non si ripetono (le fasce non
+si è «inerme» (lo stato del motore, D399). Il controllo quando si scrivono: le soglie non si ripetono (le fasce non
 si sovrappongono), stanno fra 0 e 100, e ci sono sempre 0 e 100 (le fasce coprono tutta la vita).
 Il motore riceve le fasce come [[soglia, nome]] (`engine.stato_vita`).
 
@@ -16,7 +16,7 @@ import math
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import memo
+from . import memo, quadro
 from .models import FasciaVita
 
 NOME_MAX = 60
@@ -31,8 +31,7 @@ def tutte(db: Session) -> list[dict]:
     """[{id, nome, soglia}] dalla più alta. Senza righe (un DB prima del seed), quelle di partenza."""
     righe = list(db.scalars(select(FasciaVita).order_by(FasciaVita.soglia.desc())))
     if not righe:
-        from . import mondo  # import locale: il mondo di partenza usa il catalogo
-        righe_seme = mondo.file_del_mondo()["tabelle"]["fascia_vita"]
+        righe_seme = quadro.file_del_mondo()["tabelle"]["fascia_vita"]
         return [{"id": None, **f} for f in sorted(righe_seme, key=lambda f: -f["soglia"])]
     return [{"id": r.id, "nome": r.nome, "soglia": float(r.soglia)} for r in righe]
 

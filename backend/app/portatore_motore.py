@@ -47,7 +47,7 @@ class Pezzi:
     """Che cosa entra nello stato: lo decide il contesto, mai il tipo di portatore.
     - `abilita`: «tutte» (le attive, le passive, gli usi degli oggetti, l'attacco base) oppure «passive» (fuori dagli
       scontri, D202, scelta 3500);
-    - `vivo_a_zero`: chi ha 0 HP resta vivo («a terra» fuori da uno scontro è solo avere 0 HP, scelta 3620)."""
+    - `vivo_a_zero`: chi ha 0 HP resta vivo («inerme» fuori da uno scontro è solo avere 0 HP, scelta 3620)."""
     abilita: Literal["passive", "tutte"] = "tutte"
     vivo_a_zero: bool = False
 
@@ -92,17 +92,17 @@ def _ha_abilita(p: Portatore) -> bool:
 
 
 def _e_pet(db: Session, e: CreaturaIstanza) -> bool:
-    """L'esemplare è il pet di un PG (D441: a 0 HP resta a terra, come il suo padrone)."""
+    """L'esemplare è il pet di un PG (D441: a 0 HP resta inerme, come il suo padrone)."""
     from . import famigli  # import locale: famigli usa il nucleo
     return famigli.padrone_id(db, e) is not None
 
 
 def morto(p: Portatore, ri: dict | None = None) -> bool:
-    """D399: chi è **morto**, non solo a terra: un esemplare non più vivo (un pet no: a 0 HP è a terra, D441, che
+    """D399: chi è **morto**, non solo inerme: un esemplare non più vivo (un pet no: a 0 HP è inerme, D441, che
     corregge la scelta 4975; muore se il Master lo segna); un PG o
     un PNG con la morte segnata dal Master (`death`) **e ancora a 0 HP**. `death` è l'esito dell'ultima morte, e chi
     muore rinasce subito (al checkpoint o sul posto, `routers/combat.death`): chi è tornato con della vita non è
-    morto (prova «Regole» del 05/12, B1; scelta 5360). Una cura rialza chi è a terra, mai chi è morto.
+    morto (prova «Regole» del 05/12, B1; scelta 5360). Una cura rialza chi è inerme, mai chi è morto.
     `ri` = i dati del portatore per le regole, se chi chiama li ha già."""
     if isinstance(p, CreaturaIstanza):
         return not p.viva
@@ -285,9 +285,11 @@ def _foto(db: Session, p: Portatore, cb: dict, ri: dict) -> dict:
 
 
 def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi: Pezzi = Pezzi(),
-           tab: dict | None = None) -> tuple[dict, Caricato]:
+           tab: dict | None = None, volto: Npc | None = None) -> tuple[dict, Caricato]:
     """**Il combattente nella forma del motore, con tutto ciò che il portatore porta adesso**, e il `Caricato` con la
-    foto di ciò che si è letto. `tab` = il catalogo degli status (`status.per_scontro`), se chi chiama lo ha già."""
+    foto di ciò che si è letto. `tab` = il catalogo degli status (`status.per_scontro`), se chi chiama lo ha già.
+    D590: di un PNG combatte il corpo, con il nome della personalità in scena (o di `volto`, se lo si indica)."""
+    p, volto = PT.corpo(p), volto or PT.volto(p)
     tab = tab if tab is not None else status.per_scontro(db)
     ri = serialize.bearer_input(p)
     mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
@@ -298,7 +300,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     if ri.get("scala"):  # D233, D238: senza statistiche, il danno della scala del livello (le statistiche: `_valori`)
         arma = rules.scala_del_livello(livello_di(p))["arma"]
     arma = oggetti.arma_pronta(abilita) or arma  # D456: con un'arma pronta, il suo danno base
-    cb = E.combatant(cid, nome_di(p), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
+    cb = E.combatant(cid, SI.nome_suo(volto), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
                      sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
                      arma=arma, abilita=abilita,
                      attacco_base=pezzi.abilita == "tutte" and not oggetti.armato(abilita),
@@ -308,6 +310,8 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
         cb["calcolo"] = calc
     cb["tetti"] = tetti
     cb["portatore"] = chiave_di(p)
+    if volto is not p:
+        cb["volto"] = volto.id
     tag = etichette.del_portatore(db, p)  # D477: le etichette della sua specie o della sua razza
     if tag:
         cb["etichette"] = tag
@@ -370,6 +374,21 @@ def _arma_su(p: Portatore, cb: dict) -> None:
                      for a in cb.get("abilita") or []]
 
 
+def volto_cambiato(p: Portatore, cb: dict) -> bool:
+    """D590: dall'ultima lettura il Master ha messo in scena un'altra personalità di questo PNG."""
+    return isinstance(p, Npc) and not cb.get("uscito") and PT.volto(p).id != (cb.get("volto") or p.id)
+
+
+def _volto_su(p: Portatore, cb: dict) -> None:
+    """Il combattente prende il nome della personalità in scena; quelle di prima restano in `volti`, perché le righe
+    già scritte le nominano."""
+    if not volto_cambiato(p, cb):
+        return
+    prima, ora = cb.get("volto") or p.id, PT.volto(p)
+    cb["volti"] = list(dict.fromkeys([*(cb.get("volti") or []), prima]))
+    cb["nome"], cb["volto"] = ora.name, ora.id
+
+
 def rileggi(db: Session, state: dict, c: Caricato) -> None:
     """**Le tabelle sono la verità** (D226): dentro uno stato già aperto, il combattente riceve ciò che è cambiato
     fuori (il Master, il tempo, la plancia): abilità, statistiche, massimi, risorse, status, ricariche, scudo speso,
@@ -377,6 +396,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
     Aggiorna la foto."""
     cb = state["combattenti"][c.cid]
     p = c.portatore
+    _volto_su(p, cb)
     tab = state.get("catalogo_status") or status.per_scontro(db)
     ri = serialize.bearer_input(p)
     if _ha_abilita(p):
@@ -505,14 +525,14 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
           veicolo: str = "sistema", scontro_id: int | None = None) -> dict:
     """**Riscrive ciò che lo stato ha cambiato rispetto alla foto**, per ogni portatore caricato, con gli scrittori
     unici: status (tre operazioni), risorse, ricariche dagli usi contati, scudo speso, secondi dei tratti, posizione
-    (D227), «a terra» di un esemplare. Poi, sull'intero stato: l'immunità arrivata con l'azione toglie gli status che
+    (D227), «inerme» di un esemplare. Poi, sull'intero stato: l'immunità arrivata con l'azione toglie gli status che
     si hanno già (D203), le combinazioni riconosciute diventano richieste (D12), gli status scaduti che lo chiedono
     avvisano il Master (D9). Non fa commit. Aggiorna le foto (un secondo `salva` non riscrive nulla).
     Ritorna {richieste: id delle richieste aperte}."""
     tab = state.get("catalogo_status") or {}
     fonti = {cid: status.portatore_di(cb) for cid, cb in (state.get("combattenti") or {}).items()}
     fonti = {cid: chi for cid, chi in fonti.items() if chi}
-    SI.da_controllare(db)  # D124, D126: chi è a terra o è uscito non mantiene più nulla
+    SI.da_controllare(db)  # D124, D126: chi è inerme o è uscito non mantiene più nulla
     for c in caricati:
         cb = state["combattenti"][c.cid]
         SI.sincronizza(db, c.portatore, cb.setdefault("status", []), tab, utente, veicolo, fonti=fonti)
@@ -536,10 +556,10 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
             scrivi_posizione(c.portatore, cb["posizione"])
         if isinstance(c.portatore, CreaturaIstanza) and cb.get("vivo", True) != c.foto.get("vivo") \
                 and not (not cb.get("vivo", True) and _e_pet(db, c.portatore)):
-            # D441 (l'autore, 05/12, corregge 4975): un pet a 0 HP è a terra come un PG, non morto; una cura lo rialza
+            # D441 (l'autore, 05/12, corregge 4975): un pet a 0 HP è inerme come un PG, non morto; una cura lo rialza
             creature.segna(c.portatore, cb.get("vivo", True))
         if getattr(c.portatore, "death", None) and c.foto.get("vivo", True) and not cb.get("vivo", True):
-            # B1 del 05/12: chi è rinato e cade di nuovo è a terra, non morto; l'esito della morte di prima finisce qui
+            # B1 del 05/12: chi è rinato e cade di nuovo è inerme, non morto; l'esito della morte di prima finisce qui
             c.portatore.death = None
     for c in caricati:  # D203: dopo che tutti sono sulle tabelle
         if SI.togli_per_immunita(db, c.portatore):

@@ -1,4 +1,4 @@
-"""**Ciò che si calcola una volta per sessione del database** (TRIZ giro 2, D3950): un'unica memoria per le letture
+"""**Ciò che si calcola una volta per sessione del database** (TRIZ giro 2, scelta 3950): un'unica memoria per le letture
 pesanti che non cambiano finché nessuno scrive (il catalogo degli status, delle risorse, le fonti di un portatore).
 
 `di_sessione(db, chiave, calcola)` restituisce il risultato di `calcola()` e lo ricorda in `db.info`, sotto `chiave`.
@@ -124,14 +124,24 @@ STATO: frozenset[str] = frozenset({
     "mappa_disposizioni", "mappa_posizione", "mappa_persone",
     # D468–D474 (revisione 0108): i tocchi, i contatti e i partecipanti degli eventi del tempo asincrono
     "tocco_tempo", "contatto_tempo", "evento_partecipante",
+    # D561-T (revisione 0142): le copie dello stato di PNG ed esemplari, per chi legge a un presente indietro
+    "istantanea",
     # D497 (revisione 0116): ciò che il giocatore ha già visto dei suoi PG e le novità
     "novita_vista", "novita",
     # D510 (revisione 0124): `mezzo_viaggio` e `distanza` restano fuori, come `possedimento`: contano come catalogo
     # (la scelta prudente); `calendario_luna` è catalogo, come i mesi
     # D508 (revisione 0125): gli altri nomi di un PNG
     "png_alias",
+    # D586 (revisione 0144): i PNG che un PG ha incontrato
+    "png_incontrato",
+    # D587 (revisione 0145): i ricordi di PG e PNG
+    "ricordo",
     # D515 (revisione 0126): da quali preset è nato un PNG e quali spunti ha pescato
     "npc_preset", "npc_spunto",
+    # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti
+    "movimento", "scambio", "scambio_riga", "pressione", "pressione_ritocco",
+    # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
+    "costo_medio",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

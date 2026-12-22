@@ -1,4 +1,4 @@
-"""**Chi può toccare quale personaggio** (TRIZ giro 2, D3960): l'unico punto che lo dice, per tutte le rotte.
+"""**Chi può toccare quale personaggio** (TRIZ giro 2, scelta 3960): l'unico punto che lo dice, per tutte le rotte.
 
 La regola è una: **il Master ogni portatore, il giocatore solo i suoi PG** (`vede`). Ciò che un giocatore non può
 toccare per lui non esiste: le rotte rispondono 404 «Personaggio non trovato.», come per un id che non c'è.
@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from .models import Character, CreaturaIstanza, Npc, User
 
 PG_NON_TROVATO = "Personaggio non trovato."
@@ -79,11 +80,11 @@ def esemplare_esistente(db: Session, esemplare_id: int) -> CreaturaIstanza:
 
 
 def png_esistente(db: Session, npc_id: int) -> Npc:
-    """Il PNG di una rotta del Master: 404 se non c'è."""
+    """Il PNG di una rotta del Master che ne tocca il corpo (di una personalità, il suo PNG: D590): 404 se non c'è."""
     n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, PNG_NON_TROVATO)
-    return n
+    return PT.corpo(n)
 
 
 # ---------------------------------------------------------------- gli elenchi

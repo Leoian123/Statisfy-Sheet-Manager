@@ -4,6 +4,7 @@ import type { TipoPossessore } from "./portatori.ts";
 import type { Modificatore, RigaMod } from "../api/modificatori.ts";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, TitoloPosseduto, ValeSe } from "../api/titoli.ts";
 import { regola } from "./vocabolari.ts";
+import { erroreBozze, righeDa, type BozzaModificatore } from "./modificatori.ts";
 
 /** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità), "s:<id>" (uno status) o "o:<id>" (un
  *  oggetto del catalogo, D170); i numeri sono testo. */
@@ -159,4 +160,34 @@ export function motivoNonDare(t: TitoloDef, charId: number, tipo: TipoPossessore
   if (t.possessori.some((p) => p.id === charId && (p.tipo ?? "pg") === tipo)) return "Lo possiede già.";
   if (t.unico && t.possessori.length) return `Titolo unico: lo possiede già ${t.possessori[0].nome}.`;
   return "";
+}
+
+/* D548, D549: ciò che il Master aggiunge a una fonte (talento, razza, oggetto) dal pannello «Che cosa dà». Si salva
+   sulla definizione, vincolato, così vale per chi la ha già. Una resistenza è un bonus con `resistenza`: il server fa
+   nascere la passiva con il comportamento e il suo tipo, e la percentuale va sulla concessione. */
+/** `nuove` = abilità o status del catalogo («a:id», «s:id»); `mods` = righe sui numeri; `res` = una resistenza. */
+export interface Aggiunte { nuove: string[]; mods: BozzaModificatore[]; res: { tipo: string; valore: string } }
+export const NESSUNA_AGGIUNTA: Aggiunte = { nuove: [], mods: [], res: { tipo: "", valore: "" } };
+
+const conRes = (a: Aggiunte) => !!a.res.tipo || !!a.res.valore.trim();
+export const vuote = (a: Aggiunte) => !a.nuove.length && !a.mods.length && !conRes(a);
+
+export function erroreAggiunte(a: Aggiunte): string {
+  const e = erroreBozze(a.mods);
+  if (e || !conRes(a)) return e;
+  const v = num(a.res.valore);
+  if (!a.res.tipo) return "Resistenza: scegli il tipo di danno.";
+  return v == null || Number.isNaN(v) || v <= 0 || v > 100 ? "Resistenza: una percentuale fra 0 e 100." : "";
+}
+
+/** Il corpo da mandare alla fonte: le sue concessioni di prima più le nuove, vincolate; l'effetto sui numeri e la
+ *  resistenza come bonus vincolati (D548). Vale per talenti, razze e oggetti: hanno gli stessi campi. */
+export function corpoAggiunte(concessioni: Concessione[], a: Aggiunte): { concessioni?: RigaConcessione[]; bonus?: BonusCorpo[] } {
+  const nuove = a.nuove.map((oggetto) => ({ ...bozzaConcVuota(), oggetto, vincolata: true }));
+  const bonus: BonusCorpo[] = [...bonusDa(righeDa(a.mods), "", true),
+    ...(conRes(a) ? [{ vincolata: true, modificatori: [], resistenza: { tipi_danno: [a.res.tipo], valore: num(a.res.valore) ?? 0 } }] : [])];
+  return {
+    ...(nuove.length ? { concessioni: righeConcDa([...concessioni.map(bozzaConcDa), ...nuove]) } : {}),
+    ...(bonus.length ? { bonus } : {}),
+  };
 }

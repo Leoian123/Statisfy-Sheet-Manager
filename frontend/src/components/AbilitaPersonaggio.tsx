@@ -32,7 +32,7 @@ import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, eDaSpecializzazione, gradoNodo, haSpecializzazioni, haVarianti,
   idPerChiudere, lettureGrado, quantiPercorsi,
   maturaProgresso, nomeIstanza, progresso, proposte, provenienza, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
-  sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, testoQuandoVale, testoSepara,
+  sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, avvisoFede, testoQuandoVale, testoSepara,
 } from "../lib/pgAbilita";
 import { erroreBozze, righeDa, testoModificatori, type BozzaModificatore } from "../lib/modificatori";
 import { erroreDati, erroreSuStatus } from "../lib/datiComportamento";
@@ -269,6 +269,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                       <p className="small" title="Potenza = (1 + c × (grado − 1)) × (a + b × Fede). La Fede è quella di questo personaggio; il grado è quello del miracolo (con più istanze, la somma di quelle padroneggiate). Nessun requisito.">
                         <span className="label">Potenza</span> {a.potenza ? testoPotenza(a) : <span className="muted">non ancora definita nel catalogo</span>}</p>
                     )}
+                    {a.tipo === "miracolo" && avvisoFede(a) && <p className="small muted">{avvisoFede(a)}</p>}
                     {[...a.varianti, ...a.specializzazioni].length > 0 && (
                       <ul className="pa-part">
                         {[...a.varianti, ...a.specializzazioni].map((p) => (

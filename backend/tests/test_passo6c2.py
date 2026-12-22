@@ -367,6 +367,19 @@ def test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight(client, mas
     assert r.status_code == 422 and "non può agire (Sonno, Congelato)" in r.json()["detail"]
 
 
+def test_d545_a_short_status_outlives_the_fight_until_time_passes(client, master):
+    """D545: la chiusura non consuma le durate. Uno status a cui resta un turno (6 s) resta addosso dopo lo scontro,
+    entra così nel successivo, e finisce solo quando passa il tempo."""
+    dai(client, master, "Scudo", valore=20, durata_s=6)
+    chiudi(client, master, start(client, master))
+    assert addosso(client, master) == [("Scudo", 1, 6, 1, 20)]
+    sc = start(client, master)   # nessun tempo in mezzo: lo scudo entra nello scontro seguente
+    assert nomi(sc["state"]["combattenti"]["p1"]) == [("Scudo", 1)]
+    chiudi(client, master, sc)
+    assert passa(client, master, 6)[0]["scaduti"] == ["Scudo"]
+    assert addosso(client, master) == []
+
+
 # ================================================================ D50: morte e rinascita
 
 def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(client, master, p1):

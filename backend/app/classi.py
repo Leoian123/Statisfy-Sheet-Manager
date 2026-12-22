@@ -425,7 +425,7 @@ def nome_attuale(db: Session, c: Portatore) -> str:
 
 def nomi_attuali(db: Session) -> dict[int, str]:
     """{id del PG: nome della sua classe attuale}, in una sola lettura per sessione finché nessuno scrive
-    (app/memo.py, D3950): serve agli elenchi di personaggi e a `nome_attuale`. Solo i PG (le righe dei PNG, D282,
+    (app/memo.py, scelta 3950): serve agli elenchi di personaggi e a `nome_attuale`. Solo i PG (le righe dei PNG, D282,
     hanno un altro id)."""
     return memo.di_sessione(db, "classi.nomi_attuali", lambda: _nomi_attuali(db))
 

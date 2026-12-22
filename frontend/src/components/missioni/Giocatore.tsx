@@ -34,7 +34,17 @@ export function useMissioniPg(pgId: number) {
 }
 
 /* ---------------- righe in sola lettura ---------------- */
-function ObiettivoPg({ o }: { o: Obiettivo }) {
+function ObiettivoPg({ o, pgId, onFatto }: { o: Obiettivo; pgId?: number; onFatto?: () => void }) {
+  const toast = useToast();
+  const { busy, run } = useAzione();
+  // D558: il giocatore dice fatto un passo; è una richiesta, lo spunta il Master se accetta
+  async function fatto() {
+    if (pgId == null) return;
+    if (await run(() => missioniApi.passoFatto(o.id, { pg_id: pgId, nota: "" }))) {
+      toast("MISSIONI", [`«${o.testo}»: hai detto al Master che è fatto. Lo spunta lui, se accetta.`]);
+      onFatto?.();
+    }
+  }
   const tip = [o.testo, o.segreto ? "Un risvolto che il Master ti ha fatto conoscere." : "",
     o.conteggio_totale != null ? `Conteggio ${testoConteggio(o)}: arrivato al numero è fatto.` : "", o.spuntato ? "Fatto." : ""].filter(Boolean).join("\n");
   return (
@@ -43,6 +53,8 @@ function ObiettivoPg({ o }: { o: Obiettivo }) {
       <span className="mi-ob-t small">{o.testo}</span>
       {o.segreto && <span className="chip violet">segreto</span>}
       {o.conteggio_totale != null && <span className="mono xs">{testoConteggio(o)}</span>}
+      {pgId != null && !o.spuntato && <button type="button" className="btn ghost tv-mini" disabled={busy}
+        title="Dillo al Master: è una richiesta, e il passo si spunta se l'accetta" onClick={() => void fatto()}>Fatto?</button>}
     </div>
   );
 }
@@ -92,7 +104,8 @@ function TestaPg({ m, p, ruolo }: { m: Pick<Missione, "titolo" | "rarita_nome" |
 }
 
 /** Dentro una partecipazione: la descrizione, i committenti, gli obiettivi e i finali che conosce, con le azioni. */
-function DentroPg({ m, p, azioni }: { m: Missione; p: Partecipazione; azioni?: ReactNode }) {
+function DentroPg({ m, p, azioni, pgId, onFatto }: { m: Missione; p: Partecipazione; azioni?: ReactNode; pgId?: number; onFatto?: () => void }) {
+  const chiDice = p.stato === "aperta" && !p.riferita ? pgId : undefined;
   const chi = committenti(p.finali);
   const report = p.report ?? [];
   return (
@@ -106,7 +119,7 @@ function DentroPg({ m, p, azioni }: { m: Missione; p: Partecipazione; azioni?: R
         <span className="label" title={p.riferita ? "Le spunte che ti sono state riferite nell'ultimo report, non quelle di adesso" : undefined}>
           {p.riferita ? "Obiettivi, come ti sono stati riferiti" : "Obiettivi"} <span className="mono xs muted">{fatti(p.obiettivi)}</span></span>
         {p.riferita && !report.length && <p className="small muted">Nessun report, per ora: non sai come sta andando finché chi la fa non te lo riferisce.</p>}
-        {p.obiettivi.length ? p.obiettivi.map((o) => <ObiettivoPg key={o.id} o={o} />) : <p className="small muted">Nessun obiettivo, per ora.</p>}
+        {p.obiettivi.length ? p.obiettivi.map((o) => <ObiettivoPg key={o.id} o={o} pgId={chiDice} onFatto={onFatto} />) : <p className="small muted">Nessun obiettivo, per ora.</p>}
       </div>
       {report.length > 0 && <ReportElenco report={report} titolo={p.riferita ? "Report ricevuti" : "Report mandati al committente"} />}
       <div className="mi-blocco">
@@ -477,7 +490,8 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
       </Sezione>
       <Sezione titolo="Aperte" n={v.inCorso.length} vuota="Nessuna missione in corso." aiuto="Le missioni che fa (lui o il suo gruppo): obiettivi e finali che conosce">
         <Righe righe={v.inCorso} chiave={({ p }) => `p${p.id}`} aperta={aperta} setAperta={setAperta}
-          testa={({ m, p }) => <TestaPg m={m} p={p} />} dentro={(r) => <DentroPg m={r.m} p={r.p} azioni={azioni(r)} />} />
+          testa={({ m, p }) => <TestaPg m={m} p={p} />} dentro={(r) => <DentroPg m={r.m} p={r.p} azioni={azioni(r)}
+            pgId={master ? undefined : pgId} onFatto={() => void carica()} />} />
       </Sezione>
       {v.giudica.length > 0 && (
         <Sezione titolo="Da committente" n={v.giudica.length} vuota=""

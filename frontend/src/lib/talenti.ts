@@ -36,3 +36,6 @@ export function raritaAmmesse(scala: RaritaDef[], minima: string | null): Rarita
   const i = minima ? scala.findIndex((r) => r.chiave === minima) : 0;
   return i < 0 ? scala : scala.slice(i);
 }
+
+/* D548, D549: ciò che il Master aggiunge a una fonte dalla scheda è in lib/titoli.ts, comune a ogni fonte */
+export { NESSUNA_AGGIUNTA, corpoAggiunte, erroreAggiunte, vuote, type Aggiunte } from "./titoli.ts";

@@ -41,7 +41,7 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
 ```json
 {
   "creation": {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15},
-  "level": {"auto_per_level": 1, "free_per_level": 10, "talent_every": 5},
+  "level": {"auto_per_level": 1, "free_per_level": 10, "talent_levels": [{"livello": 5, "rarita_id": 817, "rarita": "Comune"}, …]},
   "sources": [{"key": "iniziale", "label": "Iniziale", "help": "..."}, "... creazione, investiti, levelup, altro, titoli, oggetti"],
   "grades": ["Assoluto Novizio", "...", "Maestro"],
   "rarities": [{"name": "Comune", "key": "comune", "grade": 1, "weapon_base": [15, 30], "creature_mult": 1}, "..."],
@@ -139,7 +139,7 @@ Character = {
   // calcolati dal server a ogni risposta:
   derived: Derived[]; totals: {[code: string]: number};
   free_points: {total: int; used: int; left: int};   // total = (level-1)*10, used = somma investiti
-  power_rank: string; next_talent_level: int;
+  power_rank: string; next_talent_level: int | null;  // D570: null dopo l'ultimo livello della scala
 }
 IstanzaOggetto = { id: int; oggetto_id: int; nome; descrizione;   // nome e dati letti adesso dalla definizione (D1)
                    quantita: int; durabilita: int|null; durabilita_max: int|null;
@@ -168,7 +168,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   `active_skills`, `talents`, `classe_vecchia`; `profile` non ha `razza`; `Npc` non ha `race_vecchia`. Titoli, talenti,
   abilità, classi e razza sono solo quelli del catalogo (`titoli`, `talenti`, `abilita`, `classi`, `razza`): finché il
   Master non li assegna, la scheda resta senza.
-- `POST /api/characters` — creazione guidata → `Character` (201). D485: la dotazione della classe (gli oggetti che concede non vincolati) nasce indossata, ognuna nella prima alternativa di slot libera; il resto in borsa.
+- `POST /api/characters` — creazione guidata → `Character` (201). D573: il suo presente nasce all'ora del mondo, o alla frontiera se è più avanti. D485: la dotazione della classe (gli oggetti che concede non vincolati) nasce indossata, ognuna nella prima alternativa di slot libera; il resto in borsa.
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `regno_id` = l'id di un
   regno non archiviato (`GET /api/regni/partenza`, D291): diventa il regno di partenza e la prima cittadinanza. D489:
   il regno è aperto o consigliato; un regno chiuso è un 422 con il motivo del Master («Non si può partire da
@@ -220,7 +220,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 
 ### Level up
 - `POST /api/characters/{id}/level-up` → `Character` — D424: un giocatore sale solo con l'EXP che basta (`exp_pct` ≥ 100,
-  `GET /api/rules` → `level.exp_per_level`), altrimenti 403; il Master sempre (l'EXP torna a 0). level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è multiplo di 5, `combat.log` riceve "Nuovo talento disponibile…".
+  `GET /api/rules` → `level.exp_per_level`), altrimenti 403; il Master sempre (l'EXP torna a 0). level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è nella scala dei talenti (D570), `combat.log` riceve "Nuovo talento disponibile…".
 - `POST /api/characters/{id}/distribute` `{alloc: {CODE: int>=0}}` → `Character` — aggiunge a `investiti`; 422 se somma > `free_points.left` o codice inesistente.
 
 ### Equipaggiamento
@@ -288,7 +288,8 @@ dell'orologio; `calendario` la loro data nel calendario principale. Un giocatore
   e non escluso da un evento con partecipanti a cui non partecipa, D474); `null` se nessuno conta. `scarto` = quanto il
   PG è avanti alla frontiera. Il presente di un gruppo è quello comune dei suoi PG (`null` se divergono).
   `avvisi_eventi` (D474): un partecipante è già all'inizio dell'evento e un altro no.
-- `PUT /api/presenti/{pg_id}/conta` `{in_conta: bool}` → il quadro. Toglie o rimette il PG dalla conta (D470). 404.
+- `PUT /api/presenti/{pg_id}/conta` `{in_conta: bool}` → il quadro. Toglie o rimette il PG dalla conta (D470). D569: chi rientra ed è
+  indietro riparte dalla frontiera, riposando. 404; 409 se è fermo nel tempo.
 - `PUT /api/presenti/{pg_id}/fermo` `{fermo: bool}` → il quadro. Vero: concede «Fermo nel tempo» (D471: chi lo porta
   non vive tempo); falso: toglie ogni status che ferma. 404; 409 se il catalogo non ha lo status del flag
   `fermo_nel_tempo`. Il fermo arriva anche da sé, oltre `tempo_scarto_massimo_giorni` (una regola; 0 = mai).
@@ -451,7 +452,7 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   (tutti) → `{numero, corrente, ora_inizio, data, fine, data_fine, tempo_passato_s, adesso, presenti: [{id, nome}],
   gesti: [{id, ora_gioco, data, chi, abilita, bersagli: [nome], esito}], scontri: [{id, nome, esito (vittoria |
   sconfitta | chiuso | in corso), round, ora_inizio, data_inizio, ora_fine, data_fine, durata_s, alleati: [{nome,
-  a_terra, uscito}], sconfitti (chi è a terra, anche se poi è uscito), fuggiti (chi è uscito in piedi), in_piedi}],
+  a_terra, uscito}], sconfitti (chi è inerme, anche se poi è uscito), fuggiti (chi è uscito in piedi), in_piedi}],
   diario: [{id, titolo, pg, ora_gioco, data, visibilita}],
   ricompense: [{id, pg_id, pg, exp_pct, oggetto_id, oggetto, quantita, scontro_id, scontro, incontro_id, ora_gioco}]}`.
   I gesti sono gli usi fuori dagli scontri. Il Master vede tutto (con `pg_id` come quel PG); il giocatore i gesti e
@@ -849,10 +850,14 @@ Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, ogge
 - L'anteprima ha `colpire: {cid: soglia}`: per bersaglio la probabilità di colpirlo (la soglia del d100,
   `rules.soglia_colpire`), per tutti, sempre accanto al danno.
 - Chi non vede i numeri della vita di un combattente (visione, D354) ha, oltre a `stato_vita`, `vita_pct`: la barra a
-  occhio, il mezzo della fascia (100 a vita piena, 0 a terra). Anche nei bersagli di `GET /api/gesto/entita`. I
+  occhio, il mezzo della fascia (100 a vita piena, 0 a 0 HP). Anche nei bersagli di `GET /api/gesto/entita`. I
   numeri si vedono solo con la rivelazione del Master o con un'abilità di visione.
+- **`GET /api/talenti-livello`** (solo Master, D570) → `{livelli: [{livello, rarita_id, rarita}], rarita: [{id, nome}]}`:
+  la scala dei talenti, a quali livelli ne spetta uno e di quale rarità.
+- **`PUT /api/talenti-livello`** (solo Master) `{livelli: [{livello ≥ 1, rarita_id}]}` (da 1 a 200) → come il GET. La
+  riscrive tutta insieme; 422 se un livello si ripete o una rarità non c'è.
 - **`GET /api/fasce-vita`** (solo Master) → `{fasce: [{id, nome, soglia}]}` dalla più alta. Una fascia vale sopra la
-  sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra». Seme: Illeso 100, Ferito 50
+  sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme». Seme: Illeso 100, Ferito 50
   (la vecchia regola `stato_grave_sotto`, che non c'è più), Gravemente ferito 0.
 - **`PUT /api/fasce-vita`** (solo Master) `{fasce: [{nome 1–60, soglia 0–100}]}` (da 2 a 12) → come il GET. Le riscrive
   tutte; 422 con il motivo se una soglia si ripete o mancano lo 0 o il 100.
@@ -896,7 +901,7 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
 - **Un legame è di chi lo prova** (D370): ogni legame nasce `nessuno`, cioè lo vedono solo chi l'ha scritto e il Master,
   anche quando punta al PG di un altro giocatore. Solo il Master lo rivela a PG scelti: `visibilita` `nessuno` | `alcuni`
   (`visibile_a`: id dei PG), anche sui legami dei giocatori (dal giocatore → 403). `tutti` non esiste più (422).
-- Un giocatore collega PG qualsiasi, i PNG che già conosce (compaiono in un legame che vede) e le persone che ha scritto lui.
+- Un giocatore collega PG qualsiasi, i PNG che già conosce (compaiono in un legame che vede, o il suo PG li ha incontrati, D586) e le persone che ha scritto lui.
   Una persona collegata dal Master a un PNG resta, per il giocatore, un nodo a sé col nome che le ha dato lui: chiave, nome e
   legami del PNG non trapelano (il PNG non diventa «conosciuto»). Il Master la vede fusa nel PNG (`alias` sul nodo).
 - `GET /api/legami?char_id` (giocatore) · `GET /api/legami[?come=<pg>]` (Master; `come` = anteprima di sola lettura di quel PG)
@@ -910,6 +915,36 @@ ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Leg
 - `GET /api/legami/gettoni?keys=png:1,png:4[&char_id][&come]` → `{"png:1": "<data URL>", …}`: le immagini dei gettoni dei PNG chiesti (al più 60). Il giocatore riceve solo quelli dei PNG nella mappa del suo PG; un PNG senza ritratto non compare.
 - `PUT /api/legami/disposizione` `{vista, pos: {"png:3": {x, y}, …}}` → 204: dove l'utente ha trascinato i nodi, per sé e per
   quella vista (`master`, `come:<pg>`, `pg:<pg>`, la `chiave_disposizione` della mappa). `pos` vuoto = rimetti in ordine.
+- **Gli incontri** (D586, solo Master): `GET /api/legami/incontri?npc_id` → `[{id, pg_id, pg, npc_id, ora, modo, come}]`, i PG
+  che hanno incontrato il PNG (`modo`: `scontro`, `gesto`, `presentato`; `ora` = l'ora di gioco del PG). `POST /api/legami/incontri`
+  `{npc_id, pg: [id]}` → 201, «Presenta»; chi l'aveva già incontrato resta com'è. `DELETE /api/legami/incontri/{id}` lo toglie.
+  Tutte ritornano l'elenco del PNG. Scontri e gesti li segnano da soli. Nella mappa del PG il PNG è un nodo senza frecce.
+- **Le personalità di un PNG** (D589, D590, revisione 0146; solo Master): `POST /api/png/schede/{id}/personalita` `{nome, ruolo?}`
+  ne aggiunge una nuova, `{npc_id}` fa di un PNG che c'è già una personalità di questo → 201; `DELETE` sulla stessa rotta, con
+  l'id della personalità, la separa. `PUT /api/png/schede/{id}/in-scena` la mette in scena. `PUT /api/png/schede/{id}/identita`
+  `{pg_id, npc_ids}`: quel PG sa che sono la stessa persona (due o più; vuoto = non lo sa più). Al Master ogni PNG porta
+  `personalita` = `{corpo, in_scena_id, tutte, sanno}` o null. Nella mappa di chi lo sa le personalità sono un nodo solo, con
+  `personalita: [{id, nome}]`. In uno scontro chi gioca riceve sempre l'id della personalità in scena.
+- **I ricordi** (D587, revisione 0145): `GET /api/ricordi?tipo=pg|npc&id=[&su_tipo=&su_id=]` → `[{id, su: {tipo, id}|null, nome,
+  campo, campo_nome, testo, ora, vista_fino, saputo, fonte, come, scontro, da, archivio, si_racconta, catena?}]`, dal più recente;
+  `su` è vuoto se la cosa non c'è più, o se la si sa da altri (`saputo` = quando; D591). `catena` solo al Master. Il giocatore legge quelli dei suoi PG, il Master anche quelli dei PNG. `DELETE /api/ricordi/{id}` (Master) → 204.
+  Nascono da soli: alla chiusura di uno scontro, con un gesto, con una rivelazione del Master. Il registro di uno scontro e
+  il racconto della sessione danno al giocatore i nomi e i gradi di allora (D588).
+- **Raccontare** (D591, revisione 0147): `GET /api/ricordi/ascoltatori?tipo=&id=` → `[{tipo: pg|npc|organizzazione, id, nome}]`, a chi
+  può raccontare quel PG (o, per il Master, quel PNG). `POST /api/ricordi/{id}/racconta` `{da: {tipo, id}, a: {tipo, id}, nome?, testo?,
+  ora?}` → 204: nasce un ricordo di chi ascolta, con ciò che è stato cambiato; a un'organizzazione, una voce del suo archivio.
+  404 se `a` non è fra gli ascoltatori; 422 per una missione (D267) o un racconto vuoto.
+- **Una notizia del Master** (D592): `POST /api/ricordi/notizie` `{a, dato: {tipo, id}, campo?, grado?, da?, testo?, ora?}` → 204. Senza
+  `testo`, com'è adesso al grado chiesto (1–4). Non dà nessun permesso.
+- **Ciò di cui si sa solo che c'è** (D596, revisione 0148): `GET /api/ricordi/esistenze?tipo=&id=` → `[{id, testo}]`, con chi o che cosa
+  riguarda e mai il contenuto. Un legame che il PG vede dice `segreto_ignoto: true` se sa che dietro c'è un segreto.
+- **I luoghi** (D595, revisione 0148): `GET /api/luoghi?tipo=pg|npc&id=` → `[{id|null, nome, voci: [{campo, campo_nome, testo, ora,
+  adesso, saputo, come, da}]}]`: ciò che vede adesso (`adesso`), ha visto o gli hanno detto (`saputo`); `id` null = ne ha solo sentito
+  dire. Il giocatore i suoi PG, il Master anche i PNG. `POST /api/luoghi/{id}/visto` (Master) `{chi: [{tipo, id}], parti: {"": 3, dove: 3,
+  governo: 3, numeri: 2}}` → 204: ci sono passati; resta un ricordo, non un permesso.
+- **Gli archivi** (D593): `GET /api/ricordi/archivi/{id}?tipo=&chi=` → `{organizzazione, voci: [{id, nome, campo_nome, ora, saputo, da,
+  letta, testo|null, catena?}]}` come li scorre chi ne fa parte; senza `chi`, tutto (Master). `POST …/leggi` `{chi: {tipo, id}, voci:
+  [id]}` → lo stesso, con quelle voci lette. 404 a chi non ne fa parte.
 - `POST /api/legami/png` (Master) `{nome, ruolo?, luogo?, nota?}` → 201 nodo: PNG creato sul momento, finisce nell'archivio.
 - `POST /api/legami/persone` `{char_id, nome ≤60, nota ≤300}` → 201 nodo (60 per PG, nomi unici per mappa).
   `PATCH /api/legami/persone/{id}` `{nome, nota, version}`; solo Master `{npc_id}` o `{scollega: true}`.
@@ -1140,8 +1175,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
     (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
   - **Le abilità degli esemplari (D400).** Un esemplare entra con le abilità della sua specie e le sue (istanze
     sull'esemplare), con ricariche e storico d'uso suoi; le statistiche restano quelle della scala del livello.
-  - **Una cura rialza (D399).** Una cura su un alleato a terra, non morto, lo rialza («si rialza»); su un alleato morto
-    (la morte del Master, un esemplare non più vivo) → 422 «è a terra: non può essere scelto come bersaglio».
+  - **Una cura rialza (D399).** Una cura su un alleato inerme, non morto, lo rialza («si rialza»); su un alleato morto
+    (la morte del Master, un esemplare non più vivo) → 422 «è inerme: non può essere scelto come bersaglio».
   - **Sopra il nucleo (D224, D226–D228).** Ogni portatore che entra (PG, PNG, esemplare) lo carica il nucleo; prima di
     ogni azione lo scontro rilegge dalle tabelle risorse, status, ricariche a turni e lunghe (con gli usi fatti), scudo
     speso e posizione della plancia (D226: una sola ricarica; una ricarica a turni partita in scontro è subito sulla
@@ -1187,7 +1222,7 @@ Solo Master (`/api/admin`, 403 altrimenti):
     `iniziativa_dado` (il d20 del tiro; `iniziativa` è il totale). `POST /fine-turno` scrive nel registro
     «‹nome› passa e chiude il turno.».
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
-    rimuovi_istanza, remove_status, vivo; hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
+    rimuovi_istanza, remove_status, vivo (solo `true`, «Rialza»: D559); hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
     0 → 422 «non ha MP»; **D425**: `hp` ≤ 0 senza `vivo` fa cadere il combattente come un colpo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
     `rimuovi_istanza` = l'id (`istanza`) dello status da togliere, 404 se quel combattente non lo ha; `remove_status`
     (il testo mostrato) resta per ciò che non è salvato: etichette senza meccanica e status delle evocazioni.
@@ -2168,7 +2203,7 @@ qui, dall'editor del catalogo: gli altri editor lo scelgono dall'elenco.
   - Con il risultato vuoto i due status si tolgono e non si applica nulla.
   - Con più alternative serve `accettata_modificata` con `presente_id` e `risultato_id` indicati (oppure `regola_id`); allo stesso modo il
     Master può cambiare risultato, `durata_s` e `valore`.
-  - 422, e la richiesta resta aperta, se il portatore non ha più addosso i due status, se è a terra in uno scontro, se
+  - 422, e la richiesta resta aperta, se il portatore non ha più addosso i due status, se è inerme in uno scontro, se
     non esiste più, se è un'evocazione o la creatura di uno scontro chiuso, o se il risultato non è nel catalogo. Per un
     PG la richiesta si può accettare anche dopo la chiusura dello scontro. `rifiutata` non cambia nulla.
 
@@ -2393,7 +2428,7 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
   stesso portatore o è nel suo gruppo; gli altri si tolgono. Gli status in secondi o perenni non si toccano.
 - `POST /api/scontri/{id}/aggiungi`: chi entra riceve anche ciò che le passive «sempre» di chi è già nello scontro
   applicano (D125).
-- `POST /api/scontri/{id}/combattenti/{cid}` con `vivo: false`: chi va a terra smette di mantenere.
+- `POST /api/scontri/{id}/combattenti/{cid}` con `hp: 0`: chi cade smette di mantenere. `vivo: false` → 422 (D559).
 
 ## Il gesto unico (`/api/gesto`, D224) e le rettifiche (`/api/rettifiche`, D225)
 
@@ -3165,16 +3200,18 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   `statistiche`, `livello`, `difese`, `status`, `abilita` (di uno status solo `""`).
 - `GET /api/visione?tipo=&id=` → `{visioni: [Visione], gradi, campi}`: tutte, o solo le righe di un osservatore
   (non quelle ereditate). `Visione = {id, osservatore: {tipo, id, nome}, dato: {tipo, id, nome}, campo, grado,
-  nome_grado, fonte, da: {tipo, id, nome} | null, nota, at}`.
-- `PUT /api/visione` `{osservatore: Chi, dato: Cosa, campo?, grado, fonte?: master|altri, da?: {tipo: pg|npc, id},
-  nota?}` → `Visione`. Una per osservatore, dato, campo e fonte: la stessa terna la cambia. `master` (il Master
-  rivela) vince su ogni altra fonte, anche se abbassa; `altri` (saperlo da un altro, `da` solo qui) alza soltanto.
-  Campo sconosciuto, grado fuori scala, `da` con `master`, un campo su uno status → 422; chi o cosa che non c'è → 404.
-- `DELETE /api/visione/{id}` → 204 (404 se non c'è).
+  nome_grado, nota, dal, al, vale, at}`: dalla 0147 (D592) una riga è un permesso del Master, da `dal` ad `al` (null =
+  finché non lo toglie); `vale` = se vale adesso, al presente di chi guarda.
+- `PUT /api/visione` `{osservatore: Chi, dato: Cosa, campo?, grado, nota?, dal?}` → `Visione`. Il permesso vince su
+  ogni altra fonte, anche se abbassa. Senza `dal`, da adesso. Un grado nuovo chiude il permesso di prima e ne apre un
+  altro; nello stesso momento lo cambia. Ciò che si sa da un altro è un ricordo (D591), non una riga di qui.
+  Campo sconosciuto, grado fuori scala, un campo su uno status → 422; chi o cosa che non c'è → 404.
+- `DELETE /api/visione/{id}` → 204 (404 se non c'è): da adesso non vale più e resta fra i finiti; uno già finito, o mai
+  cominciato, sparisce.
 - `POST /api/visione/spiega` `{osservatore: Chi, dato: Cosa, campo?}` → `{osservatore, dato, campo, grado,
-  nome_grado, fonti: [{fonte: master|parte|compagno|altri|partenza, grado, nome_grado, perche, riga_id}]}`, la fonte
+  nome_grado, fonti: [{fonte: master|parte|compagno|partenza, grado, nome_grado, perche, riga_id}]}`, la fonte
   che vale per prima. Senza riga del Master: sé stesso e il proprio famiglio interi, un compagno di gruppo vita e
-  risorse esatte, le righe `altri`, il grado di partenza (regole `visione_partenza_<campo>`). Di uno status senza
+  risorse esatte, il grado di partenza (regole `visione_partenza_<campo>`). Di uno status senza
   riga: esatto se visibile, nulla se nascosto (D53).
 
 ### La visione nello scontro e nel gesto (D354, passo 2)
@@ -3183,7 +3220,7 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   (azione, reazione, fine turno, mantenuti; `?come=` dove non c'è un `attore`) danno a un giocatore ciò che vede il
   suo PG `come` (altrimenti il primo nello scontro); la risposta porta `come`. Di ogni combattente che non controlla:
   `hp`, `hp_max`, `mp`, `mp_max`, `sp`, `sp_max`, `arma`, `iniziativa` possono essere `null`, `stato_vita` (Illeso,
-  Ferito, Gravemente ferito, A terra) c'è quando ne vede la vita al minimo, `stat`, `resistenze`, `status`, `abilita`,
+  Ferito, Gravemente ferito, Inerme) c'è quando ne vede la vita al minimo, `stat`, `resistenze`, `status`, `abilita`,
   `cooldown`, `mantenuti` possono essere vuoti; `vista` = {campo: grado}. Il Master riceve tutto, senza `vista`.
 - Il registro (`state.registro`, `result.eventi`) e i passi (`result.passi`) sono già scritti per chi legge: la vita
   di chi non vede esatto diventa a parole o sparisce, i valori del bersaglio nei passi diventano testo senza numeri.
@@ -3209,8 +3246,9 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 ### Legami, missioni, regni nella visione (D354 passo 4, D373)
 
 - **`PUT /api/visione`**: il `dato` può essere anche `legame`, `segreto`, `missione`, `obiettivo`, `finale`,
-  `relazione` (fra regni): sì/no, `campo` vuoto, `grado` 0 o 3 (altrimenti 422). Un'organizzazione come osservatore
-  vale per i suoi membri. `POST /api/visione/spiega` dice il perché (`master`, `parte`, `partenza`, `altri`).
+  `relazione` (fra regni): `campo` vuoto, `grado` 0, 1 (sa solo che c'è, D596) o 3 (altrimenti 422). Un `luogo` (D595) ha i
+  campi `""`, `dove`, `governo`, `numeri`, ognuno con il suo grado da 0 a 4: `""` non vale per gli altri. Un'organizzazione come osservatore
+  vale per i suoi membri. `POST /api/visione/spiega` dice il perché (`master`, `parte`, `partenza`).
 - **Legami e segreti**: le rotte di sempre (`visibilita`/`visibile_a`, `rivelato_a`, `…/rivela`, `…/nascondi`)
   scrivono righe di visione sui PG; nelle risposte del Master `visibile_a` e `rivelato_a` sono i PG con una riga.
 - **Missioni**: `PUT /api/missioni/conoscenza` scrive o toglie una riga; `GET /api/missioni/{id}` accetta `?pg_id=`.
@@ -3253,7 +3291,7 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 
 ### L'interfaccia del Master sulla visione (D354 passo 5, D374)
 
-- **`GET /api/visione/scelte`** (solo il Master): `{osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}]}`, per
+- **`GET /api/visione/scelte`** (solo il Master): `{osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}], ora}`, per
   scegliere chi guarda e che cosa nella pagina «Visione» e nella finestra «Rivela a…».
 - **`GET /api/visione?dato_tipo=&dato_id=`**: solo le righe su quel dato.
 - **`GET /api/scontri/attivo?guarda_pg=`** (solo il Master): lo scontro come lo vede quel PG; `guarda_come: {id, nome}`

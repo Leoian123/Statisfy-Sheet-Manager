@@ -12,11 +12,11 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Il tempo non passa da solo: niente timer, niente processi in background, nessun uso dell'ora reale (D15). — test: `test_regole_tempo.py::test_time_does_not_pass_by_itself`
 - Una sola operazione fa passare il tempo, `avanza_tempo`: un insieme di portatori, una durata in secondi, un contesto. Vale per i portatori scelti, non per il mondo: due personaggi possono passare lo stesso tempo in contesti diversi (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
 - Tutto ciò che dipende dal tempo reagisce a quell'operazione. Ogni reazione è una funzione a sé, e se ne aggiungono altre senza toccare l'operazione (D15). — test: `test_risorse.py::test_reaction_registry_accepts_new_reactions`
-- Accanto al tempo dei portatori la campagna ha **un orologio unico**, l'«adesso» del mondo, uguale per tutti (D261). Avanza con il tempo del tavolo: «Il tempo passa» e il «Riposo del gruppo» del Master, il «Turno successivo» di un incontro, ogni round dello scontro strutturato; la fine turno sulla plancia di un PG no. Ci leggono le scadenze delle missioni. Vedi [missioni](missioni.md). — test: `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove`
+- Accanto al tempo dei portatori la campagna ha **un orologio unico**, l'«ora del mondo», che il Master muove per gli eventi del mondo (D261, D468). Ogni PG ha in più il suo presente: vedi «Il presente di ciascuno». L'orologio avanza con il tempo del tavolo: «Il tempo passa» e il «Riposo del gruppo» del Master, il «Turno successivo» di un incontro, ogni round dello scontro strutturato; la fine turno sulla plancia di un PG no. Ci leggono le scadenze delle missioni. Vedi [missioni](missioni.md). — test: `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove`
 - **I calendari leggono l'orologio** (D380): l'orologio resta in secondi di gioco dall'apertura dell'MMO; un calendario dice che data è a quell'ora. Ognuno ha un rapporto con il tempo di gioco (Aethermoor 1/1; il mondo reale 1/3: un'ora vera ogni tre di gioco), la data all'apertura, i mesi, la settimana se c'è e le ere. Il Master li cambia dal Catalogo (Calendari): cambiare un calendario non sposta nessuna scadenza, cambia come si legge. Il principale è quello con cui lo schermo scrive le date; gli altri si leggono al passaggio. Le date dei moduli si scrivono nel principale. — test: `test_calendari.py`
 - Quando fa passare il tempo («Il tempo passa», il «Riposo del gruppo») il Master sceglie se si muove anche l'orologio o solo il tempo dei portatori scelti; di partenza si muove (D268). — test: `test_missioni_1c.py::test_d268_il_tempo_per_qualcuno_senza_muovere_il_mondo`
 - Lo zero dell'orologio è l'apertura dell'MMO nella finzione; la campagna è al giorno 100. Il Master lo regola avanti o indietro, con l'avviso delle scadenze che il cambio attraversa; è una correzione dell'ora, non tempo vissuto (D269). — test: `test_missioni_1c.py::test_d269_l_orologio_dall_apertura_e_il_master_lo_regola`
-- «Annulla» di uno scontro riporta indietro anche l'orologio, del tempo che l'azione annullata aveva fatto passare; non oltre ciò che la storia dello scontro tiene (D270, D228). — test: `test_missioni_1c.py::test_d270_annulla_riporta_l_orologio_e_riapre_il_finale`, `test_missioni_1c.py::test_d270_annulla_non_va_oltre_la_storia_dello_scontro`
+- «Annulla» di uno scontro riporta indietro anche l'orologio, del tempo che l'azione annullata aveva fatto passare, e i presenti di chi era nello scontro, non quelli degli altri; non oltre ciò che la storia dello scontro tiene (D270, D228, D469). — test: `test_missioni_1c.py::test_d270_annulla_riporta_l_orologio_e_riapre_il_finale`, `test_missioni_1c.py::test_d270_annulla_non_va_oltre_la_storia_dello_scontro`, `test_presenti.py::test_d469_d270_annulla_riporta_indietro_solo_chi_era_nello_scontro`
 
 ### Chi fa passare il tempo
 
@@ -31,6 +31,65 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Il contesto dice che cosa fanno i portatori in quel tempo (combattimento, riposo, studio, meditazione, caccia…). I contesti sono voci di dati aperte, che il Master può creare (D15, D26). — test: `test_risorse.py::test_context_is_found_by_flag_never_by_name`
 - Nessun contesto ha un trattamento speciale per il nome: «combattimento» è solo il contesto che passa a fine turno, e il riposo è il contesto che usa il riposo del gruppo (D15, D56). — test: `test_risorse.py::test_context_is_found_by_flag_never_by_name`, `test_passo6c3.py::test_rest_is_time_passing_in_the_rest_context`
 - Il contesto decide solo la rigenerazione delle risorse. Durate degli status e ricariche scorrono in qualsiasi contesto (D15, D39). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`, `test_passo6c1.py::test_time_advanced_by_the_master_wears_cooldowns`
+
+## Il presente di ciascuno
+
+Il tempo asincrono fra i giocatori, primo passo ([studio](../../STUDIO_TEMPO_ASINCRONO.md) §5). Se tutti i presenti coincidono, il programma si comporta come con l'orologio solo.
+
+- **Ogni PG ha un presente**: fino a che ora del mondo ha vissuto. Nasce all'ora dell'orologio, o alla frontiera se è più avanti (D573), quindi finché nessuno diverge ogni presente è l'orologio. Un gruppo che gioca insieme condivide il presente dei suoi membri; se i membri divergono il gruppo non ne ha uno (D468). — test: `test_presenti.py::test_d468_finche_nessuno_diverge_ogni_presente_e_l_orologio`, `test_presenti.py::test_d468_un_pg_nuovo_nasce_all_ora_della_campagna`
+- **PNG ed esemplari restano pigri** e vivono fino al presente del PG che li tocca (D468, D388). — test: `test_presenti.py::test_d473_il_contatto_e_solo_un_avviso_per_il_master`
+- **Vivere il tempo muove solo il presente di chi lo vive**: «Il tempo passa» per alcuni, il riposo, il turno di un incontro, i round dello scontro (solo chi partecipa). Con «muove anche il mondo» si muove anche l'orologio. La fine turno sulla plancia di un PG non muove il suo presente (D469). — test: `test_presenti.py::test_d469_il_tempo_di_qualcuno_muove_solo_il_suo_presente`, `test_presenti.py::test_d469_il_riposo_del_gruppo_muove_i_presenti_di_chi_riposa`, `test_presenti.py::test_d469_il_turno_della_plancia_non_muove_il_presente`, `test_d406_d409.py::test_il_riposo_e_lo_scontro_di_tutti_toccano_solo_i_presenti`
+- **Correggere l'orologio** (D269) porta con sé solo i presenti che erano all'ora dell'orologio; chi era già altrove resta dov'era (D469, D484). — test: `test_presenti.py::test_d469_regolare_l_orologio_porta_con_se_chi_era_all_ora_del_mondo`, `test_dopo_blocchi_3_4.py::test_d484_la_correzione_muove_solo_chi_era_all_orologio_e_lo_scarto_resta_0`
+- **Un PG che entra in un gruppo** indietro rispetto al suo presente lo raggiunge; uno che entra avanti resta dov'è, e il Master riceve un avviso (D480). — test: `test_dopo_blocchi_3_4.py::test_d480_chi_entra_indietro_raggiunge_il_gruppo_chi_e_avanti_resta`
+
+### La frontiera e la conta
+
+- **La frontiera è il presente più indietro fra i PG che contano**: sotto, la storia è fissata; sopra, è ancora in movimento (D470). — test: `test_presenti.py::test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta`
+- **Nessuna regola da sé per chi è assente a lungo**: il Master toglie un PG dalla conta e lo rimette (D470). — test: `test_presenti.py::test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta`
+- **Chi rientra nella conta ed è indietro riparte dalla frontiera**: vive riposando il tempo che gli manca, solo sulla sua scheda, e quei giorni non li può più giocare. Vale solo per chi era fuori dalla conta (D569). — test: `test_d569.py::test_d569_chi_rientra_riparte_dalla_frontiera_e_il_mondo_resta`, `test_d569.py::test_d569_chi_e_avanti_o_conta_gia_resta_al_suo_presente`
+- **La frontiera torna indietro solo in due casi**: «Annulla», con i presenti di chi era nello scontro (D270, D469, D569), e la fine di un evento (D573, sotto). Un PG nuovo non la abbassa (D573). — test: `test_presenti.py` (D469), `test_d569.py::test_d573_un_pg_nuovo_nasce_alla_frontiera_se_e_avanti_all_orologio`, `test_d569.py::test_d573_con_la_frontiera_indietro_un_pg_nuovo_nasce_all_ora_del_mondo`
+- La plancia del Master mostra orologio, frontiera e presenti sullo stesso asse del calendario (D470). — test: `test_presenti.py::test_d468_finche_nessuno_diverge_ogni_presente_e_l_orologio`
+
+### Il fermo nel tempo
+
+- **Il fermo è uno status concesso**, «Fermo nel tempo» (flag `fermo_nel_tempo`): chi lo porta non vive tempo. Lo dà e lo toglie il Master (D471, D112, D113). — test: `test_presenti.py::test_d471_chi_e_fermo_non_vive_tempo`
+- Arriva da sé a chi supera lo scarto massimo dalla frontiera, la regola `tempo_scarto_massimo_giorni`; di partenza è 0, cioè mai: decide il Master (D471, D484). — test: `test_presenti.py::test_d471_oltre_lo_scarto_massimo_il_fermo_arriva_da_se`, `test_dopo_blocchi_3_4.py::test_d484_la_correzione_muove_solo_chi_era_all_orologio_e_lo_scarto_resta_0`
+- Chi riceve il fermo durante uno scontro lo finisce: i round muovono ancora il suo presente (D483). — test: `test_dopo_blocchi_3_4.py::test_d483_il_fermo_non_ferma_uno_scontro_aperto`
+
+### Che cosa legge il presente
+
+- **Gli inneschi, il calendario, i conti alla rovescia e il diario di un PG leggono il suo presente**: il suo innesco scatta nel suo giorno, il suo calendario dice «adesso» al suo presente, la sua pagina del diario prende la sua data. Il Master legge l'orologio (D472). — test: `test_presenti.py::test_d472_l_innesco_il_calendario_e_il_diario_di_un_pg_leggono_il_suo_presente`
+- La scadenza di una missione presa da un PG si conta sul suo presente; quella di un gruppo o di un regno resta sull'orologio (D482). Vedi [missioni](missioni.md). — test: `test_dopo_blocchi_3_4.py::test_d482_la_scadenza_di_un_pg_si_legge_al_suo_presente`
+- Un tiro di un PG prende come ora di gioco il suo presente (D504).
+- **Ogni fatto di un PG è datato al suo presente**: l'uso di un'abilità, una ricompensa, un cambio di reputazione, un report di missione. I fatti dei PNG, degli esemplari, del Master e del mondo restano all'ora del mondo (D540). — test: `test_d540.py::test_d540_l_uso_di_un_pg_porta_il_suo_presente_quello_di_un_png_l_ora_del_mondo`, `test_d540.py::test_d540_ricompense_e_reputazione_di_un_pg_al_suo_presente`, `test_d540.py::test_d540_il_report_di_missione_al_presente_di_chi_lo_manda`
+- La ricarica di un'idea improvvisata di un PG scorre con il tempo che vive lui, non con l'orologio del mondo che passa senza di lui (D442, D540). — test: `test_prove_05_12.py::test_d416_l_improvvisato_ha_la_ricarica_del_suo_livello` — test: `test_d504_difetti.py::test_il_tiro_ricorda_l_ora_del_mondo`
+
+### Il recupero di chi è indietro
+
+- Chi è indietro recupera **giocando o a forfait**, a scelta. Il salto lo chiede il giocatore per il suo PG e lo approva il Master, anche cambiando fin dove; il Master lo fa anche da sé. Una richiesta nuova ritira quella di prima (D541). — test: `test_d541_recupero.py::test_d541_il_giocatore_chiede_il_salto_e_il_master_lo_approva`
+- Il salto muove il presente del PG, non l'orologio; va oltre il presente, e chi è fermo nel tempo non salta (D541, D471). — test: `test_d541_recupero.py::test_d541_il_giocatore_chiede_il_salto_e_il_master_lo_approva`, `test_d541_recupero.py::test_d541_chi_e_fermo_non_salta`
+- Nel salto il PG vive i blocchi delle sue routine approvate (vedi [routine](routine.md)) e riposa nel resto: il tempo fra un blocco e l'altro si vive come un riposo (D541). — test: `test_d541_recupero.py::test_d541_nel_salto_si_vivono_le_routine_e_il_master_scrive_il_progresso`
+- Il giocatore vede da dove parte e fin dove può arrivare: l'ora del mondo e il presente del suo gruppo (D541, D470). — test: `test_d541_recupero.py::test_d541_il_giocatore_chiede_il_salto_e_il_master_lo_approva`
+
+### Il contatto
+
+- **Un contatto** è un PG al presente T che agisce su un'entità condivisa (un PG, un PNG, un esemplare, un oggetto, un regno, un luogo) che un altro PG ha già vissuto più avanti di T. Senza la mappa ogni entità condivisa toccata conta (D473). — test: `test_presenti.py::test_d473_il_contatto_e_solo_un_avviso_per_il_master`, `test_presenti.py::test_d473_nello_scontro_un_contatto_e_un_avviso`
+- Nasce anche dai luoghi e dai regni toccati, dal passaggio di un oggetto e dalle letture: chi guarda al suo presente ciò che un altro ha già cambiato più avanti lascia lo stesso segno di chi lo tocca. Il Master che guarda non lascia segni (D481). — test: `test_dopo_blocchi_3_4.py::test_d481_il_luogo_e_il_regno_che_passano_di_mano`, `test_dopo_blocchi_3_4.py::test_d481_l_oggetto_passato_di_mano`, `test_dopo_blocchi_3_4.py::test_d481_la_lettura_lascia_il_segno`
+- **Le letture che osservano** sono quelle che mostrano lo stato di un'entità: la scheda di un regno o di un luogo, e ciò che il Master rivela a un PG con la visione (lo status mostra il suo portatore, un altro nome il PNG). Negare (grado «nulla») non osserva; chi guarda e non è un PG non ha un presente. Elenchi e mappe che mostrano solo nomi e presenza non osservano (D542). — test: `test_d542_osservazioni.py::test_d542_cio_che_il_master_mostra_a_un_pg_e_un_osservazione`, `test_d542_osservazioni.py::test_d542_negare_non_osserva_e_chi_non_e_un_pg_non_ha_presente`, `test_d542_osservazioni.py::test_d542_l_entita_di_un_dato`
+- **Mai vietare l'azione di un giocatore**: l'azione passa e il Master riceve un avviso con i due presenti; il giocatore non lo vede. Lo stesso contatto ripetuto aggiorna l'avviso (D473). — test: `test_presenti.py::test_d473_il_contatto_e_solo_un_avviso_per_il_master`
+- Il Master decide una volta: accettare nel canone, creare un paradosso, o un backlash di Tempus di cui sceglie la fascia, con il suo status addosso a chi ha agito (D473). — test: `test_presenti.py::test_d473_le_decisioni_del_master`
+
+### Il mondo a un'ora
+
+- **Chi è indietro trova un PNG o un esemplare com'era al suo presente**: prima che un PNG viva oltre la frontiera, il programma ne ricorda lo stato; chi legge a un'ora precedente parte da lì e il tempo passa come sempre fino alla sua ora (D561). Con tutti i presenti uguali non ricorda nulla. — test: `test_d561_istantanee.py::test_chi_e_indietro_legge_il_png_com_era`, `test_d561_istantanee.py::test_con_i_presenti_uguali_non_nasce_nessuna_copia`
+- Leggere a un'ora non cambia nulla, né lo stato né il ricordo; una lettura che non salva non lascia ricordi; oltre la marca del PNG si legge il PNG vero (D561). — test: `test_d561_istantanee.py::test_leggere_a_un_ora_non_cambia_nulla`, `test_d561_istantanee.py::test_una_lettura_che_non_salva_non_lascia_copie`, `test_d561_istantanee.py::test_oltre_la_marca_si_legge_il_png_vero`, `test_d561_istantanee.py::test_due_copie_uguali_consecutive_sono_una`
+- **Nessuno cambia il passato**: chi è indietro agisce sul PNG vero, ed è un contatto (D473); la sua azione e le correzioni del Master all'ora del mondo non entrano in ciò che vede chi sta fra il suo presente e la marca del PNG. Gli scenari lo misurano (`scripts/istantanee_scenari.py`).
+
+### Gli eventi del mondo reale
+
+- Un evento dichiara chi partecipa. Quando il presente di un partecipante arriva all'inizio dell'evento e un altro è ancora indietro, il Master riceve un avviso che lo invita a fermare chi è avanti e a mettere in pari chi è indietro (D474). — test: `test_presenti.py::test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta`
+- Chi non partecipa non conta per la frontiera durante l'evento; se è ancora indietro rispetto al suo inizio conta finché non lo raggiunge (D474, D484). — test: `test_presenti.py::test_d474_l_evento_avvisa_e_chi_non_partecipa_non_conta`, `test_dopo_blocchi_3_4.py::test_d484_chi_non_partecipa_ed_e_indietro_conta`
+- Finito l'evento, chi non partecipava torna a contare dal suo presente, anche se è più indietro: i giorni che gli mancano li gioca (D573). — test: `test_d569.py::test_d573_finito_l_evento_chi_non_partecipava_conta_dal_suo_presente`
 
 ## Che cosa succede quando il tempo passa
 
@@ -161,6 +220,13 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Da fare nel programma
 
+- Ogni viaggio nel tempo è un ramo, con la frontiera che va solo avanti, la portata come dato della passiva e la fusione al ritorno (D567): deciso, non ancora costruito. Il pezzo nuovo più grande è lo stato del ramo che dura più sessioni.
+- La crescita datata dei PNG (D564) comprende la razza, dalla storia che c'è già (D554, D572); riguarda ciò che il PNG ha, non le definizioni, che valgono sempre (D571). Da costruire.
+- Il paradosso di un fatto visto e poi impedito lo paga chi lo impedisce (D576); se chi lo impedisce non sapeva, lo paga chi ha viaggiato (D577). Averlo visto vuol dire averne visione, a qualunque grado; un racconto non basta (D578). È visto solo il fatto osservato, e impedirlo per via indiretta costa uguale (D579): deciso, non ancora costruito.
+- Il viaggio nel futuro: fin dove si arriva (D580), come si conferma un fatto futuro (D581), il socket di un viaggio (D582, D582-T), che cosa porta chi torna (D583), quanto pesa un paradosso (D584), quando una correzione si annuncia (D585): decisi, non ancora costruiti.
+- Nodi e legami della storia (D575, D575-T) e le relazioni fra personaggi, con un tipo, un inizio e una fine (D574): decisi, non ancora costruiti.
+- Tempus e lo scrivere nel passato, deciso e non ancora costruito: il merge a tre vie (D562, D562-T), il tempo proprio di chi viaggia, il paradosso nel backlash e la fatica temporale (D563), il registro della crescita dei PNG e le date di regni e luoghi (D564, D564-T), la condizione «vede chi attacca» per le reazioni (D565), le conseguenze differite, le somme senza conflitto e gli annunci al presente di ciascuno (D566). Finché non c'è, vale «nessuno cambia il passato» qui sopra.
+- Il mondo a un'ora (D561-T, scelta 5845): le letture del giocatore (gesto, visione, vista dello scontro) dalla copia; «Annulla» che toglie le copie del round; la vista del Master «il mondo a un'ora».
 - Quando i dati della specie saranno progettati (D205): il tempo che passa per ogni esemplare vivo, anche fuori dal gruppo, con massimi e rigenerazione della specie.
 
 ## Regole senza test
@@ -169,4 +235,5 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ### Criterio, nessun test diretto
 
+- Chi è fermo nel tempo scrive il diario e il forum e imposta le routine (D471): nessun controllo glielo vieta.
 - Il gruppo non ha altre proprietà (D125). Da rivedere con l'autore: dal D332 il gruppo è un'organizzazione di tipo party, e il capogruppo è un rango (D251, D332, vedi associazioni).

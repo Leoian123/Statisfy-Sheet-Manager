@@ -29,7 +29,7 @@ NUCLEO = frozenset({
     "tipi_danno", "tipi_voce",
 })
 CICLO_MAX = 55
-DIFFERITI_MAX = 392
+DIFFERITI_MAX = 391
 
 
 def _moduli() -> dict[str, Path]:

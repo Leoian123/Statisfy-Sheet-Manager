@@ -157,8 +157,9 @@ def test_d470_il_master_toglie_e_rimette_un_pg_dalla_conta(client, master):
     assert q["frontiera"]["ora"] == T0 + GIORNO
     c = next(x for x in q["presenti"] if x["id"] == CORAX)
     assert not c["in_conta"] and not c["conta"] and c["ora"] == T0
+    # D569: chi rientra ed è indietro riparte dalla frontiera, che non torna indietro
     q = _ok(client.put(f"{P}/{CORAX}/conta", json={"in_conta": True}, headers=master))
-    assert q["frontiera"]["ora"] == T0
+    assert q["frontiera"]["ora"] == T0 + GIORNO and ora_di(q, CORAX) == T0 + GIORNO
     # nessuno conta: nessuna frontiera
     for pg in tutti(client, master):
         q = _ok(client.put(f"{P}/{pg}/conta", json={"in_conta": False}, headers=master))

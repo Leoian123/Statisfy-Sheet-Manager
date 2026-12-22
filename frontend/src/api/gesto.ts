@@ -16,7 +16,7 @@ export interface Ipotesi { grado?: number; bonus_danni?: number; risorse_piene?:
 export interface CorpoGesto {
   chi: BersaglioGesto; abilita?: string; nodi?: number[]; bersagli: BersaglioGesto[]; tiri?: Record<string, number>;
   ipotesi?: Ipotesi;
-  /** D401: un incantesimo dato al momento, al posto di `abilita` (la stima è di tutti, applicarlo è del Master). */
+  /** D401: un incantesimo dato al momento, al posto di `abilita` (la stima è di tutti, applicarlo è del Master; il giocatore lo chiede, D544). */
   improvvisato?: Definizione;
 }
 
@@ -33,4 +33,7 @@ export const gestoApi = {
   simula: (b: Omit<CorpoGesto, "abilita">) =>
     request<{ chi: { nome: string }; risultati: RigaSimulatore[] }>("POST", "/gesto", { ...b, modo: "stima" }),
   applica: (b: CorpoGesto) => request<Applicato>("POST", "/gesto", { ...b, modo: "applica" }),
+  /** D543: il giocatore chiede al Master di lanciare l'improvvisato che ha composto (una richiesta, non un'azione). */
+  chiediImp: (b: { chi: BersaglioGesto; improvvisato: Definizione; bersagli: BersaglioGesto[] }) =>
+    request<Risposte["GestoRichiesta"]>("POST", "/gesto/improvvisato/chiedi", b),
 };

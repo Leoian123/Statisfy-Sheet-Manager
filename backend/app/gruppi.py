@@ -40,7 +40,7 @@ from . import status as ST
 from . import status_istanze as SI
 from . import uso as USO
 from .accesso import per_id
-from .models import Appartenenza, Character, CreaturaIstanza, Regno, Voce
+from .models import Appartenenza, Character, CreaturaIstanza, Npc, Regno, Voce
 
 NOME_MAX = 80
 MEMBRI_MAX = 60
@@ -77,8 +77,15 @@ def gruppo(db: Session, gid: int) -> Regno | None:
 
 
 def membri(db: Session, g: Regno) -> list:
-    """I membri del gruppo, nell'ordine in cui sono entrati: PG, PNG ed esemplari di creature."""
-    return OR.membri(db, g)
+    """Chi viaggia nel gruppo, nell'ordine in cui è entrato: PG, PNG ed esemplari di creature. Di una personalità c'è
+    il corpo (D590): è lui che riposa, riceve le aure, sta nello scontro."""
+    return list(dict.fromkeys(PT.corpo(p) for p in OR.membri(db, g)))
+
+
+def gruppi_del_corpo(db: Session, p) -> list[Regno]:
+    """I gruppi di un portatore e di tutte le sue personalità (D590)."""
+    chi = PT.tutte(p) if isinstance(p, Npc) else [p]
+    return list({g.voce_id: g for x in chi for g in gruppi_di(db, x)}.values())
 
 
 def gruppo_di(db: Session, p) -> Regno | None:
@@ -117,14 +124,15 @@ def insieme(db: Session, a, b, stato=_LEGGI) -> bool:
     dentro_a, dentro_b = ca is not None and not ca.get("uscito"), cb is not None and not cb.get("uscito")
     if dentro_a != dentro_b:
         return False
-    return stesso_gruppo(db, a, b)
+    ga = {g.voce_id for g in gruppi_del_corpo(db, a)}
+    return bool(ga) and any(g.voce_id in ga for g in gruppi_del_corpo(db, b))
 
 
 def per_api(db: Session, g: Regno) -> dict:
     """{id, nome, creato_at, membri: [{tipo (pg, npc, creatura), id, nome}], capogruppo: {tipo, id, nome} o null}."""
     capo = capogruppo(db, g)
     return {"id": g.voce_id, "nome": g.voce.nome, "creato_at": g.voce.created_at,
-            "membri": [chiave_api(p) for p in membri(db, g)],
+            "membri": [chiave_api(p) for p in OR.membri(db, g)],
             "capogruppo": chiave_api(capo) if capo is not None else None}
 
 
@@ -241,7 +249,7 @@ def imposta_membri(db: Session, g: Regno, chi: list, *, avvisi_tempo: list | Non
         for altro in OR.di(db, p, archiviate=False):
             if altro.voce_id != g.voce_id and altro.tipo_id == g.tipo_id and (esclusivo or g.esclusiva
                                                                                or altro.esclusiva):
-                spostati.append({"nome": SI.nome_di(p), "da": altro.voce.nome})
+                spostati.append({"nome": p.name, "da": altro.voce.nome})
                 OR.esce(db, altro, p)
         _fai(OR.entra, db, g, p, forza=True)
     db.flush()
@@ -269,7 +277,7 @@ def imposta_capogruppo(db: Session, g: Regno, p) -> None:
     rango di capo (D332): se il gruppo non lo ha, nasce «Capogruppo»."""
     a = OR.riga_di(db, g, p) if p is not None else None
     if p is not None and a is None:
-        raise GruppoNonValido(f"{SI.nome_di(p)} non è nel gruppo «{g.voce.nome}»: il capogruppo è uno dei membri.")
+        raise GruppoNonValido(f"{p.name} non è nel gruppo «{g.voce.nome}»: il capogruppo è uno dei membri.")
     x = OR.rango_capo(db, g)
     if x is not None:
         for r in db.scalars(select(Appartenenza).where(Appartenenza.rango_id == x.id)):

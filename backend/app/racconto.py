@@ -10,7 +10,7 @@ tempo: le sessioni che cominciano alla stessa ora non si mescolano, e il seed di
 - **le pagine del diario** della sessione;
 - **l'EXP e il bottino** dati (le righe di `ricompensa`, D408);
 - **i cambi di regola** della sessione (D419), solo per il Master;
-- **D450 (l'autore, 05/12)**: **le cadute e i rialzi** degli scontri (chi è andato a terra, chi lo ha fatto cadere,
+- **D450 (l'autore, 05/12)**: **le cadute e i rialzi** degli scontri (chi è rimasto inerme, chi lo ha fatto cadere,
   chi lo ha rialzato: la lista `cadute` che il motore scrive nello stato, `engine.segna_caduta`), **gli incantesimi
   improvvisati** lanciati (gli usi senza istanza, `uso.e_improvvisato`) e **i backlash avvenuti** con la loro fascia
   (il registro del backlash dell'uso). **Una pagina del diario con la data di gioco sta nella sessione di quella data**
@@ -30,7 +30,8 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import calendari, png_nomi, regole, sessioni, tempo, visione
+from . import calendari, png_nomi, regole, ricordi, sessioni, tempo, visione, viste
+from . import portatore as PT
 from . import pg_abilita as PA
 from . import uso as USO
 from . import status as ST
@@ -65,6 +66,7 @@ class _Vista:
             oss = next((c for c in mie if c.id == come), mie[0] if mie else None)
             self.miei = {c.id for c in mie}
         self.user = user
+        self.oss = oss if not self.master else None
         self.lettore = visione.Lettore(db, oss) if oss is not None and not self.master else None
         # D511: i PNG con i nomi che il PG con cui guarda conosce (app/png_nomi.py, D508)
         self.nomi = png_nomi.Nomi(db, oss) if self.lettore is not None else None
@@ -81,32 +83,57 @@ class _Vista:
         """Un PG che non era al tavolo (il suo gesto chi legge non l'ha visto)."""
         return isinstance(p, Character) and p.id not in self.presenti
 
-    def abilita(self, p, nome: str) -> str:
-        """Il nome di un'abilità usata da `p`, se chi legge vede le abilità di `p` (D354, campo «abilita»)."""
+    def abilita(self, p, nome: str, al: str = "") -> str:
+        """Il nome di un'abilità usata da `p`, se chi legge vedeva le abilità di `p` (D354, campo «abilita») quando il
+        gesto è successo (`al`, D588: lo dice il ricordo; senza, la visione di adesso)."""
         if self.master or (isinstance(p, Character) and p.id in self.miei):
             return nome
+        if ricordi.di_allora(self.db, self.oss, p, al=al) is not None:
+            r = ricordi.di_allora(self.db, self.oss, p, "abilita", al)
+            return nome if r is not None else UN_ABILITA
         if self.lettore is None or p is None or self.lettore.grado(p, "abilita") < visione.ESISTE:
             return UN_ABILITA
         return nome
 
-    def nome(self, p) -> str:
+    def nome(self, p, al: str = "") -> str:
+        """Il nome di `p`. `al` = quando il gesto è successo: il nome che il PG conosceva allora (D588), quello del suo
+        ricordo o almeno senza gli altri nomi rivelati dopo."""
         if p is None:
             return QUALCUNO
         if self.master or (isinstance(p, Character) and p.id in self.miei):
-            return SI.nome_di(p)
+            return SI.nome_suo(p)
+        r = ricordi.di_allora(self.db, self.oss, p, al=al)
+        if r is not None:
+            return r.nome
         if self.lettore is None or self.lettore.grado(p, "") < visione.ESISTE:
             return QUALCUNO
         if isinstance(p, Npc) and self.nomi is not None:
-            return self.nomi(p)
-        return SI.nome_di(p)
+            return png_nomi.Nomi(self.db, self.oss, al=al)(p) if al else self.nomi(p)
+        return SI.nome_suo(p)
 
-    def testo(self, t: str, *ps) -> str:
-        """D511: un testo scritto allora (l'esito di un gesto) con i PNG `ps` come li conosce chi legge."""
-        npcs = [p.id for p in ps if isinstance(p, Npc)]
-        return self.nomi.maschera(t, testi=npcs) if self.nomi is not None and npcs and t else t
+    def testo(self, t: str, al: str, *ps) -> str:
+        """D511, D588: un testo scritto allora (l'esito di un gesto) con i PNG `ps` come li conosceva chi legge."""
+        npcs = [p for p in ps if isinstance(p, Npc)]
+        if self.nomi is None or not npcs or not t:
+            return t
+        return png_nomi.Nomi(self.db, self.oss, fissi={n.id: self.nome(n, al) for n in npcs}).maschera(t, testi=npcs)
+
+    def dello_scontro(self, s: Scontro, cid: str, p) -> str:
+        """Il nome di un combattente: a scontro chiuso quello che il PG con cui si guarda conosceva alla fine (D588)."""
+        f = viste.ultima(s.state or {}, self.oss.id) if self.oss is not None and not s.active else None
+        if f is None or (isinstance(p, Character) and p.id in self.miei):
+            return self.nome(p, s.closed_at or "")
+        if cid in f["ignoti"]:
+            return QUALCUNO
+        return viste.nomi(f).get(p.id) or SI.nome_suo(p) if isinstance(p, Npc) else SI.nome_suo(p)
 
 
 def _portatore_uso(db: Session, u: UsoAbilita):
+    """Chi ha agito: di un PNG, la personalità che era in scena (D590)."""
+    return PT.visto(db, {"volto": u.volto_id}, _corpo_uso(db, u))
+
+
+def _corpo_uso(db: Session, u: UsoAbilita):
     if u.istanza_id is not None:
         r = db.get(PgAbilita, u.istanza_id)
         return PA.portatore_di(db, r) if r is not None else None
@@ -130,7 +157,8 @@ def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
          .order_by(UsoAbilita.id).limit(MAX_GESTI))
     for u in db.scalars(q):
         chi = _portatore_uso(db, u)
-        su = [SI.portatore(db, b) if not b.get("nome") else None for b in u.bersagli or []]
+        su = [PT.visto(db, {"volto": b.get("volto_id")}, SI.portatore(db, b)) if not b.get("nome") else None
+              for b in u.bersagli or []]
         coinvolti = {p.id for p in [chi, *su] if isinstance(p, Character)}
         # D423: chi legge vede i gesti dei suoi PG e quelli fatti al tavolo mentre un suo PG c'era (di un PNG, di
         # un esemplare o di un PG presente): il nome dell'abilità passa dalla visione, l'esito no
@@ -138,11 +166,11 @@ def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
         if solo_presente and (not vista.presenti or chi is None or vista.assente(chi)):
             continue
         nome = _nome_abilita(db, u)
-        out.append({"id": u.id, "ora_gioco": u.ora_gioco, "data": _data(db, u.ora_gioco), "chi": vista.nome(chi),
-                    "abilita": vista.abilita(chi, nome) if solo_presente else nome,
-                    "bersagli": [vista.nome(p) if b.get("nome") is None else str(b["nome"])
+        out.append({"id": u.id, "ora_gioco": u.ora_gioco, "data": _data(db, u.ora_gioco), "chi": vista.nome(chi, u.at),
+                    "abilita": vista.abilita(chi, nome, u.at) if solo_presente else nome,
+                    "bersagli": [vista.nome(p, u.at) if b.get("nome") is None else str(b["nome"])
                                  for p, b in zip(su, u.bersagli or [])],
-                    "esito": "" if solo_presente else vista.testo(u.esito or "", chi, *su),
+                    "esito": "" if solo_presente else vista.testo(u.esito or "", u.at, chi, *su),
                     **({"presente": True} if solo_presente else {})})
     return out
 
@@ -164,7 +192,7 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
     out = []
     for s in db.scalars(select(Scontro).where(sessioni.nella(Scontro, numero)).order_by(Scontro.id)):
         cbs = list(((s.state or {}).get("combattenti") or {}).values())
-        portatori = {c["id"]: SI.portatore(db, ST.portatore_di(c)) for c in cbs}
+        portatori = {c["id"]: PT.visto(db, c, SI.portatore(db, ST.portatore_di(c))) for c in cbs}
         pg = {p.id for p in portatori.values() if isinstance(p, Character)}
         # D423: anche uno scontro della sessione a cui un suo PG assisteva al tavolo (senza PG, o con un PG presente)
         if not vista.master and not (pg & vista.miei) and not (vista.presenti and (not pg or pg & vista.presenti)):
@@ -172,7 +200,7 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
 
         def nome(c: dict) -> str:
             p = portatori.get(c["id"])
-            return vista.nome(p) if p is not None else str(c.get("nome") or c["id"])
+            return vista.dello_scontro(s, c["id"], p) if p is not None else str(c.get("nome") or c["id"])
         alleati = [c for c in cbs if c.get("lato") == "alleati"]
         nemici = [c for c in cbs if c.get("lato") != "alleati" and not c.get("padrone")]
         out.append({"id": s.id, "nome": s.name, "esito": _esito_scontro(s), "round": (s.state or {}).get("round"),
@@ -182,7 +210,7 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
                     else None,
                     "alleati": [{"nome": nome(c), "a_terra": not c.get("vivo", True), "uscito": bool(c.get("uscito"))}
                                 for c in alleati],
-                    # B3 del 05/12: chi è a terra è sconfitto anche se poi è uscito; fugge solo chi esce in piedi
+                    # B3 del 05/12: chi è inerme è sconfitto anche se poi è uscito; fugge solo chi esce in piedi
                     "sconfitti": [nome(c) for c in nemici if not c.get("vivo", True)],
                     "fuggiti": [nome(c) for c in nemici if c.get("uscito") and c.get("vivo", True)],
                     "in_piedi": [nome(c) for c in nemici if c.get("vivo", True) and not c.get("uscito")]})
@@ -233,7 +261,7 @@ def _ricompense(db: Session, numero: int, vista: _Vista) -> list[dict]:
 
 
 def _cadute(db: Session, numero: int, vista: _Vista) -> list[dict]:
-    """D450: chi è andato a terra e chi è stato rialzato negli scontri della sessione, nell'ordine in cui è successo,
+    """D450: chi è rimasto inerme e chi è stato rialzato negli scontri della sessione, nell'ordine in cui è successo,
     con chi l'ha fatto (vuoto se non si sa). Per un giocatore solo gli scontri che vede (`_scontri`), con i nomi della
     visione."""
     visibili = {x["id"] for x in _scontri(db, numero, vista)}
@@ -249,8 +277,8 @@ def _cadute(db: Session, numero: int, vista: _Vista) -> list[dict]:
             c = cbs.get(cid)
             if c is None:
                 return QUALCUNO
-            p = SI.portatore(db, ST.portatore_di(c)) if ST.portatore_di(c) else None
-            return vista.nome(p) if p is not None else str(c.get("nome") or cid)
+            p = PT.visto(db, c, SI.portatore(db, ST.portatore_di(c))) if ST.portatore_di(c) else None
+            return vista.dello_scontro(s, cid, p) if p is not None else str(c.get("nome") or cid)
         for x in (s.state or {}).get("cadute") or []:
             out.append({"scontro_id": s.id, "scontro": s.name, "round": x.get("r"), "evento": x.get("ev"),
                         "chi": nome(x.get("chi")), "da": nome(x.get("da"))})
@@ -281,8 +309,8 @@ def _usi_magici(db: Session, numero: int, vista: _Vista) -> tuple[list[dict], li
                 continue
         pieno = vista.master or mio
         nome = _nome_abilita(db, u)
-        base = {"id": u.id, "ora_gioco": u.ora_gioco, "data": _data(db, u.ora_gioco), "chi": vista.nome(chi),
-                "scontro_id": u.scontro_id, "abilita": nome if pieno else vista.abilita(chi, nome)}
+        base = {"id": u.id, "ora_gioco": u.ora_gioco, "data": _data(db, u.ora_gioco), "chi": vista.nome(chi, u.at),
+                "scontro_id": u.scontro_id, "abilita": nome if pieno else vista.abilita(chi, nome, u.at)}
         if imp:
             d = u.definizione or {}
             improvvisati.append({**base, **({"livello": d.get("livello_lancio")} if pieno else {})})

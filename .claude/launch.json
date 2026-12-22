@@ -252,6 +252,40 @@
       "env": {
         "STATISFY_API": "http://127.0.0.1:8097"
       }
+    },
+    {
+      "name": "tavolo-frontend-ron",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5189"
+      ],
+      "port": 5189,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8097"
+      }
+    },
+    {
+      "name": "tavolo-frontend-mey",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5190"
+      ],
+      "port": 5190,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8097"
+      }
     }
   ]
 }

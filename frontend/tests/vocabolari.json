@@ -144,6 +144,10 @@
     "nome": "Status"
    },
    {
+    "v": "luogo",
+    "nome": "Luogo"
+   },
+   {
     "v": "legame",
     "nome": "Legame"
    },
@@ -202,6 +206,10 @@
    {
     "v": "alias",
     "nome": "Altro nome di un PNG"
+   },
+   {
+    "v": "identita",
+    "nome": "Chi è in realtà una personalità"
    }
   ],
   "narrativo": [
@@ -219,12 +227,59 @@
    "posizione",
    "regno",
    "parte",
-   "alias"
+   "alias",
+   "identita"
   ],
   "portatori": [
    "pg",
    "npc",
    "creatura"
+  ],
+  "luogo": [
+   {
+    "v": "",
+    "nome": "Il luogo",
+    "gradi": [
+     "Niente",
+     "Che esiste, e il nome",
+     "Anche che tipo di luogo è",
+     "Anche la descrizione",
+     "Tutto"
+    ]
+   },
+   {
+    "v": "dove",
+    "nome": "Dove si trova",
+    "gradi": [
+     "Niente",
+     "Su quale piano del mondo",
+     "Anche dentro quale altro luogo",
+     "Il punto esatto",
+     "Tutto"
+    ]
+   },
+   {
+    "v": "governo",
+    "nome": "Chi lo tiene",
+    "gradi": [
+     "Niente",
+     "Se qualcuno lo tiene",
+     "Che genere di padrone ha",
+     "Chi lo tiene",
+     "Anche chi lo amministra"
+    ]
+   },
+   {
+    "v": "numeri",
+    "nome": "I suoi numeri",
+    "gradi": [
+     "Niente",
+     "Quali numeri ha",
+     "All'incirca",
+     "I valori esatti",
+     "Tutto"
+    ]
+   }
   ]
  },
  "tipi_voce": {
@@ -264,7 +319,8 @@
   "ambiente": "Ambiente",
   "categoria_bottino": "Categoria di bottino",
   "modo_acquisizione": "Modo di acquisizione",
-  "rapporto_razze": "Rapporto fra razze"
+  "rapporto_razze": "Rapporto fra razze",
+  "voce_guadagno": "Voce del guadagno"
  },
  "tipi_abilita": [
   {
@@ -486,7 +542,6 @@
   "morte_rinascita_sul_posto": 1.0,
   "livello_aumento_automatico": 1.0,
   "livello_punti_liberi": 10.0,
-  "livello_talento_ogni": 5.0,
   "tiro_sopra_critico": 91.0,
   "tiro_sopra_supercritico": 100.0,
   "tiro_sotto_critico": 9.0,
@@ -510,6 +565,8 @@
   "exp_scalino2_livello": 50.0,
   "exp_scalino2_fattore": 0.25,
   "exp_fuggiti_fattore": 0.0,
+  "exp_arresi_fattore": 1.0,
+  "exp_allenamento_fattore": 0.5,
   "creatura_danno_base": 10.0,
   "creatura_danno_per_livello": 6.0,
   "creatura_vita_base": 40.0,

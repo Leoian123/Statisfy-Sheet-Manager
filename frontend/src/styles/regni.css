@@ -37,7 +37,7 @@
 .rg-opp summary { cursor: pointer; color: var(--muted); }
 
 /* Le organizzazioni e la reputazione del PG (og-*, passo 2): nella pagina dei regni e nella scheda */
-.og-orgs.scroll-y { --scroll-max: 260px; }
+.og-orgs.scroll-y { --scroll-max: 70vh; }
 .og-rango { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* scelta 4280: al clic la descrizione, il capo e gli altri membri */
 .og-org > .rg-row[aria-expanded="true"] { background: var(--panel-2); border-color: var(--line); }

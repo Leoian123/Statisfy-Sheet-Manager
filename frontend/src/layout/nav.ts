@@ -1,7 +1,7 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
-   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, calendario, mappa dei legami, regni)
-   Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Visione, Simulatore) · Campagna */
+   Giocatore: Personaggio · Gioca (tavolo, economia) · Richieste · Diario (pagine, calendario, mappa dei legami, regni)
+   Master:    Tavolo (plancia, economia) · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Visione, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
 export type Icon = "pg" | "dice" | "inbox" | "book" | "table" | "users" | "world" | "flag";
@@ -48,9 +48,10 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
     return [
       {
         key: "tavolo", label: "Tavolo", icon: "table", to: "/master/plancia", dot: battle,
-        match: (p) => p.startsWith("/master/plancia") || p.startsWith("/scontro"),
+        match: (p) => p.startsWith("/master/plancia") || p.startsWith("/scontro") || p.startsWith("/economia"),
         // Lo scontro a turni è facoltativo: la scheda compare solo se ne è stato avviato uno (da un incontro preparato)
-        tabs: battle ? [{ label: "Plancia", to: "/master/plancia" }, { label: "Scontro", to: "/scontro", dot: true }] : [],
+        tabs: [{ label: "Plancia", to: "/master/plancia" }, { label: "Economia", to: "/economia" },
+          ...(battle ? [{ label: "Scontro", to: "/scontro", dot: true }] : [])],
       },
       richieste,
       {
@@ -93,8 +94,9 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
     },
     {
       key: "gioca", label: "Gioca", icon: "dice", to: pg("/plancia"), dot: battle,
-      match: (p) => (isChar(p) && charSub(p) === "/plancia") || p.startsWith("/scontro"),
-      tabs: battle ? [{ label: "Tavolo", to: pg("/plancia") }, { label: "Scontro", to: "/scontro", dot: true }] : [],
+      match: (p) => (isChar(p) && charSub(p) === "/plancia") || p.startsWith("/scontro") || p.startsWith("/economia"),
+      tabs: [{ label: "Tavolo", to: pg("/plancia") }, { label: "Economia", to: "/economia" },
+        ...(battle ? [{ label: "Scontro", to: "/scontro", dot: true }] : [])],
     },
     richieste,
     {

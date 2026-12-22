@@ -198,3 +198,8 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
 - **R-1 (04/12, D390, revisione 0094)**: il modello, l'approvazione (torna in approvazione solo ciò che rende), quando si
   fa (un innesco «routine»), i blocchi che si sovrappongono con la scelta di chi prevale, l'agenda. Regole in
   [REGOLE/routine.md](REGOLE/routine.md), scelte 5100–5105. Prossimo: R-2, il risolutore dei quanti senza combattimento.
+- **R-2 (13/12, D541, revisione 0137)**: il risolutore dei quanti senza combattimento, dentro il recupero di chi è
+  indietro. Un blocco si vive solo nel salto a forfait; i passi in ciclo con il gesto unico, il tempo nel contesto
+  della routine, gli stop; il passo con una preda salta con un avviso; il resto del tempo è riposo; il progresso è una
+  richiesta in cui il Master scrive i punti. Regole in [REGOLE/routine.md](REGOLE/routine.md), scelte 5823–5829.
+  Prossimo: R-3 (l'esito) o R-4 (le prede).

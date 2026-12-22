@@ -26,8 +26,8 @@ class NemicoChiusura(Forma):
     contato: bool
     inerme: bool
     privo_di_sensi: bool = forse("D506: privo di sensi alla chiusura (parte «catturato»)")
-    esito: EsitoNemico | None = forse("D506: come è finito; il Master lo cambia. Catturato e arreso valgono come "
-                                      "abbattuto, fuggito 0 EXP.")
+    esito: EsitoNemico | None = forse("D506, D553: come è finito; il Master lo cambia. Ogni esito vale la parte "
+                                      "dell'EXP che dice `esiti`.")
     fuggito: bool
 
 
@@ -60,6 +60,21 @@ class BottinoDisponibile(Forma):
     da: BottinoDisponibileDa
 
 
+class BottinoIncontro(Forma):
+    """D553: un oggetto del bottino dell'incontro della Forgia."""
+    oggetto_id: int
+    nome: str
+    quantita: int
+
+
+class EsitoNemicoChiusura(Forma):
+    """D506, D553: un esito di un nemico, con la parte dell'EXP che vale e se è una vittoria."""
+    esito: EsitoNemico
+    nome: str
+    fattore: float
+    vinto: bool
+
+
 class AnteprimaRicompense(Forma):
     """D408: ciò che la chiusura di uno scontro darebbe (GET /api/scontri/{id}/ricompense)."""
     scontro_id: int
@@ -71,6 +86,9 @@ class AnteprimaRicompense(Forma):
     nemici: list[NemicoChiusura]
     exp: list[RigaExp]
     bottino: list[BottinoDisponibile]
+    bottino_incontro: list[BottinoIncontro]
+    vittoria: bool
+    esiti: list[EsitoNemicoChiusura]
     destinatari: list[Breve]
 
 
@@ -216,6 +234,10 @@ class CombatAbility(Forma):
     costi: list[MechCost]
     cd: CombatAbilityCd
     bersaglio: MechTarget | None
+    bersagli: list[str] = forse("D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal "
+                                "primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore "
+                                "(`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per "
+                                "una cura (D399).")
     usi_per_ricarica: int = forse("Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e "
                                   "quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi "
                                   "l'abilità si usa anche mentre scorre.")
@@ -267,7 +289,7 @@ class Combatant(Forma):
     mp_max: float | None
     sp: float | None
     sp_max: float | None
-    stato_vita: str = forse("D371, D506: la vita a parole (il nome della fascia del Master, o «A terra»), per chi "
+    stato_vita: str = forse("D371, D506: la vita a parole (il nome della fascia del Master, o «Inerme»), per chi "
                             "non la vede esatta.")
     vita_pct: int = forse("D506: la barra a occhio (il mezzo della fascia della vita, dati del Master) per chi non "
                           "vede i numeri.")
@@ -409,6 +431,12 @@ class PetDelPg(Forma):
     pet: list[PetDelPgPet]
 
 
+class ImprovvisatoInAttesa(Forma):
+    ticket_id: int = campo("La richiesta `improvvisato` aperta (D543).")
+    combattente_id: str = campo("Chi lo lancerebbe, la chiave nello stato.")
+    nome: str = campo("Il nome dato all'incantesimo.")
+
+
 class Battle(Forma):
     id: int
     name: str
@@ -428,6 +456,9 @@ class Battle(Forma):
                               "«Dadi del tavolo» è sì).")
     pet: dict[str, PetDelPg] = forse("D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: "
                                      "di tutti).")
+    improvvisati: list[ImprovvisatoInAttesa] = forse("D543: le richieste di incantesimo improvvisato aperte in questo "
+                                                     "scontro che chi legge vede (il Master tutte, un giocatore le "
+                                                     "sue).")
 
 
 class BattleCandidatesEncounters(Forma):
@@ -468,6 +499,7 @@ class BattleCandidatesNpcs(Forma):
     id: int
     name: str
     level: int
+    corpo_id: int = forse("D590: il PNG che ha il corpo; lui stesso se non è una personalità di un altro")
 
 
 class BattleCandidates(Forma):
@@ -511,6 +543,11 @@ class RollRequestSpec(Forma):
     soglia: int | None
 
 
+class BattleTargets(Forma):
+    bersagli: list[str] = campo("D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come "
+                                "bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`).")
+
+
 class BattlePreview(Forma):
     paradigma: ParadigmCheck | None = forse()
     passi: list[str]
@@ -520,3 +557,5 @@ class BattlePreview(Forma):
     reazioni: list[WaitingCandidati]
     colpire: dict[str, int] = forse("D506: per bersaglio, la probabilità di colpirlo (la soglia del d100 del "
                                     "motore), sempre accanto al danno.")
+    critico: dict[str, int] = forse("D555: per bersaglio, la probabilità di un critico (la soglia del d100 del "
+                                    "critico), accanto a quella di colpire.")

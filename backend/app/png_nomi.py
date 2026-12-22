@@ -100,10 +100,15 @@ def citati(x) -> list[int]:
 
 class Nomi:
     """**Il nome di un PNG come lo vede chi guarda** (D508). Uno per richiesta: legge gli alias e la visione una volta.
-    `oss` = il PG che guarda (None con `master`); `master` = il Master, che vede tutti i nomi."""
+    `oss` = il PG che guarda (None con `master`); `master` = il Master, che vede tutti i nomi.
+    D588, per leggere il passato: `fissi` = {id del PNG: il nome di allora}, già noto; `al` = un momento vero, e i nomi
+    rivelati dopo non si contano."""
 
-    def __init__(self, db: Session, oss: Character | None = None, *, master: bool = False):
+    def __init__(self, db: Session, oss: Character | None = None, *, master: bool = False,
+                 fissi: dict[int, str] | None = None, al: str | None = None):
         self.db = db
+        self._fissi = fissi or {}
+        self._al = al
         self._chi = (oss, master) if (oss is not None or master) else None
         self._lettore = None
         self._alias: dict[int, list[PngAlias]] | None = None
@@ -146,6 +151,11 @@ class Nomi:
             f = self.lettore.fonti(a, "")[0]
             if f.grado >= V.ESATTO:
                 out.append((self._quando(f), i, a.nome))
+        if self._al:
+            dopo = [x for x in out if x[0] > self._al]
+            out = [x for x in out if x not in dopo]
+            if not out:  # il nome del PNG si vede di partenza: senza un altro nome noto allora, era quello
+                out = [x for x in dopo if x[1] == 0]
         out.sort(key=lambda x: (x[0], x[1]), reverse=True)
         return [x[2] for x in out]
 
@@ -153,6 +163,8 @@ class Nomi:
         """Il nome da mostrare: «Merrow (Merren)»; «????» se chi guarda non ne conosce nessuno."""
         if n is None:
             return ""
+        if n.id in self._fissi:
+            return self._fissi[n.id]
         nomi = self.noti(n)
         if not nomi:
             return SEGNAPOSTO

@@ -72,7 +72,7 @@ Rispondi in ordine; la prima risposta «sì» decide.
 |---|---|
 | il tuo modo di lavorare (strumenti, ordine dei passi, subagenti) | Decidi: la strada che porta al risultato con meno fatica. Non chiedere. |
 | un valore che il Master può cambiare dall'interfaccia | Usa un valore di partenza, annotalo come seme provvisorio (D26), vai avanti. Non chiedere. |
-| un dettaglio innocuo: comportamento identico, facile da disfare, nessun modello nuovo | Decidi e annotalo in una riga in «Scelte tecniche» di `DECISIONI_TECNICHE.md` (D31). |
+| un dettaglio innocuo: comportamento identico, facile da disfare, nessun modello nuovo | Decidi e annotalo in una riga nel file del blocco del tuo lavoro in `docs/migrazione/scelte/` (come: `scelte/INDICE.md`; D31, D568). |
 | una regola del gioco, il modello dei dati, un vocabolario chiuso, un'entità o un campo nuovo | **Chiedi prima di scrivere il codice**, dicendo che cosa cambia e che cosa diventa difficile da disfare. Nel dubbio, è questo caso. Precisa D31 (parole dell'utente, 27/11). La risposta dell'autore va in `DECISIONI_GAME_DESIGN.md` se è una regola, in `DECISIONI_TECNICHE.md` se è il modo di realizzarla. |
 
 Se l'utente è assente e ha chiesto di andare avanti, per l'ultima riga segui questa scala:
@@ -105,6 +105,8 @@ Se l'utente è assente e ha chiesto di andare avanti, per l'ultima riga segui qu
 - **D119-P**: «che cosa deve succedere in questo caso?» non si chiede. Si chiede solo quale pezzo manca.
 - **D365**: il pet in combattimento sta nel passo 2 dei famigli, dopo la visione (D354).
 - **D460**: le domande ancora aperte per l'autore stanno in `docs/migrazione/DOMANDE_IN_SOSPESO.md`.
+- **D568**: le scelte tecniche stanno in un file per blocco. Prima di consegnare un lavoro che tocca
+  documenti o rimandi, `python -m scripts.coerenza_base` non deve trovare nessun «rotto». La manutenzione è la skill `/rime`.
 
 ## 4. I principi
 
@@ -136,6 +138,7 @@ sicurezza): una revisione scritta arriva sul DB vero al primo riavvio, bozze com
 | Rigenerare il contratto col frontend | dopo una modifica ai modelli di risposta (`app/risposte`): `STATISFY_DB_URL=… .venv\Scripts\python -m scripts.openapi_json`, poi da `frontend/`: `npm run tipi` |
 | DB di prova da zero | `STATISFY_DB_URL=sqlite:///C:/…/prova.db .venv\Scripts\python -m app.seed --reset` |
 | Server di sviluppo | `.claude/launch.json`: `backend` (8000) e `frontend` (5174) |
+| Coerenza della base (decisioni, scelte, rimandi) | `.venv\Scripts\python -m scripts.coerenza_base` (`--tutto` per l'elenco) |
 
 Dettagli dei test in `docs/TEST.md`; avvio e struttura nel `README.md`.
 
@@ -150,27 +153,6 @@ Dettagli dei test in `docs/TEST.md`; avvio e struttura nel `README.md`.
 
 ## 6. Artefatti
 
-Un artefatto **mostra, non decide**: una mappa, uno schema, un prototipo, una pagina pubblicata. Le regole per
-scriverne uno:
-- **Dove.** Sta in `docs/artefatti/`, con una riga nel registro `docs/artefatti/ARTEFATTI.md` (colonne: ID, data,
-  tema, tipo, revisione, decisioni, stato, file). Un artefatto esterno, per esempio una pagina pubblicata, entra nel
-  registro come link.
-- **Numero.** L'ID è `Axxx`, assegnato in ordine di data.
-- **Intestazione.** In testa al file c'è un commento HTML (in un file svg, un commento XML):
-  ```
-  <!-- ARTEFATTO
-  id: A001
-  tipo: stato # stato | soluzione | confronto
-  stato: attuale # attuale | proposta | accettato → Dxxx | realizzato | superato da Axxx
-  data: AAAA-MM-GG
-  ramo: …
-  revisione_schema: …
-  coppia: — # per una «soluzione»: lo «stato» che risolve
-  decisioni: [Dxxx, …]
-  lato: tecnica # game design | tecnica | entrambi
-  -->
-  ```
-- **Valori mancanti.** Se data, ramo o revisione non si ricavano, scrivi «sconosciuta».
-- **Il contenuto non si modifica.** Un artefatto esistente non si riscrive: se le cose cambiano, se ne fa uno nuovo
-  e il vecchio diventa «superato da».
-- **Accettato.** Una proposta accettata cambia stato in «accettato → Dxxx», e la decisione sta nel suo file.
+Un artefatto **mostra, non decide**: una mappa, uno schema, un prototipo, una pagina pubblicata. Sta in
+`docs/artefatti/` con una riga in `docs/artefatti/ARTEFATTI.md`; non si riscrive mai, se ne fa uno nuovo. Le regole
+per scriverne uno (numero, intestazione, stati) sono in `.claude/rules/artefatti.md`.

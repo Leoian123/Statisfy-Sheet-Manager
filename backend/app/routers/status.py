@@ -333,7 +333,7 @@ class ModificaIn(BaseModel):
 
 
 def _portatore(db: Session, tipo: str, pid: int):
-    p = PT.prendi(db, tipo, pid)
+    p = PT.corpo(PT.prendi(db, tipo, pid))
     if p is None:
         raise HTTPException(404, "Portatore non trovato.")
     return p

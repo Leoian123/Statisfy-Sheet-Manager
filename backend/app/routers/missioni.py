@@ -43,7 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CN
-from .. import decisioni, tempo
+from .. import decisioni, ricordi, tempo
 from .. import missioni as MS
 from .. import regni as RG
 from .. import risposte as RISP
@@ -452,7 +452,9 @@ def elimina_finale(fid: int, db: Session = Depends(get_db)):
 def conoscenza(data: MS.ConoscenzaIn, db: Session = Depends(get_db)):
     """Il PG conosce (vero) o non conosce (falso) l'elemento; null = la regola di partenza (D250)."""
     try:
-        MS.imposta_conoscenza(db, data)
+        oss, el = MS.imposta_conoscenza(db, data)
+        if data.conosce:  # D587: il PG lo viene a sapere adesso
+            ricordi.mostrato(db, oss, el)
         if data.missione_id is not None:
             mid = data.missione_id
         else:
@@ -481,5 +483,26 @@ def proponi(data: PropostaIn, user: User = Depends(current_user), db: Session = 
             raise HTTPException(404, "Personaggio non trovato.") from None
         except (decisioni.DecisioneNonValida, MS.MissioneNonValida) as ex:
             raise HTTPException(422, str(ex)) from None
+        db.commit()
+        return _out(tk, _names(db), _chars(db), user)
+
+
+class PassoFattoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    nota: str = Field("", max_length=2000)
+
+
+@router.post("/obiettivi/{oid}/fatto", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
+def passo_fatto(oid: int, data: PassoFattoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D558: il giocatore dice fatto un passo della missione che il suo PG tiene: una richiesta di decisione
+    `passo_missione`. Se il Master accetta, il passo si spunta."""
+    with _CREATE_LOCK:
+        if user.role != "master":
+            check_limits(db, user)
+        try:
+            tk = MS.proponi_passo(db, user, oid, data.pg_id, _clean_text(data.nota).strip())
+        except ERRORI as e:
+            raise _errore(e) from None
         db.commit()
         return _out(tk, _names(db), _chars(db), user)

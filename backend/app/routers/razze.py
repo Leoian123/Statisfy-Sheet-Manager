@@ -22,6 +22,7 @@ from ..accesso import per_id
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
 from .. import razze
+from .. import portatore as PT
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -176,7 +177,7 @@ def del_png(npc_id: int, data: AssegnaIn, user: User = Depends(current_user), db
     n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, "PNG non trovato.")
-    note, creata = _assegna(db, n, data, user)
+    note, creata = _assegna(db, PT.corpo(n), data, user)  # D590: la razza è del corpo
     db.commit()
     db.refresh(n)
     return {"npc": npc_out(n), "note": note, "creata": creata}

@@ -407,7 +407,7 @@ def test_encounter_creatures_become_saved_exemplars_with_hp_and_statuses(client,
     sc = azione(client, master, sc, "Botta", "n2")
     assert nomi(sc["state"]["combattenti"]["n1"]) == [("Veleno", 3), ("Stordito", 1)]
     # a terra: l'esemplare lo sa
-    r = client.post(f"/api/scontri/{sc['id']}/combattenti/n2", json={"version": sc["version"], "hp": 0, "vivo": False}, headers=master)
+    r = client.post(f"/api/scontri/{sc['id']}/combattenti/n2", json={"version": sc["version"], "hp": 0}, headers=master)
     sc = chiudi(client, master, r.json())
     with SessionLocal() as db:
         assert [e.viva for e in creature.dello_scontro(db, sc["id"])] == [True, False, True]

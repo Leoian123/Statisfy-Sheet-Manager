@@ -263,7 +263,7 @@ def test_an_execution_kills_a_target_resistant_to_every_damage_type():
     """Il test di D130: sotto la soglia, con resistenza totale a ogni tipo di danno, l'esecuzione porta a zero."""
     s, lupo = _esecuzione(passive=[_passiva(["resistenza"], 100, {"resistenza": [TD.OGNI]})])
     assert lupo["hp"] == 0 and lupo["vivo"] is False
-    assert any(r["t"] == "Lupo A è a terra." for r in s["registro"])
+    assert any(r["t"] == "Lupo A è inerme." for r in s["registro"])
 
 
 def test_an_execution_is_not_damage_invulnerable_and_bond_do_not_matter_but_the_lifesaver_does():

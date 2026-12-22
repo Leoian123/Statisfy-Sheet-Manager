@@ -17,6 +17,7 @@ export const EVENT_SHORT: Record<MechEvent, string> = {
   al_lancio: "al lancio", inizio_turno: "a inizio turno", fine_turno: "a fine turno", quando_colpito: "quando colpito",
   quando_colpisce: "quando colpisce", uccide: "all'uccisione", muore: "alla morte", morte_alleato: "alla morte di un alleato",
   azione_nemica: "quando un nemico agisce", dopo_abilita: "dopo un'abilità", soglia_hp: "sotto soglia di vita", passivo: "sempre",
+  scambio_concluso: "alla conclusione di uno scambio",
 };
 
 const SIDE_SHORT: Record<string, string> = { se: "sé", alleato: "alleato", nemico: "nemico", qualsiasi: "chiunque", pet: "propri pet" };

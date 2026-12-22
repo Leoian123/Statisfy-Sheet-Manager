@@ -5,7 +5,7 @@ from typing import Literal
 
 from .. import models, oggetti, risorse, rules, status_istanze
 from .base import Forma, campo, forse
-from .classi import ClassePosseduta, RazzaPosseduta
+from .classi import ClassePosseduta, RazzaCambio, RazzaPosseduta
 from .comuni import TipoPortatore, Breve, FonteTratto, Polarita, SlotKey
 from .devozione import Devozione
 from .modificatori import Contributo, Spiegazione
@@ -424,6 +424,7 @@ class Character(Forma):
     classi: list[ClassePosseduta] = campo("Le classi del catalogo che ha acquisito, dalla prima: l'ultima è la "
                                           "classe attuale.")
     razza: RazzaPosseduta | None = campo("La razza del catalogo (null finché il Master non la sceglie).")
+    razza_storia: list[RazzaCambio] = campo("D554: i cambi di razza, dal più recente, con i nomi di allora.")
     level: int
     exp_pct: float
     regno_di_partenza: RegnoBreve | None = campo("D291, D298 (revisione 0067): il regno di partenza "
@@ -461,13 +462,26 @@ class Character(Forma):
     totals: dict[str, float]
     free_points: CharacterFreePoints
     power_rank: str
-    next_talent_level: int
+    next_talent_level: int | None
 
 
 class NpcHistory(Forma):
     session: int
     text: str
     at: str
+
+
+class PersonalitaSanno(Forma):
+    pg_id: int
+    npc_ids: list[int]
+
+
+class Personalita(Forma):
+    """D589, D590: le personalità dello stesso PNG (solo il Master)."""
+    corpo: Breve = campo("Il PNG che ha il corpo: vita, statistiche, livello, abilità, oggetti, memoria.")
+    in_scena_id: int = campo("La personalità che si incontra adesso.")
+    tutte: list[Breve] = campo("Tutte, prima quella che ha il corpo.")
+    sanno: list[PersonalitaSanno] = campo("I PG che sanno che queste personalità sono la stessa persona.")
 
 
 class Npc(Forma):
@@ -485,6 +499,7 @@ class Npc(Forma):
     specie: Breve | None = forse("D508: la specie da cui viene, se è stato un esemplare (resta scritta anche senza "
                                  "una razza con quel nome).")
     alias: list[Breve] = forse("D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»).")
+    personalita: Personalita | None = forse("D589: solo se il PNG ne ha più di una.")
     role: str
     note: str = campo("D536: le note del Master.")
     last: str
@@ -515,10 +530,17 @@ class RulesConfigCreation(Forma):
     name_max: int
 
 
+class TalentoLivello(Forma):
+    """D570: un livello della scala dei talenti, con la rarità del talento che spetta."""
+    livello: int
+    rarita_id: int
+    rarita: str
+
+
 class RulesConfigLevel(Forma):
     auto_per_level: int
     free_per_level: int
-    talent_every: int
+    talent_levels: list[TalentoLivello]
     exp_per_level: int = forse()
 
 

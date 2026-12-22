@@ -39,7 +39,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -491,7 +491,7 @@ def registra_lancio(db: Session, state: Mapping, attore: str, ab: Mapping, osser
             continue
         oss = combattenti.get(cid) or {}
         if not oss.get("vivo", True) or rules.num(oss.get("hp", 1)) <= 0:
-            continue  # D440: chi è a terra non riceve visti
+            continue  # D440: chi è inerme non riceve visti
         p = SI.portatore(db, ST.portatore_di(oss)) if ST.portatore_di(oss) else None
         if not isinstance(p, Character) or (caster is not None and caster is p):
             continue
@@ -569,7 +569,7 @@ def consolida_con_pratica(db: Session, user: User, uso_id: int, motivazione: str
     """**Consolidare con la pratica** (D404): dall'uso improvvisato nasce la proposta dell'incantesimo (Grado I,
     1%, quando il Master accetta), con l'uso citato."""
     u, pg = _uso_improvvisato(db, user, uso_id)
-    d = valida(db, u.definizione)
+    d = valida(db, USO.definizione_di(u))
     return RA.proponi_incantesimo(db, user, contenuto(db, pg, d, uso_id=u.id), motivazione)
 
 
@@ -647,6 +647,40 @@ def scrivi(db: Session, user: User, uso_id: int, oggetto_istanza_id: int, motiva
     improvvisato e avere uno slot libero (anche dalle richieste in attesa)."""
     u, pg = _uso_improvvisato(db, user, uso_id)
     ist = _copia_del_grimorio(db, pg, oggetto_istanza_id)
-    d = valida(db, u.definizione)
+    d = valida(db, USO.definizione_di(u))
     c = contenuto(db, pg, d, origine="grimorio", uso_id=u.id)
     return RA.proponi_incantesimo(db, user, {**c, "oggetto_istanza_id": ist.id}, motivazione)
+
+
+# ---------- D543: l'improvvisato del giocatore è una richiesta al Master ----------
+
+TIPO_DECISIONE = "improvvisato"
+
+
+class ContenutoImprovvisato(BaseModel):
+    """Il contenuto della richiesta `improvvisato` (D543): tutto ciò che serve per lanciarlo, per id. Due luoghi:
+    - **nello scontro**: `scontro_id`, `combattente_id` e `bersagli` (le chiavi nello stato);
+    - **nel gesto**, fuori dagli scontri: `chi` ({tipo, id} di chi lancia) e `bersagli_gesto` (le entità del gesto,
+      app/gesto.py: per id, oppure un bersaglio «a voce» descritto).
+    `definizione` è la definizione in linea di D401 (`Definizione`): il Master, accettandola modificata, ne cambia il
+    livello richiesto; l'esecutore la rivalida al lancio."""
+    model_config = ConfigDict(extra="forbid")
+    scontro_id: int | None = None
+    combattente_id: str | None = Field(None, min_length=1, max_length=40)
+    chi: dict[str, Any] | None = None
+    pg_id: int | None = None
+    definizione: dict[str, Any]
+    bersagli: list[str] = Field(default_factory=list, max_length=20)
+    bersagli_gesto: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    nodi: list[int] = Field(default_factory=list, max_length=50)
+    grado_lancio: int | None = Field(None, ge=1, le=10000)
+    stordire: bool = False
+
+    @model_validator(mode="after")
+    def _un_luogo(self):
+        scontro = self.scontro_id is not None and self.combattente_id is not None
+        gesto = self.chi is not None
+        if scontro == gesto:
+            raise ValueError("Indica lo scontro e il combattente, oppure chi lancia nel gesto.")
+        return self
+

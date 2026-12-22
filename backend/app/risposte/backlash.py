@@ -6,7 +6,7 @@ from .base import Forma, campo
 
 class EffettoFascia(Forma):
     """Ciò che fa una fascia quando il backlash avviene (D395): `lancio` 1 va a segno, fra 0 e 1 ridotto, 0 fallisce;
-    `danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia va a terra."""
+    `danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia resta inerme."""
     lancio: float
     danno: int
     a_terra: bool

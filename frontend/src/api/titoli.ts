@@ -21,7 +21,11 @@ export interface RigaStatistica { statistica_id: number; valore: number; vincola
 export type StatisticaScelta = Risposte["StatisticaScelta"];
 
 /** Un bonus scritto nell'editor di una fonte: nasce la passiva (con quel nome, o uno proposto) e la concessione. */
-export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[]; vale_se?: ValeSe }
+export interface BonusCorpo {
+  nome?: string; vincolata: boolean; modificatori: RigaMod[]; vale_se?: ValeSe;
+  /** D549: la passiva resiste a questi tipi di danno; la percentuale va sulla concessione */
+  resistenza?: { tipi_danno: string[]; valore: number };
+}
 
 export type TitoloDef = Risposte["TitoloDef"];
 export type Concedibili = Risposte["Concedibili"];

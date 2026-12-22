@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D539**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D640**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -552,3 +552,104 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D536 | La fiducia dei PNG è una nota del Master | [game design](DECISIONI_GAME_DESIGN.md) |
 | D538 | Si nasce umani, e la razza si cambia in gioco | [game design](DECISIONI_GAME_DESIGN.md) + D538-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D539 | Le migrazioni in una revisione sola, e le scelte provvisorie confermate | [tecniche](DECISIONI_TECNICHE.md) |
+| D540 | I fatti di un PG portano il suo presente | [game design](DECISIONI_GAME_DESIGN.md) + D540-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D541 | Il recupero di chi è indietro | [game design](DECISIONI_GAME_DESIGN.md) + D541-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D542 | Le letture che osservano | [game design](DECISIONI_GAME_DESIGN.md) |
+| D543 | L'improvvisato del giocatore è una richiesta al Master | [game design](DECISIONI_GAME_DESIGN.md) + D543-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D544 | Anche fuori dagli scontri l'improvvisato del giocatore è una richiesta | [game design](DECISIONI_GAME_DESIGN.md) + D544-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D545 | La chiusura di uno scontro non consuma le durate | [game design](DECISIONI_GAME_DESIGN.md) |
+| D546 | Un mostro sa fare ciò che la sua specie concede | [game design](DECISIONI_GAME_DESIGN.md) + D546-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D547 | Proteggere, provocare e intercettare sono abilità | [game design](DECISIONI_GAME_DESIGN.md) |
+| D548 | L'effetto di un talento è uno, e vale per chi lo ha | [game design](DECISIONI_GAME_DESIGN.md) + D548-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D549 | Razze e oggetti danno effetti e resistenze come i talenti; un costo può essere in ogni risorsa | [game design](DECISIONI_GAME_DESIGN.md) + D549-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D550 | Una correzione del Master porta un motivo facoltativo | [game design](DECISIONI_GAME_DESIGN.md) + D550-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D551 | I giocatori leggono che il Master ha annullato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D552 | «Annulla» conserva i tiri | [game design](DECISIONI_GAME_DESIGN.md) + D552-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D553 | Come si chiude uno scontro: allenamento, resa e il bottino dell'incontro | [game design](DECISIONI_GAME_DESIGN.md) + D553-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D554 | Le offerte che non sono oggetti: razza, titolo, «Rimanda»; la storia della razza | [game design](DECISIONI_GAME_DESIGN.md) + D554-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D555 | L'anteprima dice il critico; i dadi tirati restano nel registro | [game design](DECISIONI_GAME_DESIGN.md) + D555-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D556 | Un PNG ha la vita anche fuori dallo scontro | [game design](DECISIONI_GAME_DESIGN.md) |
+| D557 | Il talento lo sceglie il Master, con un promemoria; la Fede la sblocca il dio | [game design](DECISIONI_GAME_DESIGN.md) + D557-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D558 | Chiudere una missione: la proposta, le offerte ritirate, il passo detto dal giocatore | [game design](DECISIONI_GAME_DESIGN.md) + D558-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D559 | «A terra» è uno status, e non toglie la vita | [game design](DECISIONI_GAME_DESIGN.md) + D559-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D560 | Chi è a 0 HP è «inerme» | [game design](DECISIONI_GAME_DESIGN.md) + D560-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D561 | Il mondo a un'ora: chi è indietro trova le cose com'erano | [game design](DECISIONI_GAME_DESIGN.md) + D561-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D562 | Scrivere nel passato: il merge | [game design](DECISIONI_GAME_DESIGN.md) + D562-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D563 | Il costo del viaggio nel tempo | [game design](DECISIONI_GAME_DESIGN.md) |
+| D564 | Chi è indietro non vede ciò che è cresciuto dopo | [game design](DECISIONI_GAME_DESIGN.md) + D564-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D565 | A un gesto non si reagisce se la reazione non lo permette | [game design](DECISIONI_GAME_DESIGN.md) |
+| D566 | Conseguenze differite, somme e annunci | [game design](DECISIONI_GAME_DESIGN.md) |
+| D567 | Ogni viaggio nel tempo è un ramo | [game design](DECISIONI_GAME_DESIGN.md) |
+| D568 | Le scelte tecniche: un file per blocco, una riga per scelta, un controllo che le misura | [tecniche](DECISIONI_TECNICHE.md) |
+| D569 | La frontiera va solo avanti: chi rientra riparte da lì | [game design](DECISIONI_GAME_DESIGN.md) + D569-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D570 | Il talento lo sceglie il Master; quando, e di quale rarità, lo dice la scala | [game design](DECISIONI_GAME_DESIGN.md) + D570-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D571 | Una definizione vale sempre; averla è un fatto datato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D572 | Anche la razza di un PNG è crescita datata | [game design](DECISIONI_GAME_DESIGN.md) |
+| D573 | La frontiera alla fine di un evento e per un PG nuovo | [game design](DECISIONI_GAME_DESIGN.md) + D573-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D574 | Le relazioni fra personaggi sono come quelle fra regni | [game design](DECISIONI_GAME_DESIGN.md) |
+| D575 | La storia è fatta di nodi e di legami | [game design](DECISIONI_GAME_DESIGN.md) + D575-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D576 | Il paradosso lo paga chi impedisce il fatto che ha visto | [game design](DECISIONI_GAME_DESIGN.md) |
+| D577 | Se lo impedisce chi non sapeva, il paradosso lo paga chi ha viaggiato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D578 | Un fatto futuro l'ha visto chi ne ha visione, non chi ne ha sentito parlare | [game design](DECISIONI_GAME_DESIGN.md) |
+| D579 | È visto solo il fatto osservato, e impedirlo per via indiretta costa uguale | [game design](DECISIONI_GAME_DESIGN.md) |
+| D580 | Fin dove si viaggia in avanti | [game design](DECISIONI_GAME_DESIGN.md) |
+| D581 | Un fatto futuro si conferma quando un altro PG lo osserva | [game design](DECISIONI_GAME_DESIGN.md) |
+| D582 | Un viaggio nel tempo lascia un socket | [game design](DECISIONI_GAME_DESIGN.md) + D582-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D583 | Che cosa porta con sé chi torna | [game design](DECISIONI_GAME_DESIGN.md) |
+| D584 | Il paradosso conta i fatti caduti, ognuno con il suo peso | [game design](DECISIONI_GAME_DESIGN.md) |
+| D585 | Una correzione si annuncia solo se il fatto è pubblico | [game design](DECISIONI_GAME_DESIGN.md) |
+| D586 | Un PNG entra nei Legami di chi l'ha incontrato | [game design](DECISIONI_GAME_DESIGN.md) + D586-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D587 | Un PG ricorda ciò che ha incontrato, com'era | [game design](DECISIONI_GAME_DESIGN.md) + D587-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D588 | Il passato resta come lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) + D588-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D589 | Un PNG può avere più personalità | [game design](DECISIONI_GAME_DESIGN.md) + D589-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D590 | Che cosa è della personalità e che cosa è del PNG | [game design](DECISIONI_GAME_DESIGN.md) + D589-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D591 | Raccontare: un ricordo che passa, anche falso | [game design](DECISIONI_GAME_DESIGN.md) + D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D592 | Il Master rivela: un permesso o una notizia | [game design](DECISIONI_GAME_DESIGN.md) + D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D593 | Che cosa diventa un ricordo, e per chi | [game design](DECISIONI_GAME_DESIGN.md) + D588-T, D591-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D594 | Il giocato è ciò che si è visto, al grado a cui lo si è visto | [game design](DECISIONI_GAME_DESIGN.md) |
+| D595 | Un luogo si conosce un pezzo alla volta | [game design](DECISIONI_GAME_DESIGN.md) + D595-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D596 | Sapere che qualcosa c'è, senza sapere che cosa | [game design](DECISIONI_GAME_DESIGN.md) + D595-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D597 | Nel futuro visto da un viaggiatore, gli altri PG seguono la loro routine | [game design](DECISIONI_GAME_DESIGN.md) |
+| D598 | Un evento produce un ruolo, non una persona | [game design](DECISIONI_GAME_DESIGN.md) |
+| D599 | Il viaggiatore scopre un piano rovinato quando guarda | [game design](DECISIONI_GAME_DESIGN.md) |
+| D600 | Ciò che dipende da un fatto in attesa del Master aspetta con lui | [game design](DECISIONI_GAME_DESIGN.md) |
+| D601 | Una regola cambiata vale da sempre | [game design](DECISIONI_GAME_DESIGN.md) |
+| D602 | L'esperienza fatta in un futuro che non si avvera resta | [game design](DECISIONI_GAME_DESIGN.md) |
+| D603 | La portata presa dopo vale da quando la si ha | [game design](DECISIONI_GAME_DESIGN.md) |
+| D604 | I nomi del viaggio nel tempo | [game design](DECISIONI_GAME_DESIGN.md) |
+| D605 | Lo scambio è il gesto unico del denaro, e ogni prezzo dice il suo perché | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D606 | Lo scarto: Commercio, con un minimo | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D607 | Il mercato si aggiorna da solo | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D608 | Il mercato piccolo segue quello grande | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D609 | Il registro degli scambi, e che cosa si annulla | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D610 | Il guadagno è una lettura del registro | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D611 | Le passive che crescono con il commercio sono status | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D612 | Paghe, debiti e tributi; la cassa | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D613 | Il motore economico si costruisce dal nucleo | [game design](DECISIONI_GAME_DESIGN.md) + D605-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D614 | La causa di un movimento, e il registro costruito (tappa 1 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D615 | Pagare: le monete le sceglie chi paga, e il resto che manca chiede una conferma | [game design](DECISIONI_GAME_DESIGN.md) + D615-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D616 | Il resto che manca lo conferma chi decide per chi paga | [game design](DECISIONI_GAME_DESIGN.md) + D619-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D617 | L'ora di uno scambio è il presente di chi agisce | [game design](DECISIONI_GAME_DESIGN.md) + D619-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D618 | Il livello dei prezzi di un luogo è una sua misura | [game design](DECISIONI_GAME_DESIGN.md) + D619-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D619 | L'offerta al prezzo: accettare è eseguire lo scambio | [game design](DECISIONI_GAME_DESIGN.md) + D619-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D620 | Il consenso per annullare uno scambio è di chi decide per tutte le parti | [game design](DECISIONI_GAME_DESIGN.md) + D623 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D621 | Un'offerta con una missione o con dei doni non si annulla | [game design](DECISIONI_GAME_DESIGN.md) + D623 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D622 | Di un PNG che il suo PG conosce, il giocatore vede la borsa | [game design](DECISIONI_GAME_DESIGN.md) + D623 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D623 | Annullare, il cambio di valuta e la sezione Economia, costruiti (tappa 4 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D624 | Il dovuto non pagato è la richiesta, e resta finché il Master la decide | [game design](DECISIONI_GAME_DESIGN.md) + D627 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D625 | Un debito è un pagamento con un residuo | [game design](DECISIONI_GAME_DESIGN.md) + D627 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D626 | Il tesoriere di un luogo amministrato da un seggio è chi siede in quel seggio | [game design](DECISIONI_GAME_DESIGN.md) + D627 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D627 | I pagamenti a scadenza e la cassa, costruiti (tappa 5 del motore economico) | [tecniche](DECISIONI_TECNICHE.md) |
+| D628 | Il mercato di un oggetto è quello della sua categoria più stretta | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D629 | Del mercato il giocatore vede la riga nell'anteprima | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D630 | Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo | [game design](DECISIONI_GAME_DESIGN.md) + D631 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D631 | Il mercato che si muove, costruito (tappa 6 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D632 | Una voce del guadagno è una voce del catalogo, e il tetto è il valore di mercato di quel momento | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D633 | L'innesco dello scambio scatta a ogni scambio, per tutte e due le parti | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D634 | La forza di uno status può venire da una voce del guadagno | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D635 | Una riga che porterebbe il guadagno nel Commercio non vale, e si dice perché | [game design](DECISIONI_GAME_DESIGN.md) + D636 ([tecniche](DECISIONI_TECNICHE.md)) |
+| D636 | Il guadagno e le passive del mercante, costruiti (tappa 7 di D613) | [tecniche](DECISIONI_TECNICHE.md) |
+| D637 | La pressione del mercato si conta in valore, non in copie | [game design](DECISIONI_GAME_DESIGN.md) + D637-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D638 | Gli arretrati di un debito non superano il residuo | [tecniche](DECISIONI_TECNICHE.md) |
+| D639 | Il mercato piccolo resta entro il costo del viaggio da quello grande | [game design](DECISIONI_GAME_DESIGN.md) + D639-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D640 | Di uno scambio il giocatore non legge ciò che il suo personaggio non conosce | [game design](DECISIONI_GAME_DESIGN.md) + D640-T ([tecniche](DECISIONI_TECNICHE.md)) |

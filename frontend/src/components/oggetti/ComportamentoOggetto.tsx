@@ -12,7 +12,8 @@ import { useState } from "react";
 import { oggettiApi, type DefinizioneOggetto, type SezOggetti } from "../../api/oggetti";
 import type { ValeSe } from "../../api/titoli";
 import { bozzaStatDa, erroreStatistiche, righeStatDa } from "../../lib/statisticheFonte";
-import { bozzaConcDa, erroreConcessioni, NOMI_STATO, righeConcDa } from "../../lib/titoli";
+import { NESSUNA_AGGIUNTA, bozzaConcDa, corpoAggiunte, erroreAggiunte, erroreConcessioni, NOMI_STATO, righeConcDa, vuote, type Aggiunte } from "../../lib/titoli";
+import { EffettiFonte } from "../EffettiFonte";
 import { GRADO_USO_MAX, gradoUso, caricheUso } from "../../lib/oggetti";
 import { ConcessioniEditor } from "../ConcessioniEditor";
 import { StatisticheFonte } from "../StatisticheFonte";
@@ -56,12 +57,14 @@ function Editor({ dati, ogg, busy, fai }: {
     valore: o.uso?.valore != null ? String(o.uso.valore).replace(".", ",") : "", costo: !!o.uso?.costo,
   });
   const [m, setM] = useState(() => daOgg(ogg));
+  // D549: un effetto sui numeri o una resistenza, scritti come effetto dell'oggetto: nasce la passiva che concede
+  const [agg, setAgg] = useState<Aggiunte>(NESSUNA_AGGIUNTA);
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const grado = gradoUso(m.grado);
   const car = caricheUso(m.cariche, m.ricarica);
   const valore = m.valore.trim() === "" ? null : Number(m.valore.replace(",", "."));
   const valoreOk = valore === null || (Number.isFinite(valore) && valore >= 0 && valore <= 1e9);
-  const guasto = erroreStatistiche(m.stat, statCat) || erroreConcessioni(m.conc, cat)
+  const guasto = erroreStatistiche(m.stat, statCat) || erroreConcessioni(m.conc, cat) || erroreAggiunte(agg) || null
     || (m.uso && grado === undefined ? `Uso: il grado è un intero da 1 a ${GRADO_USO_MAX}, oppure vuoto (1).` : null)
     || (m.uso && typeof car === "string" ? car : null)
     || (m.uso && !valoreOk ? "Uso: il numero fisso è un numero da 0 in su, oppure vuoto (le formule dell'abilità)." : null);
@@ -69,13 +72,14 @@ function Editor({ dati, ogg, busy, fai }: {
   async function salva() {
     if (guasto) return;
     const r = await fai(() => oggettiApi.comportamenti(ogg.id, {
-      statistiche: righeStatDa(m.stat), concessioni: righeConcDa(m.conc),
+      statistiche: righeStatDa(m.stat), concessioni: righeConcDa(m.conc), ...(vuote(agg) ? {} : { bonus: corpoAggiunte([], agg).bonus }),
       uso: m.uso ? { abilita_id: Number(m.uso), grado: grado ?? null, consuma: m.consuma, vale_se: m.quando,
                      ...(typeof car === "object" ? car : {}), valore, costo: m.costo } : null,
     }));
     if (!r) return;
     const salvato = r.oggetti.find((o) => o.id === ogg.id);
     if (salvato) setM(daOgg(salvato));
+    setAgg(NESSUNA_AGGIUNTA);
     toast("CATALOGO", [`«${ogg.nome}»: ciò che fa vale subito per chi ne ha una copia.`, ...(r.note ?? [])]);
   }
 
@@ -90,6 +94,10 @@ function Editor({ dati, ogg, busy, fai }: {
         <legend className="label">Che cosa concede</legend>
         <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={cat} fonte="l'oggetto" disabled={busy} stati={stati}
                            vincolataProposta={dati.vincolata_proposta ?? true} />
+      </fieldset>
+      <fieldset className="ab-gruppo" title="Un effetto sui numeri o una resistenza di chi lo ha: salvando nasce la passiva che lo porta, e l'oggetto la concede">
+        <legend className="label">Effetti</legend>
+        <EffettiFonte id={`og-${ogg.id}`} nome={`«${ogg.nome}»`} concessioni={ogg.concessioni ?? []} possessori="" a={agg} onChange={setAgg} disabled={busy} />
       </fieldset>
       <fieldset className="ab-gruppo" title="L'uso dell'oggetto è un'abilità del catalogo che si usa (un'attiva, una skill o un incantesimo), con la sua meccanica: costi, ricarica, bersagli, tipo di danno">
         <legend className="label">Uso</legend>

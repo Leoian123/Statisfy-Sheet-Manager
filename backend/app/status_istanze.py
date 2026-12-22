@@ -126,6 +126,12 @@ def portatore(db: Session, chiave: dict) -> Portatore | None:
 
 
 def nome_di(p: Portatore) -> str:
+    """Come si chiama chi si ha davanti: di un PNG la personalità in scena (D590)."""
+    return nome_suo(p if isinstance(p, Npc) and p.corpo_id is not None else PT.volto(p))
+
+
+def nome_suo(p: Portatore) -> str:
+    """Il nome di questo portatore, chiunque sia in scena: per il passato e per chi è indicato per id (D590)."""
     return creature.nome_di(p) if isinstance(p, CreaturaIstanza) else p.name
 
 
@@ -552,7 +558,8 @@ def _origine_out(db: Session, r: StatusIstanza) -> dict | None:
     p = portatore(db, chi) if chi else None
     if p is None:
         return None
-    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": nome_di(p)}
+    p = (db.get(Npc, r.volto_id) if r.volto_id is not None else None) or p  # D590: la personalità di allora
+    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": p.name}
 
 
 def _tratti(db: Session, p: Portatore) -> list[dict]:
@@ -852,7 +859,7 @@ def salva(db: Session, state: dict, applicata_da: int | None = None) -> None:
     # D124: anche un PNG o una creatura)
     fonti = {cid: ST.portatore_di(cb) for cid, cb in (state.get("combattenti") or {}).items()}
     fonti = {cid: chi for cid, chi in fonti.items() if chi}
-    da_controllare(db)  # D124, D126: chi è a terra o è uscito non mantiene più nulla, nemmeno su chi è fuori
+    da_controllare(db)  # D124, D126: chi è inerme o è uscito non mantiene più nulla, nemmeno su chi è fuori
     salvati = []
     for cb in (state.get("combattenti") or {}).values():
         p = portatore(db, ST.portatore_di(cb))
@@ -920,7 +927,7 @@ def _stato_di(db: Session, p: Portatore, tab: dict) -> tuple[dict, dict, object]
     - **Tutte le abilità passive** (D202), con le ricariche che scorrono e lo scudo già speso (D215).
     - **I suoi status, anche quelli che ha come tratto** (D48, D202, D217): scattano e agiscono come in scontro;
       `sincronizza` non li scrive mai sulle righe.
-    Fuori da uno scontro «a terra» è solo avere 0 HP: il combattente resta vivo (chi guida il tempo lo segue).
+    Fuori da uno scontro «inerme» è solo avere 0 HP: il combattente resta vivo (chi guida il tempo lo segue).
     Ritorna (stato, combattente, `Caricato` del nucleo: chi chiude il lavoro lo passa a `portatore_motore.salva`)."""
     from . import portatore_motore as PM  # import locale: il nucleo usa questo modulo
     cb, c = PM.carica(db, p, cid=_SOLO, pezzi=PM.FUORI, tab=tab)
@@ -1286,7 +1293,7 @@ class Scorrere:
                 self._drain(ctx)
                 if era > 0 and cb["hp"] <= 0:
                     self.a_terra = True
-                cb["vivo"] = True  # fuori da uno scontro «a terra» è solo avere 0 HP: lo stato di lavoro non lo ricorda
+                cb["vivo"] = True  # fuori da uno scontro «inerme» è solo avere 0 HP: lo stato di lavoro non lo ricorda
         self.salta(secondi)
         if scattano and prima:  # dopo `salta`: il nuovo status perde solo il tempo passato dopo la scadenza
             self._alla_scadenza(prima)
@@ -1364,7 +1371,7 @@ def scorrere(db: Session, p: Portatore) -> Scorrere | None:
 
 def racconto(esito: dict, tutti: bool = False) -> list[str]:
     """Ciò che il tempo ha fatto agli status di un portatore, in parti di frase per il registro: gli HP tolti o dati
-    da ogni status a scatti, «a terra», gli status terminati. Senza `tutti` è la forma per il giocatore (D53): uno
+    da ogni status a scatti, «inerme», gli status terminati. Senza `tutti` è la forma per il giocatore (D53): uno
     status nascosto non viene nominato, i suoi HP si sommano sotto «altro» e la sua fine non si scrive."""
     parti = []
     altro = 0.0
@@ -1491,7 +1498,7 @@ def raggiunto_da(db: Session, p: Portatore | None, abilita_id: int | None) -> bo
 
 def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | None:
     """**Perché uno status «finché l'origine lo mantiene» non è più mantenuto** (D124), oppure None se lo è ancora:
-    l'origine non c'è più o è morta (un esemplare non vivo, un combattente a terra nello scontro in corso), ha perso
+    l'origine non c'è più o è morta (un esemplare non vivo, un combattente inerme nello scontro in corso), ha perso
     l'abilità che lo mantiene, oppure non è più insieme al portatore (D126, `gruppi.insieme`)."""
     from . import gruppi  # import locale: gruppi usa questo modulo
     chi_porta = portatore_di(db, r)
@@ -1505,7 +1512,7 @@ def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | N
         return f"{nome} è morto"
     cb = in_scontro(stato, origine)
     if cb is not None and not cb.get("vivo", True):
-        return f"{nome} è a terra"
+        return f"{nome} è inerme"
     if r.veicolo == "abilita" and e_portatore(origine) and r.origine_pg_abilita_id is None \
             and r.origine_voce_id is not None:
         voce = db.get(Voce, r.origine_voce_id)
@@ -1642,7 +1649,7 @@ CHIAVE_AURE = "statisfy_aure"  # i portatori il cui gruppo riapplica le sue aure
 
 def _segna_aure(session: Session) -> None:
     """**Il solo punto in cui si osserva che un'aura può ricominciare** (D527): un'abilità passiva nuova (imparata o
-    concessa), una risorsa che risale da zero (chi era a terra si rialza), uno scontro che si chiude, chi entra
+    concessa), una risorsa che risale da zero (chi era inerme si rialza), uno scontro che si chiude, chi entra
     in un gruppo. Chi perde l'aura o se ne va lo vede `controlla_mantenuti`."""
     segnati = session.info.setdefault(CHIAVE_AURE, set())
     for o in session.new:
@@ -1672,7 +1679,7 @@ def _riapplica_aure(db: Session) -> None:
         scelti = gruppi.tutti(db)
     else:
         portatori = [p for p in (PT.entita(db, pid) for pid in sorted(segnati)) if p is not None]
-        scelti = list({g.voce_id: g for g in (gruppi.gruppo_di(db, p) for p in portatori) if g is not None}.values())
+        scelti = list({g.voce_id: g for p in portatori for g in gruppi.gruppi_del_corpo(db, p)[:1 if not isinstance(p, Npc) else None]}.values())
     stato = scontro_attivo(db)
     for g in scelti:
         if stato is None or not any(in_scontro(stato, p) for p in gruppi.membri(db, g)):

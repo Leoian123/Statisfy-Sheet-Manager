@@ -130,6 +130,9 @@ class MechFormula(Forma):
                       "nome; il server la salva per id) e il coefficiente (vuoto = 1): il valore si moltiplica per "
                       "coefficiente × statistica.")
     coeff: float = forse()
+    voce: str = forse("base «voce_guadagno» (D634): la voce del guadagno di chi usa che la formula legge "
+                      "(`voce:<id>`); il valore è 1 per ogni `ogni` interi, mai sotto `min` e, se c'è, mai sopra `max`.")
+    ogni: float = forse()
 
 
 class MechCondition(Forma):
@@ -248,6 +251,7 @@ class VociMech(Forma):
     abilita: CatalogoVoci
     specie: CatalogoVoci
     etichette: CatalogoVoci
+    voci_guadagno: CatalogoVoci
 
 
 class MechTemplateMiracolo(Forma):

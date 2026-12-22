@@ -54,11 +54,11 @@ def creation() -> dict:
 
 
 def level_up() -> dict:
-    """I numeri del level up (D410): +N a ogni statistica, punti liberi per livello, un talento ogni N livelli
-    (regole `livello_*`)."""
+    """I numeri del level up (D410): +N a ogni statistica, punti liberi per livello (regole `livello_*`), e la scala
+    dei talenti (D570)."""
     return {"auto_per_level": _intero(regola("livello_aumento_automatico")),
             "free_per_level": _intero(regola("livello_punti_liberi")),
-            "talent_every": max(1, int(regola("livello_talento_ogni"))),
+            "talent_levels": scala_talenti(),
             # B1 della serata del 05/12: un giocatore sale di livello solo con l'EXP che basta (il Master sempre)
             "exp_per_level": EXP_PER_LIVELLO}
 
@@ -1026,9 +1026,14 @@ def free_points(level: int, stats: list[dict]) -> dict:
     return {"total": total, "used": used, "left": max(0, total - used)}
 
 
-def next_talent_level(level: int) -> int:
-    e = level_up()["talent_every"]
-    return (level // e + 1) * e
+def scala_talenti() -> list[dict]:
+    """D18, D570: i livelli a cui spetta un talento, ognuno con la sua rarità: [{livello, rarita_id, rarita}]."""
+    return [dict(r) for r in quadro.attuale()["talenti_livello"]]
+
+
+def next_talent_level(level: int) -> int | None:
+    """Il prossimo livello della scala dei talenti; None dopo l'ultimo: la scala non si estrapola (D18)."""
+    return next((r["livello"] for r in scala_talenti() if r["livello"] > level), None)
 
 
 def death_penalty(level: int, exp_pct: float, hubris: bool) -> dict:
@@ -1131,10 +1136,9 @@ CLASS_TYPES = [{"v": "base", "l": "Base", "sub": "scelta alla creazione"},
                {"v": "produzione", "l": "Di produzione", "sub": "mestiere, si sblocca giocando"}]
 CLASS_LABEL = {"base": "Classe base", "avanzata": "Classe avanzata", "produzione": "Classe di produzione"}
 def talent_levels() -> list[int]:
-    """I livelli a cui una classe dà un talento, come li propone la Forgia: i primi quattro multipli della regola
-    `livello_talento_ogni` (D410; 5, 10, 15, 20 nel seme)."""
-    e = level_up()["talent_every"]
-    return [e * i for i in range(1, 5)]
+    """I livelli a cui una classe dà un talento, come li propone la Forgia: i primi quattro della scala dei talenti
+    (D570; 5, 10, 15, 20 nel seme)."""
+    return [r["livello"] for r in scala_talenti()[:4]]
 
 # Razze (Ambientazione, Razze e popolazioni). Deciso: statistiche e talenti razziali liberi, senza limiti fissi.
 # Le razze dell'ambientazione sono voci del catalogo (D535).
@@ -1248,7 +1252,9 @@ def fmt_it(x: float) -> str:
 # metà; dal livello 10 metà, dal 50 un quarto. I numeri sono regole (D408, app/regole.py `exp`): chi non le passa
 # legge quelle del quadro. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
 _CHIAVI_EXP = ("pari_livello", "per_livello", "minimo", "massimo", "inermi_fattore", "scalino1_livello",
-               "scalino1_fattore", "scalino2_livello", "scalino2_fattore", "fuggiti_fattore")
+               "scalino1_fattore", "scalino2_livello", "scalino2_fattore", "fuggiti_fattore", "arresi_fattore", "allenamento_fattore")
+# D553: l'esito di un nemico che vale una parte dell'EXP, con la regola che dice quale (gli altri valgono per intero)
+FATTORE_ESITO = {"fuggito": "fuggiti_fattore", "arreso": "arresi_fattore", "allenamento": "allenamento_fattore"}
 
 
 def _regole_exp(regole: dict | None) -> dict:
@@ -1264,13 +1270,15 @@ def fattore_scalino(pg_level: Any, regole: dict | None = None) -> float:
 
 
 def exp_gain(pg_level: Any, c_level: Any, regole: dict | None = None, *, inerme: bool = False,
-             fuggito: bool = False) -> dict:
+             fuggito: bool = False, esito: str | None = None) -> dict:
     r = _regole_exp(regole)
     base = max(r["minimo"], min(r["massimo"], r["pari_livello"] + r["per_livello"] * (num(c_level) - num(pg_level))))
     if inerme:
         base *= r["inermi_fattore"]
-    if fuggito:  # D430: chi fugge dà una parte dell'EXP
-        base *= r["fuggiti_fattore"]
+    if fuggito and esito is None:
+        esito = "fuggito"
+    if esito in FATTORE_ESITO:  # D430, D506: chi fugge; D553: chi si arrende e l'avversario di un allenamento
+        base *= r[FATTORE_ESITO[esito]]
     factor = fattore_scalino(pg_level, r)
     return {"base": clean(round(base, 6)), "factor": clean(factor), "pct": clean(round(base * factor, 6))}
 
@@ -1284,7 +1292,8 @@ def exp_for(pg_level: Any, creatures: list[dict], regole: dict | None = None) ->
         n = max(0, int(num(c.get("count"))))
         if not n:
             continue
-        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")), fuggito=bool(c.get("fuggito")))
+        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")), fuggito=bool(c.get("fuggito")),
+                     esito=c.get("esito"))
         rm = rarity_info(c.get("rarity"))["creature_mult"]
         tot += g["pct"] * rm * n
         parts.append(f"{n}× {str(c.get('name') or 'creatura').strip()}: {fmt_it(g['base'])}%"
@@ -1621,7 +1630,7 @@ FLAG_FASCIA = "backlash_"
 BACKLASH_BASI = ("richiesto", "grado")  # la regola a scala `backlash_base`: da che cosa parte la gravità
 # D395: ciò che fa una fascia quando il backlash avviene è un dato dello status della fascia, il valore del suo flag
 # (`backlash_<fascia>`): {lancio (1 = l'incantesimo va, fra 0 e 1 = va ridotto per quel fattore, 0 = fallisce),
-# danno (il danno a chi lancia = la gravità × questo), a_terra (chi lancia va a terra)}. Un flag senza valore = lo
+# danno (il danno a chi lancia = la gravità × questo), a_terra (chi lancia resta inerme)}. Un flag senza valore = lo
 # status e basta: l'incantesimo va, nessun danno
 FASCIA_SENZA_EFFETTO = {"lancio": 1.0, "danno": 0.0, "a_terra": False}
 
@@ -1886,7 +1895,7 @@ def testo_effetto_fascia(e: dict | None) -> str:
     if num(e.get("danno_valore")) > 0:
         parti.append(f"{fmt_n(num(e['danno_valore']))} danni a chi lancia")
     if e.get("a_terra"):
-        parti.append("chi lancia va a terra")
+        parti.append("chi lancia resta inerme")
     return "; ".join(parti)
 
 

@@ -2,7 +2,7 @@
 
 **Stato: approvato dall'autore il 24/11/2026 e realizzato.** Lo schema in vigore è quello della revisione `0051` (D1–D181; degli oggetti i pacchetti A e B e le risposte D171–D180). Le decisioni sono in [DECISIONI.md](DECISIONI.md), le regole di oggi in `REGOLE/`. Questo documento descrive le tabelle e, al §12, che cosa è cambiato al tavolo rispetto a prima della migrazione.
 
-Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le sue "Scelte tecniche", e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
+Applica [DECISIONI.md](DECISIONI.md) D1–D132 e le [scelte tecniche](scelte/INDICE.md), e [INVENTARI.md](INVENTARI.md). I nomi delle tabelle nuove sono in italiano, come i campi già decisi (`grado_richiesto`). Le tabelle esistenti non si rinominano.
 
 Convenzioni valide per tutte le tabelle:
 - `id INTEGER PK`; ogni riferimento è una FK vera con `PRAGMA foreign_keys=ON`;
@@ -234,13 +234,13 @@ Passo 6c-3:
 - **Resta sullo status** ciò che lo descrive: nome, da chi deriva, forma, polarità, durata suggerita, stack, soglia, se si dissolve, tipo di danno, regole di combinazione. E dieci flag, quelli che dicono quando finisce e altre regole (`status.FLAG_PROPRI`): `si_rompe_colpito`, `si_rompe_agisce`, `invisibilita`, `valore_negativo`, `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `rimosso_dal_riposo`, `avvisa_scadenza`.
 - **Passa a un'abilità passiva** ciò che cambia qualcosa per chi lo porta: i 27 comportamenti (`catalogo.COMPORTAMENTI`: `salta_turno`, `scudo`, `tick_danno`…) e ogni riga di `modificatore`. Il flag di un comportamento sta in `voce_flag` sulla **passiva**; lo status la concede in modo vincolato (§3.7b). C'è una passiva per comportamento, non una per status.
 - **Nessuna riga di `modificatore` appartiene a uno status** (§3.8). Le tre che ne avevano concedono: «Corpo provato dalla morte» (Debolezza post-mortem), «Esperienza della rinascita» (Slancio di rinascita), «Tutto sul piatto» (All In).
-- **Il motore riceve la tabella di sempre**: `status.definizioni` ricompone `flags` e `modificatori` di ogni status dalle passive che concede in modo vincolato, proprie ed ereditate dal genitore (`app/passive.py`).
+- **Il motore riceve la tabella di sempre**: `status.definizioni` ricompone `flags` e `modificatori` di ogni status dalle passive che concede in modo vincolato, proprie ed ereditate dal genitore (app/passive.py).
 - Intensità e stack restano sull'istanza (§4.6); la passiva concessa li legge da lì. Restano sull'istanza anche il bersaglio di «Modifica», il tipo di danno e il blocco di D89.
 - Sulla copia dei dati veri: 13 righe di modificatore su 3 status → 0; flag sugli status da 44 a 11; 30 passive nuove; 36 concessioni vincolate da uno status.
 - Scelte 2360–2386. Dettagli in [D112_C.md](archivio/D112_C.md).
 
 **Com'è adesso (D113, D119, D122; revisioni `0036`, `0039`, `0042`).**
-- **Lo status agisce in proprio** (D113, `0036`). I comportamenti sono flag dello status (`status.FLAG_STATUS`), i numeri sono righe di `modificatore` dello status (§3.8). Un derivato eredita gli uni e le altre. La `0036` ha riportato sugli status ciò che la `0033` aveva spostato, e ha cancellato le passive della `0033` rimaste senza uso (riconosciute dalla forma, mai dal solo nome; nel dubbio restano). `app/passive.py` non c'è più.
+- **Lo status agisce in proprio** (D113, `0036`). I comportamenti sono flag dello status (`status.FLAG_STATUS`), i numeri sono righe di `modificatore` dello status (§3.8). Un derivato eredita gli uni e le altre. La `0036` ha riportato sugli status ciò che la `0033` aveva spostato, e ha cancellato le passive della `0033` rimaste senza uso (riconosciute dalla forma, mai dal solo nome; nel dubbio restano). app/passive.py non c'è più.
 - **Uno status può anche concedere abilità**, con le regole di ogni concessione (§3.7b). Ciò che concede è del personaggio: una passiva concessa da uno status è un effetto permanente, non scala con gli stack.
 - **Alla scadenza applica** (D113 §6, `0039`; D131, `0045`): un'applicazione di status completa, `status_alla_scadenza` (§3.6d). Sui dati la `0039` ha fatto di «All In» uno status che, alla scadenza, applica «Sfortuna» per 86400 secondi (status nuovo, negativo, non dissolvibile); la `0045` ne ha fatto una riga con i campi vuoti (uno stack, intensità 0, probabilità 100%): invariato. Dettagli in [D113_D.md](archivio/D113_D.md) e [D131_D132.md](archivio/D131_D132.md).
 - **La regola di ramo** (D122, `0042`): `unibile`, `priorita`, `eccezione_priorita`, più genitori (§3.6a), l'eccezione data da una passiva (§3.6c). Chi resta: il derivato, poi la priorità più alta, poi il nuovo. Via la categoria; via l'operazione `trasforma` della `Mech`: una trasformazione è l'applicazione di uno status derivato da «Forma» (la `0042` elenca nel registro le meccaniche che la usano ancora; sui dati veri nessuna).
@@ -675,7 +675,7 @@ Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello 
 ### 4.6d Gli oggetti: categorie, definizioni, istanze (D159–D163, D168, revisione `0049`)
 Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–3099). Solo `app/oggetti.py` scrive queste tabelle.
 - **`categoria_oggetto`** `(voce_id PK FK voce)`: la categoria (D159), voce di tipo `categoria_oggetto` senza altri campi. **Classifica soltanto**: nessun codice la legge per decidere qualcosa.
-- **`categoria_oggetto_genitore`** `(categoria_id, genitore_id)`, PK sulla coppia, CHECK `ck_categoria_oggetto_genitore_distinti`, ON DELETE CASCADE: i genitori di una categoria, **tutti in questa tabella** (D160). Nessuna riga = macro categoria. Diversamente da `status_genitore` e `abilita_genitore` non c'è un primo genitore in una colonna: una categoria non eredita nulla (scelta 3001). Niente cicli: lo controlla il modulo.
+- **`categoria_oggetto_genitore`** `(categoria_id, genitore_id)`, PK sulla coppia, CHECK `ck_categoria_oggetto_genitore_distinti`, ON DELETE CASCADE: i genitori di una categoria, **tutti in questa tabella** (D160). Nessuna riga = macro categoria. Diversamente da `status_genitore` e `abilita_genitore` non c'è un primo genitore in una colonna: una categoria non eredita nulla (scelta 3001 degli oggetti). Niente cicli: lo controlla il modulo.
 - **`oggetto`** `(voce_id PK FK voce, valore REAL NULL, peso REAL NULL, durabilita_max INT NULL, impilabile BOOL, livello_richiesto INT NULL)`: la definizione (D163), voce di tipo `oggetto`. Nome e descrizione sono della voce. `valore` è in **corone** e per ora si scrive soltanto (D161). Vuoto = non definito (D6). Essendo una voce, può essere `concessione.fonte_id` (pacchetto B).
 - **`oggetto_categoria`** `(oggetto_id, categoria_id)`: le categorie dell'oggetto, una o più (D160).
 - **`oggetto_slot`** `(oggetto_id, alternativa ≥ 1, slot)`, PK sulle tre, CHECK `ck_oggetto_slot_slot` sul vocabolario chiuso degli slot (§11): **dove si indossa**, come elenco di alternative, ciascuna un insieme di slot occupati insieme (scelta 3010). Un anello: `{anello1}` oppure `{anello2}`; un'arma a due mani: `{manoPrincipale, manoSecondaria}`. Nessuna riga = non si indossa.
@@ -844,7 +844,7 @@ Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema
 
 ### Chiuse
 
-A1–A22 hanno avuto risposta o sono diventate scelte tecniche: D10–D31 e "Scelte tecniche" in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md). Per D31 qui restano solo regole del gioco. L'ordine di rilascio per dipendenze è nella §8.
+A1–A22 hanno avuto risposta o sono diventate scelte tecniche: D10–D31 e le [scelte tecniche](scelte/INDICE.md). Per D31 qui restano solo regole del gioco. L'ordine di rilascio per dipendenze è nella §8.
 
 Nessuna domanda aperta: A23 (Grado VII per gli incantesimi combinati) è chiusa in D30. Lo schema attende l'approvazione dell'autore.
 

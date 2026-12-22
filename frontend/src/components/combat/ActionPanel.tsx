@@ -31,7 +31,7 @@ export function costText(a: CombatAbility): string {
 
 /** Perché l'abilità non si può usare adesso (controllo indicativo: decide comunque il server). */
 export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: boolean): string | null {
-  if (!c.vivo) return "a terra";
+  if (!c.vivo) return "inerme";
   if (a.timing === "reazione") return "solo come reazione";
   if (!myTurn && !forza) return "non è il tuo turno";
   const uso = chiaveUso(a);  // D86: la ricarica è dell'abilità, con qualunque istanza la si usi
@@ -53,14 +53,12 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
   return null;
 }
 
-/** Combattenti che l'abilità può scegliere come bersaglio. */
-export function targetPool(b: Battle, actor: Combatant, a: CombatAbility | null): Combatant[] {
-  if (!a?.bersaglio || a.bersaglio.lato === "se") return [];
-  const all = Object.values(b.state.combattenti).filter((x) => x.vivo);
-  const L = a.bersaglio.lato;
-  // D378: i propri pet (e le evocazioni, che il motore accetta solo a chi ha il talento «comanda le evocazioni»)
-  if (L === "pet") return all.filter((x) => x.padrone === actor.id || x.evocazione?.fonte === actor.id);
-  return all.filter((x) => L === "qualsiasi" || (L === "nemico" ? x.lato !== actor.lato : x.lato === actor.lato));
+/** I combattenti che l'abilità può scegliere adesso come bersaglio (D224): l'elenco lo calcola il motore e arriva
+ *  con l'abilità (`CombatAbility.bersagli`; per un improvvisato da `battleApi.targetsImp`). Qui non si ricalcola:
+ *  la copia di quella regola nel client teneva solo chi è in piedi, e una cura non sceglieva l'alleato inerme che il
+ *  motore rialza (D399, rilievo 1 del tavolo di gruppo del 16/12). */
+export function targetPool(b: Battle, ids: readonly string[] | null | undefined): Combatant[] {
+  return (ids ?? []).map((id) => b.state.combattenti[id]).filter((c): c is Combatant => !!c);
 }
 
 export function maxTargets(a: CombatAbility | null): number {
@@ -103,7 +101,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   const [pvErr, setPvErr] = useState<string | null>(null);
 
   const ab = usable.find((a) => a.id === abName) ?? null;
-  const pool = useMemo(() => targetPool(battle, actor, ab), [battle, actor, ab]);
+  const pool = useMemo(() => targetPool(battle, ab?.bersagli), [battle, ab]);
   const maxT = maxTargets(ab);
   const why = ab ? blocked(actor, ab, myTurn, forza) : null;
   const validSel = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
@@ -130,7 +128,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
     setNodi([]);
     setGradoTxt("");
     setVals({});
-    const p = targetPool(battle, actor, a);
+    const p = targetPool(battle, a.bersagli);
     const m = maxTargets(a);
     const keep = sel.filter((id) => p.some((x) => x.id === id)).slice(0, m || 20);
     if (!keep.length && p.length === 1) setSel([p[0].id]);

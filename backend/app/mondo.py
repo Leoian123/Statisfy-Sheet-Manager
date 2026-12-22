@@ -1,6 +1,7 @@
 """**Il mondo di partenza di un DB nuovo** (D289, D529): ciò che il file del catalogo non porta perché non è catalogo
 (`catalogo_json.FUORI`), dal file `app/seme/mondo.json`: i regni con popoli, culti, mercato, cambi, relazioni e seggi, i
-possedimenti con le loro misure, gli ambiti dei preset che li indicano, le fasce della vita, i mezzi di viaggio.
+possedimenti con le loro misure, gli ambiti dei preset che li indicano, le fasce della vita, i mezzi di viaggio,
+la scala dei talenti per livello (D570).
 
 Lo chiama solo il seed (app/seed.py), dopo il catalogo: il file indica le voci per tipo e nome, e devono esserci già.
 Nessuna funzione qui fa `commit`.
@@ -9,22 +10,13 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from functools import lru_cache
-from pathlib import Path
 
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from . import catalogo, catalogo_json, memo
 from .db import Base
-
-FILE = Path(__file__).resolve().parent / "seme" / "mondo.json"
-
-
-@lru_cache(maxsize=1)
-def file_del_mondo() -> dict:
-    """Il file del mondo, letto una volta per processo. Nessuno lo modifica."""
-    return json.loads(FILE.read_text(encoding="utf-8"))
+from .quadro import file_del_mondo
 
 
 def semina(db: Session) -> None:

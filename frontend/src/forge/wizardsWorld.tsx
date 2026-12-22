@@ -1,13 +1,15 @@
 /* Forgia · gruppo "Mondo": PNG (sul motore dei preset, come Mondo → PNG) e Incontro. */
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { errorText } from "../api/client";
 import { forgeApi, type DropProfile, type Draft } from "../api/forge";
 import type { Combattimento, Composizione, Scheda, Strati } from "../api/png";
 import { Avvisi, ComposizioneView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { SceltaRicerca } from "../components/SceltaRicerca";
 import type { PngScontro } from "../api/scontri";
+import { aggiungiBottino, bottinoDaVoce, nomeOggetto, opzioniBottino, quantitaBottino, togliBottino, type RigaBottinoIncontro } from "../lib/bottinoIncontro";
 import { PNG_MAX, aggiungiPng, latoPng, nomePng, opzioniPng, pngDaVoce, togliPng } from "../lib/pngIncontro";
-import { chiaveRarita, conNome, propostaTesto, specieDiProprio, type RigaCreatura } from "../lib/bestiario";
+import { chiaveRarita, concedeTesto, conNome, propostaTesto, specieDiProprio, type RigaCreatura } from "../lib/bestiario";
 import { SETTE, SETTE_HELP, SETTE_LABEL, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import {
   DASH, Decided, filled, Lines, NameOr, NumF, Picks, Proposal, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
@@ -182,6 +184,14 @@ function CreaturaF({ i }: { i: number }) {
         {specieDiProprio(riga, x.meta.bestiario) ? `Specie del Bestiario: ${specie.nome}` : "Dal Bestiario"}{propostaTesto(specie) ? ` · ${propostaTesto(specie)}` : " (senza livello né rarità)"}
         {specieDiProprio(riga, x.meta.bestiario) && <> · <button type="button" className="btn ghost tv-mini" title="Il nome che hai scritto è di un'altra creatura, non di questa specie"
           onClick={() => x.upd((d) => { d.creatures[i].creatura_id = null; })}>Stacca</button></>}</span>}
+      {/* D546: abilità e status del mostro sono quelli che la specie concede: qui si vedono, nel Bestiario si scrivono */}
+      {specie ? (
+        <span className="hint" title="Abilità e status che la specie concede a ogni suo esemplare, anche nemico. Si cambiano nel Bestiario e valgono per tutti i suoi esemplari.">
+          {concedeTesto(specie) || "Solo Attacca e Passa: la specie non concede abilità né status"} · <Link to={`/master/catalogo/bestiario?voce=${specie.id}`} target="_blank" rel="noopener">abilità nel Bestiario</Link>
+        </span>
+      ) : String(riga.name ?? "").trim() !== "" && (
+        <span className="hint">Specie nuova: nasce quando la creatura entra in uno scontro, con solo Attacca e Passa. Le sue abilità si danno poi nel Bestiario.</span>
+      )}
     </div>
   );
 }
@@ -232,6 +242,32 @@ function PngIncontroF() {
   );
 }
 
+/** D553: il bottino dell'incontro, oggetti del catalogo con la quantità. Alla vittoria la chiusura dello scontro li
+    propone, e il Master li dà ai PG. Il testo libero «Bottino deciso dal Master» resta accanto. */
+function BottinoIncontroF() {
+  const x = useW();
+  const oggetti = x.meta.concedibili?.oggetti ?? [];
+  const righe = (x.d.bottino ?? []) as RigaBottinoIncontro[];
+  const opzioni = opzioniBottino(oggetti, righe);
+  return (
+    <GroupF label={<span title="Alla vittoria arrivano nella chiusura dello scontro, e li dai ai PG">Oggetti del bottino</span>}>
+      {righe.map((r) => {
+        const nome = nomeOggetto(oggetti, r.oggetto_id);
+        return <div key={r.oggetto_id} className="row">
+          <span style={{ flex: 1 }}>{nome}</span>
+          <input className="input sm-sel" style={{ width: 80 }} type="number" min={1} max={9999} aria-label={`Quantità di ${nome}`} value={r.quantita}
+            onChange={(e) => x.set("bottino", quantitaBottino(righe, r.oggetto_id, Math.max(1, Math.floor(Number(e.target.value) || 1))))} />
+          <button type="button" className="btn icon ghost" aria-label={`Togli ${nome}`} onClick={() => x.set("bottino", togliBottino(righe, r.oggetto_id))}>✕</button>
+        </div>;
+      })}
+      {opzioni.length > 0 ? (
+        <SceltaRicerca opzioni={opzioni} value="" label="Aggiungi un oggetto del catalogo" placeholder="Cerca un oggetto per nome…"
+          onChange={(v) => x.set("bottino", aggiungiBottino(righe, v))} />
+      ) : !righe.length && <span className="hint">Il catalogo non ha oggetti: creali nella Forgia (Oggetto) o nel catalogo.</span>}
+    </GroupF>
+  );
+}
+
 const incontro: WizardDef = {
   id: "incontro", kind: "encounters", group: "Mondo", title: "Incontro",
   desc: "Scontro con creature dalle formule del Combat: difficoltà stimata, EXP per rarità, profilo di drop.",
@@ -243,7 +279,7 @@ const incontro: WizardDef = {
     const gruppo = meta.characters.filter((c) => (meta.gruppo ?? []).includes(c.id));
     const level = gruppo.length ? Math.round(gruppo.reduce((s, c) => s + c.level, 0) / gruppo.length) : 1;
     return { name: "", place: "", ambiente_id: primaVoce(meta.elenchi.ambiente), conditions: "", party: [], level,
-      creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], png: [], hooks: "", lootNote: "", masterDiff: "", drop: null };
+      creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], png: [], hooks: "", lootNote: "", bottino: [], masterDiff: "", drop: null };
   },
   // D502: «Apri / Modifica» della libreria: la voce salvata torna bozza (ciò che il server ha calcolato si ricalcola)
   fromEntry: (e) => {
@@ -254,7 +290,7 @@ const incontro: WizardDef = {
       party: Array.isArray(v.party) ? v.party : [], level: v.level ?? 1,
       creatures: ((v.creatures ?? []) as Draft[]).map((c) => ({ name: c.name, level: c.level, count: c.count, rarity: c.rarity, size: c.size,
         ...(c.creatura_id != null ? { creatura_id: c.creatura_id } : {}) })), png: pngDaVoce(v.png),
-      hooks: v.hooks ?? "", lootNote: loot.note ?? "", masterDiff: diff.byMaster ? diff.label ?? "" : "", drop: loot.profile ?? null };
+      hooks: v.hooks ?? "", lootNote: loot.note ?? "", bottino: bottinoDaVoce(v.loot), masterDiff: diff.byMaster ? diff.label ?? "" : "", drop: loot.profile ?? null };
   },
   steps: [
     { render: (x) => <>
@@ -304,7 +340,9 @@ const incontro: WizardDef = {
       <DropBox />
       <SelF path="masterDiff" label="Difficoltà decisa dal Master" opts={[{ v: "", l: "Usa la stima" }, ...x.meta.difficulty.map((d) => d.label)]}
         hint="Facoltativa: la stima calcolata nell'anteprima è solo un riferimento." />
-      <TextF path="lootNote" label="Bottino deciso dal Master" area rows={4} ph="es. Zanna di lupo (Comune), 12 Scellini" />
+      <BottinoIncontroF />
+      <TextF path="lootNote" label="Bottino deciso dal Master" area rows={4} ph="es. Zanna di lupo (Comune), 12 Scellini"
+        hint="Testo libero, accanto agli oggetti: il programma non lo trasforma in oggetti." />
       <TextF path="hooks" label="Ganci narrativi" area rows={3} ph="es. Uno dei lupi porta un collare con lo stemma di Orsino" />
       <Ref>Bersagli inermi o inattivi danno metà EXP (Progressione, Sezione 2).</Ref>
     </> },
@@ -356,6 +394,8 @@ const incontro: WizardDef = {
         <PvSec label="Scena" />
         <PvText label="Condizioni" text={d.conditions} />
         <PvText label="Ganci" text={d.hooks} />
+        {((d.bottino ?? []) as RigaBottinoIncontro[]).length > 0 && <PvText label="Oggetti del bottino"
+          text={((d.bottino ?? []) as RigaBottinoIncontro[]).map((r) => `${nomeOggetto(meta.concedibili?.oggetti ?? [], r.oggetto_id)}${r.quantita > 1 ? ` × ${r.quantita}` : ""}`).join(", ")} />}
         {filled(d.lootNote) && <PvText label="Bottino deciso" text={d.lootNote} />}
       </PvWin>
     );

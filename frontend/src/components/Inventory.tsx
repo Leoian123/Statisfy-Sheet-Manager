@@ -5,11 +5,13 @@
 // non vietano nulla (D10, D30). Dare dal catalogo, spostare e togliere li fa il Master: su ogni riga le azioni del
 // pacchetto C (components/oggetti/GestioneOggetti.tsx), «Dai oggetto» nell'intestazione della scheda. Il giocatore
 // passa a un altro PG e butta le copie del suo PG (D180: «Passa», «Butta» su ogni riga).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
+import { economiaApi, type Ricchezza } from "../api/economia";
 import { oggettiApi, type BersaglioUso } from "../api/oggetti";
 import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
+import { testoRicchezza } from "../lib/economia";
 import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { SchedaOggetto } from "./oggetti/SchedaOggetto";
@@ -32,6 +34,16 @@ export function Inventory({ c, onChange, master, onReload }: {
   // gli oggetti ricevuti finivano in fondo a una lista che scorre
   const borsa = oggetti.filter((x) => x.indossata.length === 0).sort((a, b) => b.id - a.id);
   const peso = oggetti.reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
+  // D610: la ricchezza si mostra, dicendo quante copie non hanno un valore; la calcola il server e la vede chi decide
+  // per il PG (per gli altri la rotta non risponde, e la riga non c'è)
+  const [ricchezza, setRicchezza] = useState<Ricchezza | null>(null);
+  const firmaBorsa = oggetti.map((x) => `${x.oggetto_id}:${x.quantita}`).join(",");
+  useEffect(() => {
+    let vivo = true;
+    economiaApi.ricchezza({ tipo: "pg", id: c.id }).then((r) => { if (vivo) setRicchezza(r); }, () => { if (vivo) setRicchezza(null); });
+    return () => { vivo = false; };
+  }, [c.id, firmaBorsa]);
+  const ric = ricchezza ? testoRicchezza(ricchezza) : null;
   const [busy, setBusy] = useState(false);
   const [uso, setUso] = useState<IstanzaOggetto | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -130,6 +142,7 @@ export function Inventory({ c, onChange, master, onReload }: {
     <div className="stack">
       {inScheda && <SchedaOggetto x={inScheda} slot={slotDefs} chiudi={() => setScheda(null)} />}
       <p className="small muted">{oggetti.length} {oggetti.length === 1 ? "oggetto" : "oggetti"}{peso ? ` · ${nf(peso)} kg` : ""}</p>
+      {ric && <p className="small inv-ricchezza" title="Il valore di ciò che ha, nella moneta di conto (D610)">{ric.testo}{ric.dettaglio && <span className="xs muted"> · {ric.dettaglio}</span>}</p>}
       {slotDefs.length > 0 && (
         <fieldset className="ab-gruppo" title="Il manichino: dove sono indossati gli oggetti. Uno slot, un'istanza">
           <legend className="label">Indossato</legend>

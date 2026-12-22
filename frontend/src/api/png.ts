@@ -89,6 +89,17 @@ export const pngApi = {
   /** D508: un altro nome; parte nascosto ai giocatori e si rivela con «Rivela a…». */
   aggiungiAlias: (id: number, nome: string) => request<Risposte["PngSchedeAliasNuovoEsito"]>("POST", `/png/schede/${id}/alias`, { nome }),
   togliAlias: (aliasId: number) => request<Risposte["PngAliasToltoEsito"]>("DELETE", `/png/alias/${aliasId}`),
+  /** D589: un'altra personalità: nuova (`nome`) o un PNG che c'è già (`npc_id`). */
+  nuovaPersonalita: (id: number, p: { nome: string } | { npc_id: number }) =>
+    request<Risposte["PngSchedeSiTrovaScrittoEsito"]>("POST", `/png/schede/${id}/personalita`, p),
+  /** D589: la personalità torna un PNG a sé. */
+  separa: (id: number) => request<Risposte["PngSchedeSiTrovaScrittoEsito"]>("DELETE", `/png/schede/${id}/personalita`),
+  /** D590: da adesso si incontra questa personalità. */
+  inScena: (id: number) => request<Risposte["PngAliasToltoEsito"]>("PUT", `/png/schede/${id}/in-scena`),
+  /** D590: il PG sa che queste personalità (due o più) sono la stessa persona; nessuna = non lo sa più. */
+  identita: (id: number, pg_id: number, npc_ids: number[]) => request<Risposte["PngAliasToltoEsito"]>("PUT", `/png/schede/${id}/identita`, { pg_id, npc_ids }),
+  /** I campi di un PNG senza scheda. */
+  correggi: (id: number, campi: { name?: string; role?: string; note?: string; possedimento_id?: number | null }) => request<Npc>("PATCH", `/npcs/${id}`, campi),
   /** D508: un esemplare diventa un PNG dell'archivio, con tutto ciò che ha. */
   daEsemplare: (esemplareId: number, nome?: string) =>
     request<Risposte["PngSchedeSiTrovaScrittoEsito"]>("POST", `/png/da-esemplare/${esemplareId}`, nome ? { nome } : {}),

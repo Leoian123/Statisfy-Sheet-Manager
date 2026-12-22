@@ -68,30 +68,38 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
   const afterTotals = after?.totals ?? c.totals;
   const afterDerived = useMemo(() => Object.fromEntries((after?.derived ?? c.derived).map((d) => [d.key, d])), [after, c.derived]);
 
+  const scala = rules?.level.talent_levels ?? [];  // D570: i livelli a cui spetta un talento, con la sua rarità
+  const prossimo = scala.find((t) => t.livello === c.next_talent_level);
+  const raritaQui = scala.find((t) => t.livello === c.level)?.rarita;
+
   async function levelUp() {
     const from = c.level;
     const res = await run(() => api.levelUp(c.id));
     if (!res) return;
     onChange(res);
     setPending({});
-    const every = rules?.level.talent_every ?? 0;
-    setTalentAt(every && res.level % every === 0 ? res.level : null);
+    setTalentAt(scala.some((t) => t.livello === res.level) ? res.level : null);
     const auto = rules?.level.auto_per_level ?? 1;
     const gained = res.free_points.left - c.free_points.left;
     toast("LEVEL UP", [`Livello ${n(from)} → ${n(res.level)}`, `+${auto} a ogni statistica`, `+${n(gained)} punti liberi da distribuire`], { gold: true });
     refreshChars();
   }
 
+  // rilievo 31 del 16/12: la conferma resta accanto al pulsante (l'avviso in basso a destra a volte non si vedeva,
+  // o copriva i «+»), finché non si distribuisce di nuovo
+  const [fatto, setFatto] = useState<string | null>(null);
   async function confirm() {
     const alloc = Object.fromEntries(Object.entries(pending).filter(([, v]) => v > 0));
     const res = await run(() => api.distribute(c.id, alloc));
     if (!res) return;
     onChange(res);
     setPending({});
-    toast("SISTEMA", ["Distribuzione confermata.", Object.entries(alloc).map(([k, v]) => `${k} +${v}`).join(" · ")]);
+    const riga = Object.entries(alloc).map(([k, v]) => `${k} +${v}`).join(" · ");
+    setFatto(riga);
+    toast("SISTEMA", ["Distribuzione confermata.", riga]);
   }
 
-  const inc = (code: string) => { if (left > 0) setPending((p) => ({ ...p, [code]: (p[code] || 0) + 1 })); };
+  const inc = (code: string) => { if (left > 0) { setFatto(null); setPending((p) => ({ ...p, [code]: (p[code] || 0) + 1 })); } };
   const dec = (code: string) => setPending((p) => ((p[code] || 0) > 0 ? { ...p, [code]: p[code] - 1 } : p));
 
   const L = rules?.level;
@@ -111,10 +119,10 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
         <button type="button" className="btn primary" disabled={busy || bloccato} onClick={levelUp}
           title={bloccato ? `Serve il ${expServe}% di EXP: chiedi al Master` : undefined}>Level up</button>
         {bloccato && <span className="xs muted">Serve il {expServe}% di EXP (ora {n(c.exp_pct)}%): il Master può farti salire.</span>}
-        {L && <span className="xs muted">+{L.auto_per_level} a ogni statistica, +{L.free_per_level} punti liberi. Talento ogni {L.talent_every} livelli.</span>}
+        {L && <span className="xs muted">+{L.auto_per_level} a ogni statistica, +{L.free_per_level} punti liberi.{prossimo && ` Prossimo talento al livello ${n(prossimo.livello)} (${prossimo.rarita}).`}</span>}
       </div>
       {talentAt === c.level && (
-        <SysMsg gold tag={`[SISTEMA] Livello ${n(c.level)} raggiunto`} lines={["Nuovo talento disponibile — scelto dal Master in base allo stile di gioco."]} />
+        <SysMsg gold tag={`[SISTEMA] Livello ${n(c.level)} raggiunto`} lines={[`Nuovo talento disponibile${raritaQui ? ` (${raritaQui})` : ""} — scelto dal Master in base allo stile di gioco.`]} />
       )}
       <div className="lu-sep" />
       <div className="stack" style={{ gap: 4 }}>
@@ -171,6 +179,7 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
       <div className="row">
         <button type="button" className="btn primary" disabled={pend <= 0 || busy} onClick={confirm}>Conferma distribuzione</button>
         <button type="button" className="btn ghost" disabled={pend <= 0 || busy} onClick={() => setPending({})}>Annulla</button>
+        {fatto && <span className="hint good" role="status">Distribuzione confermata: {fatto}</span>}
       </div>
       <InlineError message={error} />
     </Win>

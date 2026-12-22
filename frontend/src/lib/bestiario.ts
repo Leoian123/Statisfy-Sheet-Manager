@@ -46,3 +46,12 @@ export function chiaveRarita(v: string, scala: { chiave: string; nome: string }[
   const n = forma(v).replace(/[\s_]+/g, "");
   return scala.find((r) => r.chiave.replace(/_/g, "") === n || forma(r.nome).replace(/\s+/g, "") === n)?.chiave ?? v;
 }
+
+/** D546: che cosa sa fare un esemplare della specie, oltre ad «Attacca» e «Passa»: le abilità e gli status che la
+    specie gli concede, «Abilità: Soffio · Status: Pelle di brace»; vuoto se non concede nulla. */
+export function concedeTesto(s: SpecieProposta): string {
+  const di = (tipo: string) => (s.concede ?? []).filter((c) => c.tipo === tipo).map((c) => c.nome);
+  const ab = di("abilita");
+  const st = di("status");
+  return [ab.length ? `Abilità: ${ab.join(", ")}` : "", st.length ? `Status: ${st.join(", ")}` : ""].filter(Boolean).join(" · ");
+}

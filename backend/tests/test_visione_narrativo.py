@@ -71,7 +71,7 @@ def test_missioni_conoscenza_nella_visione(client, master, p1):
     _ok(client.put(f"{M}/conoscenza", json={"pg_id": KELVIN, "missione_id": m["id"], "conosce": False}, headers=master))
     with SessionLocal() as db:
         r = db.scalar(select(Visione).where(Visione.di_missione_id == m["id"]))
-        assert (r.pg_id, r.grado, r.fonte) == (KELVIN, V.NULLA, V.MASTER)
+        assert (r.pg_id, r.grado) == (KELVIN, V.NULLA)
         k, e, x = db.get(Character, KELVIN), db.get(Character, ERIC), db.get(Missione, m["id"])
         assert V.grado(db, k, x) == V.NULLA  # «tutti tranne lui»
         assert V.grado(db, e, x) == V.ESATTO and V.spiega(db, e, x)["fonti"][0]["fonte"] == "parte"  # pubblica

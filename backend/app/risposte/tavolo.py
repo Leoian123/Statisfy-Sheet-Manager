@@ -146,7 +146,7 @@ class EsitoExp(AnteprimaExp):
 
 
 class FasciaVita(Forma):
-    """Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra»."""
+    """Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme»."""
     id: int = forse()
     nome: str
     soglia: float

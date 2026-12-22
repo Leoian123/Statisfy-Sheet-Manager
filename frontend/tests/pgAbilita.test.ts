@@ -5,7 +5,7 @@ import type { AbilitaConosciuta, Avanzamento, Insight, Particolarita } from "../
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, haSpecializzazioni, haVarianti,
   lettureGrado, maturaProgresso, nomeIstanza, progresso, proposte, ramiApribili, rigaParticolarita, romano, soloAggiunta, sottoRiga,
-  rigaGrado, sceltaInsight, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza, testoSepara,
+  rigaGrado, sceltaInsight, testoAgito, testoAvanzamento, testoConcesso, testoInsight, testoPotenza, avvisoFede, testoSepara,
   cicliNodo, gradoNodo, idPerChiudere, idPerEvolvere, quantiPercorsi, testoParticolarita,
 } from "../src/lib/pgAbilita.ts";
 
@@ -240,4 +240,12 @@ test("D103: dopo una salita la scelta è tenere separate le istanze; dopo un ins
   assert.equal(sceltaInsight({ ...i, verso: "ricevuto", istanza_nata: true }), null);
   assert.equal(testoSepara(i), "Tenere separate le due istanze di «Spada»?\nQuella che avevi torna al grado II, 50%, "
     + "e quella ricevuta resta un'istanza a sé, al grado V, 0%. Nessun insight.");
+});
+
+test("D557: con la Fede a 0 il miracolo dice chi la sblocca", () => {
+  const cura = (fede: number, b = 0.1) =>
+    sua({ id: 1, abilita_id: 8, nome: "Cura", tipo: "miracolo", potenza: { a: 50, b, c: 1, fede, grado: 1, valore: 50 } });
+  assert.match(avvisoFede(cura(0)), /la sblocca il dio/);
+  assert.equal(avvisoFede(cura(10)), "");
+  assert.equal(avvisoFede(cura(0, 0)), "");   // non dipende dalla Fede
 });

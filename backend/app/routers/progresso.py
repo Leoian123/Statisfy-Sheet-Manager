@@ -4,7 +4,7 @@
   rapporto fra i gradi, da cui dipende quanto vale un insight e quanto il progresso è amplificato in un prestito o
   ridotto in un blocco.
 - **`/api/backlash/fasce`** (solo Master, D449): l'editor delle fasce del backlash — ciò che fa ogni fascia (il
-  valore del flag sul suo status: lancio, danno, a terra) e le soglie (le regole `backlash_fascia_<k>_max`).
+  valore del flag sul suo status: lancio, danno, inerme) e le soglie (le regole `backlash_fascia_<k>_max`).
 - **`/api/fasce-vita`** (solo Master, D506): le fasce della vita a parole (nome e soglia), nella scheda
   «Bilanciamento» delle regole; si riscrivono tutte insieme, senza sovrapporsi.
 - **`/api/insight`** (solo Master): gli insight che il programma ha applicato da solo (app/insight.py). Il Master
@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from .. import backlash as BL
 from .. import fasce_vita as FV
+from .. import talenti_livello as TL
 from .. import insight as INS
 from .. import regole
 from .. import risposte as RISP
@@ -125,7 +126,7 @@ class FasceVitaIn(BaseModel):
 @router.get("/api/fasce-vita", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.FasceVitaEsito))
 def leggi_fasce_vita(db: Session = Depends(get_db)):
     """D506: {fasce: [{id, nome, soglia}]} dalla più alta. Una fascia vale sopra la sua soglia (in % della vita
-    massima); quella a 100 a vita piena; a 0 HP si è a terra."""
+    massima); quella a 100 a vita piena; a 0 HP si è inerme."""
     return {"fasce": FV.tutte(db)}
 
 
@@ -140,6 +141,39 @@ def imposta_fasce_vita(data: FasceVitaIn, db: Session = Depends(get_db)):
         raise HTTPException(422, str(ex)) from None
     db.commit()
     return {"fasce": out}
+
+
+class TalentoLivelloIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    livello: int = Field(ge=1, le=100000)
+    rarita_id: int = Field(ge=1)
+
+
+class TalentiLivelloIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    livelli: list[TalentoLivelloIn] = Field(min_length=1, max_length=TL.RIGHE_MAX)
+
+
+@router.get("/api/talenti-livello", dependencies=[Depends(require_master)],
+            responses=RISP.forma(RISP.TalentiLivelloEsito))
+def leggi_talenti_livello(db: Session = Depends(get_db)):
+    """D570: la scala dei talenti: {livelli: [{livello, rarita_id, rarita}] per livello, rarita: [{id, nome}] fra
+    cui si sceglie}."""
+    return {"livelli": TL.tutte(db), "rarita": TL.rarita(db)}
+
+
+@router.put("/api/talenti-livello", dependencies=[Depends(require_master)],
+            responses=RISP.forma(RISP.TalentiLivelloEsito))
+def imposta_talenti_livello(data: TalentiLivelloIn, db: Session = Depends(get_db)):
+    """D570: il Master riscrive la scala, tutta insieme (422 se un livello si ripete o una rarità non c'è). Ritorna
+    come la lettura."""
+    try:
+        out = TL.imposta(db, [r.model_dump() for r in data.livelli])
+    except TL.ScalaNonValida as ex:
+        db.rollback()
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return {"livelli": out, "rarita": TL.rarita(db)}
 
 
 @router.get("/api/insight", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.InsightEsito))

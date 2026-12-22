@@ -4,13 +4,17 @@
    creandola al volo** scrivendone il nome; il giocatore propone una classe, e la proposta arriva al Master fra le
    richieste. La razza non si chiede: si cambia solo in gioco (D538).
    Sotto, in grigio, classe e razza scritte sulla scheda prima del catalogo: dato di prima, solo da leggere. */
+import { TipRow } from "./TipRow";
 import { useId, useState } from "react";
-import { classiApi, razzeApi, richiesteCatalogoApi, type ClassePosseduta, type Quale, type TipoVoce } from "../api/classi";
+import { classiApi, razzeApi, richiesteCatalogoApi, type ClassePosseduta, type Quale, type SezRazze, type TipoVoce } from "../api/classi";
+import { api } from "../api/client";
+import { EffettiFonte } from "./EffettiFonte";
 import type { Character } from "../api/types";
 import { NOME_TIPO, motivoNonDareClasse, riconosci, rigaClasse, type Scelta } from "../lib/classi";
 import { rarityKey } from "../lib/format";
-import { bonusDi, bonusTesti } from "../lib/titoli";
+import { NESSUNA_AGGIUNTA, bonusDi, bonusTesti, corpoAggiunte, erroreAggiunte, vuote, type Aggiunte } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
+import { cambioRazzaTesto } from "../lib/razzaStoria";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
@@ -29,6 +33,10 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
   const [livello, setLivello] = useState("");
   const [descrizione, setDescrizione] = useState("");
   const [motivo, setMotivo] = useState("");
+  // D549: «Che cosa dà» la razza: il catalogo delle razze e ciò che il Master aggiunge
+  const [razze, setRazze] = useState<SezRazze | null>(null);
+  const [agg, setAgg] = useState<Aggiunte>(NESSUNA_AGGIUNTA);
+  const razzaDef = razze && c.razza ? razze.razze.find((x) => x.id === c.razza!.id) : undefined;
 
   async function apri(cosa: "classe" | "razza" | "proponi", tipo: TipoVoce) {
     setError(null); setTesto(""); setLivello(""); setDescrizione(""); setMotivo("");
@@ -78,6 +86,21 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
     const r = await run(() => classiApi.correggi(c.id, k.classe_id, n));
     if (r) onChange(r.character);
   }
+  async function apriEffetti() {
+    if (razze) { setRazze(null); return; }
+    setAgg(NESSUNA_AGGIUNTA);
+    const r = await run(() => razzeApi.catalogo());
+    if (r) setRazze(r);
+  }
+  /** D549: si salva sulla razza, e vale per chiunque ne sia (D548) */
+  async function salvaEffetti() {
+    if (!razzaDef || vuote(agg) || erroreAggiunte(agg)) return;
+    if (!await run(() => razzeApi.modifica(razzaDef.id, corpoAggiunte(razzaDef.concessioni, agg)))) return;
+    const ch = await run(() => api.character(c.id));
+    if (ch) onChange(ch);
+    setRazze(null); setAgg(NESSUNA_AGGIUNTA);
+    toast("RAZZA", [`«${razzaDef.nome}» aggiornata: vale per chiunque ne sia.`], { gold: true });
+  }
   async function togliRazza() {
     if (!c.razza || !await chiediConferma(`Togliere a ${c.name} la razza «${c.razza.nome}»? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => razzeApi.delPg(c.id, null));
@@ -117,8 +140,18 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
           </ul>
         )}
         <div className="og-info">
-          <Kv k="Razza"><span title={c.razza ? [c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)].filter(Boolean).join("\n") : undefined}>
-            {c.razza ? `${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}` : "nessuna"}</span></Kv>
+          {/* rilievo 21 del 16/12: la descrizione della razza in un tooltip vero (mouse e tastiera), non nel solo title */}
+          {c.razza && [c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)].some(Boolean) ? (
+            <TipRow className="cr-razza" tip={[c.razza.descrizione, ...bonusTesti(c.razza.concessioni), ...c.razza.concessioni.map((x) => x.testo)]
+              .filter(Boolean).map((t, i) => <p key={i} className="xs">{t}</p>)}>
+              <Kv k="Razza">{`${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}`}</Kv>
+            </TipRow>
+          ) : <Kv k="Razza">{c.razza ? `${c.razza.nome}${c.razza.archiviata ? " (archiviata)" : ""}` : "nessuna"}</Kv>}
+          {/* D554: ogni cambio di razza lascia una riga di storia, con i nomi di allora */}
+          {c.razza_storia.length > 0 && (
+            <TipRow className="cr-razza" tip={c.razza_storia.map((e, i) => <p key={i} className="xs">{cambioRazzaTesto(e)}</p>)}>
+              <Kv k="Prima">{c.razza_storia[0].prima || "nessuna"}</Kv>
+            </TipRow>)}
         </div>
         {!aperto && (
           <div className="row">
@@ -126,8 +159,21 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
               <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("classe", "classe")}>+ Dai classe</button>
               <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("razza", "razza")}>{c.razza ? "Cambia razza" : "Scegli razza"}</button>
               {c.razza && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={togliRazza}>Togli razza</button>}
+              {c.razza && <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={!!razze} onClick={apriEffetti}
+                title="Che cosa dà la razza: aggiungerlo vale per chiunque ne sia">Che cosa dà</button>}
             </>}
             {!master && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => apri("proponi", "classe")}>Proponi una classe</button>}
+          </div>
+        )}
+        {master && razzaDef && (
+          <div className="stack">
+            <EffettiFonte id={`rz-${razzaDef.id}`} nome={`«${razzaDef.nome}»`} concessioni={razzaDef.concessioni}
+              possessori={razzaDef.possessori.map((p) => p.nome).join(", ")} concedibili={razze!.concedibili} a={agg} onChange={setAgg} disabled={busy} />
+            <div className="row">
+              <span className="hint bad">{erroreAggiunte(agg)}</span>
+              <button type="button" className="btn primary" disabled={busy || vuote(agg) || !!erroreAggiunte(agg)} onClick={salvaEffetti}>Salva sulla razza</button>
+              <button type="button" className="btn ghost" onClick={() => { setRazze(null); setAgg(NESSUNA_AGGIUNTA); }}>Chiudi</button>
+            </div>
           </div>
         )}
         {aperto && (

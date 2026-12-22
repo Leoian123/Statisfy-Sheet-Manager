@@ -25,6 +25,8 @@
   "bottino_tiri_max": 6.0,
   "colpire_massimo": 95.0,
   "colpire_minimo": 5.0,
+  "commercio_margine_base": 20.0,
+  "commercio_scarto_minimo": 5.0,
   "creatura_danno_base": 10.0,
   "creatura_danno_per_livello": 6.0,
   "creatura_vita_base": 40.0,
@@ -52,6 +54,8 @@
   "doma_probabilita": 50.0,
   "doma_vita_massima": 25.0,
   "esponente_rarita": 3.0,
+  "exp_allenamento_fattore": 0.5,
+  "exp_arresi_fattore": 1.0,
   "exp_fuggiti_fattore": 0.0,
   "exp_inermi_fattore": 0.5,
   "exp_massimo": 10.0,
@@ -74,7 +78,6 @@
   "legame_soglia": 80.0,
   "livello_aumento_automatico": 1.0,
   "livello_punti_liberi": 10.0,
-  "livello_talento_ogni": 5.0,
   "magia_combinazione_costo": 1.5,
   "magia_combinazione_tempo": 1.5,
   "magia_costo_coefficiente": 10.0,
@@ -88,6 +91,10 @@
   "magia_ricarica_minima": 1.0,
   "magia_via_traversa": 1.0,
   "magia_zona_sintonia": 2.0,
+  "mercato_costo_viaggio": 0.25,
+  "mercato_scorta_giorni": 14.0,
+  "mercato_taglia_riferimento": 1000.0,
+  "mercato_tetto": 50.0,
   "miracolo_costo_coefficiente": 12.5,
   "miracolo_potenza_grado": 1.0,
   "miracolo_progresso_iniziale": 1.0,
@@ -154,6 +161,9 @@
   "png_tetto_atteggiamento": 50.0,
   "png_veterano_abilita_max": 2.0,
   "png_veterano_abilita_min": 1.0,
+  "prezzo_cerca": 25.0,
+  "prezzo_pavimento": 10.0,
+  "prezzo_produce": 20.0,
   "rapporto_gradi": 1.6,
   "resurrezione_vita": 10.0,
   "rivela_turni": 1.0,
@@ -166,6 +176,7 @@
   "scala_iniziativa_base": 10.0,
   "scala_iniziativa_divisore": 10.0,
   "scala_precisione": 75.0,
+  "scambio_tolleranza": 1.0,
   "scontro_azioni_bonus": 1.0,
   "scontro_azioni_principali": 1.0,
   "scontro_reazioni": 1.0,
@@ -187,6 +198,10 @@
   "visione_partenza_entita": 2.0,
   "visione_partenza_legame": 0.0,
   "visione_partenza_livello": 2.0,
+  "visione_partenza_luogo": 0.0,
+  "visione_partenza_luogo_dove": 0.0,
+  "visione_partenza_luogo_governo": 0.0,
+  "visione_partenza_luogo_numeri": 0.0,
   "visione_partenza_risorse": 0.0,
   "visione_partenza_statistiche": 0.0,
   "visione_partenza_status": 3.0,
@@ -4464,6 +4479,42 @@
   },
   {
    "tipo": "status",
+   "nome": "A terra",
+   "id": 873,
+   "descrizione": "Buttato a terra: non si muove e non schiva. Finisce appena agisce, o alla fine della durata. La vita resta quella che ha.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": null,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": 6,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": true,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "immobilizzato",
+      "valore": null
+     },
+     {
+      "flag": "si_rompe_agisce",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
    "nome": "All In",
    "id": 92,
    "descrizione": "Il contributo della Fortuna è integrale. Alla scadenza arriva la Sfortuna.",
@@ -6051,7 +6102,7 @@
    "tipo": "status",
    "nome": "Privo di sensi",
    "id": 298,
-   "descrizione": "Colpito «per stordire» e arrivato a 0 (D506): resta a terra, vivo, e salta il turno. Finisce con lo scontro o quando il Master lo toglie. Alla chiusura chi è privo di sensi parte «catturato».",
+   "descrizione": "Colpito «per stordire» e arrivato a 0 (D506): resta inerme, vivo, e salta il turno. Finisce con lo scontro o quando il Master lo toglie. Alla chiusura chi è privo di sensi parte «catturato».",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],
@@ -9717,6 +9768,12 @@
        "id": 150
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 20
+     }
     ]
    }
   },
@@ -9816,6 +9873,12 @@
        "nome": "Equipaggiamento",
        "id": 150
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 20
      }
     ]
    }
@@ -10045,6 +10108,12 @@
        "nome": "Consumabili",
        "id": 156
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 16
      }
     ]
    }
@@ -10502,6 +10571,12 @@
        "id": 162
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 20
+     }
     ]
    }
   },
@@ -10561,6 +10636,12 @@
        "nome": "Equipaggiamento",
        "id": 150
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 2
      }
     ]
    }
@@ -10651,6 +10732,12 @@
        "id": 156
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 10
+     }
     ]
    }
   },
@@ -10689,6 +10776,12 @@
        "id": 162
       }
      }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 10
+     }
     ]
    }
   },
@@ -10708,6 +10801,12 @@
        "nome": "Equipaggiamento",
        "id": 150
       }
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 3
      }
     ]
    }
@@ -10799,7 +10898,15 @@
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "giro",
+      "valore": 5
+     }
+    ]
+   }
   },
   {
    "tipo": "categoria_oggetto",
@@ -12993,7 +13100,15 @@
    "descrizione": "Quante persone vivono nel possedimento.",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "taglia_mercato",
+      "valore": 1
+     }
+    ]
+   }
   },
   {
    "tipo": "misura",
@@ -13016,6 +13131,23 @@
     "voce_flag": [
      {
       "flag": "posti_pet",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "misura",
+   "nome": "Prezzi",
+   "id": 874,
+   "descrizione": "Il livello dei prezzi del luogo: una percentuale che si somma al valore di mercato di ciò che lì si scambia (+15 = tutto costa il 15% in più). Vuota = nessun effetto (D605, D618).",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "prezzi",
       "valore": null
      }
     ]
@@ -26424,6 +26556,90 @@
    "alias": [],
    "dati": {
     "ordine": 4
+   }
+  },
+  {
+   "tipo": "voce_guadagno",
+   "nome": "Guadagno del mercante",
+   "id": 875,
+   "descrizione": "Quanto rende comprare e rivendere: ciò che ha incassato vendendo, meno quanto gli era costato ciò che ha venduto.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "formula": {
+     "somma": [
+      {
+       "parametro": "incassato"
+      },
+      {
+       "per": [
+        -1,
+        {
+         "parametro": "costo_venduto"
+        }
+       ]
+      }
+     ]
+    },
+    "periodo_s": 2592000,
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "voce_guadagno",
+   "nome": "Reddito",
+   "id": 877,
+   "descrizione": "Ciò che ha ricevuto senza dare oggetti: paghe, ricompense, doni, bottino.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "formula": {
+     "somma": [
+      {
+       "parametro": "ricevuto"
+      }
+     ]
+    },
+    "periodo_s": 2592000,
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "voce_guadagno",
+   "nome": "Utile di bottega",
+   "id": 876,
+   "descrizione": "Quanto resta a chi tiene una bottega: ciò che ha incassato vendendo, meno ciò che ha speso comprando e ciò che ha pagato senza ricevere oggetti (paghe, affitti, tributi).",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "formula": {
+     "somma": [
+      {
+       "parametro": "incassato"
+      },
+      {
+       "per": [
+        -1,
+        {
+         "parametro": "speso"
+        }
+       ]
+      },
+      {
+       "per": [
+        -1,
+        {
+         "parametro": "pagato"
+        }
+       ]
+      }
+     ]
+    },
+    "periodo_s": 2592000,
+    "ordine": 1
    }
   }
  ],

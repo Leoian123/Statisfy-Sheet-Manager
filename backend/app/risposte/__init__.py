@@ -28,11 +28,14 @@ from .gruppi import *
 from .improvvisati import *
 from .inneschi import *
 from .legami import *
+from .luoghi import *
 from .mech import *
 from .missioni import *
 from .modificatori import *
 from .novita import *
 from .offerte import *
+from .economia import *
+from .mercato import *
 from .oggetti import *
 from .oggetto_parti import *
 from .organizzazioni import *
@@ -48,6 +51,7 @@ from .reputazione import *
 from .richieste import *
 from .richieste_abilita import *
 from .scheda import *
+from .ricordi import *
 from .scontri import *
 from .status import *
 from .talenti import *

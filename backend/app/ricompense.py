@@ -3,7 +3,7 @@
 Alla fine di uno scontro (aperto dall'incontro della Forgia o direttamente) il Master assegna, una volta:
 - **l'EXP** ai PG che hanno combattuto, con la regola del canone (Progressione §2, `rules.exp_gain`: i numeri sono
   regole, D26, `regole.exp`): per ogni nemico sconfitto il suo livello contro quello del PG, la rarità × grado³ come
-  per gli incontri della Forgia, «intera» a ognuno o «divisa» fra loro. I nemici contati sono quelli a terra (non
+  per gli incontri della Forgia, «intera» a ognuno o «divisa» fra loro. I nemici contati sono quelli inermi (non
   usciti); il Master ne toglie o ne aggiunge e segna gli inermi (la metà). Ogni 100% è un livello, con il level up
   della Forgia (`dai_exp`);
 - **il bottino**: oggetti del catalogo (monete comprese, D161) dati ai PG al tavolo (D406). Vengono dalla borsa degli
@@ -16,7 +16,7 @@ l'ha data la Forgia) lo scontro dà solo il bottino.
 
 **D506** (tavolo simulato del 7 dicembre, risposte dell'8 dicembre): **catturato o arreso vale come abbattuto, chi
 fugge non dà EXP** (la regola `exp_fuggiti_fattore` ha il seme 0). Ogni nemico ha un **esito** (`ESITI`): abbattuto
-(a terra), catturato (chi chiude lo scontro privo di sensi, colpito «per stordire»: parte già così), arreso, fuggito
+(inerme), catturato (chi chiude lo scontro privo di sensi, colpito «per stordire»: parte già così), arreso, fuggito
 (uscito in piedi), oppure nessuno (ancora in piedi). Il Master lo cambia alla chiusura. Il bottino viene dalle borse
 degli abbattuti e dei catturati o arresi.
 
@@ -31,16 +31,20 @@ from typing import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import avvisi
 from . import libreria_forgia as LF
-from . import modificatori, oggetti, regole, risorse, rules, serialize, sessioni, statistiche
+from . import modificatori, oggetti, registro, regole, risorse, rules, serialize, sessioni, statistiche
 from . import status as ST
 from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
 
 MODI = tuple(rules.EXP_MODES)  # «intera», «divisa»
-# D506: come finisce un nemico. I primi tre valgono come abbattuto; «fuggito» vale la regola `exp_fuggiti_fattore`
-ESITI = ("abbattuto", "catturato", "arreso", "fuggito")
+# D506: come finisce un nemico. Abbattuto e catturato valgono per intero; «arreso», «fuggito» e (D553) «allenamento»
+# valgono la parte della loro regola (`rules.FATTORE_ESITO`). Vince il gruppo che ha almeno un nemico in `VINTI`.
+ESITI = ("abbattuto", "catturato", "arreso", "fuggito", "allenamento")
 VINTI = frozenset(("abbattuto", "catturato", "arreso"))
+ESITI_NOMI = {"abbattuto": "Abbattuto", "catturato": "Catturato", "arreso": "Si è arreso", "fuggito": "Fuggito",
+              "allenamento": "Allenamento"}
 
 
 class RicompensaNonValida(ValueError):
@@ -53,6 +57,26 @@ class GiaAssegnata(RuntimeError):
 
 def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# ---------------------------------------------------------------- D557: il promemoria del talento
+
+def talento_spetta(db: Session, c: Character, combat: dict, livelli: Iterable[int]) -> list[int]:
+    """D557, D570: i livelli appena raggiunti a cui spetta un talento, quelli della scala dei talenti, che ne dice la
+    rarità. Il talento lo sceglie il Master: il programma glielo ricorda con un avviso, e lo scrive nel registro del
+    PG."""
+    scala = {r["livello"]: r["rarita"] for r in rules.scala_talenti()}
+    spetta = [lv for lv in livelli if lv in scala]
+    if spetta:
+        quali = ", ".join(f"{rules.fmt_n(lv)}: {scala[lv]}" for lv in spetta)
+        rules.add_log(combat, f"Nuovo talento disponibile (livello {quali}) — scelto dal Master in base allo stile di "
+                              "gioco.")
+        avvisi.avvisa_master(db, f"Talento per {c.name}"[:120],
+                             f"{c.name} è salito di livello: gli spett{'a' if len(spetta) == 1 else 'ano'} "
+                             + " e ".join(f"un talento {scala[lv]} (livello {rules.fmt_n(lv)})" for lv in spetta)
+                             + ", da scegliere in base a come ha giocato.",
+                             char_id=c.id)
+    return spetta
 
 
 # ---------------------------------------------------------------- l'EXP data a un PG (anche dalla Forgia)
@@ -74,10 +98,7 @@ def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
         statistiche.salva(db, c, stats)
         rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.level_up()['auto_per_level'] * g['ups']} a ogni "
                               f"statistica, +{rules.level_up()['free_per_level'] * g['ups']} punti liberi.")
-        talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.level_up()["talent_every"] == 0]
-        if talents:
-            rules.add_log(combat, f"Nuovo talento disponibile (livello {', '.join(map(str, talents))}) — "
-                                  "scelto dal Master in base allo stile di gioco.")
+        talento_spetta(db, c, combat, range(old + 1, c.level + 1))
         riga += f" · LEVEL UP → Lv {c.level}"
         risorse.piene(c)  # D431: si sale con le risorse piene al massimo nuovo
     c.combat = combat
@@ -89,7 +110,7 @@ def registra_exp(db: Session, c: Character, pct: float, *, scontro_id: int | Non
                  utente: int | None = None) -> Ricompensa:
     """La riga di ricompensa dell'EXP; `partecipazione_id` (D509) = viene dalla chiusura di una missione."""
     r = Ricompensa(pg_id=c.id, scontro_id=scontro_id, incontro_id=incontro_id, partecipazione_id=partecipazione_id,
-                   exp_pct=float(pct), assegnata_da=utente, **sessioni.quando(db))
+                   exp_pct=float(pct), assegnata_da=utente, **sessioni.quando_di(db, c.id))  # D540
     db.add(r)
     return r
 
@@ -126,8 +147,8 @@ def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
 
 
 def nemici(db: Session, s: Scontro) -> list[dict]:
-    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (a terra, anche se poi è uscito: chi
-    è a terra non fugge, prova «Serata» del 05/12, B3), uscito, creatura_id}]."""
+    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (inerme, anche se poi è uscito: chi
+    è inerme non fugge, prova «Serata» del 05/12, B3), uscito, creatura_id}]."""
     out = []
     for cb in _combattenti(s):
         if cb.get("lato") == "alleati" or cb.get("padrone"):
@@ -143,7 +164,7 @@ def nemici(db: Session, s: Scontro) -> list[dict]:
 
 
 def esito_di(n: dict) -> str | None:
-    """D506: come lo scontro dice che è finito un nemico: abbattuto (a terra), catturato (privo di sensi alla
+    """D506: come lo scontro dice che è finito un nemico: abbattuto (inerme), catturato (privo di sensi alla
     chiusura), fuggito (uscito in piedi), altrimenti nessuno (ancora in piedi)."""
     if n["sconfitto"]:
         return "abbattuto"
@@ -155,7 +176,7 @@ def esito_di(n: dict) -> str | None:
 
 
 def _fuggito(n: dict) -> bool:
-    """D430: un nemico uscito dallo scontro senza essere a terra è fuggito (dà una parte dell'EXP)."""
+    """D430: un nemico uscito dallo scontro senza essere inerme è fuggito (dà una parte dell'EXP)."""
     return n["uscito"] and not n["sconfitto"]
 
 
@@ -202,7 +223,7 @@ def righe_exp(db: Session, pcs: Iterable[Character], contati: list[dict], modo: 
     pcs = list(pcs)
     reg = regole.exp(db)
     righe = [{"name": n["nome"], "level": n["livello"], "rarity": n["rarita"], "count": 1, "inerme": n["inerme"],
-              "fuggito": n.get("fuggito", False)} for n in contati]
+              "fuggito": n.get("fuggito", False), "esito": n.get("esito")} for n in contati]
     full = {c.id: rules.exp_for(c.level, righe, reg) for c in pcs}
     share = rules.exp_share({k: v["pct"] for k, v in full.items()}, modo)
     share = {c.id: con_bonus(c, share[c.id]) for c in pcs}
@@ -231,6 +252,22 @@ def _bottino_disponibile(db: Session, s: Scontro) -> list[dict]:
             out.append({"istanza_id": x["id"], "oggetto_id": x["oggetto_id"], "nome": x["nome"],
                         "quantita": x["quantita"], "da": {"cid": n["cid"], "nome": n["nome"], "creatura_id": e.id}})
     return out
+
+
+def bottino_incontro(db: Session, s: Scontro) -> list[dict]:
+    """D553: gli oggetti che l'incontro della Forgia da cui nasce lo scontro dà alla vittoria: [{oggetto_id, nome,
+    quantita}]. Il Master li dà ai PG nella chiusura, come gli oggetti del catalogo."""
+    if s.encounter_id is None:
+        return []
+    return LF.bottini(db, [s.encounter_id]).get(s.encounter_id, [])
+
+
+def esiti(db: Session) -> list[dict]:
+    """Gli esiti di un nemico con il nome e la parte dell'EXP che vale (D506, D553): [{esito, nome, fattore, vinto}]."""
+    reg = regole.exp(db)
+    return [{"esito": k, "nome": ESITI_NOMI[k], "vinto": k in VINTI,
+             "fattore": rules.clean(reg[rules.FATTORE_ESITO[k]]) if k in rules.FATTORE_ESITO else 1}
+            for k in ESITI]
 
 
 def destinatari(db: Session, s: Scontro) -> list[Character]:
@@ -271,6 +308,9 @@ def anteprima(db: Session, s: Scontro, *, modo: str = "intera", scelti: list[dic
                        for n in nemici(db, s)],
             "exp": righe_exp(db, pcs, contati, modo),
             "bottino": _bottino_disponibile(db, s),
+            # D553: il bottino dell'incontro, che arriva alla vittoria (un nemico abbattuto, catturato o arreso)
+            "bottino_incontro": bottino_incontro(db, s), "vittoria": any(c["esito"] in VINTI for c in contati),
+            "esiti": esiti(db),
             "destinatari": [{"id": c.id, "nome": c.name} for c in destinatari(db, s)]}
 
 
@@ -327,6 +367,7 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
     if al_tavolo is not None:  # D434: chi ha combattuto prende il bottino anche se non era al tavolo
         al_tavolo = [*al_tavolo, *(c.id for c in partecipanti(db, s))]
     disponibili = {x["istanza_id"]: x for x in _bottino_disponibile(db, s)}
+    causa = registro.Causa("ricompensa", scontro_id=s.id, autore_id=user.id)  # D609
     out = []
     for x in righe:
         c = db.get(Character, x.get("a")) if isinstance(x.get("a"), int) else None
@@ -343,7 +384,7 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
                 if d is None:
                     raise RicompensaNonValida("Quell'oggetto non è nella borsa di un nemico sconfitto in questo scontro.")
                 oid, da = d["oggetto_id"], d["da"]
-                oggetti.sposta(db, x["istanza_id"], c, q)
+                oggetti.sposta(db, x["istanza_id"], c, q, causa=causa)
                 q = q or d["quantita"]
                 if q == d["quantita"]:
                     disponibili.pop(x["istanza_id"])
@@ -351,14 +392,15 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
                     disponibili[x["istanza_id"]] = {**d, "quantita": d["quantita"] - q}
             elif x.get("oggetto_id") is not None:
                 oid, q = x["oggetto_id"], q or 1
-                oggetti.dai(db, c, oid, q)
+                oggetti.dai(db, c, oid, q, causa=causa)
             else:
                 raise RicompensaNonValida("Una riga del bottino indica un oggetto della borsa o del catalogo.")
         except oggetti.OggettoNonValido as e:
             raise RicompensaNonValida(str(e)) from None
         nome = db.get(Oggetto, oid).voce.nome
         db.add(Ricompensa(pg_id=c.id, scontro_id=s.id, oggetto_id=oid, quantita=int(q),
-                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id, **sessioni.quando(db)))
+                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id,
+                          **sessioni.quando_di(db, c.id)))  # D540
         combat = copy.deepcopy(c.combat or {})
         rules.add_log(combat, f"Bottino di «{s.name}»: «{nome}»" + (f" × {q}" if q > 1 else "") + ".")
         c.combat = combat

@@ -335,7 +335,8 @@ def test_d485_la_dotazione_di_partenza_nasce_indossata(client, master, p2):
         from app import oggetti as OG
         from app.models import OggettoIstanza
         spada = db.get(OggettoIstanza, copie["Spada di Ferro"]["id"])
-        nuova = OG.dai(db, db.get(Character, pid), spada.oggetto_id)[0]
+        from app import registro
+        nuova = OG.dai(db, db.get(Character, pid), spada.oggetto_id, causa=registro.Causa("master"))[0]
         assert OG.indossa_se_libero(db, nuova) in (True, False)
         assert db.get(OggettoIstanza, spada.id).alternativa is not None  # la spada di prima resta in mano
         db.rollback()

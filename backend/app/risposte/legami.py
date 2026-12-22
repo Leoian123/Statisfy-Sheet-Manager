@@ -47,6 +47,8 @@ class Nodo(Forma):
     char_id: int | None = forse()
     npc_id: int | None = forse("persona, vista del Master: PNG collegato")
     alias: list[NodoAlias] = forse("PNG, vista del Master: persone dei giocatori collegate")
+    personalita: list[Breve] = forse("D590, PNG: le sue personalità. Del giocatore, quelle che il PG sa essere la stessa "
+                                     "persona e che il nodo unisce; del Master, tutte, ognuna con il suo nodo.")
     gettone: str | None = forse("PNG con ritratto: versione del gettone (l'immagine si chiede a parte con "
                                 "legamiApi.gettoni).")
     version: int = forse()
@@ -81,6 +83,7 @@ class Legame(Forma):
     visibile_a: list[int] = campo("solo per il Master")
     segreto: Segreto | None
     scoperto: bool = campo("segreto rivelato a chi guarda")
+    segreto_ignoto: bool = campo("D596: chi guarda sa che c'è un segreto, non quale")
     version: int
     updated_at: str
 
@@ -115,6 +118,17 @@ class Mappa(Forma):
     chiave_disposizione: str = campo("Vista per la disposizione salvata (\"master\", \"come:3\", \"pg:3\") e le posizioni "
                                      "dei nodi spostati a mano.")
     disposizione: Posizioni
+
+
+class IncontroPng(Forma):
+    """D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri)."""
+    id: int
+    pg_id: int
+    pg: str
+    npc_id: int
+    ora: int = campo("l'ora di gioco del PG al primo incontro, in secondi")
+    modo: str = campo("scontro, gesto o presentato")
+    come: str = campo("il modo, come si mostra")
 
 
 class TipoGestito(TipoLegame):

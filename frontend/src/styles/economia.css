@@ -1,0 +1,89 @@
+/* La sezione Economia (ec-*; D605, D609, A011 §6): a sinistra si compone lo scambio, a destra il prezzo riga per riga
+   (sotto, su schermi stretti). Le liste lunghe scorrono dentro il pannello. Solo token del tema. */
+.ec-root { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ec-pg { max-width: 200px; padding-top: 3px; padding-bottom: 3px; font-size: var(--fs-sm); }
+.ec-scambio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
+.ec-comp, .ec-prev { min-width: 0; }
+.ec-attesa { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 12px; }
+.ec-lati { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ec-lato { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.ec-lato .input { min-width: 0; max-width: 100%; }
+.ec-master { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.ec-master .field { flex: 1 1 12em; }
+.ec-master .field.ec-rit { flex: 0 1 8em; }
+.ec-ante { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.ec-righe.scroll-y { --scroll-max: min(46vh, 360px); display: flex; flex-direction: column; gap: 8px; }
+.ec-passo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ec-riga { display: flex; gap: 8px; align-items: baseline; min-width: 0; padding: 2px 0; border-bottom: 1px dotted var(--line); }
+.ec-riga-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ec-num { flex: none; min-width: 4.5em; text-align: right; font-family: var(--font-mono); }
+.ec-esito { padding: 6px 8px; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius); overflow-wrap: anywhere; }
+.ec-resto { align-items: flex-start; flex-wrap: nowrap; gap: 6px; }
+.ec-aperta { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.ec-aperta:first-of-type { border-top: 0; }
+
+.ec-filtro { max-width: 240px; }
+.ec-reg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.ec-reg.scroll-y { --scroll-max: min(52vh, 460px); }
+.ec-reg-mov.scroll-y { --scroll-max: 240px; }
+.ec-reg-riga { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-top: 1px solid var(--line); min-width: 0; }
+.ec-reg-riga.is-annullato .ec-reg-t { text-decoration: line-through; opacity: .75; }
+.ec-reg-h { display: flex; gap: 8px; align-items: center; min-width: 0; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
+button.ec-reg-h { cursor: pointer; }
+button.ec-reg-h:hover .ec-reg-t { color: var(--gold); }
+.ec-reg-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ec-reg-q { flex: none; }
+.ec-reg-d { padding: 6px 0 4px 10px; border-left: 2px solid var(--line); }
+.ec-mov { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.inv-ricchezza { margin: 0; }
+
+/* Scadenze (D612): il modulo del Master e le righe dei pagamenti che ricorrono */
+.ec-sc-nuova { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: var(--panel-2); }
+.ec-sc-nuova > summary { cursor: pointer; }
+.ec-sc-nuova[open] > summary { margin-bottom: 8px; }
+.ec-sc-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: 8px; margin-bottom: 8px; min-width: 0; }
+.ec-sc-form .field, .ec-sc-form .input { min-width: 0; max-width: 100%; }
+.ec-sc-largo { grid-column: 1 / -1; }
+.ec-sc-dur { flex-wrap: nowrap; gap: 4px; }
+.ec-sc-dur .input.num { flex: 1 1 4em; min-width: 0; }
+.ec-sc-dur select.input { flex: 0 1 6em; }
+.ec-sc-chi { overflow-wrap: anywhere; }
+.ec-sc-riga.is-finita .ec-reg-t, .ec-sc-riga.is-finita .ec-sc-chi { opacity: .7; }
+.ec-sc-scattata { gap: 8px; align-items: center; padding: 4px 8px; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: var(--radius); flex-wrap: wrap; }
+.ec-sc-arr { color: var(--bad, var(--gold)); overflow-wrap: anywhere; }
+.ec-sc-azioni { gap: 6px; }
+
+@media (max-width: 760px) {
+  .ec-scambio { grid-template-columns: minmax(0, 1fr); }
+  .ec-reg-h { flex-wrap: wrap; }
+}
+
+/* La vista Mondo (D607): una riga per luogo e categoria; i numeri a destra, a spaziatura fissa. */
+.ec-mondo { min-width: 0; }
+.ec-mondo-t.scroll-y { --scroll-max: min(56vh, 520px); overflow-x: auto; }
+.ec-mondo-tab { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ec-mondo-tab th, .ec-mondo-tab td { padding: 4px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: baseline; font-weight: normal; }
+.ec-mondo-tab thead th { border-top: 0; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.ec-mondo-tab .ec-n { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+.ec-mondo-segue { display: block; }
+.ec-mondo-tab tr.is-mosso th[scope="row"] { color: var(--gold); }
+.ec-su { color: var(--bad); }
+.ec-giu { color: var(--good); }
+.ec-mondo-scrivi { padding: 6px 0 6px 10px; border-left: 2px solid var(--line); }
+.ec-mondo-fa > summary { cursor: pointer; }
+.ec-mondo-due { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding: 8px 0; }
+.ec-mondo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ec-mondo-lista.scroll-y { --scroll-max: 280px; }
+.ec-mondo-num { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ec-mondo-num .input { flex: 0 0 7em; min-width: 0; text-align: right; }
+@media (max-width: 760px) { .ec-mondo-due { grid-template-columns: minmax(0, 1fr); } }
+
+/* La vista Guadagno (D610): una scheda per voce, che sceglie i suoi scambi. */
+.ec-gu-voci { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: 8px; min-width: 0; }
+.ec-gu-voci > li { display: flex; min-width: 0; }
+.ec-gu-voce { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 8px; min-width: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ec-gu-voce:hover, .ec-gu-voce.attiva { border-color: var(--gold); }
+.ec-gu-voce > .xs { grid-column: 1 / -1; }
+.ec-gu-v { font-family: var(--font-mono); color: var(--gold); }
+.ec-gu-costi > summary { cursor: pointer; }
+.ec-gu-costi > .scroll-y { --scroll-max: 280px; }

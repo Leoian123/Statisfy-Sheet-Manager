@@ -13,6 +13,7 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
 - Le **risorse** (vita, mana, stamina, …) dell'esemplare vengono dalle formule di tutti, applicate alle sue statistiche: nessun numero scritto per la specie (D345). Una specie senza statistiche resta com'era: i numeri della scala del suo livello. — test: `test_d344_d350.py::test_d345_statistiche_al_livello_con_la_crescita_della_rarita`
 - La specie dice se è **cavalcabile** (D344): è un pezzo della specie, nessun tipo di pet a parte. — test: `test_d344_d350.py::test_d344_un_famiglio_e_un_esemplare_legato_al_pg`
 - La specie **concede abilità** ai suoi esemplari, come ogni fonte (D346): le concessioni si scrivono nel bestiario; tolte dalla specie, gli esemplari non le hanno più. — test: `test_d344_d350.py::test_d346_abilita_della_specie_e_abilita_sue`
+- Ciò che la specie concede, **abilità e status**, vale per ogni suo esemplare, anche per un mostro nemico in uno scontro: il Master lo scrive una volta sulla specie e lo vede nella riga dell'incontro della Forgia (D546). — test: `test_d546.py::test_d546_il_nemico_entra_in_scontro_con_abilita_e_status_della_specie`, `test_d546_la_forgia_mostra_che_cosa_concede_la_specie`, `bestiario.test.ts`
 
 ## L'esemplare e il legame
 

@@ -24,7 +24,7 @@ from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, RegolaCambio, UsoAbilita
 from test_backlash import _dardo, _seme
 from test_backlash_fasce import _lancia
-from test_d401_d405 import VIS_DANNO, _def, _gesto, _rivela
+from test_d401_d405 import VIS_DANNO, _def, _gesto, _rivela, vive
 from test_passo7a import cat, crea, sfera
 from test_passo7b import dai, npc_id
 from test_passo7c import API, start
@@ -143,9 +143,11 @@ def test_d416_l_improvvisato_ha_la_ricarica_del_suo_livello(client, master):
     assert "ricarica" in r["detail"]
     _gesto(client, master, _def(c, nome="Altro", mech=M(EFF("danno", F("fissa", tipo="Vis", min=11)),
                                                           tiro_colpire=False, mp=0)), modo="applica")  # altra idea
-    with SessionLocal() as db:
+    with SessionLocal() as db:  # l'orologio del mondo che passa senza Kelvin non gli ricarica l'idea (D442, D540)
         tempo.avanza_orologio(db, 6 * rules.spell_cd(3))
         db.commit()
+    _gesto(client, master, _def(c, nome="Lampo ter"), modo="applica", atteso=422)
+    vive(client, master, 6 * rules.spell_cd(3))  # il tempo che vive lui sì
     _gesto(client, master, _def(c, nome="Lampo ter"), modo="applica")
 
 

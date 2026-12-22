@@ -9,7 +9,7 @@ export type Vocabolari = Risposte["Vocabolari"];
 
 const VUOTI: Vocabolari = {
   romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], portatori: [], anteprima_potenza: { gradi: [], fedi: [] },
-  visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [] },
+  visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [], luogo: [] },
   tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [],
   organizzazioni: { flag: [], generi_requisito: [] },
   comportamenti: { dati_richiesti: {}, un_solo: [], ogni_tipo: { rif: "*", per: [] }, flag_danno: [], si_consumano: [] },

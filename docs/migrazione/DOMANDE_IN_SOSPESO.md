@@ -3,11 +3,46 @@
 > **Risolte il 24/11/2026 tutte quelle dei passi 4–6c-1**: le risposte sono in [DECISIONI.md](DECISIONI.md), D36–D54.
 > Il testo di quelle sezioni resta come storia delle domande. Le tre del passo 6c-2 hanno risposta in D55–D57.
 > L'ultima del passo 6c-3 ha risposta in D58. **Risolte il 25/11/2026 tutte quelle dal passo 7a al passo 11**
-> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. Quelle della sezione «Dopo D113–D122» hanno risposta in D123–D132. **Nessuna domanda aperta adesso** (in DA_RIVEDERE «D123–D132», punto 8, un possibile pezzo mancante).
+> (D61–D82; la 2 del passo 7b era già chiusa da D2). Quelle della sezione «Dopo D61–D82» hanno risposta in D83–D90. Quelle della sezione «Dopo D83–D90» hanno risposta in D91–D100. Quelle della sezione «Dopo D91–D100» hanno risposta in D101–D106. Quelle della sezione «Dopo D101–D106» hanno risposta in D108–D111 (riviste da D112). Quelle della sezione «Dopo D107–D112» hanno risposta in D113–D119. Quelle della sezione «Dopo D113–D122» hanno risposta in D123–D132. **Nessuna domanda dei passi è aperta adesso**; quelle delle spec e degli studi sono nella sezione qui sotto (in DA_RIVEDERE «D123–D132», punto 8, un possibile pezzo mancante).
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
-cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
-[DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
+cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma nelle
+[scelte tecniche](scelte/INDICE.md) e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
+
+## La coda: tutto ciò che è aperto (19/12/2026, dopo l'unione dei due rami)
+
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D614); una domanda di qui prende il prossimo numero
+libero solo quando ha risposta.
+
+| | Che cosa | Dove |
+|---|---|---|
+| 1 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
+| 2 | La mappa, quando si farà | la tabella qui sotto |
+
+### I quattro contrasti del 19/12
+
+> **Risolti il 19/12:** la frontiera e chi rientra (D569), chi sceglie il talento e quando (D570), la definizione contro
+> l'averla (D571), la razza fra la crescita datata (D572). Poi la fine di un
+> evento e il PG nuovo (D573).
+
+## Spec e studi: le domande stanno nel loro documento
+
+Una riga per ogni spec, studio o documento con «Domande per l'autore». Il testo delle domande resta lì, qui c'è solo
+lo stato: così una domanda è scritta in un posto solo. Quando l'autore risponde, la riga cambia insieme al documento.
+
+| Documento | Domande aperte | Stato |
+|---|---|---|
+| [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | — | Chiuse. 4–9, 11 e 12 sono D597–D604 (21/12); la 10 è D594. Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
+| [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T), D589 e D590 (D589-T), D591, D592 e gli archivi di D593 (D591-T), D595 e D596 (D595-T); le scelte tecniche sono confermate il 21/12. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
+| [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
+| [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Dal mercato che si muove (D631) restano le due domande in fondo a questo file |
+| [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
+| [Visione](STUDIO_VISIONE.md) §8 (D354), §9 | — | Chiuse: §8 D371, §9 («l'ho incontrato», domanda 16) D586 |
+| [Calendario](STUDIO_CALENDARIO.md) §7 | — | Chiuse: D380 |
+| [Routine](STUDIO_ROUTINE.md) §5 | — | Chiuse: D381 |
+| [Preset dei PNG](STUDIO_PRESET_PNG.md) §7 | — | Chiuse: risposte nella sua §8, poi D515 |
+| [Inserimento dei dati](STUDIO_INSERIMENTO.md) | — | Chiuse: D355, D356, D357 |
+| [Nucleo del motore](NUCLEO_MOTORE.md) §5 | — | Chiuse: D224–D229 |
 
 ## Passo 4 — Risorse e tempo
 
@@ -982,7 +1017,7 @@ Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è s
 
 ## Dal riordino del 10/12/2026: domande rimaste solo fra le scelte tecniche
 
-Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e da D460, dove restano. Fino al riordino esistevano solo lì: qui stanno perché si vedano.
+Copiate senza cambiarle dalle [scelte tecniche](scelte/INDICE.md) e da D460, dove restano. Fino al riordino esistevano solo lì: qui stanno perché si vedano.
 
 5422. **Risposta: D521.** **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
 
@@ -1029,3 +1064,184 @@ Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Sce
   (un id con la sua chiave esterna); (3) la dotazione come classe madre comune alle classi di partenza: nessun pezzo
   nuovo, ma oggi una madre vincola soltanto (D80) e non consegna, e «classe» cambierebbe significato.
 - **Cosa cambia al tavolo:** il Master scrive il kit una volta sola, e vale anche per le classi nuove.
+
+## Dal tavolo di gruppo del 16/12/2026 (Sessione 01)
+
+Rilievi del Supervisor in `docs/sessioni/Gruppo/Sessione_01/supervisor-fine-100.md` (il numero fra parentesi). Le
+correzioni di sola costruzione sono la scelta tecnica 5835. Qui restano le scelte che cambiano una regola o il modello
+dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché non rispondi.
+
+### 1. L'Improvvisa del giocatore diventa una richiesta al Master? (4, 25)
+
+> **Risposta il 17/12: sì, come richiesta (D543).**
+
+- **Oggi:** il giocatore compone l'incantesimo, ma «Lancia» è solo del Master (D401: il livello lo conferma lui), e
+  al Master non arriva niente. Il Master lo ricompone da zero.
+- **Proposta:** un tipo nuovo di richiesta (D13), «incantesimo improvvisato», con la composizione del giocatore; il
+  Master la apre già compilata e la lancia o la rifiuta. È un tipo nuovo nel vocabolario delle richieste.
+
+### 2. Abilità e status propri dei mostri nella Forgia? (8)
+
+> **Risposta il 17/12: sì, sul modello della creatura: valgono per tutti i suoi esemplari (D546).**
+
+- **Oggi:** una creatura dell'incontro ha solo ciò che le dà il suo modello; il Master applica il resto a mano.
+- **Proposta:** l'esemplare (o il modello della creatura) concede abilità e status del catalogo come ogni fonte
+  (D113). È un campo nuovo della creatura. Cambia che cosa sa fare un mostro senza che il Master intervenga.
+
+### 3. Proteggere, provocare, intercettare: quale pezzo manca? (13)
+
+> **Risposta il 17/12: sì, l'operazione «reindirizza»; deve essere la funzione di un'abilità, non una mossa base dello scontro (D547).**
+
+- **Oggi:** non esistono. La provocazione al tavolo è stata decisa a voce.
+- **Il pezzo che propongo:** un'operazione di `mech` «reindirizza» (chi colpisce un alleato colpisce invece me),
+  con una condizione; la provocazione sarebbe uno status con quella operazione. Il vocabolario delle operazioni è
+  chiuso: va aggiunta una voce.
+
+### 4. Tre effetti scritti che non diventano numeri (5)
+
+> **Risposta il 17/12: sì a tutti e tre: bonus % su una derivata, costo in PF a ogni uso, resistenza a un tipo di danno data da razza o oggetto.** *(D548 per i talenti, D549 per razze, oggetti e il costo in PF.)*
+
+> **Precisazione dell'autore (17/12).** L'effetto di un talento si scrive alla sua creazione e alla sua assegnazione,
+> ed è sempre il dato della definizione: cambiarlo (per esempio aggiungere +5 INT a Mente ampia) vale per tutti i
+> portatori, PG e PNG, senza disaccoppiare portatore, concessione e abilità. D82 resta: il talento concede, la
+> passiva agisce. **Caso separato, non ancora deciso:** un talento che evolve potrebbe derivare da un altro
+> («Mente ampia: Amplificata»), con l'ereditarietà fra talenti, se servirà.
+
+- **a. Bonus in percentuale su una statistica derivata.** Oggi `aumenta` vale sulle statistiche; su una derivata
+  (Regen, Iniziativa) no. Va esteso?
+- **b. Un costo in PF «a ogni cura».** Oggi il costo di un'abilità è in risorse; il «sangue» del Chierico l'ha
+  tolto il Master a mano. Un costo in HP è una risorsa come le altre?
+- **c. Resistenza a un tipo di danno data da una razza o da un oggetto.** Oggi le resistenze stanno sul
+  combattente; una concessione di razza o di oggetto non le dà. Serve una concessione «resistenza (tipo, valore)».
+- **Senza risposta:** restano descrizioni, e il Master le applica a mano.
+
+### 5. Una correzione del Master porta un motivo? (19)
+
+> **Risposta il 17/12: sì, un motivo facoltativo che il registro mostra (D550).**
+
+- **Oggi:** «Imposta HP» è un valore assoluto, senza causa nel registro; rialzare con una correzione non scrive
+  «si rialza».
+- **Proposta:** un campo facoltativo «motivo» che il registro mostra. È un campo nuovo della correzione.
+
+### 6. «A terra» del Master tiene gli HP che aveva?
+
+> **Risposta il 17/12: no, sono due cose diverse: «A terra» non porta gli HP a 0. Diventa uno status del catalogo, con la sua durata e ciò che lo toglie (D559).**
+
+- **Oggi:** «A terra» mette il combattente a terra con gli HP di prima; una cura poi lo rialza senza la riga «si
+  rialza», perché la sua vita non era a 0. Con «Imposta HP 0» invece la cura lo rialza come dice D399.
+- **Domanda:** «A terra» deve portare gli HP a 0 (come un colpo che abbatte), o sono due cose diverse?
+
+### 7. La riga «Master: ultima azione annullata.» la leggono i giocatori? (9)
+
+> **Risposta il 17/12: sì, resta visibile a tutti (D551).**
+
+- **Oggi:** sì, a tutti. Un giocatore sa che il Master ha annullato qualcosa.
+- **Senza risposta:** resta visibile. Nasconderla lascerebbe i giocatori con un registro che cambia senza
+  spiegazione.
+
+### 8. «Annulla ultima azione» rifà il tiro? (32)
+
+> **Risposta il 17/12: conserva i tiri: la stessa azione ripetuta riusa gli stessi dadi (D552).**
+
+- **Oggi:** annullare e ripetere ritira il dado: chi annulla può ritentare l'esito.
+- **Alternativa:** l'annullamento conserva i tiri, e la stessa azione ripetuta li riusa. Cambia se Annulla serve a
+  correggere un errore di mano o anche a ritentare.
+
+### 9. Come si chiude uno scontro: esiti ed EXP (11)
+
+> **Risposta il 17/12: servono gli esiti «allenamento» e «resa», con la loro EXP; il bottino dell'incontro arriva da solo alla vittoria, e il Master lo può distribuire (D553).** Il bottino è un elenco di oggetti del catalogo; il testo libero resta accanto.
+
+- **Oggi:** lo scontro si chiude solo dal Master (ora con una proposta in alto quando un lato non ha nessuno in
+  piedi); senza un esito l'EXP è 0; il bottino scritto nell'incontro non arriva.
+- **Domande:** servono esiti come «allenamento» o «resa», con quale EXP? Il bottino dell'incontro arriva da solo
+  alla vittoria, o lo distribuisce il Master?
+
+### 10. Status e ricariche di uno scontro restano dopo la chiusura? (29)
+
+> **Risposta il 17/12: li consuma il tempo (D545).**
+
+- **Oggi:** gli status a turni («Scudo, 1 turno») restano addosso dopo la chiusura, e scalano col tempo che passa.
+- **Domanda:** alla chiusura finiscono gli status a turni, o il tempo li consuma (D15)?
+
+### 11. Le offerte che non sono oggetti: razza, patto, «Rimanda» (22)
+
+> **Risposta il 17/12: sì a tutti e tre: un'offerta può dare una fonte (razza, titolo…), c'è l'esito «Rimanda», e il cambio di razza lascia una riga di storia (D554).**
+
+- **Oggi:** una scelta di trama si offre come un oggetto («Dà: 1 × Simbolo Sacro»); l'offerta ha due esiti,
+  Accetta e Rifiuta. La razza si cambia a mano e la vecchia non lascia storia (D538).
+- **Domande:** un'offerta può dare una razza (o un'altra fonte)? Serve l'esito «Rimanda» (D13 dice tre esiti per
+  una richiesta)? Il cambio di razza lascia una riga di storia?
+
+### 12. Missioni: chi chiude e chi spunta (14)
+
+> **Risposta il 17/12: sì a tutti e tre: il programma propone al Master di chiudere quando i passi sono fatti, chiudere ritira le offerte aperte, e il giocatore propone un passo fatto come richiesta (D558).**
+
+- **Oggi:** una missione con tutti i passi fatti resta aperta; le offerte aperte non si ritirano con la missione; un
+  passo rinominato non cambia le partecipazioni aperte; i passi li spunta solo il Master.
+- **Domande:** la missione si chiude da sola quando tutti i passi sono fatti, o lo propone al Master? Chiuderla
+  ritira le sue offerte? Il giocatore può spuntare un passo (come proposta al Master)?
+
+### 13. Un PNG ha la vita fuori dallo scontro? I PNG incontrati compaiono nei Legami? (23, 27)
+
+> **Risposta il 17/12: sì a entrambe: un PNG ha risorse correnti anche fuori dallo scontro, e un PNG visto entra nei Legami di chi lo vede.** *(La prima è D556; la seconda aspetta che cosa vuol dire «visto»: domanda 16.)*
+
+- **Oggi:** un PNG fuori dallo scontro non ha HP correnti: curarlo fa 0 ma spende PM. I Legami del giocatore
+  mostrano solo ciò che il Master collega.
+- **Domande:** il PNG ha risorse correnti come un PG fuori scontro? Un PNG incontrato entra nei Legami di chi l'ha
+  visto (con la visione di D354)?
+
+### 14. Vita dei nemici e probabilità nell'anteprima (10, 17)
+
+> **Risposta il 17/12: sì a entrambe: l'anteprima include i critici, e i tiri si salvano e si mostrano nel Registro (D555).**
+
+- **Oggi:** i giocatori vedono la vita dei nemici secondo la visione (D354); i d100 tirati non si salvano.
+- **Domande:** la percentuale «di colpire» deve includere i critici? I tiri fatti si salvano e si mostrano (per
+  verificare la «sfortuna»)?
+
+### 15. Talenti e Fede del Chierico (16; talenti ai turni T90–T93)
+
+> **Risposta il 17/12: il talento lo sceglie il Master, con un promemoria del programma su a chi spetta (il ritmo è un valore del seme); la Fede resta com'è, la sblocca il dio, e va solo resa visibile (D557).**
+
+- **Oggi:** il ritmo dei talenti e chi li sceglie non è scritto; la Fede di un Chierico nuovo resta 0, e le sue cure
+  (41–66) sono piccole rispetto ai colpi (450–950).
+- **Domande:** ogni quanti livelli arriva un talento, e lo sceglie il giocatore o il Master? La Fede di partenza di
+  un Chierico è un valore del seme da cambiare (D26: lo cambio io come seme, se mi dici di farlo)?
+
+### 16. Che cosa vuol dire «un PNG visto», per i Legami? (da 13; D556)
+
+> **Il 18/12 l'autore l'ha messa nel perimetro dello studio sulla visione:** [STUDIO_VISIONE.md](STUDIO_VISIONE.md), §9. **Risposta il 19/12: D586**, costruita il 20/12 (D586-T).
+
+- **Oggi:** un PNG compare nei Legami di un PG solo se c'è un legame che lo nomina e che il PG vede. Il nome di ogni
+  PNG lo conosce ogni PG di partenza (regola `visione_partenza_entita`, D354, D371; `app/png_nomi.py`): la visione da
+  sola metterebbe in ogni mappa tutti i PNG del mondo. Lo studio della visione (STUDIO_VISIONE.md) dà quattro fonti
+  di una visione (il Master rivela, un'abilità percepisce, esserne parte, saperlo da un altro), ma nessuna dice
+  «l'ho incontrato»: il programma non registra chi ha visto chi.
+- **Domanda:** che cosa conta come «visto»? Proposte, anche insieme: (a) essere nello stesso scontro; (b) averlo
+  come bersaglio di un gesto, o esserlo di un suo gesto; (c) un «Presenta» del Master (una riga di visione «il Master
+  rivela»). Il dato nuovo sarebbe una riga per PG e PNG, con il momento e la fonte.
+- **Senza risposta:** i Legami restano come oggi.
+
+## Dal mercato che si muove (22/12/2026, D631)
+
+### 17. Un fatto del mondo che muove un prezzo per una durata: quale pezzo? (D607, D385)
+
+- **Oggi:** un evento concede status e abilità a personaggi, PNG ed esemplari. Niente dà a un **luogo**, per una
+  durata, un effetto su una sua misura (gli abitanti, il livello dei prezzi) o sul giro di una categoria. Per una
+  carestia il Master scrive a mano la pressione del mercato, che poi si riassorbe, o ritocca il prezzo di uno scambio.
+- **Il pezzo che manca:** un modificatore di una misura di un luogo, con una fonte e una durata, che un evento possa
+  concedere. La stessa cosa servirà per le stagioni e per chi amministra (D630).
+- **Cosa cambierebbe al tavolo:** il Master dichiara «carestia a Lumengarde per un mese» una volta, e i prezzi del
+  cibo lo seguono da soli fino alla fine.
+- **Senza risposta:** resta com'è; nulla di ciò che è scritto va rifatto.
+
+### 18. La formula del giro: due numeri del Master, o una formula scritta? (D630, «Da confermare» in D631)
+
+> **Risposta il 22/12: restano i due numeri (D640).**
+
+- **Oggi:** il Master scrive quanto pesa ogni misura nella taglia di un luogo e quanto gira ogni categoria; il conto
+  che li unisce (taglia × giro ÷ taglia di riferimento) è fisso.
+- **L'alternativa:** una formula scritta dal Master, come quelle delle statistiche derivate (D412), che può usare più
+  misure in modi diversi (per esempio la ricchezza che moltiplica invece di sommarsi).
+- **Cosa cambierebbe al tavolo:** nulla finché serve solo la somma pesata. Con la formula il Master potrebbe dire che
+  una città ricca compra in proporzione di più.
+- **Senza risposta:** restano i due numeri.

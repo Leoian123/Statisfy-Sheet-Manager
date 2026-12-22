@@ -237,6 +237,8 @@ export interface components {
             costi: components["schemas"]["MechCost"][];
             cd: components["schemas"]["CombatAbilityCd"];
             bersaglio: components["schemas"]["MechTarget"] | null;
+            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399). */
+            bersagli?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
             usi_disponibili?: number;
@@ -427,6 +429,19 @@ export interface components {
             nome: string;
             tipo: string;
         };
+        AnnullaScambio: {
+            /** @description chi legge lo può annullare adesso */
+            si_puo: boolean;
+            /** @description perché non si può */
+            motivo: string | null;
+            /** @description quando non è più l'ultimo: lo scambio contrario da proporre */
+            contrario: components["schemas"]["ScambioContrario"] | null;
+        };
+        AnnullamentoEsito: {
+            /** @description l'annullamento, che è uno scambio */
+            scambio: components["schemas"]["ScambioRegistro"];
+            note: string[];
+        };
         AnteprimaExp: {
             quanta: number;
             livello_prima: number;
@@ -447,7 +462,34 @@ export interface components {
             nemici: components["schemas"]["NemicoChiusura"][];
             exp: components["schemas"]["RigaExp"][];
             bottino: components["schemas"]["BottinoDisponibile"][];
+            bottino_incontro: components["schemas"]["BottinoIncontro"][];
+            vittoria: boolean;
+            esiti: components["schemas"]["EsitoNemicoChiusura"][];
             destinatari: components["schemas"]["Breve"][];
+        };
+        /** @description D619: che cosa succederebbe eseguendo lo scambio. Non è stato scritto nulla. */
+        AnteprimaScambio: {
+            agisce: components["schemas"]["OffertaDa"];
+            controparte: components["schemas"]["OffertaA"];
+            /** @description vuoto = non c'è, o il PG di chi legge non lo conosce (D640) */
+            luogo: components["schemas"]["Breve"] | null;
+            /** @description il luogo lo ha scritto il Master; altrimenti è quello della controparte */
+            luogo_scritto: boolean;
+            /** @description vuoto = il PG di chi legge non conosce il Commercio dell'altro (D640) */
+            scarto: components["schemas"]["ScartoScambio"] | null;
+            voci: components["schemas"]["VoceScambio"][];
+            righe: components["schemas"]["RigaPrezzo"][];
+            /** @description il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = non c'è un prezzo stimato */
+            prezzo: number | null;
+            paga: components["schemas"]["OffertaDa"] | null;
+            incassa: components["schemas"]["OffertaDa"] | null;
+            pagamento: components["schemas"]["PagamentoScambio"] | null;
+            impedisce: string[];
+            senza_prezzo: boolean;
+            prezzo_visto: number | null;
+            /** @description il prezzo si scosta da quello visto oltre la tolleranza */
+            cambiato: boolean;
+            si_puo: boolean;
         };
         AnteprimaUso: {
             stima: {
@@ -492,6 +534,23 @@ export interface components {
             cid: string;
             tipo: string;
             id?: number;
+            nome: string;
+        };
+        ArchivioOrganizzazione: {
+            organizzazione: components["schemas"]["Ascoltatore"];
+            voci: components["schemas"]["VoceArchivio"][];
+        };
+        /** @description Un pagamento non avvenuto: la richiesta aperta che il Master decide (D624). */
+        Arretrato: {
+            richiesta_id: number;
+            importo: number;
+            motivo: string;
+            at: string;
+        };
+        Ascoltatore: {
+            /** @enum {string} */
+            tipo: "pg" | "npc" | "creatura" | "organizzazione";
+            id: number;
             nome: string;
         };
         /** @enum {string} */
@@ -637,6 +696,11 @@ export interface components {
             concessioni?: components["schemas"]["Concessione"][];
             dura?: boolean;
             calendario: components["schemas"]["AvvisoInnescoCalendario"];
+            /** @description D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto */
+            da: components["schemas"]["ParteInnesco"] | null;
+            a: components["schemas"]["ParteInnesco"] | null;
+            oggetto: components["schemas"]["Breve"] | null;
+            residuo: number | null;
             avviso: string;
         };
         AvvisoInnescoCalendario: {
@@ -742,6 +806,8 @@ export interface components {
             pet?: {
                 [key: string]: components["schemas"]["PetDelPg"];
             };
+            /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
+            improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
         };
         BattleCandidates: {
             encounters: components["schemas"]["BattleCandidatesEncounters"][];
@@ -783,6 +849,8 @@ export interface components {
             id: number;
             name: string;
             level: number;
+            /** @description D590: il PNG che ha il corpo; lui stesso se non è una personalità di un altro */
+            corpo_id?: number;
         };
         BattleCandidatesRarita: {
             chiave: string;
@@ -805,6 +873,10 @@ export interface components {
             reazioni: components["schemas"]["WaitingCandidati"][];
             /** @description D506: per bersaglio, la probabilità di colpirlo (la soglia del d100 del motore), sempre accanto al danno. */
             colpire?: {
+                [key: string]: number;
+            };
+            /** @description D555: per bersaglio, la probabilità di un critico (la soglia del d100 del critico), accanto a quella di colpire. */
+            critico?: {
                 [key: string]: number;
             };
         };
@@ -846,6 +918,10 @@ export interface components {
             turni: number;
             fonte: string;
             lato: components["schemas"]["Side"];
+        };
+        BattleTargets: {
+            /** @description D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`). */
+            bersagli: string[];
         };
         /** @enum {string} */
         BersaglioMod: "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo" | "rischio_backlash" | "tempo_lancio" | "rigenerazione";
@@ -955,6 +1031,12 @@ export interface components {
             cid: string;
             nome: string;
             creatura_id: number;
+        };
+        /** @description D553: un oggetto del bottino dell'incontro della Forgia. */
+        BottinoIncontro: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
         };
         BozzaImprovvisata: {
             nome: string;
@@ -1222,6 +1304,12 @@ export interface components {
         CatalogoVoci: {
             [key: string]: components["schemas"]["VoceMech"];
         };
+        CategoriaGiro: {
+            id: number;
+            nome: string;
+            /** @description valore al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato */
+            giro: number | null;
+        };
         CategoriaOggetto: {
             id: number;
             nome: string;
@@ -1244,6 +1332,8 @@ export interface components {
             archiviata: boolean;
             skill: number;
         };
+        /** @enum {string} */
+        CausaMovimento: "master" | "giocatore" | "offerta" | "ricompensa" | "missione" | "concessione" | "uso" | "richiesta" | "forgia" | "scambio" | "rettifica";
         Character: {
             id: number;
             owner_id: number;
@@ -1255,6 +1345,8 @@ export interface components {
             classi: components["schemas"]["ClassePosseduta"][];
             /** @description La razza del catalogo (null finché il Master non la sceglie). */
             razza: components["schemas"]["RazzaPosseduta"] | null;
+            /** @description D554: i cambi di razza, dal più recente, con i nomi di allora. */
+            razza_storia: components["schemas"]["RazzaCambio"][];
             level: number;
             exp_pct: number;
             /** @description D291, D298 (revisione 0067): il regno di partenza (un'indicazione) e la cittadinanza, regni per id */
@@ -1299,7 +1391,7 @@ export interface components {
             };
             free_points: components["schemas"]["CharacterFreePoints"];
             power_rank: string;
-            next_talent_level: number;
+            next_talent_level: number | null;
         };
         CharacterFreePoints: {
             total: number;
@@ -1521,6 +1613,8 @@ export interface components {
             costi: components["schemas"]["MechCost"][];
             cd: components["schemas"]["CombatAbilityCd"];
             bersaglio: components["schemas"]["MechTarget"] | null;
+            /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399). */
+            bersagli?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
             usi_disponibili?: number;
@@ -1560,7 +1654,7 @@ export interface components {
             mp_max: number | null;
             sp: number | null;
             sp_max: number | null;
-            /** @description D371, D506: la vita a parole (il nome della fascia del Master, o «A terra»), per chi non la vede esatta. */
+            /** @description D371, D506: la vita a parole (il nome della fascia del Master, o «Inerme»), per chi non la vede esatta. */
             stato_vita?: string;
             /** @description D506: la barra a occhio (il mezzo della fascia della vita, dati del Master) per chi non vede i numeri. */
             vita_pct?: number;
@@ -2117,6 +2211,22 @@ export interface components {
             prove: components["schemas"]["Prova"][];
             prove_ok: boolean;
         };
+        CosaMossa: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            ricevuto: boolean;
+        };
+        CostoDiCioCheHa: {
+            oggetto_id: number;
+            nome: string;
+            /** @description dal costo noto */
+            copie: number;
+            /** @description quanto è costata in media una copia */
+            medio: number | null;
+            /** @description copie il cui costo non è definito (D6) */
+            ignote: number;
+        };
         /** @description D496: l'esito di `POST /api/png/in-blocco`. */
         CreaInBloccoEsito: {
             png: components["schemas"]["CreaInBloccoEsitoPng"][];
@@ -2258,7 +2368,7 @@ export interface components {
             stack?: number;
         };
         /** @enum {string} */
-        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo";
+        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato" | "passo_missione" | "pagamento";
         /** @description Un incantesimo dato al momento (D401): le sfere per id, il livello richiesto lo conferma il Master. */
         Definizione: {
             nome: string;
@@ -2517,6 +2627,15 @@ export interface components {
             conta: number;
             soglia: number;
         };
+        /** @description D554: una voce del catalogo che l'offerta dà, oltre agli oggetti (razza, titolo, talento, status…). */
+        DonoOfferta: {
+            id: number;
+            voce_id: number;
+            nome: string;
+            tipo: string;
+            tipo_nome: string;
+            durata_s: number | null;
+        };
         /**
          * @description ---------------------------------------------------------------- dotazioni (D527) Una dotazione: ciò che ogni PG
          *     ha dalla nascita. Le concessioni si scrivono con `ConcessioniFonte`.
@@ -2574,7 +2693,7 @@ export interface components {
         };
         /**
          * @description Ciò che fa una fascia quando il backlash avviene (D395): `lancio` 1 va a segno, fra 0 e 1 ridotto, 0 fallisce;
-         *     `danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia va a terra.
+         *     `danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia resta inerme.
          */
         EffettoFascia: {
             lancio: number;
@@ -2656,7 +2775,7 @@ export interface components {
                 number,
                 number | null
             ];
-            /** @description D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
+            /** @description D371: la vita a parole (Illeso, Ferito, Gravemente ferito, Inerme), per chi non la vede esatta. */
             stato_vita?: string;
             /** @description D354: i gradi (0 nulla … 4 intero) con cui la vede chi guarda; assente = tutto. */
             vista?: {
@@ -2761,6 +2880,11 @@ export interface components {
             crescita: number;
             valore: number;
         };
+        /** @description D596: una cosa di cui sa solo che c'è, non che cosa. */
+        Esistenza: {
+            id: string;
+            testo: string;
+        };
         /** @enum {string} */
         EsitoAperto: "non_fatto" | "fatto" | "nuova";
         EsitoChiusura: {
@@ -2848,7 +2972,14 @@ export interface components {
             scheda: components["schemas"]["Character"];
         };
         /** @enum {string} */
-        EsitoNemico: "abbattuto" | "catturato" | "arreso" | "fuggito";
+        EsitoNemico: "abbattuto" | "catturato" | "arreso" | "fuggito" | "allenamento";
+        /** @description D506, D553: un esito di un nemico, con la parte dell'EXP che vale e se è una vittoria. */
+        EsitoNemicoChiusura: {
+            esito: components["schemas"]["EsitoNemico"];
+            nome: string;
+            fattore: number;
+            vinto: boolean;
+        };
         EsitoPng: {
             npc: components["schemas"]["Npc"];
             note: string[];
@@ -2861,6 +2992,7 @@ export interface components {
             dovuto?: components["schemas"]["Dovuto"] | null;
             riga?: components["schemas"]["RigaReputazione"];
             contato?: number;
+            pagamento?: components["schemas"]["PagamentoInnesco"];
         };
         EsitoRicompense: {
             exp: components["schemas"]["RigaExp"][];
@@ -3023,11 +3155,25 @@ export interface components {
             /** @description il flag ha un valore scritto (altrimenti vale il neutro: va a segno, nessun danno) */
             scritto: boolean;
         };
-        /** @description Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra». */
+        /** @description Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme». */
         FasciaVita: {
             id?: number;
             nome: string;
             soglia: number;
+        };
+        /** @description Uno scambio, o un movimento fuori da uno scambio, com'è contato per chi si legge. */
+        FattoGuadagno: {
+            /** @description vuoto = un movimento fuori da uno scambio: un dono del Master, un bottino */
+            scambio_id: number | null;
+            ora_gioco: number | null;
+            causa_nome: string;
+            /** @description vuoto = il mondo, o chi non c'è più */
+            controparte: components["schemas"]["OffertaDa"] | null;
+            cose: components["schemas"]["CosaMossa"][];
+            grandezze: components["schemas"]["QuotaGuadagno"][];
+            /** @description le voci a cui conta, per id */
+            voci: number[];
+            fuori: number;
         };
         Finale: {
             id: number;
@@ -3464,6 +3610,10 @@ export interface components {
             tipo: string;
             id: number | null;
         };
+        GestoRichiesta: {
+            /** @description D543: la richiesta `improvvisato` aperta per il Master. */
+            ticket_id: number;
+        };
         /** @enum {string} */
         Giudizio: "S" | "N" | "W" | "D";
         /** @description `domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»). */
@@ -3477,6 +3627,11 @@ export interface components {
             tone: string;
             affine: string[];
             vows: string[];
+        };
+        /** @description D610: ciò che si legge del registro di un portatore, e che una voce del guadagno può sommare. */
+        GrandezzaRegistro: {
+            chiave: string;
+            nome: string;
         };
         Grimorio: {
             oggetto_istanza_id: number;
@@ -3543,6 +3698,21 @@ export interface components {
             id: number;
             nome: string;
         };
+        /** @description D610: il guadagno di un portatore, riletto dal registro. */
+        Guadagno: {
+            /** @description il presente di chi si legge, da cui si contano i periodi */
+            adesso: number;
+            voci: components["schemas"]["VoceGuadagnoLetta"][];
+            /** @description dal più recente */
+            fatti: components["schemas"]["FattoGuadagno"][];
+            /** @description quanti fatti più vecchi non sono nell'elenco; i valori li contano lo stesso */
+            altri: number;
+            costi: components["schemas"]["CostoDiCioCheHa"][];
+        };
+        IdNome: {
+            id: number;
+            nome: string;
+        };
         Immagine: {
             id: string;
             src: string;
@@ -3587,6 +3757,14 @@ export interface components {
         ImprovvisatiVistiEsito: {
             visti: components["schemas"]["Visto"][];
         };
+        ImprovvisatoInAttesa: {
+            /** @description La richiesta `improvvisato` aperta (D543). */
+            ticket_id: number;
+            /** @description Chi lo lancerebbe, la chiave nello stato. */
+            combattente_id: string;
+            /** @description Il nome dato all'incantesimo. */
+            nome: string;
+        };
         InBloccoEsito: {
             cambiati: number;
             evento_id: number;
@@ -3594,6 +3772,19 @@ export interface components {
         };
         /** @enum {string} */
         Incassano: "apertura" | "chiusura";
+        /** @description D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri). */
+        IncontroPng: {
+            id: number;
+            pg_id: number;
+            pg: string;
+            npc_id: number;
+            /** @description l'ora di gioco del PG al primo incontro, in secondi */
+            ora: number;
+            /** @description scontro, gesto o presentato */
+            modo: string;
+            /** @description il modo, come si mostra */
+            come: string;
+        };
         InneschiConcessioniScrittoEsito: {
             innesco: components["schemas"]["Innesco"];
             note: string[];
@@ -3634,6 +3825,11 @@ export interface components {
             concessioni?: components["schemas"]["Concessione"][];
             dura?: boolean;
             calendario: components["schemas"]["InnescoCalendario"];
+            /** @description D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto */
+            da: components["schemas"]["ParteInnesco"] | null;
+            a: components["schemas"]["ParteInnesco"] | null;
+            oggetto: components["schemas"]["Breve"] | null;
+            residuo: number | null;
         };
         InnescoCalendario: {
             secondi: number;
@@ -3836,6 +4032,8 @@ export interface components {
             segreto: components["schemas"]["Segreto"] | null;
             /** @description segreto rivelato a chi guarda */
             scoperto: boolean;
+            /** @description D596: chi guarda sa che c'è un segreto, non quale */
+            segreto_ignoto: boolean;
             version: number;
             updated_at: string;
         };
@@ -3907,12 +4105,40 @@ export interface components {
             nome: string;
             frazione: number;
         };
+        LuogoNoto: {
+            /** @description null = ne ha solo sentito dire, e non sa di quale luogo si parlasse */
+            id: number | null;
+            /** @description «????» se ne conosce qualcosa ma non il nome */
+            nome: string;
+            voci: components["schemas"]["LuogoVoce"][];
+        };
         /** @description Un luogo da cui si può partire (`GET /api/regni/partenza/luoghi`, D527). */
         LuogoPartenza: {
             id: number;
             nome: string;
             descrizione: string;
             tipo: string;
+        };
+        LuogoScambio: {
+            id: number;
+            nome: string;
+            regno: string | null;
+        };
+        /** @description Una cosa che sa di una parte del luogo. */
+        LuogoVoce: {
+            /** @enum {string} */
+            campo: "" | "dove" | "governo" | "numeri";
+            campo_nome: string;
+            /** @description ciò che ne sa, a quel grado; vuoto se ne sa solo il nome */
+            testo: string;
+            /** @description il giorno a cui vale: il suo presente se lo vede adesso, altrimenti quando l'ha visto o il giorno che dichiara chi gliel'ha detto */
+            ora: number;
+            /** @description lo vede adesso, aggiornato */
+            adesso: boolean;
+            /** @description quando gliel'hanno detto; null se l'ha visto */
+            saputo: number | null;
+            come: string;
+            da: string | null;
         };
         /**
          * @description D341 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG: la riga di
@@ -4038,7 +4264,7 @@ export interface components {
             probabilita?: number;
         };
         /** @enum {string} */
-        MechBase: "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza";
+        MechBase: "fissa" | "intervallo" | "dadi" | "incantesimo" | "arma" | "pct_hp" | "pct_danno" | "pct_eccesso" | "potenza" | "voce_guadagno";
         /** @enum {string} */
         MechCdUnit: "turni" | "minuti" | "ore" | "giorni" | "settimana" | "mesi" | "anni";
         /**
@@ -4090,7 +4316,7 @@ export interface components {
             figli?: components["schemas"]["MechEffect"][];
         };
         /** @enum {string} */
-        MechEvent: "al_lancio" | "inizio_turno" | "fine_turno" | "quando_colpito" | "quando_colpisce" | "uccide" | "muore" | "morte_alleato" | "azione_nemica" | "dopo_abilita" | "soglia_hp" | "passivo";
+        MechEvent: "al_lancio" | "inizio_turno" | "fine_turno" | "quando_colpito" | "quando_colpisce" | "uccide" | "muore" | "morte_alleato" | "azione_nemica" | "dopo_abilita" | "soglia_hp" | "scambio_concluso" | "passivo";
         MechFormula: {
             base: components["schemas"]["MechBase"];
             min?: number;
@@ -4110,6 +4336,9 @@ export interface components {
             /** @description molt «statistica» (D193): la statistica di chi usa che la formula legge (il codice o il nome; il server la salva per id) e il coefficiente (vuoto = 1): il valore si moltiplica per coefficiente × statistica. */
             stat?: string;
             coeff?: number;
+            /** @description base «voce_guadagno» (D634): la voce del guadagno di chi usa che la formula legge (`voce:<id>`); il valore è 1 per ogni `ogni` interi, mai sotto `min` e, se c'è, mai sopra `max`. */
+            voce?: string;
+            ogni?: number;
         };
         MechInterazioni: {
             dopo: string;
@@ -4271,6 +4500,49 @@ export interface components {
             nome: string;
             rango: components["schemas"]["Breve"] | null;
             entrato_at: string;
+        };
+        /** @description Il mercato di una categoria in un luogo, adesso (D607). */
+        MercatoRiga: {
+            luogo: components["schemas"]["Breve"];
+            categoria: components["schemas"]["Breve"];
+            /** @description la taglia del luogo: la somma pesata delle sue misure che contano */
+            taglia: number;
+            /** @description valore della merce al giorno, nella moneta di conto */
+            giro: number;
+            /** @description il giro dei giorni di scorta, in valore */
+            scorta: number;
+            /** @description valore della merce comprata (più di zero) o venduta (meno di zero) e non ancora riassorbita */
+            pressione: number;
+            /** @description di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto */
+            spostamento: number;
+            /** @description fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è */
+            torna_in: number | null;
+            /** @description vuoto = il luogo fa mercato da solo */
+            segue: components["schemas"]["MercatoSeguito"] | null;
+            ritocco: components["schemas"]["RitoccoPressione"] | null;
+        };
+        /** @description Il mercato più grande che un luogo segue (D608, D639). */
+        MercatoSeguito: {
+            luogo: components["schemas"]["Breve"];
+            /** @description le ore di viaggio dal mercato grande a qui, con il mezzo più veloce */
+            ore: number;
+            ritorno: number;
+            /** @description di quanto, al massimo, qui una merce vale più che lì, in percentuale */
+            sopra: number;
+            /** @description di quanto, al massimo, qui una merce vale meno che lì, in percentuale */
+            sotto: number;
+        };
+        /** @description Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa). */
+        Merce: {
+            voci: components["schemas"]["MerceVoce"][];
+            /** @description solo per chi decide per quella parte */
+            ricchezza: components["schemas"]["Ricchezza"] | null;
+        };
+        MerceVoce: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            moneta: boolean;
         };
         Mezzo: {
             id: number;
@@ -4559,6 +4831,12 @@ export interface components {
             nome: string;
             valore: number;
         };
+        MisuraTaglia: {
+            id: number;
+            nome: string;
+            /** @description vuoto = la misura non conta per la taglia */
+            peso: number | null;
+        };
         /**
          * @description Una riga salvata, con i nomi letti dal catalogo. `valore` vuoto = l'intensità della fonte che concede l'abilità
          *     (lo status applicato, o il valore scritto nella concessione).
@@ -4603,6 +4881,17 @@ export interface components {
         Modo: "aggiungi" | "solo" | "togli";
         /** @enum {string} */
         ModoParte: "aggiunge" | "sostituisce";
+        /** @description D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le regole). */
+        Mondo: {
+            /** @description l'ora dell'orologio del mondo a cui la pressione è calcolata */
+            ora: number;
+            righe: components["schemas"]["MercatoRiga"][];
+            misure: components["schemas"]["MisuraTaglia"][];
+            categorie: components["schemas"]["CategoriaGiro"][];
+            regole: {
+                [key: string]: number;
+            };
+        };
         MonetaDiConto: {
             moneta: components["schemas"]["MonetaDiContoMoneta"] | null;
             categoria: components["schemas"]["Breve"] | null;
@@ -4619,6 +4908,30 @@ export interface components {
             nome: string;
             valore: number | null;
         };
+        MonetaScambio: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+        };
+        /**
+         * @description Una riga del registro (D609): quante copie di che cosa, da chi a chi (vuoto = il mondo, D605), per quale
+         *     causa e a quale valore.
+         */
+        MovimentoRegistro: {
+            id: number;
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            da: components["schemas"]["OffertaDa"] | null;
+            a: components["schemas"]["OffertaDa"] | null;
+            /** @description di una copia in quel momento, nella moneta di conto; vuoto = non definito (D6) */
+            valore: number | null;
+            causa: components["schemas"]["CausaMovimento"];
+            causa_nome: string;
+            scambio_id: number | null;
+            ora_gioco: number | null;
+            at: string;
+        };
         NemicoChiusura: {
             cid: string;
             nome: string;
@@ -4631,7 +4944,7 @@ export interface components {
             inerme: boolean;
             /** @description D506: privo di sensi alla chiusura (parte «catturato») */
             privo_di_sensi?: boolean;
-            /** @description D506: come è finito; il Master lo cambia. Catturato e arreso valgono come abbattuto, fuggito 0 EXP. */
+            /** @description D506, D553: come è finito; il Master lo cambia. Ogni esito vale la parte dell'EXP che dice `esiti`. */
             esito?: components["schemas"]["EsitoNemico"] | null;
             fuggito: boolean;
         };
@@ -4652,6 +4965,8 @@ export interface components {
             npc_id?: number | null;
             /** @description PNG, vista del Master: persone dei giocatori collegate */
             alias?: components["schemas"]["NodoAlias"][];
+            /** @description D590, PNG: le sue personalità. Del giocatore, quelle che il PG sa essere la stessa persona e che il nodo unisce; del Master, tutte, ognuna con il suo nodo. */
+            personalita?: components["schemas"]["Breve"][];
             /** @description PNG con ritratto: versione del gettone (l'immagine si chiede a parte con legamiApi.gettoni). */
             gettone?: string | null;
             version?: number;
@@ -4707,6 +5022,8 @@ export interface components {
             specie?: components["schemas"]["Breve"] | null;
             /** @description D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»). */
             alias?: components["schemas"]["Breve"][];
+            /** @description D589: solo se il PNG ne ha più di una. */
+            personalita?: components["schemas"]["Personalita"] | null;
             role: string;
             /** @description D536: le note del Master. */
             note: string;
@@ -4771,6 +5088,19 @@ export interface components {
             da: components["schemas"]["OffertaDa"];
             a: components["schemas"]["OffertaA"];
             voci: components["schemas"]["VoceOfferta"][];
+            doni: components["schemas"]["DonoOfferta"][];
+            /** @description D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai */
+            rimandata_at?: string | null;
+            /** @description D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio */
+            al_prezzo?: boolean;
+            /** @description D605: il luogo scritto dal Master; vuoto = quello della controparte */
+            luogo?: components["schemas"]["Breve"] | null;
+            /** @description D605: il ritocco del Master al valore di mercato */
+            ritocco?: components["schemas"]["RitoccoOfferta"] | null;
+            /** @description D619: il conguaglio visto da chi offre (più di zero = paga lui) */
+            prezzo_visto?: number | null;
+            /** @description D616: chi offre, se paga lui, accetta che il resto non torni tutto */
+            resto_mancante_accettato?: boolean;
             missione: components["schemas"]["OffertaMissioneBreve"] | null;
             nota: string;
             stato: components["schemas"]["StatoOfferta"];
@@ -4850,6 +5180,19 @@ export interface components {
             da: components["schemas"]["OffertaDa"];
             a: components["schemas"]["OffertaA"];
             voci: components["schemas"]["VoceOfferta"][];
+            doni: components["schemas"]["DonoOfferta"][];
+            /** @description D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai */
+            rimandata_at?: string | null;
+            /** @description D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio */
+            al_prezzo?: boolean;
+            /** @description D605: il luogo scritto dal Master; vuoto = quello della controparte */
+            luogo?: components["schemas"]["Breve"] | null;
+            /** @description D605: il ritocco del Master al valore di mercato */
+            ritocco?: components["schemas"]["RitoccoOfferta"] | null;
+            /** @description D619: il conguaglio visto da chi offre (più di zero = paga lui) */
+            prezzo_visto?: number | null;
+            /** @description D616: chi offre, se paga lui, accetta che il resto non torni tutto */
+            resto_mancante_accettato?: boolean;
             missione: components["schemas"]["OffertaMissioneBreve"] | null;
             nota: string;
             stato: components["schemas"]["StatoOfferta"];
@@ -5090,6 +5433,42 @@ export interface components {
             aspetto?: components["schemas"]["ResourceLook"];
             turno: number | null;
         };
+        /** @description Che cosa è successo registrando una scadenza scattata. */
+        PagamentoEsito: {
+            per_volta: number;
+            scatti: number;
+            /** @description quanto si doveva */
+            totale: number;
+            pagato: number;
+            /** @description ciò che non è passato: è nella richiesta */
+            manca: number;
+            motivo: string | null;
+            scambio_id: number | null;
+            richiesta_id: number | null;
+        };
+        PagamentoInnesco: {
+            per_volta: number;
+            scatti: number;
+            totale: number;
+            pagato: number;
+            manca: number;
+            motivo: string | null;
+            scambio_id: number | null;
+            richiesta_id: number | null;
+        };
+        PagamentoScambio: {
+            /** @description il conguaglio arrotondato alla moneta più piccola */
+            dovuto: number | null;
+            unita: number | null;
+            monete: components["schemas"]["MonetaScambio"][];
+            /** @description le monete le ha proposte il programma */
+            proposta: boolean;
+            resto: components["schemas"]["MonetaScambio"][];
+            resto_dovuto: number;
+            resto_mancante: number;
+            /** @description D615, D616: il resto non torna tutto, lo conferma chi decide per chi paga */
+            serve_conferma: boolean;
+        };
         /** @description Il paradigma verificato dal server per l'anteprima: i gradi per albero e l'overcast (D10, D30). */
         ParadigmCheck: {
             alberi: components["schemas"]["ParadigmCheckAlberi"][];
@@ -5164,6 +5543,12 @@ export interface components {
             valore: components["schemas"]["ValoreParte"];
             testo: string;
         };
+        ParteInnesco: {
+            /** @enum {string} */
+            tipo: "pg" | "npc" | "creatura" | "luogo";
+            id: number;
+            nome: string;
+        };
         /** @description Su una copia, per il Master: se il portatore la legge adesso e perché. */
         ParteLetta: {
             id: number;
@@ -5179,6 +5564,12 @@ export interface components {
             letta: boolean;
             perche: string;
         };
+        ParteLuogo: {
+            v: string;
+            nome: string;
+            /** @description che cosa se ne sa, da 0 (niente) a 4 (tutto) */
+            gradi: string[];
+        };
         ParteOggetto: {
             id: number;
             ordine: number;
@@ -5190,6 +5581,16 @@ export interface components {
             grado_min: number | null;
             /** @description la condizione a parole */
             condizione: string;
+        };
+        /**
+         * @description Chi paga o chi incassa: un portatore, un luogo (la sua cassa, con il tesoriere di adesso; vuoto = il luogo non
+         *     ha una cassa) o il mondo (senza id).
+         */
+        ParteScadenza: {
+            tipo: components["schemas"]["TipoParteScadenza"];
+            id: number | null;
+            nome: string;
+            tesoriere: components["schemas"]["OffertaDa"] | null;
         };
         Partecipazione: {
             id: number;
@@ -5260,6 +5661,8 @@ export interface components {
             tiene_istanza: boolean;
             modificatori: components["schemas"]["Modificatore"][];
         };
+        /** @enum {string} */
+        PassoPrezzo: "valore" | "mercato" | "scarto" | "pagamento";
         /**
          * @description D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha
          *     più d'una (lui per primo); ogni altra voce ne ha una sola.
@@ -5274,6 +5677,21 @@ export interface components {
             acquisita_at: string;
             ciclo_chiuso: boolean;
             rami: number;
+        };
+        /** @description D589, D590: le personalità dello stesso PNG (solo il Master). */
+        Personalita: {
+            /** @description Il PNG che ha il corpo: vita, statistiche, livello, abilità, oggetti, memoria. */
+            corpo: components["schemas"]["Breve"];
+            /** @description La personalità che si incontra adesso. */
+            in_scena_id: number;
+            /** @description Tutte, prima quella che ha il corpo. */
+            tutte: components["schemas"]["Breve"][];
+            /** @description I PG che sanno che queste personalità sono la stessa persona. */
+            sanno: components["schemas"]["PersonalitaSanno"][];
+        };
+        PersonalitaSanno: {
+            pg_id: number;
+            npc_ids: number[];
         };
         /**
          * @description D375: i pet che un PG può chiamare in campo. `limite` = la derivata «Pet in campo»; `in_campo` = quanti, vivi,
@@ -5610,6 +6028,11 @@ export interface components {
             ora: number;
             calendario: string;
         };
+        QuotaGuadagno: {
+            chiave: string;
+            nome: string;
+            valore: number;
+        };
         /** @description D409: il racconto di una sessione. «qualcuno» = chi il PG che guarda non sa che esiste. */
         RaccontoSessione: {
             numero: number;
@@ -5626,7 +6049,7 @@ export interface components {
             scontri: components["schemas"]["RaccontoSessioneScontri"][];
             /** @description D450: `scritta_nella_sessione` = la pagina ha la data di questa sessione ma è stata scritta in un'altra */
             diario: components["schemas"]["RaccontoSessioneDiario"][];
-            /** @description D450: chi è andato a terra e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa) */
+            /** @description D450: chi è rimasto inerme e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa) */
             cadute: components["schemas"]["RaccontoSessioneCadute"][];
             /** @description D450: gli incantesimi improvvisati; `livello` solo per chi li legge per intero */
             improvvisati: components["schemas"]["RaccontoSessioneImprovvisati"][];
@@ -5765,6 +6188,16 @@ export interface components {
                 number | null
             ];
         };
+        /** @description D554: un cambio della razza, con i nomi di allora (vuoti = senza razza). */
+        RazzaCambio: {
+            prima_id: number | null;
+            prima: string;
+            dopo_id: number | null;
+            dopo: string;
+            at: string | null;
+            sessione: number | null;
+            ora_gioco: number | null;
+        };
         RazzaDef: {
             id: number;
             nome: string;
@@ -5792,6 +6225,59 @@ export interface components {
             id: number;
             nome: string;
             alias: string[];
+        };
+        RecuperoBlocco: {
+            routine_id: number;
+            nome: string;
+            inizio: number;
+            fine: number;
+            /** @description i giri interi del ciclo dei passi */
+            giri: number;
+            /** @description i secondi vissuti dai passi; il resto del blocco è routine senza passi o, dopo uno stop, riposo */
+            vissuto: number;
+            usi: components["schemas"]["RecuperoUso"][];
+            /** @description la condizione di stop che ha fermato la routine */
+            fermata: string | null;
+            avvisi: string[];
+        };
+        RecuperoEsito: {
+            pg_id: number;
+            da: number;
+            /** @description dove è arrivato il presente del PG */
+            a: number;
+            routine: components["schemas"]["RecuperoBlocco"][];
+            riposo_s: number;
+            /** @description gli status tolti dal riposo (non i nascosti) */
+            tolti: string[];
+            avvisi: string[];
+            /** @description la richiesta di progresso per il Master, se le routine hanno usato abilità */
+            richiesta_progresso_id: number | null;
+        };
+        RecuperoMeta: {
+            nome: string;
+            ora: number;
+            calendario: string;
+        };
+        /** @description D541: dove è il PG e fin dove può chiedere di saltare. */
+        RecuperoMete: {
+            presente: components["schemas"]["QuadroPresentiOrologio"];
+            mete: components["schemas"]["RecuperoMeta"][];
+            /** @description la richiesta di recupero ancora aperta */
+            in_attesa: number | null;
+        };
+        /** @description D541: il giocatore apre una richiesta (`richiesta_id`); il Master salta subito (`esito`). */
+        RecuperoRisposta: {
+            richiesta_id: number | null;
+            esito: components["schemas"]["RecuperoEsito"] | null;
+        };
+        RecuperoUso: {
+            istanza_id: number;
+            volte: number;
+        };
+        Registro: {
+            scambi: components["schemas"]["ScambioRegistro"][];
+            /** @description i movimenti fuori da uno scambio: dati a mano, bottino, consumo */
+            movimenti: components["schemas"]["MovimentoRegistro"][];
         };
         RegniPossedimentiModificaEsito: {
             id: number;
@@ -6201,6 +6687,17 @@ export interface components {
             codice: string;
             nome: string;
         };
+        /** @description D610: il valore di ciò che un portatore ha. Vuoto = non definito, mai zero (D6). */
+        Ricchezza: {
+            totale: number | null;
+            /** @description delle sole monete */
+            valute: number | null;
+            /** @description quante copie non hanno un valore, e non contano */
+            senza_valore: number;
+            valute_senza_valore: number;
+            /** @description la moneta di conto */
+            moneta: components["schemas"]["Breve"] | null;
+        };
         Richiesta: {
             key: string;
             /** @enum {string} */
@@ -6237,6 +6734,56 @@ export interface components {
             id: number;
             nome: string;
             tipo: string;
+        };
+        /** @description Ciò che si è visto, com'era: non si aggiorna da solo (D587, D588). */
+        Ricordo: {
+            id: number;
+            /** @description di che cosa è; null se non c'è più (il ricordo resta) o se lo si sa da altri: si ha il nome che è stato detto, non di chi si parlava */
+            su: components["schemas"]["RicordoSu"] | null;
+            /** @description il nome sotto cui la si conosceva allora («????» compreso) */
+            nome: string;
+            /** @description il campo della visione; vuoto = chi è, o il dato in sé */
+            campo: string;
+            campo_nome: string;
+            /** @description ciò che si è visto, a quel grado */
+            testo: string;
+            /** @description quando era vero, in secondi dell'orologio di gioco */
+            ora: number;
+            /** @description l'ultima ora a cui l'ha rivista uguale */
+            vista_fino: number;
+            /** @description quando l'ha saputo da altri; `ora` è allora il giorno che dichiara chi racconta */
+            saputo: number | null;
+            /** @enum {string} */
+            fonte: "scontro" | "gesto" | "master" | "altri" | "archivio";
+            come: string;
+            scontro: string | null;
+            /** @description chi gliel'ha detto, con il nome che conosce */
+            da: string | null;
+            /** @description l'organizzazione nel cui archivio l'ha letto (D593) */
+            archivio: string | null;
+            /** @description falso per le missioni, che si condividono (D267) */
+            si_racconta: boolean;
+            /** @description solo per il Master: da quale ricordo viene, e quello da quale */
+            catena?: components["schemas"]["RicordoCatena"][];
+        };
+        /** @description Il ricordo da cui viene un racconto (D591), dal più vicino. */
+        RicordoCatena: {
+            id: number;
+            chi: string;
+            nome: string;
+            testo: string;
+            ora: number;
+            come: string;
+        };
+        RicordoSu: {
+            /** @enum {string} */
+            tipo: "pg" | "npc" | "creatura" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte";
+            id: number;
+        };
+        RicostruzioneMercato: {
+            /** @description quante pressioni restano scritte */
+            righe: number;
+            mondo: components["schemas"]["Mondo"];
         };
         /** @description D505: il link di rientro appena creato. Il segreto e il percorso arrivano una sola volta. */
         RientroCreato: {
@@ -6282,6 +6829,18 @@ export interface components {
             saliti: number;
             parti: string[];
             bonus_exp: number;
+        };
+        /**
+         * @description Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),
+         *     che cosa dice e il totale dopo di lei, se lo dice.
+         */
+        RigaPrezzo: {
+            passo: components["schemas"]["PassoPrezzo"];
+            passo_nome: string;
+            oggetto_id: number | null;
+            testo: string;
+            effetto: string;
+            totale: number | null;
         };
         RigaReputazione: {
             /** @description l'id della riga (stringa, come la scheda di sempre) */
@@ -6364,6 +6923,18 @@ export interface components {
             livello: number;
             exp_pct: number;
             saliti: number;
+        };
+        RitoccoOfferta: {
+            tipo: string;
+            valore: number;
+            motivo: string;
+        };
+        /** @description L'ultima correzione del Master alla pressione di un mercato. */
+        RitoccoPressione: {
+            motivo: string;
+            valore: number;
+            ora_gioco: number | null;
+            at: string | null;
         };
         Ritratto: {
             descrizione: string;
@@ -6490,7 +7061,7 @@ export interface components {
         RulesConfigLevel: {
             auto_per_level: number;
             free_per_level: number;
-            talent_every: number;
+            talent_levels: components["schemas"]["TalentoLivello"][];
             exp_per_level?: number;
         };
         RulesConfigPowerRanks: {
@@ -6507,6 +7078,39 @@ export interface components {
             label: string;
             help: string;
         };
+        /** @description Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi. */
+        Scadenza: {
+            id: number;
+            testo: string;
+            da: components["schemas"]["ParteScadenza"];
+            a: components["schemas"]["ParteScadenza"];
+            /** @description che cosa passa; vuoto = monete, per un importo nella moneta di conto */
+            oggetto: components["schemas"]["Breve"] | null;
+            /** @description la moneta di conto */
+            moneta: components["schemas"]["Breve"] | null;
+            /** @description quanto per volta */
+            quantita: number;
+            /** @description D625: quanto resta da pagare in tutto; vuoto = senza fine */
+            residuo: number | null;
+            ogni_s: number | null;
+            prossima_ora: number;
+            calendario: components["schemas"]["ScadenzaCalendario"];
+            /** @description l'adesso di questa scadenza: il presente del PG che paga, o l'ora del mondo (D617) */
+            ora_gioco: number;
+            secondi_rimasti: number | null;
+            attivo: boolean;
+            stato: components["schemas"]["StatoScadenza"];
+            stato_nome: string;
+            /** @description quante volte è scattata e aspetta che il Master la registri */
+            scattato: number;
+            /** @description quanto si deve per gli scatti che aspettano */
+            dovuto: number | null;
+            avviso: string | null;
+            arretrati: components["schemas"]["Arretrato"][];
+            arretrato: number;
+            /** @description quanto è già passato in monete; vuoto se si paga in oggetti */
+            pagato: number | null;
+        };
         /** @description Una scadenza che il cambio dell'ora attraversa (D269). */
         ScadenzaAttraversata: {
             /** @enum {string} */
@@ -6519,6 +7123,20 @@ export interface components {
             finale: string;
             scade_a: number;
             calendario: components["schemas"]["FinaleCalendario"] | null;
+        };
+        ScadenzaCalendario: {
+            secondi: number;
+            testo: string;
+            date: components["schemas"]["DataCalendario"][];
+        };
+        ScadenzaRegistrata: {
+            scadenza: components["schemas"]["Scadenza"];
+            scatti: number;
+            pagamento: components["schemas"]["PagamentoEsito"];
+        };
+        Scadenze: {
+            ora_gioco: number;
+            scadenze: components["schemas"]["Scadenza"][];
         };
         Scala: {
             id: number;
@@ -6545,6 +7163,52 @@ export interface components {
             nome: string | null;
             flag: string[];
         };
+        /** @description D609: lo scambio contrario a uno che non si annulla più, da proporre al prezzo di oggi. */
+        ScambioContrario: {
+            da: components["schemas"]["OffertaDa"];
+            a: components["schemas"]["OffertaDa"];
+            luogo_id: number | null;
+            voci: components["schemas"]["VoceContraria"][];
+        };
+        /** @description Uno scambio avvenuto (D609): l'insieme dei movimenti di un gesto, con il luogo e le righe del prezzo. */
+        ScambioRegistro: {
+            id: number;
+            at: string;
+            ora_gioco: number | null;
+            offerta_id: number | null;
+            /** @description D612: la scadenza da cui viene il pagamento; che cos'era lo dice la riga del prezzo */
+            innesco_id: number | null;
+            agisce: components["schemas"]["OffertaDa"] | null;
+            controparte: components["schemas"]["OffertaDa"] | null;
+            luogo: components["schemas"]["Breve"] | null;
+            causa: components["schemas"]["CausaMovimento"];
+            causa_nome: string;
+            /** @description il conguaglio prima dell'arrotondamento: più di zero = ha pagato chi agisce; vuoto = il prezzo lo hanno scritto le parti, o è un annullamento */
+            prezzo: number | null;
+            scarto: number | null;
+            /** @description il valore di tutto ciò che si è mosso; vuoto = nulla aveva un valore */
+            valore: number | null;
+            /** @description quante copie mosse non avevano un valore, e non contano (D6) */
+            senza_valore: number;
+            movimenti: components["schemas"]["MovimentoRegistro"][];
+            righe: components["schemas"]["RigaPrezzo"][];
+            /** @description D623: lo scambio che questo annulla */
+            annulla_scambio_id: number | null;
+            /** @description lo scambio che lo ha annullato */
+            annullato_da: number | null;
+            annulla: components["schemas"]["AnnullaScambio"];
+        };
+        /** @description D606: lo scarto fra le due parti, in punti percentuali. */
+        ScartoScambio: {
+            valore: number;
+            margine: number;
+            /** @description la controparte non ha il Commercio */
+            margine_di_base: boolean;
+            /** @description vuoto = chi agisce non ha il Commercio */
+            bravura: number | null;
+            minimo: number;
+            al_minimo: boolean;
+        };
         Scelta: {
             key: string;
             tipo: components["schemas"]["TipoNodo"];
@@ -6554,6 +7218,8 @@ export interface components {
         Scelte: {
             osservatori: components["schemas"]["ScelteOsservatori"][];
             dati: components["schemas"]["ScelteDati"][];
+            /** @description l'ora di gioco, da cui si parte per scegliere un altro giorno (D592) */
+            ora: number;
         };
         ScelteDati: {
             tipo: components["schemas"]["TipoDatoVisione"];
@@ -6704,6 +7370,8 @@ export interface components {
             pet?: {
                 [key: string]: components["schemas"]["PetDelPg"];
             };
+            /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
+            improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
             npc_id: number;
             note: string[];
         };
@@ -7025,6 +7693,12 @@ export interface components {
         SlotKey: string;
         /** @enum {string} */
         SourceKey: "iniziale" | "creazione" | "investiti" | "levelup" | "altro" | "titoli" | "oggetti";
+        /** @description D546: un'abilità o uno status che la specie concede (`tipo`: «abilita» o «status»). */
+        SpecieConcede: {
+            oggetto_id: number;
+            nome: string;
+            tipo: string;
+        };
         /**
          * @description Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel
          *     campo.
@@ -7037,6 +7711,8 @@ export interface components {
             rarita: string | null;
             rarita_nome: string;
             taglia: string | null;
+            /** @description D546: le abilità e gli status che la specie concede ai suoi esemplari, anche ai nemici di uno scontro */
+            concede: components["schemas"]["SpecieConcede"][];
         };
         Sphere: {
             key: string;
@@ -7096,7 +7772,7 @@ export interface components {
             codice: string;
             descrizione: string;
             di_sistema: boolean;
-            /** @description fra `fede`, `fortuna` e `autorita` (D364) */
+            /** @description fra `fede`, `fortuna`, `autorita` (D364) e `commercio` (D606) */
             flags: string[];
             /** @description quante schede la hanno */
             portatori: number;
@@ -7172,6 +7848,8 @@ export interface components {
             regola: string;
             eccezione: boolean;
         };
+        /** @enum {string} */
+        StatoScadenza: "attiva" | "ferma" | "finita";
         /**
          * @description Uno status addosso a un portatore: la durata è in secondi (`null` = perenne), `turni` la stessa in turni di
          *     scontro (0 = perenne).
@@ -7463,6 +8141,10 @@ export interface components {
             nome: string;
             via: string;
         };
+        TalentiLivelloEsito: {
+            livelli: components["schemas"]["TalentoLivello"][];
+            rarita: components["schemas"]["IdNome"][];
+        };
         TalentiNuovoEsito: {
             character?: components["schemas"]["Character"];
             talenti: components["schemas"]["TalentoPosseduto"][];
@@ -7481,6 +8163,12 @@ export interface components {
             statistiche: components["schemas"]["StatisticaFonte"][];
             concessioni: components["schemas"]["Concessione"][];
             possessori: components["schemas"]["PossessoreTalento"][];
+        };
+        /** @description D570: un livello della scala dei talenti, con la rarità del talento che spetta. */
+        TalentoLivello: {
+            livello: number;
+            rarita_id: number;
+            rarita: string;
         };
         /**
          * @description Un talento che il personaggio possiede, come lo mostra la scheda (`Character.talenti`). `rarita` è quella a cui
@@ -7690,7 +8378,7 @@ export interface components {
         /** @enum {string} */
         TipoAbilita: "incantesimo" | "miracolo" | "skill" | "passiva" | "attiva";
         /** @enum {string} */
-        TipoAvviso: "finale_scaduto" | "nessun_finale_aperto" | "committente_morto" | "missione_successiva";
+        TipoAvviso: "finale_scaduto" | "nessun_finale_aperto" | "committente_morto" | "missione_successiva" | "finale_pronto";
         /** @enum {string} */
         TipoBersaglio: "npc" | "dio" | "organizzazione";
         TipoBreve: {
@@ -7702,7 +8390,7 @@ export interface components {
         /** @enum {string} */
         TipoDatoAbilita: "tipo_danno" | "statistica" | "status" | "abilita" | "visione";
         /** @enum {string} */
-        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias";
+        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias" | "identita";
         /** @enum {string} */
         TipoElenco: "ambiente" | "categoria_bottino" | "modo_acquisizione" | "rapporto_razze";
         /** @enum {string} */
@@ -7748,6 +8436,8 @@ export interface components {
         };
         /** @enum {string} */
         TipoOss: "pg" | "npc" | "creatura" | "organizzazione";
+        /** @enum {string} */
+        TipoParteScadenza: "pg" | "npc" | "creatura" | "luogo" | "mondo";
         /** @enum {string} */
         TipoPortatore: "pg" | "npc" | "creatura";
         /** @enum {string} */
@@ -7964,16 +8654,14 @@ export interface components {
             campo: string;
             grado: number;
             nome_grado: string;
-            /** @enum {string} */
-            fonte: "master" | "altri";
-            da: components["schemas"]["VisioneDa"] | null;
+            /** @description da quando vale, in secondi dell'orologio di gioco (D592) */
+            dal: number;
+            /** @description fino a quando è valsa; null se il Master non l'ha tolta */
+            al: number | null;
+            /** @description vale adesso, al presente di chi guarda */
+            vale: boolean;
             nota: string;
             at: string;
-        };
-        VisioneDa: {
-            tipo: components["schemas"]["TipoPortatore"];
-            id: number;
-            nome: string;
         };
         VisioneDato: {
             tipo: components["schemas"]["TipoDatoVisione"];
@@ -8097,10 +8785,12 @@ export interface components {
             campi: components["schemas"]["Opzione"][];
             osservatori: components["schemas"]["Opzione"][];
             dati: components["schemas"]["Opzione"][];
-            /** @description i dati che si sanno o no (D373): grado 0 o 3, senza campo */
+            /** @description i dati senza campo: grado 0 (non lo sa), 1 (sa che c'è, D596) o 3 (lo sa) */
             narrativo: string[];
-            /** @description i dati che hanno campi */
+            /** @description i dati che hanno i campi di `campi` */
             portatori: string[];
+            /** @description le parti di un luogo (D595), ognuna con il suo grado */
+            luogo: components["schemas"]["ParteLuogo"][];
         };
         Vocabolario: {
             ruoli: string[];
@@ -8134,6 +8824,7 @@ export interface components {
             status?: components["schemas"]["VocabolarioModMiracoli"][];
             /** @description D477: le etichette contro cui una riga può valere */
             etichette?: components["schemas"]["VocabolarioModMiracoli"][];
+            dal_guadagno: components["schemas"]["VocabolarioModDalGuadagno"];
             /** @description D113 §5: i parametri del contributo di una statistica (fattore: di base 1; divisore: quello della formula) */
             contributo?: components["schemas"]["VocabolarioModContributo"];
         };
@@ -8154,6 +8845,15 @@ export interface components {
         VocabolarioModContributoParametri: {
             nome: components["schemas"]["ParametroContributo"];
             predefinito: number | null;
+        };
+        /**
+         * @description D611: ciò che dipende dal guadagno. Una riga portata da una di queste `voci` su una di queste `statistiche` (quelle
+         *     con il flag `commercio`) non vale, e il `motivo` lo dice.
+         */
+        VocabolarioModDalGuadagno: {
+            voci: number[];
+            statistiche: number[];
+            motivo: string;
         };
         VocabolarioModInAzione: {
             bersagli: components["schemas"]["BersaglioMod"][];
@@ -8256,6 +8956,21 @@ export interface components {
             zona: string;
             nome?: string | null;
         };
+        /** @description Una voce dell'archivio di un'organizzazione: il testo c'è dopo averla letta (per il Master sempre). */
+        VoceArchivio: {
+            id: number;
+            nome: string;
+            campo_nome: string;
+            /** @description il giorno della notizia, secondo chi l'ha depositata */
+            ora: number;
+            /** @description quando è stata depositata */
+            saputo: number;
+            da: string | null;
+            letta: boolean;
+            testo: string | null;
+            /** @description solo per il Master */
+            catena?: components["schemas"]["RicordoCatena"][];
+        };
         VoceCalendario: {
             chiave: string;
             ora: number;
@@ -8278,6 +8993,12 @@ export interface components {
             tipo: string;
             id: number;
         };
+        VoceContraria: {
+            lato: components["schemas"]["Lato"];
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+        };
         VoceDiAvviso: {
             id: number;
             nome: string;
@@ -8297,6 +9018,40 @@ export interface components {
             durata_necessaria?: boolean;
             /** @description D342: una ricompensa può toglierla invece di darla (uno status) */
             si_toglie?: boolean;
+        };
+        /** @description D610, D632: una voce del guadagno, con la formula come dato. */
+        VoceGuadagnoDef: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            /** @description l'albero sulle grandezze del registro (app/derivate.py); vuoto = non definita (D6) */
+            formula: unknown;
+            /** @description la formula da leggere; vuota = non definita */
+            formula_testo: string;
+            /** @description la formula come un peso per grandezza; vuoto = non è una somma di pesi, si legge e si importa soltanto */
+            pesi: {
+                [key: string]: number;
+            } | null;
+            /** @description quanto indietro guarda, in secondi di tempo di gioco; vuoto = da sempre */
+            periodo_s: number | null;
+            abbozzo: boolean;
+            archiviata: boolean;
+        };
+        /** @description Quanto vale una voce del guadagno per un portatore, adesso, e di che cosa è fatta. */
+        VoceGuadagnoLetta: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            formula_testo: string;
+            /** @description quanto indietro guarda; vuoto = da sempre */
+            periodo_s: number | null;
+            abbozzo: boolean;
+            /** @description vuoto = la voce non ha una formula (D6) */
+            valore: number | null;
+            /** @description ciò che la formula legge, nel periodo */
+            grandezze: components["schemas"]["QuotaGuadagno"][];
+            /** @description le copie vendute nel periodo che non contano: senza un valore di mercato o un costo definito */
+            fuori: number;
         };
         /**
          * @description *D368: una voce che una meccanica indica**, nel vocabolario per id dell'editor (`vocab.voci`): il nome e gli
@@ -8324,6 +9079,21 @@ export interface components {
             da: string;
             dove: string;
             nota: string;
+        };
+        VoceScambio: {
+            lato: components["schemas"]["Lato"];
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            dal_catalogo: boolean;
+            /** @description è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605) */
+            moneta: boolean;
+            /** @description è una moneta con cui chi agisce paga (D615): non ha scarto; le altre monete sono merce */
+            pagamento: boolean;
+            valore_di_mercato: number | null;
+            /** @description di una copia, con lo scarto */
+            prezzo: number | null;
+            totale: number | null;
         };
         VoceScelta: {
             id: number;
@@ -8360,6 +9130,11 @@ export interface components {
             nome: string;
             archiviata: boolean;
         };
+        VociGuadagno: {
+            id?: number;
+            voci: components["schemas"]["VoceGuadagnoDef"][];
+            grandezze: components["schemas"]["GrandezzaRegistro"][];
+        };
         /**
          * @description Ogni tipo di voce che l'editor delle meccaniche sceglie per id (backend: `abilita.voci_editor`). Gli status
          *     hanno il loro (`status.status`, D356). `etichette` comprende le sfere e gli dei, che una meccanica usa anche
@@ -8374,6 +9149,7 @@ export interface components {
             abilita: components["schemas"]["CatalogoVoci"];
             specie: components["schemas"]["CatalogoVoci"];
             etichette: components["schemas"]["CatalogoVoci"];
+            voci_guadagno: components["schemas"]["CatalogoVoci"];
         };
         Waiting: {
             id: string;

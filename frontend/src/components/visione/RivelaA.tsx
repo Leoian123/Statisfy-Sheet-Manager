@@ -1,4 +1,4 @@
-/* «Rivela a…» (D354 passo 5): l'unico modo di scrivere una visione del Master, ovunque. Il pulsante accanto a una cosa
+/* «Rivela a…» (D354 passo 5; D592): il Master dà un permesso («Può vederlo») o una notizia («Glielo dici»), ovunque. Il pulsante accanto a una cosa
    (un PNG, un combattente, un legame, una missione, una relazione) apre questa finestra già sul suo dato; la pagina
    «Visione» usa lo stesso modulo (`ModuloVisione`) con il dato da scegliere. Qui niente regole: le decide il server
    (app/visione.py), che dice anche il perché («Perché?», `spiega`). */
@@ -6,23 +6,30 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../../api/client";
 import {
-  campiVisione, eNarrativo, ePortatore, gradiVisione, nomeCampo, nomeTipoDato, nomeTipoOss, visioneApi,
+  nomeTipoDato, nomeTipoOss, visioneApi,
   type Rif, type Scelte, type SpiegazioneVisione, type TipoDatoVisione, type TipoOss, type Visione,
 } from "../../api/visione";
+import { ricordiApi } from "../../api/ricordi";
+import { testoBreve } from "../../lib/calendario";
+import { campiDi, gradiDi, nomeCampo } from "../../lib/visione";
+import { DataGioco, erroreData } from "../DataGioco";
 import { InlineError } from "../Status";
 import "../../styles/mech.css";
 import "../../styles/visione.css";
 
-/** Il grado come lo legge il Master: per il narrativo «lo sa» / «non lo sa» (D373). */
-export function testoGrado(dato: TipoDatoVisione, g: number): string {
-  if (eNarrativo(dato)) return g >= 3 ? "lo sa" : "non lo sa";
-  return gradiVisione()[g] ?? String(g);
+/** Il grado come lo legge il Master: di ciò che si sa o no (D373, D596) «lo sa», «sa che c'è, non che cosa», «non lo sa»;
+ *  di un luogo (D595) che cosa ne sa. */
+export function testoGrado(dato: TipoDatoVisione, g: number, campo = ""): string {
+  const gradi = gradiDi(dato, campo);
+  const nome = gradi.filter((x) => x.g <= g).pop()?.nome ?? String(g);
+  return nome.charAt(0).toLowerCase() + nome.slice(1);
 }
 
 export function rigaVisione(v: Visione): string {
-  const campo = v.campo ? ` · ${nomeCampo(v.campo)}` : "";
-  const da = v.fonte === "altri" ? ` · gliel'ha detto ${v.da?.nome ?? "qualcuno"}` : "";
-  return `${v.osservatore.nome} (${nomeTipoOss(v.osservatore.tipo)}) → ${v.dato.nome}${campo}: ${testoGrado(v.dato.tipo, v.grado)}${da}`;
+  const campo = v.campo ? ` · ${nomeCampo(v.dato.tipo, v.campo)}` : "";
+  const fine = v.al != null ? ` al ${testoBreve(v.al)}` : "";
+  const periodo = v.dal > 0 || fine ? ` · dal ${testoBreve(v.dal)}${fine}` : "";
+  return `${v.osservatore.nome} (${nomeTipoOss(v.osservatore.tipo)}) → ${v.dato.nome}${campo}: ${testoGrado(v.dato.tipo, v.grado, v.campo)}${periodo}`;
 }
 
 let scelteInCache: Promise<Scelte> | null = null;
@@ -45,7 +52,8 @@ const daChiave = <T extends string>(k: string): Rif<T> | null => {
   return tipo && Number(id) ? { tipo: tipo as T, id: Number(id) } : null;
 };
 
-/** Il modulo: chi guarda, (il dato, se non è fissato), il campo, il grado, una nota; e «Perché?». */
+/** Il modulo: permesso o notizia, chi guarda, (il dato, se non è fissato), il campo, il grado; e «Perché?». Di un permesso
+ *  una nota e, se serve, da che giorno vale; di una notizia chi la dice, le parole e il giorno. */
 export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
   dato?: Rif<TipoDatoVisione> | null; scelte: Scelte; onScritta: () => void;
 }) {
@@ -54,15 +62,25 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
   const [campo, setCampo] = useState("");
   const [grado, setGrado] = useState(3);
   const [nota, setNota] = useState("");
+  const [modo, setModo] = useState<"permesso" | "notizia">("permesso");
+  const [da, setDa] = useState("");
+  const [testo, setTesto] = useState("");
+  const [altroGiorno, setAltroGiorno] = useState(false);
+  const [giorno, setGiorno] = useState<number | null>(scelte.ora);
+  const [detto, setDetto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [perche, setPerche] = useState<SpiegazioneVisione | null>(null);
   const datoRif = fisso ?? daChiave<TipoDatoVisione>(dat);
   const ossRif = daChiave<TipoOss>(oss);
-  const narrativo = !!datoRif && eNarrativo(datoRif.tipo);
-  const conCampo = !!datoRif && ePortatore(datoRif.tipo);
+  const campi = datoRif ? campiDi(datoRif.tipo) : [];
+  const gradi = datoRif ? gradiDi(datoRif.tipo, campo).filter((x) => modo === "permesso" || x.g > 0) : [];
   useEffect(() => { setPerche(null); }, [oss, dat, campo]);
-  useEffect(() => { if (narrativo && grado !== 0 && grado !== 3) setGrado(3); if (!conCampo) setCampo(""); }, [narrativo, conCampo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDetto(false); }, [oss, dat, campo, modo]);
+  useEffect(() => {
+    if (gradi.length && !gradi.some((x) => x.g === grado)) setGrado(3);
+    if (!campi.some((c) => c.v === campo)) setCampo("");
+  }, [datoRif?.tipo, modo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const perTipo = <T extends { tipo: string }>(xs: T[]) => {
     const g = new Map<string, T[]>();
@@ -72,10 +90,18 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
 
   async function scrivi() {
     if (!ossRif || !datoRif) return;
+    if (altroGiorno && giorno === null) { setErr(erroreData()); return; }
+    const quando = altroGiorno ? giorno! : undefined;
     setBusy(true);
     setErr(null);
     try {
-      await visioneApi.scrivi({ osservatore: ossRif, dato: datoRif, campo, grado, nota });
+      if (modo === "notizia") {
+        await ricordiApi.notizia({ a: ossRif, dato: datoRif, campo, grado, da: daChiave(da) ?? undefined, testo: testo.trim() || undefined, ora: quando });
+        setTesto("");
+        setDetto(true);
+        return;
+      }
+      await visioneApi.scrivi({ osservatore: ossRif, dato: datoRif, campo, grado, nota, dal: quando });
       setNota("");
       if (perche) setPerche(await visioneApi.spiega(ossRif, datoRif, campo));  // il perché di prima non vale più
       onScritta();
@@ -89,8 +115,15 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
 
   return (
     <div className="vi-modulo stack">
+      <div className="row" role="radiogroup" aria-label="In che modo">
+        <label className="small"><input type="radio" name="vi-modo" checked={modo === "permesso"} onChange={() => setModo("permesso")} /> Può vederlo</label>
+        <label className="small"><input type="radio" name="vi-modo" checked={modo === "notizia"} onChange={() => setModo("notizia")} /> Glielo dici</label>
+      </div>
+      <p className="hint">{modo === "permesso"
+        ? "Un permesso: lo vede com'è, sempre aggiornato, finché non lo togli. Vince su tutto il resto, anche se abbassa: «non lo sa» nasconde ciò che sarebbe pubblico."
+        : "Una notizia: gli resta solo il ricordo, con la sua data. Non si aggiorna da sola. A un'organizzazione va nel suo archivio."}</p>
       <label className="vi-campo">
-        <span className="label">Chi guarda</span>
+        <span className="label">{modo === "permesso" ? "Chi guarda" : "A chi"}</span>
         <select className="input" value={oss} onChange={(e) => setOss(e.target.value)}>
           <option value="">Scegli…</option>
           {perTipo(scelte.osservatori).map(([t, xs]) => (
@@ -114,53 +147,74 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
         </label>
       )}
       <div className="row vi-riga">
-        {conCampo && (
+        {campi.length > 0 && (
           <label className="vi-campo">
-            <span className="label">Campo</span>
+            <span className="label">{datoRif?.tipo === "luogo" ? "Che parte" : "Campo"}</span>
             <select className="input" value={campo} onChange={(e) => setCampo(e.target.value)}>
-              {campiVisione().map((c) => <option key={c.v} value={c.v}>{c.nome}</option>)}
+              {campi.map((c) => <option key={c.v} value={c.v}>{c.nome}</option>)}
             </select>
           </label>
         )}
         <label className="vi-campo">
           <span className="label">Grado</span>
           <select className="input" value={grado} onChange={(e) => setGrado(Number(e.target.value))}>
-            {narrativo
-              ? <><option value={3}>Lo sa</option><option value={0}>Non lo sa (anche se dovrebbe)</option></>
-              : gradiVisione().map((g, i) => <option key={g} value={i}>{g}</option>)}
+            {gradi.map((x) => <option key={x.g} value={x.g}>{x.nome}</option>)}
           </select>
         </label>
       </div>
-      <label className="vi-campo">
-        <span className="label">Nota (facoltativa)</span>
-        <input className="input" value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Come l'ha saputo…" />
-      </label>
-      <p className="hint">Una riga del Master vince su tutto il resto, anche se abbassa: «non lo sa» nasconde ciò che sarebbe pubblico.</p>
+      {modo === "permesso" ? (
+        <label className="vi-campo">
+          <span className="label">Nota (facoltativa)</span>
+          <input className="input" value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Come l'ha saputo…" />
+        </label>
+      ) : (
+        <>
+          <label className="vi-campo">
+            <span className="label">Chi glielo dice</span>
+            <select className="input" value={da} onChange={(e) => setDa(e.target.value)}>
+              <option value="">Il Master</option>
+              {perTipo(scelte.osservatori.filter((x) => x.tipo === "pg" || x.tipo === "npc")).map(([t, xs]) => (
+                <optgroup key={t} label={nomeTipoOss(t as TipoOss)}>{xs.map((x) => <option key={chiave(x)} value={chiave(x)}>{x.nome}</option>)}</optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="vi-campo">
+            <span className="label">Che cosa gli dice (vuoto: com'è adesso)</span>
+            <textarea className="input" rows={2} value={testo} maxLength={500} onChange={(e) => setTesto(e.target.value)} placeholder="Anche il falso: non riceve nessun avviso" />
+          </label>
+        </>
+      )}
+      <div className="row">
+        <label className="small"><input type="checkbox" checked={altroGiorno} onChange={(e) => setAltroGiorno(e.target.checked)} />{" "}
+          {modo === "permesso" ? "Vale da un altro giorno" : "La notizia è di un altro giorno"}</label>
+        {altroGiorno && <DataGioco ora={giorno ?? scelte.ora} onChange={setGiorno} etichetta={modo === "permesso" ? "Vale dal" : "Di che giorno è"} />}
+      </div>
       {err && <InlineError message={err} />}
       <div className="row">
-        <button type="button" className="btn gold" disabled={busy || !ossRif || !datoRif} onClick={scrivi}>Scrivi la visione</button>
+        <button type="button" className="btn gold" disabled={busy || !ossRif || !datoRif} onClick={scrivi}>{modo === "permesso" ? "Dai il permesso" : "Dillo"}</button>
+        {detto && <span className="small" role="status">Detto.</span>}
         <button type="button" className="btn ghost" disabled={!ossRif || !datoRif} onClick={spiega}>Perché vede così?</button>
       </div>
-      {perche && <Perche s={perche} dato={datoRif!.tipo} />}
+      {perche && <Perche s={perche} dato={datoRif!.tipo} campo={campo} />}
     </div>
   );
 }
 
 /** La risposta di «Perché?»: il grado che vale e tutte le fonti, la vincente per prima. */
-export function Perche({ s, dato }: { s: SpiegazioneVisione; dato: TipoDatoVisione }) {
+export function Perche({ s, dato, campo = "" }: { s: SpiegazioneVisione; dato: TipoDatoVisione; campo?: string }) {
   return (
     <div className="vi-perche">
-      <p className="small"><b>Vede: {testoGrado(dato, s.grado)}</b></p>
+      <p className="small"><b>Vede: {testoGrado(dato, s.grado, campo)}</b></p>
       <ol className="small">
         {s.fonti.map((f, i) => (
-          <li key={i} className={i === 0 ? "vi-vince" : "muted"}>{f.perche} <span className="muted">({testoGrado(dato, f.grado)})</span></li>
+          <li key={i} className={i === 0 ? "vi-vince" : "muted"}>{f.perche} <span className="muted">({testoGrado(dato, f.grado, campo)})</span></li>
         ))}
       </ol>
     </div>
   );
 }
 
-/** Le righe scritte su un dato (o tutte), ognuna da togliere. */
+/** I permessi su un dato (o tutti), ognuno da togliere: da allora non vale più e resta fra i finiti (D592). */
 export function RigheVisione({ righe, onTolta, vuoto }: { righe: Visione[]; onTolta: () => void; vuoto: ReactNode }) {
   const [err, setErr] = useState<string | null>(null);
   async function togli(v: Visione) {
@@ -168,16 +222,26 @@ export function RigheVisione({ righe, onTolta, vuoto }: { righe: Visione[]; onTo
     try { await visioneApi.togli(v.id); onTolta(); } catch (e) { setErr(errorText(e)); }
   }
   if (!righe.length) return <p className="small muted">{vuoto}</p>;
-  return (
-    <>
+  const finite = righe.filter((v) => v.al != null && !v.vale);
+  const elenco = (xs: Visione[]) => (
       <ul className="vi-righe">
-        {righe.map((v) => (
+        {xs.map((v) => (
           <li key={v.id} title={[v.nota, v.at && `Scritta il ${v.at.slice(0, 10)}`].filter(Boolean).join("\n") || undefined}>
             <span className="vi-testo">{rigaVisione(v)}{v.nota && <span className="muted"> · {v.nota}</span>}</span>
-            <button type="button" className="btn ghost tv-mini" aria-label={`Togli: ${rigaVisione(v)}`} onClick={() => togli(v)}>Togli</button>
+            <button type="button" className="btn ghost tv-mini" aria-label={`Togli: ${rigaVisione(v)}`} onClick={() => togli(v)}>{finite.includes(v) ? "Dimentica" : "Togli"}</button>
           </li>
         ))}
       </ul>
+  );
+  return (
+    <>
+      {elenco(righe.filter((v) => !finite.includes(v)))}
+      {finite.length > 0 && (
+        <details>
+          <summary className="small muted">Finiti ({finite.length})</summary>
+          {elenco(finite)}
+        </details>
+      )}
       {err && <InlineError message={err} />}
     </>
   );

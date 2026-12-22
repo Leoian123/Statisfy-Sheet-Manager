@@ -12,6 +12,7 @@ import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { DevozioniPng } from "../components/Devozioni";
 import { FasceBacklashWin } from "../components/FasceBacklash";
 import { TitoliClassiPng } from "../components/TitoliClassiPng";
+import { Incontrati } from "../components/png/Incontrati";
 import { LegamiWin } from "../components/LegamiGestione";
 import { RaccontoSessione } from "../components/RaccontoSessione";
 import { Tabs } from "../components/Tabs";
@@ -362,6 +363,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
               <RazzaPng key={sel.id} npc={sel} onChange={replace} />
               <DevozioniPng key={`d${sel.id}`} npc={sel} onChange={replace} />
               <TitoliClassiPng key={`tk${sel.id}`} npc={sel} onChange={replace} />
+              <Incontrati npcId={sel.id} nome={sel.name} />
               <div className="field">
                 <label className="label" htmlFor="ms-npc-note">Note (solo Master)</label>
                 <textarea className="input" id="ms-npc-note" key={`n${sel.id}`} rows={4} disabled={busy} defaultValue={sel.note}

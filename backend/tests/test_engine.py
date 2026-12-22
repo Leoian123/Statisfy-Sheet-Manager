@@ -306,7 +306,7 @@ def test_d399_a_heal_on_a_downed_ally_raises_them_a_dead_one_is_refused():
     assert any("Corax si rialza." in r["t"] for r in s["registro"])
     s = copy.deepcopy(prima)
     s["combattenti"]["p2"]["morto"] = True
-    with pytest.raises(E.EngineError, match="Corax è a terra: non può essere scelto come bersaglio."):
+    with pytest.raises(E.EngineError, match="Corax è inerme: non può essere scelto come bersaglio."):
         use(s, "Cura", ["p2"], tiri={"cura:a.0:p2": 20})
     s = prima
     use(s, "Cura", [], tiri={"cura:a.0:p1": 20})

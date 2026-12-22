@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from . import config, regole
+from . import config, guadagno, regole
 from .db import SessionLocal
 from .quadro import Quadro
 from .errors import message
@@ -24,6 +24,8 @@ from .routers import classi as rotte_classi
 from .routers import avvisi_combinazione as rotte_avvisi_combinazione
 from .routers import novita as rotte_novita
 from .routers import offerte as rotte_offerte
+from .routers import economia as rotte_economia
+from .routers import mercato as rotte_mercato
 from .routers import razze as rotte_razze
 from .routers import richieste_abilita as rotte_richieste_abilita
 from .routers import talenti as rotte_talenti
@@ -32,6 +34,7 @@ from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import catalogo_json as rotte_catalogo_json
 from .routers import voci as rotte_voci
 from .routers import elenchi as rotte_elenchi
+from .routers import voci_guadagno as rotte_voci_guadagno
 from .routers import fonti as rotte_fonti
 from .routers import preset as rotte_preset
 from .routers import titoli as rotte_titoli
@@ -45,6 +48,8 @@ from .routers import oggetto_parti as rotte_oggetto_parti
 from .routers import missioni as rotte_missioni
 from .routers import regni as rotte_regni
 from .routers import inneschi as rotte_inneschi
+from .routers import luoghi as rotte_luoghi
+from .routers import ricordi as rotte_ricordi
 from .routers import visione as rotte_visione
 from .routers import calendari as rotte_calendari
 from .routers import calendario as rotte_calendario
@@ -61,6 +66,8 @@ async def lifespan(app: FastAPI):
     prepara()  # schema all'ultima revisione, con copia datata del DB prima di ogni migrazione (D5)
     with SessionLocal() as db:
         seed_if_empty(db)
+        if guadagno.riempi_se_vuota(db):  # D610 (revisione 0154): il costo di ciò che si ha, dal registro che c'è già
+            db.commit()
         tickets.rotate(db)  # archivia le richieste chiuse da più dei giorni di conservazione
     yield
 
@@ -119,6 +126,7 @@ for r in (auth.router, rules.router, characters.router, combat.router, master.ro
 app.include_router(rotte_presenti.router)  # D468–D474: i presenti dei PG, la frontiera, i contatti
 app.include_router(rotte_catalogo_json.router)  # D355: import ed export JSON del catalogo
 app.include_router(rotte_elenchi.router)  # D535: gli elenchi del mondo
+app.include_router(rotte_voci_guadagno.router)  # D610, D632: le voci del guadagno
 app.include_router(rotte_voci.router)  # D426: una sola via per creare una voce del catalogo, con i nomi alla soglia
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
 app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e gli insight
@@ -144,7 +152,11 @@ app.include_router(rotte_avvisi_combinazione.pubblico)  # D490: gli avvisi che v
 app.include_router(rotte_avvisi_combinazione.router)  # D490: gli avvisi per le combinazioni poco adatte (Master)
 app.include_router(rotte_novita.router)  # D497: le novità per il giocatore (differenza da ciò che ha già visto)
 app.include_router(rotte_offerte.router)  # D500: l'offerta fra due parti (oggetti, monete, missione)
+app.include_router(rotte_economia.router)  # D609, D620: il registro degli scambi, annullare, la ricchezza
+app.include_router(rotte_mercato.router)  # D607: la vista Mondo, il mercato che si muove da solo
 app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tutti i sistemi
+app.include_router(rotte_ricordi.router)  # D587: i ricordi di PG e PNG
+app.include_router(rotte_luoghi.router)  # D595: i luoghi che un personaggio conosce
 app.include_router(rotte_visione.router)  # D354, D371: la visione (chi vede che cosa)
 app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'orologio della campagna
 app.include_router(rotte_calendario.router)  # D382: la lettura unica di ciò che è datato

@@ -22,7 +22,7 @@ pezzo, mai un nome nel codice).
   come HP e MP: nasce al valore della regola `legame_partenza`, la cambiano il Master (`rettifica`), le abilità e gli
   status; sciolto il legame, la riga si toglie. Un pet con il legame sopra la regola `legame_soglia` non conta nel
   controllo (`nel_controllo`). Non lo vede nemmeno il padrone (D376): il campo «legame» della visione, che solo il
-  Master, percepire e saperlo da un altro coprono (`esemplare_out` con `oss`).
+  Master e percepire coprono (`esemplare_out` con `oss`).
 - **Le stalle** (D375, D376): un possedimento con una misura che porta il flag `posti_pet` (valore > 0) è una stalla
   con quei posti. Il pet affidato (`creatura_istanza.stalla_id`) resta legato ma non conta nel controllo e non entra
   in campo; si affida a una stalla qualunque con un posto libero, si reclama se il controllo ha posto (il Master anche

@@ -245,6 +245,7 @@ Le decisioni riga per riga sono in [INVENTARI.md](INVENTARI.md) §0–§3 e valg
 ## D10 — Grado con rami evoluti (risposta ad A1)
 
 > Divisa nel riordino del 10/12/2026: **D10-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+> **Precisata da D582.** Le condizioni di un viaggio nel tempo si scrivono quando nasce, e il Master non le cambia dopo.
 
 **Non esiste "il grado" unico.** Esistono due letture distinte, e chi chiama deve dire quale gli serve. La regola vale per le sfere e per ogni skill (Spada e i suoi rami).
 
@@ -385,6 +386,7 @@ X è il numero romano: **10**.
 ## D18 — Talenti, classi, concessioni e rarità (risposta ad A8)
 
 > Divisa nel riordino del 10/12/2026: **D18-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+> **Precisata da D557 e D570.** Il talento di un livello lo sceglie il Master, della rarità che dice la scala.
 
 **Un talento è un'entità di catalogo a sé (definizione più istanza). Ora si migra solo l'esistente e si prepara lo schema. Punti talento, mercato, evoluzione e class up sono sviluppo futuro: vanno previsti nel contratto, non implementati.**
 
@@ -485,6 +487,8 @@ Ogni portatore che possiede la risorsa: PG, PNG e creature. Cambia rispetto a og
 ---
 
 ## D30 — Soglie sul grado delle sfere (risposta ad A21)
+
+> **Precisata da D582.** Le condizioni di un viaggio nel tempo si scrivono quando nasce, e il Master non le cambia dopo.
 
 - Si tolgono il blocco al Grado I e l'opzione "forza": si può possedere un incantesimo senza conoscerne la sfera.
 - La Forgia mostra il grado e il confronto con il livello di lancio, solo come informazione.
@@ -605,6 +609,8 @@ Veleno, Bruciatura, Sanguinamento e Rigenerazione agiscono per il tempo trascors
 ## D49 — Gli status di controllo restano dopo lo scontro
 
 Stordito, Sonno, Congelato, Silenzio, Provocato… restano addosso; il Master fa passare il tempo o li toglie a mano.
+
+*Precisata da D545* (vale per ogni status: la chiusura non consuma le durate).
 
 ---
 
@@ -2906,6 +2912,8 @@ Domande del passo 1 delle missioni (01/12).
 
 ## D261 — Un orologio unico della campagna
 
+> **Precisata da D468, D482 e D484.** L'orologio resta l'ora del mondo, che il Master muove; ogni PG ha in più il suo presente. La scadenza di una missione presa da un PG si legge al suo presente.
+
 - La campagna ha un'ora di gioco; le scadenze dei finali si leggono da lì, uguali per tutti.
 - **Contratto**: un calendario unico (giorni, mesi, stagioni).
 
@@ -2957,6 +2965,8 @@ Domande del passo 1b delle missioni (01/12).
 ---
 
 ## D270 — «Annulla» riporta indietro anche l'orologio
+
+> **Precisata da D469.** «Annulla» riporta indietro, oltre all'orologio, solo i presenti di chi era nello scontro.
 
 - Coerente con D228: annullare un'azione dello scontro riporta l'ora del mondo com'era (e riapre un finale scaduto in quel round). Premere «Annulla» più volte non porta oltre ciò che la storia dello scontro tiene (caso negativo con un test).
 
@@ -3418,6 +3428,7 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 ## D346 — Le abilità di un famiglio
 
 - Un esemplare riceve le abilità della specie e può **possedere abilità sue** che crescono di livello come quelle di un PG (un pezzo che oggi alle creature manca; supera la scelta 213).
+- *Precisata da D546* (vale anche per i mostri nemici, con gli status).
 
 ---
 
@@ -3462,6 +3473,10 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 ---
 
 ## D354 — Un pezzo solo: chi ha visione su cosa, e perché
+
+> **Precisata da D587.** Ciò che la visione lascia passare a un incontro resta al PG come ricordo.
+> **Precisata da D591 e D592.** Ciò che si sa da un altro è un ricordo con la sua data, e può essere falso; il Master dà un permesso o una notizia.
+> **Precisata da D578.** Per il paradosso un fatto futuro saputo da un altro non vale come visto.
 
 L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un unico pezzo che sono chi ha visione su cosa e perché, servirà anche per i PNG e per i legami.»
 
@@ -3537,6 +3552,8 @@ L'autore (03/12, guardando la mappa dei legami di un giocatore): «Lock così co
 
 ## D371 — La visione: lettura contro furtività, compagni, alleati, organizzazioni
 
+> **Precisata da D593.** Un'organizzazione ha anche un archivio; chi esce tiene ciò che ha già letto.
+
 L'autore (03/12), sullo studio di D354 ([STUDIO_VISIONE.md](STUDIO_VISIONE.md)): si fa D354 **intero**.
 
 - Senza visione, di un PNG o di una creatura il giocatore vede la vita come **stato a parole** (Illeso, Ferito, Gravemente ferito, A terra), mai il numero; nel pannello «Come è calcolato» i **passi suoi**, quelli che nominano valori del bersaglio senza numeri; nel registro **il danno o la cura che ha fatto** resta.
@@ -3559,6 +3576,8 @@ L'autore (03/12), sul passo 3 di D354:
 ---
 
 ## D373 — Il narrativo nella visione: legami, missioni, regni
+
+> **Precisata da D596.** Fra sapere e non sapere c'è un grado in mezzo: sapere che esiste.
 
 L'autore (04/12), sul passo 4 di D354:
 
@@ -3612,6 +3631,8 @@ L'autore (04/12), su D351:
 ---
 
 ## D379 — Il calendario: una lettura dell'orologio, eventi, porzioni, il tempo per tutti
+
+> **Precisata da D472.** Il calendario di un PG legge il suo presente; quello del Master legge l'orologio.
 
 L'autore (04/12), sullo studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)); chiude il contratto di D261 e il residuo di D205:
 
@@ -3688,6 +3709,8 @@ L'autore (04/12), sull'estensione agli esemplari di D385:
 ---
 
 ## D388 — Il calendario, passo 7: il tempo pigro
+
+> **Precisata da D468 e D473.** Vale per PNG ed esemplari, non per i PG, che hanno un presente; chi li legge li porta al proprio presente, e toccarli dopo un altro PG più avanti è un contatto.
 
 L'autore (04/12), sul passo 7 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)); chiude il residuo di D205 con D379:
 
@@ -3833,6 +3856,8 @@ L'autore (04/12). Completa D346 (e le scelte tecniche 3650, 4325, 4326):
 ---
 
 ## D401 — Un incantesimo si usa senza definizione
+
+> **Precisata da D543 (17/12).** Il giocatore che improvvisa chiede il lancio al Master con una richiesta.
 
 L'autore (04/12). Risponde a B3 della prova «Magia» (l'origine «improvvisato» diventava una skill):
 
@@ -4090,6 +4115,8 @@ L'autore (05/12), rivede la riga dell'avanzo di D424:
 ---
 
 ## D432 — Una regola cambiata a metà scontro vale subito
+
+> **Precisata da D601.** Una regola cambiata vale da sempre, anche per il passato che si rilegge.
 
 L'autore (05/12): una regola cambiata vale subito per tutti, anche per chi è già in campo.
 
@@ -4426,6 +4453,8 @@ copia i numeri della precedente; status → neutro; dio → nessun dominio finch
 
 ## D468 — Un presente per ogni portatore attivo
 
+> **Precisata da D573.** Un PG nuovo nasce alla frontiera, se è più avanti dell'ora del mondo.
+
 L'autore (05/12), sullo studio del tempo asincrono ([STUDIO_TEMPO_ASINCRONO.md](../STUDIO_TEMPO_ASINCRONO.md), domande
 1, 2 e 17; rivede D261 e D388 per i PG):
 
@@ -4451,6 +4480,9 @@ L'autore (05/12), domande 1, 8 e 15:
 ---
 
 ## D470 — La frontiera e chi conta
+
+> **Precisata da D567.** La frontiera va solo avanti: chi viaggia nel passato non la sposta.
+> **Precisata da D569.** Chi rientra nella conta ed è indietro riparte dalla frontiera.
 
 L'autore (05/12), domande 11 e 16:
 
@@ -4499,6 +4531,8 @@ L'autore (05/12), domande 3, 4, 5 e 14:
 ---
 
 ## D474 — Gli eventi del mondo reale avvisano
+
+> **Precisata da D573.** Finito l'evento, chi non partecipava torna a contare dal suo presente.
 
 L'autore (05/12), domanda 13 (D380, D383):
 
@@ -4755,6 +4789,8 @@ mente, il Kit da Scasso e la Furtività della scheda non si allegavano al tiro. 
 
 ## D500 — L'offerta come pezzo
 
+> **Precisata da D619.** L'offerta al prezzo: accettarla è eseguire lo scambio.
+
 > Divisa nel riordino del 10/12/2026: **D500-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
 
 Dal tavolo simulato del 7 dicembre: comprare il pane da Marta, dare corone a Elena e a Piero, accettare il lavoro di
@@ -4863,6 +4899,7 @@ Risposte dell'8/12:
 
 ## D508 — Le persone dopo il tavolo
 
+> **Precisata da D589.** Un altro nome non è un'altra personalità: quella sta sulla mappa come una persona a sé.
 > Divisa nel riordino del 10/12/2026: **D508-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
 
 Dal tavolo simulato del 7 dicembre (punti aperti, «Persone e mondo»): la persona catturata non aveva uno stato né un
@@ -5163,3 +5200,1386 @@ di cambio razza».
 - **Le razze doppie**: restano Elfo, Nano, Dragonide ed Elementale minore; «Elfi di Eldermoor», «Nani delle Montagne»,
   «Dragonborn dei Vulcani» ed «Elementali minori» non entrano nel catalogo. La loro descrizione va alla razza che resta,
   se la sua è vuota.
+
+---
+
+## D540 — I fatti di un PG portano il suo presente
+
+L'autore (12/12), sullo studio del tempo asincrono ([STUDIO_TEMPO_ASINCRONO.md](../STUDIO_TEMPO_ASINCRONO.md) §8.2,
+domanda 18; estende D472):
+
+- **Ogni fatto di un PG è datato al suo presente**, non all'ora del mondo: l'uso di un'abilità, una ricompensa, un
+  cambio di reputazione, come già il diario e i tiri. Se Brann è un giorno avanti, ciò che fa porta la data del suo
+  giorno.
+- Così si sa in che ordine sono successe le cose a chi è avanti e a chi è indietro: è la base per leggere il mondo a
+  una data (le istantanee).
+- I fatti del Master e del mondo restano all'ora del mondo.
+- *Come è fatto.* D540-T, scelte tecniche 5820–5822.
+
+---
+
+## D541 — Il recupero di chi è indietro
+
+L'autore (12/12), domanda 9 dello studio del tempo asincrono (precisa il §2.7 dello studio):
+
+- **Chi è indietro recupera in due modi, a scelta**: giocando il tempo che gli manca, oppure saltando in avanti e
+  vivendo l'intervallo a forfait, riposando o con le sue routine approvate (D381). A forfait perde il gioco di quei
+  giorni e ne ha gli esiti.
+- **Il salto a forfait lo chiede il giocatore e lo approva il Master**: accetta, ritocca o rifiuta, come una routine
+  nuova. Non ha altri costi oltre al gioco perso.
+- **Riparte R-2** (D468): il recupero a forfait è il calcolo dei blocchi delle routine letto sul presente del PG, e si
+  fanno insieme.
+- *Come è fatto.* D541-T, scelte tecniche 5823–5829.
+
+---
+
+## D542 — Le letture che osservano
+
+L'autore (13/12), sul registro delle osservazioni (studio del tempo asincrono §5.2 punto 1, §8.3 C; completa D481):
+
+- **Contano come osservazione le letture che mostrano lo stato di un'entità**: la scheda di un regno o di un luogo, e
+  ciò che il Master rivela a un PG con la visione (un dato di un PNG, di un esemplare, di un PG). Il PG osserva
+  l'entità al suo presente: chi è indietro e la cambia, o la guarda dopo che un altro l'ha già cambiata più avanti,
+  dà al Master lo stesso avviso di contatto di D481.
+- **Non contano gli elenchi e le mappe** che mostrano solo nomi e presenza: la mappa dei legami, il calendario, i
+  bersagli del gesto. Pochi contatti, tutti significativi.
+- *Come è fatto.* Scelte tecniche 5830–5832.
+
+---
+
+## D543 — L'improvvisato del giocatore è una richiesta al Master
+
+L'autore (17/12), sulla domanda 1 del tavolo di gruppo del 16/12 («Sì, come richiesta»). Precisa D401:
+
+- **Il giocatore compone l'incantesimo improvvisato e lo chiede al Master**: la richiesta (D13) porta tutto ciò che
+  serve per lanciarlo (chi lancia, la definizione, i bersagli scelti, i gradi del paradigma) e non blocca il gioco.
+- **Il Master la accetta, la accetta modificata o la rifiuta.** Accettata, l'incantesimo parte come se lo lanciasse
+  il Master per quel personaggio (D401: stesse funzioni di ogni lancio). Modificata, il Master cambia il livello
+  richiesto, che resta suo da giudicare. Rifiutata, non succede nulla.
+- *Come è fatto.* D543-T.
+- *Precisata da D544* (vale anche fuori dagli scontri).
+
+## D544 — Anche fuori dagli scontri l'improvvisato del giocatore è una richiesta
+
+L'autore (17/12), «Sì, anche il gesto». Estende D543 al gesto, l'azione fuori dagli scontri (D224):
+
+- **Il giocatore che improvvisa un incantesimo fuori dagli scontri lo chiede al Master**, come nello scontro: la
+  richiesta porta chi lancia, la definizione e i bersagli, e il Master la accetta, la accetta modificata (il livello
+  richiesto) o la rifiuta.
+- **Vale l'ultima**: una nuova richiesta dello stesso personaggio sostituisce quella ancora aperta.
+- *Come è fatto.* D544-T.
+
+## D545 — La chiusura di uno scontro non consuma le durate
+
+L'autore (17/12), sulla domanda 10 del tavolo di gruppo del 16/12 («Li consuma il tempo»). Estende D49 a ogni status:
+
+- **Uno status a turni resta addosso dopo lo scontro** con la durata che gli resta: la chiusura non fa passare tempo,
+  e un turno sono 6 secondi di tempo di gioco come ogni altro (D15).
+- **Lo consuma il tempo che passa**: «Il tempo passa», il riposo, il turno di un incontro o lo scontro seguente. Se
+  nessun tempo passa fra due scontri, lo status entra nel secondo così com'era.
+- **Alla chiusura finiscono solo** gli status che finiscono con lo scontro (D51) e quelli che chi li mantiene non
+  segue più (D126). Il Master può sempre toglierne uno a mano (D49).
+
+## D546 — Un mostro sa fare ciò che la sua specie concede
+
+L'autore (17/12), sulla domanda 2 del tavolo di gruppo del 16/12 («Sì, sul modello»). Precisa D346, che lo diceva per
+i famigli:
+
+- **Le abilità e gli status di un mostro sono quelli che la sua specie concede**, come per ogni fonte (D113): la
+  specie è il modello, e ciò che concede vale per ogni suo esemplare, famiglio o nemico in uno scontro.
+- **Il Master li scrive una volta, sulla specie**, e non li applica a mano a ogni scontro. Ciò che vale per un solo
+  esemplare resta una scelta del Master durante lo scontro (D49).
+- *Come è fatto.* D546-T.
+
+## D547 — Proteggere, provocare e intercettare sono abilità
+
+L'autore (17/12), sulla domanda 3 del tavolo di gruppo del 16/12 («Sì, reindirizza, ma deve essere funzione di
+un'abilità, non una mossa base»):
+
+- **Nessun comando di base dello scontro protegge un compagno.** Chi sa proteggere, intercettare o provocare lo fa con
+  un'abilità che lo descrive con i pezzi, concessa da una fonte come ogni altra (D113, D119).
+- **Intercettare** è una reazione con l'operazione «reindirizza»: il colpo diretto a un alleato prende chi reagisce.
+  **Provocare** è l'applicazione dello status «Provocazione» (D123): il provocato deve bersagliare chi lo ha
+  provocato. Entrambi i pezzi esistono: un personaggio li ha se una sua fonte gli concede l'abilità.
+
+## D548 — L'effetto di un talento è uno, e vale per chi lo ha
+
+> **Precisata da D571.** La definizione non ha data; avere il talento sì.
+
+L'autore (17/12), sulla domanda 4 del tavolo di gruppo del 16/12 e nelle precisazioni dello stesso giorno:
+
+- **Un talento è uno solo per tutti.** Ciò che dà sta nella sua definizione: le abilità attive e passive che concede,
+  gli status, gli effetti sui numeri. Lo stesso talento posseduto da due personaggi dà loro la stessa cosa.
+- **Si scrive dove il Master lo incontra.** Alla creazione del talento e alla sua assegnazione, anche quando il
+  talento nasce come abbozzo nel momento in cui lo si dà. Se un talento che esiste non dà ancora nulla, il Master
+  glielo aggiunge lì.
+- **Un cambio vale per chi lo ha già.** Se il Master decide che «Mente ampia» dà anche +5 all'Intelligenza, lo
+  ricevono tutti quelli che hanno Mente ampia, PG e PNG. Non si separa un talento dal suo effetto: la centralizzazione
+  di portatore, concessione e abilità esiste per questo.
+- **D82 resta.** Il talento concede, l'abilità passiva agisce: un effetto sui numeri («MP massimi +10%», «Subisce −20%
+  da Fuoco») è una passiva che il talento concede. Il Master non deve saperlo: la scrive come effetto del talento.
+- **Caso separato, non deciso.** Un talento che evolve potrebbe derivare da un altro («Mente ampia: Amplificata»),
+  con un'ereditarietà fra talenti, se servirà.
+
+## D549 — Razze e oggetti danno effetti e resistenze come i talenti; un costo può essere in ogni risorsa
+
+L'autore (17/12), sulla domanda 4 del tavolo di gruppo del 16/12 («sì a tutti e tre») e dopo D548 («Sì, razze e
+oggetti»):
+
+- **D548 vale anche per razze e oggetti.** Ciò che una razza o un oggetto dà sta nella sua definizione, si scrive dove
+  il Master li incontra (la scheda di chi è di quella razza, l'editor dell'oggetto) e un cambio vale per tutti quelli
+  che ne sono o che lo hanno, PG e PNG.
+- **Una resistenza è un effetto come un altro.** «Subisce −20% da Fuoco» si scrive come effetto della razza o
+  dell'oggetto; resta una passiva concessa (D82, D121): il tipo di danno è il suo dato, la percentuale è l'intensità
+  con cui la fonte la concede (D112).
+- **Un'abilità può costare ogni risorsa**, Punti Ferita compresi («10 PF a ogni cura»): le risorse fra cui si sceglie
+  il costo sono quelle del catalogo, non un elenco fisso.
+
+## D550 — Una correzione del Master porta un motivo facoltativo
+
+L'autore (17/12), sulla domanda 5 del tavolo di gruppo del 16/12 (rilievo 19: «Imposta HP» è un valore assoluto,
+senza causa nel registro):
+
+- Quando il Master corregge un combattente in uno scontro (vita, risorse, a terra o in piedi, uno status tolto, un
+  lancio interrotto) può scrivere **un motivo**. È facoltativo: senza, la correzione resta com'era.
+- **Il registro dello scontro lo mostra** in coda alla riga della correzione, a chi legge quella riga: il Master e i
+  giocatori. Il motivo non nasconde e non rivela nulla di più della riga: chi non vede un valore legge la riga senza
+  il numero, con il motivo (D354).
+
+## D551 — I giocatori leggono che il Master ha annullato
+
+L'autore (17/12), sulla domanda 7 del tavolo di gruppo del 16/12 («Sì, visibile»):
+
+- **La riga «Master: ultima azione annullata.» la leggono tutti**, nello scontro: chi gioca sa che il registro è
+  tornato indietro, invece di vederlo cambiare senza spiegazione. Il programma lo faceva già.
+
+## D552 — «Annulla» conserva i tiri
+
+L'autore (17/12), sulla domanda 8 del tavolo di gruppo del 16/12 («Conserva i tiri»):
+
+- **Annullare serve a correggere un errore di mano, non a ritentare un esito.** I dadi dell'azione annullata restano:
+  se subito dopo si ripete la stessa azione (chi agisce, l'abilità, i bersagli e le scelte), vale lo stesso esito, e
+  il registro dice «Stessi dadi dell'azione annullata.».
+- **Un'azione diversa tira di nuovo**, e così la stessa azione dopo un'altra mossa (un fine turno, una correzione). I
+  tiri dati a mano dal tavolo valgono sempre per primi.
+- *Come è fatto.* D552-T.
+
+## D553 — Come si chiude uno scontro: allenamento, resa e il bottino dell'incontro
+
+L'autore (17/12), sulla domanda 9 del tavolo di gruppo del 16/12 («Esiti allenamento e resa, Bottino automatico,
+Bottino dal Master»), e sul bottino («Sì, ma tieni il contratto del testo»):
+
+- **Un nemico può finire in allenamento.** Accanto ad abbattuto, catturato, arreso e fuggito (D506), l'avversario di
+  un allenamento chiude lo scontro in piedi e dà una parte dell'EXP. Anche chi si arrende ha la sua parte. Le due
+  parti sono numeri del Master: la resa parte da 1 (come abbattuto, D506), l'allenamento da 0,5.
+- **Il bottino dell'incontro è fatto di oggetti del catalogo**, ognuno con la sua quantità. Il testo libero del
+  bottino resta accanto: il programma non lo trasforma in oggetti.
+- **Alla vittoria il bottino dell'incontro arriva da solo**: la chiusura dello scontro lo propone già dato a un PG, e
+  il Master lo distribuisce come vuole, o lo lascia all'incontro. Vince il gruppo che ha almeno un nemico abbattuto,
+  catturato o arreso.
+- *Come è fatto.* D553-T.
+
+## D554 — Le offerte che non sono oggetti: razza, titolo, «Rimanda»; la storia della razza
+
+L'autore (17/12), sulla domanda 11 del tavolo di gruppo del 16/12 («sì a tutti e tre»):
+
+- **Un'offerta può dare una fonte o un'altra voce del catalogo** (una razza, un titolo, un talento, uno status…), non
+  solo oggetti. La offre il Master, a un PG; accettando, il PG la riceve come la riceverebbe da una ricompensa di
+  missione. Tutto passa insieme o niente: se una voce non si può dare (il PG è già di quella razza), l'offerta non si
+  accetta. Precisa D500 e D538 (la razza si cambia in gioco: anche con un patto).
+- **Il destinatario può rimandare.** «Rimanda» lascia l'offerta aperta: ci pensa, e chi offre vede che è stata
+  rimandata. Restano accetta, rifiuta e, per chi offre, ritira.
+- **Ogni cambio di razza lascia una riga di storia**, con la razza di prima e quella dopo, i nomi di allora, la
+  sessione e chi l'ha cambiata. La prima razza di chi non ne ha mai avuta (la nascita) non è un cambio.
+- *Come è fatto.* D554-T.
+
+## D555 — L'anteprima dice il critico; i dadi tirati restano nel registro
+
+L'autore (17/12), sulla domanda 14 del tavolo di gruppo del 16/12 («sì a entrambe»):
+
+- **L'anteprima di un'azione dice, accanto alla probabilità di colpire, quella di un critico**, per ogni bersaglio.
+- **I d100 che il programma tira restano nel registro dello scontro**, in una riga «Dadi: …» dopo l'azione, e li
+  legge chi gioca: si può verificare la «sfortuna». La riga non mostra le soglie che direbbero un valore del bersaglio
+  (D354); i tiri dati a mano dal tavolo hanno già la loro riga.
+- *Come è fatto.* D555-T.
+
+## D556 — Un PNG ha la vita anche fuori dallo scontro
+
+> **Precisata da D586.** Che cosa vuol dire che un PNG è stato visto.
+
+L'autore (17/12), sulla domanda 13 del tavolo di gruppo del 16/12 («sì», la prima delle due):
+
+- **Un PNG ha risorse correnti come un PG**: fuori dallo scontro un colpo lo ferisce, una cura lo rimette in piedi, e
+  il valore resta. Il programma lo faceva già (D224, D233): la decisione lo conferma, con un test.
+- *La seconda domanda* (un PNG visto entra nei Legami di chi lo vede) resta aperta: manca che cosa vuol dire «visto»
+  (DOMANDE_IN_SOSPESO, domanda 13).
+
+## D557 — Il talento lo sceglie il Master, con un promemoria; la Fede la sblocca il dio
+
+> **Precisata da D570.** Quando spetta un talento, e di quale rarità, lo dice la scala di D18, non un ritmo fisso.
+
+L'autore (17/12), sulla domanda 15 del tavolo di gruppo del 16/12:
+
+- **Il talento lo sceglie il Master**, in base a come il PG ha giocato. Il programma gli ricorda a chi spetta: quando
+  un PG sale a un livello multiplo di `livello_talento_ogni` (5 nel seme, un valore che il Master cambia), il Master
+  riceve un avviso.
+- **La Fede resta com'è** (D16): la sblocca il dio, e la dà il Master. Si rende solo visibile: un miracolo con la Fede
+  a 0 lo dice sulla scheda, e dice chi la sblocca.
+- *Come è fatto.* D557-T.
+
+## D558 — Chiudere una missione: la proposta, le offerte ritirate, il passo detto dal giocatore
+
+L'autore (17/12), sulla domanda 12 del tavolo di gruppo del 16/12 («sì a tutti e tre»):
+
+- **Il programma propone al Master di chiudere** quando le condizioni di un finale sono tutte fatte: un avviso fra
+  quelli delle missioni. Non chiude da solo (D257).
+- **Chiudere ritira le offerte rimaste aperte**: le condivisioni di quella partecipazione e le offerte della stessa
+  missione, da parte di un PNG, ai PG che l'hanno chiusa. Restano come storia.
+- **Il giocatore dice fatto un passo** come richiesta al Master (D13): se il Master accetta, il passo si spunta. I
+  passi li spunta sempre il Master (D246).
+- *Come è fatto.* D558-T.
+
+## D559 — «A terra» è uno status, e non toglie la vita
+
+L'autore (17/12), sulla domanda 6 del tavolo di gruppo del 16/12 («sono due cose diverse»):
+
+- **«A terra» non porta gli HP a 0.** È uno status del catalogo, con la sua durata e ciò che lo toglie.
+- **Arrivare a 0 HP è un'altra cosa** e resta com'è: chi è a 0 HP non agisce, e una cura lo rialza (D399).
+- *Come è fatto.* D559-T.
+
+## D560 — Chi è a 0 HP è «inerme»
+
+L'autore (18/12), dopo D559. Precisa i nomi di D371 e D399, non le regole:
+
+- **Chi arriva a 0 HP si dice «inerme»**, non più «a terra»: sulla plancia, nel registro e nella vita a parole (Illeso,
+  Ferito, Gravemente ferito, Inerme). «A terra» resta solo il nome dello status (D559).
+- *Come è fatto.* D560-T.
+
+---
+
+## D561 — Il mondo a un'ora: chi è indietro trova le cose com'erano
+
+> **Precisata da D562.** Si può scrivere nel passato, con il merge: «nessuno cambia il passato» vale finché il cambio
+> non passa da lì.
+> **Precisata da D567.** Il viaggio è un ramo; sotto la frontiera lo concede una passiva.
+
+L'autore (13/12 e 14/12), domanda 16 dello studio del tempo asincrono, prima metà (studio §9; precisa D388 e D473):
+
+- **Il Master guarda il mondo a qualunque ora sopra la frontiera**, anche a un'ora in cui non c'è nessun PG.
+- **Chi è indietro trova un PNG o un esemplare com'era al suo presente**, non come lo ha lasciato chi è più avanti: se
+  Brann colpisce Teodoro al giorno 12, Lyra al giorno 10 lo trova sano.
+- **Si ricorda com'era prima di ogni cambio**, e il tempo fra un cambio e la lettura passa come sempre (il tempo pigro,
+  D388). Nessuno cambia il passato: chi è indietro agisce sull'entità vera, ed è un contatto (D473).
+- **Il viaggio nel tempo** resta nella zona in movimento, sopra la frontiera: sotto, la storia è fissata (studio
+  §2.10).
+- Resta aperta la seconda metà della domanda 16: sotto la frontiera le versioni si buttano?
+- *Come è fatto.* D561-T, scelte tecniche 5840–5846.
+
+---
+
+## D562 — Scrivere nel passato: il merge
+
+> **Precisata da D594.** Di ciò che un PG ha solo visto conta il valore, al grado a cui l'ha visto.
+> **Precisata da D581.** Ciò che chi viaggia vede nel futuro non è fissato finché non lo osserva un altro PG.
+
+L'autore (14/12), sullo studio del tempo asincrono (§9, radice 1 delle domande su Tempus; precisa D473 e D561):
+
+- **Si può scrivere nel passato** (il dardo che colpisce due ore fa, il lupo salvato al giorno 10), **come in un merge**:
+  se il cambio non tocca il giocato dei giocatori si applica da solo; se lo tocca, decide il Master caso per caso
+  (canone, paradosso, backlash di Tempus, conseguenza differita: D473, D566).
+- **Il giocato** è ciò che un PG ha visto o toccato (D481, D542), dopo l'ora del cambio.
+- **Si controllano l'entità cambiata e i fatti che la citano** dopo quell'ora (l'uccisione del lupo, la ricompensa di
+  chi l'ha ucciso). Le conseguenze più lontane (il branco disperso) le racconta il Master.
+- **L'effetto del cambio è solo ciò che il gesto cambia**: il mondo cresciuto o il catalogo cambiato fra quell'ora e
+  oggi non contano come conflitto.
+- **Il bersaglio reagisce a quell'ora**, con ciò che aveva allora (ricariche, usi per turno, risorse). A reagire sceglie
+  chi reagisce: il Master per un PNG, il giocatore per un PG (D13). Scartata la regola «ciò che arriva dal passato non
+  si reagisce»: farebbe di Tempus l'arma contro ogni parata e dipenderebbe da come arriva il colpo (D112, D121).
+- Fuori dagli scontri non cambia nulla: lì le reazioni non ci sono già oggi.
+- *Come è fatto.* D562-T.
+
+---
+
+## D563 — Il costo del viaggio nel tempo
+
+> **Precisata da D576 e D577.** Il paradosso lo paga chi impedisce il fatto che ha visto; se chi lo impedisce non sapeva, chi
+> ha viaggiato.
+> **Precisata da D584.** «Quanto cambia» conta anche i fatti caduti a catena, ognuno con il peso del suo genere.
+> **Precisata da D602.** L'esperienza fatta in un futuro che non si avvera resta: il freno è la fatica temporale.
+
+L'autore (14/12), radici 2 e 3 delle domande su Tempus (studio §9, §2.10; precisa D391):
+
+- **Il tempo proprio di chi viaggia va solo avanti**: ricariche, durate dei propri status, rigenerazione e risorse spese
+  seguono il tempo che ha vissuto lui, non il suo presente. Tornare indietro non rimborsa niente, saltare avanti non
+  ricarica niente.
+- **Il paradosso pesa nel backlash di Tempus** (D391) per tre fattori: **chi l'ha visto** (quanti PG hanno osservato o
+  toccato ciò che il cambio contraddice), **quanto cambia** (solo i cambi in conflitto, con un peso per genere di cambio
+  che è una regola del Master, valori di partenza provvisori: D26) e **la fatica temporale**.
+- **La fatica temporale è uno status**, con le regole di ogni status: **+10% al costo degli incantesimi**, un valore che
+  le passive di chi la porta possono cambiare (D112). Si toglie passando un turno intero al presente da cui era partito
+  il primo dei viaggi che la porta (l'istanza più vecchia).
+
+---
+
+## D564 — Chi è indietro non vede ciò che è cresciuto dopo
+
+> **Precisata da D571 e D572.** Vale per ciò che il PNG ha, non per le definizioni; anche la razza è crescita datata.
+
+L'autore (14/12), sul seme delle istantanee (studio §9; estende D540 e D561):
+
+- **La crescita di un PNG è un fatto datato**, con com'era prima e com'è dopo (livello, gradi, statistiche, titoli,
+  talenti, classi), come i fatti di un PG (D540).
+- **Chi è indietro vede un PNG senza la crescita successiva al suo presente**: se al giorno 10 si insegna a Orsino
+  «Parata III», Lyra al giorno 9 lo trova con «Parata II».
+- **La crescita dopo l'ora di un cambio è giocato** (D562): una scrittura nel passato che la contraddice va al Master.
+  Insegnare una mossa nel passato vale per gli scontri non ancora giocati; se tocca uno scontro già giocato, decide il
+  Master.
+- **Regni e luoghi ricordano con le date**: ogni loro dato che cambia nel tempo ha l'ora da cui vale e quella fino a
+  cui vale, come già le relazioni fra regni e la posizione dei luoghi. Una storia sola per ciascuno.
+- *Come è fatto.* D564-T.
+
+---
+
+## D565 — A un gesto non si reagisce se la reazione non lo permette
+
+L'autore (14/12), sul dardo di Erica (studio §9):
+
+- **Quando si può reagire lo dice la condizione della reazione**, non il gesto che arriva: per esempio «solo se vede chi
+  attacca», con la visione (D354). Un agguato o un colpo alle spalle funziona perché chi è colpito non vede, nel
+  presente come nel passato.
+- Se la condizione «vede chi attacca» non esiste ancora, è quello il pezzo che manca (D119).
+
+---
+
+## D566 — Conseguenze differite, somme e annunci
+
+> **Precisata da D567.** Il viaggio nella storia fissata è un ramo, concesso da una passiva.
+> **Precisata da D585.** L'annuncio di una correzione arriva solo se il fatto è pubblico.
+
+L'autore (14/12), domande 6, 7 e 12 dello studio del tempo asincrono, riviste con il merge (D562):
+
+- **Una conseguenza differita atterra subito dopo l'ultima volta che un PG ha visto o toccato l'entità**: nessuno ha
+  giocato quel tratto, quindi il cambio è pulito per costruzione.
+- **Si sommano senza conflitto**, qualunque sia l'ordine in cui arrivano: le misure di regni e luoghi (popolazione,
+  ricchezza…), la reputazione, il denaro e i mercati. Ciò che è unico non si somma: l'ultima spada in vendita la prende
+  chi arriva primo, e chi arriva secondo trova un conflitto.
+- **Un annuncio arriva a ciascuno al suo presente**, quando ci arriva, e solo da allora conta come visto da lui.
+- Resta aperto, da discutere a parte: viaggiare nella storia fissata, sotto la frontiera (ritocca la cronaca giocata o
+  apre una linea parallela?), e con esso la seconda metà della domanda 16.
+
+---
+
+## D567 — Ogni viaggio nel tempo è un ramo
+
+> **Precisata da D569.** Solo «Annulla» riporta indietro la frontiera.
+> **Precisata da D580 e D582.** Il salto in avanti di sola andata non apre un ramo; il viaggio lascia un socket.
+> **Precisata da D585.** Gli altri ricevono un annuncio solo se il fatto corretto è pubblico; altrimenti lo scoprono guardando.
+
+L'autore (14/12), radice 4 delle domande su Tempus (studio §10; precisa D470, D561, D562, D566):
+
+- **La frontiera va solo avanti.** Resta il presente più indietro fra chi conta, ma non torna mai indietro: chi viaggia
+  nel passato non la sposta. Sotto la frontiera la storia è fissata.
+- **Ogni viaggio nel tempo apre un ramo**, come in git: ciò che chi viaggia vive e cambia nel passato sta nel suo ramo,
+  che parte dall'ora a cui torna. Sopra la frontiera il ramo si apre con Tempus; **attraversare la frontiera**, nella
+  storia fissata, lo concede solo una passiva (D112, D113).
+- **Quanto indietro** è un dato della passiva, che altre passive possono cambiare. Il mondo ricorda com'erano le cose
+  fino alla portata più lunga fra le passive della campagna; sotto non ricorda nulla (chiude la seconda metà della
+  domanda 16).
+- **Il ramo si fonde nel mondo quando il viaggio finisce**: al ritorno al proprio presente, o se chi viaggia muore o
+  resta nel passato. Non si abbandona. La fusione è il merge di D562: pulita se non tocca il giocato, al Master se lo
+  tocca.
+- **Chi entra nel ramo**: chi ha la passiva, e chi viaggia con lui se la passiva lo concede. PNG e oggetti del passato
+  toccati nel ramo ci entrano com'erano, e tornano nel mondo solo con la fusione.
+- **Un ramo dentro un ramo si può**: si fondono a catena, il più interno per primo. Ogni viaggio aggiunge fatica
+  temporale e paradosso (D563).
+- **Chi vede il ramo prima della fusione**: il Master e chi è nel ramo. Gli altri lo scoprono quando la fusione arriva
+  al loro presente, come un annuncio (D566).
+- **La cronaca resta com'era, con il segno della fusione** (D263): il diario di Lyra dice ancora «morto», con «fuso dal
+  ramo di Erica, giorno 10» e il rimando a com'è ora. Una cronaca sola, con la storia delle fusioni.
+- **La storia di chi viaggia è giocato**: ciò che ha vissuto dopo l'ora a cui torna l'ha visto lui. Cambiarlo è un
+  conflitto per il Master, e il paradosso pesa (D563).
+
+---
+
+## D569 — La frontiera va solo avanti: chi rientra riparte da lì
+
+> **Precisata da D573.** La fine di un evento può riportare indietro la frontiera.
+
+L'autore (19/12), sul contrasto fra D567 e D470, D270 («Va bene»). Precisa D470, D541 e D567, e conferma la sua risposta
+del 14/12 sul rientro:
+
+- **Chi rientra nella conta ed è indietro riparte dalla frontiera.** Il tempo che gli manca lo vive a forfait: riposo,
+  rigenerazione e ricariche, solo sulla sua scheda. Il mondo resta com'è, perché sotto la frontiera la storia è fissata.
+- **Quei giorni non li può più giocare**, se non con una passiva che attraversa la frontiera (D567). Un'assenza non è un
+  viaggio nel tempo e non va punita.
+- **Vale solo per chi era fuori dalla conta.** Chi è indietro ma conta tiene ferma la frontiera, e sceglie come
+  recuperare (D541).
+- **Solo «Annulla» riporta indietro la frontiera** (D270, D469), di quanto l'aveva fatta avanzare l'azione annullata:
+  quell'azione non è mai avvenuta.
+- *Come è fatto.* D569-T.
+
+---
+
+## D570 — Il talento lo sceglie il Master; quando, e di quale rarità, lo dice la scala
+
+L'autore (19/12), sul contrasto fra D557 e D18. Precisa tutte e due:
+
+- **Il Master sceglie il talento** (D557), in base a come il PG ha giocato.
+- **La scala di D18 dice a quali livelli ne spetta uno, e di quale rarità.** Il promemoria al Master dice tutte e due le
+  cose. Un livello che la scala non definisce (80–95, oltre il 100) non dà niente, e non si estrapola.
+- **La scala è del Master**, che la cambia.
+- Punti da conservare, mercato ed evoluzione restano il contratto di D18.
+- *Come è fatto.* D570-T.
+
+---
+
+## D571 — Una definizione vale sempre; averla è un fatto datato
+
+L'autore (19/12), sul contrasto fra D548, D549 e D564. Valgono tutte e due, su cose diverse:
+
+- **La definizione di un talento, di una razza o di un oggetto non ha data.** Se il Master le aggiunge un effetto, vale
+  per tutti quelli che l'hanno (D548, D549), anche per chi legge un PNG a un'ora passata.
+- **Avere quel talento, quella razza o quell'oggetto ha una data.** Chi è indietro non vede ciò che il PNG ha ricevuto
+  dopo il suo presente (D564).
+
+---
+
+## D572 — Anche la razza di un PNG è crescita datata
+
+L'autore (19/12). Precisa D564 con D554:
+
+- **Il cambio di razza entra fra le cose che crescono** (livello, gradi, statistiche, titoli, talenti, classi): chi è
+  indietro vede il PNG con la razza che aveva al suo presente.
+- **La storia è quella che c'è già** (D554): la razza di prima, quella dopo e quando. Non ne nasce una seconda.
+
+---
+
+## D573 — La frontiera alla fine di un evento e per un PG nuovo
+
+L'autore (19/12: «Confermo entrambe»). Precisa D468, D474 e D569:
+
+- **Finito un evento, chi non partecipava torna a contare dal suo presente**, anche se è più indietro della frontiera: i
+  giorni che non ha giocato li gioca, e la frontiera lo aspetta. Con «Annulla» (D569) è l'altro caso in cui la frontiera
+  torna indietro.
+- **Un PG nuovo nasce alla frontiera**, se questa è più avanti dell'ora del mondo; altrimenti all'ora del mondo, come
+  prima (D468). In tutti e due i casi la frontiera non torna indietro.
+- *Come è fatto.* D573-T.
+
+---
+
+## D574 — Le relazioni fra personaggi sono come quelle fra regni
+
+L'autore (14/12, registrata il 19/12), domanda 2 della spec del viaggio nel tempo. Estende ai personaggi D296:
+
+- **Una relazione fra personaggi ha un tipo del catalogo**, un giorno in cui comincia ed eventualmente uno in cui
+  finisce, sull'orologio della campagna, ed è pubblica o no.
+- **Chi conosce una relazione non pubblica lo decide la visione** (D354).
+- **I legami della mappa restano percezione**: la differenza fra ciò che un PG crede e ciò che è vero è gioco.
+- **I casati come organizzazioni** restano un pezzo a parte, per le dinastie.
+- **La successione al consorte** si aggiunge solo quando una campagna la usa; fino ad allora è una regola narrata.
+- Da costruire.
+
+---
+
+## D575 — La storia è fatta di nodi e di legami
+
+> **Precisata da D576–D579.** Chi ha visto un fatto, che cosa può impedire e chi paga.
+> **Precisata da D582.** Da dove vengono le condizioni, e che cosa succede a un ruolo conteso.
+> **Precisata da D598.** Un evento produce un ruolo («il seggio va a chi la legge indica»), non una persona.
+
+L'autore (14/12, registrata il 19/12: «Sì»), domanda 3 della spec del viaggio nel tempo:
+
+- **Un nodo è un fatto a una data**: un'entità, che cosa se ne legge, quando. Per esempio l'amante di Valeric il 320.
+- **Un legame unisce un evento a un nodo**: l'evento lo richiede oppure lo produce, e il legame dice quale valore si
+  aspetta. Due eventi possono aspettarsi valori diversi dallo stesso nodo.
+- Resta aperto quanto a lungo chi ha osservato un fatto può ancora impedirlo (le finestre): dipende dalle domande G1–G5
+  della spec.
+- Da costruire con il viaggio nel tempo. *Come è fatto.* D575-T.
+
+---
+
+## D576 — Il paradosso lo paga chi impedisce il fatto che ha visto
+
+> **Precisata da D577.** Se lo impedisce chi non sapeva, paga chi ha viaggiato.
+> **Precisata da D578.** Che cosa vuol dire aver visto.
+> **Precisata da D579.** Vale anche per chi lo impedisce per via indiretta.
+
+L'autore (19/12: «Paga Jermaine»), domanda G1 della spec del viaggio nel tempo. Precisa D563:
+
+- **Chi ha osservato un fatto futuro e poi lo impedisce paga il paradosso**: sapeva, e ha scelto di agire. Non lo paga
+  chi ha viaggiato e vede il suo futuro non avverarsi.
+- Per esempio: Erica nel futuro sposa Valeric, il 320. Jermaine lo vede e prima di quel giorno lo impedisce: paga
+  Jermaine.
+- Resta aperto che cosa succede se lo impedisce chi non sapeva nulla (G2).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D577 — Se lo impedisce chi non sapeva, il paradosso lo paga chi ha viaggiato
+
+> **Precisata da D578.** Chi ne ha solo sentito parlare vale come chi non sapeva.
+> **Precisata da D581.** Un fatto che nessun altro PG ha osservato si smentisce senza costo.
+
+L'autore (19/12: «Paga Erica»), domanda G2 della spec del viaggio nel tempo. Completa D576:
+
+- **L'azione di chi non sapeva avviene**: non si vieta mai (D473). Il fatto futuro non si avvera.
+- **Il paradosso lo paga chi aveva scritto quel futuro con il suo viaggio**: chi scrive un futuro si prende il rischio
+  che qualcuno lo smentisca senza saperlo. Chi non sapeva non paga nulla.
+- Per esempio: Erica nel futuro sposa Valeric, il 320, e Jermaine l'ha visto. Brann non ne sa nulla e sposa Valeric il
+  315: paga Erica.
+- Vale per un fatto che un altro PG ha già osservato. Un fatto che nessuno ha osservato si smentisce senza costo (spec
+  §6.1, ancora da registrare).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D578 — Un fatto futuro l'ha visto chi ne ha visione, non chi ne ha sentito parlare
+
+L'autore (19/12: «Confermo»), domanda G3 della spec del viaggio nel tempo. Precisa D354, D576 e D577:
+
+- **Basta averlo visto in parte**: vale una visione di qualunque grado.
+- **Chi ha viaggiato insieme e c'era l'ha visto.**
+- **Un racconto non basta**: è una voce, e può essere falsa. Chi lo impedisce dopo averlo solo sentito raccontare non
+  paga: per il paradosso è come chi non sapeva (D577).
+- Saperlo da un altro resta una fonte della visione per tutto il resto (D354).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D579 — È visto solo il fatto osservato, e impedirlo per via indiretta costa uguale
+
+L'autore (19/12: «Confermo entrambe»), domande G4 e G5 della spec del viaggio nel tempo. Precisa D575 e D576:
+
+- **È visto solo il fatto osservato**, non tutto il viaggio di cui fa parte. I fatti da cui dipende restano ipotetici.
+- **Chi ha visto un fatto può impedirlo anche per via indiretta**, agendo su un fatto da cui dipende e che non ha visto.
+  Paga il paradosso come se lo avesse impedito direttamente (D576).
+- **Paga anche se non sapeva che i due fatti erano collegati**, e il programma non avvisa il giocatore prima del gesto:
+  gli rivelerebbe un legame che il suo PG non conosce.
+- Chi impedisce un fatto del viaggio che non ha visto, e da cui il fatto visto non dipende, non paga: vale D577.
+- Per esempio: Erica nel futuro seduce Valeric e poi lo sposa, il 320. Jermaine ha visto solo il matrimonio. Se fa
+  fallire la seduzione e il matrimonio salta, paga.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D580 — Fin dove si viaggia in avanti
+
+> **Precisata da D603 e D604.** La portata presa dopo vale da quando la si ha; il viaggio oltre il presente più avanzato
+> si chiama «viaggio nell'ipotetico».
+
+L'autore (14/12, registrata il 19/12: «Sì, registrali»), dalla spec del viaggio nel tempo §2. Precisa D567:
+
+- **Fino al presente più avanzato basta Tempus**: lo usa il PG, o qualcuno nel futuro lo porta avanti. Il salto non fa
+  vivere il tempo: niente rigenerazione né ricariche. Senza Tempus c'è il recupero (D541). Un salto di sola andata non
+  lascia nulla: chi salta è solo più avanti.
+- **Oltre il presente più avanzato serve una passiva**, fino alla sua portata.
+- **Oltre l'ora del mondo si può andare**: il Master riceve una richiesta per preparare quel tratto, e il gioco va avanti
+  (D13).
+- **Il viaggio nello spazio (Spatium) sta nel presente** e non è un viaggio nel tempo.
+- **I PNG che viaggiano nel tempo** sono rimandati a quando ci sarà l'LLM.
+- Da costruire.
+
+---
+
+## D581 — Un fatto futuro si conferma quando un altro PG lo osserva
+
+> **Precisata da D600.** Resta in attesa anche ciò che dipende da un fatto che aspetta il Master.
+
+L'autore (14/12, registrata il 19/12), l'«effetto garante», spec §3.4 e §6.1. Precisa D562, D575 e D577:
+
+- **Un fatto futuro è ipotetico** finché nessun altro PG lo osserva. Si può smentire senza costo. Se non lo osserva
+  nessuno, lo conferma la frontiera.
+- **Quando un altro PG lo osserva è garantito**: impedirlo costa un paradosso (chi paga: D576–D579).
+- **Chi l'ha osservato ha sul calendario una finestra per impedirlo**, che si chiude quando il suo presente arriva alla
+  data del fatto.
+- **Se la frontiera passa la data mentre un viaggio ancora aperto può cambiare quel fatto**, il fatto resta in attesa.
+- **Alla verifica** il fatto è confermato se il mondo di quel giorno è come ci si aspettava. Altrimenti è divergente, e
+  cade anche ciò che lo richiedeva.
+- Da costruire.
+
+---
+
+## D582 — Un viaggio nel tempo lascia un socket
+
+L'autore (14/12, registrata il 19/12), spec §3 e §6.2. Precisa D567 e D575:
+
+- **Il socket di un viaggio** dice da quando parte, in che direzione va (passato o futuro), quali eventi contiene,
+  quando finisce e quali fatti aspettano ancora una verifica.
+- **Il mondo contiene solo ciò che è confermato**; ciò che attende sta nel socket.
+- **Le condizioni di un evento** vengono dal sistema (ciò che cita esiste ancora, ciò che è unico è ancora libero, valgono
+  le condizioni del catalogo) o dal Master, che le scrive quando il viaggio nasce e mai dopo.
+- **È un'eccezione voluta a D10 e D30**: il sistema legge da solo le condizioni scritte come dati; il Master giudica solo
+  quelle che non diventano dati («il popolo ama Lucia»). Chi conduce, anche un LLM, non deve poter riscrivere gli eventi
+  a suo comodo.
+- **Due viaggi condividono un fatto** solo se leggono la stessa cosa della stessa entità nello stesso giorno.
+- **Un ruolo conteso lo vince chi lo occupa il giorno in cui serve**, non chi ci è arrivato per primo.
+- **Chi scende sotto la frontiera e tocca un fatto del viaggio di un altro lo riapre**: è un conflitto fra viaggiatori.
+  Se tocca un fatto già visto che non viene da un viaggio, va al Master (D562).
+- Da costruire. *Come è fatto.* D582-T.
+
+---
+
+## D583 — Che cosa porta con sé chi torna
+
+L'autore (14/12, registrata il 19/12), spec §7. Completa D563:
+
+- **Chi torna porta ciò che ha vissuto lui**: esperienza, livelli, conoscenza, segreti.
+- **I fatti del mondo valgono dalla loro data**: il titolo preso al 345 vale dal 345.
+- **Il viaggio nel futuro serve a sapere e a preparare**: ciò che ci si fa resta ipotetico finché non si conferma (D581).
+- Da costruire.
+
+---
+
+## D584 — Il paradosso conta i fatti caduti, ognuno con il suo peso
+
+L'autore (19/12: «Confermo entrambe»), sul contrasto fra D563 e ciò che aveva detto il 14/12. Precisa D563:
+
+- **«Quanto cambia» sono i fatti che cambiano esito, anche a catena**: ciò che dipendeva da un fatto caduto conta con lui.
+- **Ogni fatto pesa secondo il genere del cambio**, una regola del Master con valori di partenza provvisori (D26), come
+  diceva già D563.
+- Per esempio: se salta il matrimonio e con lui l'incoronazione, contano tutti e due, e l'incoronazione può pesare di
+  più.
+- Gli altri due fattori restano: chi l'ha visto e la fatica temporale (D563).
+- Da costruire.
+
+---
+
+## D585 — Una correzione si annuncia solo se il fatto è pubblico
+
+L'autore (19/12: «Confermo entrambe»), sul contrasto fra D567 e ciò che aveva detto il 14/12. Precisa D566 e D567:
+
+- **Se il fatto corretto è pubblico**, ciascuno riceve un annuncio quando la correzione arriva al suo presente (D566).
+- **Altrimenti lo si scopre guardando** (D542): fino ad allora resta ciò che si era visto.
+- Vale per ogni correzione del passato: la fusione di un viaggio e un fatto riaperto.
+- Per esempio: la morte di un re arriva a tutti; un amante segreto cambiato lo scopre chi va a guardare.
+- Da costruire.
+
+---
+
+## D586 — Un PNG entra nei Legami di chi l'ha incontrato
+
+> **Precisata da D588 e D589.** Chi si è incontrato resta con il nome di allora; si incontra una personalità, non il PNG.
+
+L'autore (17/12: «sì»; 19/12: «Confermo»), domande 13 e 16 del tavolo di gruppo del 16/12. Completa D556:
+
+- **Un PNG incontrato entra nei Legami del PG.** È un incontro ognuno di questi casi:
+  - il PG e il PNG sono stati nello stesso scontro;
+  - uno dei due ha usato qualcosa sull'altro, anche fuori da uno scontro;
+  - il Master lo presenta, per chi si incontra solo a voce.
+- **Un PNG nascosto, che il PG non riesce a vedere, non è incontrato** finché non viene scoperto.
+- *Come è fatto.* D586-T.
+
+---
+
+## D587 — Un PG ricorda ciò che ha incontrato, com'era
+
+> **Precisata da D593.** Da quale grado nasce un ricordo, e che cosa ricordano PNG e organizzazioni.
+
+L'autore (20/12: «Vedi la visione come un filtro che legge ciò che incontri nel momento in cui lo incontri,
+registrandolo»; poi «Sì»), domande M1, M2, M3 e R8 dello studio sulla visione nel tempo. Completa D354:
+
+- **La visione filtra un fatto di gioco nel momento in cui il PG lo incontra. Ciò che passa diventa un suo ricordo**: il
+  valore che ha visto, con quale grado, sotto quale nome, il giorno e da dove l'ha saputo.
+- **Il ricordo non si aggiorna da solo.** Lyra ha letto «40 su 60» il giorno 312: se Orsino guarisce, lei ricorda 40
+  finché non lo rivede.
+- **Resta la storia dei ricordi**, non solo l'ultimo. Sotto la frontiera basta l'ultimo di ogni cosa.
+- **Un ricordo invecchia, ma non si perde.**
+- **Si ricorda un fatto di gioco**, non una pagina aperta: due PG nella stessa scena ricordano la stessa scena, anche se
+  un giocatore solo l'ha riletta. La scheda di un regno o di un luogo resta un'osservazione (D542).
+- **La memoria dice che cosa è arrivato al PG, non tutto ciò che sa**: al tavolo si parla anche a voce. Se un ricordo manca,
+  il programma non blocca nulla e non segnala nulla.
+- **Vale anche per i PNG**: ciò che sa un PNG è distinto da ciò che sa il Master. Per il Master è un promemoria.
+- *Come è fatto.* D587-T, D588-T.
+
+---
+
+## D588 — Il passato resta come lo si è visto
+
+L'autore (20/12: «sarebbe op sbloccare retroattivamente la lettura giusta di un evento, quella è parte del gioco e delle
+riflessioni che un giocatore deve fare per sé»; poi «Sì»), domanda R1 dello studio sulla visione nel tempo. Completa
+D587:
+
+- **Una capacità nuova vale da quel momento in poi.** Una percezione, un'analisi o una rivelazione non cambiano i registri,
+  la cronaca e i ricordi di prima. Chi perde una capacità tiene ciò che aveva già letto.
+- **Vale anche per il nome**: chi era «????» resta «????» nei ricordi di allora, anche quando il PG conosce il nome.
+- **Il programma non interpreta.** Non dice che un ricordo è superato, che una voce era falsa o che due cose si
+  contraddicono: mostra che cosa si è saputo, quando e da chi. Collegare e interpretare spetta al giocatore.
+- **Il passato si chiarisce solo con un fatto nuovo**: un racconto, una prova, una rivelazione del Master. È un ricordo in
+  più, con la sua data, accanto a quello vecchio.
+- **Il Master vede tutto**, anche ciò che è davvero successo.
+- **Sul presente non cambia nulla per ora**: chi percepisce legge anche da lontano. Quando ci sarà la mappa, «essere sul
+  posto» sarà una condizione che si scrive sull'abilità, non una regola uguale per tutte (D112).
+- *Come è fatto.* D588-T.
+
+---
+
+## D589 — Un PNG può avere più personalità
+
+> **Precisata da D590.** Che cosa appartiene alla personalità e che cosa al PNG.
+
+L'autore (20/12: «da uno stesso png possono avvenire più personalità che vale la pena distinguere»). Precisa D508 e
+D586, e viene da D588:
+
+- **Un PNG può avere più personalità**, e chi ne incontra una non sa delle altre. Robin Rassolf è anche Diapason, «palmo»
+  della mano di Carradin, che a sua volta è la mano destra di Lady Nocturn.
+- **Chi incontra Robin non può sapere che è Diapason, e chi incontra Diapason non può sapere che è Robin.**
+- **Nella mappa dei legami sono due persone diverse**, anche per chi le ha incontrate tutte e due: il programma non
+  suggerisce che siano la stessa.
+- **Alla rivelazione le due si possono sovrapporre.**
+- Un altro nome (D508) resta ciò che è: un nome in più della stessa persona, e chi lo conosce sa di chi è.
+- Resta aperto che cosa appartiene alla personalità e che cosa al PNG.
+- *Come è fatto.* D589-T.
+
+---
+
+## D590 — Che cosa è della personalità e che cosa è del PNG
+
+L'autore (20/12: «Confermo»). Completa D589:
+
+- **Della personalità**: il nome, l'aspetto e la descrizione, i legami sulla mappa, gli incontri, l'organizzazione e il
+  rango, la reputazione.
+- **Del PNG, in comune fra tutte**: il corpo (vita, ferite, status), le statistiche, il livello, le abilità, gli oggetti e
+  la memoria. Robin sa ciò che ha visto Diapason.
+- **In scena ce n'è una alla volta**, e la sceglie il Master: il PG incontra quella.
+- **Il corpo in comune può tradire**: se Erica ferisce Diapason e poi vede Robin ferito, il programma non commenta (D588).
+- **La rivelazione vale per ogni PG separatamente.** Sulla mappa di chi sa, le due persone si uniscono e tengono i legami di
+  tutte e due; gli altri continuano a vederne due. I ricordi di prima restano con il nome di chi si aveva davanti (D588).
+- **Chi lo sospetta soltanto** può scrivere da sé un legame fra le due. Il programma non dice se ha ragione.
+- **Vale solo per i PNG.**
+- *Come è fatto.* D589-T.
+
+---
+
+## D591 — Raccontare: un ricordo che passa, anche falso
+
+L'autore (20/12: «Confermo tutte»), domande M4, R3, R4 e R7 dello studio sulla visione nel tempo. Precisa D354 e completa
+D587:
+
+- **Ciò che si viene a sapere da un altro è un ricordo**, con la sua data: non si aggiorna da solo.
+- **Lo fa il giocatore da sé**, senza aspettare il Master: sceglie un ricordo del suo PG e il PG a cui raccontarlo. Non è
+  obbligatorio: a voce si parla come sempre.
+- **Chiunque può mentire**, PG o PNG, cambiando ciò che racconta. Se passasse solo il vero, ogni racconto sarebbe
+  certificato, e il dubbio sparirebbe (D588).
+- **Chi ascolta vede** chi gliel'ha detto, quando, e di che giorno è la notizia secondo chi racconta (anche quel giorno può
+  essere falso). Non vede nessun avviso, né da chi l'ha saputo chi parla.
+- **Il Master vede tutto**: il racconto accanto al ricordo di chi parla, e tutta la catena.
+- **Le missioni restano fuori**: condividerne una passa solo ciò che si conosce (D267).
+- *Come è fatto.* D591-T.
+
+---
+
+## D592 — Il Master rivela: un permesso o una notizia
+
+L'autore (20/12: «Confermo tutte»), domande M5 e R11 dello studio sulla visione nel tempo. Precisa D354:
+
+- **Il Master sceglie ogni volta** fra due modi:
+  - **«Può vederlo»**: un permesso che dura finché il Master non lo toglie. Ha un giorno d'inizio e uno di fine: chi è
+    indietro nel tempo non vede ciò che gli sarà rivelato dopo;
+  - **«Glielo dici»**: una notizia, che lascia solo un ricordo con la sua data (D587).
+- **Tolto il permesso, i ricordi restano** (D588).
+- *Come è fatto.* D591-T.
+
+---
+
+## D593 — Che cosa diventa un ricordo, e per chi
+
+L'autore (20/12: «Confermo tutte»), domande R2, R9 e R10 dello studio sulla visione nel tempo. Precisa D371 e D587:
+
+- **Nasce un ricordo a qualunque grado**, anche di chi si conosce solo il nome: come per un fatto futuro (D578). Contano i
+  fatti di gioco, non le pagine e gli elenchi (D542, D587).
+- **Un PNG ricorda** gli scontri e i gesti a cui partecipa, ciò che gli raccontano e ciò che gli assegna il Master. Può fare
+  da testimone o vendere informazioni.
+- **Un'organizzazione ha un archivio**: ciò che i membri scelgono di depositare, anche il falso (D591). I membri lo leggono
+  finché ne fanno parte, e chi esce tiene ciò che ha già letto.
+- **La furtività toglie sempre un grado solo**, come in D371. Chi deve sparire davvero ha l'abilità che cela (D372).
+- *Come è fatto.* D588-T; l'archivio delle organizzazioni, D591-T.
+
+---
+
+## D594 — Il giocato è ciò che si è visto, al grado a cui lo si è visto
+
+L'autore (20/12: «Confermo tutte»), domanda R6 dello studio sulla visione nel tempo e domanda 10 della spec del viaggio nel
+tempo. Precisa D562:
+
+- **Di ciò che un PG ha visto conta il valore che ha visto, non l'entità.** Un cambio del passato che lo lascia vero si
+  applica da solo; uno che lo smentisce va al Master.
+- Per esempio: Erica torna indietro e porta Orsino da 40 a 38. Se Lyra aveva visto «Ferito», e lo è ancora, non c'è
+  conflitto. Se ora sarebbe «Gravemente ferito», o se Lyra aveva visto «40 su 60», va al Master.
+- **Chi guarda meglio fissa di più il passato.**
+- **Ciò che un PG ha toccato** (colpito, curato, comprato) conta sempre, come prima.
+- **Un racconto non blocca niente**: può essere falso (D591).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D595 — Un luogo si conosce un pezzo alla volta
+
+L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel tempo. Completa D354:
+
+- **Un luogo ha quattro parti, ognuna con il suo grado**:
+  - il luogo in sé: che esiste, e il suo nome;
+  - dove si trova;
+  - chi lo governa;
+  - i suoi numeri (popolazione, ricchezza e gli altri).
+- **La mappa di ogni PG è ciò che ha visto o che gli hanno raccontato**, con la data (D587, D591). Se un luogo cambia padrone,
+  chi non lo è venuto a sapere ricorda quello vecchio.
+- **Chi c'è in un luogo** aspetta la mappa: un PNG lo si conosce incontrandolo (D586).
+- **Regni, domini e oggetti restano per ora come sono.** I loro gradi (D308, D328) arrivano con le abilità che li leggono,
+  quando una campagna le usa.
+- *Come è fatto.* D595-T.
+
+---
+
+## D596 — Sapere che qualcosa c'è, senza sapere che cosa
+
+L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel tempo. Precisa D373:
+
+- **Di ciò che finora si sapeva o non si sapeva** (un segreto, una missione, una relazione e gli altri) **si può anche sapere
+  solo che esiste.** Per esempio: «So che Eric ha un segreto su di me, non quale».
+- È un grado in mezzo, per tutti questi dati allo stesso modo.
+- *Come è fatto.* D595-T.
+
+---
+
+## D597 — Nel futuro visto da un viaggiatore, gli altri PG seguono la loro routine
+
+L'autore (21/12: «Confermo tutte»), domanda 4 della spec del viaggio nel tempo. Completa D381 e D583:
+
+- **Quando un PG vede un futuro che gli altri non hanno ancora vissuto, gli altri PG vi seguono la loro routine approvata**
+  (D381): non stanno fermi e non spariscono.
+- Per esempio: Erica salta avanti di un mese; Kelvin, che vive ancora oggi, nel futuro di Erica fa ciò che la sua
+  routine dice.
+- Ciò che Erica vede di Kelvin resta ipotetico finché non si conferma (D581).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D598 — Un evento produce un ruolo, non una persona
+
+L'autore (21/12: «Confermo tutte»), domanda 5 della spec del viaggio nel tempo. Precisa D575:
+
+- **Ciò che un evento produce è un ruolo**: «il seggio va a chi la legge indica», non «Erica è regina».
+- Se un altro viaggiatore cambia la legge o il consorte, il piano cade da solo, senza che il Master debba giudicare
+  (D582).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D599 — Il viaggiatore scopre un piano rovinato quando guarda
+
+L'autore (21/12: «Confermo tutte»), domanda 6 della spec del viaggio nel tempo. Completa D542 e D585:
+
+- **Chi ha viaggiato scopre che un suo fatto è stato impedito o riaperto quando guarda il suo diario**, non nel momento in
+  cui succede.
+- Un allarme immediato sarebbe un pezzo nuovo del motore, e non c'è: saperlo prima resta un vantaggio di chi agisce.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D600 — Ciò che dipende da un fatto in attesa del Master aspetta con lui
+
+L'autore (21/12: «Confermo tutte»), domanda 7 della spec del viaggio nel tempo. Precisa D581:
+
+- **Finché il Master non decide un fatto che non viene da un viaggio, i fatti che ne dipendono restano in attesa**, e
+  nessun piano si conferma su di essi.
+- Per esempio: il Master deve ancora decidere se la peste arriva in città; gli eventi del viaggio di Erica che la
+  richiedono aspettano.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D601 — Una regola cambiata vale da sempre
+
+L'autore (21/12: «Confermo tutte»), domanda 8 della spec del viaggio nel tempo. Precisa D432:
+
+- **Una regola cambiata dal Master vale da sempre**: anche il passato, quando si rilegge, usa i numeri nuovi.
+- Così nessuno torna indietro per sfruttare le regole di prima, e il programma non tiene la storia delle regole.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D602 — L'esperienza fatta in un futuro che non si avvera resta
+
+L'autore (21/12: «Confermo tutte»), domanda 9 della spec del viaggio nel tempo. Precisa D563 e D583:
+
+- **L'esperienza guadagnata in un futuro che poi diverge resta**, come tutto ciò che si è vissuto (D583).
+- Il freno è la fatica temporale (D563), che resta finché non si passa un turno intero al presente.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D603 — La portata presa dopo vale da quando la si ha
+
+L'autore (21/12: «Confermo tutte»), domanda 11 della spec del viaggio nel tempo. Precisa D567 e D580:
+
+- **Una capacità di viaggiare più lontano nel tempo vale dal giorno in cui la si ottiene**, non per i viaggi di prima.
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D604 — I nomi del viaggio nel tempo
+
+L'autore (21/12: «Confermo tutte»), domanda 12 della spec del viaggio nel tempo. Precisa D580:
+
+- **«Viaggio nell'ipotetico»** è il viaggio oltre il presente più avanzato.
+- **«Effetto garante»** resta il nome della conferma di un fatto futuro osservato da un altro PG (D581).
+- Da costruire con il viaggio nel tempo.
+
+---
+
+## D605 — Lo scambio è il gesto unico del denaro, e ogni prezzo dice il suo perché
+
+> **Precisata da D618, D619 e D622.** Il livello dei prezzi di un luogo, l'offerta al prezzo, e la borsa di un PNG.
+
+L'autore (21/12), sullo schema del motore economico (A011: «Confermo tutte»). Risponde alle domande 1 e 3 dello
+studio del denaro; precisa D161 e D500.
+
+- **Pagare, comprare, vendere, barattare, cambiare valuta, ricevere un bottino e versare un tributo sono lo stesso
+  gesto**: uno scambio a due lati, «Dai» e «Ricevi», tutto o niente. Nessun gesto dipende dal tipo di bottega o di
+  merce (D112).
+- **«Nessuno» è il mondo**: ciò che arriva da nessuno nasce (bottino, ricompensa), ciò che va a nessuno sparisce
+  (consumo). Lo fa il Master, o una causa indicata.
+- **Prima l'anteprima, poi l'esecuzione.** L'anteprima non cambia nulla e non impegna nessuno; il prezzo che vale è
+  quello del momento in cui lo scambio avviene.
+- **Non esiste un listino.** Il prezzo si calcola in quattro passi, e ognuno è una riga che si legge:
+  1. il **valore di mercato**: il valore dell'oggetto o della sua rarità (D457), poi ciò che il regno del luogo produce
+     o cerca (D299), il livello dei prezzi del luogo, un ritocco del Master con il suo motivo;
+  2. il **mercato**: quanto il prezzo è salito o sceso per ciò che lì si è comprato e venduto (D607), mai sotto un
+     pavimento;
+  3. lo **scarto** fra le due parti (D606);
+  4. il **pagamento**: in quale moneta e a quale cambio, con un solo arrotondamento a sfavore di chi agisce; il resto lo
+     dà chi incassa.
+- **Se manca un dato, la riga non c'è** (D6). Senza un valore non c'è prezzo stimato: lo scambio si fa al prezzo che le
+  parti scrivono.
+- **Il luogo dello scambio è quello della controparte**, o lo dice il Master. Chi propone non lo sceglie.
+- **Le monete sono oggetti come gli altri** (D161): cambiare valuta è uno scambio, con il suo scarto.
+- I numeri (quanto pesa «produce», quanto «cerca», il pavimento) sono valori di partenza che il Master cambia (D26).
+- Da costruire.
+
+---
+
+## D606 — Lo scarto: Commercio, con un minimo
+
+L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). Precisa D605:
+
+- **Commercio è una statistica emergente**, riconosciuta dal sistema come la Fede (D16). La cambiano passive, status e
+  oggetti, come ogni statistica.
+- **Lo scarto è il margine della controparte meno la bravura di chi agisce**, cioè il Commercio dell'una meno quello
+  dell'altro. Chi compra paga il valore più lo scarto; chi vende incassa il valore meno lo scarto.
+- **Lo scarto non scende mai sotto un minimo.** Comprare e rivendere nello stesso luogo è sempre in perdita: si guadagna
+  portando la merce da dove vale poco a dove vale molto.
+- Chi non ha Commercio ha il margine di base. Margine di base e minimo sono valori di partenza (D26).
+- Da costruire.
+
+---
+
+## D607 — Il mercato si aggiorna da solo
+
+> **Corretta da D637**: la pressione si conta in valore, non in copie.
+>
+> **Precisata da D628, D629 e D630.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
+> il giro.
+
+L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di aggiornarsi da solo»; e sugli attori:
+«Penso che questo rilevi la mancanza di attori nel sistema economico». Realizza il contratto di D299.
+**Eccezione voluta a D10 e D30**: qui il sistema non si limita a mostrare, cambia un prezzo da solo.
+
+- **Il perché.** Un numero calcolato è un fatto; un numero da scegliere è un'occasione di errore per chi guida il gioco.
+- **Gli attori che non si vedono sono una cosa sola: il giro d'affari del luogo.** Ogni luogo scambia da solo, ogni
+  giorno, una certa quantità di ogni categoria di merce; la quantità viene dalla sua taglia (abitanti, ricchezza: D295).
+  Nessuno commercia per conto suo: niente carovane, niente mercanti simulati.
+- **La pressione si conta per categoria, nel luogo.** Sale quando lì si compra e scende quando lì si vende. Sposta il
+  prezzo in rapporto al giro: lo stesso ordine scuote un villaggio e non si nota in una capitale.
+- **Il luogo riassorbe la pressione con il suo giro**: una capitale in ore, un villaggio in mesi.
+- **Un ordine costa lo stesso intero o a pezzi.**
+- **Contano gli scambi che hanno un prezzo.** Un dono e ciò che il Master dà non muovono il mercato.
+- **I mercati si sommano** qualunque sia l'ordine in cui arrivano i fatti (D566): la pressione è quella del mondo, non
+  del presente di chi compra.
+- **Ciò che il Master dichiara è un fatto del mondo**, con una durata: una carestia, una fiera. Il prezzo ne segue. Il
+  Master può sempre ritoccare un prezzo, con il suo motivo.
+- L'inflazione generale non si muove da sola: la muovono gli eventi.
+- I numeri sono valori di partenza (D26). Da costruire.
+
+---
+
+## D608 — Il mercato piccolo segue quello grande
+
+> **Precisata da D639**: di quanto il prezzo si può scostare.
+
+L'autore (21/12): «Possiamo adottare i tre stati prevedendo il futuro contratto della mappa?», poi «Sì, mettilo».
+Precisa D607 e D510:
+
+- **Un luogo collegato a un mercato più grande ne segue i prezzi**; la differenza che resta è il costo del viaggio fra i
+  due.
+- **Legge le distanze quando ci sono** (D510) e non le pretende: senza una distanza il luogo fa mercato da solo.
+- **Non vincola la mappa futura**: quando la mappa ci sarà, sarà lei a dire qual è il mercato di riferimento e quanto
+  dista.
+- Un passo solo, verso il luogo più grande fra quelli collegati. Catene e percorsi sono della mappa.
+- Da costruire, dopo D607.
+
+---
+
+## D609 — Il registro degli scambi, e che cosa si annulla
+
+> **Precisata da D620, D621 e D622.** Chi dà il consenso, che cosa non si annulla, e che cosa si vede di un PNG.
+
+L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011):
+
+- **Ogni scambio resta scritto**, con chi, che cosa, quanto, dove, quando, per quale causa e a quale valore. Ciò che è
+  scritto non si corregge (D263).
+- **Niente nasce o sparisce senza una riga che lo dice.**
+- **Si annulla solo l'ultimo scambio** di quel luogo e di quegli oggetti, con il consenso di chi c'era o del Master.
+  Per uno scambio più vecchio si fa lo scambio contrario, al prezzo di oggi.
+- **Il Master vede tutto il registro; ciascuno vede i suoi scambi.**
+- Il libro mastro di un'attività che qualcuno può falsificare resta fuori da questo lavoro: sarà una capacità concessa
+  («riscrivere una voce di un archivio»), da decidere a parte (D591, D593).
+- Da costruire.
+
+---
+
+## D610 — Il guadagno è una lettura del registro
+
+> **Precisata da D632.** Che cos'è una voce, le cinque grandezze e il tetto di un incasso.
+
+L'autore (21/12): «Kelvin che compra e vende in quel modo è ovviamente chi sta guadagnando, ma un fabbro che forgia la
+spada dovrebbe valutare il guadagno sul costo delle materie prime e della manodopera». Poi la scelta: «Una lettura, voci
+del Master».
+
+- **Non esiste una sola definizione di guadagno.** Il sistema sa sommare gli scambi di un portatore, per verso, per
+  forma (in cambio di oggetti, o senza) e per periodo.
+- **Le voci sono contenuto del catalogo**, ciascuna con la sua formula e il suo periodo, anche «da sempre». Di partenza:
+  il guadagno del mercante (incassato vendendo, meno il costo di ciò che ha venduto), l'utile di bottega (incassato,
+  meno speso, meno pagato senza ricevere oggetti), il reddito (ricevuto senza dare oggetti).
+- **Un incasso conta al massimo il valore di mercato** di ciò che si è venduto.
+- **Ogni cosa posseduta ha un costo**: ciò che si è pagato per averla; per un dono o un bottino, il suo valore.
+- **La ricchezza si mostra**: è il valore di ciò che si ha. Non è una statistica.
+- Valgono per ogni portatore. Da costruire.
+
+---
+
+## D611 — Le passive che crescono con il commercio sono status
+
+> **Precisata da D633, D634 e D635.** Quando scatta l'innesco, da dove viene la forza, e che cosa succede a una riga
+> sul Commercio.
+
+L'autore (21/12): «In futuro potrei volere delle passive che aumentano o diminuiscono il loro potere in base al numero
+di monete possedute, scambiate o guadagnate […] si sta sempre parlando di un gioco in cui la classe mercante può
+esistere». Poi la scelta: «Status dopo ogni scambio».
+
+- **Pezzo nuovo: un innesco «alla conclusione di uno scambio»**, per le abilità.
+- **Una passiva del mercante applica o aggiorna uno status** quando uno scambio si conclude; la forza dello status viene
+  da una voce del guadagno (D610). Ciò che dura è uno status (D121): cambia quando si commercia, non mentre passa il
+  tempo.
+- **Commercio non legge mai il guadagno**: il prezzo non dipende da ciò che lo scambio stesso cambia.
+- La classe mercante si scrive con i pezzi, senza una regola sua (D112). Chi scrive una passiva del genere le dà un
+  tetto: è un'indicazione per i contenuti, non una regola.
+- Da costruire.
+
+---
+
+## D612 — Paghe, debiti e tributi; la cassa
+
+> **Precisata da D624, D625 e D626.** Che cosa succede al dovuto non pagato, il debito che si chiude, e chi è il
+> tesoriere quando amministra un seggio.
+
+L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). Risponde alla domanda 2 dello studio del
+denaro; precisa D162 e D358:
+
+- **Una paga, un debito, un tributo in monete sono un pagamento che scatta sull'orologio**, una volta o a ricorrenza.
+  Quando scatta è un avviso; il Master lo registra e le monete passano. Se chi paga non le ha, è una richiesta (D13).
+- **La cassa di un luogo è la borsa del suo amministratore** (D307), il tesoriere. Un luogo non ha una borsa sua.
+- Il dovuto di un vassallo (D306) resta com'è.
+- Da costruire.
+
+---
+
+## D613 — Il motore economico si costruisce dal nucleo
+
+L'autore (21/12): «Nucleo, poi il resto». Risponde alla domanda 4 dello studio del denaro (D14):
+
+- **Prima il nucleo**: il registro, pagare in monete, il prezzo con il suo perché, lo scambio, annullare, il cambio di
+  valuta. Poi si prova al tavolo.
+- **Poi, in quest'ordine**: paghe, debiti, tributi e cassa (D612); il mercato che si muove (D607); il guadagno e le
+  passive (D610, D611); i luoghi collegati (D608).
+
+---
+
+## D615 — Pagare: le monete le sceglie chi paga, e il resto che manca chiede una conferma
+
+> **Precisata da D616.** Chi conferma il resto che manca.
+
+L'autore (21/12), a tre domande sul pagamento («Decide il giocatore»; «Avviso e conferma», poi «Rende ciò che può»;
+«Del catalogo»). Precisa D605, punto 4:
+
+- **Quali monete escono dalla borsa lo decide chi paga.** Il sistema propone una scelta e non la impone (D10): prima le
+  monete grandi fino all'importo esatto; se l'esatto non riesce, una moneta in più. Chi ha gli scellini può dare lo
+  stesso solo corone e farsi dare il resto.
+- **Il resto lo dà chi incassa, con le monete che ha.** Se non le ha tutte, il pagamento non avviene da solo: un avviso
+  dice quale resto manca e quanto si perde, e chi paga conferma o rinuncia. Confermato, chi incassa rende ciò che può e
+  la differenza resta a lui. Senza conferma non si muove nulla.
+- **L'arrotondamento è alla valuta più piccola fra tutte quelle della campagna**, non a quelle che le parti hanno in
+  borsa: lo stesso prezzo è uguale per tutti e ovunque. Oggi è lo scellino: 493,71 corone sono 493,75 per chi compra e
+  493,70 per chi vende.
+- **Chi non ha abbastanza non paga**: nulla si muove, e il sistema dice quanto ha e quanto serve.
+- **Pagare a nessuno fa sparire le monete, ricevere da nessuno le fa nascere** (D605): il mondo ha ogni moneta, e dà
+  sempre il resto.
+- Vale per ogni portatore.
+
+---
+
+## D616 — Il resto che manca lo conferma chi decide per chi paga
+
+L'autore (22/12): «Chi decide per chi paga». Precisa D615:
+
+- La conferma che D615 chiede quando chi incassa non ha le monete per tutto il resto la dà **chi decide per chi
+  paga**: il giocatore per il suo PG, il Master per un PNG. Il Master può sempre.
+- Chi incassa non può confermare al posto di chi paga: è lui che terrebbe la differenza.
+
+---
+
+## D617 — L'ora di uno scambio è il presente di chi agisce
+
+L'autore (22/12): «Il presente di chi agisce». Risponde al punto lasciato aperto da D614:
+
+- Uno scambio avviene **all'ora del PG che agisce**, cioè al suo presente (D540).
+- Se chi agisce non è un PG, vale il presente del PG che è la controparte.
+- Se nello scambio non c'è nessun PG, vale l'ora del mondo.
+
+---
+
+## D618 — Il livello dei prezzi di un luogo è una sua misura
+
+L'autore (22/12): «Flag e voce nel seme». Precisa D605, passo 1:
+
+- Il livello dei prezzi di un luogo è **una misura del luogo**, come le altre (D295): il suo valore è una percentuale
+  che si somma al valore di mercato di ciò che lì si scambia. +15 vuol dire che lì tutto costa il 15% in più.
+- Un luogo che non ha la misura non ha la riga (D6).
+- Una campagna nuova nasce con la misura «Prezzi»; nella campagna che c'è già la crea il Master, quando gli serve.
+- Quale misura è il livello dei prezzi lo dice la misura stessa, non il suo nome (D112).
+
+---
+
+## D619 — L'offerta al prezzo: accettare è eseguire lo scambio
+
+L'autore (22/12): «Sì, Offerta al prezzo». Precisa D605 e D500:
+
+- L'offerta (D500) resta **la proposta** fra due parti. Un'offerta può essere **al prezzo**: chi offre dice che cosa
+  dà e che cosa vuole ricevere, e **le monete non le scrive nessuno**. La differenza la calcola il sistema, con il
+  prezzo che dice il suo perché (D605) e lo scarto (D606).
+- **Chi agisce è chi offre**, la controparte è chi riceve l'offerta: ciò che chi offre riceve lo compra, ciò che dà lo
+  vende. Il luogo è quello della controparte, o quello scritto dal Master; chi offre non lo sceglie (D605).
+- **Accettare un'offerta al prezzo è eseguire lo scambio.** Prima di accettare si vede l'anteprima; se nel frattempo
+  il prezzo è cambiato oltre la tolleranza, lo scambio non avviene e si guarda un'anteprima nuova.
+- Se un oggetto non ha un valore non c'è un prezzo stimato (D6): l'offerta al prezzo non si fa, e le parti scrivono il
+  prezzo loro, con l'offerta di sempre.
+- Per chi non è un PG decide il Master, come per ogni offerta (D500).
+- L'offerta di sempre, con le monete scritte a mano, la missione e i doni, resta com'è.
+
+---
+
+## D620 — Il consenso per annullare uno scambio è di chi decide per tutte le parti
+
+L'autore (22/12): «Chi decide per tutte le parti». Precisa D609:
+
+- Il consenso che D609 chiede per annullare l'ultimo scambio lo dà **chi decide per le parti**, come in D616: per un
+  PG il suo giocatore, per un PNG e per il mondo il Master.
+- **Il Master annulla sempre da solo.**
+- Un giocatore annulla da solo soltanto se decide per tutti i PG dello scambio. Altrimenti gli si dice che serve il
+  Master.
+
+---
+
+## D621 — Un'offerta con una missione o con dei doni non si annulla
+
+L'autore (22/12): «No, si rifiuta». Precisa D609:
+
+- Si annulla soltanto uno scambio **di soli oggetti e monete**, al prezzo o con il prezzo scritto dalle parti.
+- Un'offerta accettata che dava anche una missione o dei doni non si annulla: ciò che serve lo disfa il Master, a mano.
+
+---
+
+## D622 — Di un PNG che il suo PG conosce, il giocatore vede la borsa
+
+L'autore (22/12): «La borsa del PNG, non indossata». Precisa D605 e D609:
+
+- Per proporre uno scambio, il giocatore vede e sceglie **ciò che un PNG conosciuto dal suo PG ha nella borsa**.
+- Ciò che il PNG indossa non si vede e non si chiede.
+- Di un PNG che il suo PG non conosce non vede nulla.
+
+---
+
+## D624 — Il dovuto non pagato è la richiesta, e resta finché il Master la decide
+
+L'autore (22/12): «La richiesta è l'arretrato». Precisa D612 e D13:
+
+- Quando un pagamento che scatta non può avvenire, **non si muove nulla**: nasce una richiesta che dice chi doveva
+  pagare, a chi, quanto e perché non è avvenuto. Finché è aperta, quella richiesta **è** l'arretrato.
+- I tre esiti: **accettata**, il pagamento avviene adesso; **accettata con modifiche**, avviene per un altro importo;
+  **rifiutata**, il dovuto è condonato.
+- Nessun interesse e nessuna conseguenza nascono da soli: ciò che segue a un mancato pagamento lo giudica il Master
+  (D10, D30).
+- Il gioco non si ferma: il pagamento continua a scattare alle sue scadenze.
+
+---
+
+## D625 — Un debito è un pagamento con un residuo
+
+L'autore (22/12): «Il residuo». Precisa D612:
+
+- Un pagamento che scatta può avere un **residuo**: quanto resta ancora da pagare in tutto.
+- Ogni pagamento avvenuto lo abbassa. A zero il pagamento è finito e non scatta più.
+- Non si paga mai più del residuo: l'ultima rata è ciò che resta.
+- Un pagamento senza residuo (una paga, un tributo, un affitto) continua finché il Master lo ferma.
+
+---
+
+## D626 — Il tesoriere di un luogo amministrato da un seggio è chi siede in quel seggio
+
+L'autore (22/12): «Chi siede nel seggio o chi ha l'incarico in quell'organizzazione». Precisa D612 e D307:
+
+- Quando un luogo è amministrato da una persona, la sua cassa è la borsa di quella persona (D612).
+- Quando è amministrato da un seggio, la cassa è la borsa di **chi siede in quel seggio**, cioè di chi ha
+  quell'incarico nella sua organizzazione. Se il seggio cambia occupante, la cassa è la borsa del nuovo.
+- Un luogo senza amministratore, o con il seggio vuoto, non ha una cassa: un pagamento da o verso quel luogo non
+  avviene, ed è una richiesta (D624).
+
+---
+
+## D628 — Il mercato di un oggetto è quello della sua categoria più stretta
+
+L'autore (22/12): «Una sola, la più stretta». Precisa D607:
+
+- **Un oggetto legge e muove un mercato solo**: quello della sua categoria più vicina fra quelle che hanno un mercato.
+- Una categoria ha un mercato quando il Master le ha scritto quanto gira. Un oggetto che non sta in nessuna categoria
+  di mercato non ne ha: il suo prezzo non si muove da solo.
+- Comprare spade muove il mercato delle armi, non anche quello di tutta la merce.
+
+---
+
+## D629 — Del mercato il giocatore vede la riga nell'anteprima
+
+> **Precisata da D640.** Il nome del luogo si legge se il personaggio lo conosce.
+
+L'autore (22/12): «Solo la riga nell'anteprima». Precisa D605 e D607:
+
+- Nell'anteprima del suo scambio il giocatore legge la riga del mercato: **il luogo, la categoria e di quanto il prezzo
+  è spostato**.
+- Non vede quanto gira il luogo, quanta scorta ha, né quante copie sono state comprate o vendute.
+- La vista dei mercati del mondo è del Master.
+
+---
+
+## D630 — Il giro d'affari viene dalle misure del luogo; ciò che lo cambia nel tempo si aggiunge dopo
+
+> **Precisata da D640.** La forma del giro è confermata: due numeri del Master.
+
+L'autore (22/12), sulla formula del giro: «la formula deve poter cambiare in base ad un'eventuale passiva di
+organizzazione (che ne so "stagione del raccolto" il regno di Valeria produce il doppio di scorte fino a data x) o in
+base alle abilità di chi lo amministra. In minima parte certo, ma se iniziamo a mascherare l'emergenza da motore,
+finiamo per scrivere un simulatore»; poi «possiamo ignorare la cosa adesso e ritoccare dopo? Perché è plausibile che un
+giocatore che voglia fare l'amministratore reale vorrebbe avere impatto direttamente, anche se in minima parte sulle
+statistiche di commercio e raccolto». Sul riassorbimento: «Rendi il conto una lista di conti a cui puoi passare 1 (l'intero
+intervallo) o n (Intervallo spezzato a sessioni) con un controllo sui giorni e un taglio netto se si sfora», con
+«Sessioni inteso come spezzone temporali». Precisa D607:
+
+- **Il giro d'affari di un luogo viene dalla sua taglia e da quanto gira la categoria.** Quali misure fanno la taglia,
+  quanto pesa ciascuna e quanto gira ogni categoria li scrive il Master; anche la proporzione fra taglia e giro è un
+  numero suo, mai fisso.
+- **Stagioni e amministratori sono rimandati.** Ciò che cambia il giro per un periodo (un raccolto, chi amministra
+  bene) non c'è ancora, e si aggiungerà senza rifare ciò che è stato vissuto.
+- **Il riassorbimento si conta a tratti di tempo**: uno solo, l'intero intervallo, oppure più tratti, ognuno con il
+  suo giro. Se i tratti superano il tempo passato si tagliano; il tempo che non coprono vale al giro di base; arrivata
+  a zero la pressione si ferma; se l'orologio è tornato indietro non si riassorbe nulla.
+- **Limite accettato**: se il Master cambia a mano gli abitanti di un luogo, il conto rifatto dal registro usa il
+  valore di oggi.
+
+---
+
+## D632 — Una voce del guadagno è una voce del catalogo, e il tetto è il valore di mercato di quel momento
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Tipo nuovo del catalogo» e «Colonna nuova sui movimenti». Precisa
+D610:
+
+- **Una voce del guadagno è una voce del catalogo**, con un nome, una formula e un periodo (vuoto = da sempre). Il
+  Master ne scrive quante vuole.
+- **La formula mette insieme cinque grandezze**: incassato vendendo, costo di ciò che si è venduto, speso comprando,
+  ricevuto senza dare oggetti, pagato senza ricevere oggetti.
+- **Il tetto di un incasso** è quanto valeva sul mercato, in quel momento e in quel luogo, ciò che si è venduto. Il
+  registro lo conserva. Di ciò che è avvenuto prima non si sa: resta non definito (D6), e non conta come vendita.
+- **Il fabbro di D610 arriva con il crafting** (D162, D167). Alla domanda se costruire adesso una «Lavorazione», che
+  trasforma i materiali in un oggetto, l'autore (22/12): «No, con il crafting». Il costo fatto di materie prime e
+  manodopera è un requisito del crafting. Fino ad allora un oggetto forgiato, dato a mano dal Master, costa quanto il
+  suo valore: il fabbro che lo vende a quel prezzo risulta guadagnare zero.
+
+---
+
+## D633 — L'innesco dello scambio scatta a ogni scambio, per tutte e due le parti
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Ogni scambio, tutte e due le parti». Precisa D611:
+
+- **«Alla conclusione di uno scambio» vale per ogni scambio**: una vendita, un prezzo scritto a mano, un dono accettato,
+  un pagamento a scadenza. Scatta una volta per scambio, per chi dà e per chi riceve.
+- **Anche annullare uno scambio lo fa scattare**: così ciò che dipende dal guadagno torna al suo valore.
+- **Conseguenza nota**: un'abilità che dà un premio fisso a ogni scambio si può ripetere passandosi una moneta. Chi
+  scrive l'abilità ne tiene conto; un premio che viene da una voce del guadagno non ha questo problema.
+
+---
+
+## D634 — La forza di uno status può venire da una voce del guadagno
+
+L'autore (22/12) ha scelto fra le opzioni proposte: una base di formula «Voce del guadagno», con un minimo e un tetto.
+Precisa D611:
+
+- **Pezzo nuovo**: un'abilità che applica uno status può prenderne la forza da una voce del guadagno di chi la possiede,
+  «1 ogni N», con un minimo e un tetto facoltativi.
+- Lo status si aggiorna in su e in giù senza accumulare copie: l'abilità lo toglie e lo riapplica.
+
+---
+
+## D635 — Una riga che porterebbe il guadagno nel Commercio non vale, e si dice perché
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Avvisa, e quella riga non vale». Precisa D611 e D606:
+
+- Il Master può scrivere uno status che dipende dal guadagno e cambia il Commercio: **chi lo scrive è avvisato, e quella
+  riga non conta**, con il motivo accanto al numero. Tutto il resto dello status vale.
+- Vale anche per le **vie indirette**: uno status che ne porta un altro, un'abilità concessa da uno status, una
+  condizione che guarda uno status così.
+
+---
+
+## D637 — La pressione del mercato si conta in valore, non in copie
+
+Trovato rileggendo la tappa 6 (22/12): con la pressione contata in copie, comprare venti cose da poco alzava il prezzo di
+una cosa cara della stessa categoria, e rivendendo tutto si guadagnava senza muoversi. Alla proposta di contarla in
+monete l'autore ha risposto (22/12): «Sì, correggi». Corregge D607:
+
+- **Una copia preme sul mercato di quanto vale.** Venti coltellini da uno premono come una daga da venti.
+- Quanto gira una categoria, la scorta di un luogo e la pressione si leggono in **valore**, nella moneta di conto.
+- **Comprare e rivendere nello stesso luogo perde sempre lo scarto**, anche passando per merci diverse.
+
+---
+
+## D639 — Il mercato piccolo resta entro il costo del viaggio da quello grande
+
+L'autore (22/12) ha scelto fra le opzioni proposte: «Entro il costo del viaggio». Precisa D608 e D510:
+
+- **Un luogo che segue un mercato più grande tiene il suo prezzo finché non si scosta troppo.** Il margine è il costo del
+  viaggio fra i due: oltre, a qualcuno converrebbe portare la merce, e il prezzo si ferma lì.
+- Esempio: a Lumengarde una spada vale 50 e il viaggio pesa il 4%. A Fenn sta fra 48 e 52: se da sola varrebbe 40 sale a
+  48, se varrebbe 60 scende a 52.
+- **Ciò che il luogo produce, cerca o rincara conta ancora**, dentro il margine.
+- Un luogo lontanissimo ha un margine così largo che non cambia quasi nulla.
+
+---
+
+## D640 — Di uno scambio il giocatore non legge ciò che il suo personaggio non conosce
+
+L'autore (22/12) ha letto le 49 letture di chi ha costruito il motore economico. Alla proposta di confermarle tutte
+tranne la 5, e di correggere quella, ha risposto: «Sì, correggi la 5».
+
+- **Le letture 1–4 e 6–49 sono confermate**, e così la forma del giro: due numeri che il Master scrive, il peso di una
+  misura e il giro di una categoria (chiude ciò che D630 aveva rimandato).
+- **La 5 è corretta** (D354): il giocatore vede sempre il prezzo finale, ma non le righe che rivelano ciò che il suo
+  personaggio non conosce: il luogo della controparte, il suo regno, il Commercio. Precisa D605 e D629.
+
+---

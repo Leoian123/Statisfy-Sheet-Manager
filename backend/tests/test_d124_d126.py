@@ -84,7 +84,7 @@ def test_the_paladin_falls_and_the_aura_leaves_the_companions(client, master):
     """D124: l'origine muore (in scontro: va a terra) → lo status sparisce dai compagni, con `rimuovi`."""
     aura(client, master)
     sc = start(client, master, pg_ids=(1, 2, 3))
-    sc = adjust(client, master, sc, "p1", vivo=False)
+    sc = adjust(client, master, sc, "p1", hp=0)
     assert not any(nello_stato(sc, c) for c in ("p1", "p2", "p3"))
     assert not any(con_aura(client, master, i) for i in (1, 2, 3))
 

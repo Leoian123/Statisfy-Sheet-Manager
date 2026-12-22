@@ -19,7 +19,7 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from .. import png_nomi, preset
+from .. import png_nomi, preset, registro
 from .. import risposte as RISP
 from ..serialize import bearer_input, maxes_of, npc_input, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
@@ -141,7 +141,9 @@ def oggetti_ctx(db: Session) -> dict:
     return {"categorie": {c["id"]: c["archiviata"] for c in oggetti.categorie(db)},
             "statistiche": {s["id"]: s["codice"] for s in statistiche.definizioni(db) if not s["archiviata"]},
             "slot": [s["key"] for s in rules.slots()], "presi": sorted({catalogo.norm(n) for d in defs for n in (d["nome"], *d["alias"])}),
-            "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX}
+            "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX,
+            # D553: gli oggetti che il bottino di un incontro può indicare (non archiviati), per id
+            "nomi": {d["id"]: d["nome"] for d in defs if not d["archiviata"]}}
 
 
 def _png_potenza(db: Session):
@@ -372,7 +374,8 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
             if c is None:
                 raise HTTPException(404, "Personaggio non trovato.")
             try:
-                oggetti.dai(db, c, oggetto.voce_id, entry.get("qty") or 1)
+                oggetti.dai(db, c, oggetto.voce_id, entry.get("qty") or 1,
+                            causa=registro.Causa("forgia", autore_id=user.id))  # D609
             except oggetti.OggettoNonValido as ex:
                 raise HTTPException(422, str(ex)) from None
             messages.append(f"{c.name} riceve «{oggetto.voce.nome}» ×{entry.get('qty') or 1}.")

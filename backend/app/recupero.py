@@ -1,0 +1,339 @@
+"""**Il recupero di chi è indietro** (D541, D541-T; studio del tempo asincrono §2.7, §8).
+
+Un PG indietro recupera giocando il tempo che gli manca, oppure **saltando in avanti a forfait**: vive l'intervallo
+riposando, o con le sue routine approvate (R-2). Il salto lo chiede il giocatore e lo approva il Master (una
+richiesta di decisione «recupero», D13), che può ritoccare fin dove; il Master lo fa anche da sé. Non costa altro che
+il gioco perso.
+
+- **Il salto** (`salta`): dal presente del PG all'ora scelta. I blocchi delle sue routine in quell'intervallo
+  (`routine.blocchi_fra`) si vivono con il risolutore dei quanti (`routine.vivi_blocco`); il tempo di un blocco che i
+  passi non riempiono resta nel contesto della routine; il tempo fra un blocco e l'altro, e quello dopo uno stop, è
+  un riposo (il contesto con il flag `riposo`), che toglie gli status del riposo se dura almeno quanto il riposo
+  proposto da quel contesto. Il tempo del tavolo non vive le routine: solo il salto (D541).
+- **Il progresso** (D66, D381): gli usi contati nel salto diventano una richiesta «progresso_routine» per il Master,
+  con le volte di ogni abilità; il Master scrive quanti punti dà a ciascuna (`pg_abilita.avanza`, D89) e la accetta
+  in blocco.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import calendario as CAL
+from . import catalogo, decisioni, gruppi, presenti, risorse, serialize, tempo
+from . import gesto as G
+from . import inneschi as IN
+from . import pg_abilita as PA
+from . import portatore_motore as PM
+from . import routine as R
+from . import status_istanze as SI
+from . import uso as USO
+from .models import Character, PgAbilita, Routine, Ticket, User
+
+TIPO = "recupero"
+TIPO_PROGRESSO = "progresso_routine"
+PUNTI_MAX = 1000.0
+
+
+class RecuperoNonValido(ValueError):
+    """Il salto non si può fare (422)."""
+
+
+class ContenutoRecupero(BaseModel):
+    """Il salto che il Master approva: il PG e fin dove (un'ora dell'orologio). Ritoccato, vale il nuovo `fino_a`."""
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    fino_a: int = Field(ge=0)
+
+
+class RigaProgresso(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    istanza_id: int
+    abilita_id: int
+    nome: str = Field("", max_length=200)  # solo per mostrarla (D1): vale l'id
+    usi: int = Field(ge=1)
+    punti: float | None = Field(None, ge=0, le=PUNTI_MAX)
+
+
+class ContenutoProgresso(BaseModel):
+    """Il progresso che le routine del salto propongono: per ogni abilità le volte che il PG l'ha usata; il Master
+    scrive i punti (`punti`) e accetta in blocco."""
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    da: int
+    a: int
+    righe: list[RigaProgresso] = Field(min_length=1, max_length=200)
+
+
+def _durata(s: int) -> str:
+    return R.durata_testo(s)
+
+
+def _controlla(db: Session, pg: Character, fino_a) -> int:
+    if isinstance(fino_a, bool) or not isinstance(fino_a, int):
+        raise RecuperoNonValido("Fin dove: un'ora dell'orologio, in secondi di gioco.")
+    p0 = presenti.presente(db, pg)
+    if fino_a <= p0:
+        raise RecuperoNonValido(f"{pg.name} è già a quell'ora: si recupera solo in avanti.")
+    if pg.id in presenti.fermi(db):
+        raise RecuperoNonValido(f"{pg.name} è fermo nel tempo: il Master lo sblocca prima del salto.")
+    if risorse.contesto_riposo(db) is None:
+        raise RecuperoNonValido("Nel catalogo non c'è un contesto per il riposo: il salto non sa come far riposare.")
+    return p0
+
+
+def chiedi(db: Session, user: User, pg: Character, fino_a, motivazione: str = "") -> dict:
+    """**Il giocatore chiede il salto** (D541): una richiesta «recupero» per il Master; una richiesta di prima ancora
+    aperta per lo stesso PG si ritira. Il Master salta subito. Ritorna {richiesta_id} oppure {esito} (`salta`)."""
+    p0 = _controlla(db, pg, fino_a)
+    if user.role == "master":
+        return {"richiesta_id": None, "esito": salta(db, user, pg, fino_a)}
+    for tk in db.scalars(select(Ticket).where(Ticket.decisione_tipo == TIPO, Ticket.char_id == pg.id,
+                                              Ticket.status.in_(decisioni.APERTE))):
+        decisioni.ritira(db, tk, "Superata: c'è una richiesta di recupero nuova.")
+    testo = (f"{pg.name} è indietro e chiede di saltare in avanti di {_durata(fino_a - p0)}: vive quel tempo "
+             "riposando o con le sue routine approvate, e ne ha gli esiti (D541). Il Master può cambiare fin dove."
+             + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else ""))
+    tk = decisioni.proponi(db, TIPO, {"pg_id": pg.id, "fino_a": int(fino_a)}, autore_tipo="giocatore",
+                           autore_id=user.id, titolo=f"Recupero: {pg.name}", testo=testo[:5000], char_id=pg.id)
+    return {"richiesta_id": tk.id, "esito": None}
+
+
+# ---------------------------------------------------------------- R-2: vivere un blocco di routine (D541)
+
+def blocchi_fra(db: Session, pg: Character, da: int, a: int) -> list[tuple[Routine, int, int]]:
+    """**I blocchi che il PG vive in [da, a)** (D541): quelli delle sue routine approvate e pianificate, tagliati
+    sull'intervallo, senza quelli superati da un'altra routine (D390). In ordine; due blocchi che si sovrappongono
+    ancora (stessa priorità) non si vivono due volte: chi viene dopo parte dalla fine di chi viene prima."""
+    out = []
+    for r, i in R._pianificate(db, pg.id):
+        if R.stato(db, r) != "approvata":
+            continue
+        dur = int(i.durata_s)
+        for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, CAL.Finestra(max(0, da - dur), a, IN._adesso(db))):
+            ini, fin = max(ora, da), min(ora + dur, a)
+            if fin > ini and R._superata_da(db, r, ora, ora + dur) is None:
+                out.append((r, ini, fin))
+    out.sort(key=lambda x: (x[1], x[0].id))
+    fuori, fine = [], da
+    for r, ini, fin in out:
+        ini = max(ini, fine)
+        if fin > ini:
+            fuori.append((r, ini, fin))
+            fine = fin
+    return fuori
+
+
+def _sotto(db: Session, pg: Character, stop: list[dict]) -> str | None:
+    """La prima condizione di stop che scatta (D381): il nome della risorsa scesa sotto la sua percentuale."""
+    if not stop:
+        return None
+    valori = {x["id"]: x for x in risorse.pubbliche(db, serialize.bearer_input(pg))}
+    for s in stop:
+        x = valori.get(s["risorsa_id"])
+        if x is not None and x["max"] and float(x["value"]) * 100 < float(x["max"]) * s["sotto_pct"]:
+            return f"{x['name']} sotto il {s['sotto_pct']}%"
+    return None
+
+
+def _usa(db: Session, user: User, pg: Character, abilita_id: int) -> tuple[int | None, str | None]:
+    """Un passo usa la sua abilità con il gesto unico (D224), su di sé: (l'istanza personale che conta l'uso, None)
+    oppure (None, il perché non l'ha usata). Un'abilità che si usa su un nemico, senza una preda, non si usa."""
+    nome = catalogo.nome(db, abilita_id) or "l'abilità"
+    chi = {"tipo": "pg", "id": pg.id}
+    try:
+        chiave = next((a["id"] for a in G.abilita_di(db, user, chi) if USO.abilita_di_chiave(a["uso"]) == abilita_id),
+                      None)
+        if chiave is None:
+            return None, f"{pg.name} non ha «{nome}»"
+        g = G.prepara(db, user, chi, chiave, [])
+        if G._lato_abilita(g.ab) == "nemico":
+            return None, f"«{nome}» si usa su un nemico: senza una preda non si usa"
+        G.applica(db, user, g)
+    except G.GestoNonValido as ex:
+        return None, f"«{nome}» non usata: {ex}"
+    ist = PA.personale_di(db, PA.nodo_di(db, g.istanza), crea=True) if g.istanza is not None else None
+    return (ist.id if ist is not None else None), None
+
+
+def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int) -> dict:
+    """**Il risolutore dei quanti senza combattimento** (R-2, D381, D541): il PG ripete i passi della routine finché
+    il blocco ha tempo per il passo dopo. Un passo usa la sua abilità con il gesto unico (costi, ricariche, uso
+    contato nello storico al presente del PG, D540) e poi fa passare la sua durata nel contesto della routine
+    (`tempo.avanza_tempo`: rigenerazione, status, ricariche). Un passo con una preda aspetta R-4: salta, con un avviso.
+    Dopo ogni passo si guardano le condizioni di stop: se una scatta la routine si ferma lì.
+    Ritorna {routine_id, nome, giri, vissuto (i secondi vissuti dai passi), usi {istanza_id: volte}, fermata (il
+    perché, o None), avvisi}. Il tempo che resta del blocco lo fa vivere chi chiama."""
+    passi = sorted(r.passi, key=lambda p: p.ordine)
+    utili = [p for p in passi if p.specie_id is None and p.durata_s]
+    avvisi: list[str] = []
+    if any(p.specie_id is not None for p in passi):
+        avvisi.append(f"«{r.nome}»: i passi con una preda aspettano il combattimento delle routine (R-4) e sono saltati")
+    usi: Counter = Counter()
+    restano, giri, fermata = int(secondi), 0, None
+    while utili and fermata is None:
+        for p in utili:
+            if int(p.durata_s) > restano:
+                break
+            if p.abilita_id is not None:
+                ist, perche = _usa(db, user, pg, p.abilita_id)
+                if ist is not None:
+                    usi[ist] += 1
+                elif perche and perche not in avvisi:
+                    avvisi.append(perche)
+            tempo.avanza_tempo(db, [pg], int(p.durata_s), r.contesto_id)
+            restano -= int(p.durata_s)
+            fermata = _sotto(db, pg, list(r.stop or []))
+            if fermata is not None:
+                avvisi.append(f"«{r.nome}» si è fermata: {fermata}")
+                break
+        else:  # un giro intero: si ricomincia
+            giri += 1
+            continue
+        break  # il passo dopo non entra nel blocco, o la routine si è fermata
+    return {"routine_id": r.id, "nome": r.nome, "giri": giri, "vissuto": int(secondi) - restano, "usi": dict(usi),
+            "fermata": fermata, "avvisi": avvisi}
+
+
+
+# ---------------------------------------------------------------- il salto
+
+def mete(db: Session, pg: Character) -> dict:
+    """Ciò che il giocatore vede per scegliere fin dove saltare: il presente del PG e le mete proposte, l'ora del mondo
+    e il presente più avanti fra gli altri del suo gruppo, se sono più avanti di lui. Senza i presenti degli altri PG
+    uno per uno: quelli sono del Master (D470). {presente {ora, calendario}, mete [{nome, ora, calendario}],
+    in_attesa (la richiesta di recupero aperta, se c'è)}."""
+    p0 = presenti.presente(db, pg)
+    mete = []
+    ora = tempo.ora_di_gioco(db)
+    if ora > p0:
+        mete.append(("L'ora del mondo", ora))
+    g = gruppi.gruppo_di(db, pg)
+    if g is not None:
+        altri = [x["ora"] for x in presenti.presenti(db) if x["pg"].id != pg.id and gruppi.gruppo_di(db, x["pg"]) is not None
+                 and gruppi.gruppo_di(db, x["pg"]).voce_id == g.voce_id]
+        if altri and max(altri) > p0 and max(altri) != ora:  # se coincide con l'ora del mondo, basta quella
+            mete.append((f"Il gruppo ({g.voce.nome})", max(altri)))
+    aperta = db.scalar(select(Ticket.id).where(Ticket.decisione_tipo == TIPO, Ticket.char_id == pg.id,
+                                               Ticket.status.in_(decisioni.APERTE)))
+    cal = lambda t: tempo.calendario(db, t)["testo"]  # noqa: E731
+    return {"presente": {"ora": p0, "calendario": cal(p0)},
+            "mete": [{"nome": n, "ora": t, "calendario": cal(t)} for n, t in mete], "in_attesa": aperta}
+
+
+def _riposa(db: Session, pg: Character, secondi: int, rip: dict) -> list[str]:
+    if secondi <= 0:
+        return []
+    tempo.avanza_tempo(db, [pg], secondi, rip["id"])
+    if secondi < rip["secondi"]:
+        return []
+    return [x["nome"] for x in SI.dopo_riposo(db, pg) if not x.get("nascosto")]  # D53: i nascosti non si dicono
+
+
+def rientra(db: Session, pg: Character) -> None:
+    """**D569**: il PG rientra nella conta della frontiera. Se era fuori ed è indietro riparte da lì: vive riposando il
+    tempo che gli manca, solo sulla sua scheda (niente routine e niente progresso, a differenza di `salta`:
+    agirebbero in una storia già fissata), così la frontiera non torna indietro. Se nessun altro conta non c'è una
+    frontiera da raggiungere, e il PG resta al suo presente."""
+    f = None if presenti.riga(db, pg).in_conta else presenti.frontiera(db)  # lui è fuori: è quella degli altri
+    if f is not None and presenti.presente(db, pg) < f:
+        p0 = _controlla(db, pg, f)
+        _riposa(db, pg, f - p0, risorse.contesto_riposo(db))
+        PM.annota(pg, f"Rientra nella conta del tempo: {_durata(f - p0)} vissuti riposando.")
+    presenti.imposta_conta(db, pg, True)
+
+
+def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
+    """**Il salto a forfait** (D541): il PG vive dal suo presente a `fino_a` con le sue routine e riposando. `user` è
+    chi lo fa accadere (il Master che approva): agisce per il PG nei passi delle routine.
+    Ritorna {pg_id, da, a, routine: [esiti di `routine.vivi_blocco` con inizio e fine], riposo_s, tolti (gli status
+    tolti dal riposo), avvisi, richiesta_progresso_id}."""
+    p0 = _controlla(db, pg, fino_a)
+    rip = risorse.contesto_riposo(db)
+    ora, riposo, tolti, esiti, avvisi = p0, 0, [], [], []
+    usi: Counter = Counter()
+    for r, ini, fin in blocchi_fra(db, pg, p0, fino_a):
+        if ini > ora:
+            tolti += _riposa(db, pg, ini - ora, rip)
+            riposo += ini - ora
+        e = vivi_blocco(db, user, pg, r, fin - ini)
+        resto = fin - ini - e["vissuto"]
+        if resto > 0 and e["fermata"] is not None:  # fermata dallo stop: riposa
+            tolti += _riposa(db, pg, resto, rip)
+            riposo += resto
+        elif resto > 0:  # i passi non riempiono il blocco: il resto è ancora la routine
+            tempo.avanza_tempo(db, [pg], resto, r.contesto_id)
+        usi.update(e["usi"])
+        avvisi += [a for a in e["avvisi"] if a not in avvisi]
+        esiti.append({**e, "inizio": ini, "fine": fin, "usi": [{"istanza_id": k, "volte": v} for k, v in e["usi"].items()]})
+        ora = fin
+    if fino_a > ora:
+        tolti += _riposa(db, pg, fino_a - ora, rip)
+        riposo += fino_a - ora
+    arrivato = presenti.presente(db, pg)
+    if arrivato < fino_a:  # lo scarto massimo lo ha fermato a metà (D471)
+        avvisi.append(f"{pg.name} si è fermato nel tempo a metà del salto: lo scarto dalla frontiera è troppo grande.")
+    PM.annota(pg, f"Recupero a forfait: {_durata(arrivato - p0)} vissuti"
+                  + (f", {len(esiti)} blocchi di routine" if esiti else "") + ".")
+    tk = _proponi_progresso(db, user, pg, p0, arrivato, usi) if usi else None
+    db.flush()
+    return {"pg_id": pg.id, "da": p0, "a": arrivato, "routine": esiti, "riposo_s": riposo,
+            "tolti": list(dict.fromkeys(tolti)), "avvisi": avvisi,
+            "richiesta_progresso_id": tk.id if tk is not None else None}
+
+
+def _proponi_progresso(db: Session, user: User, pg: Character, da: int, a: int, usi: Counter) -> Ticket:
+    righe = []
+    for iid, volte in sorted(usi.items()):
+        r = db.get(PgAbilita, iid)
+        if r is not None:
+            righe.append({"istanza_id": iid, "abilita_id": r.abilita_id, "nome": catalogo.nome(db, r.abilita_id) or "",
+                          "usi": int(volte), "punti": None})
+    elenco = "; ".join(f"«{x['nome'] or 'abilità'}» {x['usi']} volte" for x in righe)
+    testo = (f"Nel recupero di {pg.name} ({_durata(a - da)}) le routine hanno usato: {elenco}. Scrivi i punti di "
+             "progresso di ciascuna (accetta con modifiche) e accetta tutto insieme (D66, D381).")
+    return decisioni.proponi(db, TIPO_PROGRESSO, {"pg_id": pg.id, "da": da, "a": a, "righe": righe},
+                             autore_tipo="sistema", autore_id=user.id, titolo=f"Progresso dalle routine: {pg.name}",
+                             testo=testo[:5000], char_id=pg.id, destinatario_id=pg.owner_id)
+
+
+def _decisore(db: Session, tk: Ticket) -> User:
+    u = db.get(User, tk.deciso_da) if tk.deciso_da is not None else None
+    if u is None:
+        raise decisioni.DecisioneNonValida("Manca chi decide.")
+    return u
+
+
+def _esegui(db: Session, tk: Ticket, c: ContenutoRecupero) -> dict:
+    pg = db.get(Character, c.pg_id)
+    if pg is None or pg.id != tk.char_id:
+        raise decisioni.DecisioneNonValida("Il personaggio della richiesta non c'è più.")
+    try:
+        return salta(db, _decisore(db, tk), pg, c.fino_a)
+    except RecuperoNonValido as e:
+        raise decisioni.DecisioneNonValida(str(e)) from None
+
+
+def _esegui_progresso(db: Session, tk: Ticket, c: ContenutoProgresso) -> dict:
+    date = [x for x in c.righe if x.punti]
+    if not date:
+        raise decisioni.DecisioneNonValida("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta.")
+    out = []
+    for x in date:
+        r = db.get(PgAbilita, x.istanza_id)
+        if r is None or r.pg_id != c.pg_id or r.abilita_id != x.abilita_id:
+            raise decisioni.DecisioneNonValida("Un'abilità della richiesta non è più del personaggio.")
+        try:
+            out.append(PA.avanza(db, r, x.punti))
+        except PA.IstanzaNonValida as e:
+            raise decisioni.DecisioneNonValida(str(e)) from None
+    return {"avanzamenti": out}
+
+
+decisioni.registra(TIPO, ContenutoRecupero, _esegui)
+decisioni.registra(TIPO_PROGRESSO, ContenutoProgresso, _esegui_progresso)

@@ -815,7 +815,37 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
     if not s2 and any(p.get("manca") for p in _png_scelti(d, ctx)):
         s2 = "un PNG scelto non è più nell'archivio: toglilo."
     s3 = "" if d.get("masterDiff") in (None, "", *R.DIFFICULTY_LABELS) else "difficoltà del Master non valida."
+    if not s3:
+        s3 = _bottino_errore(d, ctx)
     return [s0, s1, s2, s3]
+
+
+def _oggetti_nomi(ctx: dict) -> dict:
+    return dct(dct(ctx.get("oggetti")).get("nomi"))
+
+
+def _bottino_errore(d: dict, ctx: dict) -> str:
+    """D553: ogni riga del bottino indica un oggetto del catalogo, con una quantità valida."""
+    nomi, qmax = _oggetti_nomi(ctx), dct(ctx.get("oggetti")).get("quantita_max") or 9999
+    for i, x in enumerate(lst(d.get("bottino"))):
+        x = dct(x)
+        if as_int(x.get("oggetto_id"), 1, 10 ** 9) not in nomi:
+            return f"l'oggetto {i + 1} del bottino non è nel catalogo."
+        if as_int(x.get("quantita"), 1, qmax) is None:
+            return f"quantità dell'oggetto {i + 1} del bottino: da 1 a {qmax}."
+    return ""
+
+
+def bottino_incontro(d: dict) -> list[dict]:
+    """D553: il bottino dell'incontro, oggetti del catalogo per id con la quantità ({oggetto_id, quantita}); le righe
+    con lo stesso oggetto si sommano. Il controllo è di `encounter_check`."""
+    out: dict[int, int] = {}
+    for x in lst(d.get("bottino")):
+        x = dct(x)
+        i, q = as_int(x.get("oggetto_id"), 1, 10 ** 9), as_int(x.get("quantita"), 1, 10 ** 9)
+        if i is not None and q is not None:
+            out[i] = out.get(i, 0) + q
+    return [{"oggetto_id": i, "quantita": q} for i, q in out.items()]
 
 
 def encounter_compute(d: dict, ctx: dict) -> dict:
@@ -861,7 +891,8 @@ def encounter_build(d: dict, ctx: dict) -> dict:
         "party": [p["id"] for p in pcs], "level": lv, "creatures": cs, "png": png_incontro(d),
         "difficulty": {"label": label, "estimate": diff["label"], "ratio": diff["ratio"], "byMaster": bool(d.get("masterDiff"))},
         "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], da_exp, ctx.get("regole_exp"))["pct"] for p in pcs},
-        "loot": {"rarity": top, "weaponBase": list(R.rarity_info(top)["weapon_base"]), "profile": profile, "note": txt(d.get("lootNote"))},
+        "loot": {"rarity": top, "weaponBase": list(R.rarity_info(top)["weapon_base"]), "profile": profile, "note": txt(d.get("lootNote")),
+                 "items": bottino_incontro(d)},  # D553: gli oggetti; `note` resta il testo libero (contratto)
         "hooks": txt(d.get("hooks")),
         "summary": f"{txt(d.get('place'))} · {n_cr} {'creatura' if n_cr == 1 else 'creature'}"
                    f"{f' · {len(png_incontro(d))} PNG' if png_incontro(d) else ''} · {label}{'' if d.get('masterDiff') else ' (stima)'}"

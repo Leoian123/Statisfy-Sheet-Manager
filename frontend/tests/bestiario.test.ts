@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chiaveRarita, conNome, propostaTesto, specieDiNome, specieDiProprio, type SpecieProposta } from "../src/lib/bestiario.ts";
+import { chiaveRarita, concedeTesto, conNome, propostaTesto, specieDiNome, specieDiProprio, type SpecieProposta } from "../src/lib/bestiario.ts";
 
 const LUPO: SpecieProposta = { id: 7, nome: "Lupo delle nevi", alias: ["Lupo bianco"], livello_base: 3, rarita: "raro", rarita_nome: "Raro" };
 const OMBRA: SpecieProposta = { id: 8, nome: "Ombra", alias: [], livello_base: null, rarita: null, rarita_nome: "" };
@@ -57,4 +57,12 @@ test("la rarità di una bozza di prima diventa la chiave", () => {
   assert.equal(chiaveRarita("Non Comune", scala), "non_comune");
   assert.equal(chiaveRarita("non_comune", scala), "non_comune");
   assert.equal(chiaveRarita("Boh", scala), "Boh");
+});
+
+test("D546: la riga dell'incontro dice che cosa la specie concede ai suoi esemplari", () => {
+  const fiamma: SpecieProposta = { ...OMBRA, id: 10, nome: "Fiamma minore", concede: [
+    { oggetto_id: 1, nome: "Soffio di cenere", tipo: "abilita" }, { oggetto_id: 2, nome: "Morso", tipo: "abilita" },
+    { oggetto_id: 3, nome: "Pelle di brace", tipo: "status" }] };
+  assert.equal(concedeTesto(fiamma), "Abilità: Soffio di cenere, Morso · Status: Pelle di brace");
+  assert.equal(concedeTesto({ ...OMBRA, concede: [] }), "");
 });

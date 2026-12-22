@@ -1,7 +1,7 @@
 """Le sezioni del catalogo (`/api/catalogo`): statistiche, risorse, magia, status, bestiario."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from .. import elenchi, risorse, rules
 from .base import Forma, campo, forse
@@ -35,7 +35,7 @@ class StatisticaDef(VoceCatalogo):
     codice: str
     descrizione: str
     di_sistema: bool
-    flags: list[str] = campo("fra `fede`, `fortuna` e `autorita` (D364)")
+    flags: list[str] = campo("fra `fede`, `fortuna`, `autorita` (D364) e `commercio` (D606)")
     portatori: int = campo("quante schede la hanno")
 
 
@@ -78,6 +78,32 @@ class Elenchi(Forma):
     id: int = forse()
     tipi: list[TipoElenco]
     voci: list[ElencoVoce]
+
+
+class GrandezzaRegistro(Forma):
+    """D610: ciò che si legge del registro di un portatore, e che una voce del guadagno può sommare."""
+    chiave: str
+    nome: str
+
+
+class VoceGuadagnoDef(Forma):
+    """D610, D632: una voce del guadagno, con la formula come dato."""
+    id: int
+    nome: str
+    descrizione: str
+    formula: Any = campo("l'albero sulle grandezze del registro (app/derivate.py); vuoto = non definita (D6)")
+    formula_testo: str = campo("la formula da leggere; vuota = non definita")
+    pesi: dict[str, float] | None = campo("la formula come un peso per grandezza; vuoto = non è una somma di pesi, si "
+                                          "legge e si importa soltanto")
+    periodo_s: int | None = campo("quanto indietro guarda, in secondi di tempo di gioco; vuoto = da sempre")
+    abbozzo: bool
+    archiviata: bool
+
+
+class VociGuadagno(Forma):
+    id: int = forse()
+    voci: list[VoceGuadagnoDef]
+    grandezze: list[GrandezzaRegistro]
 
 
 class DotazioneDef(Forma):
@@ -435,6 +461,13 @@ class SezBestiario(Forma):
     taglie: list[str]
 
 
+class SpecieConcede(Forma):
+    """D546: un'abilità o uno status che la specie concede (`tipo`: «abilita» o «status»)."""
+    oggetto_id: int
+    nome: str
+    tipo: str
+
+
 class SpecieProposta(Forma):
     """Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel
     campo."""
@@ -445,3 +478,5 @@ class SpecieProposta(Forma):
     rarita: str | None
     rarita_nome: str
     taglia: str | None
+    concede: list[SpecieConcede] = campo("D546: le abilità e gli status che la specie concede ai suoi esemplari, "
+                                         "anche ai nemici di uno scontro")

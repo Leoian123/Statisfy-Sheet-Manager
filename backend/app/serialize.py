@@ -2,6 +2,7 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
+from . import portatore as PT
 from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, Creatura, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
@@ -142,6 +143,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         # finché il Master non assegna classe e razza, la scheda resta senza
         "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "",
         "classi": le_classi, "razza": razze.di(object_session(c), c),
+        "razza_storia": razze.storia(object_session(c), c),  # D554
         "level": c.level, "exp_pct": num_out(c.exp_pct),
         # D330, D333 (revisione 0071): la gilda e la reputazione si leggono dalle loro righe, nella forma di sempre
         **_regni_di(c), "pvp": c.pvp, "gilda": reputazione.gilda_di(object_session(c), c),
@@ -207,35 +209,40 @@ def _possedimento_breve(n: Npc) -> dict | None:
 
 
 def _persona(n: Npc) -> dict:
-    from . import persone, png_nomi  # import locali: leggono i portatori
-    db = object_session(n)
+    from . import personalita, persone, png_nomi  # import locali: leggono i portatori
+    db, sua = object_session(n), n
+    n = PT.corpo(n)
     sp = db.get(Creatura, n.specie_id) if n.specie_id is not None else None
     return {"si_trova": persone.si_trova_breve(db, n),
             "specie": {"id": sp.voce_id, "nome": sp.voce.nome} if sp is not None else None,
-            "alias": [png_nomi.alias_api(a) for a in png_nomi.di(db, n)]}
+            "alias": [png_nomi.alias_api(a) for a in png_nomi.di(db, sua)],
+            # D590: le personalità del PNG e quale è in scena
+            "personalita": personalita.per_api(db, sua)}
 
 
 def npc_out(n: Npc) -> dict:
     """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
     scritto prima del catalogo non c'è più)."""
-    nome = razze.nome_di(object_session(n), n) if n.razza_id is not None else ""
-    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "note", "last", "secret")} | {
-        "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
+    corpo = PT.corpo(n)  # D590: di una personalità livello, razza, titoli, classi e devozioni sono del suo corpo
+    nome = razze.nome_di(object_session(n), corpo) if corpo.razza_id is not None else ""
+    return {k: getattr(n, k) for k in ("id", "name", "place", "role", "note", "last", "secret")} | {
+        "level": corpo.level,
+        "race": nome, "razza": {"id": corpo.razza_id, "nome": nome} if corpo.razza_id is not None else None,
         # D496: dove sta, per id (facoltativo)
         "possedimento": _possedimento_breve(n),
         # D508: dove si trova adesso (in custodia, in arresto…), la specie da cui viene, gli altri nomi (il Master)
         **_persona(n),
         "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n),
-        "devozioni": devozione.di(object_session(n), n),  # D137: gli dei di cui è devoto
+        "devozioni": devozione.di(object_session(n), corpo),  # D137: gli dei di cui è devoto
         # D282: titoli e classi, come per un PG (la classe attuale è l'ultima)
-        "titoli": titoli.di(object_session(n), n), "classi": classi.di(object_session(n), n)}
+        "titoli": titoli.di(object_session(n), corpo), "classi": classi.di(object_session(n), corpo)}
 
 
 def scheda_di(n: Npc) -> dict | None:
     """La scheda della sezione PNG con nome, livello, ruolo e luogo presi dalle colonne (stanno in un posto solo)."""
     if not n.scheda:
         return None
-    return {**n.scheda, "nome": n.name, "livello": n.level, "ruolo": n.role, "luogo": n.place,
+    return {**n.scheda, "nome": n.name, "livello": PT.corpo(n).level, "ruolo": n.role, "luogo": n.place,
             "dettaglio": n.dettaglio, "db_id": n.id}
 
 

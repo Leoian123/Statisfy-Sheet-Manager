@@ -50,10 +50,11 @@ from sqlalchemy import JSON, Boolean, Float, Integer, String, Table, and_, delet
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import catalogo, mech, modificatori, regole, tipi_voce
+from . import catalogo, mech, modificatori, oggetti, regole, tipi_voce
 from . import derivate as DV
 from . import rarita as RA
 from . import tabelle_nomi as TN
+from . import voci_guadagno as VG
 from .db import Base
 from .models import _STATI_VOCE, _TIPI_VOCE
 
@@ -72,7 +73,8 @@ TIPI_FUORI = ("regno",)
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
           "scala_reputazione", "calendario", "preset", "tipo_legame", "rarita", "slot",
-          "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze")
+          "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze",
+          "voce_guadagno")  # D610 (revisione 0154)
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -125,7 +127,7 @@ ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazion
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
 FUORI = frozenset((
-    "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "characters", "npcs", "issues", "forge_entries", "scontri",
+    "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "talento_livello", "characters", "npcs", "issues", "forge_entries", "incontro_bottino", "offerta_dono", "razza_evento", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
     "mappa_persone", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "portatore", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
@@ -136,7 +138,7 @@ FUORI = frozenset((
     "missione_report", "missione_reputazione",
     "regno", "regno_popolo", "regno_culto", "regno_mercato", "regno_cambio", "regno_relazione", "possedimento",
     "possedimento_misura", "possedimento_posizione", "vassallaggio", "seggio", "seggio_elettore", "rango",
-    "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto",
+    "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto", "istantanea",
     "sessione_tavolo", "routine", "routine_passo", "slot_grimorio", "incantesimo_visto",
     "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
     "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo
@@ -145,9 +147,15 @@ FUORI = frozenset((
     "novita_vista", "novita",  # D497 (revisione 0116): ciò che il giocatore ha visto e le sue novità, stato del tavolo
     "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
     "mezzo_viaggio", "distanza",  # D510 (revisione 0124): le strade fra i possedimenti, dati del mondo come loro
+    "png_incontrato",  # D586 (revisione 0144): i PNG che un PG ha incontrato, stato del tavolo
+    "ricordo",  # D587 (revisione 0145): ciò che un PG o un PNG ha visto, stato del tavolo
     "png_alias",  # D508 (revisione 0125): gli altri nomi di un PNG, stato del portatore come il suo nome
     "mappa_posizione",  # D533 (revisione 0133): dove un utente ha messo i nodi della mappa dei legami
     "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato
+    "scambio_riga",  # D619 (revisione 0150): le righe del prezzo di uno scambio avvenuto
+    "pressione", "pressione_ritocco",  # D607 (revisione 0153): la pressione dei mercati e le sue correzioni
+    "costo_medio",  # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
+    "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")
@@ -707,6 +715,11 @@ class _Importa:
                 t = _t(tipo)
                 attuale = dict(self.db.execute(select(t).where(t.c.voce_id == vid)).mappings().one())
                 valori = self.riga(t, dati, salta=("voce_id", "sottotipo"), esistente=attuale)
+                if tipo == "voce_guadagno" and valori.get("formula") is not None:
+                    try:
+                        VG.valida(valori["formula"])
+                    except VG.VoceGuadagnoNonValida as ex:
+                        raise _Errore(str(ex)) from None
                 if tipo == "abilita" and "mech" in valori and valori["mech"] is not None:
                     _, errs = mech.parse(valori["mech"])
                     if errs:
@@ -1186,7 +1199,8 @@ def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = F
         # apre la transazione vera; i SAVEPOINT delle voci stanno dentro e il rollback finale li toglie tutti.
         r = _t("regola")
         db.execute(update(r).where(r.c.chiave.is_(None)).values(valore=r.c.valore))
-        imp.esegui()
+        with oggetti.se_cambiano_le_monete(db):  # il file può spostare le categorie degli oggetti
+            imp.esegui()
         rapporto = imp.rapporto(False)
         if applica and not rapporto["errori"]:
             db.commit()

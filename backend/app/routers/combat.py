@@ -44,7 +44,7 @@ def _store(c, combat, resources, clear_death=True):
 
 def _righe_status(esito: dict) -> list[str]:
     """Ciò che gli status addosso hanno fatto in questo turno, per il registro della plancia (che legge anche il
-    giocatore): gli HP tolti o dati da ogni danno o cura a turno (D48), «a terra», gli status terminati. Uno status
+    giocatore): gli HP tolti o dati da ogni danno o cura a turno (D48), «inerme», gli status terminati. Uno status
     nascosto non viene nominato (D53): i suoi HP compaiono senza il nome, la sua fine non si scrive."""
     righe = []
     altro = 0.0
@@ -58,7 +58,7 @@ def _righe_status(esito: dict) -> list[str]:
     if altro:
         righe.append(f"{rules.fmt_delta(altro)} HP.")
     if esito.get("a_terra"):
-        righe.append("HP a zero: il personaggio è a terra.")
+        righe.append("HP a zero: il personaggio è inerme.")
     finiti = [x["nome"] for x in esito.get("scaduti") or [] if not x.get("nascosto")]
     if finiti:
         righe.append(f"Status terminati: {', '.join(finiti)}.")

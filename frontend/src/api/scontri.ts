@@ -10,7 +10,9 @@ export type ActiveStatus = Risposte["ActiveStatus"];
  *  serve solo per etichette ed evocazioni. */
 /** D502: lo status che il Master mette dal segnalino: vuota la durata = quella suggerita dallo status. */
 export interface StatusScontro { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
-export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean;
+export interface AdjustPatch { /** D550: facoltativo, il registro lo mostra */ motivo?: string; hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number;
+  /** «Rialza»: solo vero. Chi cade lo dice la vita a 0; «A terra» è uno status (D559) */
+  vivo?: true;
   /** D433: interrompe il lancio in corso del combattente */
   interrompi?: boolean }
 export type ParadigmNode = Risposte["ParadigmNode"];
@@ -67,6 +69,7 @@ export type Battle = Risposte["Battle"];
 export type RollRequestSpec = Risposte["RollRequestSpec"];
 export type ParadigmCheck = Risposte["ParadigmCheck"];
 export type BattlePreview = Risposte["BattlePreview"];
+export type BattleTargets = Risposte["BattleTargets"];
 export type BattleCandidates = Risposte["BattleCandidates"];
 /** D508: un PNG dell'archivio che entra nello scontro, dalla parte indicata. */
 export interface PngScontro { id: number; lato: "alleati" | "nemici" }
@@ -81,9 +84,6 @@ export const conGrado = (grado_lancio: number | null | undefined): { grado_lanci
 export type RigaExp = Risposte["RigaExp"];
 export type NemicoChiusura = Risposte["NemicoChiusura"];
 export type EsitoNemico = Risposte["EsitoNemico"];
-export const ESITI_NEMICO: { v: EsitoNemico; t: string }[] = [
-  { v: "abbattuto", t: "Abbattuto" }, { v: "catturato", t: "Catturato" }, { v: "arreso", t: "Si è arreso" }, { v: "fuggito", t: "Fuggito" },
-];
 export type BottinoDisponibile = Risposte["BottinoDisponibile"];
 export type AnteprimaRicompense = Risposte["AnteprimaRicompense"];
 export interface RigaBottino { a: number; istanza_id?: number; oggetto_id?: number; quantita?: number | null }
@@ -120,11 +120,18 @@ export const battleApi = {
     request<Battle>("POST", `/scontri/${enc(id)}/azione`,
       { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}) }),
   /** D401: un incantesimo dato al momento, al posto di `abilita`. L'anteprima è di tutti; l'azione la fa il Master. */
+  /** D224, D401: chi l'improvvisato può scegliere come bersaglio adesso (lo dice il motore; le altre abilità lo
+   *  portano in `CombatAbility.bersagli`). */
+  targetsImp: (id: number, attore: string, improvvisato: Definizione) =>
+    request<BattleTargets>("POST", `/scontri/${enc(id)}/bersagli`, { attore, improvvisato }),
   previewImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
     request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, improvvisato, bersagli }),
   actImp: (id: number, version: number, attore: string, improvvisato: Definizione, bersagli: string[],
            tiri: Record<string, number> = {}, forza = false) =>
     request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, improvvisato, bersagli, tiri, forza }),
+  /** D543: il giocatore chiede al Master di lanciare l'improvvisato che ha composto (una richiesta, non un'azione). */
+  chiediImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/improvvisato/chiedi`, { attore, improvvisato, bersagli }),
   react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = []) =>
     request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>

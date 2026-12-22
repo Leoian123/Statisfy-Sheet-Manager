@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Scontro oggi: i comandi si spostano</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=JetBrains+Mono&amp;display=swap">
+<style>
+body{margin:0;background:#0c0e16}
+.app{font-family:'IBM Plex Sans',system-ui,sans-serif;color:#e6e8f2;font-size:14px}
+.win{background:#131726;border:2px solid #3b4470;border-radius:8px;padding:8px 10px;box-sizing:border-box;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;border:1px solid #2a3150;background:#191e31;font-size:13px;white-space:nowrap}
+.chip.cur{border-color:#e3b55a;color:#e3b55a;font-weight:600}.chip.foe{border-color:#7a3a4a}
+.ci{display:flex;justify-content:space-between;align-items:center;min-height:32px;padding:3px 8px;border:0;border-radius:4px;background:transparent;color:#e6e8f2;font:600 14px 'Chakra Petch',sans-serif;text-align:left;width:100%;box-sizing:border-box}
+.ci.on{background:#8f6ff222;box-shadow:inset 3px 0 0 #e3b55a}
+.btn{font:600 13px 'Chakra Petch',sans-serif;padding:7px 14px;border-radius:6px;border:1px solid #3b4470;background:#191e31;color:#e6e8f2;cursor:pointer;min-height:36px}
+.btn.pri{background:#e3b55a;color:#120f1f;border-color:#e3b55a;min-width:9em}
+.tok{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border-radius:10px;border:1px solid transparent;background:transparent;color:#e6e8f2;font:inherit;font-size:13px;cursor:pointer}
+.sp{width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:700 16px 'Chakra Petch',sans-serif;border:2px solid #3b4470;background:#131726}
+.sp.foe{border-color:#7a3a4a}.sp.sel{border-color:#e35d5d;box-shadow:0 0 0 3px #e35d5d55}
+.hpb{width:64px;height:5px;border-radius:9px;background:#191e31;border:1px solid #2a3150;overflow:hidden}
+.mut{color:#8b91ad}.xs{font-size:12px}.mono{font-family:'JetBrains Mono',monospace}.gold{color:#e3b55a}
+.sb{font:600 13px 'IBM Plex Sans',sans-serif;padding:7px 12px;border-radius:999px;border:1px solid #3b4470;background:#131726;color:#e6e8f2;cursor:pointer;min-height:36px}
+.sb[aria-pressed="true"]{background:#e3b55a;color:#120f1f;border-color:#e3b55a}
+.srow{display:grid;grid-template-columns:1fr 1.1fr 1.1fr;gap:10px;align-items:center;padding:3px 4px;font-size:13px}
+</style>
+</helmet>
+<div class="app" ref="{{ setRoot }}" style="width: 1280px; height: 1440px; box-sizing: border-box; padding: 24px 24px 24px 24px; position: relative; overflow: hidden; background: #0c0e16; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px">
+<h1 style="margin: 0; font: 700 26px 'Chakra Petch', sans-serif; color: #e3b55a">Oggi: ogni evento spinge giù i comandi</h1>
+<sc-if value="{{ moved }}" hint-placeholder-val="{{ false }}"><span style="font: 600 15px 'JetBrains Mono', monospace; color: #e35d5d">«Passa» si è spostato di {{ shiftText }}</span></sc-if>
+<sc-if value="{{ still }}" hint-placeholder-val="{{ true }}"><span style="font: 600 15px 'JetBrains Mono', monospace; color: #4fc28f">«Passa» è al suo posto</span></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span class="xs mut">Simula un evento:</span>
+<sc-for list="{{ toggles }}" as="t" hint-placeholder-count="7"><button type="button" class="sb" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}">{{ t.label }}</button></sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #2a3150; padding-top: 14px">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font: 700 15px 'Chakra Petch', sans-serif; color: #e3b55a; letter-spacing: .06em">Round 4</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0">
+<sc-for list="{{ turns }}" as="c" hint-placeholder-count="7"><span class="{{ c.cls }}">{{ c.nome }} <small class="mut mono">{{ c.ini }}</small></span></sc-for>
+</div>
+<button type="button" class="btn">Registro</button>
+<button type="button" class="btn">Master ▾</button>
+</div>
+<sc-if value="{{ eff }}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip" style="border-color: #e3b55a; color: #e3b55a">✹ Parola che Esplode · Ronvael · 2t</span><span class="chip" style="border-color: #8f6ff2">Silenzio · 1r</span></div></sc-if>
+<sc-if value="{{ reaz }}" hint-placeholder-val="{{ false }}"><div style="border: 1px solid #e3b55a; background: #e3b55a14; border-radius: 6px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap"><span class="mono gold xs">[REAZIONE]</span><span>Fiamma minore A lancia Cenere calda su Selene: Selene può reagire.</span><button type="button" class="btn">Scudo di gruppo</button><button type="button" class="btn">Lascia</button></div></sc-if>
+
+<div style="display: grid; grid-template-columns: {{ cols }}; gap: 12px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: center; min-height: 190px; padding: 14px; border-radius: 10px; border: 1px solid #2a3150; background: #191e31; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center">
+<sc-for list="{{ foes }}" as="f" hint-placeholder-count="3"><button type="button" class="tok"><span class="{{ f.spCls }}">{{ f.ini }}</span><span>{{ f.nome }}</span><span class="hpb"><span style="display: block; height: 100%; background: #e35d5d; width: {{ f.hp }}"></span></span><sc-if value="{{ f.sel }}" hint-placeholder-val="{{ false }}"><span class="xs" style="color: #e35d5d; font-weight: 600">bersaglio</span></sc-if></button></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, max-content); gap: 6px 14px; justify-content: end">
+<sc-for list="{{ party }}" as="p" hint-placeholder-count="4"><button type="button" class="tok" style="flex-direction: row"><span class="sp" style="width: 40px; height: 40px">{{ p.ini }}</span><span>{{ p.nome }}</span></button></sc-for>
+</div>
+</div>
+<sc-if value="{{ scheda }}" hint-placeholder-val="{{ false }}"><div class="win" style="display: flex; flex-direction: column; gap: 8px"><b>Vis · Lv 9 · Nemico</b><span class="xs mut">Vita: Ferito · Status: Cenere calda (2t) · Marchio (17 g)</span><span class="xs mut">Resistenze, statistiche e abilità: la scheda completa del combattente, alta 200–300 px.</span><div style="height: 120px; border: 1px dashed #2a3150; border-radius: 6px"></div><div style="display: flex; gap: 6px"><button type="button" class="btn">Correggi</button><button type="button" class="btn">Rivela a…</button><button type="button" class="btn">Chiudi</button></div></div></sc-if>
+<div style="display: grid; grid-template-columns: minmax(0,1.6fr) minmax(120px,.7fr) minmax(0,1fr); gap: 8px; align-items: stretch">
+<div class="win"><sc-for list="{{ party }}" as="p" hint-placeholder-count="4"><div class="srow"><b>{{ p.nome }}</b><span class="mono xs mut">HP {{ p.hpt }}</span><span class="mono xs mut">MP {{ p.mpt }}</span></div></sc-for></div>
+<div class="win" style="display: flex; flex-direction: column; gap: 1px"><span class="xs mut" style="padding: 0 6px 4px">Selene</span><button type="button" class="ci">Attacca</button><button type="button" class="ci on">▶ Magia</button><button type="button" class="ci">Abilità</button><button type="button" class="ci">Oggetti</button><button type="button" class="ci">Pet</button><button type="button" class="ci">Improvvisa</button><button type="button" class="ci" ref="{{ setPassa }}" style="outline: 2px solid #e35d5d; outline-offset: -2px">Passa</button></div>
+<div class="win" style="display: flex; flex-direction: column; gap: 1px"><button type="button" class="ci">Cura Minore <small class="mono mut">20 MP</small></button><button type="button" class="ci">Mano che Rialza <small class="mono mut">⏳2</small></button><button type="button" class="ci">Scudo di gruppo <small class="mono mut">60 MP</small></button><button type="button" class="ci on">▶ Luce che brucia <small class="mono mut">35 MP</small></button></div>
+</div>
+<div class="win" style="border-color: #e3b55a; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; min-height: 3em"><b>Selene</b> → {{ preview }}</span>
+<div style="display: flex; gap: 6px; justify-content: flex-end"><button type="button" class="btn">Indietro</button><button type="button" class="btn">Tiro io i dadi</button><button type="button" class="btn pri">Conferma</button></div>
+</div>
+</div>
+<sc-if value="{{ log }}" hint-placeholder-val="{{ false }}"><aside class="win" style="display: flex; flex-direction: column; gap: 6px"><b style="font-family: 'Chakra Petch', sans-serif">Registro</b><sc-for list="{{ logLines }}" as="l" hint-placeholder-count="5"><span class="xs"><span class="mono mut">R4</span> {{ l }}</span></sc-for></aside></sc-if>
+</div>
+</div>
+
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; right: 40px; top: {{ toastTop }}; width: 320px; border: 1px solid #e3b55a; background: #131726; border-radius: 8px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.5)"><span class="mono gold xs">[SISTEMA]</span> Ricevuto: Aurum +50. L'avviso resta sopra i pulsanti per circa 10 s.</div></sc-if>
+<sc-if value="{{ ghost }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position: absolute; left: {{ gLeft }}; top: {{ gTop }}; width: {{ gWidth }}; height: {{ gHeight }}; border: 2px dashed #e35d5d; border-radius: 4px; box-sizing: border-box; pointer-events: none"></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1440}}'>
+class Component extends DCLogic {
+  measure() {
+    const el = this.passaEl, root = this.rootEl;
+    if (!el || !root) return;
+    const r = root.getBoundingClientRect(), b = el.getBoundingClientRect();
+    const k = root.offsetWidth ? r.width / root.offsetWidth : 1;
+    const top = Math.round((b.top - r.top) / k), left = Math.round((b.left - r.left) / k);
+    const s = this.state || {};
+    if (!s.base) { this.setState({ base: { top: top, left: left, w: Math.round(b.width / k), h: Math.round(b.height / k) }, shift: 0 }); return; }
+    const shift = top - s.base.top;
+    if (shift !== s.shift) this.setState({ shift: shift });
+  }
+  componentDidMount() { setTimeout(() => this.measure(), 300); }
+  componentDidUpdate() { this.measure(); }
+  renderVals() {
+    const s = this.state || {};
+    const on = (k) => !!s[k];
+    const flip = (k) => () => this.setState({ [k]: !s[k] });
+    const defs = [["eff", "Un effetto in attesa"], ["reaz", "Una reazione da decidere"], ["scheda", "Clic su un combattente"], ["ent", "Entrano due guardiani"], ["sel", "Scelgo il bersaglio"], ["lunga", "Anteprima su 3 bersagli"], ["log", "Apro il Registro"], ["toast", "Arriva un avviso"]];
+    const toggles = defs.map(([k, label]) => ({ label: label, on: on(k), pick: flip(k) }));
+    const base = [["Steve", 31], ["Vis", 28, 1], ["Ronvael", 24], ["Fiamma minore A", 19, 1], ["Selene", 17, 0, 1], ["Fiamma minore B", 12, 1], ["Lumen", 9]];
+    if (on("ent")) base.splice(3, 0, ["Guardiano dell'archivio", 22, 1], ["Guardiano della soglia", 14, 1]);
+    const turns = base.map(([n, i, foe, cur]) => ({ nome: n, ini: i, cls: "chip" + (foe ? " foe" : "") + (cur ? " cur" : "") }));
+    const foesN = [["Vis", "VI", "62%"], ["Fiamma minore A", "FA", "40%"], ["Fiamma minore B", "FB", "75%"]];
+    if (on("ent")) foesN.push(["Guardiano dell'archivio", "GA", "90%"], ["Guardiano della soglia", "GS", "100%"]);
+    const foes = foesN.map(([n, i, hp], j) => { const sel = on("sel") && (j === 0 || (on("lunga") && j < 3)); return { nome: n, ini: i, hp: hp, sel: sel, spCls: "sp foe" + (sel ? " sel" : "") }; });
+    const party = [["Steve", "ST", "2.835", "300"], ["Ronvael", "RO", "1.794", "1.969"], ["Selene", "SE", "3.000", "1.990"], ["Lumen", "LU", "140", "190"]].map(([n, i, h, m]) => ({ nome: n, ini: i, hpt: h, mpt: m }));
+    const preview = on("lunga")
+      ? "Vis, Fiamma minore A, Fiamma minore B · Luce che brucia · Vis: 342–546 Fuoco · Fiamma minore A: 120–198 Fuoco · Fiamma minore B: 120–198 Fuoco · di colpire: Vis 71%, Fiamma minore A 74%, Fiamma minore B 74%"
+      : on("sel") ? "Vis · Luce che brucia · 342–546 Fuoco · 71% di colpire" : "tocca un bersaglio sul campo · Luce che brucia";
+    const shift = s.shift || 0;
+    const g = s.base;
+    return {
+      toggles: toggles, turns: turns, foes: foes, party: party, preview: preview,
+      eff: on("eff"), reaz: on("reaz"), scheda: on("scheda"), log: on("log"), toast: on("toast"),
+      cols: on("log") ? "minmax(0,1fr) 300px" : "minmax(0,1fr)",
+      logLines: ["Selene cura Ronvael: +54 PF.", "Vis attacca Steve: 530 danni. Critico di Vis!", "Master: Fiamma minore B — HP 230", "Steve passa.", "Ronvael lancia Coro su 3 bersagli."],
+      moved: shift !== 0, still: shift === 0, shiftText: (shift > 0 ? "+" : "") + shift + " px",
+      ghost: !!g && shift !== 0, gLeft: g ? g.left + "px" : "0", gTop: g ? g.top + "px" : "0", gWidth: g ? g.w + "px" : "0", gHeight: g ? g.h + "px" : "0",
+      toastTop: g ? (g.top + 150) + "px" : "640px",
+      setPassa: (el) => { this.passaEl = el; }, setRoot: (el) => { this.rootEl = el; }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -32,11 +32,12 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Iterable, Iterator
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from . import concessioni as CN
 from . import memo
+from . import portatore as PT
 from .models import Appartenenza, Character, CreaturaIstanza, Npc, Possedimento, Rango, Voce
 
 ORGANIZZAZIONE = "regno"
@@ -71,9 +72,22 @@ def _portatori(db: Session, righe: Iterable[Appartenenza]) -> list:
     for a in righe:
         p = (db.get(Character, a.pg_id) if a.pg_id is not None else db.get(Npc, a.npc_id) if a.npc_id is not None
              else db.get(CreaturaIstanza, a.creatura_id))
-        if p is not None:
+        p = PT.corpo(p)  # D590: ciò che si concede a una personalità va al suo corpo
+        if p is not None and p not in out:
             out.append(p)
     return out
+
+
+def _chi_riceve(db: Session, p: Any) -> list[int]:
+    """Gli id da cui il portatore riceve: i suoi e, di un PNG, quelli delle sue personalità (D590); di una personalità
+    nessuno, perché riceve il corpo."""
+    if not isinstance(p, Npc):
+        return [p.id]
+    return [x.id for x in PT.tutte(p)] if p.corpo_id is None else []
+
+
+def _corpi(npcs: Iterable[Npc]) -> list[Npc]:
+    return list(dict.fromkeys(PT.corpo(n) for n in npcs))
 
 
 # ---------------------------------------------------------------- organizzazione e rango
@@ -84,9 +98,10 @@ def _org_detenute(db: Session, p: Any) -> list[dict]:
     if not ids:
         return []
     q = (select(Appartenenza.regno_id, Appartenenza.entrato_at, Voce.nome).join(Voce, Voce.id == Appartenenza.regno_id)
-         .where(col == p.id, Appartenenza.regno_id.in_(ids)).order_by(Appartenenza.id))
-    return [{"voce_id": rid, "tipo": ORGANIZZAZIONE, "nome": nome, "acquisito_at": at or ""}
-            for rid, at, nome in db.execute(q)]
+         .where(or_(*(col == i for i in _chi_riceve(db, p)), False), Appartenenza.regno_id.in_(ids))
+         .order_by(Appartenenza.id))
+    return list({rid: {"voce_id": rid, "tipo": ORGANIZZAZIONE, "nome": nome, "acquisito_at": at or ""}
+                 for rid, at, nome in db.execute(q)}.values())
 
 
 def _org_detentori(db: Session, rid: int) -> list:
@@ -108,7 +123,8 @@ def _rango_detenute(db: Session, p: Any) -> list[dict]:
     if not ids:
         return []
     q = (select(Appartenenza.rango_id, Appartenenza.entrato_at)
-         .where(col == p.id, Appartenenza.rango_id.in_(ids)).order_by(Appartenenza.id))
+         .where(or_(*(col == i for i in _chi_riceve(db, p)), False), Appartenenza.rango_id.in_(ids))
+         .order_by(Appartenenza.id))
     return [{"voce_id": None, "esterna": ("rango_id", rid), "tipo": RANGO, "nome": _nome_rango(db, rid),
              "acquisito_at": at or ""} for rid, at in db.execute(q)]
 
@@ -143,11 +159,12 @@ def contenuti(db: Session, pids: Iterable[int]) -> set[int]:
 def _luoghi(db: Session, p: Any) -> dict[str, list[int]]:
     """{stato: [id dei possedimenti]} di un portatore. **Chi vive in un luogo vive anche in ogni luogo che lo contiene**
     (D525: il quartiere e la città, `catena`); dove si trova è il luogo scritto. Oggi solo un PNG li ha."""
-    if not isinstance(p, Npc):
+    if not isinstance(p, Npc) or p.corpo_id is not None:
         return {}
     out: dict[str, list[int]] = {}
-    if p.possedimento_id is not None:
-        out[VIVE] = catena(db, p.possedimento_id)
+    vive = [i for x in PT.tutte(p) if x.possedimento_id is not None for i in catena(db, x.possedimento_id)]  # D590
+    if vive:
+        out[VIVE] = list(dict.fromkeys(vive))
     if p.si_trova_id is not None:
         out[SI_TROVA] = [p.si_trova_id]
     return out
@@ -171,13 +188,13 @@ def _pos_detenute(db: Session, p: Any) -> list[dict]:
 def _pos_detentori_in(db: Session, pid: int, stato: str) -> list:
     """Chi vive nel possedimento (anche in un luogo che vi sta dentro, D525) o vi si trova."""
     if stato == VIVE:
-        return list(db.scalars(select(Npc).where(Npc.possedimento_id.in_(contenuti(db, [pid]))).order_by(Npc.id)))
-    return list(db.scalars(select(Npc).where(Npc.si_trova_id == pid).order_by(Npc.id)))
+        return _corpi(db.scalars(select(Npc).where(Npc.possedimento_id.in_(contenuti(db, [pid]))).order_by(Npc.id)))
+    return list(db.scalars(select(Npc).where(Npc.si_trova_id == pid, Npc.corpo_id.is_(None)).order_by(Npc.id)))
 
 
 def _pos_detentori(db: Session, pid: int) -> list:
-    return list(db.scalars(select(Npc).where(or_(Npc.possedimento_id.in_(contenuti(db, [pid])), Npc.si_trova_id == pid))
-                           .order_by(Npc.id)))
+    return _corpi(db.scalars(select(Npc).where(or_(
+        Npc.possedimento_id.in_(contenuti(db, [pid])), and_(Npc.si_trova_id == pid, Npc.corpo_id.is_(None)))).order_by(Npc.id)))
 
 
 def _nome_possedimento(db: Session, pid: int) -> str:
@@ -206,8 +223,8 @@ def _tipo_detenute(db: Session, p: Any) -> list[dict]:
 def _tipo_detentori_in(db: Session, tid: int, stato: str) -> list:
     luoghi = list(db.scalars(select(Possedimento.id).where(Possedimento.tipo_id == tid)))
     if stato == VIVE:  # D525: anche chi vive in un luogo dentro un possedimento di quel tipo
-        return list(db.scalars(select(Npc).where(Npc.possedimento_id.in_(contenuti(db, luoghi))).order_by(Npc.id)))
-    return list(db.scalars(select(Npc).where(Npc.si_trova_id.in_(luoghi)).order_by(Npc.id)))
+        return _corpi(db.scalars(select(Npc).where(Npc.possedimento_id.in_(contenuti(db, luoghi))).order_by(Npc.id)))
+    return list(db.scalars(select(Npc).where(Npc.si_trova_id.in_(luoghi), Npc.corpo_id.is_(None)).order_by(Npc.id)))
 
 
 def _tipo_detentori(db: Session, tid: int) -> list:
@@ -279,11 +296,14 @@ def in_attivita(db: Session, portatori: Iterable[Any], contesto_id: int) -> Iter
 # ---------------------------------------------------------------- i cambi
 
 @contextmanager
-def cambio(db: Session, *portatori: Any, applicata_da: int | None = None) -> Iterator[list[str]]:
+def cambio(db: Session, *portatori: Any, applicata_da: int | None = None, com_e: bool = False) -> Iterator[list[str]]:
     """**Ciò che il portatore detiene sta per cambiare** (entra o esce da un'organizzazione, cambia rango, vive o si
     trova altrove): dopo il blocco riceve ciò che le fonti nuove consegnano e le vincolate si allineano
-    (`concessioni.dopo_il_cambio`). Se nessuna fonte del mondo concede nulla non legge niente. Rende le note."""
+    (`concessioni.dopo_il_cambio`). Se nessuna fonte del mondo concede nulla non legge niente. Rende le note.
+    Di una personalità cambia ciò che ha il corpo (D590); `com_e` = i portatori come sono indicati, per chi separa una
+    personalità dal suo corpo."""
     note: list[str] = []
+    portatori = portatori if com_e else tuple(dict.fromkeys(PT.corpo(p) for p in portatori))
     chi = [p for p in portatori if isinstance(p, (Character, Npc, CreaturaIstanza)) and p.id is not None]
     if not chi or not qualcuna(db):
         yield note

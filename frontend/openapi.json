@@ -2143,6 +2143,52 @@
     }
    }
   },
+  "/api/catalogo/voci-guadagno": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VociGuadagno"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VociGuadagno"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/voci-guadagno/{voce_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VociGuadagno"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/characters": {
    "get": {
     "responses": {
@@ -2888,6 +2934,247 @@
     }
    }
   },
+  "/api/economia/guadagno": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guadagno"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/luoghi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LuogoScambio"
+         },
+         "type": "array"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/merce": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Merce"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/categorie/{cid}": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/misure/{mid}": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/pressione": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Mondo"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/mondo/ricostruisci": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RicostruzioneMercato"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/registro": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Registro"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/ricchezza": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ricchezza"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scadenze": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scadenze"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scadenza"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scadenze/{iid}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scadenza"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scadenze/{iid}/registra": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScadenzaRegistrata"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/economia/scambi/{sid}/annulla": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnnullamentoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/famigli/fonti/{esemplare_id}": {
    "get": {
     "responses": {
@@ -3483,6 +3770,22 @@
     }
    }
   },
+  "/api/gesto/improvvisato/chiedi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GestoRichiesta"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/gruppi": {
    "get": {
     "responses": {
@@ -4021,6 +4324,61 @@
     }
    }
   },
+  "/api/legami/incontri": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IncontroPng"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IncontroPng"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/legami/incontri/{incontro_id}": {
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/IncontroPng"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/legami/persone": {
    "post": {
     "responses": {
@@ -4196,6 +4554,25 @@
     }
    }
   },
+  "/api/luoghi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/LuogoNoto"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/missioni": {
    "get": {
     "responses": {
@@ -4359,6 +4736,22 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Missione"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/missioni/obiettivi/{oid}/fatto": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ticket"
         }
        }
       }
@@ -4780,6 +5173,22 @@
     }
    }
   },
+  "/api/offerte/anteprima": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnteprimaScambio"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/offerte/destinatari": {
    "get": {
     "responses": {
@@ -4805,6 +5214,38 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/OfferteNuovoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/offerte/{oid}/anteprima": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnteprimaScambio"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/offerte/{oid}/prezzo": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnteprimaScambio"
         }
        }
       }
@@ -5438,6 +5879,68 @@
     }
    }
   },
+  "/api/png/schede/{npc_id}/identita": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngAliasToltoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/png/schede/{npc_id}/in-scena": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngAliasToltoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/png/schede/{npc_id}/personalita": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngSchedeSiTrovaScrittoEsito"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PngSchedeSiTrovaScrittoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/png/schede/{npc_id}/promuovi": {
    "post": {
     "responses": {
@@ -5592,6 +6095,36 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/QuadroPresenti"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/presenti/{pg_id}/recupero": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecuperoMete"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecuperoRisposta"
         }
        }
       }
@@ -6768,6 +7301,95 @@
     }
    }
   },
+  "/api/ricordi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Ricordo"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/archivi/{org_id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArchivioOrganizzazione"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/archivi/{org_id}/leggi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArchivioOrganizzazione"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/ascoltatori": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Ascoltatore"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ricordi/esistenze": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Esistenza"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/rules": {
    "get": {
     "responses": {
@@ -6914,6 +7536,22 @@
     }
    }
   },
+  "/api/scontri/{sid}/bersagli": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BattleTargets"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/scontri/{sid}/chiudi": {
    "post": {
     "responses": {
@@ -6995,6 +7633,22 @@
    }
   },
   "/api/scontri/{sid}/fine-turno": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Battle"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/scontri/{sid}/improvvisato/chiedi": {
    "post": {
     "responses": {
      "200": {
@@ -7457,6 +8111,36 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SezTalenti"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/talenti-livello": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalentiLivelloEsito"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TalentiLivelloEsito"
         }
        }
       }
@@ -9360,6 +10044,13 @@
        }
       ]
      },
+     "bersagli": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399)."
+     },
      "usi_per_ricarica": {
       "type": "integer",
       "description": "Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre."
@@ -10102,6 +10793,61 @@
      "tipo"
     ]
    },
+   "AnnullaScambio": {
+    "properties": {
+     "si_puo": {
+      "type": "boolean",
+      "description": "chi legge lo può annullare adesso"
+     },
+     "motivo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "perché non si può"
+     },
+     "contrario": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScambioContrario"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando non è più l'ultimo: lo scambio contrario da proporre"
+     }
+    },
+    "type": "object",
+    "required": [
+     "si_puo",
+     "motivo",
+     "contrario"
+    ]
+   },
+   "AnnullamentoEsito": {
+    "properties": {
+     "scambio": {
+      "$ref": "#/components/schemas/ScambioRegistro",
+      "description": "l'annullamento, che è uno scambio"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambio",
+     "note"
+    ]
+   },
    "AnteprimaExp": {
     "properties": {
      "quanta": {
@@ -10175,6 +10921,21 @@
       },
       "type": "array"
      },
+     "bottino_incontro": {
+      "items": {
+       "$ref": "#/components/schemas/BottinoIncontro"
+      },
+      "type": "array"
+     },
+     "vittoria": {
+      "type": "boolean"
+     },
+     "esiti": {
+      "items": {
+       "$ref": "#/components/schemas/EsitoNemicoChiusura"
+      },
+      "type": "array"
+     },
      "destinatari": {
       "items": {
        "$ref": "#/components/schemas/Breve"
@@ -10193,9 +10954,147 @@
      "nemici",
      "exp",
      "bottino",
+     "bottino_incontro",
+     "vittoria",
+     "esiti",
      "destinatari"
     ],
     "description": "D408: ciò che la chiusura di uno scontro darebbe (GET /api/scontri/{id}/ricompense)."
+   },
+   "AnteprimaScambio": {
+    "properties": {
+     "agisce": {
+      "$ref": "#/components/schemas/OffertaDa"
+     },
+     "controparte": {
+      "$ref": "#/components/schemas/OffertaA"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = non c'è, o il PG di chi legge non lo conosce (D640)"
+     },
+     "luogo_scritto": {
+      "type": "boolean",
+      "description": "il luogo lo ha scritto il Master; altrimenti è quello della controparte"
+     },
+     "scarto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScartoScambio"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = il PG di chi legge non conosce il Commercio dell'altro (D640)"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceScambio"
+      },
+      "type": "array"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/RigaPrezzo"
+      },
+      "type": "array"
+     },
+     "prezzo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il conguaglio prima dell'arrotondamento: più di zero = paga chi agisce; vuoto = non c'è un prezzo stimato"
+     },
+     "paga": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "incassa": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pagamento": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PagamentoScambio"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "impedisce": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "senza_prezzo": {
+      "type": "boolean"
+     },
+     "prezzo_visto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "cambiato": {
+      "type": "boolean",
+      "description": "il prezzo si scosta da quello visto oltre la tolleranza"
+     },
+     "si_puo": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "agisce",
+     "controparte",
+     "luogo",
+     "luogo_scritto",
+     "scarto",
+     "voci",
+     "righe",
+     "prezzo",
+     "paga",
+     "incassa",
+     "pagamento",
+     "impedisce",
+     "senza_prezzo",
+     "prezzo_visto",
+     "cambiato",
+     "si_puo"
+    ],
+    "description": "D619: che cosa succederebbe eseguendo lo scambio. Non è stato scritto nulla."
    },
    "AnteprimaUso": {
     "properties": {
@@ -10398,6 +11297,73 @@
     "required": [
      "cid",
      "tipo",
+     "nome"
+    ]
+   },
+   "ArchivioOrganizzazione": {
+    "properties": {
+     "organizzazione": {
+      "$ref": "#/components/schemas/Ascoltatore"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceArchivio"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "organizzazione",
+     "voci"
+    ]
+   },
+   "Arretrato": {
+    "properties": {
+     "richiesta_id": {
+      "type": "integer"
+     },
+     "importo": {
+      "type": "number"
+     },
+     "motivo": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "richiesta_id",
+     "importo",
+     "motivo",
+     "at"
+    ],
+    "description": "Un pagamento non avvenuto: la richiesta aperta che il Master decide (D624)."
+   },
+   "Ascoltatore": {
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "pg",
+       "npc",
+       "creatura",
+       "organizzazione"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
      "nome"
     ]
    },
@@ -11078,6 +12044,47 @@
      "calendario": {
       "$ref": "#/components/schemas/AvvisoInnescoCalendario"
      },
+     "da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto"
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "residuo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "avviso": {
       "type": "string"
      }
@@ -11107,6 +12114,10 @@
      "pubblico",
      "avvisa",
      "calendario",
+     "da",
+     "a",
+     "oggetto",
+     "residuo",
      "avviso"
     ],
     "description": "Un innesco scattato, con il testo dell'avviso."
@@ -11565,6 +12576,13 @@
       },
       "type": "object",
       "description": "D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti)."
+     },
+     "improvvisati": {
+      "items": {
+       "$ref": "#/components/schemas/ImprovvisatoInAttesa"
+      },
+      "type": "array",
+      "description": "D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue)."
      }
     },
     "type": "object",
@@ -11744,6 +12762,10 @@
      },
      "level": {
       "type": "integer"
+     },
+     "corpo_id": {
+      "type": "integer",
+      "description": "D590: il PNG che ha il corpo; lui stesso se non è una personalità di un altro"
      }
     },
     "type": "object",
@@ -11833,6 +12855,13 @@
       },
       "type": "object",
       "description": "D506: per bersaglio, la probabilità di colpirlo (la soglia del d100 del motore), sempre accanto al danno."
+     },
+     "critico": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "description": "D555: per bersaglio, la probabilità di un critico (la soglia del d100 del critico), accanto a quella di colpire."
      }
     },
     "type": "object",
@@ -12007,6 +13036,21 @@
      "turni",
      "fonte",
      "lato"
+    ]
+   },
+   "BattleTargets": {
+    "properties": {
+     "bersagli": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`)."
+     }
+    },
+    "type": "object",
+    "required": [
+     "bersagli"
     ]
    },
    "BersaglioMod": {
@@ -12545,6 +13589,26 @@
      "nome",
      "creatura_id"
     ]
+   },
+   "BottinoIncontro": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ],
+    "description": "D553: un oggetto del bottino dell'incontro della Forgia."
    },
    "BozzaImprovvisata": {
     "properties": {
@@ -13682,6 +14746,33 @@
     },
     "type": "object"
    },
+   "CategoriaGiro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "giro": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "valore al giorno per un luogo della taglia di riferimento; vuoto = non è di mercato"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "giro"
+    ]
+   },
    "CategoriaOggetto": {
     "properties": {
      "id": {
@@ -13768,6 +14859,22 @@
      "skill"
     ]
    },
+   "CausaMovimento": {
+    "type": "string",
+    "enum": [
+     "master",
+     "giocatore",
+     "offerta",
+     "ricompensa",
+     "missione",
+     "concessione",
+     "uso",
+     "richiesta",
+     "forgia",
+     "scambio",
+     "rettifica"
+    ]
+   },
    "Character": {
     "properties": {
      "id": {
@@ -13803,6 +14910,13 @@
        }
       ],
       "description": "La razza del catalogo (null finché il Master non la sceglie)."
+     },
+     "razza_storia": {
+      "items": {
+       "$ref": "#/components/schemas/RazzaCambio"
+      },
+      "type": "array",
+      "description": "D554: i cambi di razza, dal più recente, con i nomi di allora."
      },
      "level": {
       "type": "integer"
@@ -13972,7 +15086,14 @@
       "type": "string"
      },
      "next_talent_level": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -13984,6 +15105,7 @@
      "classe",
      "classi",
      "razza",
+     "razza_storia",
      "level",
      "exp_pct",
      "regno_di_partenza",
@@ -15062,6 +16184,13 @@
        }
       ]
      },
+     "bersagli": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399)."
+     },
      "usi_per_ricarica": {
       "type": "integer",
       "description": "Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre."
@@ -15240,7 +16369,7 @@
      },
      "stato_vita": {
       "type": "string",
-      "description": "D371, D506: la vita a parole (il nome della fascia del Master, o «A terra»), per chi non la vede esatta."
+      "description": "D371, D506: la vita a parole (il nome della fascia del Master, o «Inerme»), per chi non la vede esatta."
      },
      "vita_pct": {
       "type": "integer",
@@ -17611,6 +18740,66 @@
      "prove_ok"
     ]
    },
+   "CosaMossa": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "ricevuto": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "ricevuto"
+    ]
+   },
+   "CostoDiCioCheHa": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "copie": {
+      "type": "integer",
+      "description": "dal costo noto"
+     },
+     "medio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto è costata in media una copia"
+     },
+     "ignote": {
+      "type": "integer",
+      "description": "copie il cui costo non è definito (D6)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "copie",
+     "medio",
+     "ignote"
+    ]
+   },
    "CreaInBloccoEsito": {
     "properties": {
      "png": {
@@ -18240,7 +19429,12 @@
      "missione",
      "evento",
      "routine",
-     "ramo"
+     "ramo",
+     "recupero",
+     "progresso_routine",
+     "improvvisato",
+     "passo_missione",
+     "pagamento"
     ]
    },
    "Definizione": {
@@ -19424,6 +20618,45 @@
      "soglia"
     ]
    },
+   "DonoOfferta": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "voce_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tipo": {
+      "type": "string"
+     },
+     "tipo_nome": {
+      "type": "string"
+     },
+     "durata_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "voce_id",
+     "nome",
+     "tipo",
+     "tipo_nome",
+     "durata_s"
+    ],
+    "description": "D554: una voce del catalogo che l'offerta dà, oltre agli oggetti (razza, titolo, talento, status…)."
+   },
    "DotazioneDef": {
     "properties": {
      "id": {
@@ -19667,7 +20900,7 @@
      "danno",
      "a_terra"
     ],
-    "description": "Ciò che fa una fascia quando il backlash avviene (D395): `lancio` 1 va a segno, fra 0 e 1 ridotto, 0 fallisce;\n`danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia va a terra."
+    "description": "Ciò che fa una fascia quando il backlash avviene (D395): `lancio` 1 va a segno, fra 0 e 1 ridotto, 0 fallisce;\n`danno` = quante volte la gravità toglie vita a chi lancia; `a_terra` = chi lancia resta inerme."
    },
    "EffettoMod": {
     "type": "string",
@@ -19956,7 +21189,7 @@
      },
      "stato_vita": {
       "type": "string",
-      "description": "D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta."
+      "description": "D371: la vita a parole (Illeso, Ferito, Gravemente ferito, Inerme), per chi non la vede esatta."
      },
      "vista": {
       "additionalProperties": {
@@ -20441,6 +21674,22 @@
      "valore"
     ]
    },
+   "Esistenza": {
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "testo"
+    ],
+    "description": "D596: una cosa di cui sa solo che c'è, non che cosa."
+   },
    "EsitoAperto": {
     "type": "string",
     "enum": [
@@ -20834,8 +22083,33 @@
      "abbattuto",
      "catturato",
      "arreso",
-     "fuggito"
+     "fuggito",
+     "allenamento"
     ]
+   },
+   "EsitoNemicoChiusura": {
+    "properties": {
+     "esito": {
+      "$ref": "#/components/schemas/EsitoNemico"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "fattore": {
+      "type": "number"
+     },
+     "vinto": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "esito",
+     "nome",
+     "fattore",
+     "vinto"
+    ],
+    "description": "D506, D553: un esito di un nemico, con la parte dell'EXP che vale e se è una vittoria."
    },
    "EsitoPng": {
     "properties": {
@@ -20882,6 +22156,9 @@
      },
      "contato": {
       "type": "integer"
+     },
+     "pagamento": {
+      "$ref": "#/components/schemas/PagamentoInnesco"
      }
     },
     "type": "object",
@@ -21596,7 +22873,80 @@
      "nome",
      "soglia"
     ],
-    "description": "Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra»."
+    "description": "Una fascia vale sopra la sua soglia (in % della vita massima); quella a 100 a vita piena; a 0 HP si è «Inerme»."
+   },
+   "FattoGuadagno": {
+    "properties": {
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = un movimento fuori da uno scambio: un dono del Master, un bottino"
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "causa_nome": {
+      "type": "string"
+     },
+     "controparte": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = il mondo, o chi non c'è più"
+     },
+     "cose": {
+      "items": {
+       "$ref": "#/components/schemas/CosaMossa"
+      },
+      "type": "array"
+     },
+     "grandezze": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaGuadagno"
+      },
+      "type": "array"
+     },
+     "voci": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "description": "le voci a cui conta, per id"
+     },
+     "fuori": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambio_id",
+     "ora_gioco",
+     "causa_nome",
+     "controparte",
+     "cose",
+     "grandezze",
+     "voci",
+     "fuori"
+    ],
+    "description": "Uno scambio, o un movimento fuori da uno scambio, com'è contato per chi si legge."
    },
    "Finale": {
     "properties": {
@@ -23512,6 +24862,18 @@
      "id"
     ]
    },
+   "GestoRichiesta": {
+    "properties": {
+     "ticket_id": {
+      "type": "integer",
+      "description": "D543: la richiesta `improvvisato` aperta per il Master."
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticket_id"
+    ]
+   },
    "Giudizio": {
     "type": "string",
     "enum": [
@@ -23570,6 +24932,22 @@
      "vows"
     ],
     "description": "`domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»)."
+   },
+   "GrandezzaRegistro": {
+    "properties": {
+     "chiave": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chiave",
+     "nome"
+    ],
+    "description": "D610: ciò che si legge del registro di un portatore, e che una voce del guadagno può sommare."
    },
    "Grimorio": {
     "properties": {
@@ -23836,6 +25214,61 @@
      "nome"
     ]
    },
+   "Guadagno": {
+    "properties": {
+     "adesso": {
+      "type": "integer",
+      "description": "il presente di chi si legge, da cui si contano i periodi"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceGuadagnoLetta"
+      },
+      "type": "array"
+     },
+     "fatti": {
+      "items": {
+       "$ref": "#/components/schemas/FattoGuadagno"
+      },
+      "type": "array",
+      "description": "dal più recente"
+     },
+     "altri": {
+      "type": "integer",
+      "description": "quanti fatti più vecchi non sono nell'elenco; i valori li contano lo stesso"
+     },
+     "costi": {
+      "items": {
+       "$ref": "#/components/schemas/CostoDiCioCheHa"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "adesso",
+     "voci",
+     "fatti",
+     "altri",
+     "costi"
+    ],
+    "description": "D610: il guadagno di un portatore, riletto dal registro."
+   },
+   "IdNome": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome"
+    ]
+   },
    "Immagine": {
     "properties": {
      "id": {
@@ -24025,6 +25458,28 @@
      "visti"
     ]
    },
+   "ImprovvisatoInAttesa": {
+    "properties": {
+     "ticket_id": {
+      "type": "integer",
+      "description": "La richiesta `improvvisato` aperta (D543)."
+     },
+     "combattente_id": {
+      "type": "string",
+      "description": "Chi lo lancerebbe, la chiave nello stato."
+     },
+     "nome": {
+      "type": "string",
+      "description": "Il nome dato all'incantesimo."
+     }
+    },
+    "type": "object",
+    "required": [
+     "ticket_id",
+     "combattente_id",
+     "nome"
+    ]
+   },
    "InBloccoEsito": {
     "properties": {
      "cambiati": {
@@ -24050,6 +25505,45 @@
      "apertura",
      "chiusura"
     ]
+   },
+   "IncontroPng": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "pg_id": {
+      "type": "integer"
+     },
+     "pg": {
+      "type": "string"
+     },
+     "npc_id": {
+      "type": "integer"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "l'ora di gioco del PG al primo incontro, in secondi"
+     },
+     "modo": {
+      "type": "string",
+      "description": "scontro, gesto o presentato"
+     },
+     "come": {
+      "type": "string",
+      "description": "il modo, come si mostra"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "pg_id",
+     "pg",
+     "npc_id",
+     "ora",
+     "modo",
+     "come"
+    ],
+    "description": "D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri)."
    },
    "InneschiConcessioniScrittoEsito": {
     "properties": {
@@ -24275,6 +25769,47 @@
      },
      "calendario": {
       "$ref": "#/components/schemas/InnescoCalendario"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto"
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ParteInnesco"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "residuo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -24301,7 +25836,11 @@
      "durata_s",
      "pubblico",
      "avvisa",
-     "calendario"
+     "calendario",
+     "da",
+     "a",
+     "oggetto",
+     "residuo"
     ]
    },
    "InnescoCalendario": {
@@ -25224,6 +26763,10 @@
       "type": "boolean",
       "description": "segreto rivelato a chi guarda"
      },
+     "segreto_ignoto": {
+      "type": "boolean",
+      "description": "D596: chi guarda sa che c'è un segreto, non quale"
+     },
      "version": {
       "type": "integer"
      },
@@ -25246,6 +26789,7 @@
      "visibile_a",
      "segreto",
      "scoperto",
+     "segreto_ignoto",
      "version",
      "updated_at"
     ]
@@ -25531,6 +27075,37 @@
      "frazione"
     ]
    },
+   "LuogoNoto": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null = ne ha solo sentito dire, e non sa di quale luogo si parlasse"
+     },
+     "nome": {
+      "type": "string",
+      "description": "«????» se ne conosce qualcosa ma non il nome"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/LuogoVoce"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "voci"
+    ]
+   },
    "LuogoPartenza": {
     "properties": {
      "id": {
@@ -25554,6 +27129,96 @@
      "tipo"
     ],
     "description": "Un luogo da cui si può partire (`GET /api/regni/partenza/luoghi`, D527)."
+   },
+   "LuogoScambio": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "regno": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "regno"
+    ]
+   },
+   "LuogoVoce": {
+    "properties": {
+     "campo": {
+      "type": "string",
+      "enum": [
+       "",
+       "dove",
+       "governo",
+       "numeri"
+      ]
+     },
+     "campo_nome": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string",
+      "description": "ciò che ne sa, a quel grado; vuoto se ne sa solo il nome"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "il giorno a cui vale: il suo presente se lo vede adesso, altrimenti quando l'ha visto o il giorno che dichiara chi gliel'ha detto"
+     },
+     "adesso": {
+      "type": "boolean",
+      "description": "lo vede adesso, aggiornato"
+     },
+     "saputo": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando gliel'hanno detto; null se l'ha visto"
+     },
+     "come": {
+      "type": "string"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "campo",
+     "campo_nome",
+     "testo",
+     "ora",
+     "adesso",
+     "saputo",
+     "come",
+     "da"
+    ],
+    "description": "Una cosa che sa di una parte del luogo."
    },
    "Maledizione": {
     "properties": {
@@ -26109,7 +27774,8 @@
      "pct_hp",
      "pct_danno",
      "pct_eccesso",
-     "potenza"
+     "potenza",
+     "voce_guadagno"
     ]
    },
    "MechCdUnit": {
@@ -26293,6 +27959,7 @@
      "azione_nemica",
      "dopo_abilita",
      "soglia_hp",
+     "scambio_concluso",
      "passivo"
     ]
    },
@@ -26354,6 +28021,13 @@
       "description": "molt «statistica» (D193): la statistica di chi usa che la formula legge (il codice o il nome; il server la salva per id) e il coefficiente (vuoto = 1): il valore si moltiplica per coefficiente × statistica."
      },
      "coeff": {
+      "type": "number"
+     },
+     "voce": {
+      "type": "string",
+      "description": "base «voce_guadagno» (D634): la voce del guadagno di chi usa che la formula legge (`voce:<id>`); il valore è 1 per ogni `ogni` interi, mai sotto `min` e, se c'è, mai sopra `max`."
+     },
+     "ogni": {
       "type": "number"
      }
     },
@@ -26948,6 +28622,163 @@
      "entrato_at"
     ],
     "description": "Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha)."
+   },
+   "MercatoRiga": {
+    "properties": {
+     "luogo": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "categoria": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "taglia": {
+      "type": "number",
+      "description": "la taglia del luogo: la somma pesata delle sue misure che contano"
+     },
+     "giro": {
+      "type": "number",
+      "description": "valore della merce al giorno, nella moneta di conto"
+     },
+     "scorta": {
+      "type": "number",
+      "description": "il giro dei giorni di scorta, in valore"
+     },
+     "pressione": {
+      "type": "number",
+      "description": "valore della merce comprata (più di zero) o venduta (meno di zero) e non ancora riassorbita"
+     },
+     "spostamento": {
+      "type": "number",
+      "description": "di quanto il prezzo è spostato adesso, in percentuale, fra −tetto e +tetto"
+     },
+     "torna_in": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "fra quanti secondi di gioco la pressione è riassorbita; vuoto = non ce n'è"
+     },
+     "segue": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MercatoSeguito"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = il luogo fa mercato da solo"
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoPressione"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "luogo",
+     "categoria",
+     "taglia",
+     "giro",
+     "scorta",
+     "pressione",
+     "spostamento",
+     "torna_in",
+     "segue",
+     "ritocco"
+    ],
+    "description": "Il mercato di una categoria in un luogo, adesso (D607)."
+   },
+   "MercatoSeguito": {
+    "properties": {
+     "luogo": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "ore": {
+      "type": "number",
+      "description": "le ore di viaggio dal mercato grande a qui, con il mezzo più veloce"
+     },
+     "ritorno": {
+      "type": "number"
+     },
+     "sopra": {
+      "type": "number",
+      "description": "di quanto, al massimo, qui una merce vale più che lì, in percentuale"
+     },
+     "sotto": {
+      "type": "number",
+      "description": "di quanto, al massimo, qui una merce vale meno che lì, in percentuale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "luogo",
+     "ore",
+     "ritorno",
+     "sopra",
+     "sotto"
+    ],
+    "description": "Il mercato più grande che un luogo segue (D608, D639)."
+   },
+   "Merce": {
+    "properties": {
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/MerceVoce"
+      },
+      "type": "array"
+     },
+     "ricchezza": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ricchezza"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo per chi decide per quella parte"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci",
+     "ricchezza"
+    ],
+    "description": "Ciò che una parte può dare in uno scambio (D622: di un PNG il giocatore vede la borsa, non ciò che indossa)."
+   },
+   "MerceVoce": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "moneta": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "moneta"
+    ]
    },
    "Mezzo": {
     "properties": {
@@ -28528,6 +30359,33 @@
      "valore"
     ]
    },
+   "MisuraTaglia": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "peso": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = la misura non conta per la taglia"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "peso"
+    ]
+   },
    "Modificatore": {
     "properties": {
      "id": {
@@ -28759,6 +30617,47 @@
      "sostituisce"
     ]
    },
+   "Mondo": {
+    "properties": {
+     "ora": {
+      "type": "integer",
+      "description": "l'ora dell'orologio del mondo a cui la pressione è calcolata"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/MercatoRiga"
+      },
+      "type": "array"
+     },
+     "misure": {
+      "items": {
+       "$ref": "#/components/schemas/MisuraTaglia"
+      },
+      "type": "array"
+     },
+     "categorie": {
+      "items": {
+       "$ref": "#/components/schemas/CategoriaGiro"
+      },
+      "type": "array"
+     },
+     "regole": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ora",
+     "righe",
+     "misure",
+     "categorie",
+     "regole"
+    ],
+    "description": "D607: i mercati del mondo, e ciò che il Master scrive per farli (pesi, giri, le regole)."
+   },
    "MonetaDiConto": {
     "properties": {
      "moneta": {
@@ -28848,6 +30747,117 @@
      "valore"
     ]
    },
+   "MonetaScambio": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ]
+   },
+   "MovimentoRegistro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di una copia in quel momento, nella moneta di conto; vuoto = non definito (D6)"
+     },
+     "causa": {
+      "$ref": "#/components/schemas/CausaMovimento"
+     },
+     "causa_nome": {
+      "type": "string"
+     },
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "da",
+     "a",
+     "valore",
+     "causa",
+     "causa_nome",
+     "scambio_id",
+     "ora_gioco",
+     "at"
+    ],
+    "description": "Una riga del registro (D609): quante copie di che cosa, da chi a chi (vuoto = il mondo, D605), per quale\ncausa e a quale valore."
+   },
    "NemicoChiusura": {
     "properties": {
      "cid": {
@@ -28897,7 +30907,7 @@
         "type": "null"
        }
       ],
-      "description": "D506: come è finito; il Master lo cambia. Catturato e arreso valgono come abbattuto, fuggito 0 EXP."
+      "description": "D506, D553: come è finito; il Master lo cambia. Ogni esito vale la parte dell'EXP che dice `esiti`."
      },
      "fuggito": {
       "type": "boolean"
@@ -28973,6 +30983,13 @@
       },
       "type": "array",
       "description": "PNG, vista del Master: persone dei giocatori collegate"
+     },
+     "personalita": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "D590, PNG: le sue personalità. Del giocatore, quelle che il PG sa essere la stessa persona e che il nodo unisce; del Master, tutte, ognuna con il suo nodo."
      },
      "gettone": {
       "anyOf": [
@@ -29196,6 +31213,17 @@
       },
       "type": "array",
       "description": "D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»)."
+     },
+     "personalita": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Personalita"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D589: solo se il PNG ne ha più di una."
      },
      "role": {
       "type": "string"
@@ -29463,6 +31491,64 @@
       },
       "type": "array"
      },
+     "doni": {
+      "items": {
+       "$ref": "#/components/schemas/DonoOfferta"
+      },
+      "type": "array"
+     },
+     "rimandata_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai"
+     },
+     "al_prezzo": {
+      "type": "boolean",
+      "description": "D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il luogo scritto dal Master; vuoto = quello della controparte"
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoOfferta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il ritocco del Master al valore di mercato"
+     },
+     "prezzo_visto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D619: il conguaglio visto da chi offre (più di zero = paga lui)"
+     },
+     "resto_mancante_accettato": {
+      "type": "boolean",
+      "description": "D616: chi offre, se paga lui, accetta che il resto non torni tutto"
+     },
      "missione": {
       "anyOf": [
        {
@@ -29513,6 +31599,7 @@
      "da",
      "a",
      "voci",
+     "doni",
      "missione",
      "nota",
      "stato",
@@ -29891,6 +31978,64 @@
       },
       "type": "array"
      },
+     "doni": {
+      "items": {
+       "$ref": "#/components/schemas/DonoOfferta"
+      },
+      "type": "array"
+     },
+     "rimandata_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D554: quando il destinatario l'ha rimandata (resta aperta); vuoto = mai"
+     },
+     "al_prezzo": {
+      "type": "boolean",
+      "description": "D619: il conguaglio lo calcola il programma, e accettare è eseguire lo scambio"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il luogo scritto dal Master; vuoto = quello della controparte"
+     },
+     "ritocco": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RitoccoOfferta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D605: il ritocco del Master al valore di mercato"
+     },
+     "prezzo_visto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D619: il conguaglio visto da chi offre (più di zero = paga lui)"
+     },
+     "resto_mancante_accettato": {
+      "type": "boolean",
+      "description": "D616: chi offre, se paga lui, accetta che il resto non torni tutto"
+     },
      "missione": {
       "anyOf": [
        {
@@ -29947,6 +32092,7 @@
      "da",
      "a",
      "voci",
+     "doni",
      "missione",
      "nota",
      "stato",
@@ -31104,6 +33250,191 @@
     ],
     "description": "Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice, colore e aspetto vengono\ndalla definizione. `turno` = quanto cambia a fine turno di scontro (null = in combattimento non si rigenera;\nnegativo = si disperde). I valori arrivano esatti, con i decimali: si arrotondano solo qui, quando si mostrano."
    },
+   "PagamentoEsito": {
+    "properties": {
+     "per_volta": {
+      "type": "number"
+     },
+     "scatti": {
+      "type": "integer"
+     },
+     "totale": {
+      "type": "number",
+      "description": "quanto si doveva"
+     },
+     "pagato": {
+      "type": "number"
+     },
+     "manca": {
+      "type": "number",
+      "description": "ciò che non è passato: è nella richiesta"
+     },
+     "motivo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "per_volta",
+     "scatti",
+     "totale",
+     "pagato",
+     "manca",
+     "motivo",
+     "scambio_id",
+     "richiesta_id"
+    ],
+    "description": "Che cosa è successo registrando una scadenza scattata."
+   },
+   "PagamentoInnesco": {
+    "properties": {
+     "per_volta": {
+      "type": "number"
+     },
+     "scatti": {
+      "type": "integer"
+     },
+     "totale": {
+      "type": "number"
+     },
+     "pagato": {
+      "type": "number"
+     },
+     "manca": {
+      "type": "number"
+     },
+     "motivo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "per_volta",
+     "scatti",
+     "totale",
+     "pagato",
+     "manca",
+     "motivo",
+     "scambio_id",
+     "richiesta_id"
+    ]
+   },
+   "PagamentoScambio": {
+    "properties": {
+     "dovuto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il conguaglio arrotondato alla moneta più piccola"
+     },
+     "unita": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "monete": {
+      "items": {
+       "$ref": "#/components/schemas/MonetaScambio"
+      },
+      "type": "array"
+     },
+     "proposta": {
+      "type": "boolean",
+      "description": "le monete le ha proposte il programma"
+     },
+     "resto": {
+      "items": {
+       "$ref": "#/components/schemas/MonetaScambio"
+      },
+      "type": "array"
+     },
+     "resto_dovuto": {
+      "type": "number"
+     },
+     "resto_mancante": {
+      "type": "number"
+     },
+     "serve_conferma": {
+      "type": "boolean",
+      "description": "D615, D616: il resto non torna tutto, lo conferma chi decide per chi paga"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dovuto",
+     "unita",
+     "monete",
+     "proposta",
+     "resto",
+     "resto_dovuto",
+     "resto_mancante",
+     "serve_conferma"
+    ]
+   },
    "ParadigmCheck": {
     "properties": {
      "alberi": {
@@ -31436,6 +33767,31 @@
      "testo"
     ]
    },
+   "ParteInnesco": {
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "pg",
+       "npc",
+       "creatura",
+       "luogo"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
+     "nome"
+    ]
+   },
    "ParteLetta": {
     "properties": {
      "id": {
@@ -31507,6 +33863,29 @@
     ],
     "description": "Su una copia, per il Master: se il portatore la legge adesso e perché."
    },
+   "ParteLuogo": {
+    "properties": {
+     "v": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "gradi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "che cosa se ne sa, da 0 (niente) a 4 (tutto)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "v",
+     "nome",
+     "gradi"
+    ]
+   },
    "ParteOggetto": {
     "properties": {
      "id": {
@@ -31568,6 +33947,44 @@
      "grado_min",
      "condizione"
     ]
+   },
+   "ParteScadenza": {
+    "properties": {
+     "tipo": {
+      "$ref": "#/components/schemas/TipoParteScadenza"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tesoriere": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
+     "nome",
+     "tesoriere"
+    ],
+    "description": "Chi paga o chi incassa: un portatore, un luogo (la sua cassa, con il tesoriere di adesso; vuoto = il luogo non\nha una cassa) o il mondo (senza id)."
    },
    "Partecipazione": {
     "properties": {
@@ -31919,6 +34336,15 @@
     ],
     "description": "Una particolarità di un'istanza. Una **variante** aggiunge qualcosa alla meccanica di base (`mech`). Una\n**specializzazione** (D112) non ha effetti né modificatori suoi: nasce alla chiusura di un ciclo e concede\nun'abilità del catalogo, passiva o attiva (`abilita_id`); il personaggio ne ha l'istanza finché la\nspecializzazione c'è (`AbilitaConosciuta.particolarita_id`)."
    },
+   "PassoPrezzo": {
+    "type": "string",
+    "enum": [
+     "valore",
+     "mercato",
+     "scarto",
+     "pagamento"
+    ]
+   },
    "Percorso": {
     "properties": {
      "id": {
@@ -31962,6 +34388,58 @@
      "rami"
     ],
     "description": "D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha\npiù d'una (lui per primo); ogni altra voce ne ha una sola."
+   },
+   "Personalita": {
+    "properties": {
+     "corpo": {
+      "$ref": "#/components/schemas/Breve",
+      "description": "Il PNG che ha il corpo: vita, statistiche, livello, abilità, oggetti, memoria."
+     },
+     "in_scena_id": {
+      "type": "integer",
+      "description": "La personalità che si incontra adesso."
+     },
+     "tutte": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "Tutte, prima quella che ha il corpo."
+     },
+     "sanno": {
+      "items": {
+       "$ref": "#/components/schemas/PersonalitaSanno"
+      },
+      "type": "array",
+      "description": "I PG che sanno che queste personalità sono la stessa persona."
+     }
+    },
+    "type": "object",
+    "required": [
+     "corpo",
+     "in_scena_id",
+     "tutte",
+     "sanno"
+    ],
+    "description": "D589, D590: le personalità dello stesso PNG (solo il Master)."
+   },
+   "PersonalitaSanno": {
+    "properties": {
+     "pg_id": {
+      "type": "integer"
+     },
+     "npc_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pg_id",
+     "npc_ids"
+    ]
    },
    "PetDelPg": {
     "properties": {
@@ -33683,6 +36161,25 @@
      "calendario"
     ]
    },
+   "QuotaGuadagno": {
+    "properties": {
+     "chiave": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "valore": {
+      "type": "number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chiave",
+     "nome",
+     "valore"
+    ]
+   },
    "RaccontoSessione": {
     "properties": {
      "numero": {
@@ -33775,7 +36272,7 @@
        "$ref": "#/components/schemas/RaccontoSessioneCadute"
       },
       "type": "array",
-      "description": "D450: chi è andato a terra e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa)"
+      "description": "D450: chi è rimasto inerme e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa)"
      },
      "improvvisati": {
       "items": {
@@ -34580,6 +37077,77 @@
     ],
     "description": "`chiave` = la chiave stabile della scala chiusa (passo 9); `name` e `key` sono quelli di prima."
    },
+   "RazzaCambio": {
+    "properties": {
+     "prima_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prima": {
+      "type": "string"
+     },
+     "dopo_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "dopo": {
+      "type": "string"
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sessione": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "prima_id",
+     "prima",
+     "dopo_id",
+     "dopo",
+     "at",
+     "sessione",
+     "ora_gioco"
+    ],
+    "description": "D554: un cambio della razza, con i nomi di allora (vuoti = senza razza)."
+   },
    "RazzaDef": {
     "properties": {
      "id": {
@@ -34701,6 +37269,240 @@
      "id",
      "nome",
      "alias"
+    ]
+   },
+   "RecuperoBlocco": {
+    "properties": {
+     "routine_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "inizio": {
+      "type": "integer"
+     },
+     "fine": {
+      "type": "integer"
+     },
+     "giri": {
+      "type": "integer",
+      "description": "i giri interi del ciclo dei passi"
+     },
+     "vissuto": {
+      "type": "integer",
+      "description": "i secondi vissuti dai passi; il resto del blocco è routine senza passi o, dopo uno stop, riposo"
+     },
+     "usi": {
+      "items": {
+       "$ref": "#/components/schemas/RecuperoUso"
+      },
+      "type": "array"
+     },
+     "fermata": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la condizione di stop che ha fermato la routine"
+     },
+     "avvisi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "routine_id",
+     "nome",
+     "inizio",
+     "fine",
+     "giri",
+     "vissuto",
+     "usi",
+     "fermata",
+     "avvisi"
+    ]
+   },
+   "RecuperoEsito": {
+    "properties": {
+     "pg_id": {
+      "type": "integer"
+     },
+     "da": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer",
+      "description": "dove è arrivato il presente del PG"
+     },
+     "routine": {
+      "items": {
+       "$ref": "#/components/schemas/RecuperoBlocco"
+      },
+      "type": "array"
+     },
+     "riposo_s": {
+      "type": "integer"
+     },
+     "tolti": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "gli status tolti dal riposo (non i nascosti)"
+     },
+     "avvisi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "richiesta_progresso_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la richiesta di progresso per il Master, se le routine hanno usato abilità"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pg_id",
+     "da",
+     "a",
+     "routine",
+     "riposo_s",
+     "tolti",
+     "avvisi",
+     "richiesta_progresso_id"
+    ]
+   },
+   "RecuperoMeta": {
+    "properties": {
+     "nome": {
+      "type": "string"
+     },
+     "ora": {
+      "type": "integer"
+     },
+     "calendario": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "nome",
+     "ora",
+     "calendario"
+    ]
+   },
+   "RecuperoMete": {
+    "properties": {
+     "presente": {
+      "$ref": "#/components/schemas/QuadroPresentiOrologio"
+     },
+     "mete": {
+      "items": {
+       "$ref": "#/components/schemas/RecuperoMeta"
+      },
+      "type": "array"
+     },
+     "in_attesa": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la richiesta di recupero ancora aperta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "presente",
+     "mete",
+     "in_attesa"
+    ],
+    "description": "D541: dove è il PG e fin dove può chiedere di saltare."
+   },
+   "RecuperoRisposta": {
+    "properties": {
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "esito": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RecuperoEsito"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "richiesta_id",
+     "esito"
+    ],
+    "description": "D541: il giocatore apre una richiesta (`richiesta_id`); il Master salta subito (`esito`)."
+   },
+   "RecuperoUso": {
+    "properties": {
+     "istanza_id": {
+      "type": "integer"
+     },
+     "volte": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "istanza_id",
+     "volte"
+    ]
+   },
+   "Registro": {
+    "properties": {
+     "scambi": {
+      "items": {
+       "$ref": "#/components/schemas/ScambioRegistro"
+      },
+      "type": "array"
+     },
+     "movimenti": {
+      "items": {
+       "$ref": "#/components/schemas/MovimentoRegistro"
+      },
+      "type": "array",
+      "description": "i movimenti fuori da uno scambio: dati a mano, bottino, consumo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambi",
+     "movimenti"
     ]
    },
    "RegniPossedimentiModificaEsito": {
@@ -36657,6 +39459,58 @@
      "nome"
     ]
    },
+   "Ricchezza": {
+    "properties": {
+     "totale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valute": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "delle sole monete"
+     },
+     "senza_valore": {
+      "type": "integer",
+      "description": "quante copie non hanno un valore, e non contano"
+     },
+     "valute_senza_valore": {
+      "type": "integer"
+     },
+     "moneta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la moneta di conto"
+     }
+    },
+    "type": "object",
+    "required": [
+     "totale",
+     "valute",
+     "senza_valore",
+     "valute_senza_valore",
+     "moneta"
+    ],
+    "description": "D610: il valore di ciò che un portatore ha. Vuoto = non definito, mai zero (D6)."
+   },
    "Richiesta": {
     "properties": {
      "key": {
@@ -36842,6 +39696,216 @@
      "id",
      "nome",
      "tipo"
+    ]
+   },
+   "Ricordo": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "su": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RicordoSu"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di che cosa è; null se non c'è più (il ricordo resta) o se lo si sa da altri: si ha il nome che è stato detto, non di chi si parlava"
+     },
+     "nome": {
+      "type": "string",
+      "description": "il nome sotto cui la si conosceva allora («????» compreso)"
+     },
+     "campo": {
+      "type": "string",
+      "description": "il campo della visione; vuoto = chi è, o il dato in sé"
+     },
+     "campo_nome": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string",
+      "description": "ciò che si è visto, a quel grado"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "quando era vero, in secondi dell'orologio di gioco"
+     },
+     "vista_fino": {
+      "type": "integer",
+      "description": "l'ultima ora a cui l'ha rivista uguale"
+     },
+     "saputo": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando l'ha saputo da altri; `ora` è allora il giorno che dichiara chi racconta"
+     },
+     "fonte": {
+      "type": "string",
+      "enum": [
+       "scontro",
+       "gesto",
+       "master",
+       "altri",
+       "archivio"
+      ]
+     },
+     "come": {
+      "type": "string"
+     },
+     "scontro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "chi gliel'ha detto, con il nome che conosce"
+     },
+     "archivio": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'organizzazione nel cui archivio l'ha letto (D593)"
+     },
+     "si_racconta": {
+      "type": "boolean",
+      "description": "falso per le missioni, che si condividono (D267)"
+     },
+     "catena": {
+      "items": {
+       "$ref": "#/components/schemas/RicordoCatena"
+      },
+      "type": "array",
+      "description": "solo per il Master: da quale ricordo viene, e quello da quale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "su",
+     "nome",
+     "campo",
+     "campo_nome",
+     "testo",
+     "ora",
+     "vista_fino",
+     "saputo",
+     "fonte",
+     "come",
+     "scontro",
+     "da",
+     "archivio",
+     "si_racconta"
+    ],
+    "description": "Ciò che si è visto, com'era: non si aggiorna da solo (D587, D588)."
+   },
+   "RicordoCatena": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "chi": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string"
+     },
+     "ora": {
+      "type": "integer"
+     },
+     "come": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "chi",
+     "nome",
+     "testo",
+     "ora",
+     "come"
+    ],
+    "description": "Il ricordo da cui viene un racconto (D591), dal più vicino."
+   },
+   "RicordoSu": {
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "pg",
+       "npc",
+       "creatura",
+       "luogo",
+       "legame",
+       "segreto",
+       "missione",
+       "obiettivo",
+       "finale",
+       "relazione",
+       "innesco",
+       "seggio",
+       "vassallaggio",
+       "evento_regno",
+       "evento_reputazione",
+       "posizione",
+       "regno",
+       "parte"
+      ]
+     },
+     "id": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id"
+    ]
+   },
+   "RicostruzioneMercato": {
+    "properties": {
+     "righe": {
+      "type": "integer",
+      "description": "quante pressioni restano scritte"
+     },
+     "mondo": {
+      "$ref": "#/components/schemas/Mondo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "righe",
+     "mondo"
     ]
    },
    "RientroCreato": {
@@ -37061,6 +40125,52 @@
      "bonus_exp"
     ],
     "description": "D408: una riga dell'EXP che la chiusura dà a un PG (ricalcolata sul suo livello)."
+   },
+   "RigaPrezzo": {
+    "properties": {
+     "passo": {
+      "$ref": "#/components/schemas/PassoPrezzo"
+     },
+     "passo_nome": {
+      "type": "string"
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "testo": {
+      "type": "string"
+     },
+     "effetto": {
+      "type": "string"
+     },
+     "totale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "passo",
+     "passo_nome",
+     "oggetto_id",
+     "testo",
+     "effetto",
+     "totale"
+    ],
+    "description": "Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),\nche cosa dice e il totale dopo di lei, se lo dice."
    },
    "RigaReputazione": {
     "properties": {
@@ -37416,6 +40526,63 @@
      "exp_pct",
      "saliti"
     ]
+   },
+   "RitoccoOfferta": {
+    "properties": {
+     "tipo": {
+      "type": "string"
+     },
+     "valore": {
+      "type": "number"
+     },
+     "motivo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "valore",
+     "motivo"
+    ]
+   },
+   "RitoccoPressione": {
+    "properties": {
+     "motivo": {
+      "type": "string"
+     },
+     "valore": {
+      "type": "number"
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "motivo",
+     "valore",
+     "ora_gioco",
+     "at"
+    ],
+    "description": "L'ultima correzione del Master alla pressione di un mercato."
    },
    "Ritratto": {
     "properties": {
@@ -37991,8 +41158,11 @@
      "free_per_level": {
       "type": "integer"
      },
-     "talent_every": {
-      "type": "integer"
+     "talent_levels": {
+      "items": {
+       "$ref": "#/components/schemas/TalentoLivello"
+      },
+      "type": "array"
      },
      "exp_per_level": {
       "type": "integer"
@@ -38002,7 +41172,7 @@
     "required": [
      "auto_per_level",
      "free_per_level",
-     "talent_every"
+     "talent_levels"
     ]
    },
    "RulesConfigPowerRanks": {
@@ -38057,6 +41227,169 @@
      "label",
      "help"
     ]
+   },
+   "Scadenza": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "testo": {
+      "type": "string"
+     },
+     "da": {
+      "$ref": "#/components/schemas/ParteScadenza"
+     },
+     "a": {
+      "$ref": "#/components/schemas/ParteScadenza"
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "che cosa passa; vuoto = monete, per un importo nella moneta di conto"
+     },
+     "moneta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la moneta di conto"
+     },
+     "quantita": {
+      "type": "number",
+      "description": "quanto per volta"
+     },
+     "residuo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D625: quanto resta da pagare in tutto; vuoto = senza fine"
+     },
+     "ogni_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prossima_ora": {
+      "type": "integer"
+     },
+     "calendario": {
+      "$ref": "#/components/schemas/ScadenzaCalendario"
+     },
+     "ora_gioco": {
+      "type": "integer",
+      "description": "l'adesso di questa scadenza: il presente del PG che paga, o l'ora del mondo (D617)"
+     },
+     "secondi_rimasti": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "attivo": {
+      "type": "boolean"
+     },
+     "stato": {
+      "$ref": "#/components/schemas/StatoScadenza"
+     },
+     "stato_nome": {
+      "type": "string"
+     },
+     "scattato": {
+      "type": "integer",
+      "description": "quante volte è scattata e aspetta che il Master la registri"
+     },
+     "dovuto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto si deve per gli scatti che aspettano"
+     },
+     "avviso": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "arretrati": {
+      "items": {
+       "$ref": "#/components/schemas/Arretrato"
+      },
+      "type": "array"
+     },
+     "arretrato": {
+      "type": "number"
+     },
+     "pagato": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto è già passato in monete; vuoto se si paga in oggetti"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "testo",
+     "da",
+     "a",
+     "oggetto",
+     "moneta",
+     "quantita",
+     "residuo",
+     "ogni_s",
+     "prossima_ora",
+     "calendario",
+     "ora_gioco",
+     "secondi_rimasti",
+     "attivo",
+     "stato",
+     "stato_nome",
+     "scattato",
+     "dovuto",
+     "avviso",
+     "arretrati",
+     "arretrato",
+     "pagato"
+    ],
+    "description": "Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi."
    },
    "ScadenzaAttraversata": {
     "properties": {
@@ -38119,6 +41452,65 @@
      "calendario"
     ],
     "description": "Una scadenza che il cambio dell'ora attraversa (D269)."
+   },
+   "ScadenzaCalendario": {
+    "properties": {
+     "secondi": {
+      "type": "integer"
+     },
+     "testo": {
+      "type": "string"
+     },
+     "date": {
+      "items": {
+       "$ref": "#/components/schemas/DataCalendario"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "secondi",
+     "testo",
+     "date"
+    ]
+   },
+   "ScadenzaRegistrata": {
+    "properties": {
+     "scadenza": {
+      "$ref": "#/components/schemas/Scadenza"
+     },
+     "scatti": {
+      "type": "integer"
+     },
+     "pagamento": {
+      "$ref": "#/components/schemas/PagamentoEsito"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scadenza",
+     "scatti",
+     "pagamento"
+    ]
+   },
+   "Scadenze": {
+    "properties": {
+     "ora_gioco": {
+      "type": "integer"
+     },
+     "scadenze": {
+      "items": {
+       "$ref": "#/components/schemas/Scadenza"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ora_gioco",
+     "scadenze"
+    ]
    },
    "Scala": {
     "properties": {
@@ -38250,6 +41642,254 @@
      "flag"
     ]
    },
+   "ScambioContrario": {
+    "properties": {
+     "da": {
+      "$ref": "#/components/schemas/OffertaDa"
+     },
+     "a": {
+      "$ref": "#/components/schemas/OffertaDa"
+     },
+     "luogo_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceContraria"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "da",
+     "a",
+     "luogo_id",
+     "voci"
+    ],
+    "description": "D609: lo scambio contrario a uno che non si annulla più, da proporre al prezzo di oggi."
+   },
+   "ScambioRegistro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "string"
+     },
+     "ora_gioco": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "offerta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "innesco_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D612: la scadenza da cui viene il pagamento; che cos'era lo dice la riga del prezzo"
+     },
+     "agisce": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "controparte": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OffertaDa"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "causa": {
+      "$ref": "#/components/schemas/CausaMovimento"
+     },
+     "causa_nome": {
+      "type": "string"
+     },
+     "prezzo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il conguaglio prima dell'arrotondamento: più di zero = ha pagato chi agisce; vuoto = il prezzo lo hanno scritto le parti, o è un annullamento"
+     },
+     "scarto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il valore di tutto ciò che si è mosso; vuoto = nulla aveva un valore"
+     },
+     "senza_valore": {
+      "type": "integer",
+      "description": "quante copie mosse non avevano un valore, e non contano (D6)"
+     },
+     "movimenti": {
+      "items": {
+       "$ref": "#/components/schemas/MovimentoRegistro"
+      },
+      "type": "array"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/RigaPrezzo"
+      },
+      "type": "array"
+     },
+     "annulla_scambio_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D623: lo scambio che questo annulla"
+     },
+     "annullato_da": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "lo scambio che lo ha annullato"
+     },
+     "annulla": {
+      "$ref": "#/components/schemas/AnnullaScambio"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "ora_gioco",
+     "offerta_id",
+     "innesco_id",
+     "agisce",
+     "controparte",
+     "luogo",
+     "causa",
+     "causa_nome",
+     "prezzo",
+     "scarto",
+     "valore",
+     "senza_valore",
+     "movimenti",
+     "righe",
+     "annulla_scambio_id",
+     "annullato_da",
+     "annulla"
+    ],
+    "description": "Uno scambio avvenuto (D609): l'insieme dei movimenti di un gesto, con il luogo e le righe del prezzo."
+   },
+   "ScartoScambio": {
+    "properties": {
+     "valore": {
+      "type": "number"
+     },
+     "margine": {
+      "type": "number"
+     },
+     "margine_di_base": {
+      "type": "boolean",
+      "description": "la controparte non ha il Commercio"
+     },
+     "bravura": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = chi agisce non ha il Commercio"
+     },
+     "minimo": {
+      "type": "number"
+     },
+     "al_minimo": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "valore",
+     "margine",
+     "margine_di_base",
+     "bravura",
+     "minimo",
+     "al_minimo"
+    ],
+    "description": "D606: lo scarto fra le due parti, in punti percentuali."
+   },
    "Scelta": {
     "properties": {
      "key": {
@@ -38286,12 +41926,17 @@
        "$ref": "#/components/schemas/ScelteDati"
       },
       "type": "array"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "l'ora di gioco, da cui si parte per scegliere un altro giorno (D592)"
      }
     },
     "type": "object",
     "required": [
      "osservatori",
-     "dati"
+     "dati",
+     "ora"
     ]
    },
    "ScelteDati": {
@@ -38979,6 +42624,13 @@
       },
       "type": "object",
       "description": "D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti)."
+     },
+     "improvvisati": {
+      "items": {
+       "$ref": "#/components/schemas/ImprovvisatoInAttesa"
+      },
+      "type": "array",
+      "description": "D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue)."
      },
      "npc_id": {
       "type": "integer"
@@ -40450,6 +44102,26 @@
      "oggetti"
     ]
    },
+   "SpecieConcede": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tipo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "tipo"
+    ],
+    "description": "D546: un'abilità o uno status che la specie concede (`tipo`: «abilita» o «status»)."
+   },
    "SpecieProposta": {
     "properties": {
      "id": {
@@ -40496,6 +44168,13 @@
         "type": "null"
        }
       ]
+     },
+     "concede": {
+      "items": {
+       "$ref": "#/components/schemas/SpecieConcede"
+      },
+      "type": "array",
+      "description": "D546: le abilità e gli status che la specie concede ai suoi esemplari, anche ai nemici di uno scontro"
      }
     },
     "type": "object",
@@ -40506,7 +44185,8 @@
      "livello_base",
      "rarita",
      "rarita_nome",
-     "taglia"
+     "taglia",
+     "concede"
     ],
     "description": "Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel\ncampo."
    },
@@ -40733,7 +44413,7 @@
        "type": "string"
       },
       "type": "array",
-      "description": "fra `fede`, `fortuna` e `autorita` (D364)"
+      "description": "fra `fede`, `fortuna`, `autorita` (D364) e `commercio` (D606)"
      },
      "portatori": {
       "type": "integer",
@@ -41046,6 +44726,14 @@
      "motivo",
      "regola",
      "eccezione"
+    ]
+   },
+   "StatoScadenza": {
+    "type": "string",
+    "enum": [
+     "attiva",
+     "ferma",
+     "finita"
     ]
    },
    "StatusAddosso": {
@@ -42596,6 +46284,27 @@
      "via"
     ]
    },
+   "TalentiLivelloEsito": {
+    "properties": {
+     "livelli": {
+      "items": {
+       "$ref": "#/components/schemas/TalentoLivello"
+      },
+      "type": "array"
+     },
+     "rarita": {
+      "items": {
+       "$ref": "#/components/schemas/IdNome"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "livelli",
+     "rarita"
+    ]
+   },
    "TalentiNuovoEsito": {
     "properties": {
      "character": {
@@ -42699,6 +46408,26 @@
      "concessioni",
      "possessori"
     ]
+   },
+   "TalentoLivello": {
+    "properties": {
+     "livello": {
+      "type": "integer"
+     },
+     "rarita_id": {
+      "type": "integer"
+     },
+     "rarita": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "livello",
+     "rarita_id",
+     "rarita"
+    ],
+    "description": "D570: un livello della scala dei talenti, con la rarità del talento che spetta."
    },
    "TalentoPosseduto": {
     "properties": {
@@ -43636,7 +47365,8 @@
      "finale_scaduto",
      "nessun_finale_aperto",
      "committente_morto",
-     "missione_successiva"
+     "missione_successiva",
+     "finale_pronto"
     ]
    },
    "TipoBersaglio": {
@@ -43704,6 +47434,7 @@
      "npc",
      "creatura",
      "status",
+     "luogo",
      "legame",
      "segreto",
      "missione",
@@ -43718,7 +47449,8 @@
      "posizione",
      "regno",
      "parte",
-     "alias"
+     "alias",
+     "identita"
     ]
    },
    "TipoElenco": {
@@ -43896,6 +47628,16 @@
      "npc",
      "creatura",
      "organizzazione"
+    ]
+   },
+   "TipoParteScadenza": {
+    "type": "string",
+    "enum": [
+     "pg",
+     "npc",
+     "creatura",
+     "luogo",
+     "mondo"
     ]
    },
    "TipoPortatore": {
@@ -44939,22 +48681,24 @@
      "nome_grado": {
       "type": "string"
      },
-     "fonte": {
-      "type": "string",
-      "enum": [
-       "master",
-       "altri"
-      ]
+     "dal": {
+      "type": "integer",
+      "description": "da quando vale, in secondi dell'orologio di gioco (D592)"
      },
-     "da": {
+     "al": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/VisioneDa"
+        "type": "integer"
        },
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "fino a quando è valsa; null se il Master non l'ha tolta"
+     },
+     "vale": {
+      "type": "boolean",
+      "description": "vale adesso, al presente di chi guarda"
      },
      "nota": {
       "type": "string"
@@ -44971,29 +48715,11 @@
      "campo",
      "grado",
      "nome_grado",
-     "fonte",
-     "da",
+     "dal",
+     "al",
+     "vale",
      "nota",
      "at"
-    ]
-   },
-   "VisioneDa": {
-    "properties": {
-     "tipo": {
-      "$ref": "#/components/schemas/TipoPortatore"
-     },
-     "id": {
-      "type": "integer"
-     },
-     "nome": {
-      "type": "string"
-     }
-    },
-    "type": "object",
-    "required": [
-     "tipo",
-     "id",
-     "nome"
     ]
    },
    "VisioneDato": {
@@ -45528,14 +49254,21 @@
        "type": "string"
       },
       "type": "array",
-      "description": "i dati che si sanno o no (D373): grado 0 o 3, senza campo"
+      "description": "i dati senza campo: grado 0 (non lo sa), 1 (sa che c'è, D596) o 3 (lo sa)"
      },
      "portatori": {
       "items": {
        "type": "string"
       },
       "type": "array",
-      "description": "i dati che hanno campi"
+      "description": "i dati che hanno i campi di `campi`"
+     },
+     "luogo": {
+      "items": {
+       "$ref": "#/components/schemas/ParteLuogo"
+      },
+      "type": "array",
+      "description": "le parti di un luogo (D595), ognuna con il suo grado"
      }
     },
     "type": "object",
@@ -45545,7 +49278,8 @@
      "osservatori",
      "dati",
      "narrativo",
-     "portatori"
+     "portatori",
+     "luogo"
     ]
    },
    "Vocabolario": {
@@ -45706,6 +49440,9 @@
       "type": "array",
       "description": "D477: le etichette contro cui una riga può valere"
      },
+     "dal_guadagno": {
+      "$ref": "#/components/schemas/VocabolarioModDalGuadagno"
+     },
      "contributo": {
       "$ref": "#/components/schemas/VocabolarioModContributo",
       "description": "D113 §5: i parametri del contributo di una statistica (fattore: di base 1; divisore: quello della formula)"
@@ -45718,7 +49455,8 @@
      "derivate",
      "statistiche",
      "risorse",
-     "miracoli"
+     "miracoli",
+     "dal_guadagno"
     ],
     "description": "Da dove un editor sceglie: i vocabolari chiusi e le voci del catalogo."
    },
@@ -45801,6 +49539,32 @@
      "nome",
      "predefinito"
     ]
+   },
+   "VocabolarioModDalGuadagno": {
+    "properties": {
+     "voci": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "statistiche": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "motivo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci",
+     "statistiche",
+     "motivo"
+    ],
+    "description": "D611: ciò che dipende dal guadagno. Una riga portata da una di queste `voci` su una di queste `statistiche` (quelle\ncon il flag `commercio`) non vale, e il `motivo` lo dice."
    },
    "VocabolarioModInAzione": {
     "properties": {
@@ -46243,6 +50007,69 @@
      "zona"
     ]
    },
+   "VoceArchivio": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "campo_nome": {
+      "type": "string"
+     },
+     "ora": {
+      "type": "integer",
+      "description": "il giorno della notizia, secondo chi l'ha depositata"
+     },
+     "saputo": {
+      "type": "integer",
+      "description": "quando è stata depositata"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "letta": {
+      "type": "boolean"
+     },
+     "testo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "catena": {
+      "items": {
+       "$ref": "#/components/schemas/RicordoCatena"
+      },
+      "type": "array",
+      "description": "solo per il Master"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "campo_nome",
+     "ora",
+     "saputo",
+     "da",
+     "letta",
+     "testo"
+    ],
+    "description": "Una voce dell'archivio di un'organizzazione: il testo c'è dopo averla letta (per il Master sempre)."
+   },
    "VoceCalendario": {
     "properties": {
      "chiave": {
@@ -46340,6 +50167,29 @@
      "id"
     ]
    },
+   "VoceContraria": {
+    "properties": {
+     "lato": {
+      "$ref": "#/components/schemas/Lato"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lato",
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ]
+   },
    "VoceDiAvviso": {
     "properties": {
      "id": {
@@ -46406,6 +50256,135 @@
      "durata"
     ],
     "description": "Scelta 3910: le voci del catalogo per allegati e ricompense, con ciò che il loro tipo dichiara."
+   },
+   "VoceGuadagnoDef": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "formula": {
+      "description": "l'albero sulle grandezze del registro (app/derivate.py); vuoto = non definita (D6)"
+     },
+     "formula_testo": {
+      "type": "string",
+      "description": "la formula da leggere; vuota = non definita"
+     },
+     "pesi": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "number"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la formula come un peso per grandezza; vuoto = non è una somma di pesi, si legge e si importa soltanto"
+     },
+     "periodo_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto indietro guarda, in secondi di tempo di gioco; vuoto = da sempre"
+     },
+     "abbozzo": {
+      "type": "boolean"
+     },
+     "archiviata": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "formula",
+     "formula_testo",
+     "pesi",
+     "periodo_s",
+     "abbozzo",
+     "archiviata"
+    ],
+    "description": "D610, D632: una voce del guadagno, con la formula come dato."
+   },
+   "VoceGuadagnoLetta": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "formula_testo": {
+      "type": "string"
+     },
+     "periodo_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto indietro guarda; vuoto = da sempre"
+     },
+     "abbozzo": {
+      "type": "boolean"
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = la voce non ha una formula (D6)"
+     },
+     "grandezze": {
+      "items": {
+       "$ref": "#/components/schemas/QuotaGuadagno"
+      },
+      "type": "array",
+      "description": "ciò che la formula legge, nel periodo"
+     },
+     "fuori": {
+      "type": "integer",
+      "description": "le copie vendute nel periodo che non contano: senza un valore di mercato o un costo definito"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "formula_testo",
+     "periodo_s",
+     "abbozzo",
+     "valore",
+     "grandezze",
+     "fuori"
+    ],
+    "description": "Quanto vale una voce del guadagno per un portatore, adesso, e di che cosa è fatta."
    },
    "VoceMech": {
     "properties": {
@@ -46493,6 +50472,77 @@
      "da",
      "dove",
      "nota"
+    ]
+   },
+   "VoceScambio": {
+    "properties": {
+     "lato": {
+      "$ref": "#/components/schemas/Lato"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "dal_catalogo": {
+      "type": "boolean"
+     },
+     "moneta": {
+      "type": "boolean",
+      "description": "è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605)"
+     },
+     "pagamento": {
+      "type": "boolean",
+      "description": "è una moneta con cui chi agisce paga (D615): non ha scarto; le altre monete sono merce"
+     },
+     "valore_di_mercato": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prezzo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "di una copia, con lo scarto"
+     },
+     "totale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "lato",
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "dal_catalogo",
+     "moneta",
+     "pagamento",
+     "valore_di_mercato",
+     "prezzo",
+     "totale"
     ]
    },
    "VoceScelta": {
@@ -46646,6 +50696,30 @@
      "archiviata"
     ]
    },
+   "VociGuadagno": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceGuadagnoDef"
+      },
+      "type": "array"
+     },
+     "grandezze": {
+      "items": {
+       "$ref": "#/components/schemas/GrandezzaRegistro"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci",
+     "grandezze"
+    ]
+   },
    "VociMech": {
     "properties": {
      "tipi_danno": {
@@ -46671,6 +50745,9 @@
      },
      "etichette": {
       "$ref": "#/components/schemas/CatalogoVoci"
+     },
+     "voci_guadagno": {
+      "$ref": "#/components/schemas/CatalogoVoci"
      }
     },
     "type": "object",
@@ -46682,7 +50759,8 @@
      "risorse",
      "abilita",
      "specie",
-     "etichette"
+     "etichette",
+     "voci_guadagno"
     ],
     "description": "Ogni tipo di voce che l'editor delle meccaniche sceglie per id (backend: `abilita.voci_editor`). Gli status\nhanno il loro (`status.status`, D356). `etichette` comprende le sfere e gli dei, che una meccanica usa anche\ncome etichette."
    },

@@ -47,3 +47,23 @@ test("D76: un talento si possiede dalla rarità della definizione in su", () => 
   assert.deepEqual(raritaAmmesse(scala, "raro").map((r) => r.chiave), ["raro", "epico"]);
   assert.deepEqual(raritaAmmesse(scala, null).map((r) => r.chiave), ["comune", "raro", "epico"]);
 });
+
+test("D548: ciò che si aggiunge dalla scheda va sulla definizione, vincolato, con le concessioni di prima", async () => {
+  const { corpoAggiunte, vuote, NESSUNA_AGGIUNTA } = await import("../src/lib/talenti.ts");
+  const prima = { id: 11, oggetto_id: 40, oggetto_tipo: "abilita", oggetto: "Mente ampia", vincolata: true, parametri: null, modificatori: [], testo: "" };
+  const t = [prima] as unknown as Parameters<typeof corpoAggiunte>[0];
+  assert.ok(vuote(NESSUNA_AGGIUNTA));
+  assert.deepEqual(corpoAggiunte(t, NESSUNA_AGGIUNTA), {});
+  const c = corpoAggiunte(t, { ...NESSUNA_AGGIUNTA, nuove: ["s:9"] });
+  assert.deepEqual(c.concessioni?.map((x) => [x.id ?? null, x.oggetto_id, x.vincolata]), [[11, 40, true], [null, 9, true]]);
+  assert.equal(c.bonus, undefined);
+});
+
+test("D549: una resistenza è un bonus vincolato con i tipi di danno e la percentuale; senza tipo o fuori misura è un errore", async () => {
+  const { corpoAggiunte, erroreAggiunte, NESSUNA_AGGIUNTA } = await import("../src/lib/titoli.ts");
+  const a = { ...NESSUNA_AGGIUNTA, res: { tipo: "fisico", valore: "20" } };
+  assert.equal(erroreAggiunte(a), "");
+  assert.deepEqual(corpoAggiunte([], a), { bonus: [{ vincolata: true, modificatori: [], resistenza: { tipi_danno: ["fisico"], valore: 20 } }] });
+  assert.match(erroreAggiunte({ ...NESSUNA_AGGIUNTA, res: { tipo: "", valore: "20" } }), /tipo di danno/);
+  assert.match(erroreAggiunte({ ...NESSUNA_AGGIUNTA, res: { tipo: "fisico", valore: "150" } }), /percentuale/);
+});

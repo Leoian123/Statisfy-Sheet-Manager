@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import gesto as G
-from .. import oggetti, presenti
+from .. import oggetti, presenti, registro
 from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -92,9 +92,14 @@ def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db:
     return {"character": save(db, c, user), "note": note}
 
 
+def _mano(user: User) -> registro.Causa:
+    """D609: chi passa o butta dalla scheda, il giocatore o il Master."""
+    return registro.Causa("master" if user.role == "master" else "giocatore", autore_id=user.id)
+
+
 def pg_conosciuti(db: Session, c: Character) -> set[int]:
     """**D504: i PG che il PG conosce**, letti dalla visione: i compagni dei suoi gruppi (`gruppi.stesso_gruppo`,
-    D371), i PG che compaiono in un legame che vede (la sua mappa, D373) e quelli che il Master o un altro gli hanno
+    D371), i PG che compaiono in un legame che vede (la sua mappa, D373) e quelli che il Master gli ha
     fatto conoscere (una riga della visione sul PG, esatta o più). Il grado di partenza (il nome, a tutti) non basta:
     al tavolo del 7 dicembre «A chi» elencava giocatori mai incontrati."""
     from . import legami as L  # import locale: i legami usano i router dei personaggi
@@ -104,8 +109,8 @@ def pg_conosciuti(db: Session, c: Character) -> set[int]:
     altri = list(db.scalars(select(Character).where(Character.id != c.id).order_by(Character.id)))
     noti = {x.id for x in altri if gruppi.stesso_gruppo(db, c, x)}
     noti |= L.png_noti(L.Ctx(db), c.id, "pg")
-    noti |= set(db.scalars(select(Visione.di_pg_id).where(
-        Visione.pg_id == c.id, Visione.di_pg_id.is_not(None), Visione.campo == "", Visione.grado >= V.ESATTO)))
+    noti |= {r.di_pg_id for r in V.in_corso(db, db.scalars(select(Visione).where(
+        Visione.pg_id == c.id, Visione.di_pg_id.is_not(None), Visione.campo == "", Visione.grado >= V.ESATTO)))}
     noti.discard(c.id)
     return noti
 
@@ -131,7 +136,7 @@ def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(cur
     if verso is None:
         raise HTTPException(404, "Personaggio non trovato.")
     note: list[str] = []
-    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note)
+    arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note, causa=_mano(user))
     nome = arrivata.oggetto.voce.nome
     # D481: passare un oggetto tocca chi lo riceve e l'oggetto (al presente di chi dà); chi riceve tocca l'oggetto
     # (al suo). Un altro PG che li ha già toccati più avanti: un contatto, solo un avviso per il Master
@@ -150,7 +155,7 @@ def butta(char_id: int, istanza_id: int, data: ButtaIn | None = None, user: User
     c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
     note: list[str] = []
-    _fai(oggetti.togli, db, istanza_id, (data or ButtaIn()).quantita, note=note)
+    _fai(oggetti.togli, db, istanza_id, (data or ButtaIn()).quantita, note=note, causa=_mano(user))
     return {"character": save(db, c, user), "note": note}
 
 

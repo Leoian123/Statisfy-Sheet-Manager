@@ -100,7 +100,7 @@ from . import tipi_danno as TD
 from . import applicazione as AP
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE
 from .mech import STAT_COMBATTIMENTO, STAT_DIFESE
-from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
+from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, VOCE_GUADAGNO, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .mech import ricarica_di, usi_al_giorno
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
@@ -169,6 +169,9 @@ class Ctx:
         self.mode = mode  # real | min | max
         self.used: dict[str, float] = {}
         self.a_mano: list[str] = []  # i tiri presi da `tiri` (dati a mano) invece che fatti dal server, in ordine
+        # D552: i tiri dell'azione che il Master ha annullato, riusati se la stessa azione si ripete (non sono a mano)
+        self.riusa: dict[str, float] = {}
+        self.riusati: list[str] = []
         self.requests: list[dict] = []
         self.steps: list[str] = []
         # D354: i passi che nominano un valore di un altro combattente: {indice in `steps`: {di, campo, alt}} (`passi`)
@@ -292,6 +295,10 @@ class Ctx:
             v = max(lo, min(hi, v))
             if key not in self.a_mano:
                 self.a_mano.append(key)
+        elif key in self.riusa:  # D552: lo stesso dado dell'azione annullata
+            v = max(lo, min(hi, num(self.riusa[key])))
+            if key not in self.riusati:
+                self.riusati.append(key)
         else:
             r = self.rng or random.Random()
             v = r.randint(int(math.ceil(lo)), int(math.floor(hi))) if hi - lo >= 1 else lo
@@ -307,6 +314,16 @@ class Ctx:
         nomi = {r["key"]: (r.get("_vista") or {}).get("alt") or r["label"] for r in self.requests}
         self.log("Tiri dati a mano: " + ", ".join(f"{nomi.get(k) or 'tiro'} {fmt(self.used[k])}"
                                                  for k in self.a_mano if k in self.used) + ".", "avviso")
+
+    def segna_tiri(self):
+        """D555: una riga del registro con i d100 che il server ha tirato in quest'azione, perché chi gioca li possa
+        rileggere. Come `segna_a_mano`: il nome del tiro senza la soglia che dice un valore del bersaglio (D354)."""
+        d100 = [r for r in self.requests if r["tipo"] == "d100" and r["key"] in self.used
+                and r["key"] not in self.a_mano]
+        if not d100:
+            return
+        self.log("Dadi: " + ", ".join(f"{(r.get('_vista') or {}).get('alt') or r['label']} {fmt(self.used[r['key']])}"
+                                       for r in d100) + ".", "tiro")
 
     def log(self, text: str, kind: str = "azione", per: str | None = None, vita: dict | None = None,
             riserva: dict | None = None):
@@ -368,7 +385,7 @@ def C(s: dict, cid: str) -> dict:
 
 
 def alive(s: dict) -> list[dict]:
-    """Chi è nello scontro e in piedi: non a terra e non uscito (D126, `esce`)."""
+    """Chi è nello scontro e in piedi: non inerme e non uscito (D126, `esce`)."""
     return [c for c in s["combattenti"].values() if c.get("vivo", True) and not c.get("uscito")]
 
 
@@ -941,6 +958,22 @@ def statistica_di(ab: dict | None, rif) -> float:
     return num(((ab or {}).get("statistiche") or {}).get(str(vid))) if vid is not None else 0.0
 
 
+def forza_del_guadagno(ctx: Ctx, f, ab: dict | None, label: str) -> float:
+    """**La forza che viene da una voce del guadagno di chi usa** (D611, D634): 1 per ogni `ogni` interi della voce, mai
+    sotto `min` e, con un `max`, mai sopra. Il valore della voce lo porta l'abilità (`ab["guadagni"]` = {id: valore},
+    app/uso.py), come le statistiche di D193. Una voce non definita, o che chi usa non ha, dà 0."""
+    vid = TD.voce_di(f.voce)
+    g = ((ab or {}).get("guadagni") or {}).get(str(vid)) if vid is not None else None
+    if g is None or num(f.ogni) <= 0:
+        ctx.step(f"{label}: la voce del guadagno non è definita, forza 0")
+        return 0.0
+    v = max(num(f.min), float(math.floor(round(num(g) / num(f.ogni), 9))))
+    if num(f.max):
+        v = min(num(f.max), v)
+    ctx.step(f"{label}: 1 ogni {fmt(f.ogni)} di {fmt(num(g))} = {fmt(v)}")
+    return v
+
+
 def con_miracolo(passiva: dict, m: Mech, in_uso: dict | None) -> dict:
     """**La passiva `passiva` che aggiunge i suoi effetti all'azione compiuta con `in_uso`** (D112), pronta per
     `run_effects`. Se l'abilità in uso è un miracolo (porta la sua potenza), l'effetto aggiunto può avere come base la
@@ -1308,6 +1341,8 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         lo = hi = ctx.last_damage * f.pct / 100
     elif b == BASE_POTENZA:
         return potenza_effetto(ctx, eff, src, tgt, ab, label) * ridotto(ctx, ab, label)
+    elif b == VOCE_GUADAGNO:
+        return forza_del_guadagno(ctx, f, ab, label)
     else:
         lo = hi = ctx.overkill * f.pct / 100
     v = ctx.value(key, label, lo, hi)
@@ -1600,16 +1635,16 @@ def riflessi(ctx: Ctx, src: dict, tgt: dict, taken: float, key: str = "") -> Non
 
 
 def rialzabile(c: dict) -> bool:
-    """D399: chi è a terra ma non morto (`morto`, lo segna il nucleo dal portatore: la morte data dal Master, un
+    """D399: chi è inerme ma non morto (`morto`, lo segna il nucleo dal portatore: la morte data dal Master, un
     esemplare non più vivo) e non è uscito dallo scontro: una cura lo rialza."""
     return not c.get("vivo", True) and not c.get("morto") and not c.get("uscito")
 
 
 def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, quiet: bool = False,
          rialza: bool = False) -> float:
-    """La cura. Su chi è a terra non fa nulla, salvo `rialza` (l'effetto «cura», D399): un alleato a terra e non
+    """La cura. Su chi è inerme non fa nulla, salvo `rialza` (l'effetto «cura», D399): un alleato inerme e non
     morto (`rialzabile`) si rialza con gli HP che la cura gli dà; una cura che non dà nulla (tutta assorbita
-    dall'anti-cura) lo lascia a terra.
+    dall'anti-cura) lo lascia inerme.
     Contratto futuro (D399), senza codice per ora: «skill di rianimazione che annullano il conto alla rovescia dopo
     la morte e riportano nello scontro». Oggi chi è morto torna solo con la resurrezione (`resuscita`) o con il
     Master."""
@@ -1658,7 +1693,7 @@ def stordisce(ctx: Ctx, src: dict, tgt: dict, autore: bool) -> bool:
     st = add_status(ctx, src, tgt, sid, durata_s=0)
     if st is None:
         return False
-    ctx.log(f"{tgt['nome']} è a terra, privo di sensi.", "morte")
+    ctx.log(f"{tgt['nome']} è privo di sensi.", "morte")
     remember(ctx.s, tgt, "stordito", da=src["id"])
     return True
 
@@ -1683,7 +1718,7 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float, autore: bool = Tru
     if stordisce(ctx, src, tgt, autore):
         return
     tgt["vivo"] = False
-    ctx.log(f"{tgt['nome']} è a terra.", "morte")
+    ctx.log(f"{tgt['nome']} è inerme.", "morte")
     segna_caduta(ctx.s, tgt, "a_terra", src["id"] if autore and src is not tgt else None)
     remember(ctx.s, tgt, "muore", da=src["id"])
     if autore:
@@ -1907,7 +1942,7 @@ def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultat
     c = C(state, cid)
     tab = catalogo(state)
     if not c.get("vivo", True):
-        raise EngineError(f"{c['nome']} è a terra: la combinazione non si può più fare.")
+        raise EngineError(f"{c['nome']} è inerme: la combinazione non si può più fare.")
     if risultato_id is not None and not ST.definizione(tab, risultato_id):
         raise EngineError("Il risultato non è uno status del catalogo.")
     due = [[x for x in c.get("status") or [] if x.get("status_id") == i] for i in (presente_id, in_arrivo_id)]
@@ -2136,13 +2171,44 @@ def propri_pet(s: dict, src: dict) -> list[dict]:
             or (evoca and (c.get("evocazione") or {}).get("fonte") == src["id"]))]
 
 
+def ostile(src: dict, eff) -> bool:
+    """L'effetto colpisce chi sta dall'altra parte: il lato «nemico», o «alleato» per chi è sotto charme."""
+    lato = eff.bersaglio.lato
+    return lato == ("alleato" if has(src, "charme") else "nemico")
+
+
+def bersagli_possibili(s: dict, src: dict, eff) -> list[dict]:
+    """**Chi l'effetto può scegliere come bersaglio** adesso (D224: lo dice il nucleo, il client lo riceve con
+    l'abilità e non lo ricalcola). Dal bersaglio dell'effetto e dallo stato dello scontro: «se» è chi agisce; «pet» i
+    suoi pet (D378); sotto charme alleati e nemici si scambiano; la resurrezione sceglie fra gli alleati inermi; chi
+    è «non bersagliabile» non si sceglie come bersaglio singolo, di catena o a caso; una cura raggiunge anche un
+    alleato inerme e non morto (D399). Provocazione e confusione non cambiano chi si può scegliere: cambiano chi
+    viene colpito, e lo dice il registro."""
+    b = eff.bersaglio
+    if b.lato == "se":
+        return [src]
+    if b.lato == "pet":
+        return propri_pet(s, src)
+    hostile = ostile(src, eff)
+    side_allies = b.lato == ("nemico" if has(src, "charme") else "alleato")
+    if eff.azione.op == "resuscita":
+        return [c for c in s["combattenti"].values() if c["lato"] == src["lato"] and not c.get("vivo", True)]
+    pool = enemies_of(s, src) if hostile else allies_of(s, src) if side_allies else alive(s)
+    if hostile and b.forma in ("singolo", "catena", "casuale"):
+        pool = [c for c in pool if not has(c, "non_bersagliabile")]
+    if eff.azione.op == "cura" and not hostile:  # D399: una cura raggiunge anche un alleato inerme, e lo rialza
+        pool = pool + [c for c in s["combattenti"].values()
+                       if c["lato"] == src["lato"] and rialzabile(c) and c not in pool]
+    return pool
+
+
 def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list[dict]:
     s = ctx.s
     b = eff.bersaglio
     if b.lato == "se":
         return [src]
     if b.lato == "pet":  # D378: solo fra i propri pet; senza, l'abilità si rifiuta
-        pool = propri_pet(s, src)
+        pool = bersagli_possibili(s, src, eff)
         if not pool:
             raise EngineError(f"{src['nome']} non ha pet da comandare.")
         picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"] and s["combattenti"][x] in pool]
@@ -2159,20 +2225,11 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
             i = int(ctx.value(f"caso:{path}:{k}", "Pet a caso", 1, len(rest))) - 1
             out.append(rest.pop(max(0, min(len(rest) - 1, i))))
         return out
-    hostile = b.lato == "nemico"
-    side_allies = b.lato == "alleato"
-    if has(src, "charme"):
-        hostile, side_allies = side_allies, hostile
-    pool = enemies_of(s, src) if hostile else allies_of(s, src) if side_allies else alive(s)
-    if eff.azione.op == "resuscita":  # la resurrezione sceglie tra gli alleati a terra
-        pool = [c for c in s["combattenti"].values() if c["lato"] == src["lato"] and not c.get("vivo", True)]
+    hostile = ostile(src, eff)
+    pool = bersagli_possibili(s, src, eff)
+    if eff.azione.op == "resuscita":  # la resurrezione sceglie tra gli alleati inermi
         picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"] and s["combattenti"][x] in pool]
         return (picked or pool)[:1]
-    if hostile and b.forma in ("singolo", "catena", "casuale"):
-        pool = [c for c in pool if not has(c, "non_bersagliabile")]
-    if eff.azione.op == "cura" and not hostile:  # D399: una cura raggiunge anche un alleato a terra, e lo rialza
-        pool = pool + [c for c in s["combattenti"].values()
-                       if c["lato"] == src["lato"] and rialzabile(c) and c not in pool]
     picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"]
               and (s["combattenti"][x].get("vivo", True) or s["combattenti"][x] in pool)]
     picked = [c for c in picked if c in pool]
@@ -2196,19 +2253,19 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
             if hostile and hidden:
                 raise EngineError(f"{hidden[0]} non può essere scelto come bersaglio.")
             if not hostile and b.lato in ("alleato", "qualsiasi"):
-                # un alleato scelto ma a terra non si cambia in silenzio con chi lancia (prova «Serata», B1): come
+                # un alleato scelto ma inerme non si cambia in silenzio con chi lancia (prova «Serata», B1): come
                 # per i nemici, si rifiuta
                 giu = [s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]
                        and s["combattenti"][x]["lato"] == src["lato"] and not s["combattenti"][x].get("vivo", True)]
                 if giu:
-                    raise EngineError(f"{giu[0]} è a terra: non può essere scelto come bersaglio.")
+                    raise EngineError(f"{giu[0]} è inerme: non può essere scelto come bersaglio.")
                 return [src]  # nessun alleato scelto: l'effetto va su chi lancia
             if len(pool) == 1:
                 return pool
             a_terra = [s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]
                        and not s["combattenti"][x].get("vivo", True)]
             if a_terra:
-                raise EngineError(f"{a_terra[0]} è a terra: non può essere scelto come bersaglio.")
+                raise EngineError(f"{a_terra[0]} è inerme: non può essere scelto come bersaglio.")
             raise EngineError("Scegli un bersaglio valido.")
         return picked[:1]
     if b.forma == "tutti":
@@ -2325,7 +2382,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             heal(ctx, src, src, got * (a.pct or regola("danno_cura_quota")) / 100)
     elif op == "cura":
         v = amount(ctx, f"cura:{key}", eff, src, tgt, ab, label) * calo
-        heal(ctx, src, tgt, v, a.eccesso_scudo, rialza=True)  # D399: rialza un alleato a terra
+        heal(ctx, src, tgt, v, a.eccesso_scudo, rialza=True)  # D399: rialza un alleato inerme
     elif op == "scudo":
         v = amount(ctx, f"scudo:{key}", eff, src, tgt, ab, label) * calo
         add_status(ctx, src, tgt, di_base(s, "scudo"), valore=v, turni=a.turni)
@@ -2334,6 +2391,8 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         # D4, D131: l'applicazione nella forma comune; la durata vuota è quella suggerita dallo status, poi perenne
         ap = a.applicazione
         v = amount(ctx, f"val:{key}", eff, src, tgt, ab, label) if f else num(ap.valore)
+        if f and f.base == VOCE_GUADAGNO and v == 0:  # D634: senza forza non c'è uno status da dare
+            return
         sid = ST.risolvi(catalogo(s), ap.status_id)
         secondi, mantenuto = AP.durata(ap.model_dump(), ST.definizione(catalogo(s), sid).get("durata_suggerita_s"))
         add_status(ctx, src, tgt, ap.status_id if sid is None else sid, ap.stack, 0, v, a.stat, a.polarita,
@@ -2640,7 +2699,7 @@ def current(s: dict) -> dict | None:
 
 def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) -> str | None:
     if not c.get("vivo", True):
-        return f"{c['nome']} è a terra."
+        return f"{c['nome']} è inerme."
     if m.tipo == "passiva":
         return f"{ab['nome']} è una passiva: non si lancia."
     if has(c, "salta_turno"):
@@ -2766,7 +2825,7 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
     effetti**: la fascia decide che cosa fa l'incantesimo. Se avviene, a chi lancia:
     - si applica lo status della sua fascia, con l'abilità come origine, per la durata suggerita dallo status (i suoi
       modificatori sono i malus);
-    - arriva il danno della fascia (la gravità × `danno`, `backlash_danno`) e, se la fascia lo dice, va a terra;
+    - arriva il danno della fascia (la gravità × `danno`, `backlash_danno`) e, se la fascia lo dice, resta inerme;
     e `effetto.lancio` dice quanto dell'incantesimo va (1, ridotto, 0 = fallisce): lo legge `_cast`.
     Il Master toglie o cambia lo status come ogni status. Un'abilità che non viene dal catalogo (senza pezzi né
     regole) ha solo il rischio della meccanica: se avviene, decide il Master. Vale anche per una reazione (D395).
@@ -2805,7 +2864,7 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
                 ctx.abilita = prima
             esito = {**esito, "fascia": sid}
         danno = backlash_danno(ctx, actor, esito.get("effetto"))
-    # D421: la vita che il backlash ha tolto davvero (il danno della fascia e l'«a terra»): la correzione del Master
+    # D421: la vita che il backlash ha tolto davvero (il danno della fascia e l'«inerme»): la correzione del Master
     # la restituisce o la toglie (app/uso.py `_allinea_esito`)
     rec = {"attore": actor.get("id"), "abilita": kid(ab),
            **backlash_registro(pezzi, regole, mods, m.rischio, esito, tiro=tiro, avvenuto=avvenuto),
@@ -2817,7 +2876,7 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
 def backlash_danno(ctx: Ctx, actor: dict, effetto: Mapping | None) -> float:
     """**Il danno della fascia a chi lancia** (D395): `danno_valore` (la gravità × il `danno` della fascia, un dato
     dello status) toglie vita direttamente, senza tipo, resistenze né scudi (è la magia di chi lancia che gli sfugge);
-    con `a_terra` chi lancia va a terra. La morte passa da `check_death`: un salvavita vale come sempre. Ritorna la
+    con `a_terra` chi lancia resta inerme. La morte passa da `check_death`: un salvavita vale come sempre. Ritorna la
     vita tolta (D421)."""
     if not effetto or not actor.get("vivo", True):
         return 0.0
@@ -3003,11 +3062,13 @@ def reaction_candidates(s: dict, actor: dict, targets: list[str], kind: str = ""
 
 
 def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict | None = None,
-        mode: str = "real", reactions: bool = True) -> dict:
+        mode: str = "real", reactions: bool = True, riusa: dict | None = None) -> dict:
     """Usa un'abilità. azione = {attore, abilita (la chiave: `kid`), bersagli[], forza?, uso?}. `uso` = il grado
-    scelto all'uso, già verificato da chi chiama (app/uso.py): {grado, efficacia, note[]}. Modifica `state` e
-    restituisce {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
+    scelto all'uso, già verificato da chi chiama (app/uso.py): {grado, efficacia, note[]}. `riusa` (D552) = i tiri
+    dell'azione annullata, se è la stessa: valgono al posto dei dadi del server, dopo quelli dati a mano. Modifica
+    `state` e restituisce {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
     ctx = Ctx(state, tiri, rng, mode)
+    ctx.riusa = {str(k): v for k, v in (riusa or {}).items()}
     actor = C(state, str(azione.get("attore") or ""))
     ab = ability(actor, str(azione.get("abilita") or ""))
     if not ab:
@@ -3035,6 +3096,9 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
                     "richieste": ctx.requests, "totali": ctx.totals}
     cast(ctx, actor, ab, m, chosen, False, force)
     ctx.segna_a_mano()
+    ctx.segna_tiri()
+    if ctx.riusati:  # D552: si vede che i dadi sono quelli dell'azione annullata
+        ctx.log("Stessi dadi dell'azione annullata.", "avviso")
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
             "totali": ctx.totals, "tiri_usati": ctx.used, "tiri_a_mano": list(ctx.a_mano), "backlash": ctx.backlash}
 
@@ -3083,6 +3147,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         ctx.stordire = actor["id"] if w.get("stordire") else ""  # D506
         cast(ctx, actor, ab, mech_of(ab), chosen, False, True)
     ctx.segna_a_mano()
+    ctx.segna_tiri()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
             "totali": ctx.totals, "tiri_a_mano": list(ctx.a_mano), "backlash": ctx.backlash}
 
@@ -3103,8 +3168,17 @@ def preview(state: dict, azione: dict) -> dict:
     # D506: la probabilità di colpire ogni bersaglio (la soglia del motore sul d100), che il giocatore vede sempre
     colpire = {r["key"].removeprefix("colpo:"): r["soglia"] for r in hi["richieste"]
                if str(r.get("key") or "").startswith("colpo:") and r.get("soglia") is not None}
+    # D555: e la probabilità del critico su ognuno (la soglia più alta fra i suoi colpi, se ne ha più d'uno)
+    critico: dict[str, float] = {}
+    for r in hi["richieste"]:
+        k = str(r.get("key") or "")
+        if k.startswith("crit:") and r.get("soglia") is not None:
+            cid = k.rsplit(":", 1)[-1]
+            if cid not in (state.get("combattenti") or {}):  # un danno di rimbalzo (legame, riflesso) non è un colpo
+                continue
+            critico[cid] = max(critico.get(cid, 0.0), r["soglia"])
     return {"passi": hi["passi"], "passi_vista": hi["passi_vista"], "richieste": hi["richieste"], "stima": stima, "eventi": hi["eventi"],
-            "reazioni": reactors, "colpire": colpire}
+            "reazioni": reactors, "colpire": colpire, "critico": critico}
 
 
 def toggle_off(state: dict, attore: str, abilita: str) -> dict:
@@ -3176,7 +3250,7 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
         elif d > 0:
             ctx.log(f"{c['nome']} recupera {fmt(d)} HP.", "cura", "giocatori", vita=c)
         if vivo and not c.get("vivo", True):
-            ctx.log(f"{c['nome']} è a terra.", "morte", "giocatori")
+            ctx.log(f"{c['nome']} è inerme.", "morte", "giocatori")
 
 
 def azioni_del_turno(principali: int = 0, reazioni: int = 0) -> dict:
@@ -3514,7 +3588,7 @@ def new_state(combattenti: list[dict], codici_risorse: dict | None = None, statu
 
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(_GRADI_VISIONE))  # la scala della visione (models)
 CAMPI_VISTA = tuple(c for c in _CAMPI_VISIONE if c)  # i campi della visione, senza il portatore in sé
-STATI_VITA = ("Illeso", "Ferito", "Gravemente ferito", "A terra")
+STATI_VITA = ("Illeso", "Ferito", "Gravemente ferito", "Inerme")
 
 
 def fasce_di(fasce) -> list[tuple[float, str]]:
@@ -3526,7 +3600,7 @@ def fasce_di(fasce) -> list[tuple[float, str]]:
 
 
 def _fascia(hp: float, hp_max: float, fasce) -> int | None:
-    """L'indice della fascia di chi ha `hp` su `hp_max` (None = a terra): sopra la soglia; a vita piena la prima."""
+    """L'indice della fascia di chi ha `hp` su `hp_max` (None = inerme): sopra la soglia; a vita piena la prima."""
     fs = fasce_di(fasce)
     if hp <= 0 or not fs:
         return None
@@ -3538,7 +3612,7 @@ def _fascia(hp: float, hp_max: float, fasce) -> int | None:
 
 def stato_vita(hp: float, hp_max: float, soglia_grave=50.0) -> str:
     """**La vita a parole** (D371, D506): la fascia del Master in cui cade la vita (vale sopra la sua soglia; quella a
-    100 a vita piena), «A terra» a zero. `soglia_grave` = le fasce (app/fasce_vita.py) o, come prima, la soglia di
+    100 a vita piena), «Inerme» a zero. `soglia_grave` = le fasce (app/fasce_vita.py) o, come prima, la soglia di
     «Gravemente ferito»."""
     hp, hp_max = num(hp), num(hp_max)
     i = _fascia(hp, hp_max, soglia_grave)
@@ -3546,7 +3620,7 @@ def stato_vita(hp: float, hp_max: float, soglia_grave=50.0) -> str:
 
 
 def vita_a_occhio(hp: float, hp_max: float, fasce=50.0) -> int:
-    """**La barra di chi vede la vita a parole** (D506): piena a vita piena, vuota a terra, altrimenti a metà della sua
+    """**La barra di chi vede la vita a parole** (D506): piena a vita piena, vuota a 0 HP, altrimenti a metà della sua
     fascia. Non dice più della parola."""
     hp, hp_max = num(hp), num(hp_max)
     i = _fascia(hp, hp_max, fasce)
@@ -3600,12 +3674,12 @@ def testo_riga(r: dict, vista: Vista | None = None) -> str:
 
 def righe(righe_: list[dict], master: bool, vista: Vista | None = None) -> list[dict]:
     """Le righe di registro come le legge chi legge: quelle per lui (`per_chi`, D53) con il testo della sua vista
-    (`testo_riga`); `v` non esce. Una riga che per lui non dice nulla (`alt` vuoto) non c'è."""
+    (`testo_riga`); `v` e `vt` (la vista di allora, app/viste.py) non escono. Una riga che per lui non dice nulla (`alt` vuoto) non c'è."""
     out = []
     for r in per_chi(righe_, master):
         t = testo_riga(r, vista)
         if t or not r.get("ris"):
-            out.append({**{k: x for k, x in r.items() if k not in ("v", "ris")}, "t": t})
+            out.append({**{k: x for k, x in r.items() if k not in ("v", "ris", "vt")}, "t": t})
     return out
 
 
@@ -3721,6 +3795,8 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
            for cid, c in state["combattenti"].items()}
     s.pop("catalogo_status", None)  # il catalogo ha le sue rotte; le proposte di combinazione sono richieste
     s.pop("combinazioni", None)
+    s.pop("viste", None)  # D588: che cosa vedeva ogni PG (app/viste.py), e i ricordi che attendono la chiusura
+    s.pop("ricordi", None)
     if s.get("in_attesa"):
         s["in_attesa"] = [finestra_pubblica(w) for w in s["in_attesa"]]
     s["registro"] = righe(s.get("registro") or [], master, vista)
@@ -3759,7 +3835,11 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
                         "nome": ab["nome"], "grado": ab.get("grado"), "tipo": m.tipo, "timing": m.timing,
                         "azione": m.azione, "durata": m.durata.tipo, "etichette": mostra.get("etichette", m.etichette),
                         "costi": costi, "cd": m.cooldown.model_dump(),
-                        "bersaglio": first, "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
+                        "bersaglio": first,
+                        # D224: chi può scegliere adesso, lo dice il nucleo (dal primo effetto, come `bersaglio`; «se» non sceglie)
+                        "bersagli": ([x["id"] for x in bersagli_possibili(state, state["combattenti"][cid], m.effetti[0])]
+                                     if m.effetti and m.tipo != "passiva" and m.effetti[0].bersaglio.lato != "se" else []),
+                        "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
                         "testo": bool(ab.get("testo")),
                         # D506: l'uso di un oggetto (il comando «Oggetti» dello scontro)
                         "oggetto": ab.get("oggetto_istanza_id") is not None,

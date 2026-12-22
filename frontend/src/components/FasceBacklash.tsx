@@ -1,6 +1,6 @@
 /* D449: l'editor delle fasce del backlash, per il Master. Per ogni fascia (uno status del catalogo, trovato dal flag)
    la soglia di gravità (una regola) e ciò che fa quando avviene: il lancio (1 a segno, 0 fallisce, in mezzo ridotto),
-   il danno a chi lancia (× la gravità), se chi lancia va a terra. Si salva tutto insieme; il server rifiuta con il
+   il danno a chi lancia (× la gravità), se chi lancia resta inerme. Si salva tutto insieme; il server rifiuta con il
    motivo e non scrive nulla a metà. */
 import { useEffect, useState } from "react";
 import { backlashApi, type FasciaBacklash } from "../api/backlash";
@@ -45,7 +45,7 @@ export function FasceBacklashWin() {
             <th title="La gravità più alta della fascia: sopra, la fascia dopo">Fino a gravità</th>
             <th title="1 va a segno, 0 fallisce, in mezzo va a segno ridotto">Lancio</th>
             <th title="Il danno a chi lancia è la gravità × questo">Danno ×</th>
-            <th title="Chi lancia va a terra">A terra</th>
+            <th title="Chi lancia resta inerme">Inerme</th>
           </tr>
         </thead>
         <tbody>

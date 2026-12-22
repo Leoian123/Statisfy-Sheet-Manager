@@ -123,8 +123,11 @@ def _uso_del_giocatore(db: Session, u: dict, nomi: png_nomi.Nomi | None) -> dict
     out = {k: u[k] for k in CAMPI_USO}
     if nomi is not None and out["esito"]:
         s = db.get(Scontro, u["scontro_id"]) if u["scontro_id"] is not None else None
-        chi = [*u["bersagli"], *(status.portatore_di(cb) or {} for cb in ((s.state if s else None) or {}).get("combattenti", {}).values())]
-        out["esito"] = nomi.maschera(out["esito"], testi={x["npc_id"] for x in chi if x.get("npc_id") is not None})
+        chi = [*u["bersagli"], *({**(status.portatore_di(cb) or {}), "volto_id": v} for cb in ((s.state if s else None) or {}).get("combattenti", {}).values()
+                                 for v in (cb.get("volto"), *(cb.get("volti") or ())))]
+        # D590: di un PNG, la personalità che si aveva davanti
+        out["esito"] = nomi.maschera(out["esito"], testi={x.get("volto_id") or x["npc_id"] for x in chi
+                                                          if x.get("npc_id") is not None})
     return out
 
 

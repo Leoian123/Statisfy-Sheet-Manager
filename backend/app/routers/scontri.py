@@ -30,6 +30,7 @@ abilità che concedono. L'azione indica l'abilità con la sua chiave (`abilita`,
 from __future__ import annotations
 
 import copy
+import json
 import random
 from datetime import datetime, timezone
 from typing import Any, Callable, Literal
@@ -43,8 +44,9 @@ from sqlalchemy.orm.attributes import flag_modified
 from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
-from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
-from .. import png_nomi, presenti, visione
+from .. import classi, creature, decisioni, famigli, gruppi, incontrati, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
+from .. import personalita, png_nomi, presenti, ricordi, visione, viste
+from .. import portatore as PT
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -144,6 +146,12 @@ class PreviewIn(_ConAbilita):
     stordire: bool = False  # D506
 
 
+class TargetsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attore: str = Id
+    improvvisato: dict[str, Any]  # D401
+
+
 class ReactIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
@@ -168,7 +176,8 @@ class StopIn(VersionIn):
 
 
 class AdjustIn(VersionIn):
-    """Correzione del Master su un combattente (vita, risorse, status rimossi, a terra/in piedi).
+    """Correzione del Master su un combattente (vita, risorse, status rimossi, rimesso in piedi).
+    `vivo` si manda solo vero («Rialza»): chi è inerme lo dice la vita (`hp` a 0), e «A terra» è uno status (D559).
     Uno status si toglie con l'id della sua istanza (`rimuovi_istanza`); `remove_status`, con il testo mostrato, resta
     per ciò che non è un'istanza salvata: le etichette senza meccanica e gli status delle evocazioni."""
     hp: float | None = Field(None, ge=0, le=1e9, allow_inf_nan=False)
@@ -178,6 +187,7 @@ class AdjustIn(VersionIn):
     rimuovi_istanza: int | None = None
     vivo: bool | None = None
     interrompi: bool = False  # D433: il Master interrompe ciò che il combattente canalizza o sta lanciando
+    motivo: str | None = Field(None, max_length=200)  # D550: facoltativo; il registro lo mostra in coda alla riga
 
 
 def now() -> str:
@@ -205,7 +215,7 @@ PREFISSO_CID = {"pg": "p", "npc": "g"}  # l'id nello stato: p<id> per un PG, g<i
 
 
 def cid_di(p) -> str:
-    return f"{PREFISSO_CID[PM.tipo_di(p)]}{p.id}"
+    return f"{PREFISSO_CID[PM.tipo_di(p)]}{PT.volto(p).id}"  # D590: la personalità con cui è entrato
 
 
 def entra(db: Session, p) -> tuple[dict, PM.Caricato]:
@@ -308,6 +318,8 @@ def pull(db: Session, state: dict) -> list[PM.Caricato]:
     state["strutturato"] = True  # D433: è uno scontro strutturato (anche uno aperto prima della 0103)
     cs = PM.caricati_di(db, state)
     for c in cs:
+        if PM.volto_cambiato(c.portatore, state["combattenti"][c.cid]):  # D590: chi si aveva davanti resta nei ricordi
+            ricordi.all_uscita(db, state, c.cid)
         PM.rileggi(db, state, c)
     state["_tabelle"] = PM.fotografa_tabelle(db, cs)
     return cs
@@ -317,7 +329,7 @@ def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.
          scontro_id: int | None = None, ripristino: bool = False) -> None:
     """Riporta sulle tabelle ciò che lo stato ha cambiato, con il nucleo (`portatore_motore.salva`): status, risorse
     (e il massimo di un esemplare, D125), ricariche dagli usi contati e dal tempo dei turni (D226), scudo speso,
-    posizione (D227), «a terra» di un esemplare. `caricati` = quelli di `pull` (con la foto di ciò che si è letto);
+    posizione (D227), «inerme» di un esemplare. `caricati` = quelli di `pull` (con la foto di ciò che si è letto);
     senza, la foto si prende adesso dalle tabelle. `ripristino` («Annulla»): ricariche e scudo non si scrivono dallo
     stato (li rimette la foto delle tabelle della storia, D228). Scrive nello stato gli id delle istanze nuove: va
     chiamata prima di salvare lo stato."""
@@ -329,11 +341,7 @@ def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.
     PM.salva(db, state, caricati, utente=utente, scontro_id=scontro_id)
 
 
-def _propri(state: dict, cid: str) -> list[str]:
-    """Il combattente, i suoi pet (D348) e le sue evocazioni (D354: li vede interi chi guarda con lui)."""
-    cs = state.get("combattenti") or {}
-    return [cid] + [k for k, c in cs.items()
-                    if c.get("padrone") == cid or (c.get("evocazione") or {}).get("fonte") == cid]
+_propri = viste.propri
 
 
 def _pg_di(db: Session, cb: dict | None) -> Character | None:
@@ -363,22 +371,32 @@ def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
 
 
 def png_in_campo(state: dict) -> list[int]:
-    """Gli id dei PNG dell'archivio che combattono nello scontro (`npc:ID`, D508)."""
+    """Gli id dei PNG dell'archivio che combattono nello scontro (`npc:ID`, D508), come le personalità che si sono
+    viste (D590)."""
     out = []
     for c in (state.get("combattenti") or {}).values():
         rif = str(c.get("rif") or "")
         if rif.startswith("npc:") and rif[4:].isdigit():
-            out.append(int(rif[4:]))
+            out += [c.get("volto") or int(rif[4:]), *(c.get("volti") or [])]
     return out
 
 
-def nomi_noti(db: Session, state: dict, pg: Character | None, *xs):
+def _solo_il_volto(st: dict, master: bool) -> None:
+    """D590: chi gioca riceve la personalità che ha davanti, senza l'id del PNG che è in realtà; il Master il PNG."""
+    for c in (st.get("combattenti") or {}).values():
+        volto = c.pop("volto", None)
+        c.pop("volti", None)
+        if volto is not None and not master:
+            c["rif"], c["portatore"] = f"npc:{volto}", {"npc_id": volto}
+
+
+def nomi_noti(db: Session, state: dict, pg: Character | None, *xs, fissi: dict[int, str] | None = None):
     """**D511: lo scontro con i nomi dei PNG che il PG con cui si guarda conosce** (app/png_nomi.py, D508): i
     combattenti e ogni riga che li nomina («Merrow (Merren)», «????» se non ne conosce nessuno). Senza PG (uno
-    spettatore) il nome di sempre. Ritorna gli `xs` mascherati."""
+    spettatore) il nome di sempre. `fissi` = i nomi di allora (D588, app/viste.py). Ritorna gli `xs` mascherati."""
     if pg is None:
         return xs if len(xs) != 1 else xs[0]
-    nomi, npcs = png_nomi.Nomi(db, pg), png_in_campo(state)
+    nomi, npcs = png_nomi.Nomi(db, pg, fissi=fissi), png_in_campo(state)
     out = tuple(nomi.maschera(x, testi=npcs) if x is not None else None for x in xs)
     return out if len(out) != 1 else out[0]
 
@@ -399,9 +417,20 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
         cid = next((k for k, c in cs.items() if c.get("rif") == f"pg:{come_pg.id}"), None)
         vista = visione.vista_scontro(db, state, come_pg, set(_propri(state, cid)) if cid else set())
         master = False
+    # D588: chiuso lo scontro, tutto si legge come il PG lo vedeva alla fine; uno di prima di D588 non dice che cosa
+    # vedeva ogni PG, e si legge al grado di partenza
+    oss = allora = None
+    if not master:
+        oss = come_pg if come_pg is not None else _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None
+    if oss is not None and not s.active:
+        allora = viste.ultima(state, oss.id)
+        vista = viste.vista(allora) if allora else \
+            visione.vista_scontro(db, state, None, set(_mine(state, user, db)) if come_pg is None else set())
     st = E.public(state, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
+    st.pop(TIRI_ANNULLATI, None)  # D552: i dadi da riusare restano del server, nessuno li legge prima del tiro
+    _solo_il_volto(st, master)
     _effetti_degli_status(db, st)
     mine = _mine(state, user, db)
     if result is not None:
@@ -409,13 +438,16 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
                   "passi": E.passi(result, vista)}
         result.pop("passi_vista", None)
     if not master:  # D511: i PNG con i nomi che conosce il PG con cui si guarda
-        oss = come_pg if come_pg is not None else _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None
-        st, result = nomi_noti(db, state, oss, st, result)
+        st, result = nomi_noti(db, state, oss, st, result, fissi=viste.nomi(allora) if allora else None)
+        if oss is not None:  # D588: ogni riga come la si vedeva quando è nata
+            st["registro"] = viste.registro(state, oss.id, vista,
+                                            lambda righe, nomi: nomi_noti(db, state, oss, righe, fissi=nomi))
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
             "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
             "pet": pet_dei_pg(db, state, mine),
+            "improvvisati": improvvisati_in_attesa(db, s, mine, user.role == "master"),
             **({"result": result} if result is not None else {})}
 
 
@@ -494,6 +526,7 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     tabelle presa da `pull` (D228)."""
     tabelle = state.get("_tabelle")
     push(db, state, utente, caricati, scontro_id=s.id)
+    incontrati.nello_scontro(db, [c.portatore for c in PM.caricati_di(db, state)])  # D586: anche chi è appena entrato
     # D261: ogni round passato è tempo del tavolo (un turno, `rules.turno_secondi()`: 6 secondi nel seme, D461): l'orologio della campagna avanza
     round_passati = int(rules.num(state.get("round")) or 1) - int(rules.num((before or {}).get("round")) or 1)
     passati = 0
@@ -515,6 +548,8 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
         hist.append(voce if tabelle is not None or passati else before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
+    viste.segna(db, state)  # D588
+    state.pop(TIRI_ANNULLATI, None)  # D552: dopo un'altra mossa i dadi dell'azione annullata non valgono più
     s.state = tidy(state)
     flag_modified(s, "state")
 
@@ -610,12 +645,13 @@ def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, n
         raise HTTPException(422, str(ex)) from None
 
 
-def _consuma(db: Session, state: dict, abilita: str | None) -> None:
+def _consuma(db: Session, state: dict, abilita: str | None, scontro_id: int | None = None,
+             autore_id: int | None = None) -> None:
     """D166: l'azione era l'uso di un oggetto che consuma: se ne toglie una copia (a zero l'istanza sparisce, e lo
     scontro non la offre più dall'azione dopo)."""
     iid = oggetti.istanza_di_chiave(abilita)
     if iid is not None:
-        oggetti.consuma(db, iid)
+        oggetti.consuma(db, iid, scontro_id=scontro_id, autore_id=autore_id)
 
 
 def _cariche(db: Session, abilita: str | None) -> None:
@@ -656,7 +692,8 @@ def _bersagli(state: dict, ids: list[str]) -> list[dict]:
     for cid in ids:
         cb = (state.get("combattenti") or {}).get(cid)
         if cb is not None:
-            out.append(status.portatore_di(cb) or {"nome": cb.get("nome")})
+            p = status.portatore_di(cb)
+            out.append({**p, **({"volto_id": cb["volto"]} if cb.get("volto") else {})} if p else {"nome": cb.get("nome")})
     return out
 
 
@@ -742,12 +779,15 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     chars = list(db.scalars(select(Character).where(Character.id.in_(pg_ids)))) if pg_ids else []
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
-    png = []
-    for x in {x.id: x for x in reversed(png_in)}.values():
+    scelti: dict[int, tuple] = {}
+    for x in reversed(png_in):
         n = db.get(Npc, x.id)
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
-        png.append((n, x.lato))
+        scelti[PT.corpo(n).id] = (n, x.lato)  # D590: di un PNG entra una personalità sola
+    png = list(scelti.values())
+    for n, _ in png:
+        personalita.metti_in_scena(db, n)
     # Ognuno entra con tutto ciò che porta (il nucleo: status, scudo speso, ricariche…), anche le ricariche a turni
     # ancora in corso: avviare uno scontro non le azzera (D230)
     entrati = [entra(db, c)[0] for c in chars]
@@ -765,11 +805,13 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
+    viste.segna(db, state)  # D588
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
                 created_at=now(), sessione_id=sessioni.id_di(db, sessioni.corrente(db)),
                 ora_inizio=tempo.ora_di_gioco(db))  # D409
     db.add(s)
     db.flush()  # serve l'id dello scontro
+    incontrati.nello_scontro(db, [c.portatore for c in PM.caricati_di(db, state)])  # D586
     creature.entra_in_scontro(db, nati + [c["creatura_id"] for c in dall_enc], s.id)
     if pendenti:
         status.proponi_combinazioni(db, s.id, {**state, "combinazioni": pendenti})
@@ -801,6 +843,21 @@ def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi:
     cb.setdefault("abilita", []).append(ab)
     par["_uso"] = G.uso_azione(db, p, par)
     return ab["id"], None, par, d
+
+
+@router.post("/{sid}/bersagli", responses=RISP.forma(RISP.BattleTargets))
+def targets(sid: int, data: TargetsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D224, D401: chi l'incantesimo improvvisato può scegliere come bersaglio adesso. Le abilità di sempre portano
+    l'elenco nello stato dello scontro (`CombatAbility.bersagli`); un improvvisato nasce nel client, e il client lo
+    chiede qui invece di ricalcolarlo."""
+    state = copy.deepcopy(_get(db, sid).state)
+    _owns(state, user, db, data.attore)
+    pull(db, state)
+    chiave, _, _, _ = _improvvisato(db, state, data.attore, data.improvvisato, [], "")
+    cb = state["combattenti"][data.attore]
+    m = E.mech_of(next(a for a in cb["abilita"] if E.kid(a) == chiave))
+    sceglie = m.effetti and m.effetti[0].bersaglio.lato != "se"  # «se» non sceglie: va su chi lancia
+    return {"bersagli": [c["id"] for c in E.bersagli_possibili(state, cb, m.effetti[0])] if sceglie else []}
 
 
 @router.post("/{sid}/anteprima", responses=RISP.forma(RISP.BattlePreview))
@@ -846,20 +903,47 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
             IMP.puo_applicare(user)  # D401: il livello richiesto lo giudica il Master
         except IMP.NonPermesso as ex:
             raise HTTPException(403, str(ex)) from None
+    state, before, cs, res = _lancia(db, s, data, user.id)
+    _commit(db, s, state, before, user.id, cs)
+    return out(s, user, db, _result(res), come=data.attore)
+
+
+TIRI_ANNULLATI = "tiri_annullati"  # D552: nello stato di prima di un'azione, i suoi tiri e la sua firma
+
+
+def _firma(data: ActionIn) -> str:
+    """D552: che cosa rende «la stessa azione»: chi agisce, con che cosa, su chi e con quali scelte."""
+    return json.dumps({"attore": data.attore, "abilita": data.abilita, "bersagli": list(data.bersagli),
+                       "nodi": list(data.nodi or []), "grado": data.grado_lancio, "forza": data.forza,
+                       "stordire": data.stordire, "improvvisato": data.improvvisato}, sort_keys=True, default=str)
+
+
+def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
+    """L'azione sullo stato dello scontro, senza salvarla: la usano la rotta dell'azione e l'esecutore della richiesta
+    `improvvisato` (D543), che salva nella transazione della decisione. Ritorna (stato, stato di prima, caricati,
+    esito del motore). I controlli su chi può agire li fa chi chiama."""
+    state = copy.deepcopy(s.state)
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     _cariche(db, data.abilita)
     abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
                                             data.grado_lancio)
     vite = _vite(state, data.bersagli)
+    # D552: «Annulla» conserva i tiri; la stessa azione ripetuta subito dopo riusa gli stessi dadi, un'altra tira
+    firma = _firma(data)
+    annullata = state.pop(TIRI_ANNULLATI, None) or {}
+    riusa = annullata.get("tiri") if annullata.get("firma") == firma else None
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, "stordire": data.stordire,  # D506
-                                 **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
+                                 **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri, riusa=riusa)
+    if res.get("esito") == "ok":  # nella storia, perché «Annulla» li riporti con lo stato di prima
+        before.pop(TIRI_ANNULLATI, None)
+        before[TIRI_ANNULLATI] = {"firma": firma, "tiri": dict(res.get("tiri_usati") or {})}
     _azione_fatta(db, state, data.attore)
     _tocca(db, state, data.attore, data.bersagli)
     u = None
     if par is not None:
-        u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore, d_imp, vite)
+        u = _registra(db, s, state, r, par, data.bersagli, res, utente, data.attore, d_imp, vite)
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
             res["finestra"]["uso_id"] = u.id
     # D403: chi è nello scontro vede lanciare l'incantesimo (ciò che la visione gli lascia vedere)
@@ -867,9 +951,118 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     if ab is not None:
         IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
                             uso_id=u.id if u is not None else None, scontro_id=s.id)
-    _consuma(db, state, data.abilita)
-    _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db, _result(res), come=data.attore)
+    _consuma(db, state, data.abilita, s.id, utente)
+    return state, before, cs, res
+
+
+# ---------- D543: l'improvvisato del giocatore è una richiesta al Master ----------
+
+class ChiediImpIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attore: str = Id
+    improvvisato: dict[str, Any]
+    nodi: list[int] = Nodi
+    grado_lancio: int | None = Field(None, ge=1, le=10000)
+    bersagli: list[str] = Field(default_factory=list, max_length=20)
+    stordire: bool = False
+
+
+def _richieste_imp(db: Session, sid: int) -> list:
+    """Le richieste `improvvisato` aperte di uno scontro (D543)."""
+    from ..models import Ticket
+    righe = db.scalars(select(Ticket).where(Ticket.kind == decisioni.KIND, Ticket.decisione_tipo == IMP.TIPO_DECISIONE,
+                                            Ticket.status.in_(decisioni.APERTE))).all()
+    return [t for t in righe if (t.contenuto or {}).get("scontro_id") == sid]
+
+
+def improvvisati_in_attesa(db: Session, s: Scontro, mine: list[str], master: bool) -> list[dict]:
+    """Per lo stato dello scontro: le richieste di improvvisato aperte che chi legge può vedere (il Master tutte, un
+    giocatore quelle dei suoi combattenti)."""
+    out_ = []
+    for t in _richieste_imp(db, s.id):
+        c = t.contenuto or {}
+        if master or c.get("combattente_id") in mine:
+            out_.append({"ticket_id": t.id, "combattente_id": c.get("combattente_id"),
+                         "nome": str((c.get("definizione") or {}).get("nome") or "Improvvisato")})
+    return out_
+
+
+@router.post("/{sid}/improvvisato/chiedi", responses=RISP.forma(RISP.Battle))
+def chiedi_improvvisato(sid: int, data: ChiediImpIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D543: il giocatore chiede al Master di lanciare l'incantesimo improvvisato che ha composto. Si prova come
+    un'anteprima (ciò che non si potrebbe lanciare non diventa richiesta); un'altra richiesta aperta dello stesso
+    combattente in questo scontro si ritira, perché vale l'ultima."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    state = copy.deepcopy(s.state)
+    _owns(state, user, db, data.attore)
+    pull(db, state)
+    abilita, _, par, d = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, "", data.grado_lancio)
+    _engine(E.preview, G._senza_costi(state, data.attore), {
+        "attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": False, "stordire": data.stordire,
+        **({"uso": par["_uso"]} if par else {})})
+    cb = state["combattenti"][data.attore]
+    pg = _pg_di(db, cb)
+    for t in _richieste_imp(db, s.id):
+        if (t.contenuto or {}).get("combattente_id") == data.attore:
+            decisioni.ritira(db, t, "Ne è arrivata un'altra dello stesso personaggio.")
+    nome = str((d or {}).get("nome") or data.improvvisato.get("nome") or "Improvvisato")
+    try:
+        decisioni.proponi(db, IMP.TIPO_DECISIONE, {
+            "scontro_id": s.id, "combattente_id": data.attore, "pg_id": pg.id if pg is not None else None,
+            "definizione": data.improvvisato, "bersagli": data.bersagli, "nodi": data.nodi,
+            "grado_lancio": data.grado_lancio, "stordire": data.stordire},
+            autore_tipo="master" if user.role == "master" else "giocatore", autore_id=user.id,
+            titolo=f"{cb.get('nome')}: lanciare «{nome}»",
+            testo=f"Incantesimo improvvisato nello scontro «{s.name}», round {state.get('round', 1)}.",
+            char_id=pg.id if pg is not None else None)
+    except decisioni.DecisioneNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    db.refresh(s)
+    return out(s, user, db, come=data.attore)
+
+
+def _esegui_improvvisato(db: Session, tk, c: IMP.ContenutoImprovvisato) -> dict:
+    """Esecutore della richiesta `improvvisato` (D543): lancia come l'azione del Master, nella transazione della
+    decisione. Se non si può (scontro chiuso, combattente uscito, azione già usata) la richiesta resta aperta.
+    Una richiesta nata nel gesto, fuori dagli scontri, si applica come il gesto del Master."""
+    if c.scontro_id is None:
+        return _esegui_improvvisato_gesto(db, tk, c)
+    s = db.get(Scontro, c.scontro_id)
+    if s is None or not s.active:
+        raise decisioni.DecisioneNonValida("Lo scontro è chiuso: l'incantesimo non si può più lanciare, rifiuta la richiesta.")
+    if c.combattente_id not in (s.state.get("combattenti") or {}):
+        raise decisioni.DecisioneNonValida("Chi lo lanciava non è più nello scontro: rifiuta la richiesta.")
+    # come il Master nella plancia: fuori dal turno di chi lancia l'azione è forzata (BattleB1, `forza`)
+    cur = E.current(s.state)
+    data = ActionIn(version=s.version, attore=c.combattente_id, improvvisato=c.definizione, nodi=c.nodi,
+                    grado_lancio=c.grado_lancio, bersagli=c.bersagli, stordire=c.stordire,
+                    forza=cur is None or cur["id"] != c.combattente_id)
+    try:
+        state, before, cs, res = _lancia(db, s, data, tk.deciso_da)
+    except HTTPException as ex:
+        raise decisioni.DecisioneNonValida(f"Così com'è non si può lanciare: {ex.detail}") from None
+    _salva(db, s, state, before, tk.deciso_da, cs)
+    return {"scontro_id": s.id, "combattente_id": c.combattente_id, "esito": res.get("esito"),
+            "eventi": [r["t"] for r in E.righe(res.get("eventi") or [], True)][:12]}
+
+
+def _esegui_improvvisato_gesto(db: Session, tk, c: IMP.ContenutoImprovvisato) -> dict:
+    """D543 nel gesto: il Master che decide applica l'improvvisato come farebbe dal gesto (app/gesto.py); i tiri li
+    fa il server."""
+    decisore = db.get(User, tk.deciso_da)
+    try:
+        g = G.prepara(db, decisore, dict(c.chi or {}), None, [dict(b) for b in c.bersagli_gesto], c.nodi, None,
+                      c.definizione, c.grado_lancio)
+        esito = G.applica(db, decisore, g, None)
+    except (G.NonTrovato, G.Vietato, G.GestoNonValido) as ex:
+        raise decisioni.DecisioneNonValida(f"Così com'è non si può lanciare: {ex}") from None
+    return {"chi": c.chi, "esito": "applicato", "eventi": list(esito.get("eventi") or [])[:12]}
+
+
+decisioni.registra(IMP.TIPO_DECISIONE, IMP.ContenutoImprovvisato, _esegui_improvvisato)
 
 
 FLAG_REAZIONE_IMPROVVISATA = "reazione_improvvisata"
@@ -968,7 +1161,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
         if ab is not None:
             IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
                                 uso_id=u.id if u is not None else None, scontro_id=s.id)
-        _consuma(db, state, data.abilita)
+        _consuma(db, state, data.abilita, s.id, user.id)
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
         USO.aggiungi_esito(db, in_sospeso, _esito(res, vista_di(db, state, w["attore"])))
@@ -1023,10 +1216,16 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     c = state["combattenti"].get(cid)
     if c is None:
         raise HTTPException(404, "Combattente non trovato.")
+    if data.vivo is False:  # D559
+        raise HTTPException(422, "Per far cadere un combattente imposta la sua vita a 0; per buttarlo a terra senza "
+                                 "toccare la vita mettigli uno status.")
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     parts = []
     riservate = []  # le parti che nominano uno status nascosto: il registro le mostra solo al Master (D53)
+    # D354 (tavolo di gruppo del 16/12, rilievo 9): le parti che dicono un valore; chi non vede esatto quel campo del
+    # combattente legge la stessa riga senza il numero
+    senza_valori: dict[str, str] = {}
     for k in ("hp", "mp", "sp"):
         v = getattr(data, k)
         if v is None:
@@ -1037,6 +1236,7 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
         c[k] = min(massimo, v)
         parts.append(f"{k.upper()} {rules.fmt_res(c[k])}" + (
             f" (chiesti {rules.fmt_res(v)}: il massimo è {rules.fmt_res(massimo)})" if v > massimo else ""))
+        senza_valori[parts[-1]] = f"{k.upper()} corretti"
     if data.rimuovi_istanza is not None:
         via = [x for x in c.get("status") or [] if x.get("istanza") == data.rimuovi_istanza]
         if not via:
@@ -1058,29 +1258,37 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             raise HTTPException(409, f"{c['nome']} non sta canalizzando né lanciando nulla.")
         parts.append("interrotto " + ", ".join(n for n in nomi if n))
     caduta = None
-    if data.vivo is None and data.hp is not None and rules.num(c.get("hp")) <= 0 and c.get("vivo", True):
+    if not data.vivo and data.hp is not None and rules.num(c.get("hp")) <= 0 and c.get("vivo", True):
         # prova «Regole» del 05/12, Q5: il Master scrive la vita (un dato), il motore ne ricava lo stato: chi arriva a
         # 0 HP cade per la stessa strada di un colpo (`engine.check_death`: un salvavita vale, chi mantiene smette)
         caduta = E.Ctx(state, None, None)
         E.check_death(caduta, c, c, 0.0, autore=False)
         E.drain(caduta)
-    if data.vivo is not None:
-        if not data.vivo and c.get("vivo", True):  # D124: chi cade smette di mantenere ciò che manteneva
-            c["mantenuti"] = []
-            E.lascia_mantenuti(E.Ctx(state, None, None), c, su_se=True)
-        c["vivo"] = data.vivo
-        if data.vivo and rules.num(c.get("hp")) <= 0:
+    if data.vivo:
+        c["vivo"] = True
+        if rules.num(c.get("hp")) <= 0:
             c["hp"] = 1
-        parts.append("in piedi" if data.vivo else "a terra")
+        parts.append("in piedi")
     if parts:
-        riga = {"r": state.get("round", 1), "k": "master", "t": f"Master: {c['nome']} — {', '.join(parts)}."}
+        motivo = " ".join((data.motivo or "").split()).rstrip(".")  # D550: una riga sola, senza il punto finale
+        coda = f" Motivo: {motivo}." if motivo else ""
+
+        def con_riserva(riga: dict, quali: list[str]) -> dict:
+            if not any(x in senza_valori for x in quali):
+                return riga
+            campo = "vita" if data.hp is not None else "risorse"
+            alt = f"Master: {c['nome']} — {', '.join(senza_valori.get(x, x) for x in quali)}.{coda}"
+            return {**riga, "ris": {"di": [cid], "campo": campo, "alt": alt}}
+
+        riga = {"r": state.get("round", 1), "k": "master", "t": f"Master: {c['nome']} — {', '.join(parts)}.{coda}"}
         pubbliche = [x for x in parts if x not in riservate]
         if riservate:
             state.setdefault("registro", []).append({**riga, "per": "master"})
             if pubbliche:
-                state["registro"].append({**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"})
+                state["registro"].append(con_riserva(
+                    {**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.{coda}", "per": "giocatori"}, pubbliche))
         else:
-            state.setdefault("registro", []).append(riga)
+            state.setdefault("registro", []).append(con_riserva(riga, parts))
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 
@@ -1212,8 +1420,10 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         n = db.get(Npc, x.id)
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
-        if cid_di(n) in taken:
-            continue
+        if cid_di(n) in taken or any(status.portatore_di(c) == PM.chiave_di(PT.corpo(n))
+                                     for c in [*state["combattenti"].values(), *new]):
+            continue  # c'è già, forse con un'altra personalità (D590)
+        personalita.metti_in_scena(db, n)
         new.append({**entra(db, n)[0], "lato": x.lato})
     if not new:
         raise HTTPException(422, "Niente da aggiungere.")
@@ -1262,6 +1472,7 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
         presenti.indietro(db, [int(i) for i in voce.get("presenti") or []], indietro)
     s.history = hist
     flag_modified(s, "history")
+    viste.segna(db, state)  # D588: la riga «annullata»
     s.state = tidy(state)
     flag_modified(s, "state")
     db.commit()
@@ -1302,6 +1513,7 @@ def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master)
         raise HTTPException(404, "Combattente non trovato.")
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
+    ricordi.all_uscita(db, state, cid)  # D587: com'erano in quel momento
     res = _engine(E.esce, state, cid)
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
@@ -1424,9 +1636,13 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     E.fine_scontro(state, _insieme_fuori(db, state))
     state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "round", "t": "Scontro chiuso."})
     _salva(db, s, state, None, user.id, cs)
+    ricordi.dallo_scontro(db, s, state)  # D587
+    s.state = tidy(state)
     s.active = False
     s.closed_at = now()
     s.ora_fine = tempo.ora_di_gioco(db)  # D409
+    for t in _richieste_imp(db, s.id):  # D543: un improvvisato chiesto non si lancia più a scontro chiuso
+        decisioni.ritira(db, t, "Lo scontro si è chiuso prima della decisione.")
     s.history = []
     flag_modified(s, "history")
     db.commit()
@@ -1441,9 +1657,9 @@ class NemicoIn(BaseModel):
     cid: str = Id
     inerme: bool = False
     fuggito: bool | None = Field(None, description="D430: fuggito (dà la parte `exp_fuggiti_fattore`); "
-                                 "vuoto = come dice lo scontro (uscito senza essere a terra)")
-    # D506: abbattuto, catturato, arreso (come abbattuto) o fuggito; vuoto = come dice lo scontro (o `fuggito`)
-    esito: Literal["abbattuto", "catturato", "arreso", "fuggito"] | None = None
+                                 "vuoto = come dice lo scontro (uscito senza essere inerme)")
+    # D506, D553: uno di `ricompense.ESITI`; vuoto = come dice lo scontro (o `fuggito`)
+    esito: RISP.EsitoNemico | None = None
 
 
 class BottinoIn(BaseModel):
@@ -1522,7 +1738,8 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],
         # D224: i PNG entrano come ogni altra entità
-        "npcs": [{"id": n.id, "name": n.name, "level": n.level} for n in db.scalars(select(Npc).order_by(Npc.id))],
+        "npcs": [{"id": n.id, "name": n.name, "level": PT.corpo(n).level, "corpo_id": PT.corpo(n).id}
+                 for n in db.scalars(select(Npc).order_by(Npc.id))],
         # D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità
         "bestiario": creature.per_incontro(db), "rarita": rules.rarita_vocabolario(),
     }

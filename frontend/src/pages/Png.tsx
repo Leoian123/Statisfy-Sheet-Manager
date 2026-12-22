@@ -26,6 +26,11 @@ import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/Sce
 import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
 import { AliasPng } from "../components/png/PersonePng";
+import { DatiBrevi, PersonalitaPng } from "../components/png/PersonalitaPng";
+import { rigaPersonalita, senzaCorpo } from "../lib/personalita";
+import { Incontrati } from "../components/png/Incontrati";
+import { Luoghi } from "../components/Luoghi";
+import { Ricordi } from "../components/Ricordi";
 import { conferma } from "../lib/conferma";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
@@ -342,6 +347,10 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
   const stato = n ? statoDi(n) : undefined;
   const morto = !!stato && !stato.vivo;
   const aggiorna = (ev: Parameters<typeof pngApi.aggiorna>[1]) => n && fai(() => pngApi.aggiorna(n.id, ev), (r) => { sostituisci(r.npc); setUltimi(r.avvisi); });
+  const rileggi = () => void pngApi.schede().then(setNpcs, (e) => toast("PNG", [errorText(e)], { bad: true }));
+  // D589: una personalità ha il suo nome e i suoi legami; vita, status, abilità e oggetti sono del PNG che ha il corpo
+  const senza = !!n && senzaCorpo(n);
+  const personalita = (x: Npc) => <PersonalitaPng n={x} altri={npcs} busy={busy} fai={fai} onCambio={rileggi} onApri={onApri} />;
   return (
     <div className="png-arch">
       <Win title="Archivio" right={<span className="chip muted">{lista.length}/{npcs.length}</span>} className="png-arch-l">
@@ -360,8 +369,8 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
               <li key={x.id} className="sm-li"><Casella s={sc} id={x.id} nome={x.name} /><button type="button" className={`png-li${x.id === n?.id ? " on" : ""}${m ? " morto" : ""}`} onClick={() => onApri(x.id)}
                 title={`${x.name} · Lv ${x.level} · ${parola(x.role)} · ${x.place}`}>
                 <Avatar nome={x.name} scheda={x.scheda} size={32} />
-                <span className="png-li-t"><b>{x.name}</b><span className="xs muted">{[`Lv ${x.level}`, parola(x.role)].filter(Boolean).join(" · ")}</span></span>
-                <span className={`chip ${m ? "bad" : x.dettaglio === "comparsa" ? "muted" : x.dettaglio === "completa" ? "gold" : "violet"}`}>{m ? "morto" : x.dettaglio}</span>
+                <span className="png-li-t"><b>{x.name}</b><span className="xs muted">{[`Lv ${x.level}`, parola(x.role), rigaPersonalita(x)].filter(Boolean).join(" · ")}</span></span>
+                <span className={`chip ${m ? "bad" : senzaCorpo(x) || x.dettaglio === "comparsa" ? "muted" : x.dettaglio === "completa" ? "gold" : "violet"}`}>{m ? "morto" : senzaCorpo(x) ? "altro volto" : x.dettaglio}</span>
               </button></li>
             );
           })}
@@ -419,6 +428,10 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
             )}
             {n.specie && <p className="xs muted">Era un esemplare: {n.specie.nome}.</p>}
             <AliasPng n={n} busy={busy} onCambio={sostituisci} fai={fai} />
+            {personalita(n)}
+            <Incontrati npcId={n.id} nome={n.name} />
+            <Ricordi key={`r${n.id}`} chi={{ tipo: "npc", id: n.id }} titolo="Che cosa ricorda" />
+            <details><summary className="label" title="D595: ciò che ne vede, ne ha visto o gli hanno raccontato">Che luoghi conosce</summary><Luoghi key={`l${n.id}`} chi={{ tipo: "npc", id: n.id }} /></details>
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {s.dettaglio === "comparsa"
               ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {s.tratto}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>
@@ -427,24 +440,19 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
                   combattimento={comb} onCombattimento={() => fai(() => pngApi.combattimento(n.id), setComb)} />}
             {n.dettaglio !== "comparsa" && <p className="xs muted">I campi si salvano da soli quando esci dal campo.</p>}
           </Win>
-          {n.dettaglio !== "comparsa" && (
+          {n.dettaglio !== "comparsa" && !senza && (
             <Win title="Abilità del catalogo">
               <AbilitaPng key={n.id} id={n.id} nome={n.name} />
             </Win>
           )}
-          {n.dettaglio !== "comparsa" && <TalentiPng key={n.id} id={n.id} nome={n.name} />}
-          {n.dettaglio !== "comparsa" && (
+          {n.dettaglio !== "comparsa" && !senza && <TalentiPng key={n.id} id={n.id} nome={n.name} />}
+          {n.dettaglio !== "comparsa" && !senza && (
             <Win title="Maledizioni">
               {/* D362: la stessa vista della tab del PG */}
               <MaledizioniPortatore key={n.id} chi={{ tipo: "npc", id: n.id }} master />
             </Win>
           )}
-          <Win title="Status">
-            <StatusPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
-          </Win>
-          <Win title="Oggetti">
-            <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
-          </Win>
+          {!senza && <CorpoPng n={n} />}
           {n.dettaglio !== "comparsa" && stato && (
             <Win title="Dopo la sessione">
               {morto ? (
@@ -482,8 +490,34 @@ function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null
               onChange={(r) => fai(() => pngApi.ritocca(n.id, { ritratto: r }), (x) => sostituisci(x.npc))} />
           </Win>
         </div>
+      ) : n ? (
+        <div className="png-arch-r">
+          <Win title={n.name}>
+            <div className="row png-azioni"><RivelaA dato={{ tipo: "npc", id: n.id, nome: n.name }} className="btn" /></div>
+            <DatiBrevi n={n} posti={posti} busy={busy} fai={fai} onCambio={sostituisci} />
+            <AliasPng n={n} busy={busy} onCambio={sostituisci} fai={fai} />
+            {personalita(n)}
+            <Incontrati npcId={n.id} nome={n.name} />
+            <Ricordi key={`r${n.id}`} chi={{ tipo: "npc", id: n.id }} titolo="Che cosa ricorda" />
+            <details><summary className="label" title="D595: ciò che ne vede, ne ha visto o gli hanno raccontato">Che luoghi conosce</summary><Luoghi key={`l${n.id}`} chi={{ tipo: "npc", id: n.id }} /></details>
+          </Win>
+          {!senza && <CorpoPng n={n} />}
+        </div>
       ) : null}
     </div>
+  );
+}
+
+function CorpoPng({ n }: { n: Npc }) {
+  return (
+    <>
+      <Win title="Status">
+        <StatusPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
+      </Win>
+      <Win title="Oggetti">
+        <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
+      </Win>
+    </>
   );
 }
 

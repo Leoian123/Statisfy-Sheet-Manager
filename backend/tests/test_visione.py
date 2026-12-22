@@ -74,7 +74,7 @@ def test_il_master_rivela_e_vince_su_tutto(client, master):
     k = {"tipo": "pg", "id": KELVIN}
     r = _put(client, master, k, {"tipo": "npc", "id": nid}, "vita", V.ESATTO, nota="L'ha visto ferirsi")
     assert r.status_code == 200, r.text
-    assert r.json()["nome_grado"] == "esatto" and r.json()["fonte"] == "master"
+    assert r.json()["nome_grado"] == "esatto" and r.json()["vale"] is True
     # anche abbassando: della vita di un compagno nulla
     assert _put(client, master, k, {"tipo": "pg", "id": ERIC}, "vita", V.NULLA).status_code == 200
     # sul portatore in sé: vale per ogni campo senza riga sua
@@ -87,7 +87,7 @@ def test_il_master_rivela_e_vince_su_tutto(client, master):
     sp = client.post("/api/visione/spiega", headers=master,
                      json={"osservatore": k, "dato": {"tipo": "pg", "id": ERIC}, "campo": "vita"}).json()
     assert sp["grado"] == V.NULLA and sp["fonti"][0]["fonte"] == "master" and len(sp["fonti"]) == 1
-    # stessa terna e fonte: si cambia la riga, non se ne aggiunge una
+    # stessa terna e stesso momento: si cambia la riga, non se ne aggiunge una
     assert _put(client, master, k, {"tipo": "npc", "id": nid}, "vita", V.MINIMO).status_code == 200
     righe = client.get("/api/visione?tipo=pg&id=1", headers=master).json()["visioni"]
     assert len(righe) == 3 and {r["campo"] for r in righe} == {"vita", ""}
@@ -97,25 +97,6 @@ def test_il_master_rivela_e_vince_su_tutto(client, master):
     assert client.delete(f"/api/visione/{vid}", headers=master).status_code == 404
     with SessionLocal() as db:
         assert _g(db, db.get(Character, KELVIN), db.get(Character, ERIC), "vita") == V.ESATTO
-
-
-def test_saperlo_da_un_altro_alza_ma_non_abbassa(client, master):
-    with SessionLocal() as db:
-        nid = _npc(db).id
-    k = {"tipo": "pg", "id": KELVIN}
-    n = {"tipo": "npc", "id": nid}
-    r = _put(client, master, k, n, "statistiche", V.ESATTO, fonte="altri", da={"tipo": "pg", "id": ERIC})
-    assert r.status_code == 200, r.text
-    assert r.json()["da"]["id"] == ERIC
-    assert _put(client, master, k, n, "vita", V.ESISTE, fonte="altri").status_code == 200
-    with SessionLocal() as db:
-        kk, nn = db.get(Character, KELVIN), db.get(Npc, nid)
-        assert _g(db, kk, nn, "statistiche") == V.ESATTO
-        assert _g(db, kk, nn, "vita") == V.MINIMO  # la partenza è più alta: vale lei
-        fonti = V.spiega(db, kk, nn, "statistiche")["fonti"]
-        assert fonti[0]["fonte"] == "altri" and fonti[0]["perche"].startswith("Gliel")
-    # chi l'ha detto vale solo per «altri»
-    assert _put(client, master, k, n, "vita", 3, da={"tipo": "pg", "id": ERIC}).status_code == 422
 
 
 def test_le_organizzazioni_guardano_e_i_membri_ereditano(client, master):

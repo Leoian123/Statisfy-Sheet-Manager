@@ -90,6 +90,7 @@ Le scritture sono solo del Master (D246); il giocatore legge ciò che conosce e 
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -101,7 +102,7 @@ from . import attori
 from .portatore import e_portatore
 from . import portatore as PT
 from . import concessioni as CN
-from . import accesso, decisioni, gruppi, inneschi, rules, sessioni
+from . import accesso, decisioni, gruppi, inneschi, registro, rules, sessioni
 from . import organizzazioni as OR
 from . import reputazione as RP
 from . import regni as RG
@@ -126,6 +127,7 @@ QUANTITA_MAX = 10 ** 6
 SCADENZA_MAX = 100 * 365 * 24 * 3600  # cento anni di gioco, in secondi
 EXP_MAX = 100_000  # D509: come «Dai EXP» (D502), un tetto contro i refusi, non una regola del gioco
 TIPO_DECISIONE = "missione"
+TIPO_PASSO = "passo_missione"  # D558: il passo che il giocatore dice fatto
 APERTA, CHIUSA = "aperta", "chiusa"
 TIPO_FONTE = "missione"  # D264: il tipo di fonte di concessioni fuori dal catalogo (app/concessioni.py)
 TIPO_FONTE_PARTECIPAZIONE = "partecipazione"  # D273: una sola partecipazione come fonte, accanto alla missione
@@ -817,7 +819,7 @@ def note(db: Session, user: User, pg: Character | None = None) -> list[Missione]
 # ---------------------------------------------------------------- per le API
 
 def _nome_portatore(p) -> str:
-    return SI.nome_di(p)
+    return p.name
 
 
 def _entita(db: Session, tipo: str, eid: int | None) -> dict:
@@ -1042,9 +1044,9 @@ def per_master(db: Session, m: Missione) -> dict:
     pars = partecipazioni(db, m)
     ob_ids = [o.id for o in obs] + [o.id for p in pars for o in obiettivi_di(db, partecipazione_id=p.id)]
     fi_ids = [f.id for f in fins] + [f.id for p in pars for f in finali_di(db, partecipazione_id=p.id)]
-    righe = db.scalars(select(Visione).where(Visione.fonte == V.MASTER, or_(
+    righe = V.in_corso(db, db.scalars(select(Visione).where(or_(
         Visione.di_missione_id == m.id, Visione.di_obiettivo_id.in_(ob_ids or [-1]),
-        Visione.di_finale_id.in_(fi_ids or [-1]))).order_by(Visione.id))
+        Visione.di_finale_id.in_(fi_ids or [-1]))).order_by(Visione.id)))
     return {**_base_api(db, m), "obiettivi": [_obiettivo_api(o) for o in obs],
             "finali": [_finale_api(db, f) for f in fins],
             "partecipazioni": [_partecipazione_api(db, p) for p in pars],
@@ -1579,7 +1581,7 @@ def _chi_riceve_una_sola(db: Session, p: MissionePartecipazione) -> Character | 
     return capo if isinstance(capo, Character) else None
 
 
-def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None) -> dict:
+def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None, causa: registro.Causa) -> dict:
     """D262: una ricompensa vera con una voce del catalogo arriva a un PG, con il `dai` del suo tipo di voce
     (`richieste_catalogo.dai_voce`), in un punto di salvataggio: se non si può dare (la ha già, non si dà a un
     personaggio…) resta registrata con il motivo e il resto della chiusura va avanti."""
@@ -1607,7 +1609,7 @@ def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None)
         esito["note"].append(f"«{v.nome}» si dà una volta: la quantità non conta.")
         q = 1
     try:
-        with db.begin_nested():
+        with db.begin_nested(), registro.per(db, causa):
             # D272: uno status dura quanto dice la ricompensa o, senza, quanto suggerisce lo status del catalogo
             esito["note"] += RC.dai_voce(db, pg, v.id, quantita=q, durata_s=r.durata_s,
                                          applicata_da=decisioni.master_che_agisce(db))
@@ -1622,16 +1624,17 @@ def _consegna_ricompense(db: Session, p: MissionePartecipazione, incassano: list
     (i PG; PNG ed esemplari no), «una sola» al capogruppo o al PG titolare. Un testo resta un testo."""
     out = []
     unico = _chi_riceve_una_sola(db, p)
+    causa = registro.Causa("missione", missione_id=p.missione_id, autore_id=decisioni.master_che_agisce(db))  # D609
     for r in _ricompense(db, partecipazione_id=p.id):
         if r.voce_id is None:
             continue
         if r.per_ciascuno:
             for x in incassano:
                 pg = db.get(Character, x["id"]) if x["tipo"] == "pg" and x["id"] is not None else None
-                out.append(_consegna(db, r, x, pg))
+                out.append(_consegna(db, r, x, pg, causa))
         else:
             out.append(_consegna(db, r, gruppi.chiave_api(unico) if unico else {"tipo": "", "id": None, "nome": ""},
-                                 unico))
+                                 unico, causa))
     return out
 
 
@@ -1705,6 +1708,7 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
                    **({"exp": exp} if exp else {})}
     db.flush()
     _riallinea(db, chi, m.id, p.id)
+    ritirate = _ritira_offerte(db, p, m, chi_incassa, ora)
     nuova = _missione_nuova(db, p, m, [o for o, e in aperti if e == "nuova"], dati.apri_nuova)
     if aperti:
         p.resoconto = {**p.resoconto, "obiettivi_aperti": [
@@ -1712,6 +1716,8 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
             for o, e in aperti]}
         db.flush()
     note: list[str] = [n for c in consegne + reputazione for n in c["note"]] + [x["riga"] for x in exp]
+    if ritirate:
+        note.append(f"Ritirate le offerte ancora aperte della missione ({ritirate}).")
     if nuova is not None:
         note.append(f"Gli obiettivi rimasti aperti sono nella missione nuova «{nuova['titolo']}»"
                     + (f", aperta per {_nome_titolare(titolare(db, p))}." if nuova["partecipazione_id"] else
@@ -1724,6 +1730,33 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
                     "ritoccata.")
     return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva, "exp": exp,
             "nuova": nuova}
+
+
+# D558: chi tiene altrove offerte che portano una missione (app/offerte.py, che importa questo modulo) registra qui come
+# si ritirano: (db, missione, id dei PG, istante) → quante
+ALTRE_OFFERTE: list[Callable[[Session, Missione, list[int], str], int]] = []
+
+
+def _ritira_offerte(db: Session, p: MissionePartecipazione, m: Missione, chi_incassa: list[dict], ora: str) -> int:
+    """La chiusura ritira le offerte rimaste aperte: le condivisioni di questa partecipazione (D267) e le offerte della
+    stessa missione ai PG che l'hanno appena chiusa, dette da un PNG (D509) o dentro un'offerta che porta anche altro
+    (D500, `ALTRE_OFFERTE`). Restano come storia, «ritirata»."""
+    n = 0
+    for o in db.scalars(select(MissioneOfferta).where(MissioneOfferta.partecipazione_id == p.id,
+                                                      MissioneOfferta.stato == "aperta")):
+        o.stato, o.decisa_at = "ritirata", ora
+        n += 1
+    pg = [x["id"] for x in chi_incassa if x["tipo"] == "pg" and x["id"] is not None]
+    if pg:
+        for o in db.scalars(select(MissioneOffertaPng).where(MissioneOffertaPng.missione_id == m.id,
+                                                             MissioneOffertaPng.a_pg_id.in_(pg),
+                                                             MissioneOffertaPng.stato == "aperta")):
+            o.stato, o.decisa_at = "ritirata", ora
+            n += 1
+        n += sum(ritira(db, m, pg, ora) for ritira in ALTRE_OFFERTE)
+    if n:
+        db.flush()
+    return n
 
 
 def _esiti_aperti(db: Session, p: MissionePartecipazione, righe: list[ObiettivoApertoIn]
@@ -2016,9 +2049,10 @@ def elimina_finale(db: Session, f: MissioneFinale) -> None:
 
 # ---- chi conosce
 
-def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
+def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> tuple[Character | Regno, Missione | MissioneObiettivo | MissioneFinale]:
     """Il PG, o i membri di un gruppo (D266), conoscono o non conoscono l'elemento (D250); `conosce` null = torna la
-    regola di partenza. Domani anche una gilda o un regno: un'altra colonna di chi conosce, nello stesso vincolo."""
+    regola di partenza. Domani anche una gilda o un regno: un'altra colonna di chi conosce, nello stesso vincolo.
+    Ritorna chi conosce e l'elemento."""
     elementi = {k: v for k, v in (("missione_id", dati.missione_id), ("obiettivo_id", dati.obiettivo_id),
                                   ("finale_id", dati.finale_id)) if v is not None}
     if len(elementi) != 1:
@@ -2033,12 +2067,13 @@ def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
     el = {"missione_id": missione, "obiettivo_id": obiettivo, "finale_id": finale}[col](db, eid)
     oss = db.get(Character if chi == "pg_id" else Regno, sid)
     if dati.conosce is None:  # D373: una riga di visione del Master; tolta, torna la regola
-        r = db.scalar(select(Visione).where(Visione.chiave == V.chiave_di(oss, el, "", V.MASTER)))
+        r = V.riga(db, oss, el)
         if r is not None:
             V.togli(db, r.id)
     else:
         V.rivela(db, oss, el, "", V.ESATTO if dati.conosce else V.NULLA)
     db.flush()
+    return oss, el
 
 
 # ---------------------------------------------------------------- il tempo (D248)
@@ -2168,6 +2203,12 @@ def avvisi(db: Session) -> list[dict]:
             if f.scaduto_at and not f.scadenza_vista:
                 out.append({**base, "tipo": "finale_scaduto", "evidente": False, "finale_id": f.id,
                             "testo": f"«{m.titolo}» ({chi}): il finale «{f.titolo}» è scaduto."})
+        for f in aperti:  # D558: le condizioni del finale sono fatte, il Master può chiudere (non si chiude da sola)
+            conds = _condizioni(db, f)
+            if conds and all(o.spuntato_at is not None for o in conds):
+                out.append({**base, "tipo": "finale_pronto", "evidente": True, "finale_id": f.id,
+                            "testo": f"«{m.titolo}» ({chi}): le condizioni del finale «{f.titolo}» sono fatte. "
+                                     "Chiudila con questo finale?"})
         if not aperti:
             out.append({**base, "tipo": "nessun_finale_aperto", "evidente": bool(fins), "finale_id": None,
                         "testo": f"«{m.titolo}» ({chi}): nessun finale aperto. Aggiungine uno o falla fallire."})
@@ -2395,7 +2436,7 @@ def membri_cambiati(db: Session, chi: list) -> None:
     """Questi portatori sono entrati in un gruppo o ne sono usciti (app/gruppi.py): ciò che le missioni aperte del
     gruppo concedono comincia o smette di valere per loro (D253)."""
     if chi and (CN.esterne_che_concedono(db, TIPO_FONTE) or CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)):
-        for x in chi:
+        for x in dict.fromkeys(PT.corpo(x) for x in chi):  # D590: riceve il corpo
             CN.allinea(db, x)
 
 
@@ -2702,7 +2743,7 @@ def manda_report(db: Session, user: User, p: MissionePartecipazione, dati: Repor
     foto = [{"id": o.id, "testo": o.testo, "spuntato": o.spuntato_at is not None, "conteggio": o.conteggio,
              "conteggio_totale": o.conteggio_totale, "segreto": o.segreto} for o in noti]
     r = MissioneReport(partecipazione_id=p.id, da_pg_id=da.id, da_nome=da.name[:120], a_pg_id=a.id, obiettivi=foto,
-                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], **sessioni.quando(db))
+                       nota=dati.nota.strip()[:REPORT_NOTA_MAX], **sessioni.quando_di(db, da.id))  # D540
     db.add(r)
     db.flush()
     return r
@@ -3012,3 +3053,50 @@ def seed(db: Session, pg: dict[str, Character], png: Npc | None = None) -> None:
                                  ricompense=[RicompensaIn(testo="La taglia", rarita="epico", per_ciascuno=False)]))
     imposta_conoscenza(db, ConoscenzaIn(pg_id=pg["Dante"].id, missione_id=taglia.id, conosce=False))
     db.flush()
+
+
+# ---------------------------------------------------------------- D558: il giocatore dice fatto un passo
+
+class ContenutoPasso(BaseModel):
+    """D558: il PG (`pg_id`) che tiene la partecipazione dice fatto l'obiettivo `obiettivo_id`. Se il Master accetta,
+    l'obiettivo si spunta come dalla sua plancia; i passi li spunta sempre lui."""
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    obiettivo_id: int
+
+
+def proponi_passo(db: Session, user: User, oid: int, pg_id: int, nota: str = "") -> Ticket:
+    """La richiesta (D13): la apre il giocatore che tiene la partecipazione, su un obiettivo che conosce e non ancora
+    fatto. Non blocca nulla: la missione va avanti, e il Master decide."""
+    pg = accesso.per_id(db, Character, pg_id)
+    if pg is None or not accesso.vede(user, pg):
+        raise MissioneNonTrovata("Personaggio non trovato.")
+    o = db.get(MissioneObiettivo, oid)
+    p = db.get(MissionePartecipazione, o.partecipazione_id) if o is not None and o.partecipazione_id else None
+    let = _Lettore(db, [pg])
+    if p is None or not let.tiene(pg, p) or not let.conosce_obiettivo(pg, o, db.get(Missione, p.missione_id)):
+        raise MissioneNonTrovata("Obiettivo non trovato.")  # per lui non esiste
+    if p.stato != APERTA:
+        raise MissioneInConflitto("La partecipazione è chiusa.")
+    if o.spuntato_at is not None:
+        raise MissioneInConflitto(f"«{o.testo}» è già fatto.")
+    titolo_m = db.get(Missione, p.missione_id).titolo
+    testo = (f"{pg.name} dice fatto il passo «{o.testo}» della missione «{titolo_m}»."
+             + (f"\n\n{nota.strip()}" if nota.strip() else "")
+             + "\n\nSe accetti, il passo si spunta.")
+    return decisioni.proponi(db, TIPO_PASSO, {"pg_id": pg.id, "obiettivo_id": o.id},
+                             autore_tipo="master" if user.role == "master" else "giocatore", autore_id=user.id,
+                             titolo=f"Passo fatto: {o.testo} ({pg.name})"[:120], testo=testo[:5000], char_id=pg.id)
+
+
+def _esegui_passo(db: Session, _tk: Ticket, c: ContenutoPasso) -> dict:
+    o = db.get(MissioneObiettivo, c.obiettivo_id)
+    p = db.get(MissionePartecipazione, o.partecipazione_id) if o is not None and o.partecipazione_id else None
+    if p is None or p.stato != APERTA:
+        raise decisioni.DecisioneNonValida("La missione non è più aperta.")
+    if o.spuntato_at is None:
+        modifica_obiettivo(db, o, ObiettivoModifica(spuntato=True))
+    return {"obiettivo_id": o.id, "partecipazione_id": p.id, "spuntato": True}
+
+
+decisioni.registra(TIPO_PASSO, ContenutoPasso, _esegui_passo)

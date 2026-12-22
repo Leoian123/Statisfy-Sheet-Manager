@@ -30,9 +30,10 @@ from sqlalchemy.orm import Session
 from . import portatore as PT
 from . import engine as E
 from . import improvvisati as IMP
-from . import classi, creature, fasce_vita, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
+from . import classi, creature, fasce_vita, incontrati, incontri, modificatori, oggetti, personalita, presenti, regole, ricordi, risorse, rules, serialize, status, tempo, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
+from . import status_istanze as SI
 from . import tipi_danno as TD
 from . import uso as USO
 from .models import Character, CreaturaIstanza, Npc, OggettoIstanza, User
@@ -62,6 +63,7 @@ def cid_bersaglio(i: int) -> str:
 # ---------------------------------------------------------------- entità
 
 def portatore(db: Session, tipo: str, eid) -> PM.Portatore:
+    """L'entità che agisce o subisce: di una personalità, il PNG che ha il corpo (D590)."""
     m = ENTITA.get(tipo)
     p = db.get(m, eid) if m is not None and isinstance(eid, int) else None
     if p is None:
@@ -69,7 +71,18 @@ def portatore(db: Session, tipo: str, eid) -> PM.Portatore:
     if isinstance(p, CreaturaIstanza) and not incontri.al_tavolo(db, p):
         # D235: l'esemplare di un incontro sospeso o chiuso, o di uno scontro finito, non è un'entità del tavolo
         raise NonTrovato(f"{PM.nome_di(p)} non è al tavolo.")
-    return p
+    return PT.corpo(p)
+
+
+def _scelto(db: Session, user: User, p: PM.Portatore, eid) -> PM.Portatore:
+    """D590: la personalità indicata. Il Master ne indica una qualunque (e la mette in scena, `applica`); chi gioca
+    ha davanti solo quella in scena."""
+    if not isinstance(p, Npc):
+        return p
+    v = db.get(Npc, eid)
+    if user.role != "master" and v is not PT.volto(p):
+        raise NonTrovato("PNG non trovato.")
+    return v
 
 
 def agisce(user: User, p: PM.Portatore) -> bool:
@@ -84,9 +97,10 @@ def _esemplari_in_gioco(db: Session) -> list[CreaturaIstanza]:
 
 
 def _voce_entita(p: PM.Portatore, sotto: str = "") -> dict:
-    ri = serialize.bearer_input(p)
+    corpo = PT.corpo(p)
+    ri = serialize.bearer_input(corpo)
     mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
-    return {"tipo": PM.tipo_di(p), "id": p.id, "nome": PM.nome_di(p), "livello": PM.livello_di(p), "sotto": sotto,
+    return {"tipo": PM.tipo_di(p), "id": p.id, "nome": SI.nome_suo(p), "livello": PM.livello_di(corpo), "sotto": sotto,
             "hp": rules.clean(rules.num(val.get("hp"))), "hp_max": rules.clean(rules.num(mx.get("hp")))}
 
 
@@ -103,7 +117,7 @@ def _ridotta(voce: dict, lettore: visione.Lettore, p: PM.Portatore, soglia: floa
     if g["livello"] < visione.ESATTO:
         out["livello"] = None
         if g["livello"] >= visione.MINIMO:
-            out["fascia"] = list(rules.fascia_di_livello(PM.livello_di(p)))
+            out["fascia"] = list(rules.fascia_di_livello(PM.livello_di(PT.corpo(p))))
     if g["vita"] < visione.ESATTO:
         if g["vita"] >= visione.MINIMO:
             out["stato_vita"] = E.stato_vita(voce["hp"], voce["hp_max"], soglia)
@@ -151,8 +165,8 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
         lettore, soglia = visione.Lettore(db, oss), fasce_vita.per_motore(db)  # D506
         suoi = [v for p, v in tutte if isinstance(p, Character) and p.owner_id == padrone]
         voci = [v if isinstance(p, Character) and p.owner_id == padrone else _ridotta(v, lettore, p, soglia)
-                for p, v in tutte]
-        voci = [v for v in voci if v is not None]
+                for p, v in tutte if PT.volto(p) is p or (isinstance(p, Character) and p.owner_id == padrone)]
+        voci = [v for v in voci if v is not None]  # D590: di un PNG, la personalità in scena
         if oss is not None:  # D511: i PNG con i nomi che il PG conosce (app/png_nomi.py)
             from . import png_nomi
             voci = png_nomi.Nomi(db, oss).maschera(voci)
@@ -235,6 +249,7 @@ class Gesto:
     istanza: object = None
     par: dict | None = None
     bersagli: list[dict] = field(default_factory=list)  # [{cid, entita, portatore}]
+    volti: list[Npc] = field(default_factory=list)  # D590: le personalità indicate, da mettere in scena se si applica
     improvvisato: dict | None = None  # D401: la definizione in linea, se è un incantesimo improvvisato
 
 
@@ -305,6 +320,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         r, par = paradigma(db, p, me, abilita, list(nodi or []), grado_lancio)
     combattenti, caricati, scelti = [me], [ca] if ca is not None else [], []
     visti = {(PM.tipo_di(p), p.id): ATTORE} if p is not None else {}
+    volti = [_scelto(db, user, p, chi.get("id"))] if isinstance(p, Npc) else []
     pet = _pet_del_pg(db, p, ab)
     for i, e in enumerate(bersagli or []):
         cid = cid_bersaglio(i)
@@ -313,16 +329,18 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
             scelti.append({"cid": cid, "entita": {"tipo": "voce", "nome": combattenti[-1]["nome"]}, "portatore": None})
             continue
         q = portatore(db, e.get("tipo"), e.get("id"))
+        v = _scelto(db, user, q, e.get("id"))
         gia = visti.get((PM.tipo_di(q), q.id))
         if gia is None:
-            cb, c = PM.carica(db, q, cid=cid, lato=_lato(e, ab), tab=tab)
+            cb, c = PM.carica(db, q, cid=cid, lato=_lato(e, ab), tab=tab, volto=v)
+            volti += [v] if isinstance(v, Npc) else []
             if isinstance(q, CreaturaIstanza) and q.id in pet:  # un suo pet: dalla sua parte, con lui come padrone
                 cb.update(lato=me["lato"], padrone=ATTORE)
             combattenti.append(cb)
             caricati.append(c)
             visti[(PM.tipo_di(q), q.id)] = gia = cid
         if all(x["cid"] != gia for x in scelti):
-            scelti.append({"cid": gia, "entita": {"tipo": PM.tipo_di(q), "id": q.id, "nome": PM.nome_di(q)},
+            scelti.append({"cid": gia, "entita": {"tipo": PM.tipo_di(v), "id": v.id, "nome": SI.nome_suo(v)},
                            "portatore": q})
     for i, q in enumerate(x for k, x in pet.items() if ("creatura", k) not in visti):  # D378: gli altri pet con lui
         cb, c = PM.carica(db, q, cid=f"pet{i + 1}", lato=me["lato"], tab=tab)
@@ -337,7 +355,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         uso.update(grado=ipotesi["grado"], efficacia=ipotesi["grado"])
     azione = {"attore": ATTORE, "abilita": E.kid(ab), "bersagli": [x["cid"] for x in scelti] or [ATTORE],
               "forza": True, **({"uso": uso} if uso is not None else {})}
-    return Gesto(state, p, caricati, azione, ab, r, par, scelti, d_imp)
+    return Gesto(state, p, caricati, azione, ab, r, par, scelti, volti, d_imp)
 
 
 def _attore(db: Session, user: User, chi: dict, tab: dict) -> tuple[PM.Portatore | None, dict, PM.Caricato | None]:
@@ -350,7 +368,7 @@ def _attore(db: Session, user: User, chi: dict, tab: dict) -> tuple[PM.Portatore
     p = portatore(db, chi.get("tipo"), chi.get("id"))
     if not agisce(user, p):
         raise Vietato("Puoi agire solo con i tuoi personaggi.")
-    me, ca = PM.carica(db, p, cid=ATTORE, tab=tab)
+    me, ca = PM.carica(db, p, cid=ATTORE, tab=tab, volto=_scelto(db, user, p, chi.get("id")))
     return p, me, ca
 
 
@@ -554,7 +572,7 @@ def nomi_noti(db: Session, g: Gesto, pg, x):
     if not isinstance(pg, Character):
         return x
     from . import png_nomi
-    npcs = [p.id for p in [g.attore, *(b["portatore"] for b in g.bersagli)] if isinstance(p, Npc)]
+    npcs = [PT.volto(p).id for p in [g.attore, *(b["portatore"] for b in g.bersagli)] if isinstance(p, Npc)]
     return png_nomi.Nomi(db, pg).maschera(x, testi=npcs) if npcs else x
 
 
@@ -569,6 +587,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     Un giocatore non può ferire il PG di un altro giocatore, né dare i propri tiri se la regola `dadi_del_tavolo` è
     «no» (`regole.TiriNonAmmessi`)."""
     regole.controlla_tiri(db, user.role, tiri)
+    for v in g.volti:
+        personalita.metti_in_scena(db, v)
     prima = {x["cid"]: rules.num(g.state["combattenti"][x["cid"]]["hp"]) for x in g.bersagli}
     try:
         res = E.act(g.state, g.azione, random.SystemRandom(), tiri or {}, reactions=False)
@@ -590,7 +610,10 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
         toccate = [x["portatore"] for x in g.bersagli if x["portatore"] is not None]
         ogg = db.get(OggettoIstanza, iid) if iid is not None else None
         contatti = presenti.tocca(db, g.attore, toccate + ([ogg] if ogg is not None else []))
-    consumata = oggetti.consuma(db, iid, note=note) if iid is not None else False
+    incontrati.nel_gesto(db, g.attore, [x["portatore"] for x in g.bersagli])  # D586
+    # D587: prima di registrare l'uso, così la cronaca trova il nome di allora (D588)
+    ricordi.nel_gesto(db, g.state, g.attore, {x["cid"]: x["portatore"] for x in g.bersagli}, ATTORE)
+    consumata = oggetti.consuma(db, iid, note=note, autore_id=user.id) if iid is not None else False
     vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
     pubbliche = _righe_registro(res, False, g, vista)
     if g.attore is not None:
@@ -610,8 +633,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     if hasattr(g.attore, "death"):
         g.attore.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
     registrato = None
-    su = [PM.chiave_di(x["portatore"]) if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
-          for x in g.bersagli] or ([PM.chiave_di(g.attore)] if g.attore is not None else [])
+    su = [PT.campi_visti(x["portatore"]) if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
+          for x in g.bersagli] or ([PT.campi_visti(g.attore)] if g.attore is not None else [])
     if g.istanza is not None:
         registrato = USO.registra(db, g.istanza, g.par, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id,
                                   backlash=E.backlash_di(res, ATTORE))

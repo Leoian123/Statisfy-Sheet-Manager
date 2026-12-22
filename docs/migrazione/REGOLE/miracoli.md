@@ -36,6 +36,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 ## La Fede
 
 - La Fede è una statistica emergente del catalogo con il flag `fede`. Si possiede, non si spende (D9, D16). — test: `test_statistiche.py::test_new_luck_and_faith_stats_are_born_with_their_flag`
+- La Fede la sblocca il dio, e la dà il Master. Un miracolo che dipende dalla Fede, con la Fede a 0, lo dice sulla scheda: la potenza resta quella di base, e la Fede la sblocca il dio (D557). — test: `pgAbilita.test.ts` («D557: con la Fede a 0 il miracolo dice chi la sblocca»)
 - Il programma la riconosce dal flag, mai dal codice o dal nome: una statistica «Devozione» con il flag è la Fede, una «Fede» senza flag no (D9, D16). — test: `test_passo7d.py::test_power_formula`, `test_statistiche.py::test_one_lookup_for_emergent_stats`
 - La Fede che conta è quella di chi invoca il miracolo. Chi non ha la Fede ha Fede 0 (D16). — test: `test_passo7d.py::test_power_formula`, `test_passo7c.py::test_miracle_power_reaches_the_engine_from_the_catalog`
 - La Fede è un totale come le altre statistiche: i modificatori la cambiano, e con lei la potenza. «−10% a tutte le statistiche» e la debolezza della morte abbassano anche la Fede (D9, D72). Vedi modificatori. — test: `test_passo8.py::test_miracle_power_goes_through_the_single_function`

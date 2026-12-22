@@ -47,7 +47,7 @@ nucleo del §2. «Dichiarata» = c'è già una decisione che la nomina; «ipotes
 | 3 | **Cambiavalute** | il PG ↔ un PNG o un regno | i cambi del regno, più un aggio | a mano | D299, D311 (dichiarata) |
 | 4 | **Bottino e ricompense** (denaro che entra) | un esemplare, un PNG, una missione → il PG | il drop dell'incontro, la ricompensa | il Master dà le monete | D168, D251 (dichiarata); il drop dell'incontro è una proposta già decisa ([PROPOSTE.md](../PROPOSTE.md) n. 29) |
 | 5 | **Servizi**: cure, resurrezione (anche dei pet, D375), addestramento, alloggio | il PG → un PNG o un possedimento | un listino del PNG o del possedimento | a mano | ipotesi |
-| 6 | **Informazioni**: comprare un segreto, una mappa, una visione | il PG → un PNG | il PNG; il pagamento scrive una visione («saperlo da un altro», D354) | non c'è | ipotesi |
+| 6 | **Informazioni**: comprare un segreto, una mappa, una visione | il PG → un PNG | il PNG; il pagamento dà una notizia, cioè un ricordo («Glielo dici», D592) | non c'è | ipotesi |
 | 7 | **Organizzazioni**: quota d'ingresso, contributo, cassa comune del party o della gilda | il PG ↔ l'organizzazione | l'organizzazione | non c'è | ipotesi (serve il portatore del §2) |
 | 8 | **Possedimenti e regni**: tasse, tributi del vassallaggio, mantenimento | il possedimento → il signore; il regno → il seggio | le misure del possedimento (D295), il vassallaggio (D293) | non c'è | ipotesi (contratto dei regni) |
 | 9 | **Abilità e oggetti che costano denaro** (un rituale che brucia gemme, un'arma che spara monete) | chi usa → nessuno (consumato) | l'abilità: un costo «consuma oggetti» che può essere una moneta | non c'è: le munizioni sono solo una categoria (D169), nessuna abilità consuma oggetti | ipotesi |
@@ -57,6 +57,8 @@ Restano fuori, di proposito: **i punti talento** (D18: il «mercato» dei talent
 valuta) e **il crafting** (materiali e reagenti, D162: consumano oggetti, non pagano).
 
 ## 4. Domande per l'autore
+
+> **Chiuse il 21/12/2026** con D605–D613 (schema [A011](../artefatti/A011_economia_schema.html)): la 1 e la 3 con D605 e D607 (nessun listino, il mercato si muove da solo), la 2 con D612 (la cassa è la borsa dell'amministratore), la 4 con D613 (prima il nucleo).
 
 1. **Le spese giuste**: la lista del §3 è completa? Ne togli o ne aggiungi qualcuna?
 2. **Chi tiene il denaro**: possedimenti, organizzazioni e regni devono avere una loro borsa (un inventario come quello

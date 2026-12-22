@@ -1,5 +1,6 @@
 /* Mappa dei legami (alla «relationship map» di Vampire: the Masquerade).
    - Giocatore (Diario → Legami): compone la mappa del suo PG. Frecce verso PG, PNG che conosce e persone che scrive.
+     I PNG che il suo PG ha incontrato ci sono già, senza frecce (D586).
      I suoi legami li vedono lui e il Master: chi altro li vede lo decide il Master.
    - Master (Mondo → Legami): vede tutte le mappe, decide la visibilità di ogni legame, aggiunge verità nascoste
      (rotte a parte, /api/legami/segreti), crea PNG sul momento e collega le persone dei giocatori ai PNG veri.
@@ -26,6 +27,8 @@ import {
   tipoDi, viewBox, visLabel, vicini, zoomA, type Filtro, type Inquadra, type Punto,
 } from "../lib/legami";
 import { useGuardaCome } from "../lib/guardaCome";
+import { Incontrati } from "../components/png/Incontrati";
+import { Ricordi } from "../components/Ricordi";
 import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/legami.css";
 
@@ -459,7 +462,7 @@ function MappaViva({ m, legami, sel, onSel, onArco }: {
                         markerEnd={`url(#lg-f-${t.tono})`} markerStart={l.reciproco ? `url(#lg-f-${t.tono})` : undefined} />
                   {mostra && (
                     <text x={mezzo.x} y={mezzo.y} className="lg-etichetta" style={{ fill: TONO_VAR[t.tono] }}>
-                      {(l.segreto ? "🔒 " : "") + t.nome}
+                      {(l.segreto || l.segreto_ignoto ? "🔒 " : "") + t.nome}
                     </text>
                   )}
                 </g>
@@ -561,6 +564,7 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
               <div><b>{frase(l, nomi)}</b> · {t.nome}</div>
               {l.nota && <div className="lg-pre">{l.nota}</div>}
               {l.segreto && <div className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.nome}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</div>}
+              {l.segreto_ignoto && <div className="lg-pre lg-segreto">🔒 C'è un segreto dietro questo legame: non sai quale.</div>}
               <div className="muted">Scritto da {l.autore}{master ? ` · ${visLabel(l.visibilita, true, l.visibile_a.length)}` : ""}</div>
             </>
           }>
@@ -568,7 +572,7 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
               <i className="lg-tono" style={{ background: TONO_VAR[t.tono] }} />
               <span className="lg-chi">{frase(l, nomi)}</span>
               <span className="lg-tipo" style={{ color: TONO_VAR[t.tono] }}>{t.nome}</span>
-              {l.segreto && <span title="Ha un segreto">🔒</span>}
+              {(l.segreto || l.segreto_ignoto) && <span title={l.segreto ? "Ha un segreto" : "Ha un segreto: non sai quale"}>🔒</span>}
               {master && l.visibilita === "nessuno" && <span className="chip muted" title="Nessun altro giocatore lo vede">nascosto</span>}
               {master && l.visibilita === "alcuni" && (
                 <span className="chip muted" title="Lo vedono solo loro">solo {corto(l.visibile_a.map((id) => m.pg_tutti.find((c) => c.id === id)?.nome ?? "?").join(", "), 16)}</span>
@@ -583,6 +587,8 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
 }
 
 /* ---------------- scheda di un nodo ---------------- */
+const TIPO_SU: Partial<Record<Nodo["tipo"], "pg" | "npc" | "creatura">> = { pg: "pg", png: "npc", ese: "creatura" };
+
 function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onNuovo, onCambio }: {
   m: Mappa; n: Nodo; isMaster: boolean; puoScrivere: boolean; nomi: Record<string, string>;
   onChiudi: () => void; onLegame: (l: Legame) => void; onNuovo: (k: string) => void; onCambio: () => void;
@@ -647,6 +653,17 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
         ) : n.tipo === "persona" && n.sotto ? <p className="small lg-pre">{n.sotto}</p> : null}
         {isMaster && n.tipo === "persona" && <CollegaPng m={m} n={n} onCambio={onCambio} />}
         {isMaster && n.tipo === "png" && !!n.alias?.length && <AliasPng n={n} onCambio={onCambio} />}
+        {/* D590: del Master, le altre personalità dello stesso PNG; del giocatore, quelle che sa essere la stessa persona */}
+        {n.personalita && m.vista === "master" && (
+          <p className="small">È la stessa persona di {n.personalita.filter((x) => x.id !== n.id).map((x) => x.nome).join(", ")}. <span className="muted">Lo sa chi decidi tu, dalla sua scheda in Mondo › PNG.</span></p>
+        )}
+        {isMaster && n.tipo === "png" && <Incontrati npcId={n.id} nome={n.nome} />}
+        {/* D587: ciò che il PG con cui si guarda ricorda di questa persona */}
+        {m.pg != null && m.vista !== "master" && !(n.tipo === "pg" && n.id === m.pg) && TIPO_SU[n.tipo] && (
+          (n.personalita ?? [{ id: n.id, nome: "" }]).map((x) => (
+            <Ricordi key={`r${m.pg}${n.key}${x.id}`} chi={{ tipo: "pg", id: m.pg! }} su={{ tipo: TIPO_SU[n.tipo]!, id: x.id }} titolo={x.nome ? `Che cosa ricordi di ${x.nome}` : "Che cosa ricordi"} />
+          ))
+        )}
         <div className="lg-azioni">
           {puoScrivere && <button type="button" className="btn primary" onClick={() => onNuovo(n.key)}>+ Legame con {corto(n.nome, 18)}</button>}
           {puoScrivere && (n.tipo === "png" || n.tipo === "persona") && <button type="button" className="btn" onClick={annota}>Annota nel diario</button>}
@@ -787,6 +804,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
           <p className="lg-frase"><b>{nomi[l.da]}</b> <span style={{ color: TONO_VAR[t.tono] }}>{t.nome}</span> <b>{nomi[l.a]}</b>{l.reciproco ? " (reciproco)" : ""}</p>
           {l.nota && <p className="lg-pre">{l.nota}</p>}
           {l.segreto && <p className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.nome}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</p>}
+          {l.segreto_ignoto && <p className="lg-pre lg-segreto">🔒 C'è un segreto dietro questo legame: non sai quale.</p>}
           <p className="hint">Scritto da {l.autore}. {m.anteprima ? "Anteprima: si guarda soltanto." : "Solo chi l'ha scritto può cambiarlo."}</p>
         </div>
       </Win>

@@ -29,7 +29,9 @@ Le regole:
   livello di differenza aggiunge o toglie `exp_per_livello` (seed 1), fra `exp_minimo` (0) e `exp_massimo` (10); un
   bersaglio inerme o inattivo vale `exp_inermi_fattore` (0,5); dal livello `exp_scalino1_livello` (10) ogni guadagno
   vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25); un nemico
-  fuggito vale `exp_fuggiti_fattore` (D506: 0, chi fugge non dà EXP; era 0,5 con D430). Li legge `exp` e li usa
+  fuggito vale `exp_fuggiti_fattore` (D506: 0, chi fugge non dà EXP; era 0,5 con D430); uno arreso
+  `exp_arresi_fattore` (D553: 1, come abbattuto), l'avversario di un allenamento `exp_allenamento_fattore` (D553: 0,5,
+  seme provvisorio). Li legge `exp` e li usa
   `rules.exp_gain`.
 - `fusione_fonti_base` (seed 2, D446): quante fonti fonde un personaggio senza la capacità «fusione_ampia».
 - La vita vista a parole (D371) non è più la regola `stato_grave_sotto`: sono le fasce del Master (D506, revisione
@@ -84,7 +86,9 @@ MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "m
 # D408: i numeri dell'EXP (Progressione_Personaggio_Completo.txt, Sezione 2). Gli stessi della revisione 0100
 EXP = {"exp_pari_livello": 2.0, "exp_per_livello": 1.0, "exp_minimo": 0.0, "exp_massimo": 10.0,
        "exp_inermi_fattore": 0.5, "exp_scalino1_livello": 10.0, "exp_scalino1_fattore": 0.5,
-       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.0}
+       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.0,
+       # D553: la resa (1: come abbattuto, D506) e l'allenamento (0,5: seme provvisorio, D26) hanno la loro parte
+       "exp_arresi_fattore": 1.0, "exp_allenamento_fattore": 0.5}
 _NOMI_EXP = {
     "exp_pari_livello": ("EXP: nemico di pari livello", "Quanta EXP (in % del livello) dà un nemico del proprio livello."),
     "exp_per_livello": ("EXP: per livello di differenza",
@@ -100,6 +104,10 @@ _NOMI_EXP = {
     "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP "
                                                    "(D506: 0, chi fugge non dà EXP; catturato o arreso vale come "
                                                    "abbattuto)."),
+    "exp_arresi_fattore": ("EXP: nemici arresi", "Un nemico che si arrende vale questa parte dell'EXP (D553; 1 = come "
+                                                 "abbattuto, D506)."),
+    "exp_allenamento_fattore": ("EXP: allenamento", "Un avversario di un allenamento, che chiude lo scontro in piedi, "
+                                                    "vale questa parte dell'EXP (D553)."),
 }
 # D515 (studio dei preset dei PNG, risposta 5): i numeri del generatore dei PNG che erano in backend/png/regole.yaml
 # (FONTE o PROPOSTA), con il valore di oggi. {chiave: (seed, min, max, nome, descrizione, sì/no)}. Le affinità sotto
@@ -242,8 +250,6 @@ NUMERI_DEL_GIOCO: dict[str, tuple] = {
                                    "Quanto sale ogni statistica a ogni livello guadagnato"),
     "livello_punti_liberi": (10.0, 0.0, 10000.0, "Level up: punti liberi",
                              "Quanti punti liberi dà ogni livello guadagnato"),
-    "livello_talento_ogni": (5.0, 1.0, 10000.0, "Level up: un talento ogni",
-                             "Ogni quanti livelli si sceglie un talento"),
     # le creature e chi non ha statistiche (Combat, «Creature» e «Taglia»; D233)
     "creatura_danno_base": (10.0, 0.0, 1e6, "Creature: danno di base", "Danno = (questo + L × passo) × rarità"),
     "creatura_danno_per_livello": (6.0, 0.0, 1e6, "Creature: danno per livello",
@@ -409,12 +415,54 @@ NUMERI_RIMASTI: dict[str, tuple] = {
 }
 _NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
               "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
+# D605, D606 (tappa 3 del motore economico): i numeri del prezzo e dello scambio. {chiave: (seed, min, max, nome,
+# descrizione)}; i seed sono quelli degli esempi di A011, provvisori (D26). Nessuna revisione li scrive: finché la riga
+# manca vale il seme. Li legge app/prezzi.py (e app/scambi.py la tolleranza).
+ECONOMIA: dict[str, tuple] = {
+    "commercio_margine_base": (20.0, 0.0, 1000.0, "Economia: margine di base",
+                               "Il margine, in punti percentuali, di una controparte che non ha la statistica del "
+                               "Commercio: è lo scarto di uno scambio prima della bravura di chi agisce"),
+    "commercio_scarto_minimo": (5.0, 0.0, 100.0, "Economia: scarto minimo",
+                                "Sotto questi punti percentuali lo scarto fra le due parti non scende mai, per quanto "
+                                "sia bravo chi agisce: comprare e rivendere nello stesso luogo perde almeno due volte "
+                                "questo scarto"),
+    "prezzo_produce": (20.0, 0.0, 100.0, "Economia: sconto di ciò che il regno produce",
+                       "Di quanto, in percentuale, scende il valore di mercato di un oggetto nel regno che lo produce "
+                       "(lui o la sua categoria)"),
+    "prezzo_cerca": (25.0, 0.0, 1000.0, "Economia: rincaro di ciò che il regno cerca",
+                     "Di quanto, in percentuale, sale il valore di mercato di un oggetto nel regno che lo cerca "
+                     "(lui o la sua categoria)"),
+    "prezzo_pavimento": (10.0, 0.0, 100.0, "Economia: pavimento del prezzo",
+                         "Il valore di mercato non scende mai sotto questa percentuale del valore di base "
+                         "dell'oggetto, qualunque sconto si sommi"),
+    "scambio_tolleranza": (1.0, 0.0, 100.0, "Economia: tolleranza fra anteprima ed esecuzione",
+                           "Se fra l'anteprima e l'esecuzione il prezzo è cambiato di più di questa percentuale, lo "
+                           "scambio non avviene e serve un'anteprima nuova"),
+    # D607 (tappa 6): il mercato che si muove da solo. Valori di partenza provvisori (D26), presi da A011
+    "mercato_scorta_giorni": (14.0, 0.01, 3650.0, "Mercato: giorni di scorta",
+                              "La scorta di un luogo, per ogni categoria di mercato, è il suo giro d'affari di questi "
+                              "giorni: più è grande, meno un ordine sposta il prezzo"),
+    "mercato_tetto": (50.0, 0.0, 100.0, "Mercato: tetto dello spostamento",
+                      "Di quanto, al massimo e in percentuale, ciò che in un luogo si è comprato e venduto sposta il "
+                      "prezzo, in su e in giù"),
+    "mercato_taglia_riferimento": (1000.0, 0.000001, 1000000000.0, "Mercato: taglia di riferimento",
+                                   "Il giro scritto su una categoria è quello di un luogo di questa taglia: un luogo "
+                                   "grande il doppio gira il doppio"),
+    # D608, D639 (tappa 8): valore di partenza provvisorio (D26), preso da A011
+    "mercato_costo_viaggio": (0.25, 0.0, 100.0, "Mercato: costo di un'ora di viaggio",
+                              "In un luogo collegato a un mercato più grande il valore di una merce non si scosta da "
+                              "quello del grande più di questa percentuale per ogni ora di viaggio"),
+}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
                 "abilita": 0, "legame": 0}  # D376: il legame non lo vede nessuno
 _NOMI_CAMPO = {"entita": "il portatore", "vita": "la vita", "risorse": "le risorse", "statistiche": "le statistiche",
                "livello": "il livello", "difese": "le difese", "status": "gli status", "abilita": "le abilità",
                "legame": "il legame di un pet"}
+# D595: il grado di partenza di ogni parte di un luogo. Zero (D26): si conosce ciò che si è visto o sentito dire
+LUOGO_SEED = {"luogo": 0, "luogo_dove": 0, "luogo_governo": 0, "luogo_numeri": 0}
+_NOMI_LUOGO = {"luogo": "che un luogo esiste", "luogo_dove": "dove si trova un luogo",
+               "luogo_governo": "chi tiene un luogo", "luogo_numeri": "i numeri di un luogo"}
 # D345: i valori di partenza (D26) della crescita per rarità; gli stessi che scrive la revisione 0074 (un test li
 # confronta)
 CRESCITA_SEED = {"comune": 1.0, "non_comune": 1.25, "raro": 1.5, "epico": 1.75, "unico": 2.0, "leggendario": 2.25,
@@ -444,9 +492,16 @@ REGOLE: dict[str, dict] = {
         "nome": f"Visione di partenza: {_NOMI_CAMPO[k]}",
         "descrizione": f"Con che grado un personaggio vede {_NOMI_CAMPO[k]} di un altro portatore (PG, PNG, "
                        "creatura) quando niente gli dà di più: esserne parte, un compagno di gruppo, il Master che "
-                       "rivela, qualcuno che gliel'ha detto (D354). Nulla: niente; Esiste: il nome; Minimo: la "
+                       "rivela (D354). Nulla: niente; Esiste: il nome; Minimo: la "
                        "fascia, lo stato a parole; Esatto: il valore; Intero: tutto."}
        for k, v in VISIONE_SEED.items()},
+    **{PREFISSO_VISIONE + k: {
+        "seed": float(v), "min": 0.0, "max": float(len(GRADI_VISIONE) - 1), "scala": GRADI_VISIONE,
+        "nome": f"Visione di partenza: {_NOMI_LUOGO[k]}",
+        "descrizione": f"Con che grado un personaggio sa {_NOMI_LUOGO[k]} quando niente gli dà di più (D595): tenerlo, "
+                       "averci la sede, il Master che rivela. Nulla: solo ciò che ha visto o che gli hanno raccontato. "
+                       "Vale per tutti i luoghi, ed è sempre aggiornato."}
+       for k, v in LUOGO_SEED.items()},
     LEGAME_PARTENZA: {
         "seed": 50.0, "min": 0.0, "max": 100.0, "nome": "Legame: valore di partenza",
         "descrizione": "Il legame (0–100) che un pet ha con il padrone quando viene legato (D375, D377). Poi lo "
@@ -521,6 +576,8 @@ REGOLE: dict[str, dict] = {
        for k, (v, mn, mx, nome, descr, si_no) in NUMERI_PNG.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D528)."}
        for k, (v, mn, mx, nome, descr) in NUMERI_RIMASTI.items()},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D605, D606)."}
+       for k, (v, mn, mx, nome, descr) in ECONOMIA.items()},
 }
 
 

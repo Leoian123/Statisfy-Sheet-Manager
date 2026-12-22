@@ -11,6 +11,7 @@ from .. import razze
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
+from .. import portatore as PT
 from ..models import Campaign, Issue, Npc, User
 from ..schemas import InteractionIn, IssuePatch, NpcCreate, NpcPatch
 from ..serialize import campaign_out, issue_out, npc_out
@@ -88,7 +89,7 @@ def patch_npc(npc_id: int, data: NpcPatch, db: Session = Depends(get_db)):
     n = _npc(db, npc_id)
     for k, v in data.model_dump(exclude_unset=True, exclude={"possedimento_id"}).items():
         if v is not None:
-            setattr(n, k, v)
+            setattr(PT.corpo(n) if k == "level" else n, k, v)  # D590: il livello è del corpo
     if "possedimento_id" in data.model_fields_set:  # D496
         from ..png import archivio
         try:

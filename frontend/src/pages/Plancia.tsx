@@ -492,7 +492,7 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
           <div className="scroll-y pl-esemplari">
             {active.esemplari.map((x) => (
               <div key={x.id} className="pl-cr" title={`${x.specie}, livello ${x.livello}: si colpisce con il gesto (Gruppo), un numero si dà con la rettifica`}>
-                <div className="pl-cr-h"><b>{x.nome}</b>{!x.viva && <span className="chip bad">a terra</span>}<span className="spacer" />
+                <div className="pl-cr-h"><b>{x.nome}</b>{!x.viva && <span className="chip bad">inerme</span>}<span className="spacer" />
                   <Rettifica portatore={{ tipo: "creatura", id: x.id }} risorse={x.risorse.map((r) => ({ id: r.id, nome: r.codice, cur: r.cur, max: r.max }))}
                     onDone={(out) => { toast("SISTEMA", [`${x.nome}: ${out.risorsa.codice} ${nRes(out.prima)} → ${nRes(out.dopo)} (rettifica del Master).`]); onChanged(); }} /></div>
                 <span className="mono xs muted">Vita {ni(x.hp)} / {ni(x.hp_max)}</span>

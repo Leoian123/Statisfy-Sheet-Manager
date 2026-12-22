@@ -121,6 +121,9 @@ export const missioniApi = {
   /** D279: il titolare riferisce al PG committente (vuoto = l'unico committente PG) */
   report: (pid: number, b: { da_pg_id: number; a_pg_id?: number | null; nota: string; obiettivi?: number[] }) =>
     request<Risposte["MissioniPartecipazioniReportNuovoEsito"]>("POST", `${M}/partecipazioni/${enc(pid)}/report`, b),
+  /** D558: il giocatore dice fatto un passo: una richiesta al Master, che lo spunta se accetta */
+  passoFatto: (oid: number, b: { pg_id: number; nota: string }) =>
+    request<Ticket>("POST", `${M}/obiettivi/${enc(oid)}/fatto`, b),
   /** D280: il giocatore prende da sé una missione che conosce, per il suo PG o per il suo gruppo */
   prendi: (mid: number, b: { pg_id: number; per_gruppo?: boolean }) =>
     request<Missione & { partecipazione_id: number }>("POST", `${M}/${enc(mid)}/prendi`, b),

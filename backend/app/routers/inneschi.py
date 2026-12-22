@@ -6,7 +6,7 @@ Master.
   dettaglio di un regno e nel contratto di un vassallaggio) e, fra loro, quelli scattati (`avvisi`, con il testo);
 - `POST /api/inneschi` {azione, proprietario: {tipo: organizzazione | vassallaggio | pg | mondo, id}, testo,
   prossima_ora | tra_s, ogni_s, missione_id, pubblico, avvisa, e i dati dell'azione: bersaglio {tipo, id}, delta,
-  misura_id, percentuale, quantita, durata_s}. Un evento (azione «evento», D383) può essere del mondo (senza id);
+  misura_id, percentuale, quantita, durata_s, da {tipo, id}, a {tipo, id}, oggetto_id, residuo}. Un evento (azione «evento», D383) può essere del mondo (senza id);
   `avvisa` vuoto = come vuole l'azione (un evento non avvisa);
 - `PATCH /api/inneschi/{id}` (i campi inviati, anche vuoti), `DELETE /api/inneschi/{id}`;
 - `PUT /api/inneschi/{id}/concessioni` {concessioni, bonus} (D385): ciò che un evento concede mentre dura, a chi
@@ -27,6 +27,7 @@ from .. import inneschi as IN
 from .. import regni as RG
 from .. import reputazione as RP
 from .. import rotte
+from .. import scadenze as SC
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -34,7 +35,7 @@ from ..errors import inviati
 from ..models import User
 
 router = APIRouter(prefix="/api/inneschi", tags=["inneschi"], dependencies=[Depends(require_master)])
-ERRORI = (IN.InnescoNonValido, RG.RegnoNonValido, RP.ReputazioneNonValida)
+ERRORI = (IN.InnescoNonValido, RG.RegnoNonValido, RP.ReputazioneNonValida, SC.NonPagato)
 CONFLITTI = (IN.InnescoConflitto, RG.Conflitto)
 
 
@@ -59,6 +60,12 @@ class Bersaglio(BaseModel):
     id: int
 
 
+class Parte(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal[*IN.PARTI]
+    id: int
+
+
 class Dati(BaseModel):
     model_config = ConfigDict(extra="forbid")
     testo: str | None = Field(None, max_length=IN.TESTO_MAX)
@@ -71,6 +78,10 @@ class Dati(BaseModel):
     percentuale: float | None = Field(None, ge=0)
     quantita: float | None = Field(None, ge=0)
     durata_s: int | None = Field(None, ge=1)
+    da: Parte | None = None  # D612, un pagamento: chi paga e chi incassa (vuoto = il mondo)
+    a: Parte | None = None
+    oggetto_id: int | None = None
+    residuo: float | None = Field(None, ge=0)
     pubblico: bool | None = None
     avvisa: bool | None = None
 

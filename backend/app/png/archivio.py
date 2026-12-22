@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import memo, razze
+from .. import portatore as PT
 from ..models import Campaign, Npc, Possedimento
 
 
@@ -23,8 +24,11 @@ def partita(db: Session) -> str:
 def vivo(db: Session, n: Npc) -> bool:
     """**Il PNG è vivo?** (D249) Morto se la sua scheda lo dice per la partita della campagna (Sistema_PNG §1). Il
     solo punto che lo legge: il committente di un finale (le missioni) e chi siede in un seggio (i regni)."""
-    st = ((n.scheda or {}).get("stato") or {}).get(partita(db)) if isinstance(n.scheda, dict) else None
-    return not (isinstance(st, dict) and st.get("vivo", True) is False)
+    for x in PT.tutte(n):  # D590: il corpo è uno, e muore su qualunque delle sue schede lo si scriva
+        st = ((x.scheda or {}).get("stato") or {}).get(partita(db)) if isinstance(x.scheda, dict) else None
+        if isinstance(st, dict) and st.get("vivo", True) is False:
+            return False
+    return True
 
 
 class PngNonValido(ValueError):
@@ -58,9 +62,9 @@ def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
         n = Npc(name=_testo(s, "nome", "name", "Il nome"), level=int(s.get("livello") or 1), history=[])
         db.add(n)
     else:
-        n.name, n.level = _testo(s, "nome", "name", "Il nome"), int(s.get("livello") or 1)
+        n.name, PT.corpo(n).level = _testo(s, "nome", "name", "Il nome"), int(s.get("livello") or 1)
     db.flush()
-    razza_e_pezzi(db, n, s.get("razza"), s.get("per_id"))
+    razza_e_pezzi(db, PT.corpo(n), s.get("razza"), s.get("per_id"))
     n.role = _testo(s, "ruolo", "role", "Il ruolo")
     n.place = _testo(s, "luogo", "place", "Il luogo", s.get("luogo") or (s.get("provenienza") or {}).get("luogo"))
     n.dettaglio = s.get("dettaglio") or "scheda"

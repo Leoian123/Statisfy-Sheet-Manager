@@ -175,8 +175,14 @@ def _nato(_mapper, _conn, o) -> None:
         s.info[_INFO][o.portatore_id] = (TIPO[type(o)], o.id)
 
 
+# chi deve dire qualcosa prima che un portatore sparisca con le sue righe: fn(conn, portatore_id) (app/registro.py)
+PRIMA_DI_ELIMINARE: list = []
+
+
 def _eliminato(_mapper, conn, o) -> None:
     t = _PORTATORE[0]
+    for fn in PRIMA_DI_ELIMINARE:
+        fn(conn, o.portatore_id)
     conn.execute(t.delete().where(t.c.id == o.portatore_id))
 
 

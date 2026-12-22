@@ -1,9 +1,9 @@
-# Stato del prodotto — 12 dicembre 2026
+# Stato del prodotto — 20 dicembre 2026
 
-Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre; il
-lavoro dopo la migrazione (`Post_Migrazione_1`) è unito in `main` dal 12 dicembre.
-Decisioni dell'autore: **D1–D539** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0136**, la
-sola della catena (D539).
+Ramo: **`Post_Migrazione_1`**, il solo su cui si lavora. Dal 19 dicembre contiene anche il tempo asincrono e la
+manutenzione dei documenti (i rami `Post_Migrazione_1_istantanee` e `rime`). `main` è fermo al 12 dicembre.
+Decisioni dell'autore: **D1–D604** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
+database: **0148**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 
@@ -36,7 +36,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Le regole come dati** | i numeri del gioco che erano nel codice (magia, miracoli, morte, creazione, level up, creature, taglie, Forgia, motore) sono regole che il Master cambia; le derivate della scheda sono un catalogo con la formula come dato; le rarità sono un catalogo; il catalogo di partenza è un file JSON solo (`backend/app/seme/catalogo.json`); il frontend parla solo con il backend (via il mock); il piano per l'hosting (revisione unica, portatore unico) (revisione 0101) | D410–D415 |
 | **Le prove al tavolo del 5 dicembre** | le correzioni delle due prove (il PG tornato in vita, le creature dalla scala, la reazione che si vede, gli MP a chi non ne ha, l'attacco base nel racconto, il caduto che esce resta sconfitto, i 422 in italiano); il livello di lancio fino alla regola; l'improvvisato con la ricarica del suo livello; costo e ricarica dalla regola finché il Master non ne scrive uno, la scheda dice ciò che si paga; la traccia dei cambi di regola; la crescita di una rarità nuova; la correzione del backlash che restituisce la vita; la stima che avvisa invece di rifiutare; il racconto di chi era al tavolo; il level up del giocatore con l'EXP; la vita a 0 dal Master che fa cadere (revisione 0102) | D416–D425 |
 | **La creazione semplice delle voci** | una sola via per creare ogni voce del catalogo (`POST /api/catalogo/voci`): il tipo, il nome e le poche scelte che la definiscono; un nome al posto di un id solo alla soglia, con un 422 che elenca le voci se è ambiguo; l'oggetto con ciò che fa in un gesto; la risposta è la voce creata. Ciò che una regola sa calcolare non si scrive: l'incantesimo nuovo prende costo e ricarica dalle regole, la specie mostra i numeri della scala, la rarità e la derivata nuove hanno la chiave dal nome (nessuna revisione) | D426–D427 |
-| **Le risposte del 5 dicembre** | il grado si eredita dagli antenati padroneggiati e si somma solo al X; il nodo della specializzazione va via con lei; un nemico fuggito dà metà dell'EXP (regola); salendo di livello l'avanzo resta e le risorse sono piene; una regola cambiata vale subito anche in campo; il tempo di lancio in scontro è una canalizzazione interrompibile; chi combatte prende EXP e bottino; il Mana di PNG ed esemplari dal livello; lo scarto ferma anche il danno fisso; il frazionamento del grado e la reazione improvvisata come capacità concesse; il Master corregge il livello di un improvvisato; il visto nasconde le sfere ignote e salta chi è a terra; il pet a 0 HP è a terra; la correzione del backlash rifà i bersagli; la ricarica dell'idea scorre col vissuto; un'intensità non detta vale 1 (regola); «nessuno al tavolo» è uno stato a sé (revisione 0103) | D428–D445 |
+| **Le risposte del 5 dicembre** | il grado si eredita dagli antenati padroneggiati e si somma solo al X; il nodo della specializzazione va via con lei; un nemico fuggito dà metà dell'EXP (regola); salendo di livello l'avanzo resta e le risorse sono piene; una regola cambiata vale subito anche in campo; il tempo di lancio in scontro è una canalizzazione interrompibile; chi combatte prende EXP e bottino; il Mana di PNG ed esemplari dal livello; lo scarto ferma anche il danno fisso; il frazionamento del grado e la reazione improvvisata come capacità concesse; il Master corregge il livello di un improvvisato; il visto nasconde le sfere ignote e salta chi è inerme (a 0 HP); il pet a 0 HP è inerme; la correzione del backlash rifà i bersagli; la ricarica dell'idea scorre col vissuto; un'intensità non detta vale 1 (regola); «nessuno al tavolo» è uno stato a sé (revisione 0103) | D428–D445 |
 | **Le risposte del 5 dicembre, blocco 2** | la fusione si compone parte per parte con le tendine, partendo dal valore più favorevole, fra due fonti di base (di più con la capacità «fusione_ampia»); il grimorio insegna a creare un incantesimo: il giocatore lo descrive a parole e il Master lo contestualizza in una richiesta, che accettata occupa uno slot (anche scrivere un improvvisato nel grimorio è una richiesta); il Grimorio Basilare è Epico e gli oggetti hanno una rarità; al X il giocatore propone la sua specializzazione a parole; l'editor delle fasce del backlash nell'area Master; il racconto dice cadute e rialzi, improvvisati e backlash, e il diario sta nella sessione della sua data (revisione 0104) | D446–D450 |
 | **Le risposte del 5 dicembre, blocco 3 — il motore** | la correzione del livello di un improvvisato ricalcola il Mana (restituito o tolto); il famiglio sale di livello con l'avanzo e le risorse piene; ogni passiva concessa senza intensità vale 1, anche nei comportamenti; confermati il Mana perso del lancio interrotto, le reazioni istantanee e la ricarica dell'idea sul più lungo fra orologio e vissuto | D451–D454 |
 | **Le risposte del 5 dicembre, blocco 3 — gli oggetti** | le armi delle classi colpiscono con il loro danno base («Colpo d'arma», mentre sono indossate: prima l'attacco usava l'arma della regola del livello); danno base e valore di un oggetto, se non scritti, vengono dalla sua rarità; la dotazione di partenza dà ciò che promette mentre è indossata (difesa, difesa magica, blocco, evasione, critico, Mana); il kit comune (20 corone, borsa, borraccia, 2 razioni, vestiti, 20 frecce) dalle quattro classi; monete a caso e drop rari come concessioni della specie (revisione 0105). «+3 Regen Mana» e «+10% vs non-morti» arrivano con D476 e D477 | D455–D460 |
@@ -53,35 +53,43 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Il modello dei dati** | i dati che si perdevano (B3–B6); il portatore unico, che può avere tutto; un vocabolario, una fonte; gli ultimi numeri di regola e gli elenchi del mondo escono dal codice; il catalogo di un DB nuovo viene da un file solo; i tipi del frontend sono generati dal contratto del server; i riferimenti tipati; un concetto, un posto | D517–D520, D522–D524, D526, D528–D530, D533–D535 |
 | **Le risposte del 10 e 11 dicembre** | la dotazione comune come fonte di ogni PG; il turno, la morte e le organizzazioni del giocatore; gli usi al giorno e «Nuovo scontro»; la fiducia dei PNG come nota del Master; le scelte provvisorie confermate | D521, D525, D527, D531, D532, D536, D539 |
 | **La revisione unica** | le migrazioni compresse nella 0136, che fa lo schema intero; un DB più vecchio si ferma senza essere toccato | D539 |
+| **Il tempo di ciascuno, dopo il primo passo** | i fatti di un PG portano il suo presente; chi è indietro recupera giocando o a forfait; le letture che osservano; il programma tiene le copie di com'erano PNG ed esemplari (revisione 0142), che le letture del giocatore non usano ancora; chi rientra nella conta riparte dalla frontiera | D540–D542, D561, D569 |
+| **Le risposte del tavolo di gruppo del 16 dicembre** | l'improvvisato del giocatore come richiesta; gli effetti di talenti, razze e oggetti scritti dove il Master li incontra; un costo in ogni risorsa; il motivo di una correzione; «Annulla» che conserva i dadi; gli esiti e il bottino della chiusura; le offerte che danno una fonte, con «Rimanda»; il critico e i dadi in chiaro; la proposta di chiudere una missione; «A terra» come status e «inerme» a 0 HP; la scala dei talenti per livello (revisioni 0138–0141, 0143); i PNG incontrati nei Legami, con «Presenta» del Master (revisione 0144) | D543–D560, D570, D586 |
+| **La memoria** | un PG e un PNG ricordano ciò che hanno visto, com'era; i registri e la cronaca non cambiano quando si impara qualcosa dopo; i ricordi si raccontano, anche falsi, e si depositano nell'archivio di un'organizzazione; il Master dà un permesso o una notizia; i luoghi si conoscono un pezzo alla volta, con la data, e di una cosa si può sapere solo che c'è | D587, D588, D591–D593, D595, D596 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 2181, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 393, controllo dei tipi (`npx tsc -b`) pulito.
-- **Revisione del database**: una sola, la 0136 (D539); `test_migrazioni.py` prova la copia di sicurezza, le foreign
+- **Test backend**: 2353, serie intera in parallelo (`pytest -n auto`, circa 5 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 419, controllo dei tipi (`npx tsc -b`) pulito.
+- **Revisione del database**: la catena parte dalla 0136 (D539) e arriva alla 0148; `test_migrazioni.py` prova la copia di sicurezza, le foreign
   key e il rifiuto di un DB troppo vecchio.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0136**. La copia di prima del 4 dicembre è conservata, portata alla
+- Il database vero (`backend/statisfy.db`) è alla **0137**: passa alla 0148 al prossimo avvio del server, che prima ne
+  fa una copia. La copia di prima del 4 dicembre è conservata, portata alla
   0136, in `backend/statisfy-ripristino-0136.db`.
 - Un DB più vecchio della 0136 si porta alla 0136 con il programma del commit `1d40634`, l'ultimo con la catena intera.
 - Al rilascio sul server i dati verranno azzerati (D59): le revisioni non convertono i dati vecchi.
 
 ## Aperto
 
-**In pausa, con l'autore**
+**Ripresi il 12/12, con l'autore**
 - **Il tempo asincrono fra giocatori, dopo il primo passo** (D468–D474, D480–D484): il resto del registro delle
   osservazioni (oggi le letture di un regno, D481), le
   istantanee, le differite, l'aggregazione, il recupero scelto dal giocatore, gli annunci per presente, Tempus e i
-  portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2).
+  portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2, §8). Ripreso il 12/12:
+  fatti il 13/12 i fatti di un PG al suo presente (D540), il recupero di chi è indietro con R-2 (D541) e le letture
+  che osservano (D542). Il seme delle istantanee (D561, revisione 0142) tiene le
+  copie; il passo dopo sono le letture del giocatore dalla copia. Decisi e da costruire: scrivere nel passato e il ramo
+  di chi viaggia (D562, D563, D566, D567), la crescita datata dei PNG (D564).
 
-- **Le routine, passi R-2–R-6**: risolvere i blocchi (senza e con combattimento), l'esito accettato in blocco,
-  l'abitudine e la fonte che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). Ferme finché
-  il tempo asincrono non è ripreso, perché ne dipendono.
+- **Le routine, passi R-3–R-6**: l'esito accettato in blocco, i blocchi con una preda (R-4), l'abitudine e la fonte
+  che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). R-2 fatto il 13/12, dentro il
+  recupero di chi è indietro (D541).
 
 **Da fare, con uno studio già scritto**
 - Il denaro: prezzi, stalle, entrate periodiche ([STUDIO_DENARO.md](migrazione/STUDIO_DENARO.md)).

@@ -69,7 +69,7 @@ function Modulo({ dati, talento, modello, busy, errore, fai, chiudi, creato, nuo
   const src = talento ?? modello;
   const [m, setM] = useState(() => ({
     nome: talento?.nome ?? (modello ? nomeCopia(modello.nome, dati.talenti.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", rarita: src?.rarita ?? "",
-    alias: (talento?.alias ?? []).join(", "), mods: [] as BozzaModificatore[], bonusNome: "", bonusVinc: false,
+    alias: (talento?.alias ?? []).join(", "), mods: [] as BozzaModificatore[], bonusNome: "", bonusVinc: true,  // D548: vincolato, così un cambio vale per chi lo ha già
     stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (talento ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
@@ -89,7 +89,7 @@ function Modulo({ dati, talento, modello, busy, errore, fai, chiudi, creato, nuo
     const r = await fai(() => (talento ? talentiApi.modifica(talento.id, corpo) : talentiApi.crea(corpo)));
     if (!r) return;
     const salvato = r.talenti.find((x) => x.id === (talento?.id ?? r.id));
-    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: true });
     bozza.salvato();
     toast("CATALOGO", [talento ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !talento });
@@ -120,7 +120,7 @@ function Modulo({ dati, talento, modello, busy, errore, fai, chiudi, creato, nuo
         </fieldset>
         <ConcessioniPerTipo gruppi={m.gruppi} onChange={(gruppi) => set({ gruppi })} cat={dati.concedibili} fonte="il talento" disabled={busy} />
         <fieldset className="ab-largo ab-gruppo" title="Un bonus ai numeri di chi lo possiede (statistiche, valori derivati, massimi, potenza dei miracoli). Salvando nasce un'abilità passiva che porta il bonus, e il talento la concede. Un bonus fisso a una statistica si scrive in «Statistiche che dà»">
-          <legend className="label">Aggiungi un'abilità passiva che cambia i numeri</legend>
+          <legend className="label">Effetto sui numeri</legend>
           <BonusEditor id="tl-mod" righe={m.mods} onChange={(mods) => set({ mods })} nome={m.bonusNome} onNome={(bonusNome) => set({ bonusNome })}
                        vincolata={m.bonusVinc} onVincolata={(bonusVinc) => set({ bonusVinc })} concessioni={talento?.concessioni ?? []}
                        fonte="il talento" disabled={busy} />

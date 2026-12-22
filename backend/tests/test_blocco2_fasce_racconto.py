@@ -61,7 +61,7 @@ def test_d449_le_fasce_si_validano_tutte_prima_di_scrivere(client, master):
     for corpo, parola in (
             ({"chiave": "moderato", "effetto": {"lancio": 1.5}}, "Lancio"),
             ({"chiave": "moderato", "effetto": {"danno": -1}}, "Danno"),
-            ({"chiave": "moderato", "effetto": {"a_terra": "forse"}}, "A terra"),
+            ({"chiave": "moderato", "effetto": {"a_terra": "forse"}}, "Inerme"),
             ({"chiave": "moderato", "effetto": {"colore": 1}}, "solo lancio"),
             ({"chiave": "catastrofico", "soglia": 40}, "ultima"),
             ({"chiave": "enorme", "soglia": 40}, "non è una fascia"),

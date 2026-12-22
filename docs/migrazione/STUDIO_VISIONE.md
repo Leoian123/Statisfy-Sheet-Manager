@@ -2,6 +2,7 @@
 
 Stato: passi 1–5 fatti, D354 chiuso (03–04/12/2026; D372, D373, D374, scelte tecniche 4920–4964). Riferimenti: D354, D53, D231, D243, D245, D247, D250, D252, D267,
 D274, D279, D285, D308, D328, D336, D353, D370. Le scelte da approvare sono in fondo (§8).
+**Riaperto il 18/12/2026 per un punto solo**: «ho incontrato qualcuno» (§9), non deciso.
 
 Già deciso dall'autore il 03/12:
 - **Si fa D354 intero**, non solo un filtro sulle perdite.
@@ -61,7 +62,7 @@ Una visione dice: **chi** guarda, **che cosa**, **con che grado**, **perché**.
   1. **il Master rivela**: una riga scritta, che resta finché non la toglie (anche negativa: «tutti tranne lui»);
   2. **un'abilità o uno status percepisce**: un comportamento passivo che dà un grado su un tipo di dato;
   3. **esserne parte**: il proprio PG, la propria partecipazione, il proprio regno, il proprio famiglio;
-  4. **saperlo da un altro**: una condivisione, un report, un PNG che racconta (una riga scritta con la sua fonte).
+  4. **saperlo da un altro**: una condivisione, un report, un PNG che racconta (una riga scritta con la sua fonte). **Dalla 0147 è un ricordo, non una riga della visione (D591, D591-T).**
 
 Le fonti 1 e 4 sono **righe**; le fonti 2 e 3 si **calcolano** in lettura (come le concessioni vincolate). Il grado
 che vale è il più alto fra tutte le fonti; una riga negativa del Master vince su tutto il resto (come oggi
@@ -152,3 +153,19 @@ Ogni passo ha i suoi test, la revisione provata sulla copia dei dati veri e la p
 4. **Più PG.** La visione è sempre del PG con cui si guarda (D354: chi guarda è un PG): niente unione.
 5. **Le organizzazioni sono osservatori.** Una visione data a un'organizzazione vale per ogni membro finché ne fa
    parte; chi esce la perde, chi entra la trova.
+
+## 9. «L'ho incontrato» (18/12; chiuso il 20/12)
+
+L'autore (18/12) ha messo nel perimetro di questo studio la domanda 16 di
+[DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), nata dalla seconda metà della 13 (D556). La regola è D586, come
+si registra è D586-T: un fatto a parte, costruito.
+
+- **Già deciso (17/12):** un PNG visto entra nei Legami di chi lo vede.
+- **Che cosa manca:** nessuna delle quattro fonti (§2) dice «l'ho incontrato», e il programma non registra chi ha visto
+  chi. Il grado non basta a ricavarlo: di partenza ogni PG conosce il nome di ogni PNG (regola
+  `visione_partenza_entita`, D371), quindi la visione da sola metterebbe nella mappa di ognuno tutti i PNG del mondo.
+- **Deciso (19/12, D586):** che cosa conta come incontro (stesso scontro, un gesto fra loro, il Master lo presenta), e che
+  chi è nascosto non è incontrato finché non viene scoperto.
+- **Deciso (20/12, D586-T):** l'incontro è un fatto a parte, una riga per PG e PNG con l'ora e il modo, che i Legami
+  leggono accanto alla visione. Incontrare qualcuno dice che lo si conosce, non quanto se ne sa: quello resta alla
+  visione. Le regole come valgono oggi: [legami](REGOLE/legami.md).

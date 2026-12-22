@@ -12,9 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import presenti as PR
+from .. import recupero as REC
 from .. import risposte as RISP
 from ..accesso import per_id
-from ..auth import require_master
+from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
 
@@ -47,8 +48,17 @@ class ContaIn(BaseModel):
 
 @router.put("/{pg_id}/conta", responses=RISP.forma(RISP.QuadroPresenti))
 def conta(pg_id: int, data: ContaIn, _: User = Depends(require_master), db: Session = Depends(get_db)):
-    """D470: il Master toglie (`in_conta` falso) o rimette un PG nella conta della frontiera."""
-    PR.imposta_conta(db, _pg(db, pg_id), data.in_conta)
+    """D470: il Master toglie (`in_conta` falso) o rimette un PG nella conta della frontiera. D569: chi rientra ed è
+    indietro riparte dalla frontiera, riposando; 409 se è fermo nel tempo (prima si sblocca)."""
+    pg = _pg(db, pg_id)
+    try:
+        if data.in_conta:
+            REC.rientra(db, pg)
+        else:
+            PR.imposta_conta(db, pg, False)
+    except REC.RecuperoNonValido as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from None
     out = PR.quadro(db)
     db.commit()
     return out
@@ -128,3 +138,40 @@ def imposta_partecipanti(innesco_id: int, data: PartecipantiIn, _: User = Depend
         raise HTTPException(422, str(e)) from None
     db.commit()
     return {"innesco_id": innesco_id, "pg_ids": ids}
+
+
+# ---------------------------------------------------------------- D541: il recupero di chi è indietro
+
+def _suo(db: Session, user: User, pg_id: int) -> Character:
+    pg = _pg(db, pg_id)
+    if user.role != "master" and pg.owner_id != user.id:
+        raise HTTPException(404, "Personaggio non trovato.")
+    return pg
+
+
+@router.get("/{pg_id}/recupero", responses=RISP.forma(RISP.RecuperoMete))
+def mete_recupero(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D541: il presente del PG e le mete per il salto (l'ora del mondo, il suo gruppo); per il suo giocatore e il
+    Master."""
+    out = REC.mete(db, _suo(db, user, pg_id))
+    db.commit()  # la riga del presente nata in lettura (un PG di prima) resta
+    return out
+
+
+class RecuperoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fino_a: int = Field(ge=0)
+    motivazione: str = Field("", max_length=2000)
+
+
+@router.post("/{pg_id}/recupero", responses=RISP.forma(RISP.RecuperoRisposta))
+def recupero(pg_id: int, data: RecuperoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Il salto a forfait** (D541): il giocatore lo chiede (una richiesta «recupero» per il Master); il Master lo
+    fa subito. Il PG vive fino a `fino_a` riposando e con le sue routine approvate."""
+    try:
+        out = REC.chiedi(db, user, _suo(db, user, pg_id), data.fino_a, data.motivazione)
+    except REC.RecuperoNonValido as e:
+        raise HTTPException(422, str(e)) from None
+    db.commit()
+    return out
+

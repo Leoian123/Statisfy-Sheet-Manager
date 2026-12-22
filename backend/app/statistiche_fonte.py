@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import calcolo, memo, rules
+from . import anello_commercio
 from .models import DonoStatistica, FonteStatistica, Statistica, Voce
 
 # Le fonti che hanno una lista di statistiche (D113 §3, D137). Uno status agisce in proprio con i suoi modificatori (D113 §1)
@@ -383,3 +384,8 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
                                "detenuta": voci.get(d.fonte_id, ("", ""))[0] if d.fonte_id in detenute else None},
                         vincolata=False, ordine=[d.at or "", d.id], rid=d.fonte_statistica_id))
     return out
+
+
+# D611: i legami che app/anello_commercio.py segue
+anello_commercio.registra("statistiche", lambda db: [tuple(r) for r in db.execute(
+    select(FonteStatistica.fonte_id, FonteStatistica.statistica_id))])

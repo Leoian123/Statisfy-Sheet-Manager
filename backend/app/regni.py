@@ -42,6 +42,7 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import wraps
 from typing import Any
 
 from sqlalchemy import delete, func, or_, select
@@ -49,7 +50,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore
 from . import portatore as PT
-from . import catalogo, inneschi, memo, sessioni, tempo, titoli
+from . import catalogo, inneschi, memo, sessioni, tempo, testimoni, titoli
 from . import organizzazioni as OR
 from .accesso import per_id
 from .png import archivio
@@ -1123,6 +1124,15 @@ def _imposta_misure(db: Session, p: Possedimento, misure: dict) -> None:
     db.flush()
 
 
+def _davanti_a_chi_vede(f):
+    """D595: chi vede il luogo viene a sapere che cambia (app/testimoni.py)."""
+    @wraps(f)
+    def con_testimoni(db: Session, pid, *args, **kw):
+        with testimoni.cambia(db, possedimento(db, pid)):
+            return f(db, pid, *args, **kw)
+    return con_testimoni
+
+
 def crea_possedimento(db: Session, nome: str, tipo_id, *, descrizione: str = "", contenitore_id=None,
                       titolare: dict | None = None, amministratore: dict | None = None, capitale: bool = False,
                       portata=None, misure: dict | None = None, posizione: dict | None = None,
@@ -1145,6 +1155,7 @@ def crea_possedimento(db: Session, nome: str, tipo_id, *, descrizione: str = "",
     return p
 
 
+@_davanti_a_chi_vede
 def modifica_possedimento(db: Session, pid, **campi) -> Possedimento:
     """`nome`, `descrizione`, `tipo_id`, `contenitore_id`, `amministratore` (D307), `capitale`, `portata`, `misure`.
     Il titolare cambia solo con un passaggio di mano (`passa_di_mano`), che resta nella storia (D296)."""
@@ -1243,6 +1254,7 @@ def in_blocco(db: Session, cosa: str, ids: list[int], campi: dict, *, nota: str 
     db.flush()
     return {"cambiati": len(ids), "evento_id": e.id, "testo": testo}
 
+@_davanti_a_chi_vede
 def passa_di_mano(db: Session, pid, titolare: dict | None, *, motivo: str = "") -> Possedimento:
     """**Un passaggio di mano** (D293, D296, D304): il titolare diventa quello indicato (vuoto = nessuno: terra di
     nessuno), adesso sull'orologio, con la storia (chi lo teneva, chi lo tiene, il motivo: una conquista, un'eredità).
@@ -1281,6 +1293,7 @@ def _tocchi_tempo(db: Session, chi: list[tuple], entita: list) -> None:
             presenti.tocca(db, x, entita)
 
 
+@_davanti_a_chi_vede
 def sposta(db: Session, pid, *, piano_id, x, y) -> Possedimento:
     """**Il possedimento si sposta** (D295; la mappa emergente): la posizione di adesso finisce adesso e ne comincia
     una nuova (un'orda, una nave). Spostato due volte nella stessa ora, conta l'ultima."""
@@ -1305,7 +1318,8 @@ def elimina_possedimento(db: Session, pid) -> None:
     """Toglie un possedimento (scritto per sbaglio): ciò che conteneva resta senza contenitore, la storia resta con il
     nome (`regno_evento.dati`). D496: i legami che lo hanno per capo li toglie la rotta (`routers/regni.py`)."""
     p = possedimento(db, pid)
-    db.delete(p)
+    with testimoni.cambia(db, p, sparisce=True):  # D595: chi lo vedeva lo ricorda
+        db.delete(p)
     db.flush()
 
 
@@ -1320,6 +1334,11 @@ def _vassallaggio(db: Session, vid) -> Vassallaggio:
 
 def _lato(db: Session, v: Vassallaggio, lato: str) -> tuple[str, Any] | tuple[None, None]:
     return _da_colonne(db, {t: getattr(v, f"{lato}_{t}_id") for t in TITOLARI})
+
+
+def lato(db: Session, v: Vassallaggio, quale: str) -> Any:
+    """Il vassallo o il signore, o None."""
+    return _lato(db, v, quale)[1]
 
 
 def _k(tipo: str, x: Any) -> tuple[str, int]:
@@ -1683,16 +1702,16 @@ def _siede_altrove(db: Session, s: Seggio, x: Any) -> bool:
 
 
 def _togli_titolo(db: Session, s: Seggio, x: Any) -> list[str]:
-    if s.titolo_id is None or titoli.possiede(db, x, s.titolo_id) is None or _siede_altrove(db, s, x):
+    if s.titolo_id is None or titoli.possiede(db, PT.corpo(x), s.titolo_id) is None or _siede_altrove(db, s, x):
         return []
-    return titoli.togli(db, x, s.titolo_id)
+    return titoli.togli(db, PT.corpo(x), s.titolo_id)  # D590: il titolo è del corpo
 
 
 def _dai_titolo(db: Session, s: Seggio, x: Any, applicata_da: int | None) -> list[str]:
-    if s.titolo_id is None or titoli.possiede(db, x, s.titolo_id) is not None:
+    if s.titolo_id is None or titoli.possiede(db, PT.corpo(x), s.titolo_id) is not None:
         return []
     try:
-        return titoli.dai(db, x, s.titolo_id, applicata_da=applicata_da)[1]
+        return titoli.dai(db, PT.corpo(x), s.titolo_id, applicata_da=applicata_da)[1]
     except titoli.TitoloNonValido as ex:
         raise RegnoNonValido(str(ex)) from None
 

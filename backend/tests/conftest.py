@@ -225,14 +225,33 @@ def _db_modello() -> Path:
 
 
 @pytest.fixture
-def client(_db_modello):
+def client(_db_modello, request):
     """Il client dell'app su un DB appena seminato: identico, per il test, a `reset()` + avvio dell'app."""
     engine.dispose()  # nessuna connessione aperta sul DB che si sta per sostituire
     _copia_modello(_db_modello, _DB)
     login_limiter.reset()
     with TestClient(app) as c:
         yield c
+    _le_copie_tornano(request)
     engine.dispose()
+
+
+def _le_copie_tornano(request) -> None:
+    """D609, dopo **ogni** test: il registro dei movimenti e le borse coincidono (`registro.squilibri`). Una via che
+    cambia una quantità senza scrivere il suo movimento fa fallire il test che la percorre. Un test che scrive le
+    borse a mano, apposta, lo dice con `@pytest.mark.borse_a_mano`."""
+    if request.node.get_closest_marker("borse_a_mano") or not _DB.exists():
+        return
+    import sqlalchemy as sa
+    from app import guadagno, registro
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        if not sa.inspect(db.connection()).has_table("movimento"):  # un test che ha portato il DB a una revisione di prima
+            return
+        fuori = registro.squilibri(db)
+        costi = guadagno.differenze(db) if sa.inspect(db.connection()).has_table("costo_medio") else []
+    assert not fuori, f"Il registro dei movimenti e le borse non coincidono (D609): {fuori[:5]}"
+    assert not costi, f"Il costo medio non è quello che si rilegge dal registro (D610): {costi[:5]}"
 
 
 # Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.
@@ -516,8 +535,10 @@ STATUS_TEMPO = ("Fermo nel tempo",)
 STATUS_D506 = ("Privo di sensi",)
 # D508 (revisione 0125): la sorte di un PNG dopo il tavolo
 STATUS_D508 = ("In custodia", "In arresto", "Fuggito")
+# D559: buttato a terra, senza toccare la vita
+STATUS_D559 = ("A terra",)
 # gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096, 0108)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506 + STATUS_D508
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506 + STATUS_D508 + STATUS_D559
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)

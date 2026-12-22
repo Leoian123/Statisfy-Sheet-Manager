@@ -90,7 +90,7 @@ def portatori_di(db: Session, chiavi: list[tuple[str, int]]) -> list:
         if (tipo, pid) in visti:
             continue
         visti.add((tipo, pid))
-        p = PT.prendi(db, tipo, pid)
+        p = PT.corpo(PT.prendi(db, tipo, pid))
         if p is None:
             raise HTTPException(404, f"Personaggio {pid} non trovato." if tipo == "pg"
                                 else f"{'PNG' if tipo == 'npc' else 'Creatura'} {pid} non trovat{'o' if tipo == 'npc' else 'a'}.")

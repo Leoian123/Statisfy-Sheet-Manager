@@ -11,7 +11,9 @@
   che vivono quel tempo, non quelli degli altri. «Annulla» (D270) riporta indietro solo quelli (`indietro`). Quando
   il Master **regola** l'orologio (D269) i presenti che erano all'ora del mondo la seguono (`segui_orologio`).
 - **La frontiera** (D470) è il minimo dei presenti dei PG che contano (`frontiera`); il Master toglie e rimette un PG
-  dalla conta (`in_conta`). Durante un evento con partecipanti (D474) chi non partecipa non conta.
+  dalla conta (`in_conta`). D569: chi rientra ed è indietro riparte dalla frontiera, vivendo riposando il tempo che
+  gli manca; solo «Annulla» la riporta indietro. D573: un PG nuovo nasce all'ora del mondo, o alla frontiera se è più
+  avanti (`ora_di_nascita`, `nasce`); finito un evento, chi non partecipava torna a contare dal suo presente. Durante un evento con partecipanti (D474) chi non partecipa non conta.
 - **Il fermo** (D471) è lo status del flag `fermo_nel_tempo` («Fermo nel tempo»): chi lo porta non vive tempo. Lo
   concede il Master (`ferma`), oppure arriva da sé oltre lo scarto massimo, una regola (`controlla_scarto`).
 - **Il contatto** (D473) è solo un avviso: un PG al presente T che agisce su un'entità condivisa che un altro PG ha
@@ -38,8 +40,8 @@ from sqlalchemy.orm import Session
 from . import portatore as PT
 from . import memo, regole, rules
 from .mech import CD_SECONDI
-from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, OggettoIstanza,
-                     Possedimento, Regno, TempoVissuto, ToccoTempo)
+from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, EventoPartecipante, Innesco, Npc, OggettoIstanza,
+                     PngAlias, Possedimento, PossedimentoPosizione, Regno, StatusIstanza, TempoVissuto, ToccoTempo, Visione)
 
 FLAG_FERMO = "fermo_nel_tempo"
 GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
@@ -98,9 +100,29 @@ def riga(db: Session, pg: Character) -> TempoVissuto:
     return r
 
 
+def ora_di_nascita(db: Session) -> int:
+    """D468, D573: il presente di un PG che nasce adesso: l'ora del mondo, o la frontiera se è più avanti (così non
+    torna indietro). Si legge **prima** di aggiungere il PG, che altrimenti conterebbe già."""
+    ora = _orologio(db)
+    f = frontiera(db)
+    return ora if f is None else max(ora, f)
+
+
+def nasce(db: Session, pg: Character, ora: int) -> None:
+    """Porta a `ora` (`ora_di_nascita`) il presente di un PG appena creato, nato con lui all'ora del mondo
+    (`tempo._nasce`)."""
+    riga(db, pg).ora = ora
+    db.flush()
+
+
 def presente(db: Session, pg: Character) -> int:
     """**Il presente del PG**: fino a che ora del mondo ha vissuto."""
     return int(riga(db, pg).ora)
+
+
+def ora_di(db: Session, p) -> int:
+    """L'ora a cui vive chi guarda o ricorda: il presente di un PG; per tutti gli altri l'orologio del mondo."""
+    return presente(db, p) if isinstance(p, Character) and p.id is not None else _orologio(db)
 
 
 def presente_di_id(db: Session, pg_id: int | None) -> int | None:
@@ -163,7 +185,8 @@ def indietro(db: Session, pg_ids: list[int], secondi: int) -> None:
         pg = db.get(Character, pid)
         if pg is not None:
             r = riga(db, pg)
-            r.ora = max(0, int(r.ora) - int(secondi))
+            prima, r.ora = int(r.ora), max(0, int(r.ora) - int(secondi))
+            _permessi_indietro(db, Visione.portatore_id == pg.portatore_id, prima, r.ora)
     db.flush()
     _scadenze(db, list(pg_ids))
 
@@ -224,9 +247,20 @@ def _durata(secondi: int) -> str:
 def segui_orologio(db: Session, prima: int, ora: int) -> None:
     """D269, D468: il Master regola l'orologio (una correzione dell'ora, non tempo vissuto): i presenti che erano
     all'ora del mondo la seguono; chi era avanti o indietro resta dov'era."""
-    for r in db.scalars(select(TempoVissuto).where(TempoVissuto.pg_id.is_not(None), TempoVissuto.ora == prima)):
+    for r in list(db.scalars(select(TempoVissuto).where(TempoVissuto.pg_id.is_not(None), TempoVissuto.ora == prima))):
         r.ora = ora
+        _permessi_indietro(db, Visione.portatore_id == r.portatore_id, prima, ora)
     db.flush()
+
+
+def mondo_indietro(db: Session, prima: int, ora: int) -> None:
+    """L'orologio è tornato indietro: lo seguono i permessi di chi guarda e non è un PG (D592)."""
+    _permessi_indietro(db, Visione.pg_id.is_(None), prima, ora)
+
+
+def _permessi_indietro(db: Session, cond, prima: int, ora: int) -> None:
+    from . import visione  # import locale: la visione legge i presenti
+    visione.riporta(db, cond, prima, ora)
 
 
 # ---------------------------------------------------------------- la frontiera (D470) e gli eventi (D474)
@@ -304,7 +338,8 @@ def frontiera(db: Session, elenco: list[dict] | None = None) -> int | None:
 
 
 def imposta_conta(db: Session, pg: Character, in_conta: bool) -> None:
-    """D470: il Master toglie o rimette un PG dalla conta della frontiera (un assente a lungo: nessuna regola da sé)."""
+    """D470: il Master toglie o rimette un PG dalla conta della frontiera (un assente a lungo: nessuna regola da sé).
+    Chi rientra passa da `recupero.rientra` (D569), che prima lo porta alla frontiera."""
     riga(db, pg).in_conta = bool(in_conta)
     db.flush()
 
@@ -449,6 +484,33 @@ def osserva(db: Session, pg: Character, entita: list) -> list[ContattoTempo]:
     """D481: **il PG guarda** le entità (legge un regno, un luogo, la scheda di un altro): come `tocca`, in modo
     «lettura». Chi guarda al suo presente ciò che un altro ha già cambiato più avanti vede il futuro: un avviso."""
     return tocca(db, pg, entita, modo=LETTURA)
+
+
+def entita_del_dato(db: Session, dat) -> list:
+    """D542: **l'entità di cui un dato della visione mostra lo stato**: un portatore è sé stesso; un'istanza di status
+    il suo portatore; un altro nome di un PNG il PNG; la posizione di un possedimento il luogo; un regno sé stesso. Il
+    resto del narrativo (legami, missioni, fatti nel tempo, parti di un testo) non è un'entità condivisa: niente."""
+    if _colonna(dat) is not None:
+        return [PT.corpo(dat)]  # D590: lo stato di una personalità è del corpo
+    if isinstance(dat, StatusIstanza):
+        p = PT.entita(db, dat.portatore_id)
+        return [p] if p is not None else []
+    if isinstance(dat, PngAlias):
+        p = PT.corpo(db.get(Npc, dat.npc_id))
+        return [p] if p is not None else []
+    if isinstance(dat, PossedimentoPosizione):
+        p = db.get(Possedimento, dat.possedimento_id)
+        return [p] if p is not None else []
+    return []
+
+
+def osserva_dato(db: Session, oss, dat, grado: int) -> list[ContattoTempo]:
+    """D542: **ciò che il Master mostra a un PG con la visione** è un'osservazione: se il grado non è «nulla», il PG
+    osserva al suo presente l'entità di cui il dato mostra lo stato (`entita_del_dato`). Chi guarda e non è un PG (un
+    PNG, un'organizzazione) non ha un presente: niente."""
+    if not isinstance(oss, Character) or not grado:
+        return []
+    return osserva(db, oss, entita_del_dato(db, dat))
 
 
 def _contatto(db: Session, pg: Character, t: int, altro: int, ora: int, col: str, eid: int,

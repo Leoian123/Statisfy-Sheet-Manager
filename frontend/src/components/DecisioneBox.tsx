@@ -30,6 +30,10 @@ import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti
 import { erroreRamo, righeRamo } from "../lib/fonti";
 import { regolaTesto } from "../lib/vocabolari";
 
+/** D541: il contenuto di una richiesta «progresso_routine» (app/recupero.py, ContenutoProgresso). */
+type ContenutoProgresso = { pg_id: number; da: number; a: number;
+  righe: { istanza_id: number; abilita_id: number; nome?: string; usi: number; punti: number | null }[] };
+
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 
 export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
@@ -46,6 +50,17 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   // D515 (blocco 3): un ramo d'abilità proposto per una fonte si legge e si ritocca come un modulo, con i nomi accanto agli id
   const ramo = tipo === "ramo";
   const combinazione = tipo === "combinazione_status";
+  // D541: il progresso che le routine di un salto a forfait propongono; il Master scrive i punti di ogni abilità
+  const progresso = tipo === "progresso_routine";
+  // D543: l'incantesimo improvvisato che un giocatore chiede di lanciare; il Master ne giudica il livello richiesto
+  const improvvisato = tipo === "improvvisato";
+  const defImp = improvvisato ? ((t.contenuto ?? {}) as { definizione?: { nome?: string; descrizione?: string; livello_lancio?: number; sfere?: unknown[] } }).definizione ?? {} : null;
+  const [livelloImp, setLivelloImp] = useState<string | null>(null);
+  // D624: un pagamento a scadenza che non è avvenuto; il Master può scrivere un altro importo o confermare il resto che manca (D616)
+  const pagamento = tipo === "pagamento";
+  const contPag = (pagamento ? t.contenuto ?? {} : {}) as { importo?: number; motivo?: string; resto_mancante_accettato?: boolean };
+  const [moduloPag, setModuloPag] = useState<{ importo: string; resto: boolean } | null>(null);
+  const [moduloP, setModuloP] = useState<ContenutoProgresso | null>(null);
   const [statusCat, setStatusCat] = useState<StatusDef[] | null>(null);
   const [moduloC, setModuloC] = useState<ContenutoCombinazione | null>(null);
   const [vocRami, setVocRami] = useState<VocabolarioRami | null>(null);
@@ -103,6 +118,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     else if (missione) setModuloM(moduloMissioneDa(t.contenuto));
     else if (ramo) setModuloR(structuredClone((t.contenuto ?? {}) as unknown as ContenutoRamo));
     else if (combinazione) setModuloC(structuredClone((t.contenuto ?? {}) as unknown as ContenutoCombinazione));
+    else if (progresso) setModuloP(structuredClone((t.contenuto ?? {}) as unknown as ContenutoProgresso));
+    else if (improvvisato) setLivelloImp(String(defImp?.livello_lancio ?? 1));
+    else if (pagamento) setModuloPag({ importo: String(contPag.importo ?? ""), resto: !!contPag.resto_mancante_accettato });
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -138,6 +156,19 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         const manca = erroreRamo(moduloR);
         if (manca) { setErrore(manca); return; }
         contenuto = { ...moduloR, nome: moduloR.nome.trim(), descrizione: moduloR.descrizione.trim() } as unknown as Record<string, unknown>;
+      } else if (improvvisato) {
+        const lv = Number(livelloImp);
+        if (!(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello richiesto è un intero da 1 in su."); return; }
+        contenuto = { ...(t.contenuto ?? {}), definizione: { ...(defImp ?? {}), livello_lancio: lv } };
+      } else if (pagamento) {
+        if (!moduloPag) return;
+        const imp = Number(moduloPag.importo.trim().replace(",", "."));
+        if (!(Number.isFinite(imp) && imp > 0)) { setErrore("L'importo è un numero maggiore di zero; per non far pagare nulla, rifiuta la richiesta."); return; }
+        contenuto = { ...(t.contenuto ?? {}), importo: imp, resto_mancante_accettato: moduloPag.resto };
+      } else if (progresso) {
+        if (!moduloP) return;
+        if (!moduloP.righe.some((x) => (x.punti ?? 0) > 0)) { setErrore("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta."); return; }
+        contenuto = moduloP as unknown as Record<string, unknown>;
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -159,7 +190,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   // D447: un incantesimo dal grimorio con le sole parole del giocatore: la definizione la scrive il Master
   const grimorioDaDefinire = tipo === "incantesimo" && (t.contenuto as { oggetto_istanza_id?: number | null; sfere?: unknown[] } | null)?.oggetto_istanza_id != null
     && !((t.contenuto as { sfere?: unknown[] }).sfere ?? []).length;
-  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire;
+  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire || progresso;
   // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
   const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
   const testoProposta = !spec ? "" : ctx?.abilita_proposta
@@ -181,7 +212,20 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {combinazione && <RigheCombinazione c={(t.contenuto ?? {}) as unknown as ContenutoCombinazione} cat={statusCat} />}
-        {!abilita && !voce && !missione && !ramo && !combinazione && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {progresso && ((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.map((x) => (
+          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.punti != null ? ` · ${x.punti} punti` : ""}</span>
+        ))}
+        {improvvisato && defImp && <>
+          <span className="small rq-pre"><span className="muted">Incantesimo</span> {defImp.nome ?? "—"} · livello richiesto {defImp.livello_lancio ?? "—"} · {(defImp.sfere ?? []).length} {(defImp.sfere ?? []).length === 1 ? "sfera" : "sfere"}</span>
+          {defImp.descrizione && <span className="small rq-pre"><span className="muted">Descrizione</span> {defImp.descrizione}</span>}
+          <span className="small muted">Accettata, parte subito {((t.contenuto ?? {}) as { scontro_id?: number | null }).scontro_id != null ? "nello scontro" : "fuori dagli scontri"} come se lo lanciassi tu.</span>
+        </>}
+        {pagamento && <>
+          <span className="small rq-pre"><span className="muted">Non pagato</span> {contPag.importo ?? "—"}</span>
+          {contPag.motivo && <span className="small rq-pre"><span className="muted">Perché</span> {contPag.motivo}</span>}
+          <span className="small muted">Accettata, il pagamento avviene adesso; rifiutata, il dovuto è condonato.</span>
+        </>}
+        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -260,7 +304,32 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           )}
           {modifica && ramo && moduloR && <ModuloRamo m={moduloR} set={setModuloR} voc={vocRami} />}
           {modifica && combinazione && moduloC && <ModuloCombinazione c={moduloC} cat={statusCat} set={setModuloC} />}
-          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && (
+          {modifica && progresso && moduloP && (
+            <div className="stack rq-dec-mod">
+              {moduloP.righe.map((x, i) => (
+                <div key={x.istanza_id} className="field"><label className="label" htmlFor={`rq-dec-p${i}`}>{x.nome || "Abilità"} ({x.usi} usi): punti di progresso</label>
+                  <input className="input num" id={`rq-dec-p${i}`} inputMode="decimal" value={x.punti ?? ""}
+                    onChange={(e) => { const v = e.target.value.trim().replace(",", "."); const n = v === "" ? null : Number(v);
+                      setModuloP({ ...moduloP, righe: moduloP.righe.map((y, j) => j === i ? { ...y, punti: n != null && Number.isFinite(n) ? n : y.punti } : y) }); }} /></div>
+              ))}
+              <span className="hint">I punti si danno come al tavolo (D66, D89); un'abilità lasciata vuota non avanza.</span>
+            </div>
+          )}
+          {modifica && improvvisato && livelloImp != null && (
+            <div className="field"><label className="label" htmlFor={`rq-dec-imp-${t.id}`}>Livello richiesto</label>
+              <input className="input num" id={`rq-dec-imp-${t.id}`} inputMode="numeric" value={livelloImp} onChange={(e) => setLivelloImp(e.target.value)} />
+              <span className="hint">Lo giudichi tu: accettata con questo livello, parte subito.</span></div>
+          )}
+          {modifica && pagamento && moduloPag && (
+            <div className="stack rq-dec-mod">
+              <div className="field"><label className="label" htmlFor={`rq-dec-pag-${t.id}`}>Importo da pagare adesso</label>
+                <input className="input num" id={`rq-dec-pag-${t.id}`} inputMode="decimal" value={moduloPag.importo} onChange={(e) => setModuloPag({ ...moduloPag, importo: e.target.value })} />
+                <span className="hint">Una parte, uno sconto o una mora: lo decidi tu.</span></div>
+              <label className="row small rq-casella"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
+                Va bene se chi incassa non ha le monete per tutto il resto: la differenza resta a lui</label>
+            </div>
+          )}
+          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
@@ -279,7 +348,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
             </> : <>
               <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
-                title={senzaRarita ? "Manca la rarità della missione: sceglila con «Definisci e accetta»"
+                title={progresso ? "Scrivi i punti di progresso con «Definisci e accetta»"
+                  : senzaRarita ? "Manca la rarità della missione: sceglila con «Definisci e accetta»"
                   : serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>
               <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>

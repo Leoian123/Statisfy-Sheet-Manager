@@ -11,6 +11,7 @@
      («Un altro giorno»), per raccontare un giorno passato.
    Titolo e testo sono testo dell'utente: si mostrano solo come testo (white-space: pre-wrap), mai come HTML. */
 import { RaccontoSessione } from "../components/RaccontoSessione";
+import { Ricordi } from "../components/Ricordi";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { calendarioApi } from "../api/calendario";
@@ -158,6 +159,7 @@ export function Diario() {
 
   if (!user) return <Loading />;
   const groups = items ? groupBySession(items) : [];
+  const diChi = ownChars.find((c) => c.id === charFilter) ?? (isMaster ? undefined : ownChars[0]);
   const filtered = scope !== "tutto" || charFilter != null || tag != null || qq !== "";
 
   return (
@@ -185,6 +187,13 @@ export function Diario() {
       </Win>
       {/* D409: la serata raccontata, per ciò che i PG del giocatore sanno */}
       {!isMaster && <RaccontoSessione pgId={charFilter != null && ownChars.some((c) => c.id === charFilter) ? charFilter : null} />}
+
+      {/* D587: i ricordi di un PG: del proprio, o per il Master di quello scelto nei filtri */}
+      {diChi && (
+        <Win title="Ricordi">
+          <Ricordi key={diChi.id} chi={{ tipo: "pg", id: diChi.id }} titolo={`Che cosa ricorda ${diChi.name}`} />
+        </Win>
+      )}
 
       <div className="dj-grid">
         <aside className="dj-side" aria-label="Filtri del diario">
@@ -480,7 +489,9 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
 
   const tagsLeft = limiti().tags - tags.length;
   return (
-    <form className="dj-comp" onSubmit={(ev) => { ev.preventDefault(); void save(); }} onKeyDown={onKey} aria-labelledby={`dj-h-${uid}`}>
+    // rilievo 24 del 16/12: niente controllo nativo del browser, che fermava l'invio con un fumetto visibile solo
+    // scorrendo in cima; il titolo vuoto lo dice `save()` accanto al pulsante, e porta il cursore sul titolo
+    <form className="dj-comp" noValidate onSubmit={(ev) => { ev.preventDefault(); void save(); }} onKeyDown={onKey} aria-labelledby={`dj-h-${uid}`}>
       <p className="label" id={`dj-h-${uid}`}>{heading}</p>
       {stash != null && (
         <details className="dj-stash" open>
@@ -489,7 +500,7 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
         </details>
       )}
       <input ref={titleRef} className="input dj-in-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={limiti().title}
-        placeholder="Titolo della pagina" aria-label="Titolo" required />
+        placeholder="Titolo della pagina (obbligatorio)" aria-label="Titolo" aria-required="true" required />
       <textarea className="input dj-in-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={limiti().body} rows={6}
         placeholder="Cosa è successo? Indizi, nomi, promesse, debiti…" aria-label="Testo" />
       {body.length > limiti().body * 0.9 && <p className="hint">{body.length.toLocaleString("it-IT")} / {limiti().body.toLocaleString("it-IT")} caratteri</p>}

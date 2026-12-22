@@ -31,3 +31,14 @@ export function testoContatto(c: { pg: { nome: string }; altro: { nome: string }
   const verbo = c.modo === "lettura" ? "guarda" : "su";
   return `${c.pg.nome} (${c.calendario.presente}) ${verbo} ${c.entita.nome || "un'entità"}, già vissuto da ${c.altro.nome} fino a ${c.calendario.presente_altro}`;
 }
+
+/** D541: il riassunto di un salto a forfait, per un avviso. */
+export function testoRecupero(e: { da: number; a: number; routine: { nome: string; giri: number }[]; riposo_s: number;
+  avvisi: string[]; richiesta_progresso_id: number | null }): string[] {
+  const righe = [`Vissuti ${scartoBreve(e.a - e.da)}: ${scartoBreve(e.riposo_s)} di riposo`
+    + (e.routine.length ? `, ${e.routine.length} blocchi di routine` : "") + "."];
+  for (const r of e.routine) righe.push(`«${r.nome}»: ${r.giri} giri.`);
+  righe.push(...e.avvisi);
+  if (e.richiesta_progresso_id) righe.push("Il progresso delle abilità usate aspetta il Master, nelle Richieste.");
+  return righe;
+}

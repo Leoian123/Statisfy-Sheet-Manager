@@ -18,6 +18,7 @@ from typing import Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import anello_commercio
 from .models import AggiuntaStatus, EccezioneStatus, Status
 
 TIPO_CON_STATUS = "passiva"
@@ -133,3 +134,8 @@ def di(db: Session, abilita_ids: Iterable[int] | None = None) -> dict[int, dict[
         out.setdefault(r.abilita_id, {"aggiunte": [], "eccezioni": []})["eccezioni"].append(
             {"status_id": r.status_id, "priorita": r.priorita})
     return out
+
+
+# D611: i legami che app/anello_commercio.py segue
+anello_commercio.registra("aggiunte", lambda db: [tuple(r) for r in db.execute(select(
+    AggiuntaStatus.abilita_id, AggiuntaStatus.status_id, AggiuntaStatus.aggiunge_status_id))])

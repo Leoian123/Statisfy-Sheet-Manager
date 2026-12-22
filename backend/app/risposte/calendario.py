@@ -305,7 +305,7 @@ class RaccontoSessione(Forma):
     scontri: list[RaccontoSessioneScontri]
     diario: list[RaccontoSessioneDiario] = campo("D450: `scritta_nella_sessione` = la pagina ha la data di questa "
                                                  "sessione ma è stata scritta in un'altra")
-    cadute: list[RaccontoSessioneCadute] = campo("D450: chi è andato a terra e chi è stato rialzato negli scontri; "
+    cadute: list[RaccontoSessioneCadute] = campo("D450: chi è rimasto inerme e chi è stato rialzato negli scontri; "
                                                  "`da` = chi l'ha fatto (null: non si sa)")
     improvvisati: list[RaccontoSessioneImprovvisati] = campo(
         "D450: gli incantesimi improvvisati; `livello` solo per chi li legge per intero")

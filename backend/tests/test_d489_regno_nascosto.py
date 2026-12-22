@@ -25,10 +25,9 @@ def _nascondi(client, master, chiave="frostland", accesso="nascosto"):
     _ok(client.patch(f"{R}/{id_regno(chiave)}", json={"accesso": accesso}, headers=master))
 
 
-def _visione(client, master, pg, grado, chiave="frostland", tipo="pg", fonte="master"):
+def _visione(client, master, pg, grado, chiave="frostland", tipo="pg"):
     return _ok(client.put(VIS, json={"osservatore": {"tipo": tipo, "id": pg},
-                                     "dato": {"tipo": "regno", "id": id_regno(chiave)}, "grado": grado,
-                                     "fonte": fonte}, headers=master))
+                                     "dato": {"tipo": "regno", "id": id_regno(chiave)}, "grado": grado}, headers=master))
 
 
 def _vede(client, h, pg) -> bool:
@@ -151,16 +150,9 @@ def test_rivelato_lo_vede_negato_no_anche_se_parte(client, master, p1, p2):
     assert _vede(client, p2, ERIC)
 
 
-def test_saperlo_da_un_altro_e_dall_organizzazione(client, master, p1):
+def test_la_riga_su_un_regno_si_scrive_si_o_no(client, master):
     _nascondi(client, master)
-    _ok(client.put(VIS, json={"osservatore": {"tipo": "pg", "id": KELVIN},
-                              "dato": {"tipo": "regno", "id": id_regno("frostland")}, "grado": V.ESATTO,
-                              "fonte": "altri", "da": {"tipo": "pg", "id": ERIC}}, headers=master))
-    assert _vede(client, p1, KELVIN)
     with SessionLocal() as db:
-        f = V.spiega(db, db.get(Character, KELVIN), db.get(Regno, id_regno("frostland")))["fonti"][0]
-        assert f["fonte"] == "altri" and "Eric" in f["perche"]
-        # la riga si scrive sì/no
         with pytest.raises(V.VisioneNonValida):
             V.rivela(db, db.get(Character, KELVIN), db.get(Regno, id_regno("frostland")), "", V.MINIMO)
         with pytest.raises(V.VisioneNonValida):
