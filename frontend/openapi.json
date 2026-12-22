@@ -4038,6 +4038,22 @@
     }
    }
   },
+  "/api/inneschi/{iid}/luoghi": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Innesco"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/inneschi/{iid}/registra": {
    "post": {
     "responses": {
@@ -12040,6 +12056,10 @@
      },
      "dura": {
       "type": "boolean"
+     },
+     "ai_luoghi": {
+      "$ref": "#/components/schemas/EventoAiLuoghi",
+      "description": "D641, solo un evento: ciò che concede ai luoghi mentre dura"
      },
      "calendario": {
       "$ref": "#/components/schemas/AvvisoInnescoCalendario"
@@ -22584,6 +22604,115 @@
      "nota"
     ]
    },
+   "EventoAiLuoghi": {
+    "properties": {
+     "mercato": {
+      "items": {
+       "$ref": "#/components/schemas/EventoMercato"
+      },
+      "type": "array"
+     },
+     "misure": {
+      "items": {
+       "$ref": "#/components/schemas/EventoMisura"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mercato",
+     "misure"
+    ]
+   },
+   "EventoMercato": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "verso": {
+      "type": "string",
+      "enum": [
+       "produce",
+       "cerca"
+      ]
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "un oggetto oppure una categoria: esattamente uno"
+     },
+     "categoria": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "percentuale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuota = la regola del verso"
+     },
+     "vale": {
+      "type": "number",
+      "description": "la percentuale che conta, con il segno: «produce» è uno sconto"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "verso",
+     "oggetto",
+     "categoria",
+     "percentuale",
+     "vale"
+    ],
+    "description": "D641: ciò che un evento fa cercare o produrre ai luoghi mentre dura."
+   },
+   "EventoMisura": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "misura": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "somma",
+       "aumenta"
+      ]
+     },
+     "valore": {
+      "type": "number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "misura",
+     "tipo",
+     "valore"
+    ],
+    "description": "D641: ciò che un evento fa a una misura dei luoghi mentre dura."
+   },
    "EventoReputazione": {
     "properties": {
      "id": {
@@ -25766,6 +25895,10 @@
      },
      "dura": {
       "type": "boolean"
+     },
+     "ai_luoghi": {
+      "$ref": "#/components/schemas/EventoAiLuoghi",
+      "description": "D641, solo un evento: ciò che concede ai luoghi mentre dura"
      },
      "calendario": {
       "$ref": "#/components/schemas/InnescoCalendario"
@@ -47693,6 +47826,7 @@
      "organizzazione",
      "vassallaggio",
      "pg",
+     "luogo",
      "mondo"
     ]
    },

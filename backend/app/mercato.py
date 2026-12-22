@@ -49,7 +49,7 @@ from fractions import Fraction
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import adesso, catalogo, oggetti, regole, registro, viaggi
+from . import adesso, catalogo, eventi_luoghi, inneschi, oggetti, regole, registro, viaggi
 from .mech import CD_SECONDI
 from .models import (CategoriaOggetto, OggettoCategoria, Possedimento, PossedimentoMisura, Pressione,
                      PressioneRitocco, Scambio, User, Voce, VoceFlag)
@@ -132,9 +132,10 @@ def giri(db: Session) -> dict[int, Fraction]:
     return {cid: g for cid, v in _flag(db, "categoria_oggetto", FLAG_GIRO).items() if (g := _positivo(v)) is not None}
 
 
-def taglia(db: Session, luogo: Possedimento | None) -> Fraction | None:
+def taglia(db: Session, luogo: Possedimento | None, ora: int | None = None) -> Fraction | None:
     """**La taglia di un luogo**: la somma delle sue misure che contano, ciascuna per il suo peso. Vuota se il luogo
-    non ha nessuna di quelle misure, o se la somma non è più di zero (D6: non ha un mercato suo)."""
+    non ha nessuna di quelle misure, o se la somma non è più di zero (D6: non ha un mercato suo). Le misure sono
+    quelle di `ora` (vuota = adesso, sull'orologio del mondo), con ciò che gli eventi che durano fanno loro (D641)."""
     if luogo is None:
         return None
     p = pesi(db)
@@ -145,7 +146,8 @@ def taglia(db: Session, luogo: Possedimento | None) -> Fraction | None:
                                    PossedimentoMisura.misura_id.in_(p))))
     if not righe:
         return None
-    t = sum((frazione(v) * p[mid] for mid, v in righe), Fraction(0))
+    valori = eventi_luoghi.misure_modificate(db, luogo, {mid: frazione(v) for mid, v in righe}, ora)
+    t = sum((v * p[mid] for mid, v in valori.items()), Fraction(0))
     return t if t > 0 else None
 
 
@@ -217,12 +219,14 @@ def categoria_di_mercato(db: Session, oggetto_id: int, _giri: dict[int, Fraction
     return None
 
 
-def giro(db: Session, luogo: Possedimento | None, categoria_id: int | None) -> Fraction | None:
+def giro(db: Session, luogo: Possedimento | None, categoria_id: int | None, ora: int | None = None
+         ) -> Fraction | None:
     """**Il giro d'affari** di una categoria in un luogo di mercato, in valore al giorno: taglia × giro della categoria
-    ÷ taglia di riferimento. **Il solo punto che lo calcola**; non si salva. Vuoto = lì non c'è quel mercato."""
+    ÷ taglia di riferimento. **Il solo punto che lo calcola**; non si salva. Vuoto = lì non c'è quel mercato. `ora`:
+    a quale ora del mondo (vuota = adesso): la taglia cambia mentre dura un evento che cambia le sue misure (D641)."""
     if luogo is None or categoria_id is None:
         return None
-    t, g = taglia(db, luogo), giri(db).get(categoria_id)
+    t, g = taglia(db, luogo, ora), giri(db).get(categoria_id)
     if t is None or g is None:
         return None
     return t * g / _regola(db, "mercato_taglia_riferimento")
@@ -230,12 +234,18 @@ def giro(db: Session, luogo: Possedimento | None, categoria_id: int | None) -> F
 
 def tratti(db: Session, luogo: Possedimento, categoria_id: int, da_ora: int, a_ora: int) -> list[tuple[int, Fraction]]:
     """**I tratti di tempo** fra due ore del mondo, ciascuno con il giro che valeva: [(secondi, valore al giorno)].
-    Oggi nulla cambia il giro a tempo, e il tratto è uno solo, al giro di adesso; quando qualcosa lo cambierà, si
-    taglia qui dove il giro cambia. Vuota se il tempo non è passato (o l'orologio è tornato indietro)."""
-    g = giro(db, luogo, categoria_id)
-    if g is None or a_ora <= da_ora:
+    Si taglia dove un evento che cambia la taglia del luogo comincia o finisce (D641, `eventi_luoghi.confini`), e
+    ogni tratto ha il giro della sua ora; un tratto in cui il mercato non c'è non riassorbe nulla. Senza eventi il
+    tratto è uno solo, al giro di adesso (D630: pesi e giri cambiati dal Master valgono anche per il tempo passato).
+    Vuota se il tempo non è passato (o l'orologio è tornato indietro)."""
+    if a_ora <= da_ora:
         return []
-    return [(a_ora - da_ora, g)]
+    tagli = eventi_luoghi.confini(db, luogo, set(pesi(db)), da_ora, a_ora)
+    if not tagli:  # nessun cambio dentro l'intervallo, o troppi per contarli: il giro di adesso
+        g = giro(db, luogo, categoria_id, da_ora if tagli is not None else None)
+        return [(a_ora - da_ora, g if g is not None else Fraction(0))]
+    ore = [da_ora, *tagli, a_ora]
+    return [(dopo - prima, giro(db, luogo, categoria_id, prima) or Fraction(0)) for prima, dopo in zip(ore, ore[1:])]
 
 
 def riassorbi(pressione: Fraction, pezzi: list[tuple[int, Fraction]], trascorso: int,
@@ -455,6 +465,25 @@ def ricostruisci(db: Session, luogo_id: int | None = None) -> int:
         db.add(Pressione(possedimento_id=pid, categoria_id=cat, valore=round(float(p), _CIFRE), ora=int(ora)))
     db.flush()
     return db.scalar(select(func.count()).select_from(q.subquery()))
+
+
+def _evento_cambia(db: Session, i) -> object:
+    """Prima che un innesco cambi o sparisca (`inneschi.al_cambio`): se è un evento che cambia la taglia di un luogo
+    (D641), dopo la pressione si rifà dal registro, perché il giro di ogni tratto di tempo passato è cambiato."""
+    return ricostruisci if eventi_luoghi.cambia(db, i, set(pesi(db))) else None
+
+
+inneschi.al_cambio(_evento_cambia)
+
+
+def evento_ai_luoghi(db: Session, iid, dati: eventi_luoghi.LuoghiIn):
+    """**Il Master scrive ciò che un evento concede ai luoghi** (D641, `eventi_luoghi.imposta`); se prima o dopo
+    l'evento cambia la taglia di un luogo, la pressione si rifà dal registro."""
+    prima = eventi_luoghi.cambia(db, inneschi.innesco(db, iid), set(pesi(db)))
+    i = eventi_luoghi.imposta(db, iid, dati)
+    if prima or eventi_luoghi.cambia(db, i, set(pesi(db))):
+        ricostruisci(db)
+    return i
 
 
 def ricostruisci_per(db: Session, s: Scambio) -> None:

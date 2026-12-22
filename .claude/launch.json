@@ -286,6 +286,43 @@
       "env": {
         "STATISFY_API": "http://127.0.0.1:8097"
       }
+    },
+    {
+      "name": "economia-backend",
+      "runtimeExecutable": "backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8099"
+      ],
+      "port": 8099,
+      "env": {
+        "STATISFY_DB_URL": "sqlite:///C:/Users/giuse/AppData/Local/Temp/claude/s/535239520237/scratchpad/economia/prova.db",
+        "STATISFY_SECRET_FILE": "C:/Users/giuse/AppData/Local/Temp/claude/s/535239520237/scratchpad/economia/secret_key"
+      }
+    },
+    {
+      "name": "economia-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5191"
+      ],
+      "port": 5191,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8099"
+      }
     }
   ]
 }

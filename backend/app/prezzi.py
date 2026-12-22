@@ -5,7 +5,8 @@ Non esiste un listino: il prezzo di un oggetto si calcola quando serve, e ogni p
 1. **Il valore di mercato** (`valore_di_mercato`). La base è il valore dell'oggetto, scritto o della sua rarità
    (`oggetti.derivati`, D457). Poi il calcolo di sempre (`calcolo.calcola`, D17, D395) con una riga per ogni dato che
    c'è: il regno del luogo produce o cerca l'oggetto o una sua categoria (`RegnoMercato`, D299), il livello dei
-   prezzi del luogo (una misura con il flag `prezzi`, D618), il ritocco del Master con il suo motivo. **Se manca un dato, la riga non c'è** (D6); senza la base non c'è un valore (`None`), e lo
+   prezzi del luogo (una misura con il flag `prezzi`, D618), ciò che un evento che dura fa cercare, produrre o
+   cambiare in quel luogo (D641, app/eventi_luoghi.py), il ritocco del Master con il suo motivo. **Se manca un dato, la riga non c'è** (D6); senza la base non c'è un valore (`None`), e lo
    scambio va al prezzo scritto dalle parti.
 2. **Il mercato** (D607, tappa 6; app/mercato.py) è un fattore a parte, dopo il calcolo (`_mercato`): quanto il
    prezzo è salito o sceso per ciò che in quel luogo si è comprato e venduto. Chi chiede il prezzo di un ordine
@@ -39,7 +40,7 @@ from fractions import Fraction
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calcolo, catalogo, mercato, oggetti, regole, rules
+from . import calcolo, catalogo, eventi_luoghi, mercato, oggetti, regole, rules
 from . import portatore as PT
 from .models import (_PASSI_PREZZO, Campaign, CategoriaOggetto, Npc, Oggetto, OggettoCategoria, Possedimento,
                      PossedimentoMisura, RegnoCambio, RegnoMercato, Voce)
@@ -226,7 +227,9 @@ def _del_regno(db: Session, regno_id: int, o: Oggetto) -> list[dict]:
 
 def _del_luogo(db: Session, luogo: Possedimento | None) -> list[dict]:
     """**Il livello dei prezzi del luogo** (D605, D618): una riga per ogni misura con il flag `prezzi` che il luogo
-    ha; il valore è una percentuale che si somma. Solo le misure del luogo, non quelle di ciò che lo contiene."""
+    ha; il valore è una percentuale che si somma. Solo le misure del luogo, non quelle di ciò che lo contiene.
+    **Un evento che dura e cambia quella misura** (D641) aggiunge la sua riga, con il suo nome: di quanti punti la
+    sposta (una somma così com'è, una percentuale sul valore che la misura ha)."""
     if luogo is None:
         return []
     ids = catalogo.con_flag(db, "misura", FLAG_PREZZI)
@@ -239,6 +242,12 @@ def _del_luogo(db: Session, luogo: Possedimento | None) -> list[dict]:
         nome = db.scalar(select(Voce.nome).where(Voce.id == m.misura_id)) or "?"
         out.append({"tipo": "aumenta", "effetto": calcolo.PERMANENTE, "valore": float(m.valore),
                     "origine": {"tipo": "misura", "id": m.misura_id, "nome": f"{nome} di {luogo.nome}"}})
+        for i, r in eventi_luoghi.modificatori(db, luogo, {m.misura_id}).get(m.misura_id, []):
+            punti = r.valore if r.tipo == "somma" else m.valore * r.valore / 100
+            if punti:
+                out.append({"tipo": "aumenta", "effetto": calcolo.IN_CORSO, "valore": round(float(punti), _CIFRE),
+                            "origine": {"tipo": "evento", "id": i.id,
+                                        "nome": f"{i.testo or 'Un evento'}: {nome} di {luogo.nome}"}})
     return out
 
 
@@ -336,6 +345,7 @@ def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None
     if rid is not None:
         mods += _del_regno(db, rid, o)
     mods += _del_luogo(db, luogo)
+    mods += eventi_luoghi.righe_mercato(db, luogo, o, _categorie(db, o))
     if not _da_solo:
         mods += _segue(db, luogo, o, base, frazione(round(calcolo.calcola(float(base), mods)["valore"], _CIFRE)))
     if ritocco is not None:

@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, prezzi
+from . import catalogo, eventi_luoghi, prezzi
 from . import offerte as OF
 from . import portatore as PT
 from . import visione as V
@@ -52,6 +52,7 @@ def _nascondi(db: Session, lettore: V.Lettore, testi: list[str], nascosto: Posse
     citati = [p for p in db.scalars(select(Possedimento)) if p.nome and any(p.nome in t for t in testi)]
     nomi = {p.nome for p in citati if p is nascosto or not _noto(lettore, p)}
     nomi |= {n for n in lettore.regni_ignoti().values() if n}
+    nomi |= eventi_luoghi.nomi_nascosti(db, testi, lettore.conosce)  # D641: un evento che il PG non conosce
     rid = prezzi.regno_del_luogo(db, nascosto)
     if rid is not None:
         nomi.add(catalogo.nome(db, rid))

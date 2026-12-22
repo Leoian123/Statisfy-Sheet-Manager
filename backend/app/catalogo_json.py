@@ -155,6 +155,7 @@ FUORI = frozenset((
     "scambio_riga",  # D619 (revisione 0150): le righe del prezzo di uno scambio avvenuto
     "pressione", "pressione_ritocco",  # D607 (revisione 0153): la pressione dei mercati e le sue correzioni
     "costo_medio",  # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
+    "innesco_mercato", "innesco_misura",  # D641 (revisione 0156): ciò che un evento concede ai luoghi, come l'innesco
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 

@@ -8,7 +8,8 @@ un'azione verso un'entità per id**: ogni sistema porta i suoi tipi di azione (`
 - `dovuto` (app/regni.py): il contratto di un vassallaggio, la misura e quanto (D306); una proposta, nessun
   trasferimento;
 - `reputazione` (app/reputazione.py): la reputazione del PG verso il bersaglio cambia di `delta` per scatto (D335);
-- `evento` (app/eventi.py, D383): un evento del calendario, anche **del mondo** (senza proprietario), con una durata;
+- `evento` (app/eventi.py, D383): un evento del calendario, anche **del mondo** (senza proprietario) o **di un luogo**
+  (D641: mentre dura concede ai luoghi, app/eventi_luoghi.py), con una durata;
   quando l'orologio ci passa sopra non succede niente, salvo che il Master chieda di essere avvisato (`avvisa`);
 - `routine` (app/routine.py, D390): il blocco di una routine di un PG, con la sua durata; nel calendario la voce è
   «superata» quando in quel blocco prevale un'altra routine del PG (`Azione.stato`);
@@ -81,12 +82,34 @@ def dopo(prossima: int, ogni: int | None, adesso: int) -> int | None:
     return int(prossima) + n * int(ogni)
 
 
+def dura_a(i: Innesco, ora: int) -> bool:
+    """**L'evento dura all'ora `ora`?** Una volta comincia a `prossima_ora` (le ricorrenze ogni `ogni_s`) e dura
+    `durata_s`; senza durata non dura mai (è un istante). Le ricorrenze sono quelle del calendario, da `prossima_ora`
+    in avanti; per un evento che avvisa anche quella appena prima (registrarlo sposta `prossima_ora` oltre adesso, ma
+    la volta registrata dura ancora). Un evento fermo non dura, tranne uno che non ricorre e avvisa: registrato si
+    ferma, ma la sua volta dura ancora."""
+    d = i.durata_s or 0
+    if d <= 0:
+        return False
+    p = int(i.prossima_ora)
+    if not i.ogni_s:
+        return (bool(i.attivo) or bool(i.avvisa)) and p <= ora < p + d
+    if not i.attivo:
+        return False
+    k = (int(ora) - p) // int(i.ogni_s)
+    if k < (-1 if i.avvisa else 0):
+        return False
+    return ora < p + k * int(i.ogni_s) + d
+
+
 # ---------------------------------------------------------------- la tabella unica (D358)
 
 TESTO_MAX = 500
 VALORE_MAX = 1_000_000
-# chi possiede un innesco: {tipo come lo dicono le rotte: colonna}; «mondo» = nessuno (D383: un evento del mondo)
-PROPRIETARI = {"organizzazione": "regno_id", "vassallaggio": "vassallaggio_id", "pg": "pg_id", "mondo": None}
+# chi possiede un innesco: {tipo come lo dicono le rotte: colonna}; «mondo» = nessuno (D383: un evento del mondo);
+# «luogo» = un possedimento (D641: un evento di un luogo)
+PROPRIETARI = {"organizzazione": "regno_id", "vassallaggio": "vassallaggio_id", "pg": "pg_id",
+               "luogo": "possedimento_id", "mondo": None}
 MONDO = "mondo"
 # il bersaglio di un'azione, per id: {tipo: (colonna, modello)}; «regno» e «gruppo» valgono «organizzazione»
 BERSAGLI = {"npc": ("bersaglio_npc_id", Npc), "dio": ("bersaglio_dio_id", Dio),
@@ -217,6 +240,9 @@ def _proprietario_valido(db: Session, tipo: str, pid) -> None:
             raise InnescoNonValido("Vassallaggio non trovato.")
         if v.all_ora is not None:
             raise InnescoConflitto("Il vassallaggio è rotto: il suo contratto non ricorre più.")
+    elif tipo == LUOGO:
+        if per_id(db, Possedimento, pid) is None:
+            raise InnescoNonValido("Luogo non trovato.")
     elif per_id(db, Character, pid) is None:
         raise InnescoNonValido("Personaggio non trovato.")
 
@@ -350,7 +376,8 @@ def crea(db: Session, *, azione: str, proprietario: dict, testo: str = "", pross
     tipo = proprietario.get("tipo")
     tipo = "organizzazione" if tipo in ("regno", "gruppo") else tipo
     if tipo not in PROPRIETARI:
-        raise InnescoNonValido("Un innesco è di un'organizzazione, di un vassallaggio, di un PG o del mondo.")
+        raise InnescoNonValido("Un innesco è di un'organizzazione, di un vassallaggio, di un PG, di un luogo o del "
+                               "mondo.")
     if tipo not in a.proprietari:
         raise InnescoNonValido(f"Un innesco «{a.nome}» è di: {', '.join(a.proprietari)}.")
     pid = None if tipo == MONDO else proprietario.get("id")
@@ -381,6 +408,27 @@ def _chi(db: Session, a: Azione, i: Innesco) -> list:
     return list(a.chi_tocca(db, i)) if a.chi_tocca is not None else []
 
 
+# D641: chi sta sopra questo modulo e vuole (a) aggiungere qualcosa alla risposta degli inneschi di un'azione, o (b)
+# sapere che un innesco sta per cambiare o sparire. (b) si chiama prima del cambio e ritorna, se serve, che cosa fare
+# dopo: così il mercato rifà la pressione quando cambia un evento che tocca la taglia di un luogo.
+_EXTRA: dict[str, list[Callable[[Session, Innesco], dict]]] = {}
+_AL_CAMBIO: list[Callable[[Session, Innesco], Callable[[Session], None] | None]] = []
+
+
+def aggiungi_extra(azione: str, fn: Callable[[Session, Innesco], dict]) -> None:
+    if fn not in _EXTRA.setdefault(azione, []):
+        _EXTRA[azione].append(fn)
+
+
+def al_cambio(fn: Callable[[Session, Innesco], Callable[[Session], None] | None]) -> None:
+    if fn not in _AL_CAMBIO:
+        _AL_CAMBIO.append(fn)
+
+
+def _prima_del_cambio(db: Session, i: Innesco) -> list[Callable[[Session], None]]:
+    return [dopo for fn in _AL_CAMBIO if (dopo := fn(db, i)) is not None]
+
+
 def _riallinea(db: Session, chi: list) -> None:
     from . import concessioni  # import locale: le concessioni non conoscono gli inneschi
     visti = set()
@@ -399,18 +447,24 @@ def modifica(db: Session, iid, **campi) -> Innesco:
     if campi.get("attivo") and i.vassallaggio_id is not None:
         _proprietario_valido(db, "vassallaggio", i.vassallaggio_id)
     prima = _chi(db, a, i)
+    dopo = _prima_del_cambio(db, i)
     _imposta(db, i, a, campi)
     db.flush()
     _riallinea(db, prima + _chi(db, a, i))
+    for fn in dopo:
+        fn(db)
     return i
 
 
 def elimina(db: Session, iid) -> None:
     i = innesco(db, iid)
     prima = _chi(db, _azione(i.azione), i)
+    dopo = _prima_del_cambio(db, i)
     db.delete(i)
     db.flush()
     _riallinea(db, prima)
+    for fn in dopo:
+        fn(db)
 
 
 def _archiviato(db: Session, i: Innesco) -> bool:
@@ -459,6 +513,8 @@ def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
            "residuo": i.residuo}
     if a.extra is not None:
         out.update(a.extra(db, i, max(n, 1)))
+    for fn in _EXTRA.get(i.azione, ()):
+        out.update(fn(db, i))
     return out
 
 

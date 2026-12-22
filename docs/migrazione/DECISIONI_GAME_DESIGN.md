@@ -3690,6 +3690,8 @@ L'autore (04/12), sul passo 3 dello studio del calendario ([STUDIO_CALENDARIO.md
 
 ## D385 — Il calendario, passo 5: i cicli che concedono
 
+> **Precisata da D641.** Un evento che dura concede anche ai luoghi, e può essere di un luogo.
+
 L'autore (04/12), sul passo 5 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)):
 
 - **Un ciclo è un evento che ricorre e dura** (la luna piena: ogni 29 giorni, per una notte). Nessuna entità nuova: un evento, che ricorra o no, se ha una durata può concedere status e abilità mentre dura, e solo mentre dura.
@@ -6179,6 +6181,8 @@ L'autore (21/12: «Confermo tutte»), sullo schema del motore economico (A011). 
 >
 > **Precisata da D628, D629 e D630.** Quale mercato muove un oggetto, che cosa ne vede il giocatore, e da dove viene
 > il giro.
+>
+> **Precisata da D641.** Una carestia o una fiera è un evento che, mentre dura, concede ai luoghi.
 
 L'autore (21/12): «È scope del prodotto, il mercato deve essere in grado di aggiornarsi da solo»; e sugli attori:
 «Penso che questo rilevi la mancanza di attori nel sistema economico». Realizza il contratto di D299.
@@ -6581,5 +6585,29 @@ tranne la 5, e di correggere quella, ha risposto: «Sì, correggi la 5».
   misura e il giro di una categoria (chiude ciò che D630 aveva rimandato).
 - **La 5 è corretta** (D354): il giocatore vede sempre il prezzo finale, ma non le righe che rivelano ciò che il suo
   personaggio non conosce: il luogo della controparte, il suo regno, il Commercio. Precisa D605 e D629.
+
+---
+
+## D641 — Un evento, mentre dura, concede anche ai luoghi
+
+L'autore (22/12), sul pezzo proposto per «carestia a Lumengarde per un mese» e sulle sue tre raccomandazioni: «Approvo,
+costruiscilo». Precisa D385, D607 e D299, e risponde alla domanda che D631 aveva lasciato aperta:
+
+- **Un evento che dura concede anche ai luoghi**, con le due cose che un luogo ha già:
+  - **una riga «cerca» o «produce»** (D299), su un oggetto o su una categoria: lì il prezzo sale o scende;
+  - **un modificatore di una misura** (D290, D295), che somma o aumenta in percentuale: il livello dei prezzi (D618),
+    gli abitanti e le altre misure che fanno la taglia di un mercato (D630).
+- **Solo mentre dura** (D385). Nessuno deve toglierlo: finito l'evento, il prezzo torna com'era. Se l'orologio torna
+  indietro, l'evento torna a valere.
+- **A quali luoghi lo dice chi possiede l'evento**, come per i personaggi (D385): un evento del mondo vale per tutti i
+  luoghi, quello di un'organizzazione per i luoghi del suo regno.
+- **Un evento può essere di un luogo**: vale per quel luogo. È un proprietario in più, accanto al mondo,
+  all'organizzazione e al PG (D383).
+- **La riga «cerca» o «produce» di un evento può dire di quanto**: una carestia lieve e una grave non pesano uguale.
+  Senza un numero vale la regola di sempre.
+- **Nessuna regola per «carestia»** (D112): carestia, fiera, peste, raccolto e assedio sono eventi che scrive il
+  Master con questi pezzi.
+- Nel prezzo la riga porta il nome dell'evento. Chi non conosce l'evento (D383) ne legge l'effetto, non il nome (D640).
+- Resta rimandato ciò che cambia per un periodo quanto gira una categoria (D630).
 
 ---

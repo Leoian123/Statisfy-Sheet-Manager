@@ -3494,8 +3494,8 @@ class Innesco(Base):
     `pubblico` lo sanno tutti (come una relazione pubblica); `avvisa` falso = scattato non è un avviso per il Master."""
     __tablename__ = "innesco"
     __table_args__ = (
-        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) <= 1",
-                        name="proprietario"),
+        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) + "
+                        "(possedimento_id IS NOT NULL) <= 1", name="proprietario"),
         CheckConstraint("durata_s IS NULL OR durata_s > 0", name="durata_s"),
         CheckConstraint("(bersaglio_npc_id IS NOT NULL) + (bersaglio_dio_id IS NOT NULL) + "
                         "(bersaglio_regno_id IS NOT NULL) <= 1", name="bersaglio"),
@@ -3515,6 +3515,9 @@ class Innesco(Base):
                                                         nullable=True, default=None, index=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
                                               default=None, index=True)
+    # D641 (revisione 0156): l'evento **di un luogo**; tolto il luogo, se ne va con lui
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
     testo: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     prossima_ora: Mapped[int] = mapped_column(Integer, nullable=False)
     ogni_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -3549,6 +3552,42 @@ class Innesco(Base):
                                                           nullable=True, default=None, index=True)
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None)
     residuo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+class InnescoMercato(Base):
+    """**Ciò che un evento fa cercare o produrre ai luoghi mentre dura** (D641, revisione 0156): come una riga di
+    `regno_mercato` (D299), un oggetto o una categoria di oggetti, esattamente uno. `percentuale`: di quanto sposta il
+    prezzo (vuota = la regola del verso, `prezzo_cerca` o `prezzo_produce`); il segno lo dà il verso. La scrive solo
+    app/eventi_luoghi.py."""
+    __tablename__ = "innesco_mercato"
+    __table_args__ = (UniqueConstraint("innesco_id", "verso", "oggetto_id"),
+                      UniqueConstraint("innesco_id", "verso", "categoria_id"),
+                      CheckConstraint(_in("verso", _VERSI_MERCATO), name="verso"),
+                      CheckConstraint("(oggetto_id IS NOT NULL) + (categoria_id IS NOT NULL) = 1", name="voce"),
+                      CheckConstraint("percentuale IS NULL OR percentuale > 0", name="percentuale"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    innesco_id: Mapped[int] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), index=True)
+    verso: Mapped[str] = mapped_column(String(10), nullable=False)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None)
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categoria_oggetto.voce_id"), nullable=True,
+                                                     default=None)
+    percentuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+class InnescoMisura(Base):
+    """**Ciò che un evento fa a una misura dei luoghi mentre dura** (D641, revisione 0156): come una riga di
+    `misura_modificatore` (D290), somma o aumenta in percentuale una misura del catalogo, ma la fonte è un evento e
+    vale per i luoghi che l'evento tocca e che hanno quella misura. La scrive solo app/eventi_luoghi.py."""
+    __tablename__ = "innesco_misura"
+    __table_args__ = (UniqueConstraint("innesco_id", "misura_id", "tipo"),
+                      CheckConstraint(_in("tipo", _TIPI_MODIFICATORE_MISURA), name="tipo"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    innesco_id: Mapped[int] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), index=True)
+    misura_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(10), nullable=False)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class RazzaEvento(Quando, Base):

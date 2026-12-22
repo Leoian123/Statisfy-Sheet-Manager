@@ -3474,6 +3474,8 @@ aggiunte. Nessuna regola nuova in `regola`, nessun cambio al seme.
 
 > **Letture confermate da D640** (22/12), con la forma del giro.
 
+> **Precisata da D641-T.** Il pezzo che qui mancava per gli eventi è costruito: un evento concede ai luoghi.
+
 > **Corretta da D637-T.** Giro, scorta e pressione sono in valore, non in copie; le colonne si chiamano `valore`.
 
 Realizza **D607** (gli strati 1 e 2 di [A011](../artefatti/A011_economia_schema.html): il giro d'affari e la
@@ -3694,6 +3696,61 @@ Realizza **D640**; precisa **D619-T**. Nessuna revisione.
 - *Limite.* Il valore di mercato resta fra le righe (D605): chi lo confronta con il prezzo ricava lo scarto, e se conosce
   il proprio Commercio anche quello dell'altro. Toglierlo toglierebbe al giocatore ogni perché del prezzo.
 - *Costo del cambio.* Un file; i dati non cambiano.
+
+---
+
+## D641-T — Un evento concede ai luoghi: come è costruito
+
+Realizza **D641**; precisa **D631** (dove era scritto «manca un pezzo») e **D619-T**. Revisione `0156`.
+
+- **Il modello.** `innesco.possedimento_id`: il proprietario «luogo» (`inneschi.PROPRIETARI`; il vincolo «al più un
+  proprietario» lo comprende; tolto il luogo, l'evento se ne va). `innesco_mercato` (evento, verso, oggetto o
+  categoria, `percentuale` vuota = la regola del verso): la forma di `regno_mercato`. `innesco_misura` (evento, misura,
+  `somma` o `aumenta`, valore): la forma di `misura_modificatore`. I versi e i tipi sono gli elenchi di sempre
+  (`models._VERSI_MERCATO`, `_TIPI_MODIFICATORE_MISURA`), non una copia. Nessun dato esistente cambia.
+- **Un punto solo** (`app/eventi_luoghi.py`) legge e scrive le due tabelle. Dice quali luoghi tocca un evento (`tocca`),
+  le righe del prezzo (`righe_mercato`), le misure come valgono a un'ora (`modificatori`, `misure_modificate`) e le ore
+  in cui cambiano (`confini`). **Nessuna riga si scrive quando l'orologio si muove**: se un evento dura lo dice
+  `inneschi.dura_a`, la stessa funzione delle concessioni ai personaggi. Il modulo sta sopra gli inneschi e sotto
+  prezzi e mercato, fuori dal ciclo degli import: si aggancia con `inneschi.aggiungi_extra` e `inneschi.al_cambio`.
+- **Il prezzo** (`prezzi.valore_di_mercato`): le righe degli eventi stanno nel passo del valore, con quelle del regno e
+  del luogo, e le percentuali si sommano (D17). Un evento che cambia la misura dei prezzi di un luogo aggiunge la sua
+  riga accanto a quella della misura. Le righe salvate di uno scambio già fatto non cambiano (D263).
+- **Il mercato** (`mercato.taglia`, `giro`, `tratti`): la taglia si legge a un'ora, con le misure di quell'ora. Il
+  riassorbimento della pressione si taglia dove un evento che cambia la taglia comincia o finisce, e ogni tratto usa il
+  giro dei suoi giorni: è il punto che D630 aveva predisposto. Cambiare o togliere un evento così rifà la pressione dal
+  registro (`mercato.evento_ai_luoghi`, `inneschi.al_cambio`), perché la memoria e il registro riletto devono coincidere.
+- **L'evento di un luogo non concede ai personaggi** (`eventi._tocca`, `toccati`): `PUT …/concessioni` lo rifiuta.
+- **La visione** (`scambio_visto._nascondi`, D640): il nome di un evento che il PG non conosce diventa «????»; la riga
+  e la sua percentuale restano.
+- **Le rotte**: `POST /api/inneschi` accetta il proprietario `{tipo: luogo, id}`; `PUT /api/inneschi/{id}/luoghi`
+  {mercato, misure} scrive i due elenchi interi (uno assente non si tocca); la risposta di un evento porta `ai_luoghi`.
+- **La pagina**: nel calendario del Master, «Di chi» propone anche i luoghi, e l'evento aperto ha il riquadro «Ai
+  luoghi, mentre dura».
+- *Da confermare* (letture di chi ha costruito, oltre alle quarantanove confermate da D640):
+  50. se un evento dura si legge **sull'ora del mondo**, anche per uno scambio fatto in un presente diverso (come ogni
+      concessione di un evento, e come la pressione: D566);
+  51. «i luoghi del suo regno» sono quelli che il regno tiene, o che stanno dentro un luogo che tiene; non quelli dei
+      suoi vassalli;
+  52. l'evento di un luogo vale per lui **e per ciò che contiene** (la bottega dentro la città), e non dà nulla ai
+      personaggi che ci si trovano;
+  53. un modificatore di misura vale solo per i luoghi che **hanno già** quella misura (D6): una fiera che abbassa i
+      «Prezzi» non tocca una città che non ha quella misura, né la bottega che non la ha;
+  54. un modificatore di misura conta per il prezzo e per la taglia del mercato, **non per le statistiche del dominio**
+      (i dovuti dei vassalli, le province);
+  55. le righe di più eventi si sommano fra loro e con quelle del regno; di un evento conta al più una riga per verso,
+      dell'oggetto se lo nomina, altrimenti di una sua categoria (come la lettura 4);
+  56. senza un luogo scritto non c'è la riga, nemmeno per un evento del mondo;
+  57. un evento che **ricorre, avvisa ed è stato registrato più volte** non ricorda le volte prima dell'ultima (è il
+      limite di `inneschi.dura_a`): per quelle il riassorbimento passato usa il giro senza l'evento;
+  58. oltre duemila inizi e fini dentro un solo intervallo il riassorbimento non si taglia più e usa il giro di adesso.
+- *Costo del cambio.* Le letture 50–56 e 58 stanno in `app/eventi_luoghi.py` e non toccano i dati; la 54 chiede di far
+  leggere gli eventi a `regni._dominio`; la 57 chiede di salvare la prima ora di un evento. Togliere le due tabelle e
+  la colonna è una revisione, che toglie anche gli eventi dei luoghi.
+- *Non costruito.* Ciò che cambia per un periodo il giro di una categoria (D630). Uno status ai personaggi che si
+  trovano nel luogo di un evento. Il pulsante «Nuovo evento» dalla vista Mondo (A011). Proporre un evento di un luogo
+  da parte di un giocatore.
+- *Test.* `tests/test_eventi_luoghi.py`; nel frontend `tests/eventi_luoghi.test.ts`.
 
 ---
 

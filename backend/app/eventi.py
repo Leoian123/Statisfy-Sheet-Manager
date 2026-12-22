@@ -63,7 +63,8 @@ def _registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
 
 
 def _extra(db: Session, i: Innesco, n: int) -> dict:
-    """D385: ciò che l'evento concede mentre dura, nella risposta dell'innesco."""
+    """D385: ciò che l'evento concede mentre dura, nella risposta dell'innesco. Ciò che concede ai luoghi lo aggiunge
+    app/eventi_luoghi.py (D641, `inneschi.aggiungi_extra`)."""
     return {"concessioni": CN.di_esterna(db, fonte(db, i)), "dura": dura_a(i, IN._adesso(db))}
 
 
@@ -71,8 +72,8 @@ def _chi_tocca(db: Session, i: Innesco) -> list:
     return toccati(db, i) if i.id in CN.esterne_che_concedono(db, TIPO_FONTE) else []
 
 
-IN.nuova_azione(IN.Azione(AZIONE, ("mondo", "organizzazione", "pg"), ("durata_s",), _valida, _avviso, _registra,
-                          _extra, avvisa=False, genere="evento", chi_tocca=_chi_tocca))
+IN.nuova_azione(IN.Azione(AZIONE, ("mondo", "organizzazione", "pg", IN.LUOGO), ("durata_s",), _valida, _avviso,
+                          _registra, _extra, avvisa=False, genere="evento", chi_tocca=_chi_tocca))
 
 
 # ---------------------------------------------------------------- l'evento come fonte (D385)
@@ -80,24 +81,7 @@ IN.nuova_azione(IN.Azione(AZIONE, ("mondo", "organizzazione", "pg"), ("durata_s"
 TIPO_FONTE = "evento"
 
 
-def dura_a(i: Innesco, ora: int) -> bool:
-    """**L'evento dura all'ora `ora`?** Una volta comincia a `prossima_ora` (le ricorrenze ogni `ogni_s`) e dura
-    `durata_s`; senza durata non dura mai (è un istante). Le ricorrenze sono quelle del calendario, da `prossima_ora`
-    in avanti; per un evento che avvisa anche quella appena prima (registrarlo sposta `prossima_ora` oltre adesso, ma
-    la volta registrata dura ancora). Un evento fermo non dura, tranne uno che non ricorre e avvisa: registrato si
-    ferma, ma la sua volta dura ancora."""
-    d = i.durata_s or 0
-    if d <= 0:
-        return False
-    p = int(i.prossima_ora)
-    if not i.ogni_s:
-        return (bool(i.attivo) or bool(i.avvisa)) and p <= ora < p + d
-    if not i.attivo:
-        return False
-    k = (int(ora) - p) // int(i.ogni_s)
-    if k < (-1 if i.avvisa else 0):
-        return False
-    return ora < p + k * int(i.ogni_s) + d
+dura_a = IN.dura_a  # sta con il nucleo del tempo degli inneschi: lo leggono anche i luoghi (D641)
 
 
 def _eventi_che_concedono(db: Session) -> list[Innesco]:
@@ -108,7 +92,7 @@ def _eventi_che_concedono(db: Session) -> list[Innesco]:
 
 
 def _del_mondo(i: Innesco) -> bool:
-    return i.pg_id is None and i.regno_id is None and i.vassallaggio_id is None
+    return i.pg_id is None and i.regno_id is None and i.vassallaggio_id is None and i.possedimento_id is None
 
 
 def estende_ai_pet(db: Session, pg) -> bool:
@@ -155,7 +139,7 @@ def _tocca(db: Session, i: Innesco, p) -> bool:
         from . import organizzazioni as OR  # import locale: le organizzazioni usano molti moduli
         chi = PT.tutte(p) if isinstance(p, Npc) else [p]  # D590: anche con un'altra personalità
         return any(o.voce_id == i.regno_id for x in chi for o in OR.di(db, x, archiviate=False))
-    return i.vassallaggio_id is None
+    return _del_mondo(i)  # l'evento di un luogo concede al luogo, non a chi ci sta (D641)
 
 
 def _detenute(db: Session, p) -> list[dict]:
@@ -180,6 +164,8 @@ def toccati(db: Session, i: Innesco) -> list:
         from . import organizzazioni as OR  # import locale: le organizzazioni usano molti moduli
         r = db.get(Regno, i.regno_id)
         base = list(dict.fromkeys(PT.corpo(p) for p in OR.membri(db, r))) if r is not None else []
+    elif not _del_mondo(i):
+        return []
     else:
         return (list(db.scalars(select(Character).order_by(Character.id)))
                 + list(db.scalars(select(Npc).where(Npc.corpo_id.is_(None)).order_by(Npc.id)))
@@ -223,6 +209,8 @@ def imposta_concessioni(db: Session, iid, dati: ConcessioniIn, applicata_da: int
     i = IN.innesco(db, iid)
     if i.azione != AZIONE:
         raise IN.InnescoNonValido("Concede solo un evento.")
+    if i.possedimento_id is not None:
+        raise IN.InnescoNonValido("L'evento di un luogo concede al luogo, non ai personaggi.")
     f = fonte(db, i)
     note: list[str] = []
     try:

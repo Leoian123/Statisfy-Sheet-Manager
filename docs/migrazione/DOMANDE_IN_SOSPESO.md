@@ -35,7 +35,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | — | Chiuse. 4–9, 11 e 12 sono D597–D604 (21/12); la 10 è D594. Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T), D589 e D590 (D589-T), D591, D592 e gli archivi di D593 (D591-T), D595 e D596 (D595-T); le scelte tecniche sono confermate il 21/12. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
-| [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Dal mercato che si muove (D631) restano le due domande in fondo a questo file |
+| [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Le due domande nate dal mercato che si muove (D631), in fondo a questo file, hanno avuto risposta (D640, D641) |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
 | [Visione](STUDIO_VISIONE.md) §8 (D354), §9 | — | Chiuse: §8 D371, §9 («l'ho incontrato», domanda 16) D586 |
 | [Calendario](STUDIO_CALENDARIO.md) §7 | — | Chiuse: D380 |
@@ -1224,6 +1224,8 @@ dei dati. Per ognuna: che cosa fa il programma adesso, che resta così finché n
 ## Dal mercato che si muove (22/12/2026, D631)
 
 ### 17. Un fatto del mondo che muove un prezzo per una durata: quale pezzo? (D607, D385)
+
+> **Risposta il 22/12: un evento, mentre dura, concede anche ai luoghi (D641).**
 
 - **Oggi:** un evento concede status e abilità a personaggi, PNG ed esemplari. Niente dà a un **luogo**, per una
   durata, un effetto su una sua misura (gli abitanti, il livello dei prezzi) o sul giro di una categoria. Per una

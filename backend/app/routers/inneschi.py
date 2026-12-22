@@ -11,6 +11,9 @@ Master.
 - `PATCH /api/inneschi/{id}` (i campi inviati, anche vuoti), `DELETE /api/inneschi/{id}`;
 - `PUT /api/inneschi/{id}/concessioni` {concessioni, bonus} (D385): ciò che un evento concede mentre dura, a chi
   dice il suo proprietario (app/eventi.py); `{innesco, note}`. Nella risposta di un evento: `concessioni`, `dura`.
+- `PUT /api/inneschi/{id}/luoghi` {mercato: [{verso, oggetto_id | categoria_id, percentuale}], misure: [{misura_id,
+  tipo, valore}]} (D641): ciò che un evento concede **ai luoghi** mentre dura (app/eventi_luoghi.py); i due elenchi
+  interi, uno assente non si tocca. Nella risposta di un evento: `ai_luoghi`.
 - `POST /api/inneschi/{id}/registra` {nota}: l'azione fa il suo effetto, una volta per scatto. {innesco, scatti, e
   l'esito dell'azione: `dovuto` per un contratto, `riga` per la reputazione}.
 """
@@ -23,7 +26,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import eventi as EV
+from .. import eventi_luoghi as EL
 from .. import inneschi as IN
+from .. import mercato
 from .. import regni as RG
 from .. import reputazione as RP
 from .. import rotte
@@ -50,7 +55,7 @@ def _fai(db: Session, fn, *args, **kw):
 
 class Chi(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["organizzazione", "regno", "gruppo", "vassallaggio", "pg", "mondo"]
+    tipo: Literal["organizzazione", "regno", "gruppo", "vassallaggio", "pg", "luogo", "mondo"]
     id: int | None = None  # il mondo non ha id (D383)
 
 
@@ -137,6 +142,13 @@ def concessioni(iid: int, data: EV.ConcessioniIn, user: User = Depends(current_u
     note = _fai(db, EV.imposta_concessioni, db, iid, data, applicata_da=user.id)
     db.commit()
     return {"innesco": IN.api(db, IN.innesco(db, iid)), "note": note}
+
+
+@router.put("/{iid}/luoghi", responses=RISP.forma(RISP.Innesco))
+def luoghi(iid: int, data: EL.LuoghiIn, db: Session = Depends(get_db)):
+    i = _fai(db, mercato.evento_ai_luoghi, db, iid, data)
+    db.commit()
+    return IN.api(db, i)
 
 
 @router.post("/{iid}/registra", responses=RISP.forma(RISP.EsitoRegistra))

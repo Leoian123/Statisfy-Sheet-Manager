@@ -1,5 +1,5 @@
 // Gli inneschi, uno solo per tutti i sistemi (D302, D335, D358; `/api/inneschi`, solo Master). Quando scatta, ogni
-// quanto, attivo o fermo, chi lo possiede per id (un'organizzazione, un vassallaggio, un PG o il mondo, D383) e l'effetto: un'azione
+// quanto, attivo o fermo, chi lo possiede per id (un'organizzazione, un vassallaggio, un PG, un luogo (D641) o il mondo, D383) e l'effetto: un'azione
 // verso un'entità per id (`avviso`, `dovuto` il contratto di un vassallaggio, `reputazione`). Le viste dei regni e
 // della reputazione filtrano la stessa tabella. Scattato è un avviso: il Master lo registra.
 import type { Risposte } from "./generated/tipi";
@@ -25,6 +25,12 @@ export interface InnescoCorpo {
 }
 export interface Filtro { azione?: AzioneInnesco; organizzazione_id?: number; vassallaggio_id?: number; pg_id?: number }
 export type EsitoRegistra = Risposte["EsitoRegistra"];
+/** D641: ciò che un evento concede ai luoghi mentre dura */
+export type EventoAiLuoghi = Risposte["EventoAiLuoghi"];
+export interface LuoghiCorpo {
+  mercato?: { verso: EventoAiLuoghi["mercato"][number]["verso"]; oggetto_id: number | null; categoria_id: number | null; percentuale: number | null }[];
+  misure?: { misura_id: number; tipo: EventoAiLuoghi["misure"][number]["tipo"]; valore: number }[];
+}
 
 function query(f: Filtro): string {
   const q = Object.entries(f).filter(([, v]) => v != null).map(([k, v]) => `${k}=${enc(String(v))}`).join("&");
@@ -41,4 +47,6 @@ export const inneschiApi = {
   /** D385: ciò che un evento concede mentre dura */
   concessioni: (id: number, concessioni: RigaConcessione[]) =>
     request<Risposte["InneschiConcessioniScrittoEsito"]>("PUT", `${R}/${enc(id)}/concessioni`, { concessioni }),
+  /** D641: ciò che un evento concede ai luoghi mentre dura (i due elenchi interi) */
+  luoghi: (id: number, b: LuoghiCorpo) => request<Innesco>("PUT", `${R}/${enc(id)}/luoghi`, b),
 };

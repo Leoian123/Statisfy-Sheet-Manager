@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { calendarioApi, type LetturaCalendario as Lettura, type GenereVoce, type VoceCalendario } from "../../api/calendario";
+import { economiaApi } from "../../api/economia";
 import { inneschiApi, type Innesco } from "../../api/inneschi";
 import { regniApi } from "../../api/regni";
 import { useAppData } from "../../auth/AppData";
@@ -17,7 +18,7 @@ import {
   stessoGiorno, titolo, type Giorno, type Modo, type NelGiorno,
 } from "../../lib/vistaCalendario";
 import { InlineError, Loading } from "../Status";
-import { ConcessioniEvento, EventoGiocatore, EventoMaster, type Scelta } from "./Eventi";
+import { ConcessioniEvento, EventoGiocatore, EventoMaster, LuoghiEvento, type Scelta } from "./Eventi";
 import "../../styles/calendario.css";
 import { conferma } from "../../lib/conferma";
 
@@ -67,6 +68,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
   const [modulo, setModulo] = useState<{ evento: Innesco | null; ora: number } | null>(null);
   const [eventi, setEventi] = useState<Innesco[]>([]);  // gli eventi che chi guarda può cambiare
   const [organizzazioni, setOrganizzazioni] = useState<Scelta[]>([]);
+  const [luoghi, setLuoghi] = useState<Scelta[]>([]);  // D641: un evento può essere di un luogo
   const [nonce, setNonce] = useState(0);
 
   const pg: Scelta[] = useMemo(() => (chars ?? []).map((c) => ({ id: c.id, nome: c.name })), [chars]);
@@ -97,6 +99,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
   }, [master, nonce]);
   useEffect(() => {
     if (master) regniApi.elenco().then((r) => setOrganizzazioni(r.filter((x) => !x.archiviato).map((x) => ({ id: x.id, nome: x.nome })))).catch(() => undefined);
+    if (master) economiaApi.luoghi().then((r) => setLuoghi(r.map((x) => ({ id: x.id, nome: x.nome })))).catch(() => undefined);
   }, [master]);
 
   const adesso = lettura?.adesso.secondi ?? 0;
@@ -221,7 +224,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
       <header className="win-h">{modulo.evento ? "Cambia l'evento" : "Nuovo evento"}</header>
       <div className="win-b">
         {master
-          ? <EventoMaster key={modulo.evento?.id ?? `n${modulo.ora}`} evento={modulo.evento} ora={modulo.ora} pg={pg} organizzazioni={organizzazioni} onFatto={fatto} onAnnulla={() => setModulo(null)} />
+          ? <EventoMaster key={modulo.evento?.id ?? `n${modulo.ora}`} evento={modulo.evento} ora={modulo.ora} pg={pg} organizzazioni={organizzazioni} luoghi={luoghi} onFatto={fatto} onAnnulla={() => setModulo(null)} />
           : <EventoGiocatore key={modulo.evento?.id ?? `n${modulo.ora}`} evento={modulo.evento} ora={modulo.ora} pg={pg} pgId={pgVista} onFatto={fatto} onAnnulla={() => setModulo(null)} />}
       </div>
     </aside>
@@ -240,6 +243,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
           </p>
         )}
         {master && ev && <ConcessioniEvento key={`ce${ev.id}`} evento={ev} onFatto={() => setNonce((n) => n + 1)} />}
+        {master && ev && <LuoghiEvento key={`le${ev.id}`} evento={ev} onFatto={() => setNonce((n) => n + 1)} />}
         <div className="cl-azioni">
           {ev && <button type="button" className="btn" onClick={() => setModulo({ evento: ev, ora: ev.prossima_ora })}>Cambia</button>}
           {ev && <button type="button" className="btn ghost" onClick={() => elimina(ev)}>Elimina</button>}

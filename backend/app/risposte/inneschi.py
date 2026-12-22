@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .. import inneschi
+from .. import eventi_luoghi, inneschi
 from .base import Forma, campo, forse
 from .calendari import DataCalendario
 from .comuni import Breve, EntitaRegno
@@ -13,7 +13,7 @@ from .titoli import Concessione
 # I tipi di azione di oggi; il server ne può avere altri (`azioni` nell'elenco).
 type AzioneInnesco = str
 
-# «mondo»: nessun proprietario, un evento del mondo (D383; senza id)
+# «mondo»: nessun proprietario, un evento del mondo (D383; senza id); «luogo»: un evento di un luogo (D641)
 type TipoProprietario = Literal[*inneschi.PROPRIETARI]
 
 
@@ -67,6 +67,29 @@ class InnescoCalendario(Forma):
     date: list[DataCalendario]
 
 
+class EventoMercato(Forma):
+    """D641: ciò che un evento fa cercare o produrre ai luoghi mentre dura."""
+    id: int
+    verso: Literal[*eventi_luoghi.VERSI]
+    oggetto: Breve | None = campo("un oggetto oppure una categoria: esattamente uno")
+    categoria: Breve | None
+    percentuale: float | None = campo("vuota = la regola del verso")
+    vale: float = campo("la percentuale che conta, con il segno: «produce» è uno sconto")
+
+
+class EventoMisura(Forma):
+    """D641: ciò che un evento fa a una misura dei luoghi mentre dura."""
+    id: int
+    misura: Breve
+    tipo: Literal[*eventi_luoghi.TIPI]
+    valore: float
+
+
+class EventoAiLuoghi(Forma):
+    mercato: list[EventoMercato]
+    misure: list[EventoMisura]
+
+
 class Innesco(Forma):
     id: int
     azione: AzioneInnesco
@@ -94,6 +117,7 @@ class Innesco(Forma):
     concessioni: list[Concessione] = forse("D385, solo un evento: ciò che concede mentre dura (sempre vincolato) e "
                                            "se dura adesso")
     dura: bool = forse()
+    ai_luoghi: EventoAiLuoghi = forse("D641, solo un evento: ciò che concede ai luoghi mentre dura")
     calendario: InnescoCalendario
     da: ParteInnesco | None = campo("D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa "
                                     "(vuoto = monete) e quanto resta in tutto")

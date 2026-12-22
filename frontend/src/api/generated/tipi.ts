@@ -695,6 +695,8 @@ export interface components {
             /** @description D385, solo un evento: ciò che concede mentre dura (sempre vincolato) e se dura adesso */
             concessioni?: components["schemas"]["Concessione"][];
             dura?: boolean;
+            /** @description D641, solo un evento: ciò che concede ai luoghi mentre dura */
+            ai_luoghi?: components["schemas"]["EventoAiLuoghi"];
             calendario: components["schemas"]["AvvisoInnescoCalendario"];
             /** @description D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto */
             da: components["schemas"]["ParteInnesco"] | null;
@@ -3090,6 +3092,31 @@ export interface components {
             } | null;
             nota: string;
         };
+        EventoAiLuoghi: {
+            mercato: components["schemas"]["EventoMercato"][];
+            misure: components["schemas"]["EventoMisura"][];
+        };
+        /** @description D641: ciò che un evento fa cercare o produrre ai luoghi mentre dura. */
+        EventoMercato: {
+            id: number;
+            /** @enum {string} */
+            verso: "produce" | "cerca";
+            /** @description un oggetto oppure una categoria: esattamente uno */
+            oggetto: components["schemas"]["Breve"] | null;
+            categoria: components["schemas"]["Breve"] | null;
+            /** @description vuota = la regola del verso */
+            percentuale: number | null;
+            /** @description la percentuale che conta, con il segno: «produce» è uno sconto */
+            vale: number;
+        };
+        /** @description D641: ciò che un evento fa a una misura dei luoghi mentre dura. */
+        EventoMisura: {
+            id: number;
+            misura: components["schemas"]["Breve"];
+            /** @enum {string} */
+            tipo: "somma" | "aumenta";
+            valore: number;
+        };
         EventoReputazione: {
             id: number;
             bersaglio: components["schemas"]["BersaglioNome"];
@@ -3824,6 +3851,8 @@ export interface components {
             /** @description D385, solo un evento: ciò che concede mentre dura (sempre vincolato) e se dura adesso */
             concessioni?: components["schemas"]["Concessione"][];
             dura?: boolean;
+            /** @description D641, solo un evento: ciò che concede ai luoghi mentre dura */
+            ai_luoghi?: components["schemas"]["EventoAiLuoghi"];
             calendario: components["schemas"]["InnescoCalendario"];
             /** @description D612, un pagamento: chi paga e chi incassa (vuoto = il mondo), che cosa passa (vuoto = monete) e quanto resta in tutto */
             da: components["schemas"]["ParteInnesco"] | null;
@@ -8451,7 +8480,7 @@ export interface components {
             nome: string;
         };
         /** @enum {string} */
-        TipoProprietario: "organizzazione" | "vassallaggio" | "pg" | "mondo";
+        TipoProprietario: "organizzazione" | "vassallaggio" | "pg" | "luogo" | "mondo";
         /** @enum {string} */
         TipoRichiestaAbilita: "evoluzione" | "variante" | "specializzazione" | "miracolo" | "incantesimo";
         /** @enum {string} */

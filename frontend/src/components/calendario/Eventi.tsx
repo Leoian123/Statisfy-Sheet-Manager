@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { calendariApi, type LunaAllOra } from "../../api/calendari";
 import { calendarioApi } from "../../api/calendario";
+import { economiaApi } from "../../api/economia";
 import { inneschiApi, type Innesco, type Proprietario } from "../../api/inneschi";
+import { oggettiApi } from "../../api/oggetti";
+import { bozzeDa, corpoLuoghi, erroreLuoghi, type BozzaMercato, type BozzaMisura } from "../../lib/eventiLuoghi";
 import { missioniApi } from "../../api/missioni";
 import type { Concedibili } from "../../api/titoli";
 import { bozzaConcDa, erroreConcessioni, righeConcDa, type BozzaConc } from "../../lib/titoli";
@@ -15,6 +18,7 @@ import { DataGioco, erroreData } from "../DataGioco";
 import { DurataLunga } from "../regni/Comuni";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
+import "../../styles/regniMaster.css";
 
 export interface Scelta { id: number; nome: string }
 
@@ -82,8 +86,8 @@ function errore(v: Campi): string | null {
 }
 
 /** **Il Master** crea o cambia un evento. `evento` = quello da cambiare (chi lo possiede non cambia). */
-export function EventoMaster({ evento, ora, pg, organizzazioni, onFatto, onAnnulla }: {
-  evento?: Innesco | null; ora: number; pg: Scelta[]; organizzazioni: Scelta[];
+export function EventoMaster({ evento, ora, pg, organizzazioni, luoghi, onFatto, onAnnulla }: {
+  evento?: Innesco | null; ora: number; pg: Scelta[]; organizzazioni: Scelta[]; luoghi: Scelta[];
   onFatto: () => void; onAnnulla: () => void;
 }) {
   const toast = useToast();
@@ -120,6 +124,7 @@ export function EventoMaster({ evento, ora, pg, organizzazioni, onFatto, onAnnul
           <select className="input" value={chi} disabled={busy} onChange={(e) => setChi(e.target.value)}>
             <option value="mondo">Il mondo</option>
             {organizzazioni.length > 0 && <optgroup label="Organizzazioni">{organizzazioni.map((o) => <option key={o.id} value={`organizzazione:${o.id}`}>{o.nome}</option>)}</optgroup>}
+            {luoghi.length > 0 && <optgroup label="Luoghi">{luoghi.map((l) => <option key={l.id} value={`luogo:${l.id}`}>{l.nome}</option>)}</optgroup>}
             {pg.length > 0 && <optgroup label="PG">{pg.map((p) => <option key={p.id} value={`pg:${p.id}`}>{p.nome}</option>)}</optgroup>}
           </select></label>
       )}
@@ -219,6 +224,7 @@ export function ConcessioniEvento({ evento, onFatto }: { evento: Innesco; onFatt
     missioniApi.voci().then((v) => setCat({ abilita: v.concedibili.abilita, status: v.concedibili.status })).catch((e) => setErr(errorText(e)));
   }, []);
   if (!evento.durata_s) return <p className="xs muted">Un evento senza durata è un istante: concede solo se dura.</p>;
+  if (evento.proprietario.tipo === "luogo") return null;  // D641: l'evento di un luogo concede al luogo
   if (!cat) return err ? <InlineError message={err} /> : null;
   async function salva() {
     setErr(null);
@@ -239,6 +245,95 @@ export function ConcessioniEvento({ evento, onFatto }: { evento: Innesco; onFatt
       <div className="row">
         <InlineError message={err} /><span className="spacer" />
         <button type="button" className="btn primary tv-mini" disabled={busy} onClick={salva}>Salva le concessioni</button>
+      </div>
+    </div>
+  );
+}
+
+
+interface VociLuoghi { categorie: Scelta[]; oggetti: Scelta[]; misure: Scelta[] }
+
+/** **Ciò che un evento concede ai luoghi mentre dura** (D641): fa cercare o produrre un oggetto o una categoria (il
+ *  prezzo ne segue), e cambia una misura che il luogo ha (il livello dei prezzi, gli abitanti…). Vale per i luoghi che
+ *  dice il suo proprietario: del mondo tutti, di un'organizzazione quelli del suo regno, di un luogo lui e ciò che
+ *  contiene. L'evento di un PG non concede ai luoghi. */
+export function LuoghiEvento({ evento, onFatto }: { evento: Innesco; onFatto: () => void }) {
+  const toast = useToast();
+  const [voci, setVoci] = useState<VociLuoghi | null>(null);
+  const [mercato, setMercato] = useState<BozzaMercato[]>(() => bozzeDa(evento.ai_luoghi).mercato);
+  const [misure, setMisure] = useState<BozzaMisura[]>(() => bozzeDa(evento.ai_luoghi).misure);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const aperto = evento.proprietario.tipo !== "pg" && !!evento.durata_s;
+  useEffect(() => {
+    if (!aperto) return;
+    Promise.all([oggettiApi.sezione(), economiaApi.mondo()]).then(([o, m]) => setVoci({
+      categorie: o.categorie.map((c) => ({ id: c.id, nome: c.nome })), oggetti: o.oggetti.map((x) => ({ id: x.id, nome: x.nome })),
+      misure: m.misure.map((x) => ({ id: x.id, nome: x.nome })),
+    })).catch((e) => setErr(errorText(e)));
+  }, [aperto]);
+  if (!aperto) return null;
+  if (!voci) return err ? <InlineError message={err} /> : null;
+  const cm = (i: number, x: Partial<BozzaMercato>) => setMercato((xs) => xs.map((v, j) => (j === i ? { ...v, ...x } : v)));
+  const cs = (i: number, x: Partial<BozzaMisura>) => setMisure((xs) => xs.map((v, j) => (j === i ? { ...v, ...x } : v)));
+  const dove = evento.proprietario.tipo === "mondo" ? "tutti i luoghi" : evento.proprietario.tipo === "luogo"
+    ? `${evento.proprietario.nome} e ciò che contiene` : `i luoghi di ${evento.proprietario.nome}`;
+  async function salva() {
+    const e = erroreLuoghi(mercato, misure);
+    if (e) { setErr(e); return; }
+    setBusy(true); setErr(null);
+    try {
+      await inneschiApi.luoghi(evento.id, corpoLuoghi(mercato, misure));
+      toast("CALENDARIO", ["Salvato: vale finché l'evento dura."], { gold: true });
+      onFatto();
+    } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="stack">
+      <span className="label" title={`Mentre dura, per ${dove}. Nessuno deve toglierlo: finito l'evento, i prezzi tornano com'erano.`}>
+        Ai luoghi, mentre dura{evento.dura ? " (dura adesso)" : ""}</span>
+      <span className="xs muted">Per {dove}.</span>
+      {mercato.map((v, i) => (
+        <div key={i} className="rg-riga-mod">
+          <select className="input rg-corto" aria-label="Verso" value={v.verso} disabled={busy} onChange={(e) => cm(i, { verso: e.target.value as BozzaMercato["verso"] })}>
+            <option value="cerca">cerca</option><option value="produce">produce</option>
+          </select>
+          <select className="input" aria-label="Oggetto o categoria" value={v.cosa} disabled={busy} onChange={(e) => cm(i, { cosa: e.target.value })}>
+            <option value="" disabled>Oggetto o categoria…</option>
+            <optgroup label="Categorie">{voci.categorie.map((o) => <option key={o.id} value={`c:${o.id}`}>{o.nome}</option>)}</optgroup>
+            <optgroup label="Oggetti">{voci.oggetti.map((o) => <option key={o.id} value={`o:${o.id}`}>{o.nome}</option>)}</optgroup>
+          </select>
+          <input className="input rg-corto" aria-label="Percentuale" inputMode="decimal" value={v.percentuale} disabled={busy}
+            placeholder="regola"
+            title="Di quanto sposta il prezzo, in percentuale: «cerca» lo alza, «produce» lo abbassa. Vuota: quanto dice la regola."
+            onChange={(e) => cm(i, { percentuale: e.target.value })} />
+          <span className="xs muted">%</span>
+          <button type="button" className="btn ghost icon" aria-label="Togli" title="Togli" disabled={busy} onClick={() => setMercato((xs) => xs.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      {misure.map((v, i) => (
+        <div key={i} className="rg-riga-mod">
+          <select className="input" aria-label="Misura" value={v.misura ?? ""} disabled={busy} onChange={(e) => cs(i, { misura: e.target.value ? Number(e.target.value) : null })}>
+            <option value="" disabled>Misura…</option>
+            {voci.misure.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+          </select>
+          <select className="input rg-corto" aria-label="Tipo" value={v.tipo} disabled={busy} onChange={(e) => cs(i, { tipo: e.target.value as BozzaMisura["tipo"] })}>
+            <option value="somma">somma</option><option value="aumenta">aumenta %</option>
+          </select>
+          <input className="input rg-corto" aria-label="Valore" inputMode="decimal" value={v.valore} disabled={busy} placeholder="−10"
+            title="Vale per i luoghi che hanno quella misura. Negativo: la abbassa." onChange={(e) => cs(i, { valore: e.target.value })} />
+          <button type="button" className="btn ghost icon" aria-label="Togli" title="Togli" disabled={busy} onClick={() => setMisure((xs) => xs.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <div className="row">
+        <button type="button" className="btn ghost tv-mini" disabled={busy} title="Una carestia fa cercare il cibo: lì costa di più finché dura"
+          onClick={() => setMercato((xs) => [...xs, { verso: "cerca", cosa: "", percentuale: "" }])}>+ Cerca o produce</button>
+        <button type="button" className="btn ghost tv-mini" disabled={busy} title="Una fiera abbassa i Prezzi; una peste gli Abitanti, e il mercato si fa più piccolo"
+          onClick={() => setMisure((xs) => [...xs, { misura: null, tipo: "somma", valore: "" }])}>+ Misura</button>
+      </div>
+      <div className="row">
+        <InlineError message={err} /><span className="spacer" />
+        <button type="button" className="btn primary tv-mini" disabled={busy} onClick={salva}>Salva per i luoghi</button>
       </div>
     </div>
   );
