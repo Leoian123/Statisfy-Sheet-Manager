@@ -102,6 +102,12 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   Master conferma (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
+- **Ogni opera ha un limite alla potenza che può accogliere [A]**: un chiodo poco, una spada di più. Il limite è
+  dell'oggetto, non dell'artigiano, che continua a crescere senza fine.
+- Il limite non è fisso per tipo: lo sceglie chi progetta, con l'**ambizione** dell'opera, e più è alto più le promesse
+  sono difficili **[I]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
+  nascerebbe mai. Il Master lo conferma quando approva **[I]**.
+- Il dono di un talento si aggiunge dopo il limite **[I]**.
 - **Il programma propone anche i numeri degli effetti [A]**, dalla potenza della promessa che li porta. Ogni tipo di
   effetto ha un passo, e il numero è *passo × gradino*: il gradino è 1 a potenza 10 e sale di 1 ogni volta che la potenza
   si moltiplica per 5, anche a metà strada e senza fine **[I]**. Un effetto senza passo lo scrive il Master, che corregge
@@ -196,6 +202,8 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Punti | margine sotto 20: 1; sotto 40: 2; oltre: 3. Gli stessi in negativo |
 | Qualità | 3 punti base (×1), 6 buona (×1,1), 9 eccellente (×1,25), 12 capolavoro (×1,5) |
 | Materiale | comune ×1, buono ×1,5, raro ×3 |
+| Ambizione | una rarità: il limite è la potenza in cui comincia quella dopo |
+| Difficoltà proposta | 30 + 20 per gradino dell'ambizione: Comune 50, Raro 90, Unico 130, Leggendario 150 |
 | Rovina | a −3 punti |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
@@ -208,16 +216,15 @@ Tutti **[I]** e modificabili dal Master (D26).
 
 Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 
-1. **Il chiodo «Unico».** Un maestro (grado X, Forza 1000) ha potenza 10.000 anche quando fa un chiodo, e la potenza per
-   promessa non lo risolve. *Ipotesi:* ogni opera dice quanto della potenza può accogliere, e il bottone dà l'oggetto
-   com'è scritto nella ricetta.
-2. **Il maestro è troppo veloce.** Un grado X con Vitalità 1000 finisce tre promesse difficili (90) a livello capolavoro
-   in **un giorno**. La sfida deve crescere con lui: servono difficoltà più alte per le opere grandi.
+1. **Il chiodo «Unico»: risolto** dal limite dell'opera. Il bottone dà l'oggetto com'è scritto nella ricetta.
+2. **Il maestro troppo veloce: risolto in parte** dall'ambizione. Con le difficoltà del §6 il grado V riesce quasi sempre
+   in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XV alla Leggendaria, il XX alla Mitica.
+   Il confine però è netto: un gradino sotto si riesce sempre, uno sopra mai o quasi.
 3. **Otto mesi non li riempie nessuna spada.** Servono opere enormi, o un lavoro che renda ancora dopo il capolavoro.
 4. **Scegliere l'abilità migliore è ovvio.** Le scelte vere sono che cosa promettere, quanto lavorare, se insistere da
    stanchi e a chi chiedere aiuto.
 5. **La potenza non è il prezzo.** Se lo diventasse, chi ha solo una statistica enorme si arricchirebbe subito.
-6. **La fascia della difficoltà è stretta.** A 90, per mettere insieme 3 punti, il grado III riesce nel 22% dei casi, il IV
+6. **La fascia della difficoltà è stretta**, ed è la causa del confine netto. A 90, per mettere insieme 3 punti, il grado III riesce nel 22% dei casi, il IV
    nel 72%, il V nel 97%.
 7. **Negli effetti la qualità si sente poco.** Fra la stessa lancia base e capolavoro il primo colpo passa da +41% a +43%.
    Il danno invece sale del 19%.
@@ -265,9 +272,10 @@ In ordine: le prime tre e l'ottava cambiano il modello.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
-2. **La potenza.** Una per promessa (detto dall'autore il 23/12). Restano da confermare la formula, maestria × statistica
+2. **La potenza.** Una per promessa (detto dall'autore il 23/12), con un limite per ogni opera. Restano da confermare la formula, maestria × statistica
    × materiale × qualità, e la rarità proposta e confermata dal Master?
-   *Ipotesi: sì, con un limite dato dal tipo di opera (il chiodo).*
+   E il limite lo sceglie chi progetta, con un'ambizione che rende tutto più difficile?
+   *Ipotesi: sì a tutto.*
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
@@ -284,7 +292,7 @@ In ordine: le prime tre e l'ottava cambiano il modello.
    *Ipotesi: sì.*
 
 Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
-effetti.
+effetti; ogni opera ha un limite alla potenza che accoglie.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
