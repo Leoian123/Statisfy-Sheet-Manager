@@ -54,6 +54,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 2. Progettare (solo per un'invenzione)
 
 - Il giocatore compone il lavoro: quali passaggi e quanti li decide lui **[A]**.
+- Dice quanto in alto vuole puntare, cioè l'**ambizione** dell'opera (passo 6) **[A]**.
 - Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Ciò che
   non promette, l'oggetto non ce l'ha **[I]**. È la difesa contro chi vende fumo: promettere costa lavoro, tacere costa
   una mancanza.
@@ -67,7 +68,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 3. L'approvazione del Master
 
 - È una richiesta, come per un incantesimo improvvisato (D13, D543) **[I]**. Non blocca il gioco.
-- Il Master dà la **difficoltà** di ogni promessa e dice quali abilità sono ammesse **[I]**.
+- Il programma propone la **difficoltà** dall'ambizione; il Master la corregge per ogni promessa e dice quali abilità sono
+  ammesse **[I]**.
 - Se manca qualcosa può aggiungerlo, fare una domanda, o tenerlo per dopo: la porta che un giorno non chiude più **[I]**.
 - Non serve un LLM: il programma confronta scelte e dati, non legge il racconto **[I]**.
 
@@ -105,7 +107,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Ogni opera ha un limite alla potenza che può accogliere [A]**: un chiodo poco, una spada di più. Il limite è
   dell'oggetto, non dell'artigiano, che continua a crescere senza fine.
 - Il limite non è fisso per tipo: lo sceglie chi progetta, con l'**ambizione** dell'opera, e più è alto più le promesse
-  sono difficili **[I]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
+  sono difficili **[A]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
   nascerebbe mai. Il Master lo conferma quando approva **[I]**.
 - Il dono di un talento si aggiunge dopo il limite **[I]**.
 - **Il programma propone anche i numeri degli effetti [A]**, dalla potenza della promessa che li porta. Ogni tipo di
@@ -274,8 +276,7 @@ In ordine: le prime tre e l'ottava cambiano il modello.
    *Ipotesi: sì.*
 2. **La potenza.** Una per promessa (detto dall'autore il 23/12), con un limite per ogni opera. Restano da confermare la formula, maestria × statistica
    × materiale × qualità, e la rarità proposta e confermata dal Master?
-   E il limite lo sceglie chi progetta, con un'ambizione che rende tutto più difficile?
-   *Ipotesi: sì a tutto.*
+   *Ipotesi: sì.*
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
@@ -292,7 +293,8 @@ In ordine: le prime tre e l'ottava cambiano il modello.
    *Ipotesi: sì.*
 
 Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
-effetti; ogni opera ha un limite alla potenza che accoglie.
+effetti; ogni opera ha un limite alla potenza che accoglie, e lo
+sceglie chi progetta con l'ambizione, che alza la difficoltà.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
