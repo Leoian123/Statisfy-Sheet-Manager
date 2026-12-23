@@ -211,6 +211,7 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
 | Passo: danno in più al primo colpo | 8% per gradino |
 | Passo: soglia di vita di un effetto | 3% per gradino |
+| Passo: bonus a una statistica | 1% per gradino, mai in punti |
 | Passo: bonus a una prova in un certo contesto | 3 per gradino |
 | Danno dalla potenza | raddoppia a ogni gradino di rarità: 15 a potenza 10, circa 294 a 10.000, 757 a 90.000 |
 
@@ -220,7 +221,8 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 
 1. **Il chiodo «Unico»: risolto** dal limite dell'opera. Il bottone dà l'oggetto com'è scritto nella ricetta.
 2. **Il maestro troppo veloce: risolto in parte** dall'ambizione. Con le difficoltà del §6 il grado V riesce quasi sempre
-   in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XV alla Leggendaria, il XX alla Mitica.
+   in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XX alla Mitica. La Leggendaria sta in
+   mezzo, e fra X e XX non c'è nessun grado (D100): vedi §8, tensione 1.
    Il confine però è netto: un gradino sotto si riesce sempre, uno sopra mai o quasi.
 3. **Otto mesi non li riempie nessuna spada.** Servono opere enormi, o un lavoro che renda ancora dopo il capolavoro.
 4. **Scegliere l'abilità migliore è ovvio.** Le scelte vere sono che cosa promettere, quanto lavorare, se insistere da
@@ -235,7 +237,33 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 9. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni promessa: va cronometrato.
 10. **La raccolta dei materiali** e **l'usura** non sono state discusse.
 
-## 8. Che cosa è caduto, e perché
+## 8. A lungo termine: le tensioni con ciò che esiste
+
+Controllo del 23/12 su codice, seme e decisioni, con una simulazione. Ogni tensione è una contraddizione TRIZ: due cose
+giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il programma ha già. Le soluzioni sono **[I]**.
+
+| # | Da una parte | Dall'altra | Che cosa succede oggi | Soluzione | Principio TRIZ |
+|---|---|---|---|---|---|
+| 1 | La Leggendaria deve stare oltre il X | dopo X si passa a XX (D100) | il X da solo non ci arriva mai | la raggiunge chi è a X con altri mestieri a X: 68% con uno, 100% con tre. Oppure un XX | unire: lo specialista e l'eclettico ci arrivano per strade diverse |
+| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | l'oggetto resta potente, ma dà tutto solo a chi ne ha i requisiti; sotto, in proporzione | separare per condizione |
+| 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | con un bonus in punti legato alla potenza esplode: 2.100, 6.510, 15.771… | i bonus alle statistiche solo in percentuale, dal gradino: il giro si ferma. Con 1% per gradino e 14 pezzi, a +83% | freno già dentro la formula |
+| 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | il prezzo non scende oltre la metà: in un luogo di riferimento ogni arma Unica rende circa 2.500 corone, **anche la decima dello stesso giorno**, se qualcuno ha i soldi | ciò che vale più della scorta del luogo (280 corone per le armi) non si vende al banco: serve un committente o un'asta | separare nello spazio: banco e committente |
+| 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | il progetto è la voce del catalogo; qualità, potenza, nome e autore stanno sulla copia (contratto di D163, D181) | separare l'insieme dalla parte |
+| 6 | Lavorare a mano deve far crescere | l'uso non fa crescere (D66) | niente expertise | **c'è già**: le routine contano gli usi e il Master accetta il progresso in blocco (D381, D541) | usare una risorsa presente |
+| 7 | Un'opera può durare mesi | il gioco non deve fermarsi | l'artigiano resta indietro sul calendario | un lavoro lungo o ripetuto è una **routine**: approvata una volta, va avanti da sola. È anche il bottone | azione preparata prima |
+| 8 | Le regole cambieranno (D26) | gli oggetti già fatti no | se si ricalcola, una spada venduta cambia da sola | i numeri si scrivono sulla copia quando l'opera finisce, e restano (D263) | copia al posto dell'originale |
+
+**Da tenere d'occhio, senza una regola nuova.**
+
+- **I fabbri PNG sono troppo bravi.** Il preset «Fabbro» dà Forgia da VI a IX: con la scala del §6 ogni fabbro di
+  villaggio farebbe armi Epiche. È un dato: si abbassa la fascia, o si scrive a che ambizione lavora di solito.
+- **I bonus si sommano senza tetto** (REGOLE, modificatori). Gli slot sono 16: sedici «+43% al primo colpo» diversi
+  fanno +688%. La stessa abilità da due oggetti conta una volta sola (D116), quindi gli effetti comuni devono essere
+  **una** voce del catalogo e non una nuova per ogni opera.
+- **La forza conta due volte**: nella potenza dell'arma e nel danno di chi la impugna (moltiplicatore 1 + Forza ÷ 100).
+  Chi forgia per sé è molto più forte di chi forgia per altri.
+
+## 9. Che cosa è caduto, e perché
 
 | Idea | Perché è caduta |
 |---|---|
@@ -251,7 +279,7 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 | La ricetta è per forza un'abilità | era un'assunzione di chi assiste: per l'autore è una richiesta già accettata |
 | Un LLM che giudica i passaggi | non serve finché c'è un Master |
 
-## 9. Che cosa serve al programma
+## 10. Che cosa serve al programma
 
 - **C'è già:** le skill con i loro gradi, le richieste (D13), il tiro con soglia e margine (D499), il tempo e il riposo
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
@@ -268,14 +296,14 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 - **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
   spade uguali sono identiche.
 
-## 10. Che cosa deve decidere l'autore
+## 11. Che cosa deve decidere l'autore
 
-In ordine: le prime tre e l'ottava cambiano il modello.
+Cambiano il modello la 1, la 2, la 3, la 8, la 9 e la 10.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
-2. **La potenza.** Una per promessa (detto dall'autore il 23/12), con un limite per ogni opera. Restano da confermare la formula, maestria × statistica
-   × materiale × qualità, e la rarità proposta e confermata dal Master?
+2. **La potenza.** Una per promessa, con un limite per ogni opera (detto dall'autore il 23/12). Restano da confermare la
+   formula, maestria × statistica × materiale × qualità, e la rarità proposta e confermata dal Master?
    *Ipotesi: sì.*
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
@@ -284,13 +312,21 @@ In ordine: le prime tre e l'ottava cambiano il modello.
    *Ipotesi: sì.*
 5. **La stanchezza.** Si può insistere oltre il limite?
    *Ipotesi: sì, a proprio rischio.*
-6. **La crescita.** Lavorare a mano fa crescere l'abilità da sé, o decide il Master come oggi (D66)?
-   *Ipotesi: decide il Master, con davanti un riepilogo dei lavori.*
+6. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
+   progresso in blocco (D66, D381, D541)?
+   *Ipotesi: sì. Non serve un'eccezione a D66.*
 7. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
 8. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
+
+9. **L'arma troppo forte.** Chi non ha i requisiti di un oggetto ne usa solo una parte? Oggi i requisiti si mostrano e
+   non cambiano nulla (D10, D30): questo non vieta, ma riduce. Varrebbe per ogni oggetto, non solo per quelli creati.
+   *Ipotesi: sì, in proporzione.*
+10. **Il pezzo troppo caro.** Ciò che vale più della scorta di un luogo si vende solo a un committente o all'asta?
+    Preciserebbe D607, e varrebbe anche per il bottino.
+    *Ipotesi: sì.*
 
 Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
