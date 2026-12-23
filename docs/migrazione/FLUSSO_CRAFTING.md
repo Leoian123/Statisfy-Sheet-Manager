@@ -10,7 +10,8 @@ Ogni regola porta un segno:
 - **[I]** è un'ipotesi di chi assiste: non è confermata, anche se nessuno l'ha contestata.
 
 **In breve.** Chi crea dice che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere con
-un'abilità e con del tempo. I tiri dicono quanto bene è fatto; maestria, statistica e materiale dicono quanto è potente.
+un'abilità e con del tempo. I tiri dicono quanto bene è fatta; maestria, statistica e materiale dicono quanto è potente.
+Ogni promessa ha la sua potenza: aggiungerne una non peggiora le altre.
 
 ---
 
@@ -58,6 +59,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   una mancanza.
 - Per ogni promessa indica l'abilità e la statistica che usa. Problemi diversi chiedono competenze diverse **[A]**:
   battere usa Forza, incastonare Destrezza, calcolare Intelligenza **[I]**.
+- La **difficoltà sta dentro la promessa** **[I]**: «taglia l'acciaio» è più dura di «taglia bene» perché fa di più. Chi
+  promette cose facili ottiene un oggetto che fa cose facili.
 - Le promesse sono libere, non un elenco, così non escono sempre le solite spade **[I]**. Il Master le traduce in
   abilità dell'oggetto con i pezzi che esistono già (D119).
 
@@ -87,15 +90,20 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 ### Passo 6. L'oggetto finito
 
-> **Potenza = maestria × statistica × materiale × qualità**
+> **Potenza di una promessa = maestria × statistica × materiale × qualità**
 
+- **Ogni promessa ha la sua potenza [A].** Il taglio decide il danno, la tenuta decide la durata. La più debole è il
+  punto in cui l'oggetto cede, non il limite di tutto il resto.
 - Le statistiche contano senza tetto, anche oltre 1000: non dicono *se* ci riesci, ma *quanto lo fai meglio degli
   altri* **[A]**. Moltiplicarle per la maestria è **[I]**, sul modello dei miracoli (D67).
-- La **qualità** viene dai punti ed è quella della promessa riuscita peggio **[I]**. Anche la potenza parte dalla
-  promessa più debole **[I]**.
-- La potenza propone una **rarità**, sulla scala che il gioco usa già per il valore degli oggetti; il Master conferma
-  (D10) **[I]**.
-- Il danno segue la potenza, così gli oggetti scalano **[A]** nel principio, **[I]** nella formula.
+- La **qualità** di una promessa viene dai suoi punti. L'oggetto intero porta il nome della qualità più bassa: è un
+  capolavoro solo se lo è in tutto **[I]**.
+- La promessa più potente propone la **rarità**, sulla scala che il gioco usa già per il valore degli oggetti; il
+  Master conferma (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
+- Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
+  formula.
+- **Non tutto è una promessa.** Un talento o un materiale possono aggiungere un **dono**: una proprietà, o un gradino di
+  rarità, che nessuno ha dovuto tirare **[I]** (vedi §5).
 - Una promessa rimasta aperta è un **difetto**. «La spada si spezza, perché?» ha una risposta, e risolverlo è un nuovo
   lavoro, anche di un altro artigiano **[I]**, a partire dall'idea dell'autore di ragionare per problemi e soluzioni.
 
@@ -129,14 +137,46 @@ Kelvin punta a eccellente: 9 punti per promessa.
 | 2 | Non si spezza | 87: colpo sbagliato | 7 |
 | 2 | Non si spezza | 113 | **9** |
 
-- **Qualità:** 11 e 9 punti, quindi eccellente (×1,25).
-- **Potenza:** taglio 5 × 100 = 500; tenuta 5,6 × 80 = 448. Vale la più debole: 448 × 1,25 = **560**.
-- **Risultato:** proposta «Raro», danno circa 85. Il Master conferma.
+- **Qualità:** 11 e 9 punti, quindi tutte e due eccellenti (×1,25). Il materiale è comune (×1).
+- **Taglio:** 5 × 100 × 1,25 = **625**, cioè danno circa 89.
+- **Tenuta:** 5,6 × 80 × 1,25 = **560**: decide la durata, e non abbassa il taglio.
+- **Risultato:** proposta «Raro». Il Master conferma.
 
 È una partita simulata scelta perché contenesse un errore. In 8.000 partite servono di solito 11 passaggi, circa due
 giorni.
 
-## 5. Numeri di partenza
+## 5. La prova con un oggetto vero: «La Promessa di Thanatos»
+
+Una lancia a due mani nata al tavolo: Epica, portata a Unica dal talento «Artigiano dei Ricordi», masterwork, attacco
+310, durabilità 890, quattro proprietà. Il Master racconta; qui si guarda che cosa può proporre il programma.
+
+**I numeri tornano.** Un artigiano con maestria VI e statistica 250 che fa un capolavoro in materiale comune:
+6 × 250 × 1,5 = 2.250, cioè **Epico**, danno circa 155. Un gradino di rarità vale ×5: 11.250, **Unico**, danno circa
+**309**. La scheda dice 310, e un'arma Unica nel gioco va da 250 a 500. L'artigiano è inventato per la prova: quello vero
+non è scritto sulla scheda.
+
+| Sulla scheda | Oggi | Come |
+|---|---|---|
+| Nome, descrizione, tipo, due mani, peso, rarità | **c'è** | campi dell'oggetto; una lancia unica può essere una voce sua del catalogo |
+| Attacco 310 | **c'è**, a mano | danno base scritto (D456); manca chi lo calcola |
+| Durabilità 890 | **a metà** | il numero c'è, ma niente la fa scendere (D167) |
+| Qualità masterwork | **manca** | non c'è dove scriverla |
+| Sigillo di Thanatos: Danno Vero sotto il 15% | **c'è**, provato | danno «puro», che ignora difesa e resistenze, con la condizione «vita sotto %» |
+| Eco di Eros: primo attacco +40% | **c'è**, provato, ma scomodo | servono due status d'appoggio. La via naturale, «un uso per scontro» su una passiva che scatta quando colpisci, oggi **non viene rispettata**: scatta a ogni colpo |
+| Eco Narrativa: +15 su perdita, amore, addio | **a metà** | l'oggetto si allega al tiro con il suo bonus (D499), ma lo sceglie il giocatore: il tiro non sa di che cosa si parla |
+| Memoria Intatta: si dona, non si vende | **manca** | nessun oggetto può rifiutare una vendita |
+| Epico → Unico per un talento | **manca** | un talento non può agire su ciò che si crea |
+
+**Che cosa ha insegnato al flusso.**
+
+1. Eros e Thanatos sono promesse. L'Eco Narrativa è un **dono** del talento, e la Memoria Intatta una conseguenza della
+   storia: nessuno le ha tirate. Per questo il passo 6 ora distingue promesse e doni.
+2. **La potenza non dice ancora quanto vale un effetto.** Sa proporre 310 di danno, non «+40%» né «sotto il 15%»: quei
+   numeri li scrive il Master.
+3. Una promessa poetica non dice da sola con che cosa si risolve: quale abilità serva per «come una prima parola
+   d'amore» lo decide il Master quando approva.
+
+## 6. Numeri di partenza
 
 Tutti **[I]** e modificabili dal Master (D26).
 
@@ -147,26 +187,32 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Dado | da −36 a +38 al grado I, da 0 a +20 al grado X |
 | Punti | margine sotto 20: 1; sotto 40: 2; oltre: 3. Gli stessi in negativo |
 | Qualità | 3 punti base (×1), 6 buona (×1,1), 9 eccellente (×1,25), 12 capolavoro (×1,5) |
+| Materiale | comune ×1, buono ×1,5, raro ×3 |
 | Rovina | a −3 punti |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
 | Danno dalla potenza | raddoppia a ogni gradino di rarità: 15 a potenza 10, circa 294 a 10.000, 757 a 90.000 |
 
-## 6. Dove il flusso non regge ancora
+## 7. Dove il flusso non regge ancora
 
 Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 
-1. **Il chiodo «Unico».** Un maestro (grado X, Forza 1000) ha potenza 10.000 anche quando fa un chiodo. *Ipotesi:* ogni
-   opera dice quanto della potenza può accogliere, e il bottone dà l'oggetto com'è scritto nella ricetta.
+1. **Il chiodo «Unico».** Un maestro (grado X, Forza 1000) ha potenza 10.000 anche quando fa un chiodo, e la potenza per
+   promessa non lo risolve. *Ipotesi:* ogni opera dice quanto della potenza può accogliere, e il bottone dà l'oggetto
+   com'è scritto nella ricetta.
 2. **Il maestro è troppo veloce.** Un grado X con Vitalità 1000 finisce tre promesse difficili (90) a livello capolavoro
    in **un giorno**. La sfida deve crescere con lui: servono difficoltà più alte per le opere grandi.
 3. **Otto mesi non li riempie nessuna spada.** Servono opere enormi, o un lavoro che renda ancora dopo il capolavoro.
 4. **Scegliere l'abilità migliore è ovvio.** Le scelte vere sono che cosa promettere, quanto lavorare, se insistere da
    stanchi e a chi chiedere aiuto.
 5. **La potenza non è il prezzo.** Se lo diventasse, chi ha solo una statistica enorme si arricchirebbe subito.
-6. **La raccolta dei materiali** e **l'usura** non sono state discusse.
+6. **La fascia della difficoltà è stretta.** A 90, per mettere insieme 3 punti, il grado III riesce nel 22% dei casi, il IV
+   nel 72%, il V nel 97%.
+7. **Gli effetti non hanno un prezzo.** Vedi §5: la potenza propone un danno, non una proprietà.
+8. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni promessa: va cronometrato.
+9. **La raccolta dei materiali** e **l'usura** non sono state discusse.
 
-## 7. Che cosa è caduto, e perché
+## 8. Che cosa è caduto, e perché
 
 | Idea | Perché è caduta |
 |---|---|
@@ -177,24 +223,36 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 | Ausiliarie senza limite | il fabbro XXX batteva l'orafo di grado VI |
 | Il Master scrive tutti i problemi | circa 24 campi per una casa (secondo dibattito) |
 | Il giocatore scrive i problemi liberamente | si può vendere fumo; ora scrive promesse |
+| La promessa più debole decide tutta la potenza | promettere di più peggiorava l'oggetto: conveniva una promessa sola |
 | Statistiche nel tiro, con un tetto di ±20 | le statistiche devono scalare senza fine e dire chi è migliore |
 | La ricetta è per forza un'abilità | era un'assunzione di chi assiste: per l'autore è una richiesta già accettata |
 | Un LLM che giudica i passaggi | non serve finché c'è un Master |
 
-## 8. Che cosa serve al programma
+## 9. Che cosa serve al programma
 
 - **C'è già:** le skill con i loro gradi, le richieste (D13), il tiro con soglia e margine (D499), il tempo e il riposo
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
-- **Manca:** il lavoro in corso, la promessa, la ricetta, una formula che legga il grado di un'abilità, e soprattutto
-  **una copia con qualità, potenza e difetti suoi**: oggi due spade uguali sono identiche.
+- **Si può già fare a mano:** un oggetto unico come la lancia del §5, creato dal Master come voce del catalogo.
+- **Manca, in ordine:**
+  1. **l'opera**: il lavoro in corso con le sue promesse, i passaggi e i punti;
+  2. **il calcolo della potenza**, che legge il grado di un'abilità, e **la scheda proposta** già compilata, che il Master
+     corregge e conferma;
+  3. **la qualità** sull'oggetto;
+  4. **il dono**: un talento che agisce su ciò che si crea;
+  5. **il vincolo di cessione**: si dona, non si vende;
+  6. l'uso per scontro rispettato dalle passive che scattano su un evento;
+  7. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
+- **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
+  spade uguali sono identiche.
 
-## 9. Che cosa deve decidere l'autore
+## 10. Che cosa deve decidere l'autore
 
-In ordine: le prime tre cambiano il modello.
+In ordine: le prime tre e l'ottava cambiano il modello.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
-2. **La potenza.** Maestria × statistica × materiale × qualità, con la rarità proposta e confermata dal Master?
+2. **La potenza.** Una per promessa (detto dall'autore il 23/12). Restano da confermare la formula, maestria × statistica
+   × materiale × qualità, e la rarità proposta e confermata dal Master?
    *Ipotesi: sì, con un limite dato dal tipo di opera (il chiodo).*
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
@@ -207,6 +265,10 @@ In ordine: le prime tre cambiano il modello.
    *Ipotesi: decide il Master, con davanti un riepilogo dei lavori.*
 7. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
+8. **I doni.** Un talento può agire su ciò che si crea, alzando la rarità o aggiungendo una proprietà? E un oggetto può
+   portare un vincolo («si dona, non si vende»)? Sono due pezzi che oggi non esistono (D119).
+   *Ipotesi: sì a tutti e due.*
 
-**Prima del codice**, una prova su carta di una sera: dieci chiodi col bottone, una spada a mano, uno stufato con le
-stesse regole, un'invenzione. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
+**Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
+stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
+sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
