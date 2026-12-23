@@ -102,8 +102,11 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   Master conferma (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
-- **Non tutto è una promessa.** Un talento o un materiale possono aggiungere un **dono**: una proprietà, o un gradino di
-  rarità, che nessuno ha dovuto tirare **[I]** (vedi §5).
+- **Non tutto è una promessa.** Un talento può agire su ciò che si crea, per esempio alzandone la rarità **[A]**. È un
+  **dono**: nessuno lo ha dovuto tirare (vedi §5). Che possa aggiungere anche una proprietà, o che il dono venga da un
+  materiale, è **[I]**.
+- Un talento concede e non agisce (D113): il dono è quindi un'abilità passiva concessa dal talento, che vale mentre si
+  crea **[I]**. Così la può concedere anche una classe o un titolo, senza regole a parte (D112, D121).
 - Una promessa rimasta aperta è un **difetto**. «La spada si spezza, perché?» ha una risposta, e risolverlo è un nuovo
   lavoro, anche di un altro artigiano **[I]**, a partire dall'idea dell'autore di ragionare per problemi e soluzioni.
 
@@ -265,9 +268,11 @@ In ordine: le prime tre e l'ottava cambiano il modello.
    *Ipotesi: decide il Master, con davanti un riepilogo dei lavori.*
 7. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
-8. **I doni.** Un talento può agire su ciò che si crea, alzando la rarità o aggiungendo una proprietà? E un oggetto può
-   portare un vincolo («si dona, non si vende»)? Sono due pezzi che oggi non esistono (D119).
-   *Ipotesi: sì a tutti e due.*
+8. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
+   (D119).
+   *Ipotesi: sì.*
+
+Già risposto: un talento può agire su ciò che si crea (autore, 23/12).
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
