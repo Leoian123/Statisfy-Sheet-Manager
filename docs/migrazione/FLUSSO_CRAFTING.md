@@ -119,6 +119,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   effetto ha un passo, e il numero è *passo × gradino*: il gradino è 1 a potenza 10 e sale di 1 ogni volta che la potenza
   si moltiplica per 5, anche a metà strada e senza fine **[I]**. Un effetto senza passo lo scrive il Master, che corregge
   anche gli altri **[I]**.
+- **I bonus alle statistiche sono in punti, non in percentuale [A].** I punti seguono la stessa curva del danno: per
+  raddoppiarli serve una potenza 5 volte più alta **[I]**.
 - **Non tutto è una promessa.** Un talento può agire su ciò che si crea, per esempio alzandone la rarità **[A]**. È un
   **dono**: nessuno lo ha dovuto tirare (vedi §5). Che possa aggiungere anche una proprietà, o che il dono venga da un
   materiale, è **[I]**.
@@ -217,7 +219,7 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
 | Passo: danno in più al primo colpo | 8% per gradino |
 | Passo: soglia di vita di un effetto | 3% per gradino |
-| Passo: bonus a una statistica | 1% per gradino, mai in punti |
+| Punti a una statistica | danno ÷ 6: Comune 2,5, Non comune 5, Raro 10, Epico 20, Unico 40, Leggendario 80, Mitico 160, Divino 320 |
 | Passo: bonus a una prova in un certo contesto | 3 per gradino |
 | Danno dalla potenza | raddoppia a ogni gradino di rarità: 15 a potenza 10, circa 294 a 10.000, 757 a 90.000 |
 
@@ -252,7 +254,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 |---|---|---|---|---|---|
 | 1 | La Leggendaria deve stare oltre il X | dopo X si passa a XX (D100) | il X da solo non ci arriva mai | la raggiunge chi è a X con altri mestieri a X: 68% con uno, 100% con tre. Oppure un XX | unire: lo specialista e l'eclettico ci arrivano per strade diverse |
 | 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti. L'Unica da 252 chiede 1.000: a livello 50 dà 40 a chi ha Forza 160, 141 a chi ne ha 560 | separare per condizione |
-| 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | con un bonus in punti legato alla potenza esplode: 2.100, 6.510, 15.771… | i bonus alle statistiche solo in percentuale, dal gradino: il giro si ferma. Con 1% per gradino e 14 pezzi, a +83% | freno già dentro la formula |
+| 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | se i punti crescono quanto la potenza esplode: 2.100, 6.510, 15.771… | punti sulla curva del danno: ogni giro aggiunge meno del precedente e si ferma. Statistica 1.000, grado X, 14 capolavori tutti sulla stessa statistica: +816, +1.056, +1.114, poi fermo a +1.131 | freno già dentro la formula |
 | 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | **non è un problema**: chi compra deve avere le monete, e senza lo scambio non avviene (`backend/app/valute.py:240`). Un'Unica vale 6.250 corone, cioè tutto il giro d'armi di 312 giorni in un luogo di riferimento | nessuna regola nuova (autore: chi la compra senza fallire?). Chi può pagarla è raro, e va trovato | usare una risorsa presente: la borsa |
 | 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | il progetto è la voce del catalogo; qualità, potenza, nome e autore stanno sulla copia (contratto di D163, D181) | separare l'insieme dalla parte |
 | 6 | Lavorare a mano deve far crescere | l'uso non fa crescere (D66) | niente expertise | **c'è già**: le routine contano gli usi e il Master accetta il progresso in blocco (D381, D541) | usare una risorsa presente |
@@ -265,6 +267,9 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
   mercato. Una vendita «al mondo», cioè a nessuno, quel limite non ce l'ha.
 - **I fabbri PNG sono troppo bravi.** Il preset «Fabbro» dà Forgia da VI a IX: con la scala del §6 ogni fabbro di
   villaggio farebbe armi Epiche. È un dato: si abbassa la fascia, o si scrive a che ambizione lavora di solito.
+- **Quattordici pezzi sulla stessa statistica la raddoppiano**, o la triplicano con materiali rari. È il caso peggiore, e
+  l'opera che ne esce fa dal 39% al 64% di danno in più. I punti sono tarati sui titoli del regolamento (Comune +2, Raro
+  +10: `statisfy/Sistema_Status_Sociale.txt`), che però sono uno per volta: se è troppo, si alza il divisore.
 - **I bonus si sommano senza tetto** (REGOLE, modificatori). Gli slot sono 16: sedici «+43% al primo colpo» diversi
   fanno +688%. La stessa abilità da due oggetti conta una volta sola (D116), quindi gli effetti comuni devono essere
   **una** voce del catalogo e non una nuova per ogni opera.
@@ -284,6 +289,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 | Il giocatore scrive i problemi liberamente | si può vendere fumo; ora scrive promesse |
 | La promessa più debole decide tutta la potenza | promettere di più peggiorava l'oggetto: conveniva una promessa sola |
 | Statistiche nel tiro, con un tetto di ±20 | le statistiche devono scalare senza fine e dire chi è migliore |
+| Bonus alle statistiche in percentuale | l'autore vuole punti; il giro infinito lo ferma la curva |
 | La ricetta è per forza un'abilità | era un'assunzione di chi assiste: per l'autore è una richiesta già accettata |
 | Un LLM che giudica i passaggi | non serve finché c'è un Master |
 
@@ -332,7 +338,7 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha dei requisiti, e la sua forza è la forbice fra
-ciò che chiede e ciò che dà; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
+ciò che chiede e ciò che dà; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
