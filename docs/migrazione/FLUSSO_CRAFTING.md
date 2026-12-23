@@ -110,11 +110,12 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   sono difficili **[A]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
   nascerebbe mai. Il Master lo conferma quando approva **[I]**.
 - Il dono di un talento si aggiunge dopo il limite **[I]**.
-- **Un oggetto ha dei requisiti, e la sua forza è la forbice fra ciò che chiede e ciò che dà [A].** Chi li ha usa tutta
-  la potenza; chi non li ha ne usa la parte che raggiunge (metà della Forza richiesta, metà del danno) **[I]**. Non è un
-  divieto: l'oggetto si impugna sempre (D10, D30).
-- Il requisito lo propone la potenza dell'opera, non la statistica di chi l'ha fatta **[I]**. Allargare la forbice, cioè
-  chiedere meno a parità di potenza, è una **promessa** come le altre: «la può impugnare chiunque» è difficile **[I]**.
+- **Un oggetto ha dei requisiti, e la sua forza è la forbice fra ciò che chiede e ciò che dà [A].** Si usa ciò che si
+  **regge**: 15 danni, più uno ogni 4 punti della statistica. Un'arma più forte di così colpisce come la più forte che si
+  regge, e cresce con chi la porta **[I]**. Non è un divieto: l'oggetto si impugna sempre (D10, D30).
+- La stessa misura vale per punti ed effetti, che partono dal danno usato e non da quello dell'oggetto **[I]**.
+- Il requisito da mostrare è 4 × (danno − 15). Chiedere meno a parità di potenza è una **promessa** come le altre: «la
+  può impugnare chiunque» è difficile **[I]**.
 - **Il programma propone anche i numeri degli effetti [A]**, dalla potenza della promessa che li porta. Ogni tipo di
   effetto ha un passo, e il numero è *passo × gradino*: il gradino è 1 a potenza 10 e sale di 1 ogni volta che la potenza
   si moltiplica per 5, anche a metà strada e senza fine **[I]**. Un effetto senza passo lo scrive il Master, che corregge
@@ -211,15 +212,15 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Punti | margine sotto 20: 1; sotto 40: 2; oltre: 3. Gli stessi in negativo |
 | Qualità | 3 punti base (×1), 6 buona (×1,1), 9 eccellente (×1,25), 12 capolavoro (×1,5) |
 | Materiale | comune ×1, buono ×1,5, raro ×3 |
-| Ambizione | una rarità: il limite è la potenza in cui comincia quella dopo |
+| Ambizione | una rarità: il limite è un soffio sotto la potenza in cui comincia quella dopo |
 | Difficoltà proposta | 30 + 20 per gradino dell'ambizione: Comune 50, Raro 90, Unico 130, Leggendario 150 |
-| Requisito proposto | Raro 300, Epico 600, Unico 1.000, Leggendario 1.500: cinque volte il livello in cui quella rarità diventa tipica |
+| Quanto si regge | 15 + statistica ÷ 4; si usa il minore fra questo e il danno dell'oggetto |
 | Rovina | a −3 punti |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
 | Passo: danno in più al primo colpo | 8% per gradino |
 | Passo: soglia di vita di un effetto | 3% per gradino |
-| Punti a una statistica | danno ÷ 6: Comune 2,5, Non comune 5, Raro 10, Epico 20, Unico 40, Leggendario 80, Mitico 160, Divino 320 |
+| Punti a una statistica | danno usato ÷ 6: Comune 2,5, Non comune 5, Raro 10, Epico 20, Unico 40, Leggendario 80, Mitico 160, Divino 320 |
 | Passo: bonus a una prova in un certo contesto | 3 per gradino |
 | Danno dalla potenza | raddoppia a ogni gradino di rarità: 15 a potenza 10, circa 294 a 10.000, 757 a 90.000 |
 
@@ -253,13 +254,41 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 | # | Da una parte | Dall'altra | Che cosa succede oggi | Soluzione | Principio TRIZ |
 |---|---|---|---|---|---|
 | 1 | La Leggendaria deve stare oltre il X | dopo X si passa a XX (D100) | il X da solo non ci arriva mai | la raggiunge chi è a X con altri mestieri a X: 68% con uno, 100% con tre. Oppure un XX | unire: lo specialista e l'eclettico ci arrivano per strade diverse |
-| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti. L'Unica da 252 chiede 1.000: a livello 50 dà 40 a chi ha Forza 160, 141 a chi ne ha 560 | separare per condizione |
+| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti. L'Unica da 252 chiede 948: a livello 50 dà 55 a chi ha Forza 160, 155 a chi ne ha 560 | separare per condizione |
 | 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | se i punti crescono quanto la potenza esplode: 2.100, 6.510, 15.771… | punti sulla curva del danno: ogni giro aggiunge meno del precedente e si ferma. Statistica 1.000, grado X, 14 capolavori tutti sulla stessa statistica: +816, +1.056, +1.114, poi fermo a +1.131 | freno già dentro la formula |
 | 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | **non è un problema**: chi compra deve avere le monete, e senza lo scambio non avviene (`backend/app/valute.py:240`). Un'Unica vale 6.250 corone, cioè tutto il giro d'armi di 312 giorni in un luogo di riferimento | nessuna regola nuova (autore: chi la compra senza fallire?). Chi può pagarla è raro, e va trovato | usare una risorsa presente: la borsa |
 | 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | il progetto è la voce del catalogo; qualità, potenza, nome e autore stanno sulla copia (contratto di D163, D181) | separare l'insieme dalla parte |
 | 6 | Lavorare a mano deve far crescere | l'uso non fa crescere (D66) | niente expertise | **c'è già**: le routine contano gli usi e il Master accetta il progresso in blocco (D381, D541) | usare una risorsa presente |
 | 7 | Un'opera può durare mesi | il gioco non deve fermarsi | l'artigiano resta indietro sul calendario | un lavoro lungo o ripetuto è una **routine**: approvata una volta, va avanti da sola. È anche il bottone | azione preparata prima |
 | 8 | Le regole cambieranno (D26) | gli oggetti già fatti no | se si ricalcola, una spada venduta cambia da sola | i numeri si scrivono sulla copia quando l'opera finisce, e restano (D263) | copia al posto dell'originale |
+
+**La prova delle curve (23/12).** Due prove indipendenti, dal lato di chi crea (statistiche da 10 a 100.000) e di chi usa
+(livelli da 1 a oltre 600), poi il giudizio di un esperto di crafting e MMO. I numeri qui sotto sono stati rifatti a parte.
+
+| Curva | Voto | Esito |
+|---|---|---|
+| Danno | 9 | resta |
+| Potenza | 8 | resta |
+| Punti | 7 | restano; il giro dell'artigiano si ferma in tutti i 18.450 casi provati |
+| Limite e difficoltà | 7 | restano; corretto il bordo, che cadeva sulla rarità dopo |
+| Effetti in percentuale | 5 | ora partono dal danno usato: prima un livello 1 li aveva pieni |
+| Requisito a tabella | 3 | **sostituito** da «quanto si regge» |
+
+| Difetto trovato | Prima | Ora |
+|---|---|---|
+| Un oggetto più raro rendeva meno: con Forza 300, fine del Raro e inizio dell'Epico | 120 → 60 | 90 → 90 |
+| I pezzi si pagavano i requisiti a vicenda: Forza 11 con 15 Unici | 1.211 | 117 |
+| Statistica 1.000, grado X, 14 capolavori comuni | 2.120 | 2.120 |
+
+Che cosa resta debole:
+
+- **Oltre il livello 200 è severa**, se le armi trovate non seguono la stessa regola: l'opera Unica di un equilibrato vale
+  0,45 volte quella trovata. Con la regola su tutte, 1,00 (domanda 9).
+- **Con status da circa +60% a una statistica** i pezzi ricominciano ad accendersi a vicenda (Forza 11 con 15 Unici:
+  1.182). Lo evita contare la statistica senza i punti di **nessun** oggetto, che cambierebbe D177.
+- **Il limite dell'opera ferma anche la statistica**: un grado X con materiale raro non migliora più il suo capolavoro
+  Unico oltre 694. Da lì la statistica fa risparmiare materiali e passaggi; per salire serve più mestiere.
+- Armature, magie e abilità di classe non sono provate.
 
 **Da tenere d'occhio, senza una regola nuova.**
 
@@ -290,6 +319,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 | La promessa più debole decide tutta la potenza | promettere di più peggiorava l'oggetto: conveniva una promessa sola |
 | Statistiche nel tiro, con un tetto di ±20 | le statistiche devono scalare senza fine e dire chi è migliore |
 | Bonus alle statistiche in percentuale | l'autore vuole punti; il giro infinito lo ferma la curva |
+| Requisito a tabella, usato in proporzione | un oggetto più raro poteva rendere meno, e i pezzi si pagavano i requisiti a vicenda |
 | La ricetta è per forza un'abilità | era un'assunzione di chi assiste: per l'autore è una richiesta già accettata |
 | Un LLM che giudica i passaggi | non serve finché c'è un Master |
 
@@ -312,7 +342,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1, la 2, la 3 e la 8.
+Cambiano il modello la 1, la 2, la 3, la 8 e la 9.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
@@ -334,6 +364,9 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 8. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
+
+9. **Le armi trovate.** «Usi ciò che reggi» vale per ogni oggetto, anche per il bottino? Tocca D456.
+   *Ipotesi: sì; altrimenti ad alto livello conviene sempre il bottino.*
 
 Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
