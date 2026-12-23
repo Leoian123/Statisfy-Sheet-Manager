@@ -102,6 +102,10 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   Master conferma (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
+- **Il programma propone anche i numeri degli effetti [A]**, dalla potenza della promessa che li porta. Ogni tipo di
+  effetto ha un passo, e il numero è *passo × gradino*: il gradino è 1 a potenza 10 e sale di 1 ogni volta che la potenza
+  si moltiplica per 5, anche a metà strada e senza fine **[I]**. Un effetto senza passo lo scrive il Master, che corregge
+  anche gli altri **[I]**.
 - **Non tutto è una promessa.** Un talento può agire su ciò che si crea, per esempio alzandone la rarità **[A]**. È un
   **dono**: nessuno lo ha dovuto tirare (vedi §5). Che possa aggiungere anche una proprietà, o che il dono venga da un
   materiale, è **[I]**.
@@ -174,8 +178,9 @@ non è scritto sulla scheda.
 
 1. Eros e Thanatos sono promesse. L'Eco Narrativa è un **dono** del talento, e la Memoria Intatta una conseguenza della
    storia: nessuno le ha tirate. Per questo il passo 6 ora distingue promesse e doni.
-2. **La potenza non dice ancora quanto vale un effetto.** Sa proporre 310 di danno, non «+40%» né «sotto il 15%»: quei
-   numeri li scrive il Master.
+2. **La potenza deve dire anche quanto vale un effetto.** I passi del §6 sono tarati su questa lancia: a potenza 11.250
+   (gradino 5,4) il programma proporrebbe +43% al primo colpo, soglia 16% e +16 alle prove. La scheda dice 40, 15 e 15.
+   È una taratura su un caso solo, non una conferma: serve provarla su altri oggetti nati al tavolo.
 3. Una promessa poetica non dice da sola con che cosa si risolve: quale abilità serva per «come una prima parola
    d'amore» lo decide il Master quando approva.
 
@@ -194,6 +199,9 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Rovina | a −3 punti |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
+| Passo: danno in più al primo colpo | 8% per gradino |
+| Passo: soglia di vita di un effetto | 3% per gradino |
+| Passo: bonus a una prova in un certo contesto | 3 per gradino |
 | Danno dalla potenza | raddoppia a ogni gradino di rarità: 15 a potenza 10, circa 294 a 10.000, 757 a 90.000 |
 
 ## 7. Dove il flusso non regge ancora
@@ -211,9 +219,12 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 5. **La potenza non è il prezzo.** Se lo diventasse, chi ha solo una statistica enorme si arricchirebbe subito.
 6. **La fascia della difficoltà è stretta.** A 90, per mettere insieme 3 punti, il grado III riesce nel 22% dei casi, il IV
    nel 72%, il V nel 97%.
-7. **Gli effetti non hanno un prezzo.** Vedi §5: la potenza propone un danno, non una proprietà.
-8. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni promessa: va cronometrato.
-9. **La raccolta dei materiali** e **l'usura** non sono state discusse.
+7. **Negli effetti la qualità si sente poco.** Fra la stessa lancia base e capolavoro il primo colpo passa da +41% a +43%.
+   Il danno invece sale del 19%.
+8. **Le percentuali non hanno fine.** Una soglia di vita non può superare 100%, e un bonus che si applica a un danno già
+   cresciuto cresce due volte. I passi vanno provati sulle opere più grandi.
+9. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni promessa: va cronometrato.
+10. **La raccolta dei materiali** e **l'usura** non sono state discusse.
 
 ## 8. Che cosa è caduto, e perché
 
@@ -238,7 +249,7 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 - **Si può già fare a mano:** un oggetto unico come la lancia del §5, creato dal Master come voce del catalogo.
 - **Manca, in ordine:**
   1. **l'opera**: il lavoro in corso con le sue promesse, i passaggi e i punti;
-  2. **il calcolo della potenza**, che legge il grado di un'abilità, e **la scheda proposta** già compilata, che il Master
+  2. **il calcolo della potenza**, che legge il grado di un'abilità, **i passi degli effetti**, e **la scheda proposta** già compilata, che il Master
      corregge e conferma;
   3. **la qualità** sull'oggetto;
   4. **il dono**: un talento che agisce su ciò che si crea;
@@ -272,7 +283,8 @@ In ordine: le prime tre e l'ottava cambiano il modello.
    (D119).
    *Ipotesi: sì.*
 
-Già risposto: un talento può agire su ciò che si crea (autore, 23/12).
+Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+effetti.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
