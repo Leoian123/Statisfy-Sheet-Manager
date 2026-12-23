@@ -110,6 +110,11 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   sono difficili **[A]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
   nascerebbe mai. Il Master lo conferma quando approva **[I]**.
 - Il dono di un talento si aggiunge dopo il limite **[I]**.
+- **Un oggetto ha dei requisiti, e la sua forza è la forbice fra ciò che chiede e ciò che dà [A].** Chi li ha usa tutta
+  la potenza; chi non li ha ne usa la parte che raggiunge (metà della Forza richiesta, metà del danno) **[I]**. Non è un
+  divieto: l'oggetto si impugna sempre (D10, D30).
+- Il requisito lo propone la potenza dell'opera, non la statistica di chi l'ha fatta **[I]**. Allargare la forbice, cioè
+  chiedere meno a parità di potenza, è una **promessa** come le altre: «la può impugnare chiunque» è difficile **[I]**.
 - **Il programma propone anche i numeri degli effetti [A]**, dalla potenza della promessa che li porta. Ogni tipo di
   effetto ha un passo, e il numero è *passo × gradino*: il gradino è 1 a potenza 10 e sale di 1 ogni volta che la potenza
   si moltiplica per 5, anche a metà strada e senza fine **[I]**. Un effetto senza passo lo scrive il Master, che corregge
@@ -206,6 +211,7 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Materiale | comune ×1, buono ×1,5, raro ×3 |
 | Ambizione | una rarità: il limite è la potenza in cui comincia quella dopo |
 | Difficoltà proposta | 30 + 20 per gradino dell'ambizione: Comune 50, Raro 90, Unico 130, Leggendario 150 |
+| Requisito proposto | Raro 300, Epico 600, Unico 1.000, Leggendario 1.500: cinque volte il livello in cui quella rarità diventa tipica |
 | Rovina | a −3 punti |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
@@ -245,9 +251,9 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 | # | Da una parte | Dall'altra | Che cosa succede oggi | Soluzione | Principio TRIZ |
 |---|---|---|---|---|---|
 | 1 | La Leggendaria deve stare oltre il X | dopo X si passa a XX (D100) | il X da solo non ci arriva mai | la raggiunge chi è a X con altri mestieri a X: 68% con uno, 100% con tre. Oppure un XX | unire: lo specialista e l'eclettico ci arrivano per strade diverse |
-| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | l'oggetto resta potente, ma dà tutto solo a chi ne ha i requisiti; sotto, in proporzione | separare per condizione |
+| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti. L'Unica da 252 chiede 1.000: a livello 50 dà 40 a chi ha Forza 160, 141 a chi ne ha 560 | separare per condizione |
 | 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | con un bonus in punti legato alla potenza esplode: 2.100, 6.510, 15.771… | i bonus alle statistiche solo in percentuale, dal gradino: il giro si ferma. Con 1% per gradino e 14 pezzi, a +83% | freno già dentro la formula |
-| 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | il prezzo non scende oltre la metà: in un luogo di riferimento ogni arma Unica rende circa 2.500 corone, **anche la decima dello stesso giorno**, se qualcuno ha i soldi | ciò che vale più della scorta del luogo (280 corone per le armi) non si vende al banco: serve un committente o un'asta | separare nello spazio: banco e committente |
+| 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | **non è un problema**: chi compra deve avere le monete, e senza lo scambio non avviene (`backend/app/valute.py:240`). Un'Unica vale 6.250 corone, cioè tutto il giro d'armi di 312 giorni in un luogo di riferimento | nessuna regola nuova (autore: chi la compra senza fallire?). Chi può pagarla è raro, e va trovato | usare una risorsa presente: la borsa |
 | 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | il progetto è la voce del catalogo; qualità, potenza, nome e autore stanno sulla copia (contratto di D163, D181) | separare l'insieme dalla parte |
 | 6 | Lavorare a mano deve far crescere | l'uso non fa crescere (D66) | niente expertise | **c'è già**: le routine contano gli usi e il Master accetta il progresso in blocco (D381, D541) | usare una risorsa presente |
 | 7 | Un'opera può durare mesi | il gioco non deve fermarsi | l'artigiano resta indietro sul calendario | un lavoro lungo o ripetuto è una **routine**: approvata una volta, va avanti da sola. È anche il bottone | azione preparata prima |
@@ -255,6 +261,8 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 
 **Da tenere d'occhio, senza una regola nuova.**
 
+- **Quanti soldi hanno i PNG.** I preset non danno monete: la borsa la scrive il Master, ed è lei il vero limite del
+  mercato. Una vendita «al mondo», cioè a nessuno, quel limite non ce l'ha.
 - **I fabbri PNG sono troppo bravi.** Il preset «Fabbro» dà Forgia da VI a IX: con la scala del §6 ogni fabbro di
   villaggio farebbe armi Epiche. È un dato: si abbassa la fascia, o si scrive a che ambizione lavora di solito.
 - **I bonus si sommano senza tetto** (REGOLE, modificatori). Gli slot sono 16: sedici «+43% al primo colpo» diversi
@@ -298,7 +306,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1, la 2, la 3, la 8, la 9 e la 10.
+Cambiano il modello la 1, la 2, la 3 e la 8.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
@@ -321,16 +329,10 @@ Cambiano il modello la 1, la 2, la 3, la 8, la 9 e la 10.
    (D119).
    *Ipotesi: sì.*
 
-9. **L'arma troppo forte.** Chi non ha i requisiti di un oggetto ne usa solo una parte? Oggi i requisiti si mostrano e
-   non cambiano nulla (D10, D30): questo non vieta, ma riduce. Varrebbe per ogni oggetto, non solo per quelli creati.
-   *Ipotesi: sì, in proporzione.*
-10. **Il pezzo troppo caro.** Ciò che vale più della scorta di un luogo si vende solo a un committente o all'asta?
-    Preciserebbe D607, e varrebbe anche per il bottino.
-    *Ipotesi: sì.*
-
 Già risposto dall'autore il 23/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
-sceglie chi progetta con l'ambizione, che alza la difficoltà.
+sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha dei requisiti, e la sua forza è la forbice fra
+ciò che chiede e ciò che dà; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
