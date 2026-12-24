@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D655** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D656** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -11,6 +11,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | passaggi, stop, avvisi, stanchezza | D646 | crescita del mestiere | D652 |
 | difetto | D647 | «si dona, non si vende» | D653 |
 | potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654; D655 |
+| costo di un'opera | D656 | | |
 
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
@@ -279,7 +280,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Trasformare una creazione in una ricetta è un altro tipo di richiesta [A]**, non un effetto automatico. Serve a chi
   vuole insegnare, a chi ha una bottega, a chi vuole aprire una fabbrica. Senza ricetta, chi ha inventato rifà l'opera
   solo a mano **[I]**. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[I]**.
-- Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
+- Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri **[A]** (D656). I casi particolari (più
+  cose che escono, un lavoro fallito) sono nello [studio](STUDIO_CRAFTING.md) §4 **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
   **[I]** nel modo.
 
@@ -487,13 +489,11 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D655. Resta aperto:
+Ciò che ha detto è in D643–D656. Resta aperto:
 
-1. **Il costo di un'opera**: materiali più lavoro pagato ad altri, con il guadagno per giorno. È un'ipotesi che aspetta un
-   sì, e la chiede D632.
-2. **Il calcolo del bottino** e **come si misura la forbice** (D654): si riprende con l'esito della ricerca in letteratura.
-3. **La raccolta dei materiali** e **l'usura** (D167): mai discusse.
-4. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
+1. **Il calcolo del bottino** e **come si misura la forbice** (D654): si riprende con l'esito della ricerca in letteratura.
+2. **La raccolta dei materiali** e **l'usura** (D167): mai discusse.
+3. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
    [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui

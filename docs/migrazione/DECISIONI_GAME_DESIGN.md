@@ -6770,3 +6770,13 @@ Un oggetto può portare scritto che si dona e non si vende. Nasce dalla «Memori
   crescere).
 
 ---
+
+## D656 — Il costo di un'opera è ciò che è entrato più il lavoro pagato ad altri
+
+L'autore (24/12), alla domanda se il costo di un'opera è materiali più lavoro pagato ad altri: «Sì». Completa D610 e D632
+per il fabbro.
+
+- **I materiali** contano per quanto sono costati a chi li usa; ciò che è stato trovato o donato, per il suo valore (D610).
+- **Il lavoro** conta quando si paga qualcuno. Il tempo di chi lavora per sé non entra nel costo.
+
+---
