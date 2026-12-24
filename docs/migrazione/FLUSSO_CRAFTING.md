@@ -564,6 +564,7 @@ qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i b
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
 sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
+La scheda da stampare è [A012](../artefatti/A012_prova_su_carta_crafting.html).
 
 **Dopo l'MVP: di che cosa è fatto un mestiere.** Uno studio, chiesto dall'autore il 24/12, che scomponga ogni mestiere nelle
 sue parti e ci applichi il principio di Pareto, per limitare i tuttologi. Fino ad allora valgono i tre gradini di A18.

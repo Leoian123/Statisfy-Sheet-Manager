@@ -391,6 +391,9 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 4. **La scala degli oggetti indossati**: 15 pezzi sulla stessa statistica portano da 560 ai Divini, se non c'è un requisito
    di livello (flusso, §8).
 5. **Non coperti**: armature, magie, abilità di classe.
+6. **Tante promesse facili battono una difficile** (24/12, 20.000 prove): grado IV, statistica 100, tre promesse Non comuni
+   riescono quasi sempre e sommano 721 (Raro); una promessa Rara riesce nel 73% dei casi e vale 296. La somma di A11 premia il
+   numero di promesse. Da guardare nella prova su carta ([A012](../artefatti/A012_prova_su_carta_crafting.html)).
 
 ## Storia
 

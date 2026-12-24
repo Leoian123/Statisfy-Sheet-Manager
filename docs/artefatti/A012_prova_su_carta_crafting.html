@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- ARTEFATTO
+id: A012
+tipo: soluzione # stato | soluzione | confronto
+stato: proposta # attuale | proposta | accettato → Dxxx | realizzato | superato da Axxx
+data: 2026-12-24
+ramo: main
+revisione_schema: 0156
+coppia: —
+decisioni: [D643, D644, D645, D646, D647, D648, D652, D658, D659, D663, D664, D665, D666]
+lato: game design # game design | tecnica | entrambi
+-->
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crafting: la prova su carta</title>
+<style>
+@page{size:A4;margin:11mm}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e8e4;color:#1c1c1a;font:14px/1.42 "Segoe UI",system-ui,sans-serif}
+.pag{background:#fff;width:210mm;max-width:100%;margin:16px auto;padding:12mm}
+h1{font:600 25px/1.15 Georgia,serif;margin:0 0 3px} h2{font:600 16px/1.2 Georgia,serif;margin:14px 0 5px} h3{font-size:14.5px;margin:0 0 3px}
+.chi{color:#5d5b54;margin:0 0 10px;border-bottom:2px solid #1c1c1a;padding-bottom:7px}
+p{margin:0 0 6px} ol,ul{margin:0 0 6px;padding-left:20px} li{margin-bottom:4px}
+table{border-collapse:collapse;width:calc(100% - 1px);margin:5px 0 7px;font-variant-numeric:tabular-nums} th,td{border:1px solid #a9a69c;padding:3px 6px;text-align:center;font-size:12.5px} tr:first-child th{background:#efede6} th{font-weight:600}
+td.s,th.s{text-align:left} td.fuori{color:#8f8c83} td.v{height:30px}
+.card,.lav{border:1.5px solid #1c1c1a;padding:9px 11px;margin-bottom:10px;break-inside:avoid} .riga{font-size:12.8px}
+.lav h3 span{display:inline-block;width:21px;height:21px;border-radius:50%;background:#1c1c1a;color:#fff;text-align:center;line-height:21px;margin-right:7px;font-size:12px}
+.pr{display:grid;grid-template-columns:1fr 24mm 24mm 79mm;gap:7px;margin-top:9px;align-items:end} .pr3{display:grid;grid-template-columns:1fr 36mm 36mm;gap:7px;margin-top:8px}
+.l{border-bottom:1px solid #1c1c1a;height:26px;font-size:10.5px;color:#5d5b54}
+.punti{display:flex;gap:2px;align-items:center} .punti i{font-size:10.5px;color:#5d5b54;font-style:normal;margin-right:3px} .punti u{flex:1;height:22px;border:1px solid #a9a69c}
+.nota{background:#f4f2ec;padding:7px 10px;margin:7px 0} .due{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.scorri{overflow-x:auto}
+@media(max-width:700px){.pag{padding:16px}.due,.pr,.pr3{grid-template-columns:1fr}.card,.lav{overflow-x:auto}}
+@media print{body{background:#fff}.pag{margin:0;padding:0;width:auto;break-after:page}.pag:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+
+<main class="pag"><h1>Creare qualcosa</h1><p class="chi">Foglio 1, per i giocatori. Servono un d100, una matita e un cronometro.</p>
+<h2>Prima: il progetto</h2>
+<ol><li><b>Per chi è?</b> Di&rsquo; chi userà l&rsquo;oggetto e a che livello è.</li>
+<li><b>Che cosa deve saper fare?</b> Scrivi una o più <b>promesse</b>, con parole tue: «taglia bene», «non si spezza». Si parte da un oggetto normale: prometti solo ciò che ha in più.</li>
+<li><b>Con che cosa la mantieni?</b> Per ogni promessa proponi un&rsquo;abilità e una statistica. Conta che cosa c&rsquo;è da fare, non il tuo numero più alto. Se un altro mestiere ti aiuta, dillo.</li>
+<li><b>Quanto in alto punti?</b> Scegli l&rsquo;ambizione: Comune, Non comune, Raro o Epico. Più è alta, più è difficile e più potenza ci sta.</li></ol>
+<p>Il Master approva, ritocca o fa una domanda, e ti dice la difficoltà.</p>
+<h2>Durante: il lavoro</h2>
+<p>Lavora una promessa per volta, nell&rsquo;ordine che vuoi. Ogni <b>passaggio</b> è un d100: cerca il risultato sulla riga della difficoltà nella tua scheda e segna i punti.</p>
+<table><tr><th>Punti della promessa</th><th class="s">Che cosa vuol dire</th></tr>
+<tr><td>3 o più</td><td class="s">Mantenuta. Puoi fermarti, o continuare se vuoi.</td></tr>
+<tr><td>da 0 a 2</td><td class="s">Non ancora. Se ti fermi qui la promessa manca, e basta.</td></tr>
+<tr><td>−1 o −2</td><td class="s"><b>Avviso.</b> Fermati e scegli: chiudere, o insistere. In tutti e due i casi l&rsquo;oggetto rischia un difetto, e non sai quale.</td></tr>
+<tr><td>−3</td><td class="s">Progetto perso, con tutte le sue promesse e i materiali.</td></tr>
+<tr><td>«perso subito»</td><td class="s">Progetto perso, senza avviso.</td></tr></table>
+<ul><li><b>Gli stop.</b> Se vuoi, tira più passaggi di fila e di&rsquo; prima dove ti fermi. L&rsquo;avviso ti ferma sempre.</li>
+<li><b>Il giorno.</b> Finiti i passaggi del giorno, riposi e riparti domani. Oppure insisti: ogni passaggio in più toglie sempre di più al d100.</li>
+<li><b>Un progetto perso resta approvato.</b> Puoi riprovare subito, con materiali nuovi.</li></ul>
+<h2>Dopo: l&rsquo;oggetto</h2>
+<p>Il Master dice com&rsquo;è venuto e ha l&rsquo;ultima parola su ogni promessa. Se lo vuoi rifare in serie, chiedigli di farne una <b>ricetta</b>.</p>
+<p class="nota"><b>La ricetta.</b> Con una ricetta l&rsquo;oggetto esce sempre, senza tirare, com&rsquo;è scritto. Puoi anche lavorarlo a mano, partendo da lì: allora valgono tutte le regole qui sopra.</p></main>
+
+<main class="pag"><h1>Tre artigiani</h1><p class="chi">Foglio 2, per i giocatori. Uno a testa. In grigio ciò che esce solo con un bonus o un malus.</p>
+<section class="card"><h3>Chi impara</h3><p>Primo anno di bottega. Sbaglia spesso, e a volte ha fortuna.</p>
+<p class="riga"><b>Forgia I</b> e <b>Cucina I</b> · Forza e Destrezza <b>40</b> · Intelligenza <b>20</b> · <b>6</b> passaggi al giorno</p>
+<table class="d"><tr><th>Difficoltà</th><th>perso subito</th><th>−2</th><th>−1</th><th>+1</th><th>+2</th><th>+3</th></tr><tr><th>50</th><td class="fuori">fino a −12</td><td class="">−11 / 15</td><td class="">16 / 42</td><td class="">43 / 69</td><td class="">70 / 96</td><td class="">da 97</td></tr><tr><th>70</th><td class="">fino a 15</td><td class="">16 / 42</td><td class="">43 / 69</td><td class="">70 / 96</td><td class="">97 / 123</td><td class="fuori">da 124</td></tr><tr><th>90</th><td class="">fino a 42</td><td class="">43 / 69</td><td class="">70 / 96</td><td class="">97 / 123</td><td class="fuori">124 / 150</td><td class="fuori">da 151</td></tr></table>
+<p class="riga">Al d100: ausiliaria ammessa <b>+5</b> · ogni 10 di difficoltà in più <b>−14</b> · ogni passaggio oltre il limite del giorno <b>−14</b>, che si somma (−14, −28, −42…)</p>
+<p class="riga">Per il Master, forza di partenza: Forza o Destrezza <b>40</b> · Intelligenza <b>20</b></p></section>
+<section class="card"><h3>Chi lavora</h3><p>Dieci anni di mestiere. Il paese viene qui.</p>
+<p class="riga"><b>Forgia IV</b> e <b>Cucina IV</b> · Forza e Destrezza <b>100</b> · Intelligenza <b>50</b> · <b>8</b> passaggi al giorno</p>
+<table class="d"><tr><th>Difficoltà</th><th>perso subito</th><th>−2</th><th>−1</th><th>+1</th><th>+2</th><th>+3</th></tr><tr><th>50</th><td class="fuori">fino a −100</td><td class="fuori">−99 / −64</td><td class="fuori">−63 / −29</td><td class="">−28 / 7</td><td class="">8 / 43</td><td class="">da 44</td></tr><tr><th>70</th><td class="fuori">fino a −64</td><td class="fuori">−63 / −29</td><td class="">−28 / 7</td><td class="">8 / 43</td><td class="">44 / 79</td><td class="">da 80</td></tr><tr><th>90</th><td class="fuori">fino a −29</td><td class="">−28 / 7</td><td class="">8 / 43</td><td class="">44 / 79</td><td class="">80 / 114</td><td class="fuori">da 115</td></tr><tr><th>110</th><td class="">fino a 7</td><td class="">8 / 43</td><td class="">44 / 79</td><td class="">80 / 114</td><td class="fuori">115 / 150</td><td class="fuori">da 151</td></tr></table>
+<p class="riga">Al d100: ausiliaria ammessa <b>+12</b> · ogni 10 di difficoltà in più <b>−18</b> · ogni passaggio oltre il limite del giorno <b>−18</b>, che si somma (−18, −36, −54…)</p>
+<p class="riga">Per il Master, forza di partenza: Forza o Destrezza <b>400</b> · Intelligenza <b>200</b></p></section>
+<section class="card"><h3>Chi è bravo</h3><p>Il nome si conosce anche nelle città vicine.</p>
+<p class="riga"><b>Forgia VI</b> e <b>Cucina VI</b> · Forza e Destrezza <b>150</b> · Intelligenza <b>70</b> · <b>8</b> passaggi al giorno</p>
+<table class="d"><tr><th>Difficoltà</th><th>perso subito</th><th>−2</th><th>−1</th><th>+1</th><th>+2</th><th>+3</th></tr><tr><th>50</th><td class="fuori">fino a −181</td><td class="fuori">−180 / −136</td><td class="fuori">−135 / −90</td><td class="fuori">−89 / −45</td><td class="">−44 / 1</td><td class="">da 2</td></tr><tr><th>70</th><td class="fuori">fino a −136</td><td class="fuori">−135 / −90</td><td class="fuori">−89 / −45</td><td class="">−44 / 1</td><td class="">2 / 46</td><td class="">da 47</td></tr><tr><th>90</th><td class="fuori">fino a −90</td><td class="fuori">−89 / −45</td><td class="">−44 / 1</td><td class="">2 / 46</td><td class="">47 / 92</td><td class="">da 93</td></tr><tr><th>110</th><td class="fuori">fino a −45</td><td class="">−44 / 1</td><td class="">2 / 46</td><td class="">47 / 92</td><td class="">93 / 137</td><td class="fuori">da 138</td></tr><tr><th>130</th><td class="">fino a 1</td><td class="">2 / 46</td><td class="">47 / 92</td><td class="">93 / 137</td><td class="fuori">138 / 182</td><td class="fuori">da 183</td></tr></table>
+<p class="riga">Al d100: ausiliaria ammessa <b>+19</b> · ogni 10 di difficoltà in più <b>−23</b> · ogni passaggio oltre il limite del giorno <b>−23</b>, che si somma (−23, −46, −69…)</p>
+<p class="riga">Per il Master, forza di partenza: Forza o Destrezza <b>900</b> · Intelligenza <b>420</b></p></section>
+<p class="riga">Esempio di lettura. «Chi lavora», difficoltà 90, tira 52: sta fra 44 e 79, quindi +1. Se è al secondo passaggio oltre il limite del giorno toglie 36 e diventa 16: sta fra 8 e 43, quindi −1.</p>
+<p class="riga">I numeri della prova sono arrotondati per il d100. Il grado in Cucina è uguale a quello in Forgia solo per usare la stessa tabella.</p></main>
+
+<main class="pag"><h1>Cinque lavori</h1><p class="chi">Foglio 3, per i giocatori. Una copia a testa. Fateli in quest&rsquo;ordine.</p>
+<section class="lav"><h3><span>1</span>Dieci chiodi, col bottone</h3><p>Hai la ricetta. Dillo e basta: niente tiri.</p></section>
+<section class="lav"><h3><span>2</span>Una spada, a mano</h3><p>Hai la ricetta della Spada di Ferro (danno 20, chiede Forza 15). Una guardia di livello 25 ne vuole una fatta da te: a mano, con <b>una promessa</b> a tua scelta.</p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>3</span>Uno stufato</h3><p>Stesse regole, con Cucina. È per una compagnia di livello 10 che parte domani all&rsquo;alba. <b>Una promessa.</b></p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>4</span>Un&rsquo;invenzione</h3><p>Qualcosa che nel gioco non esiste ancora. Quante promesse vuoi, per chi vuoi.</p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>5</span>La stessa spada, due volte</h3><p>In due, tutti e due con «Chi lavora», ambizione <b>Raro</b>, per un campione di livello 60 (difficoltà 90). Uno fa <b>una</b> promessa, l&rsquo;altro <b>tre</b>. Alla fine confrontate le spade.</p><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div><div class="pr"><span class="l">Promessa</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+</main>
+
+<main class="pag"><h1>Per il Master</h1><p class="chi">Foglio 4. Non farlo vedere: che a mano possa venire meglio è un segreto del gioco (D644).</p>
+<h2>1. Approvare</h2><p>Ogni promessa ha abilità e statistica sensate? L&rsquo;aiuto di un altro mestiere c&rsquo;entra? Poi la difficoltà: la base dell&rsquo;ambizione, più l&rsquo;aggiunta se l&rsquo;oggetto è per chi sta più in basso.</p>
+<table><tr><th>Ambizione</th><th>Base</th><th>Per liv. 1</th><th>10</th><th>25</th><th>60</th><th>120</th><th>Limite di potenza</th></tr><tr><th>Comune</th><td>50</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>49</td></tr><tr><th>Non comune</th><td>70</td><td>+20</td><td>+12</td><td>—</td><td>—</td><td>—</td><td>249</td></tr><tr><th>Raro</th><td>90</td><td>+40</td><td>+32</td><td>+20</td><td>—</td><td>—</td><td>1.249</td></tr><tr><th>Epico</th><td>110</td><td>+60</td><td>+52</td><td>+40</td><td>+20</td><td>—</td><td>6.249</td></tr></table>
+<h2>2. A fine lavoro, per ogni promessa mantenuta</h2>
+<div class="due"><div><table><tr><th>Punti</th><th>Qualità</th><th>Si moltiplica per</th></tr><tr><td>3</td><td>base</td><td>1</td></tr><tr><td>6</td><td>buona</td><td>1,1</td></tr><tr><td>9</td><td>eccellente</td><td>1,25</td></tr><tr><td>12</td><td>capolavoro</td><td>1,5</td></tr><tr><td>—</td><td>scadente</td><td>0,8</td></tr></table></div>
+<div><p><b>Difetto.</b> Ogni promessa scesa sotto zero, anche se poi risalita, mantenuta o no, ne prende uno; se è mantenuta scende di una qualità.</p><p><b>Potenza</b> = forza di partenza (sulla scheda) × qualità, senza passare il limite.</p><p>L&rsquo;oggetto porta il nome della qualità <b>più bassa</b>.</p></div></div>
+<h2>3. Che cosa fa la promessa</h2><p>Leggi la riga più vicina alla potenza e scegli la colonna adatta. Un effetto che non c&rsquo;è, scrivilo tu.</p>
+<table><tr><th>Potenza</th><th>Danno</th><th>Punti a una statistica</th><th>Danno al primo colpo</th><th>Scatta sotto questa vita</th><th>Bonus a una prova</th></tr><tr><th>10</th><td>15</td><td>+2,5</td><td>+8%</td><td>3%</td><td>+3</td></tr><tr><th>25</th><td>22</td><td>+3,7</td><td>+13%</td><td>5%</td><td>+5</td></tr><tr><th>49</th><td>30</td><td>+5</td><td>+16%</td><td>6%</td><td>+6</td></tr><tr><th>100</th><td>40</td><td>+6,7</td><td>+19%</td><td>7%</td><td>+7</td></tr><tr><th>249</th><td>60</td><td>+10</td><td>+24%</td><td>9%</td><td>+9</td></tr><tr><th>500</th><td>81</td><td>+13,5</td><td>+27%</td><td>10%</td><td>+10</td></tr><tr><th>900</th><td>104</td><td>+17,4</td><td>+30%</td><td>11%</td><td>+11</td></tr><tr><th>1.249</th><td>120</td><td>+20</td><td>+32%</td><td>12%</td><td>+12</td></tr><tr><th>2.500</th><td>162</td><td>+27</td><td>+35%</td><td>13%</td><td>+13</td></tr><tr><th>6.249</th><td>240</td><td>+40</td><td>+40%</td><td>15%</td><td>+15</td></tr></table>
+<h2>4. La rarità</h2><p>Somma le potenze delle promesse; quella con un difetto conta metà. Conferma o correggi.</p>
+<table><tr><th>Somma da</th><td>10</td><td>50</td><td>250</td><td>1.250</td><td>6.250</td></tr><tr><th>Rarità</th><td>Comune</td><td>Non comune</td><td>Raro</td><td>Epico</td><td>Unico</td></tr></table>
+<h2>5. Difetti pronti</h2><p>Inventati per la prova; cambiali come vuoi. <b>Arma:</b> sbilanciata (−5 alla precisione) · fragile (si consuma il doppio) · pesante (chiede 5 di Forza in più) · stride (non si usa di nascosto). <b>Cibo:</b> pesante (−5 alla prima prova dopo mangiato) · si guasta (dura un giorno) · odora (si sente da lontano).</p></main>
+
+<main class="pag"><h1>Che cosa guardare</h1><p class="chi">Foglio 5, per chi tiene il cronometro. Misura il tempo per decidere, non quello per fare i conti: quelli li farà il programma.</p>
+<div class="scorri"><table><tr><th class="s">Lavoro</th><th>Minuti chi crea</th><th>Minuti Master</th><th>Passaggi</th><th>Giorni</th><th>Volte perso</th><th>Rarità e qualità</th><th>Divertente? 1–5</th></tr>
+<tr><td class="s v">1. Chiodi</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">2. Spada</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">3. Stufato</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">4. Invenzione</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">5a. Una promessa</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">5b. Tre promesse</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table></div>
+<h2>Quando il flusso va rivisto</h2>
+<table><tr><th class="s">Se succede</th><th class="s">Vuol dire</th></tr>
+<tr><td class="s">Un lavoro supera i cinque minuti</td><td class="s">è troppo pesante</td></tr>
+<tr><td class="s">Lo stufato chiede regole sue</td><td class="s">«una regola per ogni mestiere» non regge</td></tr>
+<tr><td class="s">Nel lavoro 5 una delle due strade è sempre la migliore</td><td class="s">la scelta è finta</td></tr></table>
+<h2>Che cosa dovrebbe venire</h2><p>Dai conti, su 20.000 prove, insistendo sempre e fermandosi a 3 punti per promessa. Se al tavolo va molto diverso, è un&rsquo;informazione.</p>
+<table><tr><th class="s">Chi</th><th>Ambizione</th><th>Promesse</th><th>Riesce</th><th>Senza difetti</th><th>Passaggi</th><th>Somma, in media</th></tr><tr><td class="s">Chi impara</td><td>Comune</td><td>1</td><td>72%</td><td>44%</td><td>4,2</td><td>31 (Comune)</td></tr><tr><td class="s">Chi lavora</td><td>Non comune</td><td>1</td><td>100%</td><td>93%</td><td>2,1</td><td>240 (Non comune)</td></tr><tr><td class="s">Chi lavora</td><td>Non comune</td><td>3</td><td>100%</td><td>80%</td><td>6,4</td><td>721 (Raro)</td></tr><tr><td class="s">Chi lavora</td><td>Raro</td><td>1</td><td>73%</td><td>41%</td><td>5,4</td><td>296 (Raro)</td></tr><tr><td class="s">Chi lavora</td><td>Raro</td><td>3</td><td>39%</td><td>7%</td><td>12,3</td><td>882 (Raro)</td></tr><tr><td class="s">Chi è bravo</td><td>Raro</td><td>1</td><td>100%</td><td>99%</td><td>2,2</td><td>895 (Raro)</td></tr><tr><td class="s">Chi è bravo</td><td>Raro</td><td>3</td><td>100%</td><td>97%</td><td>6,5</td><td>2685 (Epico)</td></tr></table>
+<h2>Due sospetti da controllare</h2>
+<ol><li><b>Tante promesse facili battono una difficile.</b> «Chi lavora» con tre promesse Non comuni arriva a un oggetto Raro quasi senza rischio, e più forte di quello con una promessa Rara, che va persa più di una volta su quattro. Qualcuno se ne accorge, nel lavoro 4?</li>
+<li><b>Il limite nasconde la qualità.</b> Chi è molto più bravo dell&rsquo;ambizione scelta sbatte contro il limite: un capolavoro e un pezzo base hanno la stessa potenza. Se succede, chi ha lavorato di più ci resta male?</li></ol>
+<h2>Domande alla fine</h2>
+<ul><li>Quando è arrivato l&rsquo;avviso, la scelta era vera o ovvia?</li><li>Le promesse sono venute facili? Il Master ha faticato a tradurle?</li><li>Che cosa avresti voluto fare e non si poteva?</li></ul>
+<p class="riga">Le regole vengono da D643–D666, i numeri da docs/migrazione/ALGORITMI.md. Manca apposta: quanto tempo e quanti materiali chiede il bottone, che non è ancora scritto. Se serve, deciditelo al tavolo e segnalo.</p></main>
+</body></html>
