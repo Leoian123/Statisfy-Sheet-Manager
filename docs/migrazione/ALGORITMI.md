@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D660); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D661); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -344,6 +344,8 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 | Durabilità | 60 | 120 | 240 | 480 | 960 | 1.920 | 3.840 | 7.680 |
 | Scontri | 15 | 30 | 60 | 120 | 240 | 480 | 960 | 1.920 |
 
+- L'usura è lo status «Usura», 4 accumuli a scontro, e la durabilità è la sua soglia **[A]** (D661; il giro è nel flusso, fine
+  del §2).
 - Che si consumi a scontro e che venga dalla tenuta è **[A]** (D660). 60 e 15 scontri vengono da `statisfy/claude/Zona_Alba_Chiara.txt`; la curva,
   la stessa del danno, è **[I]**.
 - Esempio: «La Promessa di Thanatos» ha 890, appena sotto un'Unica. Il regolamento dice «infinita» per un Mitico: basta non

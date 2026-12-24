@@ -90,7 +90,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ## Durabilità e peso
 
 - La durabilità è un dato mostrato: massima sulla definizione, attuale sull'istanza; una copia nuova nasce con la massima (D163, D167). — test: `test_oggetti_a.py::test_non_stackable_items_give_one_instance_per_copy_with_full_durability`
-- Quando la durabilità scende e che cosa succede a zero è deciso e non ancora nel programma (D660): si consuma a ogni scontro, a zero non si usa. Oggi nessuno la abbassa. — test: nessuno
+- Quando la durabilità scende e che cosa succede a zero è deciso e non ancora nel programma (D660, D661): si consuma a ogni scontro con lo status «Usura», e a zero è rotta e non si usa. Oggi nessuno la abbassa. — test: nessuno
 - Il peso è un dato della definizione; la regola del carico si decide in seguito (D167, solo contratto). — test: `test_oggetti_a.py::test_definition_holds_slots_requirements_and_numbers` (solo il dato)
 
 ## Dare e spostare
@@ -231,7 +231,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ## Da fare nel programma
 
 - **I requisiti vietano di equipaggiare** (D649), con ciò che li abbassa o ne rende esenti. Oggi si mostrano soltanto.
-- **Il crafting** (D643–D653, D656, D658–D660; [flusso](../FLUSSO_CRAFTING.md), formule in [ALGORITMI](../ALGORITMI.md)): il lavoro con i suoi
+- **Il crafting** (D643–D653, D656, D658–D661; [flusso](../FLUSSO_CRAFTING.md), formule in [ALGORITMI](../ALGORITMI.md)): il lavoro con i suoi
   passaggi, la qualità, il difetto, i doni, gli influssi, «si dona, non si vende».
 - **Il costo di ciò che si forgia** arriva con il crafting (D656, D632, D162, D167): è il costo dei materiali più il lavoro pagato ad altri. Fino ad allora un oggetto forgiato, dato a mano dal Master, costa quanto il suo valore, e chi lo vende a quel prezzo risulta guadagnare zero.
 - **Il motore economico** (D605–D613, D605-T; schema [A011](../../artefatti/A011_economia_schema.html)): il nucleo di D613 è costruito, e con le tappe 5–8 anche i pagamenti a scadenza, il mercato che si muove, il guadagno, le passive del mercante e i luoghi collegati. Ci sono: il registro dei movimenti (D614), pagare (D615), il prezzo e lo scambio (D616–D619, D619-T), annullare, il cambio di valuta e la sezione Economia, con le viste Scambio e Registro (D620–D623), paghe, debiti, tributi e cassa, con la vista Scadenze (D624–D627), il mercato che si muove e la vista Mondo (D607, D628–D631), il guadagno come lettura con la vista Guadagno e le passive del mercante (D610, D611, D632–D636), i luoghi collegati (D608, D639). Mancano: un PNG senza monete non paga dal mondo; fra due giocatori l'annullamento passa dal Master.

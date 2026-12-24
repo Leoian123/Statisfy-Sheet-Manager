@@ -5102,6 +5102,8 @@ L'autore (10/12) risponde alle domande rimaste aperte (DOMANDE_IN_SOSPESO, «Dal
 
 ## D522 — Ogni portatore può avere tutto
 
+> **Estesa da D661.** Anche un oggetto può avere addosso uno status; il resto non cambia.
+
 L'autore (10/12), sul tema T1 della mappa A001 ([A001](../artefatti/A001_mappa_strutture_dati.md)):
 
 - **Un PG, un PNG e un esemplare sono portatori allo stesso modo.** Ciò che uno può avere (abilità, status, oggetti,
@@ -6830,6 +6832,8 @@ separazioni proposte ha risposto: «Sì, registra tutte e tre».
 
 ## D660 — Materiali e usura
 
+> **Precisata da D661.** L'usura è uno status addosso all'oggetto.
+
 L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole e non grammatica». Precisa D167.
 
 - **Sono regole di partenza, che il Master cambia**: quanto ci si consuma, quando, e che cosa succede a zero sono contenuti
@@ -6842,5 +6846,21 @@ L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole 
   durabilità scritta non si consuma.
 - **Prima di zero la riparazione è ordinaria e riesce sempre. A zero l'oggetto non si usa**, e aggiustarlo è una
   rielaborazione, con i suoi rischi (D651).
+
+---
+
+## D661 — Un oggetto può avere addosso uno status, e l'usura è uno status
+
+L'autore (24/12), dopo aver chiesto «possiamo riutilizzare il sistema degli status?»: «Sì, approvo, registralo». Precisa D660
+ed estende D4 e D522.
+
+- **Uno status può stare su un oggetto**, su quella copia: se l'oggetto passa di mano, lo status va con lui. Vale per ogni
+  status, non solo per l'usura: una spada può essere maledetta, benedetta, avvelenata o corrosa.
+- **L'usura è uno status che si accumula**, scritto dal Master come gli altri. Arrivato alla soglia diventa «Rotta» (D12).
+  Riparare è toglierlo.
+- **La soglia dell'usura la dice la durabilità dell'oggetto**: lo status è uno solo per tutto il gioco, e ogni oggetto dice
+  quanto regge.
+- **Nessun innesco nuovo per la fine di uno scontro**: un oggetto usato prende uno status che dura poco, che un altro colpo
+  rinnova senza sommarlo, e che alla scadenza lascia l'usura (D131).
 
 ---

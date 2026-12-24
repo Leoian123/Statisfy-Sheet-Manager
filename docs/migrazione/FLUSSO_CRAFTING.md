@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D660** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D661** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -12,7 +12,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | difetto | D647 | «si dona, non si vende» | D653 |
 | potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657; D655 |
 | costo di un'opera | D656 | per chi è l'oggetto, e la difficoltà | D658, D659 |
-| materiali e usura | D660 | | |
+| materiali e usura | D660, D661 | | |
 
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
@@ -306,13 +306,28 @@ Deciso in D660, a patto che siano **regole e non grammatica [A]**: contenuti che
 | Raccogliere | un lavoro senza materiali in entrata; che cosa si trova lo dice ciò che il luogo «produce» (D299) | niente oltre al lavoro (§10) |
 | Il materiale speciale | il bottino di una creatura (D553), un luogo, uno scambio | niente: è contenuto |
 | Smontare | un lavoro in cui entra l'oggetto ed escono materiali e preset | niente oltre al lavoro; quanta parte torna è una regola |
-| Consumarsi a ogni scontro | un'abilità passiva che ogni personaggio ha dalla nascita (D527): «alla fine di uno scontro, −4 a ciò che hai usato» | l'innesco «finisce uno scontro» e l'operazione «cambia la durabilità» |
-| Riparare prima di zero | una ricetta: riesce sempre (D644) | la stessa operazione |
-| A zero non si usa | un requisito dell'oggetto (D649) sulla sua durabilità | la condizione «durabilità sotto una soglia» |
+| Consumarsi a ogni scontro | gli status «In uso» e «Usura» (sotto) | che un oggetto possa avere addosso uno status |
+| Riparare prima di zero | una ricetta che toglie «Usura»: riesce sempre (D644) | la stessa cosa |
+| A zero non si usa | un requisito dell'oggetto (D649): «non ha lo status Rotta» | i requisiti che vietano (§10), capaci di leggere questa condizione |
 
-I tre pezzi che mancano sono generici e servono anche ad altro: un acido che corrode l'armatura, una lama che morde di più
-quando è quasi rotta, una benedizione che dopo ogni scontro ripara. Con quei pezzi il Master può far consumare a colpo, a
-giorno, o mai. **Sono grammatica: si aggiungono solo con il sì dell'autore [I]**.
+**Il giro dell'usura [A]** (D661), tutto contenuto del Master:
+
+1. quando la spada colpisce, o l'armatura è colpita, prende **«In uso»**: dieci minuti, un accumulo al massimo;
+2. ogni altro colpo lo rinnova e non lo somma;
+3. passato quel tempo scade, e alla scadenza applica **4 «Usura»**, senza fine;
+4. quando «Usura» arriva alla durabilità dell'oggetto diventa **«Rotta»**.
+
+Provato nel motore di oggi, in memoria e su un personaggio al posto della spada (24/12): con durabilità 60 si rompe al 15º
+scontro, con uno o con dieci colpi; con 960 al 240º. Che cosa ha insegnato la prova:
+
+- due scontri senza tempo in mezzo contano come uno;
+- «Usura» deve dichiarare un massimo di accumuli alto: senza, il motore si ferma a 99 e un oggetto oltre quella durabilità non si
+  rompe mai;
+- ciò che nasce da una soglia dura un turno (regola `soglia_stack_turni`). «Rotta» resta se alla scadenza applica sé stessa,
+  senza fine: si può già scrivere (D119, D131).
+
+**Da costruire:** lo status sulla copia dell'oggetto, l'effetto che ha per bersaglio l'oggetto che lo porta, e la soglia letta
+dalla durabilità della copia.
 
 ## 3. Che cosa regge tutto
 
@@ -512,18 +527,17 @@ Che cosa resta debole:
     suoi requisiti (D177);
   - **manca il requisito sulla copia**: oggi sta sulla definizione, e rielaborare una spada le cambierebbe tutte. Vale lo
     stesso per il difetto, che è una passiva di quella copia.
-- **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla. Le regole ci sono (D660), i pezzi no.
+- **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla. Le regole ci sono (D660, D661), il programma no.
 - **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
   spade uguali sono identiche.
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D660. Resta aperto:
+Ciò che ha detto è in D643–D661. Resta aperto:
 
 1. **Il calcolo del bottino** e **come si misura la forbice** (D654). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
-2. **I tre pezzi che mancano per l'usura** (fine del §2): un innesco, un'operazione, una condizione.
-3. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
+2. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
    [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
