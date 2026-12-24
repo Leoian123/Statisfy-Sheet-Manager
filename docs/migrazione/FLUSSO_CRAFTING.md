@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D663** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D664** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -92,8 +92,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Si
   promette solo ciò che va **oltre il preset**: ciò che non è nel preset né promesso, l'oggetto non ce l'ha, salvo influssi e
   doni **[I]**. È la difesa contro chi vende fumo: promettere costa lavoro.
-- Per ogni promessa indica l'abilità e la statistica che usa. Problemi diversi chiedono competenze diverse **[A]**:
-  battere usa Forza, incastonare Destrezza, calcolare Intelligenza **[I]**.
+- Per ogni promessa propone l'abilità e la statistica, e il Master le conferma: le decide il senso della promessa, non la
+  statistica più alta di chi lavora **[A]** (D664). Problemi diversi chiedono competenze diverse **[A]**: battere usa Forza,
+  incastonare Destrezza, calcolare Intelligenza **[I]**.
 - La **difficoltà sta dentro la promessa** **[I]**: «taglia l'acciaio» è più dura di «taglia bene» perché fa di più. Chi
   promette cose facili ottiene un oggetto che fa cose facili.
 - Le promesse sono libere, non un elenco, così non escono sempre le solite spade **[A]**. Il Master le traduce in
@@ -104,8 +105,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - È una richiesta, come per un incantesimo improvvisato (D13, D543) **[A]**. Non blocca il gioco.
 - Il programma propone la **difficoltà** dall'ambizione e dalla fascia di chi userà l'oggetto **[A]**: più l'oggetto rende
   oltre quella fascia, più è duro. Tecniche, materiali e processi migliori scontano solo quel sovrappiù: la
-  base la affronta la maestria **[A]** (D659; ALGORITMI, A21). Il Master la corregge per ogni promessa e dice quali abilità sono
-  ammesse **[I]**.
+  base la affronta la maestria **[A]** (D659; ALGORITMI, A21). Il Master la corregge per ogni promessa **[I]** e dice quali abilità sono
+  ammesse **[A]** (D664).
 - Se manca qualcosa può aggiungerlo, fare una domanda, o tenerlo per dopo: la porta che un giorno non chiude più **[A]**.
 - Non serve un LLM: il programma confronta scelte e dati, non legge il racconto **[I]**.
 
@@ -120,10 +121,10 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   principiante può avere fortuna; il maestro non ne ha bisogno.
 - **Le abilità hanno una compatibilità fra loro [A]**: gemelle 80%, compatibili 60%, diverse 30%. Si
   trasferisce solo il modificatore del tiro, e solo fino al grado X: un fabbro XXX tira come un orafo VI, ma non ne ha la
-  potenza né la mano ferma (ALGORITMI, A18).
+  potenza né la mano ferma (ALGORITMI, A18). Senza un legame scritto non passa niente **[A]** (D664).
 - Conta l'abilità principale, con piccoli bonus dalle ausiliarie; la formula può essere cambiata da altre fonti
   (talenti, status, luoghi) **[A]**. Un'ausiliaria vale da subito, a qualunque grado, ma solo dove c'entra
-  **[A]**; se c'entra lo dice chi approva **[I]**. Tutte insieme non superano mai la principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
+  **[A]**; se c'entra lo dice chi approva **[A]**. Tutte insieme non pesano mai quanto la principale **[A]** (D664): altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
 - **Prima di perdere il progetto ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
   primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere lì o insistere. A
   −3 il progetto è perso.
@@ -157,6 +158,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 | IV, 110 | 12% | 1% |
 | VI, 110 | mai | 68% |
 
+- **L'ultima parola è del Master [A]** (D664): alla fine dà l'ok alla riuscita di ogni promessa o ne ritocca i numeri. Il
+  programma tira e propone.
 - Progetto perso vuol dire materiali persi, o l'oggetto rotto se si stava rielaborando. **Un'idea approvata resta
   approvata [A]**: si riprova, o si rifà a mano, senza chiedere di nuovo.
 
@@ -532,7 +535,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D663. Resta aperto:
+Ciò che ha detto è in D643–D664. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).

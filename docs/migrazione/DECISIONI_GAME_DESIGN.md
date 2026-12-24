@@ -6623,6 +6623,8 @@ costruiscilo». Precisa D385, D607 e D299, e risponde alla domanda che D631 avev
 
 ## D643 — Creare è un'azione sola, con una regola per ogni mestiere
 
+> **Precisata da D664.** Senza un legame scritto fra due abilità non passa niente.
+
 Dal [flusso del crafting](FLUSSO_CRAFTING.md), costruito con l'autore il 23 e 24/12. Vale per D643–D655: qui sta ciò che
 l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**, e le formule in prova in
 [ALGORITMI.md](ALGORITMI.md). I numeri sono valori di partenza (D26).
@@ -6897,5 +6899,20 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D646 e D647.
 - **Chi non è del mestiere tira i passaggi con il grado che ha**, e se fallisce perde i materiali.
 - **Un difetto per ogni promessa andata male**, non uno per lavoro: ognuna tira il suo.
 - **L'avviso dice che si rischia un difetto, non quale**: quello si legge sull'oggetto finito.
+
+---
+
+## D664 — Chi aiuta chi, e l'ultima parola sulle promesse
+
+L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D643, D645 e D646.
+
+- **Fra due abilità senza un legame scritto non passa niente.** «Diverse, 30%» è un legame che il Master scrive, non il valore
+  di partenza.
+- **Se un'ausiliaria c'entra lo dice chi approva** il progetto; chi crea la propone.
+- **Tutte le ausiliarie insieme non pesano mai quanto la principale.** Le quote sono numeri (D26).
+- **L'abilità e la statistica di ogni promessa le propone chi crea e le conferma il Master**: le decide il senso della promessa,
+  non la statistica più alta di chi lavora.
+- **L'ultima parola sulla riuscita di una promessa è del Master**: «è sempre il master alla fine a dare l'ok o ritoccare i
+  numeri». Il programma tira e propone (D10).
 
 ---

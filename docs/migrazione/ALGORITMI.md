@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D663); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D664); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -48,7 +48,7 @@ flowchart LR
 - L'abilità principale più piccoli bonus dalle ausiliarie **[A]**; le quote **[I]**. Valgono da subito, a
   qualunque grado, ma solo quelle che c'entrano **[A]**.
 - Esempio: grado X con tre ausiliarie a X → 10 × 1,35 = 13,5.
-- Se cambia: A2 e A7. Le quote insieme restano sotto 1, o un maestro d'altro batte lo specialista.
+- Se cambia: A2 e A7. Le quote insieme restano sotto 1 **[A]** (D664), o un maestro d'altro batte lo specialista.
 
 ### A2. Tiro di un passaggio
 
@@ -252,7 +252,7 @@ flowchart LR
   il grado X non passa niente **[A]**. Un fabbro XXX, con mestieri compatibili, tira come un orafo VI.
 - Non si trasferisce il resto **[I]**: la parte di caso (il dado di A2), la potenza (A7) e il requisito di una ricetta (A16)
   usano il grado proprio. Chi non ha affatto l'abilità conta 1 nella potenza, o farebbe oggetti che valgono zero.
-- Due abilità senza un legame scritto: nessun trasferimento **[I]**.
+- Due abilità senza un legame scritto: nessun trasferimento **[A]** (D664).
 
 | Anello, difficoltà 90 (Raro), insistendo | Pulito | Con difetto | Perso |
 |---|---|---|---|
