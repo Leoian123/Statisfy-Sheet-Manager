@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D664** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D665** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -86,12 +86,12 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   aggiungono. Una spada che promette solo di cantare taglia comunque, come una spada qualsiasi. Chi inventa
   qualcosa di mai visto può partire senza preset **[I]**.
 - **Un preset è una conoscenza dell'artigiano [A]**, e si ottiene in due modi: da una **ricetta**, oppure **scomponendo un
-  oggetto**. Chi scompone una spada di base ha il preset della spada di base. Scomporre consuma l'oggetto; da un oggetto
-  speciale si impara la sua base, non i suoi pregi **[I]**.
+  oggetto**. Chi scompone una spada di base ha il preset della spada di base. Scomporre consuma l'oggetto; si impara
+  la base, e più l'oggetto è forte più la base è pregevole **[A]** (D665; ALGORITMI, A25). I pregi non si imparano **[I]**.
 - Dice quanto in alto vuole puntare, cioè l'**ambizione** dell'opera (passo 6) **[A]**.
 - Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Si
-  promette solo ciò che va **oltre il preset**: ciò che non è nel preset né promesso, l'oggetto non ce l'ha, salvo influssi e
-  doni **[I]**. È la difesa contro chi vende fumo: promettere costa lavoro.
+  promette solo ciò che va **oltre il preset**: sono le promesse a delineare l'oggetto **[A]** (D665), oltre al preset, agli influssi
+  e ai doni. Che cosa ne racconta chi lo vende è un affare di vendita, non del crafting **[A]**.
 - Per ogni promessa propone l'abilità e la statistica, e il Master le conferma: le decide il senso della promessa, non la
   statistica più alta di chi lavora **[A]** (D664). Problemi diversi chiedono competenze diverse **[A]**: battere usa Forza,
   incastonare Destrezza, calcolare Intelligenza **[I]**.
@@ -184,7 +184,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   altri* **[A]**. Moltiplicarle per la maestria è **[I]**, sul modello dei miracoli (D67).
 - La **qualità** di una promessa viene dai suoi punti. **Un capolavoro è il risultato migliore che quel progetto poteva
   dare [A]**, non la cosa migliore del mondo: anche un chiodo può esserlo. L'oggetto intero porta il nome della qualità
-  più bassa fra le sue promesse **[I]**.
+  più bassa fra le sue promesse **[A]** (D665).
 - **La rarità ha un calcolo di base: un braccio di ferro fra pregi e difetti [A].** I pregi sono ciò che l'oggetto dà:
   danno, punti, abilità passive e attive concesse. La formula **[I]**:
 
@@ -284,7 +284,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   e perde l'oggetto nel 28%; se si ferma riesce nel 41% e lo danneggia nel 59%.
 - Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
   precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro, e l'oggetto
-  risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[I]**.
+  risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[A]** (D665).
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
   lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
   la fonte è la ricetta o il tipo di opera **[I]**. Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
@@ -401,7 +401,7 @@ non è scritto sulla scheda.
 ## 6. Numeri di partenza
 
 Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6, A13, A18 e A21 per il lavoro, A22 e A23 per usura e materiali, A7–A12, A14–A16 per
-l'oggetto, A17 per la crescita, A19 e A20 per i requisiti.
+l'oggetto, A17 per la crescita, A19 e A20 per i requisiti, A25 per lo scomporre.
 Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
 ## 7. Dove il flusso non regge ancora
@@ -535,7 +535,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D664. Resta aperto:
+Ciò che ha detto è in D643–D665. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).

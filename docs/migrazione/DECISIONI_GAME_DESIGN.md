@@ -6660,6 +6660,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 ## D645 — Un progetto è un preset più delle promesse
 
 > **Precisata da D658.** La difficoltà guarda anche a chi userà l'oggetto.
+>
+> **Precisata da D665.** Più è forte l'oggetto scomposto, migliore è la base del preset.
 
 - **Un progetto parte da un preset di base**: «il progetto spada avrà tutte le caratteristiche di una spada più le
   promesse».
@@ -6914,5 +6916,20 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D643, D645 e D646.
   non la statistica più alta di chi lavora.
 - **L'ultima parola sulla riuscita di una promessa è del Master**: «è sempre il master alla fine a dare l'ok o ritoccare i
   numeri». Il programma tira e propone (D10).
+
+---
+
+## D665 — Com'è fatto l'oggetto finito
+
+L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
+
+- **L'oggetto porta il nome della qualità più bassa fra le sue promesse.** Una parte splendida non basta: è «solo parte di cosa
+  quel progetto deve fare». Ogni promessa tiene la sua potenza (D648), e un difetto abbassa la qualità della promessa che ha
+  guastato.
+- **Alla fine del processo sono le promesse ad aver delineato l'oggetto.** Che cosa poi ne racconta chi lo vende «è affare di
+  vendita», non del crafting.
+- **Scomporre un oggetto insegna la sua base, e più l'oggetto è forte più la base è pregevole**: le statistiche di base del
+  preset, e della ricetta che ne viene, sono migliori.
+- **Tolto un difetto, la qualità torna quella di prima** e non sale oltre.
 
 ---

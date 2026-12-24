@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D664); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D665); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -108,8 +108,8 @@ flowchart LR
 | 9 | eccellente | × 1,25 |
 | 12 | capolavoro | × 1,5 |
 
-- Un difetto fa scendere di un gradino, fino a scadente **[A]**. L'oggetto porta il nome della qualità più bassa fra le sue
-  promesse **[I]**.
+- Un difetto fa scendere di un gradino la promessa che ha guastato, fino a scadente **[A]**. L'oggetto porta il nome della
+  qualità più bassa fra le sue promesse **[A]** (D665).
 
 ### A13. Passaggi al giorno e stanchezza
 
@@ -370,6 +370,14 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 - Se non trova nulla, dice rarità e categoria e il Master decide **[A]** (D662).
 - Esempio: un nemico Comune di livello 150 parte da Epico, non da Comune.
 
+### A25. La base che si impara scomponendo
+
+`base del preset = la base di un oggetto una rarità sotto quella dell'oggetto scomposto` (Comune resta Comune)
+
+- Che un oggetto più forte insegni una base migliore è **[A]** (D665); una rarità sotto **[I]**.
+- Esempio: da una lancia Leggendaria si impara una lancia con il danno di un'Unica (da 250), senza i suoi pregi.
+- La base non passa dalle promesse, quindi non ha una difficoltà: serve un freno per chi ha un grado basso. Aperto.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -386,6 +394,7 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A25 | nuova: la base che si impara scomponendo |
 | 24/12/2026 | A5 | un difetto per ogni promessa andata male, non uno per lavoro |
 | 24/12/2026 | A24 | nuova: il tesoro tirato a sorte |
 | 24/12/2026 | A22, A23 | nuove: durabilità, usura, raccolta e recupero |
