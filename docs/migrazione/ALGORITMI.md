@@ -238,9 +238,21 @@ flowchart LR
 | diverse | 30% |
 
 - I tre gradini e le percentuali li ha detti l'autore **[A]**, sul principio di Pareto.
-- **Da decidere: che cosa si trasferisce.** Proposta **[I]**: `grado che vale = il più alto fra il proprio e trasferimento ×
-  min(grado dell'altra, 10)`. Le basi si trasferiscono, la maestria oltre X no.
-- Se si decide, A1 va riscritta: oggi le ausiliarie danno 20%, 10% e 5% senza guardare la compatibilità.
+`grado per il modificatore = il più alto fra M (A1) e trasferimento × min(grado dell'altra abilità, 10)`
+
+- **Si trasferisce solo il modificatore del tiro [A]**, cioè la parte fissa di A2 (20 + 35 × √grado), e solo le basi: oltre
+  il grado X non passa niente **[A]**. Un fabbro XXX, con mestieri compatibili, tira come un orafo VI.
+- Non si trasferisce il resto **[I]**: la parte di caso (il dado di A2), la potenza (A7) e il requisito di una ricetta (A16)
+  usano il grado proprio. Chi non ha affatto l'abilità conta 1 nella potenza, o farebbe oggetti che valgono zero.
+- Due abilità senza un legame scritto: nessun trasferimento **[I]**.
+
+| Anello, difficoltà 90 (Raro), insistendo | Pulito | Con difetto | Perso |
+|---|---|---|---|
+| Orafo VI | 99% | 1% | 0% |
+| Fabbro XXX, Oreficeria I | 68% | 28% | 4% |
+| Orafo I | 0% | 0% | 100% |
+
+- La potenza del fabbro resta un sesto di quella dell'orafo VI: a parità di statistica, meno di metà nei punti (A8, A10).
 
 ## Punti deboli da guardare quando si rifà la matematica
 
@@ -258,7 +270,7 @@ flowchart LR
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
-| 24/12/2026 | A18 | nuova: compatibilità fra abilità, da completare |
+| 24/12/2026 | A18 | nuova: compatibilità fra abilità, sul modificatore del tiro |
 | 24/12/2026 | A17 | nuova: quanto insegna un lavoro |
 | 24/12/2026 | A16 | nuova: requisito di una ricetta |
 | 24/12/2026 | A13 | il malus di stanchezza è modificabile da talenti e da una statistica |

@@ -19,7 +19,8 @@ libero solo quando ha risposta.
 | 1 | Il crafting e le professioni: nessuna domanda aperta, restano da registrare le decisioni | [flusso](FLUSSO_CRAFTING.md) §11 |
 | 2 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 3 | La mappa, quando si farà | la tabella qui sotto |
-| 4 | Le ipotesi rimaste nel testo della spec del viaggio nel tempo (da dove vengono le condizioni di un evento, in che ordine si applicano gli eventi, il dado di un PNG), prima di costruirlo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §3.3, §4, §5 (C6) |
+| 4 | Di che cosa è fatto un mestiere: lo studio per limitare i tuttologi, dopo l'MVP del crafting | [flusso](FLUSSO_CRAFTING.md) §11 |
+| 5 | Le ipotesi rimaste nel testo della spec del viaggio nel tempo (da dove vengono le condizioni di un evento, in che ordine si applicano gli eventi, il dado di un PNG), prima di costruirlo | [spec](../SPEC_VIAGGIO_NEL_TEMPO.md) §3.3, §4, §5 (C6) |
 
 ### I quattro contrasti del 19/12
 

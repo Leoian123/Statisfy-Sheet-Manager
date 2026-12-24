@@ -100,8 +100,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Un passaggio riuscito dà 1, 2 o 3 punti alla promessa; uno mancato ne **toglie** **[A]** altrettanti **[I]**.
 - Il tiro contiene una parte di caso che va da −x a +x e che la maestria riduce, fino a farne solo un bonus **[A]**. Il
   principiante può avere fortuna; il maestro non ne ha bisogno.
-- **Le abilità hanno una compatibilità fra loro [A]**: gemelle 80%, compatibili 60%, diverse 30%. Da lì si calcola quanto
-  una si trasferisce nell'altra (ALGORITMI, A18: il modo è da decidere).
+- **Le abilità hanno una compatibilità fra loro [A]**: gemelle 80%, compatibili 60%, diverse 30%. Si
+  trasferisce solo il modificatore del tiro, e solo fino al grado X: un fabbro XXX tira come un orafo VI, ma non ne ha la
+  potenza né la mano ferma (ALGORITMI, A18).
 - Conta l'abilità principale, con piccoli bonus dalle ausiliarie; la formula può essere cambiata da altre fonti
   (talenti, status, luoghi) **[A]**. Un'ausiliaria vale da subito, a qualunque grado, ma solo dove c'entra
   **[A]**; se c'entra lo dice chi approva **[I]**. Tutte insieme non superano mai la principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
@@ -487,6 +488,9 @@ qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i b
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
 sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
+
+**Dopo l'MVP: di che cosa è fatto un mestiere.** Uno studio, chiesto dall'autore il 24/12, che scomponga ogni mestiere nelle
+sue parti e ci applichi il principio di Pareto, per limitare i tuttologi. Fino ad allora valgono i tre gradini di A18.
 
 ## 12. Contratto: gli evolutivi
 
