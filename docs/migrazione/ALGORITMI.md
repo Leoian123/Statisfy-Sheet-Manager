@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D659); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D660); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -335,6 +335,26 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
   materiale che non li ha scritti è normale: × 1 di potenza, nessuno sconto **[I]**.
 - Se cambia: A16 e le percentuali del flusso per oggetti fuori fascia.
 
+### A22. Durabilità e usura
+
+`durabilità massima = 60 × 2^(gradino della tenuta − 1)`, con il gradino di A9; `usura = 4 per scontro`
+
+| Tenuta | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
+|---|---|---|---|---|---|---|---|---|
+| Durabilità | 60 | 120 | 240 | 480 | 960 | 1.920 | 3.840 | 7.680 |
+| Scontri | 15 | 30 | 60 | 120 | 240 | 480 | 960 | 1.920 |
+
+- Che si consumi a scontro e che venga dalla tenuta è **[A]** (D660). 60 e 15 scontri vengono da `statisfy/claude/Zona_Alba_Chiara.txt`; la curva,
+  la stessa del danno, è **[I]**.
+- Esempio: «La Promessa di Thanatos» ha 890, appena sotto un'Unica. Il regolamento dice «infinita» per un Mitico: basta non
+  scriverla.
+
+### A23. Quanto si raccoglie, quanto si recupera
+
+`pezzi raccolti = punti ÷ 3`, con la difficoltà di A3 secondo la rarità del materiale; `recuperato smontando = 50% dei materiali`
+
+- Che i punti dicano quanto si trova, e che smontando torni solo una parte, è **[A]** (D660); i numeri **[I]**.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -343,7 +363,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 3. **I passi di A9 sono tarati su un oggetto solo**, lo stesso usato per provare A11.
 4. **La scala degli oggetti indossati**: 15 pezzi sulla stessa statistica portano da 560 ai Divini, se non c'è un requisito
    di livello (flusso, §8).
-5. **Non coperti**: armature, magie, abilità di classe, durabilità.
+5. **Non coperti**: armature, magie, abilità di classe.
 
 ## Storia
 
@@ -351,6 +371,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A22, A23 | nuove: durabilità, usura, raccolta e recupero |
 | 24/12/2026 | A7, A13, A21 | separati la maestria e i mezzi: sconto solo sul sovrappiù, bottega sul tempo, materiale potente o lavorabile |
 | 24/12/2026 | A21, A3 | nuova: la difficoltà guarda alla fascia di chi userà l'oggetto |
 | 24/12/2026 | A19, A20 | nuove: bilancio di punti, livello di un requisito |

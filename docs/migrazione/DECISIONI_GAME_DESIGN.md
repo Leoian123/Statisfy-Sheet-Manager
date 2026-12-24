@@ -2232,6 +2232,8 @@ Punto 4 degli oggetti.
 
 ## D167 — Durabilità e peso: contratto
 
+> **Precisata da D660.** Quando la durabilità scende e che cosa succede a zero.
+
 Punto 5 degli oggetti.
 - La durabilità resta un dato mostrato: quando scende e che cosa succede a zero si decide con riparazione e crafting.
 - Il peso resta un dato: la regola del carico si decide in seguito.
@@ -6823,5 +6825,22 @@ separazioni proposte ha risposto: «Sì, registra tutte e tre».
   Non rende il lavoro più facile.
 - **Un materiale ha due qualità distinte**: quanto è potente, cioè quanto alza ciò che l'oggetto fa, e quanto è lavorabile,
   cioè quanto aiuta a farlo stare in una fascia bassa. Può avere l'una senza l'altra.
+
+---
+
+## D660 — Materiali e usura
+
+L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole e non grammatica». Precisa D167.
+
+- **Sono regole di partenza, che il Master cambia**: quanto ci si consuma, quando, e che cosa succede a zero sono contenuti
+  scritti con i pezzi del sistema (D119), mai un comportamento fisso.
+- **Raccogliere è un lavoro in cui non entra niente** (D643): i punti dicono quanto si trova, il luogo dice che cosa. Nei
+  tempi morti è una routine (D381).
+- **Il materiale comune si compra o si raccoglie; quello speciale si trova giocando**: da una creatura, da un luogo, da chi lo
+  possiede. Smontare un oggetto dà il suo preset (D645) e una parte dei materiali.
+- **Un oggetto usato si consuma a ogni scontro, non a ogni colpo.** La durabilità massima viene da quanto tiene. Senza una
+  durabilità scritta non si consuma.
+- **Prima di zero la riparazione è ordinaria e riesce sempre. A zero l'oggetto non si usa**, e aggiustarlo è una
+  rielaborazione, con i suoi rischi (D651).
 
 ---
