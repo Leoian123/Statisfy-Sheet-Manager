@@ -24,7 +24,7 @@ Ogni regola porta un segno:
 
 **In breve.** Chi crea dice che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere con
 un'abilità e con del tempo. I tiri dicono quanto bene è fatta; maestria, statistica e materiale dicono quanto è potente.
-Ogni promessa ha la sua potenza: aggiungerne una non peggiora le altre.
+Ogni promessa ha la sua potenza, finché l'opera ha posto: poi le promesse se lo dividono **[I]**.
 
 ---
 
@@ -214,6 +214,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   formula.
 - **Ogni opera ha un limite alla potenza che può accogliere [A]**: un chiodo poco, una spada di più. Il limite è
   dell'oggetto, non dell'artigiano, che continua a crescere senza fine.
+- **Il limite vale per l'opera intera, e le promesse se lo dividono [I], da confermare**: se le potenze sommate lo superano, chi
+  crea dice a quali togliere. Una promessa sola prende tutto il posto, tre se lo spartiscono; per averne tre piene si alza
+  l'ambizione. Così tante promesse facili non fanno un oggetto più raro di quello a cui si puntava (ALGORITMI, A3).
 - Il limite non è fisso per tipo: lo sceglie chi progetta, con l'**ambizione** dell'opera, e più è alto più le promesse
   sono difficili **[A]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
   nascerebbe mai. Il Master lo conferma quando approva **[I]**.
@@ -564,7 +567,7 @@ qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i b
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
 sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
-La scheda da stampare è [A012](../artefatti/A012_prova_su_carta_crafting.html).
+La scheda da stampare è [A013](../artefatti/A013_prova_su_carta_crafting.html).
 
 **Dopo l'MVP: di che cosa è fatto un mestiere.** Uno studio, chiesto dall'autore il 24/12, che scomponga ogni mestiere nelle
 sue parti e ci applichi il principio di Pareto, per limitare i tuttologi. Fino ad allora valgono i tre gradini di A18.

@@ -73,8 +73,11 @@ flowchart LR
 
 `limite di potenza = un soffio sotto la potenza a cui comincia la rarità dopo` (soglie in A11)
 
-- Ogni opera ha un limite, lo sceglie chi progetta e più è alto più è difficile **[A]**; i numeri **[I]**. Il limite vale per
-  ogni promessa, non per la somma.
+- Ogni opera ha un limite, lo sceglie chi progetta e più è alto più è difficile **[A]**; i numeri **[I]**. **Il limite vale per
+  l'opera intera, cioè per la somma delle promesse [I]** (prima valeva per ognuna): se lo superano, chi crea dice a quali togliere.
+- Perché: con il limite su ogni promessa, tre promesse Non comuni di un grado IV (statistica 100) sommavano 720, cioè un Raro,
+  riuscendo quasi sempre, contro 296 e 73% di una promessa Rara. Ora sommano al più 249: danno 37 e altre due cose, oppure
+  danno 60 e basta. La lancia del flusso (§5) ci sta: circa 30.000 su 31.249.
 - È la difficoltà di un oggetto fatto per la sua fascia. Per chi sta più in basso si aggiunge A21.
 - Se cambia: A7, A21 e la rapidità dei maestri (flusso, §7).
 
@@ -137,7 +140,7 @@ flowchart LR
 
 ### A7. Potenza di una promessa
 
-`P = min(limite, M × statistica × materiale × qualità)`
+`P = M × statistica × materiale × qualità`; la somma delle P di un'opera non supera il limite di A3
 
 - Materiale, cioè quanto è potente (la lavorabilità sta in A21): comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite **[A]**; alzare di una rarità
   vale × 5 **[I]**, ed è roba da talenti Unici in su **[A]**.
@@ -391,9 +394,9 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 4. **La scala degli oggetti indossati**: 15 pezzi sulla stessa statistica portano da 560 ai Divini, se non c'è un requisito
    di livello (flusso, §8).
 5. **Non coperti**: armature, magie, abilità di classe.
-6. **Tante promesse facili battono una difficile** (24/12, 20.000 prove): grado IV, statistica 100, tre promesse Non comuni
-   riescono quasi sempre e sommano 721 (Raro); una promessa Rara riesce nel 73% dei casi e vale 296. La somma di A11 premia il
-   numero di promesse. Da guardare nella prova su carta ([A012](../artefatti/A012_prova_su_carta_crafting.html)).
+6. **Dividere rende ancora un po'.** Per A8 e A9 un quinto della potenza vale metà del danno: chi divide il posto in tre ha più effetti
+   in tutto, ognuno più debole. È la scelta fra specialista e versatile; se al tavolo nessuno fa mai una promessa sola, va
+   rivista (prova su carta, [A013](../artefatti/A013_prova_su_carta_crafting.html)).
 
 ## Storia
 
@@ -401,6 +404,7 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A3, A7 | il limite vale per la somma delle promesse, non per ognuna |
 | 24/12/2026 | A17, A25 | scomporre insegna il mestiere; il preset chiede un grado |
 | 24/12/2026 | A25 | nuova: la base che si impara scomponendo |
 | 24/12/2026 | A5 | un difetto per ogni promessa andata male, non uno per lavoro |
