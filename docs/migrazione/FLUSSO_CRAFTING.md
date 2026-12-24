@@ -83,8 +83,19 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   (talenti, status, luoghi) **[A]**. Un'ausiliaria vale solo dove c'entra, e tutte insieme non superano mai la
   principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
 - **Prima di perdere il progetto ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
-  primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere con un **difetto** o insistere. A
+  primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere lì, rischiando un **difetto**, o insistere. A
   −3 il progetto è perso.
+- **Promessa e difetto sono due esiti separati [A].** I punti dicono se la promessa è mantenuta. Se il lavoro finisce nella
+  fascia di un possibile difetto, il difetto si tira a parte: può arrivare o no. La fascia è −1 e −2, con il 35% e il 70%
+  **[I]**.
+
+| Chi si ferma al primo avviso | Promessa mantenuta | Non mantenuta, senza difetto | Non mantenuta, con difetto | Perso |
+|---|---|---|---|---|
+| Grado I, difficoltà 50 | 44% | 30% | 26% | 0% |
+| Grado IV, 90 | 41% | 35% | 24% | 0% |
+| Grado IV, 110 | 1% | 43% | 44% | 12% |
+| Grado V, 90 | 73% | 18% | 9% | 0% |
+
 - **Il critico negativo non avvisa [A]**: il progetto è perso subito, qualunque sia il punteggio. È un passaggio mancato di
   40 o più **[I]**: capita solo su lavori molto sopra le proprie capacità, e la maestria lo fa sparire.
 
@@ -149,7 +160,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   materiale, è **[I]**.
 - Un talento concede e non agisce (D113): il dono è quindi un'abilità passiva concessa dal talento, che vale mentre si
   crea **[I]**. Così la può concedere anche una classe o un titolo, senza regole a parte (D112, D121).
-- Una promessa rimasta aperta è un **difetto**. «La spada si spezza, perché?» ha una risposta, e risolverlo è un nuovo
+- Una promessa rimasta aperta è un vantaggio che manca, non un difetto: il difetto si tira a parte (passo 4). «La spada si spezza, perché?» ha una risposta, e risolverlo è un nuovo
   lavoro, anche di un altro artigiano **[I]**, a partire dall'idea dell'autore di ragionare per problemi e soluzioni.
 
 ### Passo 7. Dopo
@@ -164,12 +175,12 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 |---|---|
 | 3 o più | riuscita |
 | da 0 a 2 | non è cambiato nulla: si può continuare o lasciar perdere |
-| −1 o −2 | se ci si ferma, l'oggetto è danneggiato e prende il difetto; se si insiste, si può ancora salvare tutto |
+| −1 o −2 | se ci si ferma, l'oggetto è danneggiato e si tira a parte il difetto (35% o 70%); se si insiste, si può ancora salvare tutto |
 | −3, o un critico negativo | rotto per sempre |
 
-- Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **tenersi il difetto o rischiare l'oggetto**
+- Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **fermarsi e tirare il difetto, o rischiare l'oggetto**
   **[A]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi e perde l'oggetto nel 28%; se si ferma riesce
-  nel 41% e lo danneggia nel 59%.
+  nel 41% e lo danneggia nel 59%, con un difetto nel 24%.
 - Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
   precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro.
 - L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
@@ -399,9 +410,9 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-4. **La promessa chiusa col difetto.** Dà comunque il vantaggio promesso?
-   *Ipotesi: no: l'oggetto esiste e porta il difetto, ma quella promessa non è mantenuta. Altrimenti conviene accettare
-   apposta un difetto che non pesa.*
+4. **Il difetto su un lavoro riuscito.** Una promessa mantenuta può portare comunque un difetto, se per arrivarci si è
+   passati sotto zero?
+   *Ipotesi: no: conta dove il lavoro finisce.*
 5. **La stanchezza.** Si può insistere oltre il limite?
    *Ipotesi: sì, a proprio rischio.*
 6. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
@@ -418,7 +429,8 @@ effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
 un lavoro andato male danneggia o perde l'oggetto secondo quanto va male, creato o rielaborato che sia: prima ci sono degli
-avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non lascia scelta; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
+avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non lascia scelta; promessa e difetto
+sono due esiti separati; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
