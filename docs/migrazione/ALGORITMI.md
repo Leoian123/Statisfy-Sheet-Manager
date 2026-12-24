@@ -43,7 +43,8 @@ flowchart LR
 
 `M = grado principale + 0,20 × 1ª ausiliaria + 0,10 × 2ª + 0,05 × 3ª`
 
-- L'abilità principale più piccoli bonus dalle ausiliarie **[A]**; le quote **[I]**. Solo le ausiliarie che c'entrano.
+- L'abilità principale più piccoli bonus dalle ausiliarie **[A]**; le quote **[I]**. Valgono da subito, a
+  qualunque grado, ma solo quelle che c'entrano **[A]**.
 - Esempio: grado X con tre ausiliarie a X → 10 × 1,35 = 13,5.
 - Se cambia: A2 e A7. Le quote insieme restano sotto 1, o un maestro d'altro batte lo specialista.
 

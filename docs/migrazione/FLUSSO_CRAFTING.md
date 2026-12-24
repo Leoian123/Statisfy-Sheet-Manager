@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **bozza per l'autore**. Nessuna decisione è registrata e nessun codice è scritto.
+Stato: **le domande hanno tutte risposta** (24/12). Restano da registrare le decisioni numerate. Nessuna decisione è registrata e nessun codice è scritto.
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
 
@@ -87,8 +87,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Il tiro contiene una parte di caso che va da −x a +x e che la maestria riduce, fino a farne solo un bonus **[A]**. Il
   principiante può avere fortuna; il maestro non ne ha bisogno.
 - Conta l'abilità principale, con piccoli bonus dalle ausiliarie; la formula può essere cambiata da altre fonti
-  (talenti, status, luoghi) **[A]**. Un'ausiliaria vale solo dove c'entra, e tutte insieme non superano mai la
-  principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
+  (talenti, status, luoghi) **[A]**. Un'ausiliaria vale da subito, a qualunque grado, ma solo dove c'entra
+  **[A]**; se c'entra lo dice chi approva **[I]**. Tutte insieme non superano mai la principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
 - **Prima di perdere il progetto ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
   primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere lì o insistere. A
   −3 il progetto è perso.
@@ -244,7 +244,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ## 3. Che cosa regge tutto
 
 - **Una regola sola per ogni mestiere [A].** «Craft» è l'azione padre, Forgiare e Cucinare i figli **[A]**; i figli sono
-  voci del catalogo, non codice **[I]**.
+  voci del catalogo, non codice **[I]**. La parentela è solo delle azioni: Forgia e Oreficeria restano abilità separate e si
+  aiutano da subito, senza aspettare il grado X (il limite di D65 vale per i rami di uno stesso albero) **[A]**.
 - **Le classi di produzione hanno un gioco loro [A]**: ricette, invenzioni, materiali da cercare. Non sono classi
   ausiliarie.
 - **Articolato, non pesante [A]**: chi vuole preme un bottone, chi vuole entra nell'expertise sommersa.
@@ -439,16 +440,14 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ne resta una, e cambia il modello.
-
-1. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
-   solo quando sono entrambi a X (D65).
-   *Ipotesi: solo delle azioni.*
+Nessuna domanda aperta. Prima di registrare le decisioni, l'autore rilegge le ipotesi **[I]** che sono regole del gioco: i
+numeri no, stanno in [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
 vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;
 lavorare fa crescere il mestiere come una routine; una ricetta può avere un requisito, che sale con il valore, e chi non ha la
-classe la può usare se non è richiesta; un oggetto può portare scritto «si dona, non si vende»; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+classe la può usare se non è richiesta; un oggetto può portare scritto «si dona, non si vende»;
+due mestieri si aiutano da subito, se è pertinente; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
