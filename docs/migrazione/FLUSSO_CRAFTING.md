@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D665** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D666** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -88,6 +88,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Un preset è una conoscenza dell'artigiano [A]**, e si ottiene in due modi: da una **ricetta**, oppure **scomponendo un
   oggetto**. Chi scompone una spada di base ha il preset della spada di base. Scomporre consuma l'oggetto; si impara
   la base, e più l'oggetto è forte più la base è pregevole **[A]** (D665; ALGORITMI, A25). I pregi non si imparano **[I]**.
+  Il preset chiede un grado, come una ricetta, e scomporre un capolavoro fa fare un balzo al mestiere: è ciò che si ha in
+  cambio dell'oggetto perso **[A]** (D666).
 - Dice quanto in alto vuole puntare, cioè l'**ambizione** dell'opera (passo 6) **[A]**.
 - Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Si
   promette solo ciò che va **oltre il preset**: sono le promesse a delineare l'oggetto **[A]** (D665), oltre al preset, agli influssi
@@ -287,13 +289,13 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[A]** (D665).
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
   lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
-  la fonte è la ricetta o il tipo di opera **[I]**. Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
+  la fonte è la ricetta o il tipo di opera **[A]** (D666). Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
 - **La ricetta insegna quanto un solo passaggio; a mano insegna ogni passaggio [A]** (ALGORITMI, A17).
 - **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
-  e lo scambio in denaro, lascia passare il dono; lo mette il Master o l'opera **[I]**.
+  e il baratto, lascia passare il dono; lo mette il Master o l'opera **[A]** (D666).
 - **Trasformare una creazione in una ricetta è un altro tipo di richiesta [A]**, non un effetto automatico. Serve a chi
   vuole insegnare, a chi ha una bottega, a chi vuole aprire una fabbrica. Senza ricetta, chi ha inventato rifà l'opera
-  solo a mano **[I]**. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[I]**.
+  solo a mano **[A]**. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[A]** (D666).
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri **[A]** (D656). I casi particolari (più
   cose che escono, un lavoro fallito) sono nello [studio](STUDIO_CRAFTING.md) §4 **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -535,12 +537,13 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D665. Resta aperto:
+Ciò che ha detto è in D643–D666. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
-2. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
-   [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
+
+Le ipotesi che erano regole del gioco l'autore le ha rilette il 24/12 (D663–D666). Gli **[I]** rimasti sono numeri, che stanno in
+[ALGORITMI.md](ALGORITMI.md) e cambia il Master (D26), o modi di costruire.
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
 vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;

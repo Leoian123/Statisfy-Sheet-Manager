@@ -6754,6 +6754,8 @@ L'autore (24/12): «meglio attenerci ai classici».
 
 ## D652 — Lavorare fa crescere il mestiere come una routine
 
+> **Precisata da D666.** Anche scomporre fa crescere; ripetere lo stesso lavoro insegna sempre meno.
+
 - Vale D381: i lavori si contano, e il progresso è una proposta che il Master accetta (D66).
 - **La ricetta insegna quanto un solo passaggio; il lavoro a mano insegna ogni passaggio.**
 
@@ -6931,5 +6933,20 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
 - **Scomporre un oggetto insegna la sua base, e più l'oggetto è forte più la base è pregevole**: le statistiche di base del
   preset, e della ricetta che ne viene, sono migliori.
 - **Tolto un difetto, la qualità torna quella di prima** e non sale oltre.
+
+---
+
+## D666 — Che cosa resta dopo un lavoro
+
+L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D652, D653 e D665.
+
+- **Anche un preset chiede un grado**, che sale con il suo valore, come una ricetta (D644). Chi non lo ha possiede il preset e
+  non lo usa ancora.
+- **Scomporre un capolavoro fa fare un balzo al mestiere, al prezzo del capolavoro**: «se un giocatore con forgia I smonta
+  excalibur, vedrà un exploit nella sua capacità di forgia contro la loss di perdere un capolavoro».
+- **Senza ricetta un'invenzione si rifà solo a mano.**
+- **La storia di un oggetto non passa nella ricetta**: influssi e doni restano di quel pezzo.
+- **Ripetere lo stesso lavoro insegna sempre meno**; cambiare lavoro fa tornare a imparare.
+- **«Si dona, non si vende» ferma anche il baratto**: passa solo il dono.
 
 ---

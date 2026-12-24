@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D665); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D666); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -234,7 +234,10 @@ flowchart LR
 `esperienza = 1 passaggio con la ricetta; tutti i passaggi fatti, a mano`, prima del rendimento decrescente delle routine (D381)
 
 - La ricetta insegna quanto un solo passaggio **[A]**. «Ricetta» qui è il bottone: chi rifà a mano un'opera di cui ha la
-  ricetta impara da ogni passaggio, perché è un lavoro a mano **[A]** (D663). Il decrescente si conta sulla ricetta o sul tipo di opera **[I]**.
+  ricetta impara da ogni passaggio, perché è un lavoro a mano **[A]** (D663). Il decrescente si conta sulla ricetta o sul tipo di opera **[A]** (D666).
+- `scomporre = 10 × 2^(gradino della rarità − 1) passaggi`: Comune 10, Raro 40, Leggendario 320, Divino 1.280. Che un capolavoro
+  scomposto faccia fare un balzo è **[A]** (D666); la curva **[I]**. Un Leggendario vale circa un mese di lavoro a mano di chi ha
+  Vitalità 100 (A13).
 
 ### A18. Compatibilità fra abilità
 
@@ -376,7 +379,8 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 
 - Che un oggetto più forte insegni una base migliore è **[A]** (D665); una rarità sotto **[I]**.
 - Esempio: da una lancia Leggendaria si impara una lancia con il danno di un'Unica (da 250), senza i suoi pregi.
-- La base non passa dalle promesse, quindi non ha una difficoltà: serve un freno per chi ha un grado basso. Aperto.
+- La base non passa dalle promesse, quindi non ha una difficoltà: la frena il grado che il preset chiede **[A]** (D666), quello di
+  A16 per il valore della base.
 
 ## Punti deboli da guardare quando si rifà la matematica
 
@@ -394,6 +398,7 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A17, A25 | scomporre insegna il mestiere; il preset chiede un grado |
 | 24/12/2026 | A25 | nuova: la base che si impara scomponendo |
 | 24/12/2026 | A5 | un difetto per ogni promessa andata male, non uno per lavoro |
 | 24/12/2026 | A24 | nuova: il tesoro tirato a sorte |
