@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D657** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D658** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -11,7 +11,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | passaggi, stop, avvisi, stanchezza | D646 | crescita del mestiere | D652 |
 | difetto | D647 | «si dona, non si vende» | D653 |
 | potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657; D655 |
-| costo di un'opera | D656 | | |
+| costo di un'opera | D656 | per chi è l'oggetto, e la difficoltà | D658 |
 
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
@@ -35,7 +35,7 @@ flowchart TD
     B -- sì, premo il bottone --> C[Passa il tempo, i materiali spariscono]
     C --> D[Oggetto della ricetta, qualità base. Riesce sempre]
     B -- sì, lo faccio a mano --> G
-    B -- no, lo invento --> E[Scrivo le promesse e scelgo i materiali]
+    B -- no, lo invento --> E[Dico per chi è, scrivo le promesse, scelgo i materiali]
     E --> F[Il Master approva: difficoltà e abilità ammesse]
     F --> G[Scelgo una promessa e quanto lavorare]
     G --> H[Il programma tira: ogni passaggio dà o toglie punti]
@@ -78,6 +78,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 2. Progettare (solo per un'invenzione)
 
 - Il giocatore compone il lavoro: quali passaggi e quanti li decide lui **[A]**.
+- **Parte da chi userà l'oggetto [A]** (D658): il requisito è un obiettivo scelto all'inizio, insieme al tempo e ai mezzi che
+  ci sono. Per un avventuriero mediocre la spada giusta è la migliore che lui riesce a impugnare, e può essere un
+  capolavoro quanto quella di un campione.
 - **Parte da un preset di base [A]**: il progetto «spada» ha già tutte le caratteristiche di una spada, e le promesse si
   aggiungono. Una spada che promette solo di cantare taglia comunque, come una spada qualsiasi. Chi inventa
   qualcosa di mai visto può partire senza preset **[I]**.
@@ -98,7 +101,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 3. L'approvazione del Master
 
 - È una richiesta, come per un incantesimo improvvisato (D13, D543) **[A]**. Non blocca il gioco.
-- Il programma propone la **difficoltà** dall'ambizione; il Master la corregge per ogni promessa e dice quali abilità sono
+- Il programma propone la **difficoltà** dall'ambizione e dalla fascia di chi userà l'oggetto **[A]**: più l'oggetto rende
+  oltre quella fascia, più è duro. Tecniche, materiali e processi migliori la scontano **[A]** (ALGORITMI, A21). Il Master la corregge per ogni promessa e dice quali abilità sono
   ammesse **[I]**.
 - Se manca qualcosa può aggiungerlo, fare una domanda, o tenerlo per dopo: la porta che un giorno non chiude più **[A]**.
 - Non serve un LLM: il programma confronta scelte e dati, non legge il racconto **[I]**.
@@ -194,7 +198,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   l'oggetto **[A]**.
 - **Ogni oggetto ha una sola fascia della forbice, uguale per tutti [A]** (D657). Accanto si mostra, come informazione, da
   che livello lo usa ogni profilo di classe: così si vede che un'arma ottima che chiede Intelligenza non serve al guerriero.
-- I requisiti non entrano nel conto della rarità: potere e requisiti sono legati solo debolmente **[I]**.
+- I requisiti non entrano nel conto della rarità: chiedere poco è un obiettivo, non un pregio **[A]** (D658).
 - Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
@@ -356,7 +360,7 @@ non è scritto sulla scheda.
 
 ## 6. Numeri di partenza
 
-Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6, A13 e A18 per il lavoro, A7–A12, A14–A16 per
+Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6, A13, A18 e A21 per il lavoro, A7–A12, A14–A16 per
 l'oggetto, A17 per la crescita, A19 e A20 per i requisiti.
 Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
@@ -390,7 +394,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 | # | Da una parte | Dall'altra | Che cosa succede oggi | Soluzione | Principio TRIZ |
 |---|---|---|---|---|---|
 | 1 | La Leggendaria deve stare oltre il X | dopo X si passa a XX (D100) | il X da solo non ci arriva mai | la raggiunge chi è a X con altri mestieri a X: 68% con uno, 100% con tre. Oppure un XX | unire: lo specialista e l'eclettico ci arrivano per strade diverse |
-| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti per equipaggiare. Con il suggerimento di 1.000, a livello 50 l'Unica non la impugna ancora nessuno | separare per condizione |
+| 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti per equipaggiare. Con il suggerimento di 1.000, a livello 50 l'Unica non la impugna ancora nessuno. Farne una **per** un livello 50 passa da difficoltà 130 a 176, fuori portata del grado X (A21) | separare per condizione |
 | 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | se i punti crescono quanto la potenza esplode: 2.100, 6.510, 15.771… | punti sulla curva del danno: ogni giro aggiunge meno del precedente e si ferma. Statistica 1.000, grado X, 14 capolavori tutti sulla stessa statistica: +816, +1.056, +1.114, poi fermo a +1.131 | freno già dentro la formula |
 | 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | **non è un problema**: chi compra deve avere le monete, e senza lo scambio non avviene (`backend/app/valute.py:240`). Un'Unica vale 6.250 corone, cioè tutto il giro d'armi di 312 giorni in un luogo di riferimento | nessuna regola nuova (autore: chi la compra senza fallire?). Chi può pagarla è raro, e va trovato | usare una risorsa presente: la borsa |
 | 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | il progetto è la voce del catalogo; qualità, potenza, nome e autore stanno sulla copia (contratto di D163, D181) | separare l'insieme dalla parte |
@@ -491,7 +495,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D657. Resta aperto:
+Ciò che ha detto è in D643–D658. Resta aperto:
 
 1. **Il calcolo del bottino** e **come si misura la forbice** (D654). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).

@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D657); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D658); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -18,6 +18,8 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 flowchart LR
     A1[A1 Maestria] --> A2[A2 Tiro]
     A3[A3 Difficoltà] --> A2
+    A20[A20 Livello del requisito] --> A21[A21 Fascia di chi lo usa]
+    A21 --> A3
     A2 --> A4[A4 Punti]
     A4 --> A5[A5 Difetto]
     A4 --> A6[A6 Qualità]
@@ -73,7 +75,8 @@ flowchart LR
 
 - Ogni opera ha un limite, lo sceglie chi progetta e più è alto più è difficile **[A]**; i numeri **[I]**. Il limite vale per
   ogni promessa, non per la somma.
-- Se cambia: A7 e la rapidità dei maestri (flusso, §7).
+- È la difficoltà di un oggetto fatto per la sua fascia. Per chi sta più in basso si aggiunge A21.
+- Se cambia: A7, A21 e la rapidità dei maestri (flusso, §7).
 
 ### A4. Punti, avvisi, progetto perso
 
@@ -178,7 +181,7 @@ flowchart LR
 - Vale per ciò che si crea; il bottino ha un calcolo a sé **[A]**, da progettare.
 - Un braccio di ferro fra pregi e difetti **[A]**; la formula **[I]**, presa così per ora dall'autore (24/12).
 - Danno ed effetti si riportano a potenza con le formule al contrario di A8 e A9. Per un'abilità senza numeri, chi approva
-  dice a quale rarità vale. I requisiti non contano. Il Master conferma (D10).
+  dice a quale rarità vale. I requisiti non contano: chiedere poco è l'obiettivo, non un pregio **[A]** (D658). Il Master conferma (D10).
 - Esempio: «La Promessa di Thanatos», 11.300 + 3 × 6.250 = circa 30.000 → Unico; con un difetto sul danno 24.400 → Unico.
 
 ### A12. Requisiti suggeriti
@@ -222,7 +225,8 @@ flowchart LR
   quindi si confrontano da sole: un anello d'oro inutile in battaglia chiede comunque un buon orafo.
 - Il grado è il primo con cui il lavoro a mano, insistendo, riesce almeno 85 volte su 100 **[I]**.
 - È un suggerimento: la ricetta può chiedere altro (una classe, una statistica, un livello) o niente.
-- Se cambia A1, A2 o A3, va ricalcolato.
+- Se cambia A1, A2 o A3, va ricalcolato. Vale per un oggetto della sua fascia: se ne serve chi sta più in basso, il grado
+  sale con A21.
 
 ### A17. Quanto insegna un lavoro
 
@@ -302,6 +306,33 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 - Limiti: descrive solo chi mette tutto dove serve, e non conta gli oggetti indossati. «Il livello a cui l'oggetto rende» non
   è ancora definito.
 
+### A21. Difficoltà secondo chi userà l'oggetto
+
+`difficoltà = A3 + peso × max(0, gradino dell'ambizione − gradino di chi lo usa)`, con `peso = 20`, scontabile
+
+- Il gradino di chi lo usa viene dal livello del requisito, sui livelli di A12, anche a metà strada: livello 1 → 1, 10 → 1,4,
+  60 → 3, 200 → 5, 400 → 7. Senza requisito è 1.
+- Che la difficoltà guardi alla fascia di chi lo userà è **[A]** (D658); la formula e i numeri **[I]**. Chi sta più in alto non
+  rende il lavoro più facile: c'è solo il sovrappiù.
+- **Lo sconto [A]**: tecnica, materiale e processo migliori tolgono 2 al peso ciascuno, quindi da 20 fino a 14 **[I]**. Sconta
+  solo il sovrappiù, non la difficoltà di base **[I]**. È un valore modificabile da passive e attive (D17), come il malus di A13.
+- Il «livello del requisito» qui è quello suggerito da A12 (circa il 40% dei punti liberi) **[I]**, non il primo possibile.
+
+| Opera | Per chi | Difficoltà | Con tutti gli sconti | Chi ci riesce |
+|---|---|---|---|---|
+| Rara | livello 60 | 90 | 90 | grado IV, 3 volte su 4 |
+| Rara | livello 10 | 122 | 113 | grado X; con gli sconti il VI, 2 volte su 5 |
+| Epica | livello 50 | 136 | 128 | grado X |
+| Epica | livello 10 | 162 | 147 | grado XX; con gli sconti il X con tre ausiliarie a X |
+| Unica | livello 200 | 130 | 130 | grado X |
+| Unica | livello 50 | 176 | 162 | grado XX |
+| Mitica (danno circa 1.000) | livello 400 | 170 | 170 | grado XX |
+| Mitica | livello 10 | 282 | 249 | nessuno; con gli sconti solo un XXX con tre ausiliarie a XXX |
+
+- 6.000 prove per caso, insistendo sempre. Resta il confine netto di A3.
+- Il materiale conta già nella potenza (A7): qui conta una seconda volta, da tenere d'occhio.
+- Se cambia: A16 e le percentuali del flusso per oggetti fuori fascia.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -318,6 +349,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A21, A3 | nuova: la difficoltà guarda alla fascia di chi userà l'oggetto |
 | 24/12/2026 | A19, A20 | nuove: bilancio di punti, livello di un requisito |
 | 24/12/2026 | A18 | nuova: compatibilità fra abilità, sul modificatore del tiro |
 | 24/12/2026 | A17 | nuova: quanto insegna un lavoro |

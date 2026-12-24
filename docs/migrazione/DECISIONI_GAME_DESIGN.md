@@ -6650,6 +6650,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D645 — Un progetto è un preset più delle promesse
 
+> **Precisata da D658.** La difficoltà guarda anche a chi userà l'oggetto.
+
 - **Un progetto parte da un preset di base**: «il progetto spada avrà tutte le caratteristiche di una spada più le
   promesse».
 - **Un preset è una conoscenza dell'artigiano**: viene da una ricetta, oppure dallo scomporre un oggetto. Chi scompone la
@@ -6791,5 +6793,18 @@ L'autore (24/12), fra una fascia per oggetto e una per ogni classe: «Una, con i
 - **Accanto si legge da che livello lo può usare ogni classe**, secondo la sua distribuzione tipica: un'arma può essere
   fantastica e, si vede subito, inutile per il guerriero.
 - Non deciso: come si calcola la fascia, cioè il livello di un requisito e il livello a cui un oggetto rende.
+
+---
+
+## D658 — Un progetto parte da chi userà l'oggetto
+
+L'autore (24/12): «quale artigiano produce uno strumento inutilizzabile?». Una spada non deve avere l'attacco più alto, «ma
+fare bene quello che fa nella sua fascia di requisiti». Precisa D645 e D649.
+
+- **Il requisito è un obiettivo del progetto**, scelto all'inizio secondo chi userà l'oggetto e secondo il tempo e i mezzi di
+  chi lo fa. «Chiedere poco non è il pregio, è l'obbiettivo»: da solo non alza la rarità.
+- **La difficoltà guarda anche alla fascia di chi userà l'oggetto**, non solo alla potenza: la stessa potenza è più difficile
+  da mettere in mano a chi è più in basso.
+- **La difficoltà si può scontare** «con tecniche migliori, materiali migliori e processi migliori».
 
 ---
