@@ -282,8 +282,8 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 
 `forbice = livello a cui l'oggetto rende − livello del requisito`
 
-- La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, ferma in
-  attesa della ricerca in letteratura. Serve al bottino: su ciò che si crea non è un controllo (D649).
+- La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, non ancora
+  decisa: la ricerca del 24/12 non ha trovato nessuno che la misuri così. Serve al bottino: su ciò che si crea non è un controllo (D649).
 - Lo stesso conto con il profilo di una classe dice da che livello **quella** classe lo usa:
 
 | Requisito | Chiunque, al minimo | Guerriero (60% Forza) | Mago (70% Intelligenza) |
@@ -295,7 +295,11 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 
 - La somma dei requisiti non basta: quattro casi da 1.000 in tutto, e livelli molto diversi.
 - Un requisito fisso si consuma da solo: Intelligenza 50 ferma un guerriero solo fino al livello 41.
-- Da rivedere: in A12 le statistiche suggerite per un Unico (1.000) si raggiungono dal livello 90, il livello suggerito è 200.
+- A12 e questo conto non si contraddicono: rispondono a due domande. Un requisito di 1.000 lo raggiunge per primo uno
+  specialista al livello 90; al livello 200, quello suggerito, costa il 39% dei punti liberi. Dal Non comune al Mitico i
+  suggerimenti di A12 ne chiedono sempre fra il 35 e il 40%.
+- Limiti: descrive solo chi mette tutto dove serve, e non conta gli oggetti indossati. «Il livello a cui l'oggetto rende» non
+  è ancora definito.
 
 ## Punti deboli da guardare quando si rifà la matematica
 
