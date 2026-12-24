@@ -107,9 +107,24 @@ flowchart LR
 
 ### A13. Passaggi al giorno e stanchezza
 
-`passaggi al giorno = 4 + 2 × log₂(Vitalità ÷ 10)`; ogni passaggio oltre il limite toglie 10 al tiro, e si somma
+`passaggi al giorno = 4 + 2 × log₂(Vitalità ÷ 10)`
 
-- La Vitalità decide i passaggi **[A]**; la curva e il malus **[I]**. Vitalità 10 → 4, 100 → circa 11, 1.000 → circa 17.
+`malus al tiro = (passaggi oltre il limite) × malus di stanchezza`, dove `malus di stanchezza = 10`, modificabile
+
+- La Vitalità decide i passaggi, si può insistere oltre il limite con un malus che cresce **[A]**; la curva e il 10 **[I]**. Vitalità 10 → 4, 100 → circa 11, 1.000 → circa 17.
+- **Il 10 si tratta con un talento o con una statistica [A].** È un valore derivato del catalogo, come la precisione
+  (D412): i talenti lo cambiano con i modificatori (D17), e una statistica entra nella sua formula come dato, senza codice
+  **[I]**.
+- Per una futura **Forza di volontà**, che oggi non esiste fra le statistiche: `malus = 10 × 100 ÷ (100 + Volontà)`. Cala
+  sempre e non arriva mai a zero; toglierlo del tutto resta a un talento **[I]**.
+
+| Volontà | Malus per passaggio | Al 3º passaggio in più |
+|---|---|---|
+| nessuna, o 0 | 10 | −30 |
+| 50 | 6,7 | −20 |
+| 100 | 5 | −15 |
+| 300 | 2,5 | −8 |
+| 1.000 | 0,9 | −3 |
 
 ## L'oggetto
 
@@ -206,3 +221,4 @@ flowchart LR
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A13 | il malus di stanchezza è modificabile da talenti e da una statistica |

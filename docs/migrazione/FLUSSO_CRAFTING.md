@@ -120,7 +120,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 5. Stancarsi
 
 - La Vitalità dice quanti passaggi si reggono in un giorno; l'artigiano combatte la stanchezza oltre al tempo **[A]**.
-- Oltre il limite si può insistere, con un malus che si somma **[I]**. La stanchezza è uno status che il riposo toglie
+- Oltre il limite si può insistere, con un malus che si somma; un talento o una statistica, come una futura Forza di
+  volontà, lo riducono **[A]** (ALGORITMI, A13). La stanchezza è uno status che il riposo toglie
   (D56) **[I]**.
 
 ### Passo 6. L'oggetto finito
@@ -426,24 +427,22 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1 e la 5.
+Cambiano il modello la 1 e la 4.
 
 1. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-2. **La stanchezza.** Si può insistere oltre il limite?
-   *Ipotesi: sì, a proprio rischio.*
-3. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
+2. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
    progresso in blocco (D66, D381, D541)?
    *Ipotesi: sì. Non serve un'eccezione a D66.*
-4. **Chi non ha una classe di produzione** può usare una ricetta trovata?
+3. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
-5. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
+4. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
-vede l'effetto ma non l'origine; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
