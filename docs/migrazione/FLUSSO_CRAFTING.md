@@ -53,8 +53,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 - **Che a mano possa venire meglio è un segreto di gioco [A]**: il programma non lo dice in modo esplicito, chi prova lo
   scopre.
-- **Il difetto è il rischio del lavoro a mano, anche con la ricetta [A].** La ricetta però evita di perdere il progetto
-  **[I]**.
+- **Il difetto è il rischio del lavoro a mano, anche con la ricetta [A].** Con la ricetta però il progetto non si
+  perde: nel caso peggiore esce scadente e con un difetto **[I]**.
 - **Ogni ricetta può avere un requisito [A]**, e il requisito sale con il valore dell'oggetto, in preziosi o in potenza
   **[A]**. Il programma ne suggerisce uno (ALGORITMI, A16), chi scrive la ricetta lo cambia o lo toglie **[I]**.
 - **Chi non ha una classe di produzione può usare la ricetta, se la ricetta non chiede proprio la classe [A]**, ma può
@@ -67,9 +67,11 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 - Il giocatore compone il lavoro: quali passaggi e quanti li decide lui **[A]**.
 - **Parte da un preset di base [A]**: il progetto «spada» ha già tutte le caratteristiche di una spada, e le promesse si
-  aggiungono. Una spada che promette solo di cantare taglia comunque, come una spada qualsiasi. Il preset è un oggetto
-  normale del catalogo, scelto come punto di partenza: niente elenco nuovo **[I]**. Chi inventa qualcosa di mai visto
-  può partire senza preset **[I]**.
+  aggiungono. Una spada che promette solo di cantare taglia comunque, come una spada qualsiasi. Chi inventa
+  qualcosa di mai visto può partire senza preset **[I]**.
+- **Un preset è una conoscenza dell'artigiano [A]**, e si ottiene in due modi: da una **ricetta**, oppure **scomponendo un
+  oggetto**. Chi scompone una spada di base ha il preset della spada di base. Scomporre consuma l'oggetto; da un oggetto
+  speciale si impara la sua base, non i suoi pregi **[I]**.
 - Dice quanto in alto vuole puntare, cioè l'**ambizione** dell'opera (passo 6) **[A]**.
 - Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Si
   promette solo ciò che va **oltre il preset**: ciò che non è nel preset né promesso, l'oggetto non ce l'ha, salvo influssi e
@@ -91,10 +93,15 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 ### Passo 4. Lavorare
 
-- Ogni passaggio costa tempo **[A]**, e il programma ne tira più d'uno con un gesto solo **[I]**.
+- Ogni passaggio costa tempo **[A]**, e il programma ne tira più d'uno con un gesto solo **[A]**.
+- **Chi crea mette degli stop dove vuole [A]**, sulle fasi che per lui sono critiche, come i punti di arresto quando si
+  cerca un errore in un programma. Il lavoro corre fino allo stop, poi decide lui. L'avviso sotto zero ferma sempre, anche
+  senza stop.
 - Un passaggio riuscito dà 1, 2 o 3 punti alla promessa; uno mancato ne **toglie** **[A]** altrettanti **[I]**.
 - Il tiro contiene una parte di caso che va da −x a +x e che la maestria riduce, fino a farne solo un bonus **[A]**. Il
   principiante può avere fortuna; il maestro non ne ha bisogno.
+- **Le abilità hanno una compatibilità fra loro [A]**: gemelle 80%, compatibili 60%, diverse 30%. Da lì si calcola quanto
+  una si trasferisce nell'altra (ALGORITMI, A18: il modo è da decidere).
 - Conta l'abilità principale, con piccoli bonus dalle ausiliarie; la formula può essere cambiata da altre fonti
   (talenti, status, luoghi) **[A]**. Un'ausiliaria vale da subito, a qualunque grado, ma solo dove c'entra
   **[A]**; se c'entra lo dice chi approva **[I]**. Tutte insieme non superano mai la principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
@@ -103,8 +110,10 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   −3 il progetto è perso.
 - **Chi scende sotto zero tira il difetto, e la possibilità di base è 100% [A]**, anche se poi risale e riesce. Il tiro si
   fa **a fine lavoro [A]**, a parte: i punti dicono se la promessa è mantenuta, il tiro dice se c'è
-  il difetto, e poi quale. Uno solo per lavoro,
-  fra quelli proposti da chi approva **[I]**.
+  il difetto, e poi quale. Uno solo per lavoro
+  **[I]**.
+- **Il Master prende i difetti da una lista che esiste già, e ne può creare di nuovi [A].** Sono passive del catalogo con
+  un'etichetta «difetto» **[I]**. Chi crea non sa prima quali rischia: lo legge sull'oggetto finito **[I]**.
 - **Un difetto abbassa di un gradino la qualità dell'oggetto, fino a «scadente» [A]**: capolavoro → eccellente → buona →
   base → scadente. Più in basso non si va: resta solo il difetto **[I]**. Scadente vale ×0,8 di potenza, cioè circa il 9%
   di danno in meno **[I]**.
@@ -243,7 +252,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
   lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
   la fonte è la ricetta o il tipo di opera **[I]**. Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
-- **A mano si avanza molto più in fretta che col bottone [A]** (ALGORITMI, A17).
+- **La ricetta insegna quanto un solo passaggio; a mano insegna ogni passaggio [A]** (ALGORITMI, A17).
 - **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
   e lo scambio in denaro, lascia passare il dono; lo mette il Master o l'opera **[I]**.
 - **Trasformare una creazione in una ricetta è un altro tipo di richiesta [A]**, non un effetto automatico. Serve a chi
@@ -425,7 +434,9 @@ Che cosa resta debole:
 - **C'è già:** le skill con i loro gradi, le richieste (D13), il tiro con soglia e margine (D499), il tempo e il riposo
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
 - **Si può già fare a mano:** un oggetto unico come la lancia del §5, creato dal Master come voce del catalogo.
-- **Il preset di un progetto**: un riferimento per id all'oggetto del catalogo da cui il lavoro parte.
+- **Il preset di un progetto**: la conoscenza di un oggetto del catalogo, legata per id a chi la possiede, e lo scomporre
+  che la dà.
+- **La lista dei difetti** e **le compatibilità fra abilità** (ALGORITMI, A18).
 - **Manca, in ordine:**
   1. **l'opera**: il lavoro in corso con le sue promesse, i passaggi e i punti;
   2. **il calcolo della potenza**, che legge il grado di un'abilità, **i passi degli effetti**, e **la scheda proposta** già compilata, che il Master

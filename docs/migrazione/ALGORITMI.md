@@ -224,9 +224,23 @@ flowchart LR
 
 ### A17. Quanto insegna un lavoro
 
-`usi contati = 1 col bottone, 5 a mano`, prima del rendimento decrescente delle routine (D381)
+`esperienza = 1 passaggio con la ricetta; tutti i passaggi fatti, a mano`, prima del rendimento decrescente delle routine (D381)
 
-- A mano si avanza molto più in fretta **[A]**; il 5 **[I]**. Il decrescente si conta sulla ricetta o sul tipo di opera **[I]**.
+- La ricetta insegna quanto un solo passaggio **[A]**. «Ricetta» qui è il bottone: chi rifà a mano un'opera di cui ha la
+  ricetta impara da ogni passaggio **[I]**. Il decrescente si conta sulla ricetta o sul tipo di opera **[I]**.
+
+### A18. Compatibilità fra abilità
+
+| Legame | Trasferimento |
+|---|---|
+| gemelle | 80% |
+| compatibili | 60% |
+| diverse | 30% |
+
+- I tre gradini e le percentuali li ha detti l'autore **[A]**, sul principio di Pareto.
+- **Da decidere: che cosa si trasferisce.** Proposta **[I]**: `grado che vale = il più alto fra il proprio e trasferimento ×
+  min(grado dell'altra, 10)`. Le basi si trasferiscono, la maestria oltre X no.
+- Se si decide, A1 va riscritta: oggi le ausiliarie danno 20%, 10% e 5% senza guardare la compatibilità.
 
 ## Punti deboli da guardare quando si rifà la matematica
 
@@ -244,6 +258,7 @@ flowchart LR
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A18 | nuova: compatibilità fra abilità, da completare |
 | 24/12/2026 | A17 | nuova: quanto insegna un lavoro |
 | 24/12/2026 | A16 | nuova: requisito di una ricetta |
 | 24/12/2026 | A13 | il malus di stanchezza è modificabile da talenti e da una statistica |
