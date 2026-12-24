@@ -489,6 +489,7 @@ Ogni portatore che possiede la risorsa: PG, PNG e creature. Cambia rispetto a og
 ## D30 — Soglie sul grado delle sfere (risposta ad A21)
 
 > **Precisata da D582.** Le condizioni di un viaggio nel tempo si scrivono quando nasce, e il Master non le cambia dopo.
+> **Precisata da D649.** I requisiti di un oggetto fanno eccezione: vietano di equipaggiarlo.
 
 - Si tolgono il blocco al Grado I e l'opzione "forza": si può possedere un incantesimo senza conoscerne la sfera.
 - La Forgia mostra il grado e il confronto con il livello di lancio, solo come informazione.
@@ -2188,6 +2189,8 @@ Decisione 4 di 4.
 
 ## D163 — Definizione e istanza di un oggetto
 
+> **Precisata da D647 e D651.** Una rielaborazione e un difetto cambiano quella copia, non le altre.
+
 Risposta dell'autore del 28/11/2026, punto 1 degli oggetti.
 - **Definizione** (uguale per tutte le copie): nome, descrizione, categorie, slot che occupa, ciò che concede, requisiti, valore, peso, durabilità massima, se si impila.
 - **Istanza** (la copia di un portatore): chi la porta, quantità, durabilità attuale, se è indossata e in quale slot.
@@ -2322,6 +2325,7 @@ Domanda 6 sugli oggetti. Conferma D86 per gli oggetti.
 ## D177 — I requisiti di un oggetto si controllano senza ciò che l'oggetto stesso dà
 
 > **Precisata da D186.** Ciò che l'oggetto ha già consegnato per sempre conta.
+> **Superata in parte da D649.** I requisiti vietano di equipaggiare; il confronto resta quello scritto qui.
 
 Domanda 7 sugli oggetti.
 - Il confronto con i requisiti usa i valori del personaggio senza i contributi dell'oggetto di cui si guardano i requisiti.
@@ -6609,5 +6613,160 @@ costruiscilo». Precisa D385, D607 e D299, e risponde alla domanda che D631 avev
   Master con questi pezzi.
 - Nel prezzo la riga porta il nome dell'evento. Chi non conosce l'evento (D383) ne legge l'effetto, non il nome (D640).
 - Resta rimandato ciò che cambia per un periodo quanto gira una categoria (D630).
+
+---
+
+## D643 — Creare è un'azione sola, con una regola per ogni mestiere
+
+Dal [flusso del crafting](FLUSSO_CRAFTING.md), costruito con l'autore il 23 e 24/12. Vale per D643–D655: qui sta ciò che
+l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**, e le formule in prova in
+[ALGORITMI.md](ALGORITMI.md). I numeri sono valori di partenza (D26).
+
+- **Una regola sola per ogni mestiere**: creare è l'azione padre, forgiare e cucinare le figlie. La parentela è delle
+  azioni, non delle abilità: Forgia e Oreficeria restano due abilità.
+- **Due mestieri si aiutano da subito, se è pertinente**, con piccoli bonus: non si aspetta il grado X.
+- **Le abilità hanno una compatibilità**: gemelle 80%, compatibili 60%, diverse 30%. Si trasferisce solo il modificatore
+  del tiro, e solo delle basi, fino al grado X: «un fabbro XXX ha la stessa abilità di un orafo VI ma per quanto riguarda
+  il modificatore del tiro».
+- **Le classi di produzione hanno un gioco loro**: ricette, invenzioni, materiali da cercare. Non sono classi ausiliarie.
+- Dopo l'MVP: lo studio di che cosa è fatto un mestiere, per «limitare i tuttologi».
+
+---
+
+## D644 — La ricetta è un lavoro già accettato
+
+- **Una ricetta è una richiesta di creazione che ha sempre esito positivo**, se si rispettano materiali e passi: chi la
+  conosce preme un bottone e ottiene l'oggetto a qualità base.
+- **Con la ricetta si può anche lavorare a mano**: può venire meglio, può uscire un difetto, e insegna molto di più (D652).
+  Che possa venire meglio non lo si dice al giocatore: è «un segreto di gioco».
+- **Una ricetta può avere un requisito**, che sale con il valore dell'oggetto, «in termine di preziosi o di potenza». Chi
+  non lo ha non la usa.
+- **Chi non ha una classe di produzione la può usare**, «se la ricetta non richiede esplicitamente la classe come
+  requisito», ma può fallire.
+- **Trasformare una creazione in una ricetta è un altro tipo di richiesta** (D13), «utile per chi vuole insegnare, chi ha
+  bottega o chi vuole creare una fabbrica».
+
+---
+
+## D645 — Un progetto è un preset più delle promesse
+
+- **Un progetto parte da un preset di base**: «il progetto spada avrà tutte le caratteristiche di una spada più le
+  promesse».
+- **Un preset è una conoscenza dell'artigiano**: viene da una ricetta, oppure dallo scomporre un oggetto. Chi scompone la
+  spada di base ha il preset della spada di base.
+- **Le promesse sono libere**, non un elenco: dicono che cosa l'oggetto deve saper fare. Problemi diversi chiedono abilità
+  e statistiche diverse.
+- **Ogni opera ha un limite alla potenza che può accogliere, e lo sceglie chi progetta** con l'ambizione: più è alta, più il
+  lavoro è difficile. «Il crafting a mano non ha limite se non quelli di una progettazione errata».
+- **Il Master approva il progetto** (D13): può accettare, rifiutare, ritoccare, fare una domanda o tenere qualcosa per dopo.
+  Un'idea approvata resta approvata: si riprova senza chiedere di nuovo.
+
+---
+
+## D646 — Il lavoro a mano: passaggi, stop e avvisi
+
+- **Quali passaggi fare e quanti lo decide chi lavora**. Ogni passaggio costa tempo; uno riuscito dà punti alla promessa,
+  uno mancato ne toglie.
+- **Il caso c'è, e la maestria lo riduce** fino a farne solo un bonus. Non ci sono fasce fisse di maestria.
+- **Chi crea mette uno stop sulle fasi che ritiene critiche**, «come quando debugghi il codice».
+- **Prima di perdere il progetto ci sono degli avvisi**, e chi lavora sceglie se fermarsi o insistere. **Un critico negativo
+  non lascia scelta**: il progetto è perso.
+- **La Vitalità dice quanti passaggi si reggono in un giorno.** Da stanchi si può insistere, con un malus di 10 che cresce
+  a ogni passaggio e che un talento o una statistica riducono: una futura forza di volontà «deve impattare su quel numero».
+
+---
+
+## D647 — Chi scende sotto zero rischia un difetto
+
+- **Se una promessa scende sotto zero, a fine lavoro si tira il difetto**, a parte dalla riuscita. La possibilità di base è
+  100%, e passive e attive la ritoccano (D17): un talento la può togliere.
+- **Un difetto abbassa la qualità di un gradino**, fino a scadente. Un altro lavoro lo può togliere, e la qualità risale.
+- **Il Master lo prende da una lista di difetti che esiste già**, e ne può creare di nuovi. Un difetto è una passiva che
+  indebolisce l'oggetto, e dipende dalla promessa fatta.
+
+---
+
+## D648 — L'oggetto finito: potenza, qualità, rarità, doni
+
+- **Ogni promessa ha la sua potenza**: una promessa debole non abbassa le altre. Le statistiche di chi crea contano senza
+  tetto. Danno ed effetti seguono la potenza, e il programma ne propone i numeri.
+- **I bonus alle statistiche di un'opera sono in punti**, non in percentuale.
+- **Un capolavoro non è «la cosa migliore del mondo, ma il risultato migliore che quel progetto poteva dare»**.
+- **La rarità ha un calcolo di base**, che «cresce e scende in un braccio di ferro fra difetti pregi (abilità passive o
+  attive concesse)». La formula di oggi è presa «per il momento».
+- **Un talento può agire su ciò che si crea**, e il suo dono supera il limite dell'opera. Un talento che dà un gradino netto
+  di rarità «è roba da Unico in su».
+
+---
+
+## D649 — I requisiti di un oggetto vietano di equipaggiarlo
+
+> Corregge D177, e fa eccezione a D30, solo per l'equipaggiare: chi non ha i requisiti non equipaggia l'oggetto.
+
+L'autore (24/12): «meglio attenerci ai classici».
+
+- **Un oggetto ha requisiti e statistiche sue.** I requisiti dicono di che cosa c'è bisogno per equipaggiarlo; fra questi
+  può esserci il livello.
+- **Requisiti e potere sono legati solo debolmente**, e il legame può anche non esserci. Superare il requisito non migliora
+  l'oggetto, «se no ti basta livellare le statistiche per rendere uno stuzzicadenti al pari di un'arma ammazza draghi».
+- **Le discrepanze sono gioco**: un fabbro abbassa i requisiti di una spada rischiando di romperla (D651); chi ha Forza si
+  fa fare l'arma su misura; chi ha Intelligenza se ne fa fare una che si solleva con quella.
+- **Il Master abbassa i requisiti di un oggetto, o ne rende esente un personaggio**; un'arma può avere una passiva che li
+  toglie.
+- **Un oggetto su commissione non ha controlli in più**: il freno è trovare chi lo sa fare («ma chi me la fa?»).
+- Restano come sono il confronto senza ciò che l'oggetto stesso dà (D177) e con ciò che ha consegnato per sempre (D186).
+
+---
+
+## D650 — Gli influssi: ciò che entra nel lavoro senza che nessuno lo prometta
+
+- **Un oggetto può nascere con qualcosa che nessuno ha promesso, mai a caso**: viene da «qualcosa che è fluito dentro il
+  lavoro dell'artigiano senza che questo se ne sia mai davvero accorto». Per esempio la magia usata più di una volta, il
+  giorno, una statistica.
+- **La possibilità è minima**, «tipo uno 0,1%».
+- **Che cosa vede il giocatore** (D354): un aumento di statistica finisce nel mucchio e non è segnalato; un'abilità in più
+  si legge nella descrizione dell'oggetto, ma non la sua origine.
+
+---
+
+## D651 — Un oggetto finito si può rielaborare, e si può rompere
+
+- **Rielaborare è un lavoro come creare**, con gli stessi avvisi e la stessa scelta (D646).
+- **Quanto si perde dipende da quanto va male**: un esito davvero pessimo rompe l'oggetto per sempre; altrimenti si
+  danneggia, e prende un difetto (D647).
+
+---
+
+## D652 — Lavorare fa crescere il mestiere come una routine
+
+- Vale D381: i lavori si contano, e il progresso è una proposta che il Master accetta (D66).
+- **La ricetta insegna quanto un solo passaggio; il lavoro a mano insegna ogni passaggio.**
+
+---
+
+## D653 — «Si dona, non si vende» può stare su un oggetto
+
+Un oggetto può portare scritto che si dona e non si vende. Nasce dalla «Memoria Intatta» di una lancia del tavolo.
+
+---
+
+## D654 — Il bottino ha un calcolo a sé
+
+- **La rarità di ciò che si trova non viene dal calcolo di ciò che si crea** (D648). Il calcolo del bottino è da progettare.
+- **Uguali sono le fasce di potenza della forbice fra efficienza e requisiti**: «efficienza è la sua capacità come arma,
+  armatura, oggetto o pozione e i requisiti sono quanto richiesto per utilizzarlo».
+- **I requisiti si leggono sul bilancio di punti di un personaggio**: 60 al livello 1, 74 al 2, 88 al 3. Chi sblocca una
+  quinta statistica prende da allora un punto in più a livello. Ogni classe ha una distribuzione tipica.
+- Non deciso: come si misura la forbice. L'autore vuole prima sapere se in letteratura è già risolto.
+
+---
+
+## D655 — Gli evolutivi: solo contratto
+
+- **Un evolutivo è un oggetto, una classe o un'abilità** con una rarità di base, che può evolvere usandolo. Quando riempie i
+  requisiti di evoluzione sale alla rarità successiva, che gli concede un'abilità sulla base del giocatore.
+- **Un oggetto fatto con una certa maestria può nascere evolutivo.**
+- Non si costruisce ora. Prima va conciliato con D2 (il nome «evoluzione»), D18 (come sale un talento) e D66 (l'uso non fa
+  crescere).
 
 ---

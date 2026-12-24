@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D641**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D655**; il 642 è di un ramo non ancora unito); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -654,3 +654,16 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D639 | Il mercato piccolo resta entro il costo del viaggio da quello grande | [game design](DECISIONI_GAME_DESIGN.md) + D639-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D640 | Di uno scambio il giocatore non legge ciò che il suo personaggio non conosce | [game design](DECISIONI_GAME_DESIGN.md) + D640-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D641 | Un evento, mentre dura, concede anche ai luoghi | [game design](DECISIONI_GAME_DESIGN.md) + D641-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D643 | Creare è un'azione sola, con una regola per ogni mestiere | [game design](DECISIONI_GAME_DESIGN.md) |
+| D644 | La ricetta è un lavoro già accettato | [game design](DECISIONI_GAME_DESIGN.md) |
+| D645 | Un progetto è un preset più delle promesse | [game design](DECISIONI_GAME_DESIGN.md) |
+| D646 | Il lavoro a mano: passaggi, stop e avvisi | [game design](DECISIONI_GAME_DESIGN.md) |
+| D647 | Chi scende sotto zero rischia un difetto | [game design](DECISIONI_GAME_DESIGN.md) |
+| D648 | L'oggetto finito: potenza, qualità, rarità, doni | [game design](DECISIONI_GAME_DESIGN.md) |
+| D649 | I requisiti di un oggetto vietano di equipaggiarlo | [game design](DECISIONI_GAME_DESIGN.md) |
+| D650 | Gli influssi: ciò che entra nel lavoro senza che nessuno lo prometta | [game design](DECISIONI_GAME_DESIGN.md) |
+| D651 | Un oggetto finito si può rielaborare, e si può rompere | [game design](DECISIONI_GAME_DESIGN.md) |
+| D652 | Lavorare fa crescere il mestiere come una routine | [game design](DECISIONI_GAME_DESIGN.md) |
+| D653 | «Si dona, non si vende» può stare su un oggetto | [game design](DECISIONI_GAME_DESIGN.md) |
+| D654 | Il bottino ha un calcolo a sé | [game design](DECISIONI_GAME_DESIGN.md) |
+| D655 | Gli evolutivi: solo contratto | [game design](DECISIONI_GAME_DESIGN.md) |

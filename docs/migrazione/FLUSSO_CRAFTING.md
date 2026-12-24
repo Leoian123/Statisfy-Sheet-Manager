@@ -1,6 +1,17 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **le domande hanno tutte risposta** (24/12). Restano da registrare le decisioni numerate. Nessuna decisione è registrata e nessun codice è scritto.
+Stato: **ciò che l'autore ha detto è registrato in D643–D655** (24/12): se questo documento dice altro, valgono quelle.
+Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
+
+| Argomento | Decisione | Argomento | Decisione |
+|---|---|---|---|
+| una regola per ogni mestiere, compatibilità | D643 | requisiti per equipaggiare | D649 |
+| ricetta e bottone | D644 | influssi | D650 |
+| progetto, preset, promesse, ambizione | D645 | rielaborare | D651 |
+| passaggi, stop, avvisi, stanchezza | D646 | crescita del mestiere | D652 |
+| difetto | D647 | «si dona, non si vende» | D653 |
+| potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654; D655 |
+
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
 
@@ -178,7 +189,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   rarità vale, e il conto usa quella **[I]**.
 - **Il bottino ha un calcolo a sé [A]**, da progettare. In comune con ciò che si crea ha le **fasce della forbice** fra
   efficienza e requisiti: quanto l'oggetto rende come arma, armatura, oggetto o pozione, contro quanto chiede per usarlo
-  **[A]** (ALGORITMI, A19 e A20).
+  **[A]** (ALGORITMI, A19 e A20). Su ciò che si crea la forbice non è un controllo: il freno è trovare chi sa fare
+  l'oggetto **[A]**.
 - I requisiti non entrano nel conto della rarità: potere e requisiti sono legati solo debolmente **[I]**.
 - Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
@@ -340,7 +352,8 @@ non è scritto sulla scheda.
 
 ## 6. Numeri di partenza
 
-Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6 e A13 per il lavoro, A7–A12, A14–A16 per l'oggetto, A17 per la crescita.
+Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6, A13 e A18 per il lavoro, A7–A12, A14–A16 per
+l'oggetto, A17 per la crescita, A19 e A20 per i requisiti.
 Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
 ## 7. Dove il flusso non regge ancora
@@ -474,8 +487,14 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Nessuna domanda aperta. Prima di registrare le decisioni, l'autore rilegge le ipotesi **[I]** che sono regole del gioco: i
-numeri no, stanno in [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
+Ciò che ha detto è in D643–D655. Resta aperto:
+
+1. **Il costo di un'opera**: materiali più lavoro pagato ad altri, con il guadagno per giorno. È un'ipotesi che aspetta un
+   sì, e la chiede D632.
+2. **Il calcolo del bottino** e **come si misura la forbice** (D654): si riprende con l'esito della ricerca in letteratura.
+3. **La raccolta dei materiali** e **l'usura** (D167): mai discusse.
+4. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
+   [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
 vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;

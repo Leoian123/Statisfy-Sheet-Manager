@@ -41,7 +41,7 @@ Decidono quasi ogni risposta. Il dettaglio sta nella decisione indicata.
 6. **Catalogo aperto** (D6). Una voce nasce quando il Master la nomina. Un campo vuoto significa «non definito», mai zero.
 7. **Il dato di un comportamento sta sull'abilità ed è obbligatorio** (D121). Nessun danno senza tipo, un tipo solo (D127).
 8. **Ciò che attende una decisione è una richiesta** con tre esiti, e non blocca mai il gioco (D13).
-9. **Il sistema calcola e mostra, il Master giudica** (D10, D30). Nessuna soglia concede o vieta da sola.
+9. **Il sistema calcola e mostra, il Master giudica** (D10, D30). Nessuna soglia concede o vieta da sola, tranne i requisiti per equipaggiare un oggetto (D649).
 10. **Il tempo è in secondi** e passa solo con `avanza_tempo` (D15, D124). La durata di un turno è la regola `turno_secondi`, 6 nel seme (D461).
 11. **Modificatori**: `imposta`, `somma`, `aumenta`, in quest'ordine. Fra due `imposta` l'effetto in corso prevale su quello permanente (D17, D25).
 12. **Status**: entità del catalogo, addosso è un'istanza. Tre operazioni: applica, rimuovi, modifica. A mano le fa solo il Master (D4, D55, D122).

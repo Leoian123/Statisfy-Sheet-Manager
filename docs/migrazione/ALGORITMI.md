@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore; **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D655); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -135,7 +135,8 @@ flowchart LR
 
 `P = min(limite, M × statistica × materiale × qualità)`
 
-- Materiale: comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite; alzare di una rarità vale × 5.
+- Materiale: comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite **[A]**; alzare di una rarità
+  vale × 5 **[I]**, ed è roba da talenti Unici in su **[A]**.
 - Una potenza per promessa, statistica senza tetto **[A]**; il prodotto **[I]**, sul modello dei miracoli (D67).
 - Esempio: M 6, statistica 250, capolavoro, materiale comune → 2.250.
 - Se cambia: A8, A9, A10, A11, e il giro dell'artigiano che indossa le sue opere.
@@ -239,6 +240,7 @@ flowchart LR
 | diverse | 30% |
 
 - I tre gradini e le percentuali li ha detti l'autore **[A]**, sul principio di Pareto.
+
 `grado per il modificatore = il più alto fra M (A1) e trasferimento × min(grado dell'altra abilità, 10)`
 
 - **Si trasferisce solo il modificatore del tiro [A]**, cioè la parte fissa di A2 (20 + 35 × √grado), e solo le basi: oltre
@@ -280,7 +282,8 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 
 `forbice = livello a cui l'oggetto rende − livello del requisito`
 
-- La forbice fra efficienza e requisiti è dell'autore **[A]**; misurarla in livelli è una **proposta [I]**, da confermare.
+- La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, ferma in
+  attesa della ricerca in letteratura. Serve al bottino: su ciò che si crea non è un controllo (D649).
 - Lo stesso conto con il profilo di una classe dice da che livello **quella** classe lo usa:
 
 | Requisito | Chiunque, al minimo | Guerriero (60% Forza) | Mago (70% Intelligenza) |

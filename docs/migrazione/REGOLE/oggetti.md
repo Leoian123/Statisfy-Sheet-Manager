@@ -211,6 +211,9 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Requisiti
 
+> **Deciso e non ancora nel programma (D649):** chi non ha i requisiti non equipaggia l'oggetto. Qui sotto c'è ciò che il
+> programma fa oggi.
+
 - I requisiti di un oggetto (statistiche per id e livello) si calcolano sul personaggio e si mostrano; non vietano nulla, nemmeno indossare (D10, D30). — test: `test_oggetti_b.py::test_requirements_are_shown_and_never_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D10, D30: i requisiti non raggiunti si leggono…»)
 
 - I requisiti si confrontano con i valori del personaggio senza ciò che l'oggetto stesso dà: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25 (D177). — test: `test_oggetti_d.py::test_requirements_are_checked_without_what_the_item_itself_gives`
@@ -222,10 +225,15 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Non deciso
 
+- **Il calcolo del bottino e la misura della forbice** fra efficienza e requisiti (D654). Oggi il bottino lo compone il Master.
+- **Il costo di ciò che si crea** (D632): materiali e manodopera, da confermare.
 - **Che cosa cambia per un periodo quanto gira una categoria** (una stagione del raccolto, chi amministra bene): rimandato dall'autore (D630). Un evento cambia già la taglia di un luogo e i suoi prezzi (D641); quanto gira una categoria resta un numero solo per tutto il mondo.
 
 ## Da fare nel programma
 
+- **I requisiti vietano di equipaggiare** (D649), con ciò che li abbassa o ne rende esenti. Oggi si mostrano soltanto.
+- **Il crafting** (D643–D653; [flusso](../FLUSSO_CRAFTING.md), formule in [ALGORITMI](../ALGORITMI.md)): il lavoro con i suoi
+  passaggi, la qualità, il difetto, i doni, gli influssi, «si dona, non si vende».
 - **Il costo di ciò che si forgia** arriva con il crafting (D632, D162, D167): materie prime e manodopera devono fare il costo dell'oggetto, come chiede D610. Fino ad allora un oggetto forgiato, dato a mano dal Master, costa quanto il suo valore, e chi lo vende a quel prezzo risulta guadagnare zero.
 - **Il motore economico** (D605–D613, D605-T; schema [A011](../../artefatti/A011_economia_schema.html)): il nucleo di D613 è costruito, e con le tappe 5–8 anche i pagamenti a scadenza, il mercato che si muove, il guadagno, le passive del mercante e i luoghi collegati. Ci sono: il registro dei movimenti (D614), pagare (D615), il prezzo e lo scambio (D616–D619, D619-T), annullare, il cambio di valuta e la sezione Economia, con le viste Scambio e Registro (D620–D623), paghe, debiti, tributi e cassa, con la vista Scadenze (D624–D627), il mercato che si muove e la vista Mondo (D607, D628–D631), il guadagno come lettura con la vista Guadagno e le passive del mercante (D610, D611, D632–D636), i luoghi collegati (D608, D639). Mancano: un PNG senza monete non paga dal mondo; fra due giocatori l'annullamento passa dal Master.
 

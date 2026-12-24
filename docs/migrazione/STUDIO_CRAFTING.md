@@ -2,7 +2,7 @@
 
 Stato: **aperto**. Nessuna decisione è presa qui e nessun codice è scritto: le domande per l'autore sono nel §6.
 > **Superato in parte (23/12).** La proposta (§3, §5) e le domande (§6) sono sostituite da
-> [FLUSSO_CRAFTING.md](FLUSSO_CRAFTING.md), che raccoglie la discussione con l'autore. Restano validi §1 e §4.
+> [FLUSSO_CRAFTING.md](FLUSSO_CRAFTING.md), che raccoglie la discussione con l'autore, registrata in D643–D655. Restano validi §1 e §4.
 
 Nasce da D632 («No, con il crafting»): il motore economico è pronto, ma un oggetto forgiato costa ancora quanto vale.
 Riferimenti: D6, D10, D13, D15, D30, D60, D112, D113, D119, D159, D161–D170, D179, D181, D224, D381, D401, D404, D447,
