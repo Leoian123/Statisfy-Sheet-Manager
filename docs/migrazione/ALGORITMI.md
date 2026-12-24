@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D662); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D663); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -94,7 +94,7 @@ flowchart LR
 
 `possibilità del difetto = 100%, modificata da passive e attive, fra 0 e 100`
 
-- Si tira a fine lavoro, solo se si è scesi sotto zero almeno una volta **[A]**. Uno solo per lavoro **[I]**.
+- Si tira a fine lavoro, solo se si è scesi sotto zero almeno una volta, uno per ogni promessa andata male **[A]** (D663).
 - Modificatori nell'ordine di sempre: `imposta`, `somma`, `aumenta` (D17).
 - Esempio: un talento da −40 → 60%.
 
@@ -234,7 +234,7 @@ flowchart LR
 `esperienza = 1 passaggio con la ricetta; tutti i passaggi fatti, a mano`, prima del rendimento decrescente delle routine (D381)
 
 - La ricetta insegna quanto un solo passaggio **[A]**. «Ricetta» qui è il bottone: chi rifà a mano un'opera di cui ha la
-  ricetta impara da ogni passaggio **[I]**. Il decrescente si conta sulla ricetta o sul tipo di opera **[I]**.
+  ricetta impara da ogni passaggio, perché è un lavoro a mano **[A]** (D663). Il decrescente si conta sulla ricetta o sul tipo di opera **[I]**.
 
 ### A18. Compatibilità fra abilità
 
@@ -386,6 +386,7 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A5 | un difetto per ogni promessa andata male, non uno per lavoro |
 | 24/12/2026 | A24 | nuova: il tesoro tirato a sorte |
 | 24/12/2026 | A22, A23 | nuove: durabilità, usura, raccolta e recupero |
 | 24/12/2026 | A7, A13, A21 | separati la maestria e i mezzi: sconto solo sul sovrappiù, bottega sul tempo, materiale potente o lavorabile |

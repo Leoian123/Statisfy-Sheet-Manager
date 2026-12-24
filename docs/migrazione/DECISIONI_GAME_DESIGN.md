@@ -6640,6 +6640,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D644 — La ricetta è un lavoro già accettato
 
+> **Precisata da D663.** A mano la ricetta fa da preset: riesce sempre solo col bottone.
+
 - **Una ricetta è una richiesta di creazione che ha sempre esito positivo**, se si rispettano materiali e passi: chi la
   conosce preme un bottone e ottiene l'oggetto a qualità base.
 - **Con la ricetta si può anche lavorare a mano**: può venire meglio, può uscire un difetto, e insegna molto di più (D652).
@@ -6684,6 +6686,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 ---
 
 ## D647 — Chi scende sotto zero rischia un difetto
+
+> **Precisata da D663.** Un tiro per ogni promessa scesa sotto zero.
 
 - **Se una promessa scende sotto zero, a fine lavoro si tira il difetto**, a parte dalla riuscita. La possibilità di base è
   100%, e passive e attive la ritoccano (D17): un talento la può togliere.
@@ -6881,5 +6885,17 @@ contratto per l'eventuale creazione di oggetti modificati però per il post mvp�
 - **Se nel catalogo non c'è nulla che vada bene**, il tiro dice che cosa cercava e il Master decide. Il bottino resta suo.
 - **Contratto, dopo l'MVP: il bottino modificato.** Un oggetto trovato potrà essere diverso da quello del catalogo, per
   esempio per rarità, requisiti, un pregio o un difetto. Nell'MVP non si costruisce. Come nasce una modifica non è deciso.
+
+---
+
+## D663 — Quando un lavoro va male
+
+L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D646 e D647.
+
+- **Chi lavora a mano con una ricetta la usa come preset**: «è comunque un lavoro a mano». Vale tutto ciò che vale per il
+  lavoro a mano, compreso perdere il progetto. Che riesca sempre vale solo per il bottone.
+- **Chi non è del mestiere tira i passaggi con il grado che ha**, e se fallisce perde i materiali.
+- **Un difetto per ogni promessa andata male**, non uno per lavoro: ognuna tira il suo.
+- **L'avviso dice che si rischia un difetto, non quale**: quello si legge sull'oggetto finito.
 
 ---

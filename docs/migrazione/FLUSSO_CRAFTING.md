@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D662** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D663** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -59,19 +59,19 @@ flowchart TD
 | Strada | Quando | Risultato |
 |---|---|---|
 | **Bottone** | conosco la ricetta | riesce sempre, a qualità base **[A]** |
-| **A mano, con ricetta** | conosco la ricetta e voglio di più | può venire migliore, o con un difetto, e insegna di più **[A]** |
+| **A mano, con ricetta** | conosco la ricetta e voglio di più | la ricetta fa da preset: può venire migliore, con un difetto o andare persa, e insegna di più **[A]** (D663) |
 | **Invenzione** | non c'è ricetta | può fallire **[I]** |
 
 Una ricetta è una richiesta di crafting già accettata: rispettati materiali e passi, l'esito è positivo **[A]**.
 
 - **Che a mano possa venire meglio è un segreto di gioco [A]**: il programma non lo dice in modo esplicito, chi prova lo
   scopre.
-- **Il difetto è il rischio del lavoro a mano, anche con la ricetta [A].** Con la ricetta però il progetto non si
-  perde: nel caso peggiore esce scadente e con un difetto **[I]**.
+- **A mano la ricetta è un preset, quindi è un lavoro a mano come gli altri [A]** (D663): si rischiano il difetto e il
+  progetto. Che riesca sempre vale solo per il bottone.
 - **Ogni ricetta può avere un requisito [A]**, e il requisito sale con il valore dell'oggetto, in preziosi o in potenza
   **[A]**. Il programma ne suggerisce uno (ALGORITMI, A16), chi scrive la ricetta lo cambia o lo toglie **[I]**.
 - **Chi non ha una classe di produzione può usare la ricetta, se la ricetta non chiede proprio la classe [A]**, ma può
-  fallire **[A]**: tira i passaggi come in un lavoro a mano, con il grado che ha **[I]**. Con Forgia I una ricetta Comune riesce
+  fallire **[A]**: tira i passaggi come in un lavoro a mano, con il grado che ha, e se fallisce perde i materiali **[A]** (D663). Con Forgia I una ricetta Comune riesce
   nel 73% dei casi; senza nemmeno il grado I non riesce mai.
 - Chi non ha il requisito non può usare la ricetta **[A]**: la vende, la porta a chi può o la tiene. Il Master può fare
   un'eccezione **[I]**.
@@ -129,10 +129,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   −3 il progetto è perso.
 - **Chi scende sotto zero tira il difetto, e la possibilità di base è 100% [A]**, anche se poi risale e riesce. Il tiro si
   fa **a fine lavoro [A]**, a parte: i punti dicono se la promessa è mantenuta, il tiro dice se c'è
-  il difetto, e poi quale. Uno solo per lavoro
-  **[I]**.
+  il difetto, e poi quale. **Ogni promessa andata male tira il suo [A]** (D663): un oggetto può uscire con più difetti.
 - **Il Master prende i difetti da una lista che esiste già, e ne può creare di nuovi [A].** Sono passive del catalogo con
-  un'etichetta «difetto» **[I]**. Chi crea non sa prima quali rischia: lo legge sull'oggetto finito **[I]**.
+  un'etichetta «difetto» **[I]**. L'avviso dice che si rischia un difetto, non quale: lo si legge sull'oggetto finito **[A]** (D663).
 - **Un difetto abbassa di un gradino la qualità dell'oggetto, fino a «scadente» [A]**: capolavoro → eccellente → buona →
   base → scadente. Più in basso non si va: resta solo il difetto **[I]**. Scadente vale ×0,8 di potenza, cioè circa il 9%
   di danno in meno **[I]**.
@@ -533,7 +532,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D662. Resta aperto:
+Ciò che ha detto è in D643–D663. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
