@@ -114,9 +114,15 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   per **equipaggiarlo**: chi non li ha non lo equipaggia, chi li ha lo usa intero. Oggi il programma li mostra e non
   vieta nulla (D10, D30): qui cambia.
 - **Requisiti e potere sono legati solo debolmente [A]**: di solito chi chiede di più può dare di più, ma nessuna formula
-  ricava l'uno dall'altro. Superare il requisito non migliora l'oggetto: uno stuzzicadenti resta uno stuzzicadenti,
+  ricava l'uno dall'altro. Il legame può anche non esserci: un'arma potente può non chiedere nulla. Superare il requisito non migliora l'oggetto: uno stuzzicadenti resta uno stuzzicadenti,
   qualunque sia la statistica di chi lo impugna.
-- Il programma suggerisce un requisito dalla rarità; chi crea e il Master lo scrivono come vogliono **[I]**.
+- Il programma può suggerire un requisito dalla rarità, da ignorare liberamente **[I]**.
+- **Le discrepanze sono gioco, non errori da correggere [A].** Il requisito è un dato dell'oggetto, e cambia in molti modi:
+  - **rielaborare**: un fabbro prende una spada e ne abbassa i requisiti, rischiando di romperla;
+  - **commissionare su misura**: chi ha abbastanza Forza si fa fare l'arma per sé;
+  - **cambiare statistica**: chi non ha Forza ma ha un buon Vis si fa fare un'arma che si solleva con l'Intelligenza;
+  - **il Master** abbassa i requisiti di un oggetto, oppure ne rende esente un personaggio, per un oggetto o per tutti;
+  - **l'arma stessa** può avere una passiva che toglie i suoi requisiti.
 - **Il programma propone anche i numeri degli effetti [A]**, dalla potenza della promessa che li porta. Ogni tipo di
   effetto ha un passo, e il numero è *passo × gradino*: il gradino è 1 a potenza 10 e sale di 1 ogni volta che la potenza
   si moltiplica per 5, anche a metà strada e senza fine **[I]**. Un effetto senza passo lo scrive il Master, che corregge
@@ -133,6 +139,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 ### Passo 7. Dopo
 
+- **Un oggetto finito si può rielaborare [A]**, per esempio per abbassarne i requisiti, con il rischio di romperlo. È un
+  lavoro come gli altri, che parte dall'oggetto invece che dai materiali: la promessa è ciò che deve cambiare, e se va in
+  rovina si perde l'oggetto **[I]**.
 - L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -334,6 +343,15 @@ Che cosa resta debole:
   5. **il vincolo di cessione**: si dona, non si vende;
   6. l'uso per scontro rispettato dalle passive che scattano su un evento;
   7. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
+- **Per i requisiti:**
+  - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di
+    Forza; un oggetto può concedere una passiva anche solo se posseduto (D164);
+  - **manca il blocco**: oggi non impediscono di equipaggiare (D10, D30);
+  - **manca un pezzo solo per ogni sconto ed esenzione**: un modificatore che ha per bersaglio i requisiti di un oggetto
+    **[I]**. Portato da una passiva o da uno status del personaggio lo rende esente; portato da una passiva dell'arma ne
+    toglie i requisiti. Per l'arma va detto che questa passiva conta, mentre oggi ciò che un oggetto dà non vale per i
+    suoi requisiti (D177);
+  - **manca il requisito sulla copia**: oggi sta sulla definizione, e rielaborare una spada le cambierebbe tutte.
 - **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
   spade uguali sono identiche.
 
@@ -365,7 +383,7 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 Già risposto dall'autore il 23 e 24/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
-equipaggiarlo e statistiche sue, legati solo debolmente; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
+equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
