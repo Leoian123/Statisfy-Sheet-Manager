@@ -140,8 +140,23 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 7. Dopo
 
 - **Un oggetto finito si può rielaborare [A]**, per esempio per abbassarne i requisiti, con il rischio di romperlo. È un
-  lavoro come gli altri, che parte dall'oggetto invece che dai materiali: la promessa è ciò che deve cambiare, e se va in
-  rovina si perde l'oggetto **[I]**.
+  lavoro come gli altri, che parte dall'oggetto invece che dai materiali: la promessa è ciò che deve cambiare **[I]**.
+- **Quanto si perde dipende da quanto va male [A].** Un risultato davvero pessimo rompe l'oggetto per sempre; altrimenti si
+  danneggia, e può prendere una passiva che lo indebolisce: un **difetto**, che dipende dalla promessa fatta. Con i punti
+  del passo 4 **[I]**:
+
+| Punti della promessa | Che cosa succede |
+|---|---|
+| 3 o più | riuscita |
+| da 0 a 2 | non è cambiato nulla: si può continuare o lasciar perdere |
+| −1 o −2 | se ci si ferma, l'oggetto è danneggiato e prende il difetto; se si insiste, si può ancora salvare tutto |
+| −3 | rotto per sempre |
+
+- Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **tenersi il difetto o rischiare l'oggetto**
+  **[I]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi e perde l'oggetto nel 28%; se si ferma riesce
+  nel 41% e lo danneggia nel 59%.
+- Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
+  precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro.
 - L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -351,7 +366,9 @@ Che cosa resta debole:
     **[I]**. Portato da una passiva o da uno status del personaggio lo rende esente; portato da una passiva dell'arma ne
     toglie i requisiti. Per l'arma va detto che questa passiva conta, mentre oggi ciò che un oggetto dà non vale per i
     suoi requisiti (D177);
-  - **manca il requisito sulla copia**: oggi sta sulla definizione, e rielaborare una spada le cambierebbe tutte.
+  - **manca il requisito sulla copia**: oggi sta sulla definizione, e rielaborare una spada le cambierebbe tutte. Vale lo
+    stesso per il difetto, che è una passiva di quella copia.
+- **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla (D167).
 - **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
   spade uguali sono identiche.
 
