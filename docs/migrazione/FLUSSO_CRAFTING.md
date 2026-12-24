@@ -28,7 +28,7 @@ flowchart TD
     F --> G[Scelgo una promessa e quanto lavorare]
     G --> H[Il programma tira: ogni passaggio dà o toglie punti]
     H --> I{Come va?}
-    I -- promessa rovinata --> J[Materiali nuovi, si riparte da zero]
+    I -- progetto perso --> J[Materiali nuovi, si riparte da zero]
     J --> G
     I -- voglio di più --> K{Ho ancora forze?}
     K -- sì --> G
@@ -82,7 +82,22 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Conta l'abilità principale, con piccoli bonus dalle ausiliarie; la formula può essere cambiata da altre fonti
   (talenti, status, luoghi) **[A]**. Un'ausiliaria vale solo dove c'entra, e tutte insieme non superano mai la
   principale **[I]**: altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
-- Se una promessa scende troppo è **rovinata**: materiali nuovi e si riparte **[I]**.
+- **Prima di perdere il progetto ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
+  primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere con un **difetto** o insistere. A
+  −3 il progetto è perso.
+- **Il critico negativo non avvisa [A]**: il progetto è perso subito, qualunque sia il punteggio. È un passaggio mancato di
+  40 o più **[I]**: capita solo su lavori molto sopra le proprie capacità, e la maestria lo fa sparire.
+
+| Grado e difficoltà | Critico prima di ogni avviso | Se insiste, riesce |
+|---|---|---|
+| I, 50 | mai | 72% |
+| I, 70 | 24% | 8% |
+| IV, 90 | mai | 72% |
+| IV, 110 | 12% | 1% |
+| VI, 110 | mai | 68% |
+
+- Progetto perso vuol dire materiali persi, o l'oggetto rotto se si stava rielaborando. L'idea approvata resta: si può
+  riprovare **[I]**.
 
 ### Passo 5. Stancarsi
 
@@ -150,7 +165,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 | 3 o più | riuscita |
 | da 0 a 2 | non è cambiato nulla: si può continuare o lasciar perdere |
 | −1 o −2 | se ci si ferma, l'oggetto è danneggiato e prende il difetto; se si insiste, si può ancora salvare tutto |
-| −3 | rotto per sempre |
+| −3, o un critico negativo | rotto per sempre |
 
 - Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **tenersi il difetto o rischiare l'oggetto**
   **[A]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi e perde l'oggetto nel 28%; se si ferma riesce
@@ -240,7 +255,7 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Ambizione | una rarità: il limite è un soffio sotto la potenza in cui comincia quella dopo |
 | Difficoltà proposta | 30 + 20 per gradino dell'ambizione: Comune 50, Raro 90, Unico 130, Leggendario 150 |
 | Requisito suggerito | Comune 10, Non comune 125, Raro 300, Epico 600, Unico 1.000, Leggendario 1.500, Mitico 2.000: solo un punto di partenza |
-| Rovina | a −3 punti |
+| Progetto perso | a −3 punti, o con un passaggio mancato di 40 o più (critico negativo) |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
 | Passo: danno in più al primo colpo | 8% per gradino |
@@ -384,8 +399,9 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-4. **La rovina.** Un lavoro andato troppo male consuma i materiali?
-   *Ipotesi: sì.*
+4. **La promessa chiusa col difetto.** Dà comunque il vantaggio promesso?
+   *Ipotesi: no: l'oggetto esiste e porta il difetto, ma quella promessa non è mantenuta. Altrimenti conviene accettare
+   apposta un difetto che non pesa.*
 5. **La stanchezza.** Si può insistere oltre il limite?
    *Ipotesi: sì, a proprio rischio.*
 6. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
@@ -401,7 +417,8 @@ Già risposto dall'autore il 23 e 24/12: un talento può agire su ciò che si cr
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
-una rielaborazione andata male danneggia o rompe secondo quanto va male, e sotto zero chi lavora sceglie se fermarsi o rischiare; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
+un lavoro andato male danneggia o perde l'oggetto secondo quanto va male, creato o rielaborato che sia: prima ci sono degli
+avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non lascia scelta; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
