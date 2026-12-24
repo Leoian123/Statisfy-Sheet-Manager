@@ -6703,6 +6703,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D648 — L'oggetto finito: potenza, qualità, rarità, doni
 
+> **Precisata da D667.** Le promesse si dividono il posto dell'opera.
+
 - **Ogni promessa ha la sua potenza**: una promessa debole non abbassa le altre. Le statistiche di chi crea contano senza
   tetto. Danno ed effetti seguono la potenza, e il programma ne propone i numeri.
 - **I bonus alle statistiche di un'opera sono in punti**, non in percentuale.
@@ -6948,5 +6950,18 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D6
 - **La storia di un oggetto non passa nella ricetta**: influssi e doni restano di quel pezzo.
 - **Ripetere lo stesso lavoro insegna sempre meno**; cambiare lavoro fa tornare a imparare.
 - **«Si dona, non si vende» ferma anche il baratto**: passa solo il dono.
+
+---
+
+## D667 — Le promesse si dividono il posto dell'opera
+
+L'autore (24/12): «Sì, confermo». Precisa D645 e D648.
+
+- **Il limite scelto con l'ambizione vale per l'opera intera**, non per ogni promessa. Una promessa sola lo prende tutto, tre se
+  lo spartiscono: si fa una cosa benissimo o tre discretamente.
+- **Se le potenze sommate superano il limite, chi crea sceglie a quali promesse togliere.** Finché c'è posto, una promessa in più
+  non toglie nulla alle altre.
+- **Chi vuole più promesse piene punta più in alto**, e il lavoro è più difficile. Il dono di un talento si aggiunge dopo il
+  limite (D648).
 
 ---

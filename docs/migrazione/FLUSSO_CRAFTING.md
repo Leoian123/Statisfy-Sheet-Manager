@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D666** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D667** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -24,7 +24,7 @@ Ogni regola porta un segno:
 
 **In breve.** Chi crea dice che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere con
 un'abilità e con del tempo. I tiri dicono quanto bene è fatta; maestria, statistica e materiale dicono quanto è potente.
-Ogni promessa ha la sua potenza, finché l'opera ha posto: poi le promesse se lo dividono **[I]**.
+Ogni promessa ha la sua potenza, finché l'opera ha posto: poi le promesse se lo dividono **[A]** (D667).
 
 ---
 
@@ -214,7 +214,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   formula.
 - **Ogni opera ha un limite alla potenza che può accogliere [A]**: un chiodo poco, una spada di più. Il limite è
   dell'oggetto, non dell'artigiano, che continua a crescere senza fine.
-- **Il limite vale per l'opera intera, e le promesse se lo dividono [I], da confermare**: se le potenze sommate lo superano, chi
+- **Il limite vale per l'opera intera, e le promesse se lo dividono [A]** (D667): se le potenze sommate lo superano, chi
   crea dice a quali togliere. Una promessa sola prende tutto il posto, tre se lo spartiscono; per averne tre piene si alza
   l'ambizione. Così tante promesse facili non fanno un oggetto più raro di quello a cui si puntava (ALGORITMI, A3).
 - Il limite non è fisso per tipo: lo sceglie chi progetta, con l'**ambizione** dell'opera, e più è alto più le promesse
@@ -540,7 +540,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D666. Resta aperto:
+Ciò che ha detto è in D643–D667. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).

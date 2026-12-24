@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D666); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D667); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -74,7 +74,7 @@ flowchart LR
 `limite di potenza = un soffio sotto la potenza a cui comincia la rarità dopo` (soglie in A11)
 
 - Ogni opera ha un limite, lo sceglie chi progetta e più è alto più è difficile **[A]**; i numeri **[I]**. **Il limite vale per
-  l'opera intera, cioè per la somma delle promesse [I]** (prima valeva per ognuna): se lo superano, chi crea dice a quali togliere.
+  l'opera intera, cioè per la somma delle promesse [A]** (D667; prima valeva per ognuna): se lo superano, chi crea dice a quali togliere.
 - Perché: con il limite su ogni promessa, tre promesse Non comuni di un grado IV (statistica 100) sommavano 720, cioè un Raro,
   riuscendo quasi sempre, contro 296 e 73% di una promessa Rara. Ora sommano al più 249: danno 37 e altre due cose, oppure
   danno 60 e basta. La lancia del flusso (§5) ci sta: circa 30.000 su 31.249.
