@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D661); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D662); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -179,7 +179,7 @@ flowchart LR
 |---|---|---|---|---|---|---|---|---|
 | Rarità | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
 
-- Vale per ciò che si crea; il bottino ha un calcolo a sé **[A]**, da progettare.
+- Vale per ciò che si crea; il bottino ha un calcolo a sé **[A]** (A24).
 - Un braccio di ferro fra pregi e difetti **[A]**; la formula **[I]**, presa così per ora dall'autore (24/12).
 - Danno ed effetti si riportano a potenza con le formule al contrario di A8 e A9. Per un'abilità senza numeri, chi approva
   dice a quale rarità vale. I requisiti non contano: chiedere poco è l'obiettivo, non un pregio **[A]** (D658). Il Master conferma (D10).
@@ -288,7 +288,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 `forbice = livello a cui l'oggetto rende − livello del requisito`
 
 - La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, non ancora
-  decisa: la ricerca del 24/12 non ha trovato nessuno che la misuri così. Serve al bottino: su ciò che si crea non è un controllo (D649).
+  decisa: la ricerca del 24/12 non ha trovato nessuno che la misuri così. È un'informazione: non decide che cosa si trova (D662) e su ciò che si crea non è un controllo (D649).
 - La fascia è una sola per oggetto **[A]** (D657). Accanto, come informazione, lo stesso conto con il profilo di una classe
   dice da che livello **quella** classe lo usa; i profili **[I]**:
 
@@ -357,6 +357,19 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 
 - Che i punti dicano quanto si trova, e che smontando torni solo una parte, è **[A]** (D660); i numeri **[I]**.
 
+### A24. Il tesoro tirato a sorte
+
+`rarità di partenza = la più alta fra quella di chi lo lascia e quella tipica del suo livello`
+
+Un d100 sul profilo (Avaro, Normale, Generoso, Tesoro) dà un gradino in più, la stessa rarità, uno in meno, o niente. Poi si pesca a
+caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con il livello del requisito (A20) entro
+±10 livelli da quello di chi lascia il tesoro. Un oggetto senza requisiti può uscire sempre.
+
+- Che peschi oggetti già scritti, senza modificarli, è **[A]** (D662); rarità di partenza, ±10 e il resto del conto **[I]**. Il
+  profilo e il d100 sono quelli che la Forgia usa già.
+- Se non trova nulla, dice rarità e categoria e il Master decide **[A]** (D662).
+- Esempio: un nemico Comune di livello 150 parte da Epico, non da Comune.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -373,6 +386,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A24 | nuova: il tesoro tirato a sorte |
 | 24/12/2026 | A22, A23 | nuove: durabilità, usura, raccolta e recupero |
 | 24/12/2026 | A7, A13, A21 | separati la maestria e i mezzi: sconto solo sul sovrappiù, bottega sul tempo, materiale potente o lavorabile |
 | 24/12/2026 | A21, A3 | nuova: la difficoltà guarda alla fascia di chi userà l'oggetto |

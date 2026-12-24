@@ -2242,6 +2242,7 @@ Punto 5 degli oggetti.
 
 ## D168 — Dare e scambiare oggetti
 
+> **Precisata da D662.** Il bottino tirato pesca oggetti già scritti nel catalogo.
 > **Completata da D180.** Il giocatore passa ad altri PG e butta gli oggetti del suo personaggio.
 
 Punto 6 degli oggetti.
@@ -6758,6 +6759,8 @@ Un oggetto può portare scritto che si dona e non si vende. Nasce dalla «Memori
 
 ## D654 — Il bottino ha un calcolo a sé
 
+> **Precisata da D662.** Il tesoro pesca oggetti già scritti: la loro fascia si legge, non decide che cosa esce.
+
 > **Precisata da D657.** La fascia della forbice è una sola per oggetto.
 
 - **La rarità di ciò che si trova non viene dal calcolo di ciò che si crea** (D648). Il calcolo del bottino è da progettare.
@@ -6862,5 +6865,21 @@ ed estende D4 e D522.
   quanto regge.
 - **Nessun innesco nuovo per la fine di uno scontro**: un oggetto usato prende uno status che dura poco, che un altro colpo
   rinnova senza sommarlo, e che alla scadenza lascia l'usura (D131).
+
+---
+
+## D662 — Il bottino pesca oggetti già scritti
+
+L'autore (24/12), sulla regola «il bottino pesca oggetti già scritti, senza modificarli»: «Registra ma metti anche un
+contratto per l'eventuale creazione di oggetti modificati però per il post mvp». Precisa D168 e D654.
+
+- **Il tesoro tirato a sorte pesca oggetti veri del catalogo** e non li modifica. Chi lo lascia decide quale oggetto esce,
+  non com'è fatto: una Spada di Ferro chiede la stessa Forza chiunque la lasci.
+- **Ciò che un nemico è o porta resta com'è oggi**: sono concessioni della sua specie, con quantità e probabilità (D170,
+  D458). Il tiro riguarda solo ciò che custodisce, e non aggiunge materiali.
+- **La fascia della forbice di un oggetto trovato si legge** accanto all'oggetto (D657) e non decide che cosa esce.
+- **Se nel catalogo non c'è nulla che vada bene**, il tiro dice che cosa cercava e il Master decide. Il bottino resta suo.
+- **Contratto, dopo l'MVP: il bottino modificato.** Un oggetto trovato potrà essere diverso da quello del catalogo, per
+  esempio per rarità, requisiti, un pregio o un difetto. Nell'MVP non si costruisce. Come nasce una modifica non è deciso.
 
 ---

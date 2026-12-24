@@ -2361,6 +2361,8 @@ riga nel registro della migrazione. Tornando indietro si perdono i legami con un
 
 ## D535 — Gli elenchi del mondo escono dal codice
 
+> **Precisata da D662-T.** Il bottino userà le categorie degli oggetti; il tipo `categoria_bottino` se ne va.
+
 Le scelte sono dell'autore (11/12/2026). Realizza il principio del [CLAUDE.md](../../CLAUDE.md) (§2): un vocabolario del
 mondo sta nel catalogo. Revisione 0135.
 
@@ -3754,6 +3756,22 @@ Realizza **D641**; precisa **D631** (dove era scritto «manca un pezzo») e **D6
   trovano nel luogo di un evento. Il pulsante «Nuovo evento» dalla vista Mondo (A011). Proporre un evento di un luogo
   da parte di un giocatore.
 - *Test.* `tests/test_eventi_luoghi.py`; nel frontend `tests/eventi_luoghi.test.ts`.
+
+---
+
+## D662-T — Il bottino pesca oggetti già scritti (parte tecnica)
+
+Realizza **D662**. Decisa il 24/12/2026, non ancora costruita.
+
+- **Una sola lista di categorie**: il tiro del tesoro usa le categorie degli oggetti (`categoria_oggetto`, D160) per id. Il tipo
+  `categoria_bottino` (sei voci, D535) si toglie con la revisione che costruisce il tiro.
+- **Il tiro scrive nel bottino dell'incontro** (`incontro_bottino`, D553), da cui passa già la chiusura dello scontro. Le monete
+  sono oggetti del catalogo (D161). Il testo libero resta per ciò che non si trova.
+- **Contratto, dopo l'MVP: la modifica sta sulla copia, non sul catalogo.** Un oggetto modificato sarà una copia
+  (`oggetto_istanza`) con i suoi scarti dalla definizione, mai una voce nuova per ogni ritrovamento. È lo stesso contratto di D163
+  e dello stesso pezzo ha bisogno il crafting per qualità, difetti e requisiti rielaborati (D647, D648, D651): si costruisce una volta sola.
+- **Che cosa chiede il contratto all'MVP**: chi legge i dati di una copia passa da un punto solo, così gli scarti si
+  aggiungono lì. Nessuna colonna si crea prima.
 
 ---
 

@@ -104,7 +104,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Il bottino di un incontro è un elenco di oggetti del catalogo con la quantità; il testo libero del bottino resta accanto e il programma non lo legge (D553). — test: `test_d553.py::test_d553_il_bottino_dell_incontro_e_fatto_di_oggetti_e_tiene_il_testo`, `test_d553.py::test_d553_un_oggetto_che_non_e_nel_catalogo_non_entra`
 - Alla vittoria (un nemico abbattuto, catturato o arreso) la chiusura dello scontro propone il bottino dell'incontro già dato a un PG; il Master lo distribuisce o lo lascia (D553). — test: `test_d553.py::test_d553_alla_vittoria_la_chiusura_propone_il_bottino_dell_incontro`, `d553.test.ts`
 - Un nemico chiude lo scontro abbattuto, catturato, arreso, fuggito o in allenamento; arreso, fuggito e allenamento valgono la parte dell'EXP di una regola del Master (seme 1, 0 e 0,5) (D506, D553). — test: `test_d553.py::test_d553_arreso_e_allenamento_valgono_la_parte_della_loro_regola`
-- **Contratto, dopo**: il bottino tirato che produce oggetti veri, e i negozi (D168). — test: nessuno
+- **Contratto, dopo**: il bottino tirato che pesca oggetti veri (D662), e i negozi (D168). — test: nessuno
 
 ## Il registro dei movimenti
 
@@ -225,11 +225,14 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Non deciso
 
-- **Il calcolo del bottino e la misura della forbice** fra efficienza e requisiti (D654): la fascia è una sola per oggetto, con le classi come informazione (D657), ma il conto manca. Oggi il bottino lo compone il Master.
+- **La misura della forbice** fra efficienza e requisiti (D654): la fascia è una sola per oggetto, con le classi come informazione (D657), ma il conto manca. Non decide che cosa si trova (D662).
+- **Come nasce un bottino modificato**, diverso dall'oggetto del catalogo: contratto per dopo l'MVP (D662).
 - **Che cosa cambia per un periodo quanto gira una categoria** (una stagione del raccolto, chi amministra bene): rimandato dall'autore (D630). Un evento cambia già la taglia di un luogo e i suoi prezzi (D641); quanto gira una categoria resta un numero solo per tutto il mondo.
 
 ## Da fare nel programma
 
+- **Il tesoro tirato pesca oggetti veri** del catalogo e non li modifica (D662, D662-T). Oggi il tiro della Forgia scrive solo un
+  testo («Oggetto Raro (Arma)») e i materiali. Le sue sei categorie si tolgono: restano quelle degli oggetti.
 - **I requisiti vietano di equipaggiare** (D649), con ciò che li abbassa o ne rende esenti. Oggi si mostrano soltanto.
 - **Il crafting** (D643–D653, D656, D658–D661; [flusso](../FLUSSO_CRAFTING.md), formule in [ALGORITMI](../ALGORITMI.md)): il lavoro con i suoi
   passaggi, la qualità, il difetto, i doni, gli influssi, «si dona, non si vende».
@@ -243,10 +246,10 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ### Solo contratto, nessun test possibile
 
 - I libri abilità restano il contratto dei talenti (D18, D169).
-- L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163).
+- L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163); è anche il bottino modificato, dopo l'MVP (D662).
 - Il valore non si legge: niente totali, resto o pagamenti (D161).
 - Durabilità che scende e regola del carico (D167).
-- Bottino tirato e negozi (D168).
+- Bottino tirato e negozi (D168, D662).
 
 ### Criterio, nessun test diretto
 

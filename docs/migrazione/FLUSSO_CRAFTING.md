@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D661** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D662** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -10,7 +10,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | progetto, preset, promesse, ambizione | D645 | rielaborare | D651 |
 | passaggi, stop, avvisi, stanchezza | D646 | crescita del mestiere | D652 |
 | difetto | D647 | «si dona, non si vende» | D653 |
-| potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657; D655 |
+| potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657, D662; D655 |
 | costo di un'opera | D656 | per chi è l'oggetto, e la difficoltà | D658, D659 |
 | materiali e usura | D660, D661 | | |
 
@@ -198,7 +198,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   scritto a mano **[I]**.
 - Un'abilità senza numeri (per esempio «nessun requisito») non ha una potenza che si calcola: chi approva dice a quale
   rarità vale, e il conto usa quella **[I]**.
-- **Il bottino ha un calcolo a sé [A]**, da progettare. In comune con ciò che si crea ha le **fasce della forbice** fra
+- **Il bottino ha un calcolo a sé [A]**: pesca oggetti già scritti e non li modifica (D662; ALGORITMI, A24). In comune con ciò che si crea ha le **fasce della forbice** fra
   efficienza e requisiti: quanto l'oggetto rende come arma, armatura, oggetto o pozione, contro quanto chiede per usarlo
   **[A]** (ALGORITMI, A19 e A20). Su ciò che si crea la forbice non è un controllo: il freno è trovare chi sa fare
   l'oggetto **[A]**.
@@ -529,13 +529,13 @@ Che cosa resta debole:
     stesso per il difetto, che è una passiva di quella copia.
 - **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla. Le regole ci sono (D660, D661), il programma no.
 - **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
-  spade uguali sono identiche.
+  spade uguali sono identiche. Lo stesso pezzo servirà al bottino modificato, dopo l'MVP (D662).
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D661. Resta aperto:
+Ciò che ha detto è in D643–D662. Resta aperto:
 
-1. **Il calcolo del bottino** e **come si misura la forbice** (D654). La fascia è una sola per oggetto,
+1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
 2. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
    [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).

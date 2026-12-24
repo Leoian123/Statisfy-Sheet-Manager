@@ -1,7 +1,7 @@
 # Stato del prodotto — 22 dicembre 2026
 
 Ramo: **`main`**, il solo su cui si lavora. Dal 22 dicembre contiene tutto `Post_Migrazione_1`.
-Decisioni: **D1–D661** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
+Decisioni: **D1–D662** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
 database: **0156**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
@@ -94,7 +94,7 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
   recupero di chi è indietro (D541).
 
 **Da fare, con uno studio già scritto**
-- Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), D643–D661): portano il
+- Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), D643–D662): portano il
   costo di ciò che si forgia (D632, D656), poi la riparazione e la durabilità (D660, D661), le ricette, la qualità e
   l'incantamento (D163).
 - La mappa dei luoghi e dei regni ([STUDIO_MAPPA.md](migrazione/STUDIO_MAPPA.md)).
