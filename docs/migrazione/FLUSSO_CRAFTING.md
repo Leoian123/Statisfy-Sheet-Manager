@@ -85,14 +85,16 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Prima di perdere il progetto ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
   primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere lì o insistere. A
   −3 il progetto è perso.
-- **Chi scende sotto zero ha un difetto, sempre [A]**, anche se poi risale e riesce. Quale difetto si tira **a fine
-  lavoro [A]**, a parte: i punti dicono se la promessa è mantenuta, il tiro dice che difetto c'è. Uno solo per lavoro,
+- **Chi scende sotto zero tira il difetto, e la possibilità di base è 100% [A]**, anche se poi risale e riesce. Il tiro si
+  fa **a fine lavoro [A]**, a parte: i punti dicono se la promessa è mantenuta, il tiro dice se c'è
+  il difetto, e poi quale. Uno solo per lavoro,
   fra quelli proposti da chi approva **[I]**.
 - **Un difetto abbassa di un gradino la qualità dell'oggetto, fino a «scadente» [A]**: capolavoro → eccellente → buona →
   base → scadente. Più in basso non si va: resta solo il difetto **[I]**. Scadente vale ×0,8 di potenza, cioè circa il 9%
   di danno in meno **[I]**.
-- **Questa è la regola di base, e il catalogo la può cambiare [A]**, con passive o attive. Un talento può togliere il
-  difetto a chi lavora sotto pressione.
+- **Quel 100% si ritocca con passive e attive del catalogo [A]**, con i modificatori di sempre (`imposta`, `somma`,
+  `aumenta`, D17), fra 0 e 100 **[I]**: un talento lo abbassa a 60, un altro lo imposta a 0, una maledizione tiene il
+  difetto anche a chi avrebbe un talento. I numeri della tabella valgono a 100%.
 
 | Chi lavora, per una promessa di base | Riuscita pulita | Se scende sotto zero e insiste: riuscita con difetto | Perso |
 |---|---|---|---|
@@ -180,14 +182,15 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 |---|---|
 | 3 o più | riuscita |
 | da 0 a 2 | non è cambiato nulla: si può continuare o lasciar perdere |
-| −1 o −2 | il difetto è ormai certo; se ci si ferma la promessa manca, se si insiste si può ancora mantenere |
+| −1 o −2 | a fine lavoro si tirerà il difetto (di base 100%); se ci si ferma la promessa manca, se si insiste si può ancora mantenere |
 | −3, o un critico negativo | rotto per sempre |
 
 - Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **fermarsi col difetto, o rischiare l'oggetto per
   mantenere almeno la promessa** **[A]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi (nel 31% con un difetto)
   e perde l'oggetto nel 28%; se si ferma riesce nel 41% e lo danneggia nel 59%.
 - Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
-  precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro.
+  precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro, e l'oggetto
+  risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[I]**.
 - L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -266,6 +269,7 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Tiro | 20 + 35 × radice della maestria + il dado, contro la difficoltà |
 | Dado | da −36 a +38 al grado I, da 0 a +20 al grado X |
 | Punti | margine sotto 20: 1; sotto 40: 2; oltre: 3. Gli stessi in negativo |
+| Possibilità del difetto | 100% per chi è sceso sotto zero; la cambiano passive e attive |
 | Qualità | con un difetto si scende di un gradino, fino a scadente (×0,8); 3 punti base (×1), 6 buona (×1,1), 9 eccellente (×1,25), 12 capolavoro (×1,5) |
 | Materiale | comune ×1, buono ×1,5, raro ×3 |
 | Ambizione | una rarità: il limite è un soffio sotto la potenza in cui comincia quella dopo |
@@ -386,7 +390,7 @@ Che cosa resta debole:
      corregge e conferma;
   3. **la qualità** sull'oggetto;
   4. **il dono**: un talento che agisce su ciò che si crea, e che può anche cambiare le regole del lavoro, per esempio
-     togliere il difetto;
+     la possibilità del difetto: serve un bersaglio nuovo per i modificatori;
   5. **il vincolo di cessione**: si dona, non si vende;
   6. l'uso per scontro rispettato dalle passive che scattano su un evento;
   7. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
@@ -406,7 +410,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1, la 2, la 3 e la 8.
+Cambiano il modello la 1, la 2, la 3 e la 7.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
@@ -416,16 +420,14 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-4. **Togliere un difetto.** Un altro lavoro può toglierlo, e l'oggetto risale di un gradino di qualità?
-   *Ipotesi: sì, fino alla qualità che aveva prima del difetto.*
-5. **La stanchezza.** Si può insistere oltre il limite?
+4. **La stanchezza.** Si può insistere oltre il limite?
    *Ipotesi: sì, a proprio rischio.*
-6. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
+5. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
    progresso in blocco (D66, D381, D541)?
    *Ipotesi: sì. Non serve un'eccezione a D66.*
-7. **Chi non ha una classe di produzione** può usare una ricetta trovata?
+6. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
-8. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
+7. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
 
@@ -435,8 +437,8 @@ sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha req
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
 un lavoro andato male danneggia o perde l'oggetto secondo quanto va male, creato o rielaborato che sia: prima ci sono degli
 avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non lascia scelta; chi scende sotto zero
-ha sempre un difetto, tirato a fine lavoro, che abbassa la qualità di un gradino fino a scadente, salvo passive o attive che
-cambiano la regola; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
+tira a fine lavoro un difetto, con una possibilità che di base è 100% e che passive e attive ritoccano; il difetto abbassa la
+qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è

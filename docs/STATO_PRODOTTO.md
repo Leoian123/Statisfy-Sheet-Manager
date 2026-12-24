@@ -94,7 +94,7 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
   recupero di chi è indietro (D541).
 
 **Da fare, con uno studio già scritto**
-- Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), otto domande aperte): portano il
+- Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), sette domande aperte): portano il
   costo di ciò che si forgia (D632), poi la riparazione e la durabilità (D167), le ricette, la qualità e
   l'incantamento (D163).
 - La mappa dei luoghi e dei regni ([STUDIO_MAPPA.md](migrazione/STUDIO_MAPPA.md)).
