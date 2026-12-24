@@ -187,6 +187,18 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Una promessa rimasta aperta è un vantaggio che manca, non un difetto: il difetto viene
   dall'essere scesi sotto zero (passo 4). «La spada si spezza, perché?» ha una risposta, e risolverlo è un nuovo lavoro, anche di un altro artigiano **[I]**, a partire dall'idea dell'autore di ragionare per problemi e soluzioni.
 
+- **Un oggetto può nascere anche con qualcosa che nessuno ha promesso, mai a caso: per un influsso [A].** L'influsso è
+  qualcosa che è fluito nel lavoro senza che l'artigiano se ne accorgesse: la magia usata più di una volta per superare un
+  ostacolo, il giorno, una statistica. Dà una possibilità minima, circa 0,1%, che l'oggetto ne prenda la natura
+  (ALGORITMI, A14).
+- Il programma non interpreta le frasi: **conta fatti [I]**. Un passaggio ricorda l'abilità usata, e l'etichetta
+  dell'abilità dice se è magica; il calendario dice il giorno; lo stato dell'artigiano dice il resto. Quando il giocatore
+  lo dice solo a parole, lo segna il Master.
+- Un influsso è una voce del catalogo **[I]**: la condizione che lo fa nascere, quante volte serve, la possibilità, che
+  cosa lascia nell'oggetto. È fatto con i pezzi di sempre (D119), e passive e attive ne ritoccano la possibilità. Ciò che
+  lascia è un pregio, e conta nella rarità.
+- **Fatto con una certa maestria, un oggetto può essere evolutivo [A]** (§12).
+
 ### Passo 7. Dopo
 
 - **Un oggetto finito si può rielaborare [A]**, per esempio per abbassarne i requisiti, con il rischio di romperlo. È un
@@ -281,7 +293,7 @@ non è scritto sulla scheda.
 
 ## 6. Numeri di partenza
 
-Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6 e A13 per il lavoro, A7–A12 per l'oggetto.
+Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6 e A13 per il lavoro, A7–A12, A14 e A15 per l'oggetto.
 Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
 ## 7. Dove il flusso non regge ancora
@@ -391,9 +403,10 @@ Che cosa resta debole:
   3. **la qualità** sull'oggetto;
   4. **il dono**: un talento che agisce su ciò che si crea, e che può anche cambiare le regole del lavoro, per esempio
      la possibilità del difetto: serve un bersaglio nuovo per i modificatori;
-  5. **il vincolo di cessione**: si dona, non si vende;
-  6. l'uso per scontro rispettato dalle passive che scattano su un evento;
-  7. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
+  5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
+  6. **il vincolo di cessione**: si dona, non si vende;
+  7. l'uso per scontro rispettato dalle passive che scattano su un evento;
+  8. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
 - **Per i requisiti:**
   - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di
     Forza; un oggetto può concedere una passiva anche solo se posseduto (D164);
@@ -410,10 +423,10 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1, la 2 e la 6.
+Cambiano il modello la 2 e la 6.
 
-1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
-   *Ipotesi: sì.*
+1. **Scoprire un influsso.** A lavoro finito il giocatore sa che l'oggetto ha preso qualcosa, o lo scopre usandolo?
+   *Ipotesi: lo scopre usandolo; il Master lo vede subito (D354).*
 2. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
@@ -428,7 +441,7 @@ Cambiano il modello la 1, la 2 e la 6.
    (D119).
    *Ipotesi: sì.*
 
-Già risposto dall'autore il 23 e 24/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
@@ -442,3 +455,27 @@ qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i b
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
 sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
+
+## 12. Contratto: gli evolutivi
+
+Detto dall'autore il 24/12. **Non si costruisce ora**: è più lavoro da LLM, ma ciò che si costruisce deve lasciargli posto.
+
+- **Un evolutivo è un oggetto, una classe o un'abilità** con una rarità di base, che può evolvere **usandolo [A]**.
+- Ogni volta che riempie i requisiti di evoluzione sale alla **rarità successiva**, che gli concede **un'abilità sulla base
+  del giocatore [A]**.
+- Un oggetto fatto con una certa maestria può nascere evolutivo **[A]** (ALGORITMI, A15).
+- Senza LLM, ogni evoluzione è una richiesta al Master, che sceglie l'abilità (D13) **[I]**. Il programma mostra quanta forza
+  manca alla rarità successiva (A11) **[I]**.
+
+**Che cosa deve lasciare aperto chi costruisce prima:**
+
+- la copia di un oggetto ha una rarità e abilità sue, diverse dalla definizione (D163);
+- si contano gli usi per copia, e si ricorda da chi e come è stata usata;
+- i requisiti di evoluzione sono dati, uno per gradino di rarità, non codice.
+
+**Da conciliare con le decisioni di oggi:**
+
+- **D18**: un talento sale di rarità spendendo un punto, non usandolo. I talenti non sono fra gli evolutivi nominati.
+- **D2**: per una skill «evoluzione» è già il ramo che si apre a fine ciclo. Servirà un nome diverso.
+- **D66**: l'uso da solo non fa crescere. Qui l'uso riempie dei requisiti e poi decide il Master: va detto se è una deroga.
+- Classi e abilità evolutive hanno bisogno di una rarità sul singolo personaggio: da verificare quando si costruisce.

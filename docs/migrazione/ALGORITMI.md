@@ -31,6 +31,8 @@ flowchart LR
     A9 --> A11
     A5 --> A11
     A11 --> A12[A12 Requisiti suggeriti]
+    A14[A14 Influsso] --> A11
+    A1 --> A15[A15 Nascere evolutivo]
 ```
 
 ## Il lavoro
@@ -168,6 +170,26 @@ flowchart LR
 
 - Solo un suggerimento, da ignorare liberamente: requisiti e potere sono legati solo debolmente **[A]**.
 
+### A14. Influsso
+
+`possibilità = 0,1% per ogni influsso, se il fatto è successo più di una volta nel lavoro`
+
+- Mai a caso, sempre da qualcosa che è entrato nel lavoro **[A]**; 0,1% e «più di una volta» sono l'esempio dell'autore. Un
+  tiro per influsso, a fine lavoro **[I]**. Per ciò che non si ripete (il giorno, una statistica) basta esserci **[I]**.
+- Passive e attive la modificano, come in A5 **[I]**.
+- Quanto è raro: possibilità di vederne almeno uno.
+
+| Lavori fatti | 1 influsso per lavoro | 3 | 10 |
+|---|---|---|---|
+| 100 | 10% | 26% | 63% |
+| 300 | 26% | 59% | 95% |
+
+### A15. Nascere evolutivo
+
+`possibilità = 0 sotto M 10; 1% da M 10 in su`
+
+- Serve una certa maestria **[A]**; soglia e numero **[I]**. Contratto: vedi [flusso](FLUSSO_CRAFTING.md) §12.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -182,4 +204,5 @@ flowchart LR
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
-| 24/12/2026 | tutte | raccolte qui dal flusso del crafting |
+| 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
+| 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
