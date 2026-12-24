@@ -222,6 +222,12 @@ flowchart LR
 - È un suggerimento: la ricetta può chiedere altro (una classe, una statistica, un livello) o niente.
 - Se cambia A1, A2 o A3, va ricalcolato.
 
+### A17. Quanto insegna un lavoro
+
+`usi contati = 1 col bottone, 5 a mano`, prima del rendimento decrescente delle routine (D381)
+
+- A mano si avanza molto più in fretta **[A]**; il 5 **[I]**. Il decrescente si conta sulla ricetta o sul tipo di opera **[I]**.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -238,5 +244,6 @@ flowchart LR
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A17 | nuova: quanto insegna un lavoro |
 | 24/12/2026 | A16 | nuova: requisito di una ricetta |
 | 24/12/2026 | A13 | il malus di stanchezza è modificabile da talenti e da una statistica |

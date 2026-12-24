@@ -36,7 +36,7 @@ flowchart TD
     L --> G
     I -- mi fermo --> M[Qualità e potenza, il Master conferma la rarità]
     M --> N[Oggetto, con i suoi pregi e i suoi difetti]
-    N -- era un'invenzione riuscita --> O[Diventa una mia ricetta]
+    N -- se voglio, con un'altra richiesta --> O[Diventa una ricetta]
 ```
 
 ## 2. I passi, uno per uno
@@ -45,18 +45,23 @@ flowchart TD
 
 | Strada | Quando | Risultato |
 |---|---|---|
-| **Bottone** | conosco la ricetta | riesce sempre **[A]**, a qualità base **[I]** |
-| **A mano, con ricetta** | conosco la ricetta e voglio di più | migliore, o almeno più expertise **[A]**; mai sotto la base **[I]** |
+| **Bottone** | conosco la ricetta | riesce sempre, a qualità base **[A]** |
+| **A mano, con ricetta** | conosco la ricetta e voglio di più | può venire migliore, o con un difetto, e insegna di più **[A]** |
 | **Invenzione** | non c'è ricetta | può fallire **[I]** |
 
 Una ricetta è una richiesta di crafting già accettata: rispettati materiali e passi, l'esito è positivo **[A]**.
 
+- **Che a mano possa venire meglio è un segreto di gioco [A]**: il programma non lo dice in modo esplicito, chi prova lo
+  scopre.
+- **Il difetto è il rischio del lavoro a mano, anche con la ricetta [A].** La ricetta però evita di perdere il progetto
+  **[I]**.
 - **Ogni ricetta può avere un requisito [A]**, e il requisito sale con il valore dell'oggetto, in preziosi o in potenza
   **[A]**. Il programma ne suggerisce uno (ALGORITMI, A16), chi scrive la ricetta lo cambia o lo toglie **[I]**.
 - **Chi non ha una classe di produzione può usare la ricetta, se la ricetta non chiede proprio la classe [A]**, ma può
   fallire **[A]**: tira i passaggi come in un lavoro a mano, con il grado che ha **[I]**. Con Forgia I una ricetta Comune riesce
   nel 73% dei casi; senza nemmeno il grado I non riesce mai.
-- A chi manca il requisito la ricetta non serve; resta un oggetto da vendere o da portare a chi può **[I]**.
+- Chi non ha il requisito non può usare la ricetta **[A]**: la vende, la porta a chi può o la tiene. Il Master può fare
+  un'eccezione **[I]**.
 
 ### Passo 2. Progettare (solo per un'invenzione)
 
@@ -234,9 +239,12 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
   lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
   la fonte è la ricetta o il tipo di opera **[I]**. Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
+- **A mano si avanza molto più in fretta che col bottone [A]** (ALGORITMI, A17).
 - **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
   e lo scambio in denaro, lascia passare il dono; lo mette il Master o l'opera **[I]**.
-- L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
+- **Trasformare una creazione in una ricetta è un altro tipo di richiesta [A]**, non un effetto automatico. Serve a chi
+  vuole insegnare, a chi ha una bottega, a chi vuole aprire una fabbrica. Senza ricetta, chi ha inventato rifà l'opera
+  solo a mano **[I]**. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[I]**.
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
   **[I]** nel modo.
@@ -310,7 +318,7 @@ non è scritto sulla scheda.
 
 ## 6. Numeri di partenza
 
-Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6 e A13 per il lavoro, A7–A12, A14–A16 per l'oggetto.
+Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6 e A13 per il lavoro, A7–A12, A14–A16 per l'oggetto, A17 per la crescita.
 Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
 ## 7. Dove il flusso non regge ancora
@@ -422,8 +430,9 @@ Che cosa resta debole:
      la possibilità del difetto: serve un bersaglio nuovo per i modificatori;
   5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
   6. **il vincolo di cessione**: si dona, non si vende;
-  7. l'uso per scontro rispettato dalle passive che scattano su un evento;
-  8. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
+  7. **la richiesta «fanne una ricetta»**: un tipo nuovo nell'elenco chiuso delle richieste;
+  8. l'uso per scontro rispettato dalle passive che scattano su un evento;
+  9. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
 - **Per i requisiti:**
   - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di
     Forza; un oggetto può concedere una passiva anche solo se posseduto (D164);
@@ -445,7 +454,8 @@ numeri no, stanno in [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
 vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;
-lavorare fa crescere il mestiere come una routine; una ricetta può avere un requisito, che sale con il valore, e chi non ha la
+lavorare fa crescere il mestiere come una routine, a mano molto più che col bottone; farne una ricetta è una richiesta a parte;
+una ricetta può avere un requisito, che sale con il valore, e chi non ha la
 classe la può usare se non è richiesta; un oggetto può portare scritto «si dona, non si vende»;
 due mestieri si aiutano da subito, se è pertinente; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
