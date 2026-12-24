@@ -6643,6 +6643,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 ## D644 — La ricetta è un lavoro già accettato
 
 > **Precisata da D663.** A mano la ricetta fa da preset: riesce sempre solo col bottone.
+>
+> **Precisata da D668.** Quanto tempo e quali materiali chiede il bottone.
 
 - **Una ricetta è una richiesta di creazione che ha sempre esito positivo**, se si rispettano materiali e passi: chi la
   conosce preme un bottone e ottiene l'oggetto a qualità base.
@@ -6677,6 +6679,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 ---
 
 ## D646 — Il lavoro a mano: passaggi, stop e avvisi
+
+> **Precisata da D668.** Un passaggio su un'opera più rara dura di più.
 
 - **Quali passaggi fare e quanti lo decide chi lavora**. Ogni passaggio costa tempo; uno riuscito dà punti alla promessa,
   uno mancato ne toglie.
@@ -6963,5 +6967,18 @@ L'autore (24/12): «Sì, confermo». Precisa D645 e D648.
   non toglie nulla alle altre.
 - **Chi vuole più promesse piene punta più in alto**, e il lavoro è più difficile. Il dono di un talento si aggiunge dopo il
   limite (D648).
+
+---
+
+## D668 — Il tempo e i materiali di un lavoro
+
+L'autore (24/12), sulle quattro proposte: «Sì, tutte». Precisa D644 e D646.
+
+- **I materiali li dice la ricetta**: quali, quanti, e quanti pezzi escono. Sono gli stessi col bottone e a mano: il bottone
+  toglie il rischio di sprecarli, non la spesa.
+- **Il bottone dura quanto ci si metterebbe di solito a mano** per una qualità base. Chi è più bravo fa prima.
+- **Un passaggio su un'opera più rara dura di più**, a mano e col bottone.
+- **Col bottone non si insiste da stanchi**: finita la giornata, il lavoro riprende il giorno dopo da solo, come una routine
+  (D381).
 
 ---

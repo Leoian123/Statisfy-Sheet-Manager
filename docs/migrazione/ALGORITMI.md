@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D667); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D668); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -385,6 +385,31 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 - La base non passa dalle promesse, quindi non ha una difficoltà: la frena il grado che il preset chiede **[A]** (D666), quello di
   A16 per il valore della base.
 
+### A26. Quanto dura un lavoro
+
+`fatica di un passaggio = 2^(gradino dell'ambizione − 1)`: Comune 1, Non comune 2, Raro 4, Epico 8, Unico 16, Leggendario 32,
+Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si regge in un giorno.
+
+`tempo del bottone = passaggi medi a mano per arrivare a 3 punti, con il grado di chi lavora × fatica`, per ogni promessa
+
+| Opera, una promessa | Grado (A16) | Passaggi | Fatica in tutto | Giorni, a 8 al giorno |
+|---|---|---|---|---|
+| Comune | II | 2,5 | 3 | 0,3 |
+| Non comune | III | 3,5 | 7 | 0,9 |
+| Raro | V | 3,6 | 14 | 1,8 |
+| Epico | VII | 4,2 | 33 | 4 |
+| Unico | IX | 7,3 | 117 | 15 |
+| Leggendario | X con tre ausiliarie a X | 3,5 | 112 | 14 |
+| Mitico | XX | 2,5 | 157 | 20 |
+| Divino | XXX | 1,9 | 244 | 31 |
+
+- Che un'opera più rara duri di più, e che il bottone duri quanto la mano, è **[A]** (D668); il raddoppio e il conto **[I]**.
+- Un passaggio che non sta nella giornata continua il giorno dopo. Chi insiste paga il malus di A13 per ogni punto di fatica oltre
+  il limite **[I]**. Col bottone non si insiste **[A]**.
+- In A17 un passaggio insegna quanto la sua fatica **[I]**: altrimenti le opere rare, più lunghe, insegnerebbero meno di chiodi.
+- Vale anche per raccogliere (A23), che è un lavoro.
+- Se cambia A2, A3 o A16, la tabella va rifatta.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -396,7 +421,7 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 5. **Non coperti**: armature, magie, abilità di classe.
 6. **Dividere rende ancora un po'.** Per A8 e A9 un quinto della potenza vale metà del danno: chi divide il posto in tre ha più effetti
    in tutto, ognuno più debole. È la scelta fra specialista e versatile; se al tavolo nessuno fa mai una promessa sola, va
-   rivista (prova su carta, [A013](../artefatti/A013_prova_su_carta_crafting.html)).
+   rivista (prova su carta, [A014](../artefatti/A014_prova_su_carta_crafting.html)).
 
 ## Storia
 
@@ -404,6 +429,7 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A26 | nuova: quanto dura un lavoro, a mano e col bottone |
 | 24/12/2026 | A3, A7 | il limite vale per la somma delle promesse, non per ognuna |
 | 24/12/2026 | A17, A25 | scomporre insegna il mestiere; il preset chiede un grado |
 | 24/12/2026 | A25 | nuova: la base che si impara scomponendo |

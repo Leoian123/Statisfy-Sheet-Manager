@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D667** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D668** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -62,7 +62,9 @@ flowchart TD
 | **A mano, con ricetta** | conosco la ricetta e voglio di più | la ricetta fa da preset: può venire migliore, con un difetto o andare persa, e insegna di più **[A]** (D663) |
 | **Invenzione** | non c'è ricetta | può fallire **[I]** |
 
-Una ricetta è una richiesta di crafting già accettata: rispettati materiali e passi, l'esito è positivo **[A]**.
+Una ricetta è una richiesta di crafting già accettata: rispettati materiali e passi, l'esito è positivo **[A]**. Dice quali
+materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe di solito a mano, e non si insiste da stanchi
+**[A]** (D668; ALGORITMI, A26).
 
 - **Che a mano possa venire meglio è un segreto di gioco [A]**: il programma non lo dice in modo esplicito, chi prova lo
   scopre.
@@ -114,7 +116,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 ### Passo 4. Lavorare
 
-- Ogni passaggio costa tempo **[A]**, e il programma ne tira più d'uno con un gesto solo **[A]**.
+- Ogni passaggio costa tempo **[A]**, di più se l'opera è più rara **[A]** (D668; ALGORITMI, A26), e il programma ne tira più d'uno con un gesto solo **[A]**.
 - **Chi crea mette degli stop dove vuole [A]**, sulle fasi che per lui sono critiche, come i punti di arresto quando si
   cerca un errore in un programma. Il lavoro corre fino allo stop, poi decide lui. L'avviso sotto zero ferma sempre, anche
   senza stop.
@@ -365,8 +367,8 @@ Kelvin punta a eccellente: 9 punti per promessa.
 - **Tenuta:** 5,6 × 80 × 1,25 = **560**: decide la durata, e non abbassa il taglio.
 - **Risultato:** proposta «Raro». Il Master conferma.
 
-È una partita simulata scelta perché contenesse un errore. In 8.000 partite servono di solito 11 passaggi, circa due
-giorni.
+È una partita simulata scelta perché contenesse un errore. In 8.000 partite servono di solito 11 passaggi. I giorni
+della tabella sono di prima di D668: ora un passaggio su un'opera Rara vale 4, e la stessa spada chiede circa una settimana.
 
 ## 5. La prova con un oggetto vero: «La Promessa di Thanatos»
 
@@ -405,7 +407,7 @@ non è scritto sulla scheda.
 
 ## 6. Numeri di partenza
 
-Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6, A13, A18 e A21 per il lavoro, A22 e A23 per usura e materiali, A7–A12, A14–A16 per
+Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6, A13, A18, A21 e A26 per il lavoro, A22 e A23 per usura e materiali, A7–A12, A14–A16 per
 l'oggetto, A17 per la crescita, A19 e A20 per i requisiti, A25 per lo scomporre.
 Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
@@ -418,7 +420,8 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
    in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XX alla Mitica. La Leggendaria sta in
    mezzo, e fra X e XX non c'è nessun grado (D100): vedi §8, tensione 1.
    Il confine però è netto: un gradino sotto si riesce sempre, uno sopra mai o quasi.
-3. **Otto mesi non li riempie nessuna spada.** Servono opere enormi, o un lavoro che renda ancora dopo il capolavoro.
+3. **Otto mesi su una spada: risolto** dalla durata dei passaggi (D668). Un'Unica con tre promesse chiede circa un mese e mezzo; un
+   capolavoro Mitico con tre promesse, circa sette mesi (A26).
 4. **Scegliere l'abilità migliore è ovvio.** Le scelte vere sono che cosa promettere, quanto lavorare, se insistere da
    stanchi e a chi chiedere aiuto.
 5. **La potenza non è il prezzo.** Se lo diventasse, chi ha solo una statistica enorme si arricchirebbe subito.
@@ -540,7 +543,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D667. Resta aperto:
+Ciò che ha detto è in D643–D668. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
@@ -567,7 +570,7 @@ qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i b
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
 sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
-La scheda da stampare è [A013](../artefatti/A013_prova_su_carta_crafting.html).
+La scheda da stampare è [A014](../artefatti/A014_prova_su_carta_crafting.html).
 
 **Dopo l'MVP: di che cosa è fatto un mestiere.** Uno studio, chiesto dall'autore il 24/12, che scomponga ogni mestiere nelle
 sue parti e ci applichi il principio di Pareto, per limitare i tuttologi. Fino ad allora valgono i tre gradini di A18.
