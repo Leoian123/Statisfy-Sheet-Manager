@@ -224,6 +224,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
   precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro, e l'oggetto
   risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[I]**.
+- **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
+  lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
+  la fonte è la ricetta o il tipo di opera **[I]**. Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
 - L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -427,22 +430,20 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1 e la 4.
+Cambiano il modello la 1 e la 3.
 
 1. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-2. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
-   progresso in blocco (D66, D381, D541)?
-   *Ipotesi: sì. Non serve un'eccezione a D66.*
-3. **Chi non ha una classe di produzione** può usare una ricetta trovata?
+2. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
-4. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
+3. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
-vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;
+lavorare fa crescere il mestiere come una routine; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
