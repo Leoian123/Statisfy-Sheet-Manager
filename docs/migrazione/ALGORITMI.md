@@ -33,6 +33,8 @@ flowchart LR
     A11 --> A12[A12 Requisiti suggeriti]
     A14[A14 Influsso] --> A11
     A1 --> A15[A15 Nascere evolutivo]
+    A11 --> A16[A16 Requisito di una ricetta]
+    A3 --> A16
 ```
 
 ## Il lavoro
@@ -205,6 +207,20 @@ flowchart LR
 
 - Serve una certa maestria **[A]**; soglia e numero **[I]**. Contratto: vedi [flusso](FLUSSO_CRAFTING.md) §12.
 
+### A16. Requisito suggerito di una ricetta
+
+`rarità di riferimento = la più alta fra quella del valore in corone (D521) e quella della forza (A11)`
+
+| Riferimento | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
+|---|---|---|---|---|---|---|---|---|
+| Grado nel mestiere | II | III | V | VII | IX | X con tre ausiliarie a X | XX | XXX |
+
+- Il requisito sale con il valore dell'oggetto, in preziosi o in potenza **[A]**. Corone e forza hanno le stesse soglie,
+  quindi si confrontano da sole: un anello d'oro inutile in battaglia chiede comunque un buon orafo.
+- Il grado è il primo con cui il lavoro a mano, insistendo, riesce almeno 85 volte su 100 **[I]**.
+- È un suggerimento: la ricetta può chiedere altro (una classe, una statistica, un livello) o niente.
+- Se cambia A1, A2 o A3, va ricalcolato.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -221,4 +237,5 @@ flowchart LR
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A16 | nuova: requisito di una ricetta |
 | 24/12/2026 | A13 | il malus di stanchezza è modificabile da talenti e da una statistica |
