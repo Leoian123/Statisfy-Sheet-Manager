@@ -133,8 +133,22 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   altri* **[A]**. Moltiplicarle per la maestria è **[I]**, sul modello dei miracoli (D67).
 - La **qualità** di una promessa viene dai suoi punti. L'oggetto intero porta il nome della qualità più bassa: è un
   capolavoro solo se lo è in tutto **[I]**.
-- La promessa più potente propone la **rarità**, sulla scala che il gioco usa già per il valore degli oggetti; il
-  Master conferma (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
+- **La rarità ha un calcolo di base: un braccio di ferro fra pregi e difetti [A].** I pregi sono ciò che l'oggetto dà:
+  danno, punti, abilità passive e attive concesse. La formula **[I]**:
+
+> **Forza dell'oggetto = somma delle potenze dei pregi. Ogni difetto dimezza il pregio che ha guastato.**
+
+| Forza | 10 | 50 | 250 | 1.250 | 6.250 | 31.250 | 156.250 | 781.250 |
+|---|---|---|---|---|---|---|---|---|
+| Da qui è | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
+
+- Le soglie sono le stesse del valore in corone (D521). Cinque pregi uguali valgono un gradino di rarità in più **[I]**.
+- La potenza si può leggere **al contrario**, da ciò che l'oggetto fa: danno 310 vale 11.300, +40% al primo colpo vale
+  6.250. Così lo stesso conto funziona su un oggetto trovato o scritto a mano **[I]**.
+- Un'abilità senza numeri (per esempio «nessun requisito») non ha una potenza che si calcola: chi approva dice a quale
+  rarità vale, e il conto usa quella **[I]**.
+- I requisiti non entrano nel conto: potere e requisiti sono legati solo debolmente **[I]**.
+- Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
 - **Ogni opera ha un limite alla potenza che può accogliere [A]**: un chiodo poco, una spada di più. Il limite è
@@ -149,6 +163,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Requisiti e potere sono legati solo debolmente [A]**: di solito chi chiede di più può dare di più, ma nessuna formula
   ricava l'uno dall'altro. Il legame può anche non esserci: un'arma potente può non chiedere nulla. Superare il requisito non migliora l'oggetto: uno stuzzicadenti resta uno stuzzicadenti,
   qualunque sia la statistica di chi lo impugna.
+- Fra i requisiti c'è anche il **livello**: il programma ha già il campo, facoltativo come gli altri. Serve a una cosa che
+  le statistiche non fanno: gli oggetti indossati alzano le statistiche ma non il livello, quindi ferma chi si arrampica da
+  un pezzo al successivo (§8) **[I]**.
 - Il programma può suggerire un requisito dalla rarità, da ignorare liberamente **[I]**.
 - **Le discrepanze sono gioco, non errori da correggere [A].** Il requisito è un dato dell'oggetto, e cambia in molti modi:
   - **rielaborare**: un fabbro prende una spada e ne abbassa i requisiti, rischiando di romperla;
@@ -256,7 +273,10 @@ non è scritto sulla scheda.
 2. **La potenza deve dire anche quanto vale un effetto.** I passi del §6 sono tarati su questa lancia: a potenza 11.250
    (gradino 5,4) il programma proporrebbe +43% al primo colpo, soglia 16% e +16 alle prove. La scheda dice 40, 15 e 15.
    È una taratura su un caso solo, non una conferma: serve provarla su altri oggetti nati al tavolo.
-3. Una promessa poetica non dice da sola con che cosa si risolve: quale abilità serva per «come una prima parola
+3. **La rarità torna.** Danno 310 (11.300) più tre effetti da 6.250 fanno circa 30.000: **Unico**, come dice la scheda, e
+   appena sotto il Leggendario. Con un difetto sul danno scende a 24.400, sempre Unico. Se avesse solo il danno, un difetto
+   la porterebbe da Unico a Epico. Durabilità e Memoria Intatta non sono contate.
+4. Una promessa poetica non dice da sola con che cosa si risolve: quale abilità serva per «come una prima parola
    d'amore» lo decide il Master quando approva.
 
 ## 6. Numeri di partenza
@@ -275,6 +295,8 @@ Tutti **[I]** e modificabili dal Master (D26).
 | Ambizione | una rarità: il limite è un soffio sotto la potenza in cui comincia quella dopo |
 | Difficoltà proposta | 30 + 20 per gradino dell'ambizione: Comune 50, Raro 90, Unico 130, Leggendario 150 |
 | Requisito suggerito | Comune 10, Non comune 125, Raro 300, Epico 600, Unico 1.000, Leggendario 1.500, Mitico 2.000: solo un punto di partenza |
+| Livello suggerito | Comune 1, Non comune 25, Raro 60, Epico 120, Unico 200, Leggendario 300, Mitico 400, Divino 500: le fasce che il gioco usa già; solo un punto di partenza |
+| Peso di un difetto nella rarità | dimezza la potenza del pregio che ha guastato |
 | Progetto perso | a −3 punti, o con un passaggio mancato di 40 o più (critico negativo) |
 | Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
 | Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
@@ -341,7 +363,7 @@ Che cosa resta debole:
 
 - **La scala.** I punti di un pezzo aiutano a equipaggiare il successivo (D177 esclude solo i punti del pezzo stesso). Con
   15 pezzi tutti sulla stessa statistica e chi li regala, da 160 si arriva ai Rari, ma da 560 si sale fino ai Divini. Con 5 pezzi no: da 560 ci si ferma agli Epici, da 1.000 agli Unici. Se
-  capita, si contano solo le statistiche senza oggetti: cambierebbe D177.
+  capita, si contano solo le statistiche senza oggetti (cambierebbe D177), oppure si mette un requisito di livello.
 - **Il limite dell'opera ferma anche la statistica**: un grado X con materiale raro non migliora più il suo capolavoro
   Unico oltre 694. Da lì la statistica fa risparmiare materiali e passaggi; per salire serve più mestiere.
 - Armature, magie e abilità di classe non sono provate.
@@ -415,7 +437,8 @@ Cambiano il modello la 1, la 2, la 3 e la 7.
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
 2. **La potenza.** Una per promessa, con un limite per ogni opera (detto dall'autore il 23/12). Restano da confermare la
-   formula, maestria × statistica × materiale × qualità, e la rarità proposta e confermata dal Master?
+   formula, maestria × statistica × materiale × qualità, e il conto della rarità (somma dei pregi, un difetto dimezza il suo),
+   che vale anche per gli oggetti trovati?
    *Ipotesi: sì.*
 3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
@@ -435,6 +458,7 @@ Già risposto dall'autore il 23 e 24/12: un talento può agire su ciò che si cr
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
+la rarità ha un calcolo di base, un braccio di ferro fra pregi e difetti;
 un lavoro andato male danneggia o perde l'oggetto secondo quanto va male, creato o rielaborato che sia: prima ci sono degli
 avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non lascia scelta; chi scende sotto zero
 tira a fine lavoro un difetto, con una possibilità che di base è 100% e che passive e attive ritoccano; il difetto abbassa la
