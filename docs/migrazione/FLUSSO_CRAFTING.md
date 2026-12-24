@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D658** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D659** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -11,7 +11,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | passaggi, stop, avvisi, stanchezza | D646 | crescita del mestiere | D652 |
 | difetto | D647 | «si dona, non si vende» | D653 |
 | potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657; D655 |
-| costo di un'opera | D656 | per chi è l'oggetto, e la difficoltà | D658 |
+| costo di un'opera | D656 | per chi è l'oggetto, e la difficoltà | D658, D659 |
 
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
@@ -102,7 +102,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 - È una richiesta, come per un incantesimo improvvisato (D13, D543) **[A]**. Non blocca il gioco.
 - Il programma propone la **difficoltà** dall'ambizione e dalla fascia di chi userà l'oggetto **[A]**: più l'oggetto rende
-  oltre quella fascia, più è duro. Tecniche, materiali e processi migliori la scontano **[A]** (ALGORITMI, A21). Il Master la corregge per ogni promessa e dice quali abilità sono
+  oltre quella fascia, più è duro. Tecniche, materiali e processi migliori scontano solo quel sovrappiù: la
+  base la affronta la maestria **[A]** (D659; ALGORITMI, A21). Il Master la corregge per ogni promessa e dice quali abilità sono
   ammesse **[I]**.
 - Se manca qualcosa può aggiungerlo, fare una domanda, o tenerlo per dopo: la porta che un giorno non chiude più **[A]**.
 - Non serve un LLM: il programma confronta scelte e dati, non legge il racconto **[I]**.
@@ -162,6 +163,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 5. Stancarsi
 
 - La Vitalità dice quanti passaggi si reggono in un giorno; l'artigiano combatte la stanchezza oltre al tempo **[A]**.
+- **Una buona bottega fa fare più passaggi al giorno [A]** (D659): il lavoro non diventa più facile, finisce prima.
 - Oltre il limite si può insistere, con un malus che si somma; un talento o una statistica, come una futura Forza di
   volontà, lo riducono **[A]** (ALGORITMI, A13). La stanchezza è uno status che il riposo toglie
   (D56) **[I]**.
@@ -172,6 +174,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 - **Ogni promessa ha la sua potenza [A].** Il taglio decide il danno, la tenuta decide la durata. La più debole è il
   punto in cui l'oggetto cede, non il limite di tutto il resto.
+- **Un materiale ha due qualità distinte [A]** (D659): quanto è **potente**, che entra qui, e quanto è **lavorabile**, che aiuta a
+  far stare l'oggetto in una fascia bassa (A21). L'osso di drago può essere potente e ostinato, il mithril leggero e docile
+  (esempi **[I]**): si sceglie secondo chi userà l'oggetto, non il più caro.
 - Le statistiche contano senza tetto, anche oltre 1000: non dicono *se* ci riesci, ma *quanto lo fai meglio degli
   altri* **[A]**. Moltiplicarle per la maestria è **[I]**, sul modello dei miracoli (D67).
 - La **qualità** di una promessa viene dai suoi punti. **Un capolavoro è il risultato migliore che quel progetto poteva
@@ -445,7 +450,7 @@ Che cosa resta debole:
 
 | Idea | Perché è caduta |
 |---|---|
-| Tabella delle proprietà dei materiali da compilare prima | troppo lavoro per il Master (primo dibattito) |
+| Tabella delle proprietà dei materiali da compilare prima | troppo lavoro per il Master (primo dibattito). Restano due sole qualità (D659), e un materiale senza valori è normale in tutte e due |
 | Tre fasi uguali per tutto | i passaggi li decide chi progetta |
 | Ogni passaggio più difficile del precedente | l'autore preferisce il caso che si riduce con la maestria |
 | Un errore vale zero | bastava insistere per arrivare al capolavoro |
@@ -495,7 +500,7 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D658. Resta aperto:
+Ciò che ha detto è in D643–D659. Resta aperto:
 
 1. **Il calcolo del bottino** e **come si misura la forbice** (D654). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).

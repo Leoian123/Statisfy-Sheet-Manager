@@ -6798,6 +6798,8 @@ L'autore (24/12), fra una fascia per oggetto e una per ogni classe: «Una, con i
 
 ## D658 — Un progetto parte da chi userà l'oggetto
 
+> **Precisata da D659.** Lo sconto agisce solo su ciò che supera la fascia di chi userà l'oggetto.
+
 L'autore (24/12): «quale artigiano produce uno strumento inutilizzabile?». Una spada non deve avere l'attacco più alto, «ma
 fare bene quello che fa nella sua fascia di requisiti». Precisa D645 e D649.
 
@@ -6806,5 +6808,20 @@ fare bene quello che fa nella sua fascia di requisiti». Precisa D645 e D649.
 - **La difficoltà guarda anche alla fascia di chi userà l'oggetto**, non solo alla potenza: la stessa potenza è più difficile
   da mettere in mano a chi è più in basso.
 - **La difficoltà si può scontare** «con tecniche migliori, materiali migliori e processi migliori».
+
+---
+
+## D659 — La maestria e i mezzi non competono
+
+L'autore (24/12), sullo sconto di D658: il TRIZ «ti dirà di staccare le due cose e di non farle competere». Alle tre
+separazioni proposte ha risposto: «Sì, registra tutte e tre».
+
+- **La difficoltà ha due parti.** La base dice quanto è difficile un'opera di quella potenza, e la affronta solo la maestria.
+  Il sovrappiù dice quanto è difficile farla stare nella fascia di chi la userà: tecnica, materiale e processo migliori
+  scontano solo quello.
+- **Una buona bottega fa risparmiare tempo**: con attrezzi migliori si fanno più passaggi al giorno, su qualunque lavoro.
+  Non rende il lavoro più facile.
+- **Un materiale ha due qualità distinte**: quanto è potente, cioè quanto alza ciò che l'oggetto fa, e quanto è lavorabile,
+  cioè quanto aiuta a farlo stare in una fascia bassa. Può avere l'una senza l'altra.
 
 ---

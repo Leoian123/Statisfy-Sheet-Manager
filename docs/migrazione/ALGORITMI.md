@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D658); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D659); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -113,11 +113,12 @@ flowchart LR
 
 ### A13. Passaggi al giorno e stanchezza
 
-`passaggi al giorno = 4 + 2 × log₂(Vitalità ÷ 10)`
+`passaggi al giorno = (4 + 2 × log₂(Vitalità ÷ 10)) × bottega`, con `bottega` = 1 normale, 1,25 buona, 1,5 eccellente
 
 `malus al tiro = (passaggi oltre il limite) × malus di stanchezza`, dove `malus di stanchezza = 10`, modificabile
 
 - La Vitalità decide i passaggi, si può insistere oltre il limite con un malus che cresce **[A]**; la curva e il 10 **[I]**. Vitalità 10 → 4, 100 → circa 11, 1.000 → circa 17.
+- La bottega dà tempo e non facilità **[A]** (D659); i suoi valori **[I]**. Vitalità 100: 11 passaggi, 16 in una bottega eccellente.
 - **Il 10 si tratta con un talento o con una statistica [A].** È un valore derivato del catalogo, come la precisione
   (D412): i talenti lo cambiano con i modificatori (D17), e una statistica entra nella sua formula come dato, senza codice
   **[I]**.
@@ -138,7 +139,7 @@ flowchart LR
 
 `P = min(limite, M × statistica × materiale × qualità)`
 
-- Materiale: comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite **[A]**; alzare di una rarità
+- Materiale, cioè quanto è potente (la lavorabilità sta in A21): comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite **[A]**; alzare di una rarità
   vale × 5 **[I]**, ed è roba da talenti Unici in su **[A]**.
 - Una potenza per promessa, statistica senza tetto **[A]**; il prodotto **[I]**, sul modello dei miracoli (D67).
 - Esempio: M 6, statistica 250, capolavoro, materiale comune → 2.250.
@@ -315,7 +316,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 - Che la difficoltà guardi alla fascia di chi lo userà è **[A]** (D658); la formula e i numeri **[I]**. Chi sta più in alto non
   rende il lavoro più facile: c'è solo il sovrappiù.
 - **Lo sconto [A]**: tecnica, materiale e processo migliori tolgono 2 al peso ciascuno, quindi da 20 fino a 14 **[I]**. Sconta
-  solo il sovrappiù, non la difficoltà di base **[I]**. È un valore modificabile da passive e attive (D17), come il malus di A13.
+  solo il sovrappiù: la base la affronta la maestria **[A]** (D659). È un valore modificabile da passive e attive (D17), come il malus di A13.
 - Il «livello del requisito» qui è quello suggerito da A12 (circa il 40% dei punti liberi) **[I]**, non il primo possibile.
 
 | Opera | Per chi | Difficoltà | Con tutti gli sconti | Chi ci riesce |
@@ -330,7 +331,8 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 | Mitica | livello 10 | 282 | 249 | nessuno; con gli sconti solo un XXX con tre ausiliarie a XXX |
 
 - 6.000 prove per caso, insistendo sempre. Resta il confine netto di A3.
-- Il materiale conta già nella potenza (A7): qui conta una seconda volta, da tenere d'occhio.
+- Del materiale qui conta solo quanto è **lavorabile**; quanto è potente sta in A7 **[A]** (D659). Sono due valori separati, e un
+  materiale che non li ha scritti è normale: × 1 di potenza, nessuno sconto **[I]**.
 - Se cambia: A16 e le percentuali del flusso per oggetti fuori fascia.
 
 ## Punti deboli da guardare quando si rifà la matematica
@@ -349,6 +351,7 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A7, A13, A21 | separati la maestria e i mezzi: sconto solo sul sovrappiù, bottega sul tempo, materiale potente o lavorabile |
 | 24/12/2026 | A21, A3 | nuova: la difficoltà guarda alla fascia di chi userà l'oggetto |
 | 24/12/2026 | A19, A20 | nuove: bilancio di punti, livello di un requisito |
 | 24/12/2026 | A18 | nuova: compatibilità fra abilità, sul modificatore del tiro |
