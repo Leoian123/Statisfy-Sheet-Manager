@@ -174,6 +174,7 @@ flowchart LR
 |---|---|---|---|---|---|---|---|---|
 | Rarità | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
 
+- Vale per ciò che si crea; il bottino ha un calcolo a sé **[A]**, da progettare.
 - Un braccio di ferro fra pregi e difetti **[A]**; la formula **[I]**, presa così per ora dall'autore (24/12).
 - Danno ed effetti si riportano a potenza con le formule al contrario di A8 e A9. Per un'abilità senza numeri, chi approva
   dice a quale rarità vale. I requisiti non contano. Il Master conferma (D10).
@@ -254,6 +255,45 @@ flowchart LR
 
 - La potenza del fabbro resta un sesto di quella dell'orafo VI: a parità di statistica, meno di metà nei punti (A8, A10).
 
+### A19. Bilancio di punti di un personaggio
+
+`bilancio(L) = 60 + 14 × (L − 1)`: 4 statistiche da 10 e 20 punti liberi alla creazione, poi +1 a ognuna e 10 liberi a livello **[A]**
+
+- Una statistica in più dà +1 a livello da quando si sblocca **[A]**. I numeri vengono dalle regole del programma.
+- Una statistica sola: al minimo `9 + L`, senza investirci; al massimo `30 + 11 × (L − 1)`.
+
+| Livello | Bilancio | Una statistica, minimo | Massimo | Quinta statistica dal livello 1 |
+|---|---|---|---|---|
+| 1 | 60 | 10 | 30 | — |
+| 50 | 746 | 59 | 569 | +49 (7%) |
+| 100 | 1.446 | 109 | 1.119 | +99 (7%) |
+| 200 | 2.846 | 209 | 2.219 | +199 (7%) |
+
+- Non conta oggetti, titoli e status. Il totale a parità di livello è uguale per tutti: a distinguere le persone è **come lo
+  dividono**. Il profilo tipico di una classe è quindi una ripartizione dei punti liberi (per esempio Forza 60%, Vitalità 25%,
+  Destrezza 15%), non una media di totali **[I]**.
+
+### A20. Livello di un requisito, e la forbice
+
+`livello del requisito = il primo livello a cui qualcuno può soddisfare tutti i requisiti insieme`:
+il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L − 1)`
+
+`forbice = livello a cui l'oggetto rende − livello del requisito`
+
+- La forbice fra efficienza e requisiti è dell'autore **[A]**; misurarla in livelli è una **proposta [I]**, da confermare.
+- Lo stesso conto con il profilo di una classe dice da che livello **quella** classe lo usa:
+
+| Requisito | Chiunque, al minimo | Guerriero (60% Forza) | Mago (70% Intelligenza) |
+|---|---|---|---|
+| Forza 1.000 | 90 | 141 | 991 |
+| Forza 500 e Destrezza 500 | 81 | 196 | 491 |
+| Forza 500 e Intelligenza 500 | 81 | 491 | 491 |
+| Intelligenza 1.000 | 90 | 991 | 123 |
+
+- La somma dei requisiti non basta: quattro casi da 1.000 in tutto, e livelli molto diversi.
+- Un requisito fisso si consuma da solo: Intelligenza 50 ferma un guerriero solo fino al livello 41.
+- Da rivedere: in A12 le statistiche suggerite per un Unico (1.000) si raggiungono dal livello 90, il livello suggerito è 200.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -270,6 +310,7 @@ flowchart LR
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A19, A20 | nuove: bilancio di punti, livello di un requisito |
 | 24/12/2026 | A18 | nuova: compatibilità fra abilità, sul modificatore del tiro |
 | 24/12/2026 | A17 | nuova: quanto insegna un lavoro |
 | 24/12/2026 | A16 | nuova: requisito di una ricetta |

@@ -158,8 +158,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   punto in cui l'oggetto cede, non il limite di tutto il resto.
 - Le statistiche contano senza tetto, anche oltre 1000: non dicono *se* ci riesci, ma *quanto lo fai meglio degli
   altri* **[A]**. Moltiplicarle per la maestria è **[I]**, sul modello dei miracoli (D67).
-- La **qualità** di una promessa viene dai suoi punti. L'oggetto intero porta il nome della qualità più bassa: è un
-  capolavoro solo se lo è in tutto **[I]**.
+- La **qualità** di una promessa viene dai suoi punti. **Un capolavoro è il risultato migliore che quel progetto poteva
+  dare [A]**, non la cosa migliore del mondo: anche un chiodo può esserlo. L'oggetto intero porta il nome della qualità
+  più bassa fra le sue promesse **[I]**.
 - **La rarità ha un calcolo di base: un braccio di ferro fra pregi e difetti [A].** I pregi sono ciò che l'oggetto dà:
   danno, punti, abilità passive e attive concesse. La formula **[I]**:
 
@@ -171,10 +172,14 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 
 - Le soglie sono le stesse del valore in corone (D521). Cinque pregi uguali valgono un gradino di rarità in più **[I]**.
 - La potenza si può leggere **al contrario**, da ciò che l'oggetto fa: danno 310 vale 11.300, +40% al primo colpo vale
-  6.250. Così lo stesso conto funziona su un oggetto trovato o scritto a mano **[I]**.
+  6.250. Così il conto funziona anche su un oggetto
+  scritto a mano **[I]**.
 - Un'abilità senza numeri (per esempio «nessun requisito») non ha una potenza che si calcola: chi approva dice a quale
   rarità vale, e il conto usa quella **[I]**.
-- I requisiti non entrano nel conto: potere e requisiti sono legati solo debolmente **[I]**.
+- **Il bottino ha un calcolo a sé [A]**, da progettare. In comune con ciò che si crea ha le **fasce della forbice** fra
+  efficienza e requisiti: quanto l'oggetto rende come arma, armatura, oggetto o pozione, contro quanto chiede per usarlo
+  **[A]** (ALGORITMI, A19 e A20).
+- I requisiti non entrano nel conto della rarità: potere e requisiti sono legati solo debolmente **[I]**.
 - Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
@@ -183,7 +188,10 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Il limite non è fisso per tipo: lo sceglie chi progetta, con l'**ambizione** dell'opera, e più è alto più le promesse
   sono difficili **[A]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
   nascerebbe mai. Il Master lo conferma quando approva **[I]**.
-- Il dono di un talento si aggiunge dopo il limite **[I]**.
+- **A mano non c'è altro limite che quello di una progettazione sbagliata [A]**: l'ambizione la sceglie chi progetta, e può
+  sceglierla alta quanto vuole.
+- Il dono di un talento si aggiunge dopo il limite **[A]**. Un talento che alza la rarità di un gradino netto è roba da
+  **Unico in su [A]**.
 - **Un oggetto ha requisiti e statistiche sue, come nei giochi classici [A].** I requisiti dicono di che cosa c'è bisogno
   per **equipaggiarlo**: chi non li ha non lo equipaggia, chi li ha lo usa intero. Oggi il programma li mostra e non
   vieta nulla (D10, D30): qui cambia.
