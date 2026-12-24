@@ -197,6 +197,9 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - Un influsso è una voce del catalogo **[I]**: la condizione che lo fa nascere, quante volte serve, la possibilità, che
   cosa lascia nell'oggetto. È fatto con i pezzi di sempre (D119), e passive e attive ne ritoccano la possibilità. Ciò che
   lascia è un pregio, e conta nella rarità.
+- **Che cosa ne vede il giocatore [A]:** un aumento di statistica finisce nel mucchio, sommato agli altri numeri, e nessuno
+  lo segnala; un'abilità in più si legge nella descrizione dell'oggetto, ma non da dove viene. L'origine la vede il
+  Master (D354) **[I]**.
 - **Fatto con una certa maestria, un oggetto può essere evolutivo [A]** (§12).
 
 ### Passo 7. Dopo
@@ -423,25 +426,24 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 2 e la 6.
+Cambiano il modello la 1 e la 5.
 
-1. **Scoprire un influsso.** A lavoro finito il giocatore sa che l'oggetto ha preso qualcosa, o lo scopre usandolo?
-   *Ipotesi: lo scopre usandolo; il Master lo vede subito (D354).*
-2. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
+1. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-3. **La stanchezza.** Si può insistere oltre il limite?
+2. **La stanchezza.** Si può insistere oltre il limite?
    *Ipotesi: sì, a proprio rischio.*
-4. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
+3. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
    progresso in blocco (D66, D381, D541)?
    *Ipotesi: sì. Non serve un'eccezione a D66.*
-5. **Chi non ha una classe di produzione** può usare una ricetta trovata?
+4. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
-6. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
+5. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
 
-Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
+vede l'effetto ma non l'origine; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
