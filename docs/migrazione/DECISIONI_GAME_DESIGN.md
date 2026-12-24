@@ -6645,6 +6645,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 > **Precisata da D663.** A mano la ricetta fa da preset: riesce sempre solo col bottone.
 >
 > **Precisata da D668.** Quanto tempo e quali materiali chiede il bottone.
+>
+> **Precisata da D670 e D671.** Una promessa mantenuta sblocca la sua ricetta, e una ricetta si può migliorare.
 
 - **Una ricetta è una richiesta di creazione che ha sempre esito positivo**, se si rispettano materiali e passi: chi la
   conosce preme un bottone e ottiene l'oggetto a qualità base.
@@ -6664,6 +6666,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 > **Precisata da D658.** La difficoltà guarda anche a chi userà l'oggetto.
 >
 > **Precisata da D665.** Più è forte l'oggetto scomposto, migliore è la base del preset.
+>
+> **Precisata da D669.** Un'opera è fatta di pezzi, ognuno con la sua abilità.
 
 - **Un progetto parte da un preset di base**: «il progetto spada avrà tutte le caratteristiche di una spada più le
   promesse».
@@ -6681,6 +6685,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 ## D646 — Il lavoro a mano: passaggi, stop e avvisi
 
 > **Precisata da D668.** Un passaggio su un'opera più rara dura di più.
+>
+> **Precisata da D669 e D670.** Se va male si perde il pezzo, non l'opera; e provare rende più facile riprovare.
 
 - **Quali passaggi fare e quanti lo decide chi lavora**. Ogni passaggio costa tempo; uno riuscito dà punti alla promessa,
   uno mancato ne toglie.
@@ -6902,6 +6908,8 @@ contratto per l'eventuale creazione di oggetti modificati però per il post mvp�
 
 ## D663 — Quando un lavoro va male
 
+> **Precisata da D669.** Si perde solo il pezzo andato male.
+
 L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D646 e D647.
 
 - **Chi lavora a mano con una ricetta la usa come preset**: «è comunque un lavoro a mano». Vale tutto ciò che vale per il
@@ -6944,6 +6952,8 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
 
 ## D666 — Che cosa resta dopo un lavoro
 
+> **Precisata da D670.** Un pezzo risolto ha già la sua ricetta.
+
 L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D652, D653 e D665.
 
 - **Anche un preset chiede un grado**, che sale con il suo valore, come una ricetta (D644). Chi non lo ha possiede il preset e
@@ -6980,5 +6990,45 @@ L'autore (24/12), sulle quattro proposte: «Sì, tutte». Precisa D644 e D646.
 - **Un passaggio su un'opera più rara dura di più**, a mano e col bottone.
 - **Col bottone non si insiste da stanchi**: finita la giornata, il lavoro riprende il giorno dopo da solo, come una routine
   (D381).
+
+---
+
+## D669 — L'unità del crafting è il pezzo
+
+L'autore (24/12): «l'unità non è il sistema di crafting ma la promessa, di conseguenza il crafting diviene un insieme di
+passaggi». Sulla proposta che ne è venuta: «Sì, registra tutto». Precisa D645, D646 e D663.
+
+- **Un'opera è un insieme di pezzi.** Un pezzo è un gruppo di passaggi con uno scopo: una promessa da mantenere, oppure una
+  parte da fare in un modo diverso dal solito.
+- **L'abilità di un pezzo la dice il modo in cui lo si fa, non l'oggetto**: «il manico è woodcarving mentre la lama è smith».
+  Chi non sa forgiare fa il manico e compra la lama.
+- **La base resta un blocco solo**: se ne stacca un pezzo soltanto per farlo diversamente. Unire i pezzi non chiede tiri.
+- **Se un pezzo va male si perde solo quello**, con i suoi materiali.
+- **Il pezzo è il fondo.** Il Master lo capisce e lo approva una volta; da lì il programma lo riusa senza sapere che cosa
+  significa. Il motivo per cui funziona è racconto: servirebbe «un modello semantico», e non si costruisce.
+
+---
+
+## D670 — Provare sblocca la promessa, la promessa sblocca la ricetta
+
+L'autore (24/12): «provare sblocca la promessa, una promessa sblocca la ricetta una ricetta si può riprovare all'infinito. Di
+conseguenza il gioco del crafter diventa scoprire queste promesse, ottimizzarle e sviluppare il modo migliore per fare
+qualcosa». Precisa D644, D646 e D666.
+
+- **Chi mantiene una promessa ha la ricetta di quel pezzo**, e lo rimette in altre opere senza tirare, con i suoi materiali, il
+  suo tempo e il suo posto (D667). Si tira solo ciò che è nuovo.
+- **Fallire insegna**: ogni tentativo perso rende un po' più facile il prossimo sullo stesso pezzo, fino a un tetto. Il
+  programma conta i tentativi, non le cause.
+
+---
+
+## D671 — Una ricetta si migliora per versioni
+
+L'autore (24/12), sulle due regole proposte: «Vanno bene tutte e due». Precisa D644.
+
+- **Una versione migliora una voce e ne peggiora un'altra**, scelte da chi lavora: tempo, materiali, grado richiesto, requisiti
+  dell'oggetto, qualità. Il programma non chiede il perché.
+- **Per averle tutte e due serve una scoperta**: un altro materiale, un'altra abilità, un altro modo di fare il pezzo.
+- **La qualità del bottone sale solo fin dove chi lavora è già arrivato a mano.**
 
 ---

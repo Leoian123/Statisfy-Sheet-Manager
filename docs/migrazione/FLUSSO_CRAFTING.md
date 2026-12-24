@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D668** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D671** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -12,7 +12,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | difetto | D647 | «si dona, non si vende» | D653 |
 | potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657, D662; D655 |
 | costo di un'opera | D656 | per chi è l'oggetto, e la difficoltà | D658, D659 |
-| materiali e usura | D660, D661 | | |
+| materiali e usura | D660, D661 | pezzi, ricette dei pezzi, versioni | D669, D670, D671 |
 
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
 validi l'inventario di ciò che c'è già (§1) e la regola del costo (§4).
@@ -22,8 +22,8 @@ Ogni regola porta un segno:
 - **[A]** l'ha detta l'autore;
 - **[I]** è un'ipotesi di chi assiste: non è confermata, anche se nessuno l'ha contestata.
 
-**In breve.** Chi crea dice che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere con
-un'abilità e con del tempo. I tiri dicono quanto bene è fatta; maestria, statistica e materiale dicono quanto è potente.
+**In breve.** Un'opera è fatta di pezzi **[A]** (D669). Chi crea dice che cosa ogni pezzo deve saper fare: è un problema da
+risolvere con un'abilità e con del tempo. Provare lo risolve, risolverlo dà la ricetta, e la ricetta si riusa e si migliora **[A]** (D670, D671). I tiri dicono quanto bene è fatta; maestria, statistica e materiale dicono quanto è potente.
 Ogni promessa ha la sua potenza, finché l'opera ha posto: poi le promesse se lo dividono **[A]** (D667).
 
 ---
@@ -36,12 +36,12 @@ flowchart TD
     B -- sì, premo il bottone --> C[Passa il tempo, i materiali spariscono]
     C --> D[Oggetto della ricetta, qualità base. Riesce sempre]
     B -- sì, lo faccio a mano --> G
-    B -- no, lo invento --> E[Dico per chi è, scrivo le promesse, scelgo i materiali]
+    B -- no, lo invento --> E[Dico per chi è, scelgo i pezzi pronti e quelli nuovi]
     E --> F[Il Master approva: difficoltà e abilità ammesse]
-    F --> G[Scelgo una promessa e quanto lavorare]
+    F --> G[Scelgo un pezzo nuovo e quanto lavorare]
     G --> H[Il programma tira: ogni passaggio dà o toglie punti]
     H --> I{Come va?}
-    I -- progetto perso --> J[Materiali nuovi, si riparte da zero]
+    I -- pezzo perso --> J[Materiali nuovi: solo quel pezzo riparte, un po' più facile]
     J --> G
     I -- voglio di più --> K{Ho ancora forze?}
     K -- sì --> G
@@ -49,10 +49,33 @@ flowchart TD
     L --> G
     I -- mi fermo --> M[Qualità e potenza, il Master conferma la rarità]
     M --> N[Oggetto, con i suoi pregi e i suoi difetti]
-    N -- se voglio, con un'altra richiesta --> O[Diventa una ricetta]
+    N --> O[Ogni pezzo riuscito ha la sua ricetta]
+    O -- lo rimetto in un'altra opera --> A
+    O -- la miglioro --> P[Una versione: una voce sale, una scende]
 ```
 
 ## 2. I passi, uno per uno
+
+### Il pezzo, prima di tutto
+
+- **L'unità è il pezzo [A]** (D669): un gruppo di passaggi con uno scopo. Dove questo documento dice «promessa», parla di ciò
+  che un pezzo deve saper fare.
+- **L'abilità la dice il gesto, non l'oggetto [A]**: il manico intagliato è Intaglio, la lama battuta è Forgia. Chi non
+  sa fare un pezzo lo compra o lo fa fare.
+- **La base resta un blocco [A]**: se ne stacca un pezzo solo per farlo in un altro modo. Un pezzo senza promessa non ha potenza e non
+  prende posto **[I]**. Unire i pezzi è gratis **[A]**.
+- **Un gesto che non si conosce [I]**, da confermare: approvato dal Master, si tira come grado I, e l'abilità resta a chi porta a
+  termine il pezzo. Senza, con le formule di oggi, chi non ha il grado I non riesce mai.
+- **Il Master legge un pezzo una volta sola [A]**: poi è una scheda (abilità, difficoltà, materiali, tempo) e il programma la
+  riusa. Più il gioco va avanti, meno serve.
+- Le scelte vere sono tre: che cosa rischio, quando mi fermo, in che cosa divento il migliore.
+
+| Livello | Chi lo capisce |
+|---|---|
+| L'opera: una spada per una guardia | il Master, quando la approva |
+| Il pezzo: «manico che non si spezza», Intaglio | il Master, una volta sola |
+| Il passaggio: un tiro | nessuno: è un numero |
+| Perché il frassino regge e la quercia no | è racconto: il programma non lo chiede **[A]** |
 
 ### Passo 1. Scegliere la strada
 
@@ -69,7 +92,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - **Che a mano possa venire meglio è un segreto di gioco [A]**: il programma non lo dice in modo esplicito, chi prova lo
   scopre.
 - **A mano la ricetta è un preset, quindi è un lavoro a mano come gli altri [A]** (D663): si rischiano il difetto e il
-  progetto. Che riesca sempre vale solo per il bottone.
+  pezzo. Che riesca sempre vale solo per il bottone.
 - **Ogni ricetta può avere un requisito [A]**, e il requisito sale con il valore dell'oggetto, in preziosi o in potenza
   **[A]**. Il programma ne suggerisce uno (ALGORITMI, A16), chi scrive la ricetta lo cambia o lo toglie **[I]**.
 - **Chi non ha una classe di produzione può usare la ricetta, se la ricetta non chiede proprio la classe [A]**, ma può
@@ -129,9 +152,10 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - Conta l'abilità principale, con piccoli bonus dalle ausiliarie; la formula può essere cambiata da altre fonti
   (talenti, status, luoghi) **[A]**. Un'ausiliaria vale da subito, a qualunque grado, ma solo dove c'entra
   **[A]**; se c'entra lo dice chi approva **[A]**. Tutte insieme non pesano mai quanto la principale **[A]** (D664): altrimenti un maestro XXX di Forgia batterebbe un orafo al suo primo anello.
-- **Prima di perdere il progetto ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
+- **Prima di perdere il pezzo ci sono degli avvisi [A]**, per ciò che nasce da zero come per ciò che si rielabora. Il
   primo avviso è scendere sotto zero: il lavoro si ferma e chi crea sceglie se chiudere lì o insistere. A
-  −3 il progetto è perso.
+  −3 il pezzo è perso con i suoi materiali, e gli altri restano **[A]** (D669). Il tentativo dopo è un po' più facile, fino a un
+  tetto **[A]** (D670; ALGORITMI, A27).
 - **Chi scende sotto zero tira il difetto, e la possibilità di base è 100% [A]**, anche se poi risale e riesce. Il tiro si
   fa **a fine lavoro [A]**, a parte: i punti dicono se la promessa è mantenuta, il tiro dice se c'è
   il difetto, e poi quale. **Ogni promessa andata male tira il suo [A]** (D663): un oggetto può uscire con più difetti.
@@ -151,7 +175,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 | Grado V, 90 | 72% | 25% | 2% |
 | Grado VI, 110 | 35% | 33% | 32% |
 
-- **Il critico negativo non avvisa [A]**: il progetto è perso subito, qualunque sia il punteggio. È un passaggio mancato di
+- **Il critico negativo non avvisa [A]**: il pezzo è perso subito, qualunque sia il punteggio. È un passaggio mancato di
   40 o più **[I]**: capita solo su lavori molto sopra le proprie capacità, e la maestria lo fa sparire.
 
 | Grado e difficoltà | Critico prima di ogni avviso | Se insiste, riesce |
@@ -164,7 +188,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 
 - **L'ultima parola è del Master [A]** (D664): alla fine dà l'ok alla riuscita di ogni promessa o ne ritocca i numeri. Il
   programma tira e propone.
-- Progetto perso vuol dire materiali persi, o l'oggetto rotto se si stava rielaborando. **Un'idea approvata resta
+- Pezzo perso vuol dire materiali di quel pezzo persi, o l'oggetto rotto se si stava rielaborando. **Un'idea approvata resta
   approvata [A]**: si riprova, o si rifà a mano, senza chiedere di nuovo.
 
 ### Passo 5. Stancarsi
@@ -298,9 +322,13 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - **La ricetta insegna quanto un solo passaggio; a mano insegna ogni passaggio [A]** (ALGORITMI, A17).
 - **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
   e il baratto, lascia passare il dono; lo mette il Master o l'opera **[A]** (D666).
-- **Trasformare una creazione in una ricetta è un altro tipo di richiesta [A]**, non un effetto automatico. Serve a chi
-  vuole insegnare, a chi ha una bottega, a chi vuole aprire una fabbrica. Senza ricetta, chi ha inventato rifà l'opera
-  solo a mano **[A]**. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[A]** (D666).
+- **Chi mantiene una promessa ha la ricetta di quel pezzo [A]** (D670), e lo rimette in altre opere senza tirare. Un pezzo pronto
+  vale fino all'ambizione a cui è stato risolto **[I]**, da confermare (ALGORITMI, A28). Un'opera tutta di pezzi pronti si fa
+  col bottone **[I]**.
+- **Una ricetta si migliora per versioni [A]** (D671): una voce sale e una scende, fra tempo, materiali, grado richiesto,
+  requisiti e qualità (ALGORITMI, A29). La qualità del bottone sale solo fin dove si è già arrivati a mano **[A]**.
+- **Farne una ricetta per altri è una richiesta [A]** (D644): serve a chi vuole insegnare, a chi ha una bottega, a chi vuole
+  aprire una fabbrica. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[A]** (D666).
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri **[A]** (D656). I casi particolari (più
   cose che escono, un lavoro fallito) sono nello [studio](STUDIO_CRAFTING.md) §4 **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -419,7 +447,8 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 2. **Il maestro troppo veloce: risolto in parte** dall'ambizione. Con le difficoltà di A3 il grado V riesce quasi sempre
    in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XX alla Mitica. La Leggendaria sta in
    mezzo, e fra X e XX non c'è nessun grado (D100): vedi §8, tensione 1.
-   Il confine però è netto: un gradino sotto si riesce sempre, uno sopra mai o quasi.
+   Il confine era netto: un gradino sotto si riesce sempre, uno sopra mai o quasi. Ora i tentativi persi lo ammorbidiscono
+   (A27): il grado IV arriva a un Epico in media in 7,6 tentativi.
 3. **Otto mesi su una spada: risolto** dalla durata dei passaggi (D668). Un'Unica con tre promesse chiede circa un mese e mezzo; un
    capolavoro Mitico con tre promesse, circa sette mesi (A26).
 4. **Scegliere l'abilità migliore è ovvio.** Le scelte vere sono che cosa promettere, quanto lavorare, se insistere da
@@ -431,7 +460,8 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
    Il danno invece sale del 19%.
 8. **Le percentuali non hanno fine.** Una soglia di vita non può superare 100%, e un bonus che si applica a un danno già
    cresciuto cresce due volte. I passi vanno provati sulle opere più grandi.
-9. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni promessa: va cronometrato.
+9. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni pezzo nuovo: va cronometrato. I pezzi già risolti non
+   chiedono nulla (D669).
 10. **Materiali e usura: decisi** (D660). I numeri non sono provati al tavolo.
 
 ## 8. A lungo termine: le tensioni con ciò che esiste
@@ -505,6 +535,7 @@ Che cosa resta debole:
 | Bonus alle statistiche in percentuale | l'autore vuole punti; il giro infinito lo ferma la curva |
 | Usare un oggetto in proporzione alla statistica («usi ciò che reggi») | legava potere e statistica: bastava salire di livello per rendere forte qualsiasi oggetto |
 | La ricetta è per forza un'abilità | era un'assunzione di chi assiste: per l'autore è una richiesta già accettata |
+| Le cause di un fallimento, i motivi di un miglioramento, il montaggio come pezzo | per l'autore si andava troppo in basso: servirebbe un modello che capisce. Il fondo è il pezzo (D669) |
 | Un LLM che giudica i passaggi | non serve finché c'è un Master |
 
 ## 10. Che cosa serve al programma
@@ -516,7 +547,8 @@ Che cosa resta debole:
   che la dà.
 - **La lista dei difetti** e **le compatibilità fra abilità** (ALGORITMI, A18).
 - **Manca, in ordine:**
-  1. **l'opera**: il lavoro in corso con le sue promesse, i passaggi e i punti;
+  1. **l'opera e i suoi pezzi**: il lavoro in corso, con abilità, promessa, passaggi, punti e tentativi persi di ogni pezzo; **la
+     ricetta di un pezzo**, di chi l'ha risolto, e le sue **versioni**;
   2. **il calcolo della potenza**, che legge il grado di un'abilità, **i passi degli effetti**, e **la scheda proposta** già compilata, che il Master
      corregge e conferma;
   3. **la qualità** sull'oggetto;
@@ -524,7 +556,7 @@ Che cosa resta debole:
      la possibilità del difetto: serve un bersaglio nuovo per i modificatori;
   5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
   6. **il vincolo di cessione**: si dona, non si vende;
-  7. **la richiesta «fanne una ricetta»**: un tipo nuovo nell'elenco chiuso delle richieste;
+  7. **la richiesta «fanne una ricetta per altri»**: un tipo nuovo nell'elenco chiuso delle richieste;
   8. l'uso per scontro rispettato dalle passive che scattano su un evento;
   9. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
 - **Per i requisiti:**
@@ -543,17 +575,19 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D668. Resta aperto:
+Ciò che ha detto è in D643–D671. Resta aperto:
 
 1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
+2. **Fino a dove vale un pezzo pronto** (D670): proposto, fino all'ambizione a cui è stato risolto (A28).
+3. **Come nasce un'abilità che non si ha** (D669): proposto, si tira come grado I e resta a chi porta a termine il pezzo.
 
-Le ipotesi che erano regole del gioco l'autore le ha rilette il 24/12 (D663–D666). Gli **[I]** rimasti sono numeri, che stanno in
+Le ipotesi che erano regole del gioco l'autore le ha rilette il 24/12 (D663–D666). Tolti i punti 2 e 3, gli **[I]** rimasti sono numeri, che stanno in
 [ALGORITMI.md](ALGORITMI.md) e cambia il Master (D26), o modi di costruire.
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
 vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;
-lavorare fa crescere il mestiere come una routine, a mano molto più che col bottone; farne una ricetta è una richiesta a parte;
+lavorare fa crescere il mestiere come una routine, a mano molto più che col bottone; farne una ricetta per altri è una richiesta a parte;
 una ricetta può avere un requisito, che sale con il valore, e chi non ha la
 classe la può usare se non è richiesta; un oggetto può portare scritto «si dona, non si vende»;
 due mestieri si aiutano da subito, se è pertinente; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
@@ -567,10 +601,10 @@ avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non 
 tira a fine lavoro un difetto, con una possibilità che di base è 100% e che passive e attive ritoccano; il difetto abbassa la
 qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
-**Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
-stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
-sempre la scelta migliore, il modello non è pronto. Se lo stufato chiede regole sue, o un lavoro supera i cinque minuti, il flusso va rivisto.
-La scheda da stampare è [A014](../artefatti/A014_prova_su_carta_crafting.html).
+**Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, un pezzo di spada da scoprire, uno
+stufato con le stesse regole, uno scudo che riusa il pezzo scoperto, una versione migliore, un'invenzione. Se lo stufato chiede regole sue,
+se un lavoro supera i cinque minuti, o se il riuso non fa risparmiare tempo a tutti, il flusso va rivisto.
+La scheda da stampare è [A015](../artefatti/A015_prova_su_carta_crafting.html).
 
 **Dopo l'MVP: di che cosa è fatto un mestiere.** Uno studio, chiesto dall'autore il 24/12, che scomponga ogni mestiere nelle
 sue parti e ci applichi il principio di Pareto, per limitare i tuttologi. Fino ad allora valgono i tre gradini di A18.

@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D668); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D671); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -65,7 +65,7 @@ flowchart LR
 | 6 | 105,7 | da −16 a +28 |
 | 10 | 130,7 | da 0 a +20 |
 
-- Se cambia: tutte le percentuali di riuscita, di difetto e di progetto perso scritte nel flusso, passo 4.
+- Se cambia: tutte le percentuali di riuscita, di difetto e di pezzo perso scritte nel flusso, passo 4.
 
 ### A3. Ambizione, limite e difficoltà
 
@@ -81,7 +81,7 @@ flowchart LR
 - È la difficoltà di un oggetto fatto per la sua fascia. Per chi sta più in basso si aggiunge A21.
 - Se cambia: A7, A21 e la rapidità dei maestri (flusso, §7).
 
-### A4. Punti, avvisi, progetto perso
+### A4. Punti, avvisi, pezzo perso
 
 | Margine | Punti |
 |---|---|
@@ -90,8 +90,8 @@ flowchart LR
 | da 40 | +3 |
 | negativo | gli stessi, tolti |
 
-- La promessa è mantenuta da 3 punti. Sotto zero c'è l'avviso: chi lavora si ferma o insiste **[A]**. A −3 il progetto è
-  perso. Un margine di −40 o peggio è un critico negativo: perso subito, senza scelta **[A]**; la soglia **[I]**.
+- La promessa è mantenuta da 3 punti. Sotto zero c'è l'avviso: chi lavora si ferma o insiste **[A]**. A −3 il pezzo è
+  perso, e gli altri restano **[A]** (D669). Ogni tentativo perso aiuta il prossimo (A27). Un margine di −40 o peggio è un critico negativo: perso subito, senza scelta **[A]**; la soglia **[I]**.
 
 ### A5. Difetto
 
@@ -410,6 +410,52 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 - Vale anche per raccogliere (A23), che è un lavoro.
 - Se cambia A2, A3 o A16, la tabella va rifatta.
 
+### A27. Quanto insegna un tentativo perso
+
+`difficoltà del pezzo = A3 (più A21) − 5 × tentativi già persi su quel pezzo, al massimo −10`
+
+- Che ogni tentativo perso aiuti il prossimo, fino a un tetto, è **[A]** (D670); i numeri **[I]**. Vale per lo stesso pezzo alla
+  stessa ambizione, e per chi l'ha provato **[I]**.
+- Un tentativo è perso a −3 o con un critico negativo. Chi si ferma prima non ha perso niente e non impara questo sconto **[I]**.
+
+| Grado, ambizione | Riesce al primo | Tentativi, senza sconto | Con −5, tetto 10 | Con −5, tetto 20 |
+|---|---|---|---|---|
+| I, Non comune | 7% | 13,9 | 4,0 | 3,5 |
+| III, Raro | 21% | 4,8 | 2,5 | 2,4 |
+| IV, Raro | 73% | 1,4 | 1,3 | 1,3 |
+| IV, Epico | 1% | 42 | 7,6 | 4,3 |
+| VI, Unico | 0% | mai o quasi | 18 | 5,0 |
+| X, Leggendario | 0% | mai | 3,6 | 3,3 |
+
+- Il tetto è mezzo gradino di ambizione: con 20 la costanza varrebbe un gradino intero, e un grado VI farebbe Unici in cinque prove.
+- Il confine netto fra «sempre» e «mai» (flusso, §7) diventa una salita: si paga in materiali e giorni.
+- Se cambia A2 o A3, la tabella va rifatta.
+
+### A28. Un pezzo pronto in un'opera nuova
+
+`potenza = quella del pezzo a qualità base (D644), finché una versione non la alza (A29); tempo = A26 all'ambizione del pezzo; tiri = nessuno`
+
+- Riusarlo senza tirare è **[A]** (D670). Occupa il posto dell'opera come gli altri (A3).
+- **Vale fino all'ambizione a cui è stato risolto [I]**, da confermare: in un'opera più alta si rifà a mano. Senza questo freno tre pezzi
+  Non comuni pronti sommano 747, cioè un Raro senza nessun rischio, ed è il difetto che D667 ha tolto.
+- Chi l'ha risolto lo può sempre rifare; il grado di A16 vale per chi riceve la ricetta **[I]**.
+
+### A29. Le versioni di una ricetta
+
+| Voce | Se sale di un passo | Se scende di un passo |
+|---|---|---|
+| Tempo | −25% | +33% |
+| Materiali | −25% | +33% |
+| Grado richiesto | un grado in meno | un grado in più |
+| Requisiti dell'oggetto | −20% | +25% |
+| Qualità | un gradino in più | un gradino in meno |
+
+- Una voce sale e una scende **[A]** (D671); i passi, e il massimo di due per voce rispetto all'originale, **[I]**.
+- Una versione nuova si ottiene lavorando il pezzo a mano, alla sua difficoltà **[I]**. Se va male si perdono i materiali; la
+  versione di prima resta.
+- La qualità sale solo fin dove si è già arrivati a mano **[A]**.
+- Un grado peggiorato vale per tutti, anche per chi ha trovato il pezzo **[I]**.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -421,7 +467,10 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 5. **Non coperti**: armature, magie, abilità di classe.
 6. **Dividere rende ancora un po'.** Per A8 e A9 un quinto della potenza vale metà del danno: chi divide il posto in tre ha più effetti
    in tutto, ognuno più debole. È la scelta fra specialista e versatile; se al tavolo nessuno fa mai una promessa sola, va
-   rivista (prova su carta, [A014](../artefatti/A014_prova_su_carta_crafting.html)).
+   rivista (prova su carta, [A015](../artefatti/A015_prova_su_carta_crafting.html)).
+
+7. **Il sacrificio che non costa (A29).** Un maestro peggiora sempre il grado richiesto, che lui ha già. Il massimo di due passi
+   lo contiene; se al tavolo si sceglie sempre quello, il grado esce dalle voci che si possono peggiorare.
 
 ## Storia
 
@@ -429,6 +478,8 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 24/12/2026 | A27, A28, A29 | nuove: tentativi persi, pezzi pronti, versioni di una ricetta |
+| 24/12/2026 | A4 | a −3 si perde il pezzo, non l'opera |
 | 24/12/2026 | A26 | nuova: quanto dura un lavoro, a mano e col bottone |
 | 24/12/2026 | A3, A7 | il limite vale per la somma delle promesse, non per ognuna |
 | 24/12/2026 | A17, A25 | scomporre insegna il mestiere; il preset chiede un grado |
