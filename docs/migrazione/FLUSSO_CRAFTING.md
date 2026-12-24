@@ -234,6 +234,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
   lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
   la fonte è la ricetta o il tipo di opera **[I]**. Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
+- **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
+  e lo scambio in denaro, lascia passare il dono; lo mette il Master o l'opera **[I]**.
 - L'invenzione riuscita diventa una ricetta di chi l'ha creata **[I]**.
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri ([studio](STUDIO_CRAFTING.md) §4) **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -437,19 +439,16 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello tutte e due.
+Ne resta una, e cambia il modello.
 
 1. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-2. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
-   (D119).
-   *Ipotesi: sì.*
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui
 vede l'effetto ma non l'origine; si può insistere da stanchi, con un malus che talenti e statistiche riducono;
 lavorare fa crescere il mestiere come una routine; una ricetta può avere un requisito, che sale con il valore, e chi non ha la
-classe la può usare se non è richiesta; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
+classe la può usare se non è richiesta; un oggetto può portare scritto «si dona, non si vende»; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
