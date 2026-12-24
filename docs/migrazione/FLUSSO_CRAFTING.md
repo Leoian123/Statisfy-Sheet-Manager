@@ -153,7 +153,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 | −3 | rotto per sempre |
 
 - Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **tenersi il difetto o rischiare l'oggetto**
-  **[I]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi e perde l'oggetto nel 28%; se si ferma riesce
+  **[A]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi e perde l'oggetto nel 28%; se si ferma riesce
   nel 41% e lo danneggia nel 59%.
 - Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
   precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro.
@@ -400,7 +400,8 @@ Cambiano il modello la 1, la 2, la 3 e la 8.
 Già risposto dall'autore il 23 e 24/12: un talento può agire su ciò che si crea; il programma propone anche i numeri degli
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
-equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
+equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
+una rielaborazione andata male danneggia o rompe secondo quanto va male, e sotto zero chi lavora sceglie se fermarsi o rischiare; i bonus alle statistiche sono in punti; il pezzo troppo caro non chiede una regola: lo ferma la borsa di chi compra.
 
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, una spada a mano, uno
 stufato con le stesse regole, un'invenzione, e la stessa spada con una promessa e con tre. Se quella con una promessa è
