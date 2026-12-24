@@ -6752,6 +6752,8 @@ Un oggetto può portare scritto che si dona e non si vende. Nasce dalla «Memori
 
 ## D654 — Il bottino ha un calcolo a sé
 
+> **Precisata da D657.** La fascia della forbice è una sola per oggetto.
+
 - **La rarità di ciò che si trova non viene dal calcolo di ciò che si crea** (D648). Il calcolo del bottino è da progettare.
 - **Uguali sono le fasce di potenza della forbice fra efficienza e requisiti**: «efficienza è la sua capacità come arma,
   armatura, oggetto o pozione e i requisiti sono quanto richiesto per utilizzarlo».
@@ -6778,5 +6780,16 @@ per il fabbro.
 
 - **I materiali** contano per quanto sono costati a chi li usa; ciò che è stato trovato o donato, per il suo valore (D610).
 - **Il lavoro** conta quando si paga qualcuno. Il tempo di chi lavora per sé non entra nel costo.
+
+---
+
+## D657 — La forbice di un oggetto ha una fascia sola, con le classi come informazione
+
+L'autore (24/12), fra una fascia per oggetto e una per ogni classe: «Una, con info per classe». Precisa D654.
+
+- **Ogni oggetto ha una sola fascia**, uguale per tutti.
+- **Accanto si legge da che livello lo può usare ogni classe**, secondo la sua distribuzione tipica: un'arma può essere
+  fantastica e, si vede subito, inutile per il guerriero.
+- Non deciso: come si calcola la fascia, cioè il livello di un requisito e il livello a cui un oggetto rende.
 
 ---

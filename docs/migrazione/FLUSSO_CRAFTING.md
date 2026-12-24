@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D656** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D657** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -10,7 +10,7 @@ Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 | progetto, preset, promesse, ambizione | D645 | rielaborare | D651 |
 | passaggi, stop, avvisi, stanchezza | D646 | crescita del mestiere | D652 |
 | difetto | D647 | «si dona, non si vende» | D653 |
-| potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654; D655 |
+| potenza, qualità, rarità, doni | D648 | bottino e forbice; evolutivi | D654, D657; D655 |
 | costo di un'opera | D656 | | |
 
 Prende il posto della proposta di [STUDIO_CRAFTING.md](STUDIO_CRAFTING.md) (§3, §5 e §6). Di quello studio restano
@@ -192,6 +192,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   efficienza e requisiti: quanto l'oggetto rende come arma, armatura, oggetto o pozione, contro quanto chiede per usarlo
   **[A]** (ALGORITMI, A19 e A20). Su ciò che si crea la forbice non è un controllo: il freno è trovare chi sa fare
   l'oggetto **[A]**.
+- **Ogni oggetto ha una sola fascia della forbice, uguale per tutti [A]** (24/12). Accanto si mostra, come informazione, da
+  che livello lo usa ogni profilo di classe: così si vede che un'arma ottima che chiede Intelligenza non serve al guerriero.
 - I requisiti non entrano nel conto della rarità: potere e requisiti sono legati solo debolmente **[I]**.
 - Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
@@ -489,9 +491,10 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D656. Resta aperto:
+Ciò che ha detto è in D643–D657. Resta aperto:
 
-1. **Il calcolo del bottino** e **come si misura la forbice** (D654): si riprende con l'esito della ricerca in letteratura.
+1. **Il calcolo del bottino** e **come si misura la forbice** (D654). La fascia è una sola per oggetto,
+   con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
 2. **La raccolta dei materiali** e **l'usura** (D167): mai discusse.
 3. **Le ipotesi [I] che sono regole del gioco**: l'autore le rilegge prima del codice. I numeri no, stanno in
    [ALGORITMI.md](ALGORITMI.md) e li cambia il Master (D26).

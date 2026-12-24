@@ -225,7 +225,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Non deciso
 
-- **Il calcolo del bottino e la misura della forbice** fra efficienza e requisiti (D654). Oggi il bottino lo compone il Master.
+- **Il calcolo del bottino e la misura della forbice** fra efficienza e requisiti (D654): la fascia è una sola per oggetto, con le classi come informazione (D657), ma il conto manca. Oggi il bottino lo compone il Master.
 - **Che cosa cambia per un periodo quanto gira una categoria** (una stagione del raccolto, chi amministra bene): rimandato dall'autore (D630). Un evento cambia già la taglia di un luogo e i suoi prezzi (D641); quanto gira una categoria resta un numero solo per tutto il mondo.
 
 ## Da fare nel programma

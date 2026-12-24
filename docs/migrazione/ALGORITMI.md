@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D656); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D657); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -284,7 +284,10 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 
 - La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, non ancora
   decisa: la ricerca del 24/12 non ha trovato nessuno che la misuri così. Serve al bottino: su ciò che si crea non è un controllo (D649).
-- Lo stesso conto con il profilo di una classe dice da che livello **quella** classe lo usa:
+- **La fascia è una sola per oggetto**, uguale per tutti; i profili di classe si mostrano accanto come informazione **[A]**
+  (24/12).
+- La fascia è una sola per oggetto **[A]** (D657). Accanto, come informazione, lo stesso conto con il profilo di una classe
+  dice da che livello **quella** classe lo usa; i profili **[I]**:
 
 | Requisito | Chiunque, al minimo | Guerriero (60% Forza) | Mago (70% Intelligenza) |
 |---|---|---|---|
@@ -322,3 +325,4 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 | 24/12/2026 | A17 | nuova: quanto insegna un lavoro |
 | 24/12/2026 | A16 | nuova: requisito di una ricetta |
 | 24/12/2026 | A13 | il malus di stanchezza è modificabile da talenti e da una statistica |
+| 24/12/2026 | A20 | una sola fascia della forbice per oggetto; i profili di classe sono informazione |
