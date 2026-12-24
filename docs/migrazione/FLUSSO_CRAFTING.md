@@ -192,7 +192,7 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
   efficienza e requisiti: quanto l'oggetto rende come arma, armatura, oggetto o pozione, contro quanto chiede per usarlo
   **[A]** (ALGORITMI, A19 e A20). Su ciò che si crea la forbice non è un controllo: il freno è trovare chi sa fare
   l'oggetto **[A]**.
-- **Ogni oggetto ha una sola fascia della forbice, uguale per tutti [A]** (24/12). Accanto si mostra, come informazione, da
+- **Ogni oggetto ha una sola fascia della forbice, uguale per tutti [A]** (D657). Accanto si mostra, come informazione, da
   che livello lo usa ogni profilo di classe: così si vede che un'arma ottima che chiede Intelligenza non serve al guerriero.
 - I requisiti non entrano nel conto della rarità: potere e requisiti sono legati solo debolmente **[I]**.
 - Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.

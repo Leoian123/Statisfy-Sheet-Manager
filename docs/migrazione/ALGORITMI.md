@@ -284,8 +284,6 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 
 - La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, non ancora
   decisa: la ricerca del 24/12 non ha trovato nessuno che la misuri così. Serve al bottino: su ciò che si crea non è un controllo (D649).
-- **La fascia è una sola per oggetto**, uguale per tutti; i profili di classe si mostrano accanto come informazione **[A]**
-  (24/12).
 - La fascia è una sola per oggetto **[A]** (D657). Accanto, come informazione, lo stesso conto con il profilo di una classe
   dice da che livello **quella** classe lo usa; i profili **[I]**:
 
