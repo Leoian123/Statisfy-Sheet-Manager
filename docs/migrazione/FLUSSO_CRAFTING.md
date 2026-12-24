@@ -66,23 +66,27 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 ### Passo 2. Progettare (solo per un'invenzione)
 
 - Il giocatore compone il lavoro: quali passaggi e quanti li decide lui **[A]**.
+- **Parte da un preset di base [A]**: il progetto «spada» ha già tutte le caratteristiche di una spada, e le promesse si
+  aggiungono. Una spada che promette solo di cantare taglia comunque, come una spada qualsiasi. Il preset è un oggetto
+  normale del catalogo, scelto come punto di partenza: niente elenco nuovo **[I]**. Chi inventa qualcosa di mai visto
+  può partire senza preset **[I]**.
 - Dice quanto in alto vuole puntare, cioè l'**ambizione** dell'opera (passo 6) **[A]**.
-- Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Ciò che
-  non promette, l'oggetto non ce l'ha **[I]**. È la difesa contro chi vende fumo: promettere costa lavoro, tacere costa
-  una mancanza.
+- Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Si
+  promette solo ciò che va **oltre il preset**: ciò che non è nel preset né promesso, l'oggetto non ce l'ha, salvo influssi e
+  doni **[I]**. È la difesa contro chi vende fumo: promettere costa lavoro.
 - Per ogni promessa indica l'abilità e la statistica che usa. Problemi diversi chiedono competenze diverse **[A]**:
   battere usa Forza, incastonare Destrezza, calcolare Intelligenza **[I]**.
 - La **difficoltà sta dentro la promessa** **[I]**: «taglia l'acciaio» è più dura di «taglia bene» perché fa di più. Chi
   promette cose facili ottiene un oggetto che fa cose facili.
-- Le promesse sono libere, non un elenco, così non escono sempre le solite spade **[I]**. Il Master le traduce in
+- Le promesse sono libere, non un elenco, così non escono sempre le solite spade **[A]**. Il Master le traduce in
   abilità dell'oggetto con i pezzi che esistono già (D119).
 
 ### Passo 3. L'approvazione del Master
 
-- È una richiesta, come per un incantesimo improvvisato (D13, D543) **[I]**. Non blocca il gioco.
+- È una richiesta, come per un incantesimo improvvisato (D13, D543) **[A]**. Non blocca il gioco.
 - Il programma propone la **difficoltà** dall'ambizione; il Master la corregge per ogni promessa e dice quali abilità sono
   ammesse **[I]**.
-- Se manca qualcosa può aggiungerlo, fare una domanda, o tenerlo per dopo: la porta che un giorno non chiude più **[I]**.
+- Se manca qualcosa può aggiungerlo, fare una domanda, o tenerlo per dopo: la porta che un giorno non chiude più **[A]**.
 - Non serve un LLM: il programma confronta scelte e dati, non legge il racconto **[I]**.
 
 ### Passo 4. Lavorare
@@ -126,8 +130,8 @@ Una ricetta è una richiesta di crafting già accettata: rispettati materiali e 
 | IV, 110 | 12% | 1% |
 | VI, 110 | mai | 68% |
 
-- Progetto perso vuol dire materiali persi, o l'oggetto rotto se si stava rielaborando. L'idea approvata resta: si può
-  riprovare **[I]**.
+- Progetto perso vuol dire materiali persi, o l'oggetto rotto se si stava rielaborando. **Un'idea approvata resta
+  approvata [A]**: si riprova, o si rifà a mano, senza chiedere di nuovo.
 
 ### Passo 5. Stancarsi
 
@@ -421,6 +425,7 @@ Che cosa resta debole:
 - **C'è già:** le skill con i loro gradi, le richieste (D13), il tiro con soglia e margine (D499), il tempo e il riposo
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
 - **Si può già fare a mano:** un oggetto unico come la lancia del §5, creato dal Master come voce del catalogo.
+- **Il preset di un progetto**: un riferimento per id all'oggetto del catalogo da cui il lavoro parte.
 - **Manca, in ordine:**
   1. **l'opera**: il lavoro in corso con le sue promesse, i passaggi e i punti;
   2. **il calcolo della potenza**, che legge il grado di un'abilità, **i passi degli effetti**, e **la scheda proposta** già compilata, che il Master
