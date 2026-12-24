@@ -1,0 +1,185 @@
+# Algoritmi
+
+Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato il 24/12/2026 dal
+[flusso del crafting](FLUSSO_CRAFTING.md): l'autore le prende così per ora, e la matematica si rivedrà.
+
+**Come si usa.**
+- Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
+  vale questo file. Il numero non cambia e non si riusa.
+- **[A]** l'ha detto l'autore; **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+  (D26): righe di `regola` o voci del catalogo, mai costanti.
+- Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
+- Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
+- Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
+
+## Come si legano
+
+```mermaid
+flowchart LR
+    A1[A1 Maestria] --> A2[A2 Tiro]
+    A3[A3 Difficoltà] --> A2
+    A2 --> A4[A4 Punti]
+    A4 --> A5[A5 Difetto]
+    A4 --> A6[A6 Qualità]
+    A5 --> A6
+    A1 --> A7[A7 Potenza]
+    A6 --> A7
+    A7 --> A8[A8 Danno]
+    A7 --> A9[A9 Effetti]
+    A8 --> A10[A10 Punti a una statistica]
+    A8 --> A11[A11 Rarità]
+    A9 --> A11
+    A5 --> A11
+    A11 --> A12[A12 Requisiti suggeriti]
+```
+
+## Il lavoro
+
+### A1. Maestria
+
+`M = grado principale + 0,20 × 1ª ausiliaria + 0,10 × 2ª + 0,05 × 3ª`
+
+- L'abilità principale più piccoli bonus dalle ausiliarie **[A]**; le quote **[I]**. Solo le ausiliarie che c'entrano.
+- Esempio: grado X con tre ausiliarie a X → 10 × 1,35 = 13,5.
+- Se cambia: A2 e A7. Le quote insieme restano sotto 1, o un maestro d'altro batte lo specialista.
+
+### A2. Tiro di un passaggio
+
+`risultato = 20 + 35 × √M + dado`; `margine = risultato − difficoltà`
+
+`dado = numero a caso fra −max(0, 40 − 4M) e 20 + max(0, 20 − 2M)`
+
+- La parte di caso va da −x a +x e la maestria la riduce, fino a farne solo un bonus **[A]**; radice e numeri **[I]**.
+
+| M | Parte fissa | Dado |
+|---|---|---|
+| 1 | 55 | da −36 a +38 |
+| 4 | 90 | da −24 a +32 |
+| 6 | 105,7 | da −16 a +28 |
+| 10 | 130,7 | da 0 a +20 |
+
+- Se cambia: tutte le percentuali di riuscita, di difetto e di progetto perso scritte nel flusso, passo 4.
+
+### A3. Ambizione, limite e difficoltà
+
+`difficoltà = 30 + 20 × gradino dell'ambizione` (Comune 1 … Divino 8): Comune 50, Raro 90, Unico 130, Leggendario 150
+
+`limite di potenza = un soffio sotto la potenza a cui comincia la rarità dopo` (soglie in A11)
+
+- Ogni opera ha un limite, lo sceglie chi progetta e più è alto più è difficile **[A]**; i numeri **[I]**. Il limite vale per
+  ogni promessa, non per la somma.
+- Se cambia: A7 e la rapidità dei maestri (flusso, §7).
+
+### A4. Punti, avvisi, progetto perso
+
+| Margine | Punti |
+|---|---|
+| da 0, sotto 20 | +1 |
+| da 20, sotto 40 | +2 |
+| da 40 | +3 |
+| negativo | gli stessi, tolti |
+
+- La promessa è mantenuta da 3 punti. Sotto zero c'è l'avviso: chi lavora si ferma o insiste **[A]**. A −3 il progetto è
+  perso. Un margine di −40 o peggio è un critico negativo: perso subito, senza scelta **[A]**; la soglia **[I]**.
+
+### A5. Difetto
+
+`possibilità del difetto = 100%, modificata da passive e attive, fra 0 e 100`
+
+- Si tira a fine lavoro, solo se si è scesi sotto zero almeno una volta **[A]**. Uno solo per lavoro **[I]**.
+- Modificatori nell'ordine di sempre: `imposta`, `somma`, `aumenta` (D17).
+- Esempio: un talento da −40 → 60%.
+
+### A6. Qualità
+
+| Punti | Qualità | Moltiplicatore |
+|---|---|---|
+| — | scadente | × 0,8 |
+| 3 | base | × 1 |
+| 6 | buona | × 1,1 |
+| 9 | eccellente | × 1,25 |
+| 12 | capolavoro | × 1,5 |
+
+- Un difetto fa scendere di un gradino, fino a scadente **[A]**. L'oggetto porta il nome della qualità più bassa fra le sue
+  promesse **[I]**.
+
+### A13. Passaggi al giorno e stanchezza
+
+`passaggi al giorno = 4 + 2 × log₂(Vitalità ÷ 10)`; ogni passaggio oltre il limite toglie 10 al tiro, e si somma
+
+- La Vitalità decide i passaggi **[A]**; la curva e il malus **[I]**. Vitalità 10 → 4, 100 → circa 11, 1.000 → circa 17.
+
+## L'oggetto
+
+### A7. Potenza di una promessa
+
+`P = min(limite, M × statistica × materiale × qualità)`
+
+- Materiale: comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite; alzare di una rarità vale × 5.
+- Una potenza per promessa, statistica senza tetto **[A]**; il prodotto **[I]**, sul modello dei miracoli (D67).
+- Esempio: M 6, statistica 250, capolavoro, materiale comune → 2.250.
+- Se cambia: A8, A9, A10, A11, e il giro dell'artigiano che indossa le sue opere.
+
+### A8. Danno dalla potenza
+
+`danno = 15 × (P ÷ 10)^0,4307` (l'esponente è log₅ 2: potenza × 5, danno × 2). Al contrario: `P = 10 × 5^log₂(danno ÷ 15)`
+
+- Esempio: P 2.250 → 155. Danno 310 → P circa 11.300.
+- Se cambia l'esponente: **resti sotto 1**, o il giro dell'artigiano non si ferma più.
+
+### A9. Numero di un effetto
+
+`gradino = 1 + log₅(P ÷ 10)`; `numero = passo × gradino`. Al contrario: `P = 10 × 5^(numero ÷ passo − 1)`
+
+| Effetto | Passo |
+|---|---|
+| danno in più al primo colpo | 8% |
+| soglia di vita sotto cui scatta | 3% |
+| bonus a una prova in un certo contesto | 3 |
+
+- Il programma propone il numero **[A]**; i passi **[I]**, tarati su un solo oggetto.
+- Esempio: P 11.250 → gradino 5,4 → +43% al primo colpo.
+
+### A10. Punti a una statistica
+
+`punti = danno equivalente (A8) ÷ 6`: Comune 2,5, Non comune 5, Raro 10, Epico 20, Unico 40, Leggendario 80, Mitico 160, Divino 320
+
+- In punti, mai in percentuale **[A]**; il ÷ 6 **[I]**. I valori sono quelli dell'inizio di ogni rarità.
+
+### A11. Rarità
+
+`forza = somma delle potenze dei pregi`; ogni difetto dimezza la potenza del pregio che ha guastato
+
+| Forza da | 10 | 50 | 250 | 1.250 | 6.250 | 31.250 | 156.250 | 781.250 |
+|---|---|---|---|---|---|---|---|---|
+| Rarità | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
+
+- Un braccio di ferro fra pregi e difetti **[A]**; la formula **[I]**, presa così per ora dall'autore (24/12).
+- Danno ed effetti si riportano a potenza con le formule al contrario di A8 e A9. Per un'abilità senza numeri, chi approva
+  dice a quale rarità vale. I requisiti non contano. Il Master conferma (D10).
+- Esempio: «La Promessa di Thanatos», 11.300 + 3 × 6.250 = circa 30.000 → Unico; con un difetto sul danno 24.400 → Unico.
+
+### A12. Requisiti suggeriti
+
+| Rarità | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
+|---|---|---|---|---|---|---|---|---|
+| Statistica | 10 | 125 | 300 | 600 | 1.000 | 1.500 | 2.000 | non definito |
+| Livello | 1 | 25 | 60 | 120 | 200 | 300 | 400 | 500 |
+
+- Solo un suggerimento, da ignorare liberamente: requisiti e potere sono legati solo debolmente **[A]**.
+
+## Punti deboli da guardare quando si rifà la matematica
+
+1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
+   gradino di qualità e il danno non cambia. Resta il difetto, e resta la rarità dimezzata.
+2. **Il limite ferma la statistica**: grado X, materiale raro, capolavoro Unico non migliora oltre statistica 694.
+3. **I passi di A9 sono tarati su un oggetto solo**, lo stesso usato per provare A11.
+4. **La scala degli oggetti indossati**: 15 pezzi sulla stessa statistica portano da 560 ai Divini, se non c'è un requisito
+   di livello (flusso, §8).
+5. **Non coperti**: armature, magie, abilità di classe, durabilità.
+
+## Storia
+
+| Data | Formula | Che cosa è cambiato |
+|---|---|---|
+| 24/12/2026 | tutte | raccolte qui dal flusso del crafting |

@@ -89,6 +89,7 @@ Se l'utente è assente e ha chiesto di andare avanti, per l'ultima riga segui qu
 | che cos'è il gioco: quali pezzi esistono e che cosa fanno, chi decide, che cosa succede al tavolo | `docs/migrazione/DECISIONI_GAME_DESIGN.md`. La scrive solo l'autore; niente riferimenti all'implementazione. |
 | come il programma lo realizza: come i dati sono salvati e validati, revisioni, rotte, interfaccia, test | `docs/migrazione/DECISIONI_TECNICHE.md`, citando le decisioni di game design da cui viene. |
 | come si lavora | Qui, in una riga. Il testo intero sta in «Processo» di `DECISIONI_TECNICHE.md`. |
+| una formula o un numero di bilanciamento ancora in prova | `docs/migrazione/ALGORITMI.md`, fonte unica: ogni formula ha un numero (A1, A2…) e gli altri documenti la citano. Si legge prima di toccare la matematica del crafting. |
 | ciò che mostra senza decidere (mappe, schemi, prototipi) | Un artefatto (§6). |
 
 - **I numeri non cambiano.** Una decisione nuova prende il numero successivo comune ai due file; l'indice è

@@ -270,7 +270,7 @@ non è scritto sulla scheda.
 
 1. Eros e Thanatos sono promesse. L'Eco Narrativa è un **dono** del talento, e la Memoria Intatta una conseguenza della
    storia: nessuno le ha tirate. Per questo il passo 6 ora distingue promesse e doni.
-2. **La potenza deve dire anche quanto vale un effetto.** I passi del §6 sono tarati su questa lancia: a potenza 11.250
+2. **La potenza deve dire anche quanto vale un effetto.** I passi di A9 ([ALGORITMI](ALGORITMI.md)) sono tarati su questa lancia: a potenza 11.250
    (gradino 5,4) il programma proporrebbe +43% al primo colpo, soglia 16% e +16 alle prove. La scheda dice 40, 15 e 15.
    È una taratura su un caso solo, non una conferma: serve provarla su altri oggetti nati al tavolo.
 3. **La rarità torna.** Danno 310 (11.300) più tre effetti da 6.250 fanno circa 30.000: **Unico**, come dice la scheda, e
@@ -281,37 +281,15 @@ non è scritto sulla scheda.
 
 ## 6. Numeri di partenza
 
-Tutti **[I]** e modificabili dal Master (D26).
-
-| Che cosa | Valore |
-|---|---|
-| Maestria | grado principale + 20% della migliore ausiliaria, 10% della seconda, 5% della terza |
-| Tiro | 20 + 35 × radice della maestria + il dado, contro la difficoltà |
-| Dado | da −36 a +38 al grado I, da 0 a +20 al grado X |
-| Punti | margine sotto 20: 1; sotto 40: 2; oltre: 3. Gli stessi in negativo |
-| Possibilità del difetto | 100% per chi è sceso sotto zero; la cambiano passive e attive |
-| Qualità | con un difetto si scende di un gradino, fino a scadente (×0,8); 3 punti base (×1), 6 buona (×1,1), 9 eccellente (×1,25), 12 capolavoro (×1,5) |
-| Materiale | comune ×1, buono ×1,5, raro ×3 |
-| Ambizione | una rarità: il limite è un soffio sotto la potenza in cui comincia quella dopo |
-| Difficoltà proposta | 30 + 20 per gradino dell'ambizione: Comune 50, Raro 90, Unico 130, Leggendario 150 |
-| Requisito suggerito | Comune 10, Non comune 125, Raro 300, Epico 600, Unico 1.000, Leggendario 1.500, Mitico 2.000: solo un punto di partenza |
-| Livello suggerito | Comune 1, Non comune 25, Raro 60, Epico 120, Unico 200, Leggendario 300, Mitico 400, Divino 500: le fasce che il gioco usa già; solo un punto di partenza |
-| Peso di un difetto nella rarità | dimezza la potenza del pregio che ha guastato |
-| Progetto perso | a −3 punti, o con un passaggio mancato di 40 o più (critico negativo) |
-| Passaggi al giorno | 4 con Vitalità 10; +2 a ogni raddoppio (11 con 100, 17 con 1000) |
-| Insistere da stanchi | −10 per ogni passaggio in più, che si somma |
-| Passo: danno in più al primo colpo | 8% per gradino |
-| Passo: soglia di vita di un effetto | 3% per gradino |
-| Punti a una statistica | danno ÷ 6: Comune 2,5, Non comune 5, Raro 10, Epico 20, Unico 40, Leggendario 80, Mitico 160, Divino 320 |
-| Passo: bonus a una prova in un certo contesto | 3 per gradino |
-| Danno dalla potenza | raddoppia a ogni gradino di rarità: 15 a potenza 10, circa 294 a 10.000, 757 a 90.000 |
+Formule e numeri stanno in [ALGORITMI.md](ALGORITMI.md), che ne è la fonte: A1–A6 e A13 per il lavoro, A7–A12 per l'oggetto.
+Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di questo documento valgono con quei numeri.
 
 ## 7. Dove il flusso non regge ancora
 
 Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 
 1. **Il chiodo «Unico»: risolto** dal limite dell'opera. Il bottone dà l'oggetto com'è scritto nella ricetta.
-2. **Il maestro troppo veloce: risolto in parte** dall'ambizione. Con le difficoltà del §6 il grado V riesce quasi sempre
+2. **Il maestro troppo veloce: risolto in parte** dall'ambizione. Con le difficoltà di A3 il grado V riesce quasi sempre
    in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XX alla Mitica. La Leggendaria sta in
    mezzo, e fra X e XX non c'è nessun grado (D100): vedi §8, tensione 1.
    Il confine però è netto: un gradino sotto si riesce sempre, uno sopra mai o quasi.
@@ -372,7 +350,7 @@ Che cosa resta debole:
 
 - **Quanti soldi hanno i PNG.** I preset non danno monete: la borsa la scrive il Master, ed è lei il vero limite del
   mercato. Una vendita «al mondo», cioè a nessuno, quel limite non ce l'ha.
-- **I fabbri PNG sono troppo bravi.** Il preset «Fabbro» dà Forgia da VI a IX: con la scala del §6 ogni fabbro di
+- **I fabbri PNG sono troppo bravi.** Il preset «Fabbro» dà Forgia da VI a IX: con la scala di A2 e A3 ogni fabbro di
   villaggio farebbe armi Epiche. È un dato: si abbassa la fascia, o si scrive a che ambizione lavora di solito.
 - **Quattordici pezzi sulla stessa statistica la raddoppiano**, o la triplicano con materiali rari. È il caso peggiore, e
   l'opera che ne esce fa dal 39% al 64% di danno in più. I punti sono tarati sui titoli del regolamento (Comune +2, Raro
@@ -432,25 +410,21 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Cambiano il modello la 1, la 2, la 3 e la 7.
+Cambiano il modello la 1, la 2 e la 6.
 
 1. **Le promesse.** L'oggetto sa fare solo ciò che chi crea ha promesso e mantenuto?
    *Ipotesi: sì.*
-2. **La potenza.** Una per promessa, con un limite per ogni opera (detto dall'autore il 23/12). Restano da confermare la
-   formula, maestria × statistica × materiale × qualità, e il conto della rarità (somma dei pregi, un difetto dimezza il suo),
-   che vale anche per gli oggetti trovati?
-   *Ipotesi: sì.*
-3. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
+2. **«Craft» come padre.** Lo è delle azioni soltanto, o anche delle abilità? Nel secondo caso due mestieri si aiutano
    solo quando sono entrambi a X (D65).
    *Ipotesi: solo delle azioni.*
-4. **La stanchezza.** Si può insistere oltre il limite?
+3. **La stanchezza.** Si può insistere oltre il limite?
    *Ipotesi: sì, a proprio rischio.*
-5. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
+4. **La crescita.** Lavorare a mano fa crescere come una routine: il programma conta i lavori e il Master accetta il
    progresso in blocco (D66, D381, D541)?
    *Ipotesi: sì. Non serve un'eccezione a D66.*
-6. **Chi non ha una classe di produzione** può usare una ricetta trovata?
+5. **Chi non ha una classe di produzione** può usare una ricetta trovata?
    *Ipotesi: può provare, senza la riuscita garantita.*
-7. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
+6. **Il vincolo di cessione.** Un oggetto può portare scritto «si dona, non si vende»? È un pezzo che oggi non esiste
    (D119).
    *Ipotesi: sì.*
 
@@ -458,7 +432,8 @@ Già risposto dall'autore il 23 e 24/12: un talento può agire su ciò che si cr
 effetti; ogni opera ha un limite alla potenza che accoglie, e lo
 sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
-la rarità ha un calcolo di base, un braccio di ferro fra pregi e difetti;
+la rarità ha un calcolo di base, un braccio di ferro fra pregi e difetti; le formule si prendono per ora così come sono in
+[ALGORITMI.md](ALGORITMI.md), e la matematica si rivedrà;
 un lavoro andato male danneggia o perde l'oggetto secondo quanto va male, creato o rielaborato che sia: prima ci sono degli
 avvisi e chi lavora sceglie se fermarsi o rischiare, ma un critico negativo non lascia scelta; chi scende sotto zero
 tira a fine lavoro un difetto, con una possibilità che di base è 100% e che passive e attive ritoccano; il difetto abbassa la
