@@ -6842,6 +6842,8 @@ fare bene quello che fa nella sua fascia di requisiti». Precisa D645 e D649.
 
 ## D659 — La maestria e i mezzi non competono
 
+> **Precisata da D672.** Quanto un materiale rende dipende da come lo si bilancia.
+
 L'autore (24/12), sullo sconto di D658: il TRIZ «ti dirà di staccare le due cose e di non farle competere». Alle tre
 separazioni proposte ha risposto: «Sì, registra tutte e tre».
 
@@ -7030,5 +7032,19 @@ L'autore (24/12), sulle due regole proposte: «Vanno bene tutte e due». Precisa
   dell'oggetto, qualità. Il programma non chiede il perché.
 - **Per averle tutte e due serve una scoperta**: un altro materiale, un'altra abilità, un altro modo di fare il pezzo.
 - **La qualità del bottone sale solo fin dove chi lavora è già arrivato a mano.**
+
+---
+
+## D672 — I materiali si bilanciano, e hanno segreti
+
+L'autore (25/12). Precisa D645 e D659; le formule sono in prova ([STUDIO_MATERIALI.md](STUDIO_MATERIALI.md)).
+
+- **Un materiale da solo è quasi sempre dannoso**: «il cuore sta nel rendere quasi obbligatorio nelle promesse bilanciare i
+  materiali».
+- **L'equilibrio di una lega «non è la normalità ma il modo per rendere un materiale più idoneo alla situazione»**: alza la resa.
+- **Un materiale più raro dà statistiche migliori, in quella situazione.** Più materiali costano di più, e non sempre rendono di
+  più: «quando davvero aumenta le prestazioni?» è la domanda su cui si bilancia il sistema.
+- **Un materiale può avere un segreto**, nascosto alla visione (D354): un bonus con una condizione sui materiali usati, per
+  esempio «se una o più promesse si compongono con il ferro». Sta al giocatore capire come e dove.
 
 ---

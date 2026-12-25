@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D671); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D672); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -456,17 +456,25 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 - La qualità sale solo fin dove si è già arrivati a mano **[A]**.
 - Un grado peggiorato vale per tutti, anche per chi ha trovato il pezzo **[I]**.
 
-### A30. Equilibrio di una lega (proposta)
+### A30. Resa di una lega (proposta)
 
-`squilibrio = |somma della tempra − quella voluta| + |somma del peso − quello voluto|`; se è 0 o 1 la lega è in equilibrio
+`squilibrio = |tempra media − quella voluta| + |peso medio − quello voluto|`, in media sulle parti della lega
 
-`difficoltà del pezzo = A3 (più A21) + 3 × squilibrio`, solo se lo squilibrio è 2 o più
+`idoneità = 1,5 × 0,7^squilibrio`; `materiale di A7 = potenza media delle parti × idoneità`
 
-- Che un materiale da solo sia quasi sempre dannoso, e che bilanciare sia quasi obbligatorio, è **[A]** (25/12, da registrare). Assi,
-  tolleranza e numeri sono **[I]**: vedi [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md).
-- Si sommano le parti, da 1 a 4, almeno metà di un materiale che fa da corpo. La promessa sposta il punto voluto di un passo.
-- Esempio: ferro (−3, +1) da solo per «regge» (−1, 0) → 3, cioè +9. Con una parte di carbone (+2, 0) → (−1, +1), squilibrio 1: in
-  equilibrio.
+`potenza di una parte = 3^(gradino della rarità ÷ 2)`, con Comune = 0: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
+
+| Squilibrio | 0 | 0,5 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|---|
+| Idoneità | 1,5 | 1,25 | 1,05 | 0,73 | 0,51 | 0,36 | 0,25 |
+
+- Che l'equilibrio alzi la resa, che un materiale da solo sia quasi sempre dannoso e che il più raro dia di più è **[A]** (D672).
+  Assi, curva e numeri **[I]**: vedi [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md).
+- Da 1 a 4 parti, almeno metà di un materiale che fa da corpo. La promessa sposta il punto voluto di un passo.
+- Esempio, «regge» (−1, 0): ferro (−3, +1) da solo → 3, cioè × 0,51. Con una parte di carbone (+2, 0) → media (−0,5, +0,5),
+  squilibrio 1, × 1,05: danno +36%.
+- La difficoltà non cambia: una lega sbagliata riesce lo stesso, e rende poco. Così D659 resta com'è.
+- Se cambia: A8, A11, e il prezzo a cui conviene un materiale raro.
 
 ## Punti deboli da guardare quando si rifà la matematica
 
@@ -490,6 +498,7 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 25/12/2026 | A30 | l'equilibrio alza la resa, non abbassa più la difficoltà; proporzioni al posto delle somme |
 | 25/12/2026 | A30 | nuova, proposta: equilibrio di una lega |
 | 24/12/2026 | A27, A28, A29 | nuove: tentativi persi, pezzi pronti, versioni di una ricetta |
 | 24/12/2026 | A4 | a −3 si perde il pezzo, non l'opera |
