@@ -1,6 +1,6 @@
 # Studio — i materiali: segreti, leghe, equilibrio (25/12)
 
-Stato: **aperto**. I principi sono in D672; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
+Stato: **aperto**. I principi sono in D672 e D673; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
 un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 
 ## Che cosa ha chiesto l'autore
@@ -63,8 +63,7 @@ buoni». Un buon cuoco tira fuori il meglio anche da materie discutibili. Quale 
 1. **Sfruttare il raro.** Un grado I ne prende un quinto, un grado V tutto. Non scende mai sotto un materiale comune.
 2. **Perdonare gli errori.** Ogni passo di squilibrio costa il 30% a un grado I, il 16% a un X, l'8% a un XXX.
 
-**Rovinare è un'altra cosa**: non è uno squilibrio, è un ingrediente che in quella promessa non ci deve stare (piombo in ciò che si
-mangia). È un segreto con un effetto negativo, e né il raro né la maestria lo salvano.
+**Rovinare è un'altra cosa**: è un segreto con un effetto negativo (vedi sotto), e né il raro né la maestria lo salvano.
 
 Danno con la stessa statistica (100), una promessa a qualità base:
 
@@ -82,24 +81,68 @@ Danno con la stessa statistica (100), una promessa a qualità base:
 
 ## Quando un materiale in più rende davvero
 
-I conti di questa parte sono per un grado I negli errori, ma con il raro sfruttato tutto: vanno rifatti se la proposta qui sopra passa.
-
 Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse. Prezzi: 10 corone una parte comune, 250 una rara.
 
-| Fino a quante parti | 1 | 2 | 3 | 4 | 6 |
-|---|---|---|---|---|---|
-| Danno, rispetto a una parte sola | × 1 | × 1,50 | × 1,52 | × 1,56 | × 1,58 |
+| Chi | 1 parte | fino a 2 | fino a 3 | fino a 4 |
+|---|---|---|---|---|
+| Grado I | × 1 | × 1,50 | × 1,52 | × 1,56 |
+| Grado IV | × 1 | × 1,36 | × 1,37 | × 1,40 |
+| Grado X | × 1 | × 1,23 | × 1,24 | × 1,25 |
+
+| Rispetto a due parti comuni (20 corone) | Raro da solo (250) | Raro e comune (260) | Due rare (500) |
+|---|---|---|---|
+| Grado I | × 0,77 | × 1,08 | × 1,16 |
+| Grado IV | × 1,11 | × 1,30 | × 1,51 |
+| Grado X | × 1,31 | × 1,38 | × 1,61 |
 
 1. **La seconda parte vale quasi sempre; dalla terza in poi si rifinisce.** Il prezzo cresce uguale, il danno no.
-2. **Un raro da solo è quasi buttato**: costa 250 e fa solo il 7% di danno in più di una lega comune da 20. In 57 casi su 100 è peggio
-   della lega comune perfetta.
-3. **Correggere un raro con un comune è l'affare migliore**: 10 corone in più, +26% di danno. Farlo tutto raro costa quasi il doppio (500
-   contro 260) e aggiunge un altro 19%.
-4. **Il raro conviene a chi sa usarlo.** Con una lega di due parti in equilibrio il valore in più supera la spesa solo da un certo
-   *grado × statistica*: Non comune da 73, Raro da 210, Epico da 607, Unico da 1.750, Leggendario da 5.060. Un grado I (30) non
-   ci guadagna mai; un IV con statistica 100 (400) si ferma al Raro.
-5. **Oltre il limite dell'opera non rende niente** (A3): un grado VI con statistica 250 riempie un'opera Rara già con materiali
-   comuni. Per usare il raro deve puntare più in alto.
+2. **Un raro da solo in mano a un grado I è buttato**: rende meno di due comuni. Per un X è già una scelta sensata.
+3. **Correggere un raro con un comune è l'affare migliore**: 10 corone in più.
+4. **Il raro si ripaga solo da un certo *grado × statistica***, con due parti in equilibrio: a un grado IV da 307, a un X da 210. A un
+   grado I servirebbe 1.710, cioè una statistica di 1.710.
+5. **Oltre il limite dell'opera non rende niente** (A3): per usare il raro bisogna puntare più in alto.
+
+## I segreti che fanno male
+
+**[A]** (D673) Li ha tutto ciò che si usa nel crafting, e certi sono mortali. **[I]** Il resto.
+
+| | Che cosa fa | Esempio | Quando agisce |
+|---|---|---|---|
+| **Rovina** | la resa scende a un decimo | sabbia nella malta di un filtro | al lavoro |
+| **Fa male** | l'opera riesce, ma dà uno status a chi la usa | il fungo nella zuppa | all'uso |
+| **Passa ad altro** | segna ciò che l'opera tocca o produce | la padella di piombo e ciò che ci si cuoce | a ogni uso, si accumula |
+
+1. **La condizione guarda che cosa succede, non che cos'è l'oggetto** (D112, D159). Mangiare è l'uso della zuppa, che c'è già (D166):
+   il segreto aggiunge lì il suo effetto. Così lo stesso fungo su una freccia o in un veleno è un pregio.
+2. **Il danno è uno status** con la sua durata: piombo lento che si accumula, fungo rapido e mortale.
+3. **Un segreto mortale avvisa sempre**: chi lavora legge che qualcosa ha risposto, non che cosa. Il Master sa tutto prima.
+   Senza avviso, con un ingrediente mortale su venti e tre presi a caso, si rischia il 14% a zuppa e il 79% in dieci zuppe.
+4. **Chi vive dove quella cosa nasce la conosce** (D354): il cuoco del villaggio sa quale fungo non si mangia. Chiedere è gioco.
+
+## La zona
+
+**[A]** L'autore ha chiesto se l'abbondanza di materie prime può condizionare materiali e oggetti che si trovano in un posto. **[I]** Sì,
+con le righe che ci sono già: **un regno «produce» o «cerca»** un oggetto o una categoria (D299), e un evento fa lo stesso su un luogo
+finché dura (D641). Oggi muovono solo il prezzo. La proposta è leggere la stessa riga in quattro posti:
+
+| Dove si legge | Che cosa succede | Oggi |
+|---|---|---|
+| Il prezzo | ciò che si produce costa il 20% in meno, ciò che si cerca il 25% in più | c'è già |
+| Ciò che si raccoglie | si trova il triplo più spesso, o un terzo | da fare |
+| Il tesoro (A24, D662) | a parità di rarità pesca più spesso oggetti di lì, o fatti con materiali di lì | da fare |
+| Chi conosce i segreti | la gente del posto sa che cosa fa ciò che lì abbonda | da fare |
+
+- **L'abbondanza cambia quanto spesso, mai quanto è raro.** Prima si tira la rarità, poi si sceglie fra ciò che ha quella rarità.
+- **Esempio**, dieci cose possibili di cui due prodotte lì e due cercate: le prime passano dal 20 al 56% dei ritrovamenti, le seconde
+  dal 20 al 6%.
+- **Serve una riga anche sul singolo luogo**: oggi «produce» è del regno intero, e una miniera non è tutto il regno.
+- **«Fatti con materiali di lì» si legge dalla ricetta** (D670). Un oggetto senza ricetta conta solo per la sua categoria.
+- Il legame funziona da sé con gli eventi: una frana alla miniera è un evento che «cerca» ferro, e rincara e dirada tutto insieme.
+
+**La prova.** Con quattro materiali su otto a portata, in tutte le 70 zone possibili, un grado IV arriva in media al 95% del danno che avrebbe
+con tutti; nel caso peggiore al 67%. Ma solo una zona su cinque (14 su 70) va bene per tutte e cinque le promesse. Dunque **a casa si lavora
+bene, e per certe promesse bisogna viaggiare o comprare**. Portare una merce da dove abbonda a dove manca vale il 56% in più, prima
+dello scarto e del mercato che si muove.
 
 ## Che cosa non regge
 
@@ -110,6 +153,7 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
   la quarta parte non convenivano mai.
 - **Se il calcolo del tiro mostra i numeri** (D499), il segreto finisce alla prima prova: si mostra il totale e l'indizio.
 - **Un giocatore può tenersi la lista**, e va bene: è conoscenza guadagnata. Un personaggio nuovo però non la conosce.
+- **Un materiale mortale scritto dove abbonda** ammazza i principianti di quel posto, se nessuno lo dice loro.
 - **Il costo delle prove**: ogni lega sbagliata consuma materiali. Va visto al tavolo se frena o annoia.
 
 ## Le tracce
@@ -126,10 +170,12 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 
 - **C'è già:** le passive con condizione, la visione (D354), le richieste, le versioni che chiedono una scoperta (D671).
 - **Pezzi nuovi, da approvare prima del codice:** gli assi, come voci del catalogo che il Master può cambiare; i valori di un
-  materiale sugli assi; se fa da corpo; il verso di una promessa; condizioni che leggono il lavoro; la visione sui segreti di un
+  materiale sugli assi; se fa da corpo; le righe «produce» e «cerca» di un luogo; un segreto che aggiunge un effetto
+  all'uso dell'opera, o a ciò che l'opera produce; il verso di una promessa; condizioni che leggono il lavoro; la visione sui segreti di un
   materiale.
 
 ## Domande per l'autore
 
-1. La maestria entra sui materiali in quei due punti, sfruttare il raro e perdonare gli errori? *Ipotesi: sì.*
-2. L'indizio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*
+1. Le righe «produce» e «cerca» decidono anche che cosa si trova, e valgono pure per un singolo luogo? *Ipotesi: sì.*
+2. Un segreto mortale avvisa sempre chi lavora, senza dire che cosa? *Ipotesi: sì.*
+3. L'indizio sull'equilibrio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*

@@ -7037,6 +7037,8 @@ L'autore (24/12), sulle due regole proposte: «Vanno bene tutte e due». Precisa
 
 ## D672 — I materiali si bilanciano, e hanno segreti
 
+> **Precisata da D673.** I segreti stanno su tutto ciò che si usa nel crafting, e possono essere malus.
+
 L'autore (25/12). Precisa D645 e D659; le formule sono in prova ([STUDIO_MATERIALI.md](STUDIO_MATERIALI.md)).
 
 - **Un materiale da solo è quasi sempre dannoso**: «il cuore sta nel rendere quasi obbligatorio nelle promesse bilanciare i
@@ -7046,5 +7048,18 @@ L'autore (25/12). Precisa D645 e D659; le formule sono in prova ([STUDIO_MATERIA
   più: «quando davvero aumenta le prestazioni?» è la domanda su cui si bilancia il sistema.
 - **Un materiale può avere un segreto**, nascosto alla visione (D354): un bonus con una condizione sui materiali usati, per
   esempio «se una o più promesse si compongono con il ferro». Sta al giocatore capire come e dove.
+
+---
+
+## D673 — I segreti stanno su tutto ciò che si usa nel crafting, e possono uccidere
+
+L'autore (25/12): «Continuiamo con questo sistema». Precisa D672.
+
+- **Ha un segreto ogni oggetto che può essere usato nel crafting**, non solo i materiali: un'erba, un fungo, uno strumento.
+- **I segreti «non sono solo bonus, ma anche malus incredibili certi mortali»**: «usare il piombo per una padella o un fungo
+  velenoso in una zuppa».
+- **La maestria conta sui materiali**: buone materie prime usate male danno un risultato «comunque buono», un buon cuoco tira
+  fuori il meglio anche da materie discutibili, e ciò che è rovinato non lo salva nessuna qualità.
+- Il legame con l'economia di zona, che l'autore ha chiesto, è una proposta in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md).
 
 ---
