@@ -7133,3 +7133,12 @@ emergente». Precisa D677, D658 e D659.
 - **La maestria entra nella passiva**: alleggerisce i requisiti, o aumenta i danni, o aggiunge altre funzioni.
 
 ---
+
+## D679 — Gli «Attacchi per turno» contano in combattimento
+
+L'autore (25/12), alla domanda «Gli "Attacchi per turno" della scheda devono contare in combattimento?»: «Sì, contano».
+
+- **La statistica «Attacchi per turno» dà davvero attacchi**: non è solo un numero da leggere.
+- **Non deciso**: che cosa succede con la parte che avanza (1,45 attacchi), se il di più vale solo per il colpo d'arma o per ogni abilità, e se c'è un massimo.
+
+---

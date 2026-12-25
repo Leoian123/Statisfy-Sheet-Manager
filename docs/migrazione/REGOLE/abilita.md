@@ -177,7 +177,8 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Da fare nel programma
 
-Niente.
+- Gli «Attacchi per turno» contano in combattimento (D679): deciso, non ancora costruito. Oggi il motore dà una sola azione principale a tutti. Come si
+  contano è aperto ([STUDIO_SCONTRI.md](../STUDIO_SCONTRI.md) §7).
 
 ## Regole senza test
 

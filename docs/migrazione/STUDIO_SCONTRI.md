@@ -170,6 +170,34 @@ quella dell'agile 0,69: «Equilibrato» per il programma, se non si contano gli 
 **Limiti**: un livello, un nemico, nessuna armatura, cura, pozione o compagno; la mossa si sceglie turno per turno; il danno della sfera Vis è trattato come magico
 generico; i profili li ho scritti io. Dice dove guardare, **non** quali numeri mettere: A20, A21 e A32 non sono state toccate.
 
+### Gli attacchi per turno (25/12)
+
+Dopo D679. Stesse condizioni della prima prova, più un **misto** che divide i 70 punti fra Forza e Destrezza. Script `attacchi.py` (§9). Il colpo in più è solo un
+colpo d'arma **[I]**. Turni per vincere con l'arma tipica, scegliendo fra le abilità di classe:
+
+| | Attacchi | Oggi | Solo gli attacchi interi | **La parte che avanza si somma al turno dopo** |
+|---|---|---|---|---|
+| Forte | 1,09 | 7,7 | 7,7 | 7,7 |
+| Agile | 1,45 | 12,9 | 12,9 | **9,0** |
+| Misto | 1,27 | 9,1 | 9,1 | 7,6 |
+
+- **Solo gli interi non cambia niente** fino a Destrezza 200: a livello 10 nessuno ci arriva.
+- **Sommare al turno dopo** dà all'agile un secondo attacco due turni ogni cinque circa (al 3º, 5º, 7º, 9º…). Non si tira niente e si sa prima quando arriva.
+- **Tirare a sorte** la parte che avanza dà quasi lo stesso con il dado vero (agile 9,2 turni contro 9,5), ma è un tiro in più ogni turno.
+- **Contro un nemico corazzato** (difesa 10) l'agile resta indietro: 15,1 turni contro 9,7 del forte, perché la difesa si toglie a ogni colpo. È una differenza
+  di stile, non un errore: l'arma in prova lo porta a 8,3.
+
+**Ai livelli alti la formula del seme scappa** (danno a turno del solo colpo d'arma, in multipli del danno base):
+
+| Livello | Forte | Agile | Misto | Attacchi dell'agile |
+|---|---|---|---|---|
+| 10 | 1,4 | 1,3 | 1,4 | 1,4 |
+| 60 | 5,3 | 6,1 | 8,0 | 3,3 |
+| 200 | 23,7 | 35,3 | **59,9** | 8,5 |
+
+Forza e Destrezza si moltiplicano fra loro: al 200 chi divide i punti fa due volte e mezzo il danno del forte, e otto attacchi a turno al tavolo sono lenti. La derivata ha
+già un **tetto** fra i suoi dati, come il critico: basta un numero, che il Master cambia (D26). Il seme oggi non lo mette.
+
 ### Solo sull'arma (25/12)
 
 Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md), ricerca in
@@ -187,12 +215,15 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
 2. ~~Precisione ed evasione, senza dado, non valgono nulla: va bene così?~~ Chiusa il 25/12: il conto è alla media, quindi valgono (§3).
 3. ~~Quante abilità sono utilizzabili, e `act` va senza DB?~~ Verificato il 25/12: 8 su 32 hanno una meccanica; il motore gira senza DB, con i valori di partenza
    delle regole e i tiri dati a mano.
-4. **Gli «Attacchi per turno» devono contare in combattimento?** Oggi si leggono sulla scheda e non fanno niente. *Nessuna ipotesi: è una regola del gioco.*
+4. ~~Gli «Attacchi per turno» devono contare in combattimento?~~ Sì (D679). Resta **come**:
+   - la parte che avanza: *ipotesi, si somma al turno dopo, senza tirare*;
+   - il di più vale solo per il colpo d'arma: *ipotesi, sì; altrimenti chi è agile lancerebbe più incantesimi*;
+   - un tetto: *ipotesi, sì, un numero del Master*.
 5. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
 
 ## 8. Da dove riprendere
 
-1. La risposta alla domanda 4, che decide quanto vale la Destrezza. 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
+1. Le risposte alla domanda 4, poi gli attacchi per turno nel motore (D679). 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
 (`mech_templates`), e gli scenari che mancano (gruppo di deboli, corazzato, sorpresa). 3. Un gruppo contro un nemico di livello 25. 4. Solo dopo, tarare
 A20, A21 e A32: sono ancora **proposte**.
 
@@ -389,4 +420,63 @@ if __name__=='__main__':
             s=stato(profilo(chi,L),arma,[],L); _,_,v=valori(s); E.next_turn(s,random.Random(1)); _,_,w=valori(s)
             o.append((round(k['hp']/v[0][0],1),round(s['combattenti']['pg']['hp_max']/w[0][0],2)))
         print(L,'nemico vita',k['hp'],'danno',k['arma'],'arma PG',arma,'(turni per vincere, per cadere) forte',o[0],'agile',o[1])
+```
+
+`attacchi.py`: accanto a `scontro.py`, si lancia allo stesso modo.
+
+```python
+"""Gli «Attacchi per turno» in combattimento: tre modi, sopra scontro.py. Si lancia da backend/ come scontro.py"""
+import copy,random,sys,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from scontro import *
+def misto(L,q=.64):
+    b=9+L;lib=20+10*(L-1);a=round(lib*q); return dict(FOR=b+a//2,DES=b+a-a//2,VIT=b+lib-a,INT=b)
+def prof(chi,L): return misto(L) if chi=='misto' else profilo(chi,L)
+def lotta(s,att,modo,sempre=None,dado=None,memo=None,limite=80):
+    """modo: 'no' | 'interi' (solo la parte intera) | 'conto' (la parte che avanza si somma al turno dopo) | 'dado' (la parte che avanza è una probabilità).
+    Il colpo in più è solo un colpo d'arma."""
+    s=copy.deepcopy(s); memo={} if memo is None else memo; avanza=0; colpi=0
+    while s['round']<=limite:
+        s['registro'].clear(); c=E.current(s); pg=c['id']=='pg'; giri=1
+        if pg and modo!='no':
+            avanza=(avanza if modo=='conto' else 0)+att-1+1e-9; extra=int(avanza); avanza-=extra
+            if modo=='dado' and (dado or random).random()<avanza: extra+=1
+            giri+=extra; c['azioni']['principale']=giri
+        for g in range(giri):
+            c,b,v=valori(s,memo)
+            if pg: v=[x for x in v if (g==0 and sempre in(None,x[1])) or x[1]=="Colpo d'arma"]
+            a,_,az=max(v,key=lambda x:x[0]); t=s['combattenti'][b]; prima=t['hp']
+            E.act(s,az,dado or random.Random(1),reactions=False,tiri=None if dado else {f'colpo:{b}':100})
+            if dado is None: t['hp']=max(0,prima-a); t['vivo']=t['hp']>0
+            colpi+=pg
+            if t['hp']<=0:
+                q=s['combattenti']['pg']; f=(g+min(1,prima/a))/giri if a else 1
+                return dict(vince=pg,turni=s['round']-1+(f if pg else 1),vita=q['hp']/q['hp_max'],colpi=colpi)
+        E.next_turn(s,random.Random(1))
+    return dict(vince=False,turni=limite,vita=1,colpi=colpi)
+if __name__=='__main__':
+    KIT={'forte':['Attacco Possente'],'agile':['Colpo Furtivo'],'misto':['Attacco Possente']}
+    A=lambda st:1+st['DES']*.005
+    for dif in(0,10):
+        print('\nlivello 10, difesa del nemico',dif)
+        nem=copy.deepcopy(R.scala_del_livello(10)); nem['stat_vals']['difesa']=dif
+        for chi in KIT:
+            st=prof(chi,10)
+            for arma in(20,30):
+                s=stato(st,arma,KIT[chi],10,nem); r=[]
+                for m in('no','interi','conto'):
+                    for et,se in(('ripete',"Colpo d'arma"),('sceglie',None)): x=lotta(s,A(st),m,se); r.append(f"{m} {et} {x['turni']:.1f} ({x['vita']:.0%})")
+                print(f'{chi:6} arma {arma} attacchi {A(st):.2f}',' | '.join(r))
+    print('\ncontrollo: con il dado vero, arma 20, sceglie')
+    for chi in KIT:
+        st=prof(chi,10); s=stato(st,20,KIT[chi],10); print(chi,end=' ')
+        for m in('conto','dado'):
+            memo={}; x=[lotta(s,A(st),m,None,random.Random(i),memo) for i in range(100)]; print(m,f"turni {sum(y['turni'] for y in x)/100:.1f} vince {sum(y['vince'] for y in x)}%",end=' | ')
+        print()
+    print('\ndanno medio a turno del solo colpo d\'arma, diviso per il danno base (niente difesa)')
+    for L in(1,10,25,60,120,200,400):
+        o=[]
+        for chi in KIT:
+            st=prof(chi,L); _,_,v=valori(stato(st,1000,[],L)); u=v[0][0]/1000; o.append(f"{chi}: {A(st):.1f} attacchi, senza {u:.1f}, con {u*A(st):.1f}")
+        print(L,' | '.join(o))
 ```
