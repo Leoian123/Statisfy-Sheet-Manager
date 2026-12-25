@@ -460,19 +460,24 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 
 `squilibrio = |tempra media − quella voluta| + |peso medio − quello voluto|`, in media sulle parti della lega
 
-`idoneità = 1,5 × 0,7^squilibrio`; `materiale di A7 = potenza media delle parti × idoneità`
+`idoneità = 1,5 × (1 − perdita)^squilibrio`, con `perdita = 3 ÷ (9 + M)`: grado I 30%, IV 23%, X 16%, XXX 8%
 
-`potenza di una parte = 3^(gradino della rarità ÷ 2)`, con Comune = 0: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
+`potenza di una parte = 1 + (3^(gradino della rarità ÷ 2) − 1) × min(1, M ÷ grado)`, con Comune = 0 e il grado di A16 (Raro V, Unico IX).
+Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
+
+`materiale di A7 = potenza media delle parti × idoneità`, e × 0,1 se nella lega c'è qualcosa che la rovina
 
 | Squilibrio | 0 | 0,5 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|---|
-| Idoneità | 1,5 | 1,25 | 1,05 | 0,73 | 0,51 | 0,36 | 0,25 |
+| Idoneità, grado I | 1,5 | 1,25 | 1,05 | 0,73 | 0,51 | 0,36 | 0,25 |
 
 - Che l'equilibrio alzi la resa, che un materiale da solo sia quasi sempre dannoso e che il più raro dia di più è **[A]** (D672).
   Assi, curva e numeri **[I]**: vedi [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md).
+- La maestria entra qui in due punti: sfrutta il raro, e fa perdere meno a una lega imperfetta. Che debba pesare sul materiale è
+  **[A]** (25/12); dove e quanto **[I]**.
 - Da 1 a 4 parti, almeno metà di un materiale che fa da corpo. La promessa sposta il punto voluto di un passo.
 - Esempio, «regge» (−1, 0): ferro (−3, +1) da solo → 3, cioè × 0,51. Con una parte di carbone (+2, 0) → media (−0,5, +0,5),
-  squilibrio 1, × 1,05: danno +36%.
+  squilibrio 1, × 1,05: danno +36% (grado I).
 - La difficoltà non cambia: una lega sbagliata riesce lo stesso, e rende poco. Così D659 resta com'è.
 - Se cambia: A8, A11, e il prezzo a cui conviene un materiale raro.
 
@@ -498,6 +503,7 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 25/12/2026 | A30 | la maestria sfrutta il raro e perdona lo squilibrio; ciò che rovina una lega |
 | 25/12/2026 | A30 | l'equilibrio alza la resa, non abbassa più la difficoltà; proporzioni al posto delle somme |
 | 25/12/2026 | A30 | nuova, proposta: equilibrio di una lega |
 | 24/12/2026 | A27, A28, A29 | nuove: tentativi persi, pezzi pronti, versioni di una ricetta |

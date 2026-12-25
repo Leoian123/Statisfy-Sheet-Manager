@@ -53,7 +53,36 @@ Otto materiali d'esempio, 288 mischie possibili, cinque promesse. I valori sono 
 **Si imparano i materiali, non la ricetta.** Le prove sono di un giocatore che ragiona senza sbagliare e trova sempre i materiali: al
 tavolo saranno di più.
 
+## Dove l'abilità tocca i materiali
+
+**[A]** (25/12) Buone materie prime sfruttate male danno un risultato «comunque buono»; se le si rovina, «non importa quanto sono
+buoni». Un buon cuoco tira fuori il meglio anche da materie discutibili. Quale vince dipende dal materiale e dalla differenza di abilità.
+
+**[I]** Il materiale dice **quanto c'è**, la lega **quanto è adatto**, la maestria **quanto se ne tira fuori**. Entra in due punti:
+
+1. **Sfruttare il raro.** Un grado I ne prende un quinto, un grado V tutto. Non scende mai sotto un materiale comune.
+2. **Perdonare gli errori.** Ogni passo di squilibrio costa il 30% a un grado I, il 16% a un X, l'8% a un XXX.
+
+**Rovinare è un'altra cosa**: non è uno squilibrio, è un ingrediente che in quella promessa non ci deve stare (piombo in ciò che si
+mangia). È un segreto con un effetto negativo, e né il raro né la maestria lo salvano.
+
+Danno con la stessa statistica (100), una promessa a qualità base:
+
+| Chi | Comune, lega sbagliata | Comune, lega giusta | Raro, lega sbagliata | Raro, lega giusta |
+|---|---|---|---|---|
+| Grado I | 30 | 46 | 35 | 54 |
+| Grado IV | 62 | 85 | 94 | 128 |
+| Grado X | 104 | 127 | 167 | 205 |
+
+- Il raro usato male perde contro il comune usato bene solo in mano a un principiante: 35 contro 46. Dal grado IV vince.
+- Il grado X con materiali comuni e una lega sbagliata (104) batte il grado I con il raro usato benissimo (54).
+- Un raro rovinato in mano a un grado X vale 76: meno del suo comune sbagliato.
+- Il rischio: più la maestria perdona, meno conta conoscere le leghe. Fra giusta e sbagliata un grado I guadagna il 70% di danno, un X
+  il 29%, un XXX il 13%.
+
 ## Quando un materiale in più rende davvero
+
+I conti di questa parte sono per un grado I negli errori, ma con il raro sfruttato tutto: vanno rifatti se la proposta qui sopra passa.
 
 Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse. Prezzi: 10 corone una parte comune, 250 una rara.
 
@@ -102,5 +131,5 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 
 ## Domande per l'autore
 
-1. Un materiale raro usato male può rendere meno di uno comune usato bene? *Ipotesi: sì.*
+1. La maestria entra sui materiali in quei due punti, sfruttare il raro e perdonare gli errori? *Ipotesi: sì.*
 2. L'indizio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*
