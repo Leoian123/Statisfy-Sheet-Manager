@@ -318,7 +318,8 @@ flowchart LR
   suggerimenti di A12 ne chiedono sempre fra il 35 e il 40%.
 - Limiti: descrive solo chi mette tutto dove serve, e non conta gli oggetti indossati. Il livello a cui rende è
   tarato sulle armi: per armature e pozioni lo studio propone uno scontro di
-  riferimento, cioè quanti turni in meno per vincere o in più per cadere. Non è ancora costruito.
+  riferimento, cioè quanti turni in meno per vincere o in più per cadere. Non è ancora costruito: il metodo è in
+  [STUDIO_SCONTRI.md](STUDIO_SCONTRI.md).
 
 ### A21. Difficoltà secondo chi userà l'oggetto
 
