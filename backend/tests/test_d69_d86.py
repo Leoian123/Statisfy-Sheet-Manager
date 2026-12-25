@@ -42,7 +42,7 @@ def test_d69_a_creature_gets_the_cap_by_the_same_path_as_a_character():
     lupo["stat"].update(critico=90, blocco=80, precisione=150)
     assert E.stat(lupo, "critico") == 75 and E.stat(lupo, "blocco") == 75
     assert E.stat(lupo, "precisione") == 150  # nessun tetto dove la regola non lo scrive
-    assert E.tetti_vivi(None, lupo) == {"critico": 75, "blocco": 75, "attacchi": 3}
+    assert E.tetti_vivi(None, lupo) == {"critico": 75, "blocco": 75}
 
 
 def test_d69_a_cap_row_of_a_status_on_a_creature_lifts_its_cap():

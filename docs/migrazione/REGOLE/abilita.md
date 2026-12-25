@@ -157,7 +157,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - **Le rettifiche dirette sono solo del Master** (D225): dare o togliere in modo piatto punti di qualsiasi risorsa porta la risorsa al numero deciso al tavolo, senza regole in mezzo (né scudi né difese), ed è scritto nel registro come rettifica del Master. Sulla plancia non ci sono «Danno», «Cura» e «Spendi»: un colpo si dà con un'abilità, un numero con la rettifica. Il giocatore non cambia a mano le sue risorse. Quando il sistema sarà blindato la rettifica si toglierà. — test: `test_rettifiche.py::test_a_correction_is_the_masters_and_ignores_shields`, `test_rettifiche.py::test_the_player_cannot_change_his_resources_by_hand`
 
 - **Gli «Attacchi per turno» danno colpi d'arma in più** (D679). La parte che avanza si somma al turno dopo, senza tirare; il di più è solo un colpo d'arma, e
-  non consuma l'azione principale (D680). Il massimo è la regola `scontro_attacchi_massimi`, 3 nel seme. Chi non ha statistiche (una creatura) colpisce una
+  non consuma l'azione principale (D680). Non c'è un massimo: quanta Destrezza vale un attacco in più è la regola `scontro_attacchi_destrezza`, 500 nel seme (D681). Chi non ha statistiche (una creatura) colpisce una
   volta. — test: `test_d679.py`
 
 ## Costi, usi e ricariche

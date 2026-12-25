@@ -7136,7 +7136,7 @@ emergente». Precisa D677, D658 e D659.
 
 ## D679 — Gli «Attacchi per turno» contano in combattimento
 
-> **Precisata da D680.** La parte che avanza si somma al turno dopo; il di più è un colpo d'arma; c'è un massimo.
+> **Precisata da D680.** La parte che avanza si somma al turno dopo; il di più è un colpo d'arma. **Precisata da D681**: non c'è un massimo.
 
 L'autore (25/12), alla domanda «Gli "Attacchi per turno" della scheda devono contare in combattimento?»: «Sì, contano».
 
@@ -7147,10 +7147,22 @@ L'autore (25/12), alla domanda «Gli "Attacchi per turno" della scheda devono co
 
 ## D680 — La parte di attacco che avanza si somma al turno dopo
 
+> **Superata in parte da D681**: il massimo di attacchi per turno non c'è. Il resto vale.
+
 L'autore (25/12), alla domanda «Con 1,45 attacchi, la parte che avanza si somma al turno dopo?»: «Sì, si somma». Precisa D679.
 
 - **Non si tira niente**: con 1,45 attacchi il secondo colpo arriva al 3º turno, al 5º, al 7º. Il giocatore lo sa prima.
 - **Il di più è solo un colpo d'arma**: non dà un secondo incantesimo né un'altra abilità. Proposto insieme alla domanda, l'autore non l'ha cambiato.
 - **C'è un massimo di attacchi per turno**, un numero che il Master cambia.
+
+---
+
+## D681 — Gli attacchi per turno non hanno un massimo: si tara la Destrezza
+
+L'autore (25/12), davanti al massimo di 3 attacchi: «No, niente massimo si tara al massimo lo scaling di dex sul numero di attacchi a turno».
+Corregge D680.
+
+- **Nessun massimo di attacchi per turno.** Chi ha più Destrezza ha sempre qualcosa in più.
+- **Se gli attacchi sono troppi, si cambia quanto la Destrezza ne dà**: quanti punti valgono un attacco in più è un numero che il Master cambia.
 
 ---

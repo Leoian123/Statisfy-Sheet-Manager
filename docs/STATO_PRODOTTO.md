@@ -1,8 +1,8 @@
 # Stato del prodotto — 22 dicembre 2026
 
 Ramo: **`main`**, il solo su cui si lavora. Dal 22 dicembre contiene tutto `Post_Migrazione_1`.
-Decisioni: **D1–D680** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
-database: **0156**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
+Decisioni: **D1–D681** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
+database: **0157**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 

@@ -201,6 +201,20 @@ già un **tetto** fra i suoi dati, come il critico: basta un numero, che il Mast
 **Costruito il 25/12** (D680, scelte 5958–5960): la parte che avanza si somma, il massimo è 3. Rifatta con il motore vero, la prova dà gli stessi numeri del
 prototipo: forte 7,7 turni, agile 9,0, misto 7,6 (con l'arma in prova 5,1, 6,3 e 5,1). Le tabelle qui sopra e quella della prima prova sono di prima.
 
+**Corretto lo stesso giorno da D681: nessun massimo, si tara la Destrezza.** Turni per vincere a livello 10 (fra parentesi con l'arma in prova), con il motore vero,
+secondo quanta Destrezza vale un attacco in più. Il forte resta a 7,7 (5,1).
+
+| Destrezza per un attacco in più | Agile | Misto | Attacchi dell'agile ai livelli 10 / 60 / 100 / 200 | Misto contro forte al 200 |
+|---|---|---|---|---|
+| 200 (prima) | 9,0 (6,3) | 7,6 (5,1) | 1,4 / 3,3 / 4,8 / 8,5 | 2,5 volte il danno |
+| 300 | 10,5 (6,8) | 8,2 (5,6) | 1,3 / 2,4 / 3,3 / 5,5 | 2,2 |
+| **500 (nel seme, provvisorio)** | 11,5 (7,6) | 9,1 (6,1) | 1,2 / 1,9 / 2,5 / 4,0 | 1,9 |
+| 1000 | 12,0 (8,6) | 9,1 (6,1) | 1,1 / 1,5 / 1,8 / 2,5 | 1,6 |
+
+- **Un numero solo non sistema tutti i livelli**: ciò che calma i livelli alti toglie all'agile quasi tutto l'aiuto al 10.
+- **Il misto resta avanti ai livelli alti anche senza attacchi in più** (1,25 volte al 200): viene da Forza, precisione e critico che si moltiplicano, non dagli attacchi.
+- **[I]** Una formula che rallenta da sola (per esempio con la radice della Destrezza) terrebbe insieme i due estremi; il programma oggi non la sa scrivere.
+
 ### Solo sull'arma (25/12)
 
 Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md), ricerca in
@@ -219,12 +233,12 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
 3. ~~Quante abilità sono utilizzabili, e `act` va senza DB?~~ Verificato il 25/12: 8 su 32 hanno una meccanica; il motore gira senza DB, con i valori di partenza
    delle regole e i tiri dati a mano.
 4. ~~Gli «Attacchi per turno» devono contare in combattimento?~~ Sì (D679). La parte che avanza si somma al turno dopo, il di più
-   è solo un colpo d'arma, con un massimo (D680).
+   è solo un colpo d'arma (D680); senza massimo, si tara la Destrezza (D681).
 5. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
 
 ## 8. Da dove riprendere
 
-1. Fatto: gli attacchi per turno sono nel motore (D680). 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
+1. Fatto: gli attacchi per turno sono nel motore (D680, D681). 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
 (`mech_templates`), e gli scenari che mancano (gruppo di deboli, corazzato, sorpresa). 3. Un gruppo contro un nemico di livello 25. 4. Solo dopo, tarare
 A20, A21 e A32: sono ancora **proposte**.
 
@@ -485,7 +499,7 @@ if __name__=='__main__':
 `dopo.py`: la stessa prova con i colpi in più dati dal motore. Per rifarla servono gli altri due accanto.
 
 ```python
-"""La prova di scontro con gli attacchi in più dati dal motore (D679). Accanto a scontro.py e attacchi.py, da backend/."""
+"""La prova di scontro con gli attacchi in più dati dal motore (D679, D681). Accanto a scontro.py e attacchi.py, da backend/."""
 import copy,random,sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from scontro import *
@@ -504,8 +518,9 @@ def lotta(s,limite=80):
                 q=s['combattenti']['pg']; return pg,s['round']-1+((g+min(1,prima/a))/n if pg else 1),q['hp']/q['hp_max']
             g+=1
         E.next_turn(s,random.Random(1))
+OGNI=float(sys.argv[1]) if len(sys.argv)>1 else 500  # quanta Destrezza vale un attacco in più (D681)
 for chi in KIT:
     for arma in(20,30):
-        st=prof(chi,10); s=stato(st,arma,KIT[chi],10); s0=s['combattenti']['pg']; s0['stat']['attacchi']=1+st['DES']*.005
+        st=prof(chi,10); s=stato(st,arma,KIT[chi],10); s0=s['combattenti']['pg']; s0['stat']['attacchi']=1+st['DES']/OGNI
         E.start(s,random.Random(1),tiri={'ini:pg':50,'ini:n':1}); v,t,h=lotta(s); print(chi,arma,v,round(t,1),f'{h:.0%}')
 ```

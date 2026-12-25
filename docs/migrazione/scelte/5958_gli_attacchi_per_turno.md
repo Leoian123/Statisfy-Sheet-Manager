@@ -4,7 +4,7 @@
 
 ### Gli attacchi per turno (25/12) (5958–5960)
 
-5958. **Il massimo degli attacchi per turno è una regola** (`scontro_attacchi_massimi`, 3 nel seme: provvisorio, D26) e non un numero nella derivata, perché le derivate non si cambiano dall'interfaccia e le regole sì. La scheda, la stima della difficoltà e lo scontro leggono lo stesso tetto; se il catalogo un giorno ne scrive uno, vale quello.
+5958. *(Superata da D681 e D681-T.)* **Il massimo degli attacchi per turno è una regola** (`scontro_attacchi_massimi`, 3 nel seme: provvisorio, D26) e non un numero nella derivata, perché le derivate non si cambiano dall'interfaccia e le regole sì. La scheda, la stima della difficoltà e lo scontro leggono lo stesso tetto; se il catalogo un giorno ne scrive uno, vale quello.
 
 5959. **Un colpo d'arma spende prima il colpo in più, poi l'azione principale** (D680): così chi colpisce per primo può ancora usare un'altra abilità nello stesso turno.
 

@@ -49,9 +49,9 @@ def dai_talento(client, h, pid, tid) -> dict:
 
 # ---------------------------------------------------------------- D69: il tetto
 
-def test_the_cap_is_a_declared_parameter_of_three_derived_values_only():
+def test_the_cap_is_a_declared_parameter_of_two_derived_values_only():
     con_tetto = {k for k, d in rules.derivate_vocabolario().items() if "tetto" in d["parametri"]}
-    assert con_tetto == {"critico", "blocco", "attacchi"}  # D680: gli attacchi, da una regola
+    assert con_tetto == {"critico", "blocco"}
     assert rules.derivate_vocabolario()["critico"]["parametri"]["tetto"] == rules.derivate_vocabolario()["blocco"]["parametri"]["tetto"] == 75
     assert "tetto" not in rules.derivate_vocabolario()["bonusFortuna"]["parametri"]  # le altre derivate restano senza tetto (D9, D17)
     voc = {d["chiave"]: [p["nome"] for p in d["parametri"]] for d in MOD.vocabolario()["derivate"]}
@@ -130,7 +130,7 @@ def test_the_cap_is_the_last_step_in_a_fight_too(client, master):
     imposta_stat(client, master, did, "DEX", 2000)  # 5 + 50 = 55
     with SessionLocal() as db:
         cb = scontri.pg_combatant(db.get(Character, did))
-    assert cb["stat"]["critico"] == 55 and cb["tetti"] == {"critico": 75, "blocco": 75, "attacchi": 3}
+    assert cb["stat"]["critico"] == 55 and cb["tetti"] == {"critico": 75, "blocco": 75}
     # uno status «Modifica» arrivato nello scontro alza il critico del 100%: 110, tagliato a 75
     cb["status"] = [{"nome": "Modifica", "stack": 1, "turni": 3, "valore": 100, "stat": "critico", "mod": {"stat_mod": True}}]
     assert E.stat(cb, "critico") == 75

@@ -177,7 +177,7 @@
   "scala_iniziativa_divisore": 10.0,
   "scala_precisione": 75.0,
   "scambio_tolleranza": 1.0,
-  "scontro_attacchi_massimi": 3.0,
+  "scontro_attacchi_destrezza": 500.0,
   "scontro_azioni_bonus": 1.0,
   "scontro_azioni_principali": 1.0,
   "scontro_reazioni": 1.0,
@@ -566,14 +566,19 @@
    "ordine": 12,
    "prima_delle_rigenerazioni": false,
    "solo_flag": null,
-   "parametri": {},
+   "parametri": {
+    "divisore": 500
+   },
    "tetto": null,
    "formula": {
     "somma": [
      1,
      {
       "stat": "DEX",
-      "molt": 0.005
+      "div": {
+       "parametro": "divisore"
+      },
+      "sep": "/"
      }
     ]
    },

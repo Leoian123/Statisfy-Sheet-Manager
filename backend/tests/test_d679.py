@@ -47,15 +47,21 @@ def test_la_parte_che_avanza_si_somma_al_turno_dopo(attacchi, attesi):
     assert colpi(stato(attacchi), 9) == attesi
 
 
-def test_il_tetto_e_una_regola_e_vale_anche_sulla_scheda():
-    ri = {"stats": [{"code": "DEX", "base": 1000, "sources": {}}]}
+def attacchi_di(destrezza):
     d = next(d for d in rules.derived_defs() if d.get("key") == "attacchi")
-    assert d["tetto"] == rules.regola("scontro_attacchi_massimi") == 3
-    assert colpi(stato(8.5), 2) == [3, 3]
-    assert rules.tetto_esito(d, ri)["valore"] == 3
-    with con(scontro_attacchi_massimi=5):
-        assert colpi(stato(8.5), 2) == [5, 5]
-    assert colpi(stato(8.5), 2) == [3, 3]
+    ri = {"stats": [{"code": "DEX", "iniziale": destrezza}]}
+    return rules.derivata_esito(d, ri, rules.T(rules.totals(ri["stats"])))["valore"]
+
+
+def test_quanto_la_destrezza_da_attacchi_e_una_regola_e_non_c_e_un_massimo():
+    """D681: si tara la Destrezza, non si mette un tetto."""
+    ogni = rules.regola("scontro_attacchi_destrezza")
+    for destrezza in (0, 89, 1500, 9000):
+        assert attacchi_di(destrezza) == pytest.approx(1 + destrezza / ogni)
+    with con(scontro_attacchi_destrezza=100):
+        assert attacchi_di(300) == pytest.approx(4)
+    assert attacchi_di(300) == pytest.approx(1 + 300 / ogni)
+    assert colpi(stato(8.5), 2) == [8, 9]
 
 
 def test_il_colpo_in_piu_vale_solo_per_l_arma_e_lascia_l_azione():

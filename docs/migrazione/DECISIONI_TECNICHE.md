@@ -3775,6 +3775,18 @@ Realizza **D662**. Decisa il 24/12/2026, non ancora costruita.
 
 ---
 
+## D681-T — Quanto la Destrezza dà attacchi è una regola (parte tecnica)
+
+Realizza **D681**; corregge ciò che la scelta 5958 costruiva per D680. Revisione `0157`.
+
+- **La formula degli «Attacchi per turno» è `1 + DEX / divisore`**, come precisione ed evasione. Il divisore lo dice la regola
+  `scontro_attacchi_destrezza` (500 nel seme, provvisorio: D26), perché le formule delle derivate non si cambiano dall'interfaccia e le regole sì.
+- **La regola vale sopra il numero scritto nel catalogo** (`rules.PARAMETRI_DA_REGOLA`). La regola `scontro_attacchi_massimi` non c'è più.
+- **La revisione cambia solo la formula di partenza**: una formula scritta da altri resta com'è.
+- *Test.* `tests/test_d679.py`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

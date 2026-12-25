@@ -513,8 +513,9 @@ def _da_riga(r: dict) -> dict:
 
 
 ATTACCHI = "attacchi"  # la derivata «Attacchi per turno» (D679)
-# D679: le derivate il cui tetto è una regola del Master, se il catalogo non ne scrive uno
-TETTI_DA_REGOLA = {ATTACCHI: "scontro_attacchi_massimi"}
+# D681: i parametri di una formula che sono una regola del Master: {derivata: {parametro: regola}}. Vale la regola, non
+# il numero scritto nel catalogo
+PARAMETRI_DA_REGOLA = {ATTACCHI: {"divisore": "scontro_attacchi_destrezza"}}
 _DERIVATE_FATTE: tuple = (None, None, [])
 
 
@@ -522,12 +523,11 @@ def derived_defs() -> list[dict]:
     """Tutte le voci della scheda nell'ordine: i posti delle risorse e le derivate del catalogo (D412)."""
     global _DERIVATE_FATTE
     righe = quadro.attuale()["derivate"]
-    da_regola = {k: clean(regola(r)) for k, r in TETTI_DA_REGOLA.items()}
+    da_regola = {k: {p: clean(regola(r)) for p, r in v.items()} for k, v in PARAMETRI_DA_REGOLA.items()}
     if _DERIVATE_FATTE[0] is not righe or _DERIVATE_FATTE[1] != da_regola:
         voci = [_da_riga(r) for r in righe]
         for d in voci:
-            if d.get("tetto") is None and d["key"] in da_regola:
-                d["tetto"] = da_regola[d["key"]]
+            d["params"].update({p: v for p, v in da_regola.get(d["key"], {}).items() if p in d["params"]})
         prima = [d for d, r in zip(voci, righe) if r.get("prima_delle_rigenerazioni")]
         dopo = [d for d, r in zip(voci, righe) if not r.get("prima_delle_rigenerazioni")]
         _DERIVATE_FATTE = (righe, da_regola, [{"slot": "risorse_sistema"}, *prima, {"slot": "regen_sistema"}, *dopo,
