@@ -39,7 +39,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T), D589 e D590 (D589-T), D591, D592 e gli archivi di D593 (D591-T), D595 e D596 (D595-T); le scelte tecniche sono confermate il 21/12. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
 | [Crafting e professioni](FLUSSO_CRAFTING.md) §11 | — | Risposte il 23 e 24/12, registrate in D643–D678; tre punti aperti. Sostituiscono le sei dello [studio](STUDIO_CRAFTING.md) §6; nasce da D632 |
 | [Forbice](STUDIO_FORBICE.md) | — | Ricerca del 24/12; la domanda sulla misura è fra quelle dei materiali |
-| [Prove di scontro](STUDIO_SCONTRI.md) §7 | 1 | **Aperta** (25/12): che cos'è uno scontro efficace |
+| [Prove di scontro](STUDIO_SCONTRI.md) §7 | — | Si prova con un'ipotesi di scontro efficace (§2, 25/12), da confermare davanti ai risultati |
 | [Materiali](STUDIO_MATERIALI.md) | 6 | **Aperte** (25/12): la misura della forbice, gli inneschi del crafting, gli assi, la zona, vendere un'informazione, l'indizio |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Le due domande nate dal mercato che si muove (D631), in fondo a questo file, hanno avuto risposta (D640, D641) |

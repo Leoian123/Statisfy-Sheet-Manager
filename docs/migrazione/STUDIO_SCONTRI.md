@@ -19,7 +19,13 @@ Che cosa ne segue **[I]**:
 
 ## 2. Che cos'è uno scontro efficace
 
-**Da decidere: lo dice l'autore.** Una proposta di che cosa misurare **[I]**; le soglie sono semi che il Master cambia (D26):
+**Ipotesi di lavoro**, che l'autore ha detto di usare per le prove (25/12: «Usa la tua ipotesi di scontro efficace»): **dura 4–6 turni, chi vince ha rischiato
+davvero, e scegliere bene la mossa conta più dell'arma.** Non è una regola del gioco: si rivede con i risultati.
+
+Per leggerla nei numeri **[I]**, soglie di partenza che si possono cambiare (D26): rischio = chi vince finisce fra il 20% e il 60% della vita; scelta contro arma =
+passare dal ripetere un solo colpo allo scegliere bene toglie più turni che passare dall'arma tipica a quella in prova.
+
+Che cosa misurare **[I]**:
 
 | Misura | Che cosa dice | Segnale cattivo |
 |---|---|---|
@@ -117,15 +123,14 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
 
 ## 7. Aperto
 
-1. **Che cos'è uno scontro efficace per l'autore** (§2)? È la prima: senza, la prova misura ma non giudica. *Ipotesi: dura 4–6 turni, chi vince ha rischiato,
-   e scegliere bene conta più dell'arma.*
+1. ~~Che cos'è uno scontro efficace?~~ Si prova con l'ipotesi del §2 (25/12); l'autore la conferma o la cambia davanti ai risultati.
 2. ~~Precisione ed evasione, senza dado, non valgono nulla: va bene così?~~ Chiusa il 25/12: il conto è alla media, quindi valgono (§3).
 3. Da verificare prima di partire: quante abilità del seme hanno una meccanica completa, e se `act` si può usare senza DB,
    con i tiri dati a mano.
 
 ## 8. Da dove riprendere
 
-1. Risposta alla domanda 1. 2. Le due verifiche del punto 3. 3. La prova piccola del §5, in uno script fuori dal programma. 4. Risultati qui, nel §6, con la
+1. Fatto: l'ipotesi del §2. 2. Le due verifiche del punto 3. 3. La prova piccola del §5, in uno script fuori dal programma. 4. Risultati qui, nel §6, con la
 data. 5. Solo dopo, tarare A20, A21 e A32: sono ancora **proposte**.
 
 ## 9. Gli script delle prove sull'arma
