@@ -488,8 +488,8 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 | Tossina | I | II | III | VI | X |
 |---|---|---|---|---|---|
 | Danno a turno | 4 | 33 | 112 | 900 | 4.167 |
-| Turni per uccidere chi ha 400 Vita (VIT 20) | 96 | 12 | 4 | 1 | 1 |
-| Turni per uccidere chi ne ha 15.100 (VIT 1.000) | 3.624 | 453 | 135 | 17 | 4 |
+| Turni per uccidere chi ha 400 Vita (VIT 20) | 97 | 13 | 4 | 1 | 1 |
+| Turni per uccidere chi ne ha 15.100 (VIT 1.000) | 3.625 | 454 | 135 | 17 | 4 |
 
 - Che i numeri crescano con il grado è **[A]** (D676), e il grado VI da 150 al secondo pure (D675). La curva è **[I]**: l'esponente 3 è lo
   stesso della rarità delle creature (D506).
