@@ -1,6 +1,6 @@
 # Studio — i materiali: segreti, leghe, equilibrio (25/12)
 
-Stato: **aperto**. I principi sono in D672, D673 e D674; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
+Stato: **aperto**. I principi sono in D672–D675; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
 un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 
 ## Che cosa ha chiesto l'autore
@@ -114,9 +114,29 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 
 1. **La condizione guarda che cosa succede, non che cos'è l'oggetto** (D112, D159). Mangiare è l'uso della zuppa, che c'è già (D166):
    il segreto aggiunge lì il suo effetto. Così lo stesso fungo su una freccia o in un veleno è un pregio.
-2. **Il danno è uno status** con la sua durata: piombo lento che si accumula, fungo rapido e mortale.
+2. **Si scrive con i pezzi [A]** (D675), come qui sotto.
 3. **Nessun avviso [A]** (D674). Con un ingrediente mortale su venti e tre presi a caso, si rischia il 14% a zuppa e il 79% in dieci
    zuppe: è il prezzo di chi non chiede.
+
+**Fungo grigio: Tossina VI.** Mangiarlo infligge 150 HP al secondo per 24 ore e blocca la rigenerazione **[A]**. Con ciò che c'è già:
+
+| Parte | Come si scrive | C'è? |
+|---|---|---|
+| Mangiarlo | l'uso del fungo esegue l'abilità «Tossina» e consuma una copia (D166) | sì |
+| VI | il grado a cui l'oggetto la esegue, chiunque lo mangi (D174, D183) | sì |
+| 150 HP al secondo | danno a turno di uno status, 900 ogni turno di 6 secondi (D48) | sì |
+| 24 ore | la durata dello status, 86.400 secondi (D15) | sì |
+| Blocca la rigenerazione | un modificatore `imposta` 0 sulla rigenerazione della Vita (D476, D17) | sì |
+| Passa dal fungo alla zuppa | mangiare l'opera esegue anche i segreti dei suoi ingredienti | **no** |
+| È nascosto | la visione, ma sull'effetto e non su un testo | **no** |
+
+Letto nel codice, non provato. Che «VI» sia il grado dell'abilità è **[I]**.
+
+**Quanto è mortale.** Vita massima = 100 + 15 × VIT. Con VIT 100 (1.600) si muore al secondo turno, con VIT 1.000 (15.100) al
+diciassettesimo. In 24 ore fa quasi 13 milioni di danni: **la durata dice che non si aspetta che passi**, serve qualcuno che lo tolga, e
+chi cura deve reggere 900 a turno finché non arriva. La rigenerazione naturale della Vita oggi è VIT ÷ 10 al minuto e non c'è in
+scontro: bloccarla pesa solo contro chi ne ha di grandi. Lo status «Rigenerazione» e le cure non sono toccati: per fermarli serve
+anche «Cure ricevute −100%».
 
 ## Come passa un'informazione
 
@@ -131,9 +151,10 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 
 Così un segreto ha tre prezzi: rischiare, chiedere, o fidarsi.
 
-**Basta la visione**, l'ha notato l'autore (25/12). Un oggetto ha già un testo a parti (D507): una parte nascosta è un dato della
-visione, e si legge con un'abilità a un grado minimo («Erboristeria II») o se il Master la rivela. «Cotto uccide» è una di queste parti:
-per sapere e raccontare un segreto non serve nessun pezzo nuovo. Di nuovo c'è solo ciò che il segreto **fa**.
+**Il pezzo è la visione** (D354), l'ha notato l'autore (25/12). Ha già i gradi che servono, «esiste» compreso, e la legge chi ha l'abilità
+giusta o chi riceve una rivelazione, come per le parti nascoste del testo di un oggetto (D507). Ma ciò che si nasconde è l'effetto, non un testo:
+nell'elenco delle cose che si possono vedere va aggiunto «il segreto di un oggetto». La frase che si legge la compone il programma
+dai pezzi, così non può dire una cosa diversa da ciò che succede.
 
 ## La zona
 
@@ -188,11 +209,12 @@ dello scarto e del mercato che si muove.
 - **C'è già:** le passive con condizione, la visione (D354), le richieste, le versioni che chiedono una scoperta (D671).
 - **Pezzi nuovi, da approvare prima del codice:** gli assi, come voci del catalogo che il Master può cambiare; i valori di un
   materiale sugli assi; se fa da corpo; le righe «produce» e «cerca» di un luogo; un segreto che aggiunge un effetto
-  all'uso dell'opera, o a ciò che l'opera produce; il verso di una promessa; condizioni che leggono il lavoro. Chi conosce un segreto lo dice
-  già la visione (D354, D507).
+  all'uso dell'opera, o a ciò che l'opera produce; il verso di una promessa; condizioni che leggono il lavoro. La visione guarda anche il segreto
+  di un oggetto (D354).
 
 ## Domande per l'autore
 
 1. Le righe «produce» e «cerca» decidono anche che cosa si trova, e valgono pure per un singolo luogo? *Ipotesi: sì.*
 2. Un'informazione si può mettere in un'offerta, come una merce? *Ipotesi: sì.* Oggi si racconta gratis, o ci si fida.
 3. L'indizio sull'equilibrio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*
+4. Il «VI» di «Tossina VI» è il grado dell'abilità, e i numeri crescono con il grado? *Ipotesi: sì.*

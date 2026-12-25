@@ -7053,6 +7053,8 @@ L'autore (25/12). Precisa D645 e D659; le formule sono in prova ([STUDIO_MATERIA
 
 ## D673 — I segreti stanno su tutto ciò che si usa nel crafting, e possono uccidere
 
+> **Precisata da D675.** Un segreto si scrive con i pezzi del gioco, non con una frase.
+>
 > **Precisata da D674.** Contro un segreto mortale non c'è nessun avviso: ci si difende sapendo.
 
 L'autore (25/12): «Continuiamo con questo sistema». Precisa D672.
@@ -7073,5 +7075,14 @@ questo gli umani si sono da sempre scambiati informazioni». Precisa D673.
 
 - **Il gioco non avvisa.** Usare a caso ciò che non si conosce può uccidere, ed è giusto così.
 - **La difesa è l'informazione**, che passa da una persona all'altra (D591).
+
+---
+
+## D675 — Un segreto si scrive con i pezzi del gioco
+
+L'autore (25/12), sul segreto «Mangiato, uccide in un'ora»: «Non ha funzione nel sistema di gioco, direi di più: Tossina VI. Mangiarlo
+infligge 150 hp/s per 24 ore e blocca la rigenerazione». Precisa D673.
+
+- **Un segreto dice che cosa fa con i pezzi del gioco**: quando scatta, quanto, per quanto tempo, che cosa blocca. Una frase non basta.
 
 ---
