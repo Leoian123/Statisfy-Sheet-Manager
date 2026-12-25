@@ -1,6 +1,6 @@
 # Studio — i materiali: segreti, leghe, equilibrio (25/12)
 
-Stato: **aperto**. I principi sono in D672 e D673; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
+Stato: **aperto**. I principi sono in D672, D673 e D674; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
 un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 
 ## Che cosa ha chiesto l'autore
@@ -25,8 +25,8 @@ un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 5. **Ogni prova lascia un indizio**: «troppo molle», «troppo pesante». Mai di quanto.
 6. **Ciò che avanza dice quale difetto rischia**: una lega fragile che va male lascia un difetto di fragilità (D647).
 7. **Sopra l'equilibrio stanno i segreti**: passive del materiale con una condizione fatta di cose che si contano (quali materiali ci
-   sono, quale abilità, quale fascia, quante promesse). Sono pochi, e si aggiungono alla resa. Il giocatore legge che qualcosa ha
-   risposto, non che cosa (come D640).
+   sono, quale abilità, quale fascia, quante promesse). Sono pochi, e si aggiungono alla resa. Il giocatore
+   ne vede l'effetto quando si manifesta, mai la causa.
 
 Una spada vera è già così: filo duro e fragile, anima morbida. Sono due pezzi (D669) con due leghe, perché le due promesse
 tirano in versi opposti.
@@ -115,9 +115,22 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 1. **La condizione guarda che cosa succede, non che cos'è l'oggetto** (D112, D159). Mangiare è l'uso della zuppa, che c'è già (D166):
    il segreto aggiunge lì il suo effetto. Così lo stesso fungo su una freccia o in un veleno è un pregio.
 2. **Il danno è uno status** con la sua durata: piombo lento che si accumula, fungo rapido e mortale.
-3. **Un segreto mortale avvisa sempre**: chi lavora legge che qualcosa ha risposto, non che cosa. Il Master sa tutto prima.
-   Senza avviso, con un ingrediente mortale su venti e tre presi a caso, si rischia il 14% a zuppa e il 79% in dieci zuppe.
-4. **Chi vive dove quella cosa nasce la conosce** (D354): il cuoco del villaggio sa quale fungo non si mangia. Chiedere è gioco.
+3. **Nessun avviso [A]** (D674). Con un ingrediente mortale su venti e tre presi a caso, si rischia il 14% a zuppa e il 79% in dieci
+   zuppe: è il prezzo di chi non chiede.
+
+## Come passa un'informazione
+
+**[A]** Gli umani se le sono sempre scambiate (D674). **[I]** Il giro, quasi tutto con ciò che c'è già:
+
+1. **Si vede l'effetto, non la causa.** Un pregio della lama si vede al lavoro, un veleno quando qualcuno mangia. Con tre ingredienti
+   nella zuppa si sa che uno uccide, non quale (D596).
+2. **Ciò che si è visto resta come ricordo** (D587), anche a chi era lì e non ha mangiato.
+3. **Si racconta** a un altro PG o a un PNG, **e si può mentire** (D591). Chi ascolta sa chi gliel'ha detto, non se è vero.
+4. **Un'organizzazione lo tiene in archivio** (D593): il libro di una gilda di erboristi vale perché altri sono morti al posto tuo.
+5. **Chi vive dove quella cosa abbonda di solito la conosce**: il Master glielo rivela come notizia (D592).
+
+Così un segreto ha tre prezzi: rischiare, chiedere, o fidarsi. **Manca un pezzo**: un ricordo oggi può riguardare un PG, un luogo, una
+missione, non il segreto di un materiale.
 
 ## La zona
 
@@ -153,7 +166,8 @@ dello scarto e del mercato che si muove.
   la quarta parte non convenivano mai.
 - **Se il calcolo del tiro mostra i numeri** (D499), il segreto finisce alla prima prova: si mostra il totale e l'indizio.
 - **Un giocatore può tenersi la lista**, e va bene: è conoscenza guadagnata. Un personaggio nuovo però non la conosce.
-- **Un materiale mortale scritto dove abbonda** ammazza i principianti di quel posto, se nessuno lo dice loro.
+- **Una volta raccontato a voce fra giocatori, un segreto è di tutti**, e va bene: è ciò che succede davvero. Il programma non lo blocca
+  (D587). Il dubbio resta su chi l'ha detto.
 - **Il costo delle prove**: ogni lega sbagliata consuma materiali. Va visto al tavolo se frena o annoia.
 
 ## Le tracce
@@ -177,5 +191,5 @@ dello scarto e del mercato che si muove.
 ## Domande per l'autore
 
 1. Le righe «produce» e «cerca» decidono anche che cosa si trova, e valgono pure per un singolo luogo? *Ipotesi: sì.*
-2. Un segreto mortale avvisa sempre chi lavora, senza dire che cosa? *Ipotesi: sì.*
+2. Un'informazione si può mettere in un'offerta, come una merce? *Ipotesi: sì.* Oggi si racconta gratis, o ci si fida.
 3. L'indizio sull'equilibrio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*

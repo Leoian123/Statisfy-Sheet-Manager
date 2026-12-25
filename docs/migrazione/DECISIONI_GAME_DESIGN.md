@@ -7053,6 +7053,8 @@ L'autore (25/12). Precisa D645 e D659; le formule sono in prova ([STUDIO_MATERIA
 
 ## D673 — I segreti stanno su tutto ciò che si usa nel crafting, e possono uccidere
 
+> **Precisata da D674.** Contro un segreto mortale non c'è nessun avviso: ci si difende sapendo.
+
 L'autore (25/12): «Continuiamo con questo sistema». Precisa D672.
 
 - **Ha un segreto ogni oggetto che può essere usato nel crafting**, non solo i materiali: un'erba, un fungo, uno strumento.
@@ -7061,5 +7063,15 @@ L'autore (25/12): «Continuiamo con questo sistema». Precisa D672.
 - **La maestria conta sui materiali**: buone materie prime usate male danno un risultato «comunque buono», un buon cuoco tira
   fuori il meglio anche da materie discutibili, e ciò che è rovinato non lo salva nessuna qualità.
 - Il legame con l'economia di zona, che l'autore ha chiesto, è una proposta in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md).
+
+---
+
+## D674 — Chi mangia a caso muore: ci si difende con le informazioni
+
+L'autore (25/12), sulla proposta di un avviso automatico prima di un segreto mortale: «Se giri nella foresta e mangi a caso muori, per
+questo gli umani si sono da sempre scambiati informazioni». Precisa D673.
+
+- **Il gioco non avvisa.** Usare a caso ciò che non si conosce può uccidere, ed è giusto così.
+- **La difesa è l'informazione**, che passa da una persona all'altra (D591).
 
 ---
