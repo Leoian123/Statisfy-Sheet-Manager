@@ -11,12 +11,12 @@ cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola
 
 ## La coda: tutto ciò che è aperto (23/12/2026)
 
-In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D677); una domanda di qui prende il prossimo numero
+In quest'ordine. Le decisioni chiuse hanno già il loro numero (fino a D678); una domanda di qui prende il prossimo numero
 libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | Il crafting e le professioni (D643–D677): fino a dove vale un pezzo pronto, come nasce un'abilità che non si ha, la misura della forbice; i materiali e l'equilibrio delle leghe; poi la prova su carta | [flusso](FLUSSO_CRAFTING.md) §11, [materiali](STUDIO_MATERIALI.md) |
+| 1 | Il crafting e le professioni (D643–D678): fino a dove vale un pezzo pronto, come nasce un'abilità che non si ha, la misura della forbice; i materiali e l'equilibrio delle leghe; poi la prova su carta | [flusso](FLUSSO_CRAFTING.md) §11, [materiali](STUDIO_MATERIALI.md) |
 | 2 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 3 | La mappa, quando si farà | la tabella qui sotto |
 | 4 | Dopo l'MVP del crafting: di che cosa è fatto un mestiere (lo studio per limitare i tuttologi) e come nasce un bottino modificato (contratto di D662) | [flusso](FLUSSO_CRAFTING.md) §11 |
@@ -37,8 +37,8 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 |---|---|---|
 | [Spec del viaggio nel tempo](../SPEC_VIAGGIO_NEL_TEMPO.md) §9 | — | Chiuse. 4–9, 11 e 12 sono D597–D604 (21/12); la 10 è D594. Le risposte 1–3 del 14/12 sono D569, D574 e D575; G1–G5 sono D576–D579. Gli altri punti detti il 14/12 sono D580–D585 |
 | [La visione nel tempo](../STUDIO_VISIONE_NEL_TEMPO.md) §8 | — | Chiuse. Costruite D587, D588 e D593 per PG e PNG (D588-T), D589 e D590 (D589-T), D591, D592 e gli archivi di D593 (D591-T), D595 e D596 (D595-T); le scelte tecniche sono confermate il 21/12. M1–M3 e R8 sono D587, R1 è D588, R5 è D578, M8 è D575, M4, R3, R4 e R7 sono D591, M5 e R11 sono D592, R2, R9 e R10 sono D593, R6 (la domanda 10 della spec) è D594, M6 è D587-T, M7 sono D595 e D596 |
-| [Crafting e professioni](FLUSSO_CRAFTING.md) §11 | — | Risposte il 23 e 24/12, registrate in D643–D677; tre punti aperti. Sostituiscono le sei dello [studio](STUDIO_CRAFTING.md) §6; nasce da D632 |
-| [Materiali](STUDIO_MATERIALI.md) | 6 | **Aperte** (25/12): le tre dosi, gli inneschi del crafting, gli assi, la zona, vendere un'informazione, l'indizio |
+| [Crafting e professioni](FLUSSO_CRAFTING.md) §11 | — | Risposte il 23 e 24/12, registrate in D643–D678; tre punti aperti. Sostituiscono le sei dello [studio](STUDIO_CRAFTING.md) §6; nasce da D632 |
+| [Materiali](STUDIO_MATERIALI.md) | 6 | **Aperte** (25/12): la misura della forbice, gli inneschi del crafting, gli assi, la zona, vendere un'informazione, l'indizio |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Le due domande nate dal mercato che si muove (D631), in fondo a questo file, hanno avuto risposta (D640, D641) |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |

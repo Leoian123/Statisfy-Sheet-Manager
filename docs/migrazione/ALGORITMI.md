@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D677); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D678); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -288,13 +288,18 @@ flowchart LR
 
 ### A20. Livello di un requisito, e la forbice
 
-`livello del requisito = il primo livello a cui qualcuno può soddisfare tutti i requisiti insieme`:
-il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L − 1)`
+`forbice = livello a cui l'oggetto rende − livello a cui si usa`
 
-`forbice = livello a cui l'oggetto rende − livello del requisito`
+`livello a cui rende`: dal danno (A8), letto sui livelli di A12. 15 → 1, 30 → 25, 60 → 60, 120 → 120, 240 → 200, 480 → 300, 960 → 400
 
-- La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla in livelli è una **proposta [I]**, non ancora
-  decisa: la ricerca del 24/12 non ha trovato nessuno che la misuri così. È un'informazione: non decide che cosa si trova (D662) e su ciò che si crea non è un controllo (D649).
+`livello a cui si usa`: il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 40% × (20 + 10 × (L − 1))`
+
+- La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla così, in livelli, è una **proposta [I]** del 25/12, che riempie il
+  «livello a cui rende» rimasto vuoto. Decide quanto è difficile il lavoro (A21), non che cosa si trova (D662), e non vieta niente (D649).
+- **Il 40% ritrova i livelli di A12 da solo**: Forza 125 → 23, 300 → 58, 600 → 118, 1.000 → 198, 2.000 → 398. Un oggetto tipico ha forbice
+  circa zero.
+- Esempio dell'autore, una spada da 1.000 danni: usabile al livello 10 ha forbice +396, al livello 100 ha +308.
+- Con il 100% al posto del 40% si ha il primo livello possibile, quello di uno specialista puro: è la colonna «al minimo» qui sotto.
 - La fascia è una sola per oggetto **[A]** (D657). Accanto, come informazione, lo stesso conto con il profilo di una classe
   dice da che livello **quella** classe lo usa; i profili **[I]**:
 
@@ -310,8 +315,8 @@ il più piccolo L con `somma di max(0, requisito − (9 + L)) ≤ 20 + 10 × (L 
 - A12 e questo conto non si contraddicono: rispondono a due domande. Un requisito di 1.000 lo raggiunge per primo uno
   specialista al livello 90; al livello 200, quello suggerito, costa il 39% dei punti liberi. Dal Non comune al Mitico i
   suggerimenti di A12 ne chiedono sempre fra il 35 e il 40%.
-- Limiti: descrive solo chi mette tutto dove serve, e non conta gli oggetti indossati. «Il livello a cui l'oggetto rende» non
-  è ancora definito.
+- Limiti: descrive solo chi mette tutto dove serve, e non conta gli oggetti indossati. Il livello a cui rende è
+  tarato sulle armi: per armature e pozioni si passa dalla potenza (A9).
 
 ### A21. Difficoltà secondo chi userà l'oggetto
 
@@ -500,17 +505,26 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 ### A32. Le righe dei materiali (proposta)
 
-`proprietà = (base + somma delle righe «somma») × (1 + somma delle righe «aumenta»)`, su tutte le dosi del pezzo
+`proprietà = (base + somma delle righe «somma») × (1 + somma delle righe «aumenta»)`, su tutte le parti del pezzo
 
-`malus = riga × 10 ÷ (9 + M)`: grado I intero, IV 77%, X 53%, XXX 26%; un bonus vale sempre intero
+`difficoltà = 30 + 20 × gradino a cui rende + 20 × max(0, gradino a cui rende − gradino a cui si usa)`: è A21 letta con la forbice di A20
 
-`dosi di un pezzo = 3`: ogni dose porta tutte le righe del suo materiale; tre dosi dello stesso le portano tre volte
+`maestria, a scelta: requisiti in più × 10 ÷ (9 + M)`, oppure `danni in più × (9 + M) ÷ 10`, sul totale del pezzo
 
-- Che le righe si sommino quando la promessa va bene è **[A]** (D677). L'ordine è quello di D17: «× 5» è `aumenta` +400%, e due argenti fanno
-  × 9, non × 25. Tre dosi e la quota del malus **[I]**.
-- **Ogni riga è una quota della base della sua fascia [I]**: +5 su un'arma Comune da 20 è il 25%, e resta il 25% su una Divina, dove +5 fisso
-  peserebbe il 2%. Vale per i danni e per i requisiti: pregio e difetto crescono insieme.
-- Esempio, su una spada da 20 danni, Forza 15, durabilità 10, valore 50: ferro, stagno e argento danno 15, Forza 18, Destrezza 32, 8, 250.
+- Che le righe si sommino se la promessa va bene è **[A]** (D677); che l'ancora sia la forbice, senza un tetto alle parti, e che la maestria
+  alleggerisca o potenzi pure **[A]** (D678). Formule e numeri **[I]**. L'ordine è quello di D17: «× 5» è `aumenta` +400%.
+- La maestria agisce sul **totale**, non su ogni riga: riga per riga i difetti si annullano da soli, e aggiungere parti rende sempre.
+- Ogni riga è una quota della base della sua fascia **[I]**: +5 su un'arma Comune da 20 è il 25%, e resta il 25% su una Divina.
+- Il gradino qui va a metà strada (danno 20 → 1,4), mentre A3 usa gradini interi: da mettere d'accordo se passa.
+
+| Spada da 20 danni, Forza 15 | Danno, Forza | Rende al | Si usa dal | Forbice | Riesce un grado IV | Un X |
+|---|---|---|---|---|---|---|
+| nuda | 20, 15 | 11 | 1 | +10 | 100% | 100% |
+| 1 ferro | 25, 25 | 19 | 3 | +16 | 99% | 100% |
+| 2 ferro | 30, 35 | 25 | 5 | +20 | 87% | 100% |
+| 3 ferro | 35, 45 | 33 | 7 | +26 | 49% | 100% |
+| 5 ferro | 45, 65 | 45 | 11 | +34 | 4% | 100% |
+
 - Se passa: cadono A30 e il materiale di A7.
 
 ## Punti deboli da guardare quando si rifà la matematica
@@ -535,6 +549,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 25/12/2026 | A20, A32 | la forbice ha una misura (proposta), ed è l'ancora delle righe dei materiali: niente tetto alle parti |
 | 25/12/2026 | A32 | nuova, proposta: le righe dei materiali, a tre dosi per pezzo |
 | 25/12/2026 | A31 | nuova, proposta: quanto cresce un segreto con il grado |
 | 25/12/2026 | A30 | la maestria sfrutta il raro e perdona lo squilibrio; ciò che rovina una lega |

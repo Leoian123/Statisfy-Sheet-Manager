@@ -7103,6 +7103,8 @@ L'autore (25/12), sul «VI» di «Tossina VI»: «Sì, è il grado». Precisa D6
 
 ## D677 — I segreti sono le passive del materiale, e il crafting ha i suoi inneschi
 
+> **Precisata da D678.** Nessun tetto alle parti: danni e requisiti sono ancorati, e la passiva non è piatta.
+
 L'autore (25/12). Precisa D672 e D675, e «non sovrascrive cosa ci siamo detti prima, al contrario cerca di metterlo a terra».
 
 - **I segreti di un materiale sono le sue passive.**
@@ -7116,5 +7118,18 @@ L'autore (25/12). Precisa D672 e D675, e «non sovrascrive cosa ci siamo detti p
 | Stagno | −10 | −7 | +2 | | |
 | Argento | | | +30 | × 5 | −2 |
 | **I tre insieme** | **−5** | **+3** | **+32** | **× 5** | **−2** |
+
+---
+
+## D678 — Danni e requisiti sono ancorati, e la passiva di un materiale non è piatta
+
+L'autore (25/12), sulla proposta di un tetto di tre dosi per pezzo: «Basta ancorare per bene i danni all'aumento dei requisiti e la maestria
+lenisce quei requisiti o aumenta i danni, aggiunge altre funzioni, insomma non scrivere una passiva piatta è pur sempre un sistema
+emergente». Precisa D677, D658 e D659.
+
+- **Nessun tetto alle parti di un pezzo**: il freno è l'ancora fra danni e requisiti.
+- **L'ancora è la forbice** (D654): «deve tornare la logica nella forbice tra possibilità di utilizzo e stat di base di cui parlavamo
+  prima».
+- **La maestria entra nella passiva**: alleggerisce i requisiti, o aumenta i danni, o aggiunge altre funzioni.
 
 ---

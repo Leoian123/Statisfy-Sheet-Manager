@@ -1,6 +1,6 @@
 # Studio — i materiali: segreti, leghe, equilibrio (25/12)
 
-Stato: **aperto**. I principi sono in D672–D677; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
+Stato: **aperto**. I principi sono in D672–D678; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
 un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 
 ## Che cosa ha chiesto l'autore
@@ -13,7 +13,7 @@ un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 - **[A]** L'equilibrio non è la normalità: rende il materiale più adatto alla situazione. Più rari vuol dire statistiche migliori; più
   materiali costano di più, ma quando rendono davvero?
 
-## Il modello a terra: righe, inneschi, dosi
+## Il modello a terra: righe, inneschi, forbice
 
 **[A]** (D677) Un segreto è una passiva del materiale, fatta di componenti, e i componenti si sommano. **[I]** Il resto. È la forma concreta di
 ciò che segue: se passa, i due assi (tempra e peso) non servono più.
@@ -29,7 +29,7 @@ ciò che segue: se passa, i due assi (tempra e peso) non servono più.
 - **«Come» esiste già**: `imposta`, `somma`, `aumenta`, `tetto` (D17). La funzione che somma le righe dei personaggi
   (`backend/app/calcolo.py`) ha dato il risultato dell'autore senza essere toccata.
 - **«Che cosa» è da aggiungere**: oggi una riga cambia un personaggio, non un oggetto. Servono danni base, un requisito, durabilità, valore, peso.
-- **«Se» conta cose del lavoro**: quali materiali e quante dosi, quale abilità, quale fascia.
+- **«Se» conta cose del lavoro**: quali materiali e quante parti, quale abilità, quale fascia, quanta maestria.
 
 ### Gli inneschi del crafting (proposta: il minimo)
 
@@ -40,34 +40,40 @@ ciò che segue: se passa, i due assi (tempra e peso) non servono più.
 | Quando nasce un difetto | un materiale che si guasta in un modo suo |
 | Quando l'opera si usa | veleni e medicine; l'uso c'è già (D166) |
 
-### Tre dosi
+### L'ancora è la forbice
 
-**Un pezzo tiene tre dosi**, dello stesso materiale o di materiali diversi, e ogni dose porta le sue righe. Il numero è una regola del Master.
-Serve un tetto, provato: se ogni parte in più somma, il danno di un guerriero passa da 34 con due parti a 48 con otto, e non si ferma.
+**[A]** (D678) Nessun tetto alle parti: danni e requisiti sono ancorati. **[I]** La misura.
 
-- **L'esempio dell'autore è tre dosi, una per materiale**: i numeri tornano identici.
-- **Il materiale puro si punisce da sé** (D672): tre dosi di ferro chiedono Forza 45, tre d'argento Destrezza 90.
-- **La dose fa il veleno**: con una dose su tre il fungo potrebbe dare Tossina II, con due IV, con tre VI. Da confermare.
+**La forbice è il livello a cui l'arma rende meno il livello a cui si può usare** (ALGORITMI, A20). Un'arma tipica sta a zero. Più è larga, più
+il lavoro è difficile (A21): ciò che le righe allargano, lo deve reggere la maestria.
 
-### La prova
-
-Nove materiali: i tre dell'autore, sei inventati. Spada da 20 danni, Forza 15, durabilità 10. Quattro personaggi, quattro scopi (danno, durata,
-valore, danno e durata insieme), grado I.
-
-| Personaggio (Forza, Destrezza) | Lega migliore per il danno | Danno |
+| Un materiale… | La forbice | Il lavoro |
 |---|---|---|
-| Forte (40, 10) | 2 ferro, 1 ossidiana | 39 |
-| Medio (25, 25) | 1 ferro, 1 ossidiana | 34 |
-| Agile (15, 45) | 1 ossidiana | 29 |
-| Debole (12, 12) | 1 rame, 1 legno nero, 1 ossidiana | 28 |
+| alza danni e requisiti insieme | resta uguale, l'arma passa a una fascia più alta | più difficile per la potenza |
+| alza i danni più dei requisiti | si allarga | più difficile due volte |
+| abbassa i requisiti più dei danni | si allarga | più difficile perché va in mano a chi sta più in basso |
+| abbassa i danni e alza i requisiti | si stringe: è un cattivo affare | |
 
-- **La stessa spada ha una lega diversa per ognuno**: 11 leghe migliori diverse su 16 casi.
-- **Un materiale in più rende solo a chi lo regge**: al forte ogni dose aggiunge danno (29, 34, 39), all'agile solo la prima.
-- **A caso va male**: una spada che si può usare e fa più danno di quella nuda esce 18 volte su 100 per il forte, 4 per il debole.
-- **La maestria perdona**: la lega dell'autore chiede Destrezza 32 a un grado I, 17 a un X. A un XXX i malus pesano così poco che tutti i
-  personaggi tranne il debole scelgono la stessa lega: è il prezzo del perdono.
-- **Lo stagno, con questi numeri, non conviene mai**: −10 danni sono troppi per −7 di Forza. Serve un controllo che lo dica al Master mentre
-  scrive: ogni riga ha un prezzo in punti e la somma si confronta con la rarità, come fa [World of Warcraft](https://warcraft.wiki.gg/wiki/Stat_budget).
+- **Le due qualità di un materiale (D659) sono i due lati della forbice**: potente alza dove rende, lavorabile abbassa da dove si usa.
+- **Aggiungere ferro si ferma da sé**: a un grado IV due parti riescono 87 volte su 100, tre 49, cinque 4 (tabella in A32).
+- **Un materiale scritto male non rompe niente.** Tre dei materiali inventati per la prova toglievano requisiti quasi gratis. Con il solo limite di chi
+  usa l'arma il danno saliva da 34 a 46 aggiungendo parti; con la forbice si ferma a 33, fino a sei parti, per un grado IV che voglia riuscire almeno una
+  volta su due.
+- **La lega dell'autore** (ferro, stagno, argento) dà forbice −4: un'arma peggiore, ma vale cinque volte tanto. È un oggetto da vendere.
+
+### Una passiva non piatta
+
+**[A]** (D678) La maestria alleggerisce i requisiti, aumenta i danni o aggiunge funzioni. Un esempio **[I]**, con numeri a caso:
+
+| Ferro: quando | Se | Che cosa fa |
+|---|---|---|
+| la promessa riesce | | +5 danni base, +10 al requisito di Forza |
+| la promessa riesce | maestria IV o più | chi lavora sceglie: requisiti più leggeri, o danni più alti |
+| la promessa riesce | nel pezzo c'è carbone | durabilità in più: è acciaio |
+| l'opera colpisce | maestria VIII o più | Sanguinamento I |
+
+La scelta, su due parti di ferro (danno 30, Forza 35) di un grado X: **alleggerire** dà danno 30 e Forza 26, **potenziare** danno 39 e Forza 35.
+Potenziare allarga la forbice da +20 a +33, alleggerire a +22. Le righe con una condizione contano una volta per pezzo, non una per parte.
 
 ### Come fanno gli altri
 
@@ -282,6 +288,6 @@ dello scarto e del mercato che si muove.
 1. Le righe «produce» e «cerca» decidono anche che cosa si trova, e valgono pure per un singolo luogo? *Ipotesi: sì.*
 2. Un'informazione si può mettere in un'offerta, come una merce? *Ipotesi: sì.* Oggi si racconta gratis, o ci si fida.
 3. L'indizio sull'equilibrio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*
-4. Un pezzo tiene tre dosi, e ogni dose porta le sue righe? *Ipotesi: sì.*
+4. La forbice si misura in livelli, quello a cui l'oggetto rende meno quello a cui si usa? *Ipotesi: sì.*
 5. Bastano i quattro inneschi del crafting proposti? *Ipotesi: sì, per cominciare.*
 6. Se passano le righe, i due assi tempra e peso spariscono? *Ipotesi: sì: l'equilibrio è far tornare i conti fra pregi e difetti.*

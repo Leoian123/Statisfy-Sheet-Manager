@@ -1,6 +1,6 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
-Stato: **ciò che l'autore ha detto è registrato in D643–D677** (24/12): se questo documento dice altro, valgono quelle.
+Stato: **ciò che l'autore ha detto è registrato in D643–D678** (24/12): se questo documento dice altro, valgono quelle.
 Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
@@ -575,10 +575,10 @@ Che cosa resta debole:
 
 ## 11. Che cosa deve decidere l'autore
 
-Ciò che ha detto è in D643–D677. Resta aperto:
+Ciò che ha detto è in D643–D678. Resta aperto:
 
-1. **Come si misura la forbice** (D654); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
-   con le classi come informazione (D657); mancano il livello di un requisito e il livello a cui un oggetto rende (A20).
+1. **Come si misura la forbice** (D654; una proposta è in ALGORITMI, A20); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
+   con le classi come informazione (D657); il livello di un requisito e quello a cui un oggetto rende sono in prova (A20).
 2. **Fino a dove vale un pezzo pronto** (D670): proposto, fino all'ambizione a cui è stato risolto (A28).
 3. **Come nasce un'abilità che non si ha** (D669): proposto, si tira come grado I e resta a chi porta a termine il pezzo.
 
