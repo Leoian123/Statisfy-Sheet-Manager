@@ -104,7 +104,7 @@ from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, VOCE_GUADAGNO, Mech, cd
 from .mech import ricarica_di, usi_al_giorno
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
-from .rules import DISTANZE, regola, soglia_colpire, tetti as rules_tetti
+from .rules import ATTACCHI, DISTANZE, regola, soglia_colpire, tetti as rules_tetti
 
 def con_tetto() -> frozenset[str]:
     """Le derivate che hanno un tetto (D69; critico e blocco nel seme): dal catalogo delle derivate (D412)."""
@@ -2759,7 +2759,7 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
     if not force:
         slot = "reazione" if reaction else m.azione
         if slot != "libera":
-            have = int((c.get("azioni") or {}).get(slot, 0))
+            have = int((c.get("azioni") or {}).get(slot, 0)) + colpi_in_piu(c, m, slot)
             if have <= 0 and not (slot == "principale" and m.tipo == "incantesimo" and c.get("lancio_doppio")):
                 return f"{c['nome']} ha già usato l'azione {slot} in questo turno."
     return None
@@ -2823,6 +2823,8 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
             az = c.setdefault("azioni", {})
             if slot == "principale" and m.tipo == "incantesimo" and c.get("lancio_doppio"):
                 c["lancio_doppio"] = False  # il secondo incantesimo dello stesso turno è gratis
+            elif colpi_in_piu(c, m, slot):  # D679: prima il colpo in più, così l'azione resta per altro
+                az["attacco"] = int(az["attacco"]) - 1
             else:
                 az[slot] = int(az.get(slot, 0)) - 1
                 if slot == "principale" and m.tipo == "incantesimo" and has(c, "lanci_doppi"):
@@ -3314,11 +3316,33 @@ def azioni_del_turno(principali: int = 0, reazioni: int = 0) -> dict:
             "bonus": int(regola("scontro_azioni_bonus")), "reazione": int(regola("scontro_reazioni")) + reazioni}
 
 
+def attacchi_in_piu(s: dict, c: dict) -> None:
+    """**I colpi d'arma in più di questo turno** (D679): gli «Attacchi per turno» oltre al primo. La parte che avanza si
+    somma al turno dopo, senza tirare: con 1,45 attacchi il secondo colpo arriva al 3º turno, al 5º, al 7º…
+    `azioni.attacco` = quanti ne restano adesso, `azioni.attacco_prossimo` = quanti ne avrà al prossimo turno se niente
+    cambia; mancano se sono zero. Chi non ha la statistica (creature, chi non ha una scheda) ne ha uno solo."""
+    oltre = max(0.0, stat(c, ATTACCHI, s) - 1)
+    conto = round(num(c.pop("attacchi_resto", 0)) + oltre, 6)
+    resto = round(conto - int(conto), 6)
+    if resto:
+        c["attacchi_resto"] = resto
+    for campo, n in (("attacco", int(conto)), ("attacco_prossimo", int(round(resto + oltre, 6)))):
+        if n:
+            c["azioni"][campo] = n
+
+
+def colpi_in_piu(c: dict, m: Mech, slot: str) -> int:
+    """Quanti colpi in più può spendere adesso quella meccanica: solo un attacco con l'arma che costa l'azione
+    principale (D679)."""
+    return int((c.get("azioni") or {}).get("attacco", 0)) if slot == "principale" and m.tipo == "attacco" else 0
+
+
 def start_turn(ctx: Ctx, c: dict):
     s = ctx.s
     extra = sum(int(num(x.get("valore") or 1)) for x in statuses(c, "azioni_extra"))
     rex = sum(int(num(x.get("valore") or 1)) for x in statuses(c, "reazioni_extra"))
     c["azioni"] = azioni_del_turno(extra, rex)
+    attacchi_in_piu(s, c)
     c["lancio_doppio"] = False
     # D112: scattano gli status addosso e i danni o le cure a turno di una passiva avuta da un'altra fonte
     # D120: e quelli che le istanze portano in più (un effetto aggiunto con un danno o una cura a turno)
@@ -3376,6 +3400,7 @@ def start_turn(ctx: Ctx, c: dict):
             # all'ultimo turno l'effetto arriva alla fine del turno (`end_turn_of`)
             w["turni"] = int(w["turni"]) - 1
             c.setdefault("azioni", {})["principale"] = 0
+            c["azioni"].pop("attacco", None)  # D679: nemmeno i colpi in più
             resta = max(0, int(w["turni"]))
             ctx.log(f"{c['nome']} sta lanciando {w.get('nome') or w.get('abilita')}"
                     + (f": l'effetto arriva alla fine di questo turno." if resta <= 0 else f" (ancora {resta + 1} turni)."),
@@ -3792,6 +3817,8 @@ def riduci(c: dict, vista: Vista) -> None:
         c["arma"] = None
         c["iniziativa"] = None
         c.pop("iniziativa_dado", None)
+        c.pop("attacchi_resto", None)  # D679: quando arriva il colpo in più lo sa chi vede le statistiche
+        c["azioni"] = {k: v for k, v in (c.get("azioni") or {}).items() if k != "attacco_prossimo"}
     if g["difese"] < ESATTO:
         st = {k: v for k, v in st.items() if k not in STAT_DIFESE}
         c["resistenze"] = {}

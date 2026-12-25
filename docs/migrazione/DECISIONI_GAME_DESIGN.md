@@ -7136,9 +7136,21 @@ emergente». Precisa D677, D658 e D659.
 
 ## D679 — Gli «Attacchi per turno» contano in combattimento
 
+> **Precisata da D680.** La parte che avanza si somma al turno dopo; il di più è un colpo d'arma; c'è un massimo.
+
 L'autore (25/12), alla domanda «Gli "Attacchi per turno" della scheda devono contare in combattimento?»: «Sì, contano».
 
 - **La statistica «Attacchi per turno» dà davvero attacchi**: non è solo un numero da leggere.
 - **Non deciso**: che cosa succede con la parte che avanza (1,45 attacchi), se il di più vale solo per il colpo d'arma o per ogni abilità, e se c'è un massimo.
+
+---
+
+## D680 — La parte di attacco che avanza si somma al turno dopo
+
+L'autore (25/12), alla domanda «Con 1,45 attacchi, la parte che avanza si somma al turno dopo?»: «Sì, si somma». Precisa D679.
+
+- **Non si tira niente**: con 1,45 attacchi il secondo colpo arriva al 3º turno, al 5º, al 7º. Il giocatore lo sa prima.
+- **Il di più è solo un colpo d'arma**: non dà un secondo incantesimo né un'altra abilità. Proposto insieme alla domanda, l'autore non l'ha cambiato.
+- **C'è un massimo di attacchi per turno**, un numero che il Master cambia.
 
 ---

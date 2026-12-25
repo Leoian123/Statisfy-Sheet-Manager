@@ -156,6 +156,10 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Lo scontro strutturato (turni, più combattenti, storico, «Annulla») è uno strato facoltativo sopra l'operazione, mai un requisito (D224). Vedi tempo e durate. — test: `test_d224_d228.py::test_d226_a_recharge_started_on_the_board_blocks_the_open_fight`, `test_d224_d228.py::test_d224_a_png_enters_the_fight_and_is_hit`
 - **Le rettifiche dirette sono solo del Master** (D225): dare o togliere in modo piatto punti di qualsiasi risorsa porta la risorsa al numero deciso al tavolo, senza regole in mezzo (né scudi né difese), ed è scritto nel registro come rettifica del Master. Sulla plancia non ci sono «Danno», «Cura» e «Spendi»: un colpo si dà con un'abilità, un numero con la rettifica. Il giocatore non cambia a mano le sue risorse. Quando il sistema sarà blindato la rettifica si toglierà. — test: `test_rettifiche.py::test_a_correction_is_the_masters_and_ignores_shields`, `test_rettifiche.py::test_the_player_cannot_change_his_resources_by_hand`
 
+- **Gli «Attacchi per turno» danno colpi d'arma in più** (D679). La parte che avanza si somma al turno dopo, senza tirare; il di più è solo un colpo d'arma, e
+  non consuma l'azione principale (D680). Il massimo è la regola `scontro_attacchi_massimi`, 3 nel seme. Chi non ha statistiche (una creatura) colpisce una
+  volta. — test: `test_d679.py`
+
 ## Costi, usi e ricariche
 
 - Costo e ricarica sono proprietà dell'abilità (D16, D73, D112). — test: `test_d112_b.py::test_a_specialization_granting_an_active_ability_that_is_used_with_its_cooldown`
@@ -177,8 +181,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Da fare nel programma
 
-- Gli «Attacchi per turno» contano in combattimento (D679): deciso, non ancora costruito. Oggi il motore dà una sola azione principale a tutti. Come si
-  contano è aperto ([STUDIO_SCONTRI.md](../STUDIO_SCONTRI.md) §7).
+Niente.
 
 ## Regole senza test
 

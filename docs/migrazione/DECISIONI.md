@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D679**; il 642 è di un ramo non ancora unito); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D680**; il 642 è di un ramo non ancora unito); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -691,3 +691,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D677 | I segreti sono le passive del materiale, e il crafting ha i suoi inneschi | [game design](DECISIONI_GAME_DESIGN.md) |
 | D678 | Danni e requisiti sono ancorati, e la passiva di un materiale non è piatta | [game design](DECISIONI_GAME_DESIGN.md) |
 | D679 | Gli «Attacchi per turno» contano in combattimento | [game design](DECISIONI_GAME_DESIGN.md) |
+| D680 | La parte di attacco che avanza si somma al turno dopo | [game design](DECISIONI_GAME_DESIGN.md) |

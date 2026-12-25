@@ -1723,6 +1723,8 @@ export interface components {
                 [key: string]: components["schemas"]["CombatantPassiveSpeseVoce"];
             };
             lancio_doppio?: boolean;
+            /** @description D679: la parte di attacco che si somma al prossimo turno. */
+            attacchi_resto?: number;
             rarita?: string;
             specie_id?: number;
             usi_max?: {
@@ -1735,6 +1737,10 @@ export interface components {
             principale: number;
             bonus: number;
             reazione: number;
+            /** @description D679: i colpi d'arma in più che restano in questo turno; assente = nessuno. */
+            attacco?: number;
+            /** @description D679: i colpi d'arma in più che avrà al prossimo turno, se niente cambia. */
+            attacco_prossimo?: number;
         };
         CombatantEvocazione: {
             fonte: string;

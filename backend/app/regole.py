@@ -361,6 +361,9 @@ NUMERI_RIMASTI: dict[str, tuple] = {
     "scontro_reazioni": (1.0, 0.0, 100.0, "Scontro: reazioni per turno",
                          "Quante reazioni ha un combattente fra un suo turno e il successivo, prima degli effetti che "
                          "ne danno di più"),
+    "scontro_attacchi_massimi": (3.0, 1.0, 100.0, "Scontro: attacchi massimi per turno",
+                                 "Il tetto degli «Attacchi per turno» di un combattente: oltre questo numero la "
+                                 "Destrezza non ne dà altri"),
     "iniziativa_dado": (20.0, 1.0, 1000.0, "Scontro: dado dell'iniziativa",
                         "Le facce del dado che si somma all'Iniziativa per l'ordine dei turni"),
     "cura_eccesso_turni": (3.0, 1.0, 1000.0, "Scontro: durata dello scudo di una cura in eccesso",

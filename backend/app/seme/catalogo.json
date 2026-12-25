@@ -177,6 +177,7 @@
   "scala_iniziativa_divisore": 10.0,
   "scala_precisione": 75.0,
   "scambio_tolleranza": 1.0,
+  "scontro_attacchi_massimi": 3.0,
   "scontro_azioni_bonus": 1.0,
   "scontro_azioni_principali": 1.0,
   "scontro_reazioni": 1.0,

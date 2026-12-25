@@ -512,20 +512,27 @@ def _da_riga(r: dict) -> dict:
     return d
 
 
-_DERIVATE_FATTE: tuple = (None, [])
+ATTACCHI = "attacchi"  # la derivata «Attacchi per turno» (D679)
+# D679: le derivate il cui tetto è una regola del Master, se il catalogo non ne scrive uno
+TETTI_DA_REGOLA = {ATTACCHI: "scontro_attacchi_massimi"}
+_DERIVATE_FATTE: tuple = (None, None, [])
 
 
 def derived_defs() -> list[dict]:
     """Tutte le voci della scheda nell'ordine: i posti delle risorse e le derivate del catalogo (D412)."""
     global _DERIVATE_FATTE
     righe = quadro.attuale()["derivate"]
-    if _DERIVATE_FATTE[0] is not righe:
+    da_regola = {k: clean(regola(r)) for k, r in TETTI_DA_REGOLA.items()}
+    if _DERIVATE_FATTE[0] is not righe or _DERIVATE_FATTE[1] != da_regola:
         voci = [_da_riga(r) for r in righe]
+        for d in voci:
+            if d.get("tetto") is None and d["key"] in da_regola:
+                d["tetto"] = da_regola[d["key"]]
         prima = [d for d, r in zip(voci, righe) if r.get("prima_delle_rigenerazioni")]
         dopo = [d for d, r in zip(voci, righe) if not r.get("prima_delle_rigenerazioni")]
-        _DERIVATE_FATTE = (righe, [{"slot": "risorse_sistema"}, *prima, {"slot": "regen_sistema"}, *dopo,
-                                   {"slot": "risorse_catalogo"}])
-    return _DERIVATE_FATTE[1]
+        _DERIVATE_FATTE = (righe, da_regola, [{"slot": "risorse_sistema"}, *prima, {"slot": "regen_sistema"}, *dopo,
+                                              {"slot": "risorse_catalogo"}])
+    return _DERIVATE_FATTE[2]
 
 
 def derived_keys() -> list[str]:
@@ -991,7 +998,8 @@ def derived_combat(c: dict, chiavi: tuple[str, ...]) -> dict[str, dict]:
 
 # D117: anche il Bonus Fortuna, che il motore somma al tiro per colpire e al tiro del critico di chi agisce (0 per chi
 # non ha la Fortuna: la derivata non c'è)
-STAT_SCONTRO = (*STAT_COMBATTIMENTO, "bonusFortuna")
+# D679: e gli «Attacchi per turno», da cui vengono i colpi d'arma in più (engine.attacchi_in_piu)
+STAT_SCONTRO = (*STAT_COMBATTIMENTO, "bonusFortuna", ATTACCHI)
 
 
 def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:

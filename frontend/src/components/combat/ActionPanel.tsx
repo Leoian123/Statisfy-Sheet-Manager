@@ -29,6 +29,14 @@ export function costText(a: CombatAbility): string {
   return parts.join(" · ") || "gratis";
 }
 
+/** D679: i colpi d'arma in più di questo turno, o del prossimo; vuoto se non ce ne sono. */
+export function colpiInPiu(c: Combatant): string {
+  const ora = c.azioni?.attacco ?? 0;
+  if (ora) return ` · +${ora} ${ora === 1 ? "colpo" : "colpi"} d'arma`;
+  const poi = c.azioni?.attacco_prossimo ?? 0;
+  return poi ? ` · prossimo turno +${poi} ${poi === 1 ? "colpo" : "colpi"} d'arma` : "";
+}
+
 /** Perché l'abilità non si può usare adesso (controllo indicativo: decide comunque il server). */
 export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: boolean): string | null {
   if (!c.vivo) return "inerme";
@@ -45,7 +53,9 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
   }
   if (!forza && a.azione !== "libera") {
     const slot = a.azione === "reazione" ? "reazione" : a.azione;
-    if ((c.azioni?.[slot as "principale"] ?? 0) <= 0) return `azione ${slot} già usata`;
+    // D679: un colpo d'arma può spendere un colpo in più al posto dell'azione principale
+    const inPiu = slot === "principale" && a.tipo === "attacco" ? c.azioni?.attacco ?? 0 : 0;
+    if ((c.azioni?.[slot as "principale"] ?? 0) + inPiu <= 0) return `azione ${slot} già usata`;
   }
   const stun = c.status.find((s) => s.mod?.salta_turno);
   if (stun) return stun.nome.toLowerCase();
@@ -154,7 +164,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
         </div>
         <span className="spacer" />
         <span className="chip muted xs" title="Azioni rimaste in questo turno">
-          Azione {actor.azioni?.principale ?? 0} · Bonus {actor.azioni?.bonus ?? 0} · Reazione {actor.azioni?.reazione ?? 0}
+          Azione {actor.azioni?.principale ?? 0} · Bonus {actor.azioni?.bonus ?? 0} · Reazione {actor.azioni?.reazione ?? 0}{colpiInPiu(actor)}
         </span>
         {battle.master && (
           <label className="cb-force small" title="Il Master ignora turno, azioni e timing">

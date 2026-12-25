@@ -196,7 +196,10 @@ colpo d'arma **[I]**. Turni per vincere con l'arma tipica, scegliendo fra le abi
 | 200 | 23,7 | 35,3 | **59,9** | 8,5 |
 
 Forza e Destrezza si moltiplicano fra loro: al 200 chi divide i punti fa due volte e mezzo il danno del forte, e otto attacchi a turno al tavolo sono lenti. La derivata ha
-già un **tetto** fra i suoi dati, come il critico: basta un numero, che il Master cambia (D26). Il seme oggi non lo mette.
+già un **tetto** fra i suoi dati, come il critico: basta un numero, che il Master cambia (D26).
+
+**Costruito il 25/12** (D680, scelte 5958–5960): la parte che avanza si somma, il massimo è 3. Rifatta con il motore vero, la prova dà gli stessi numeri del
+prototipo: forte 7,7 turni, agile 9,0, misto 7,6 (con l'arma in prova 5,1, 6,3 e 5,1). Le tabelle qui sopra e quella della prima prova sono di prima.
 
 ### Solo sull'arma (25/12)
 
@@ -215,15 +218,13 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
 2. ~~Precisione ed evasione, senza dado, non valgono nulla: va bene così?~~ Chiusa il 25/12: il conto è alla media, quindi valgono (§3).
 3. ~~Quante abilità sono utilizzabili, e `act` va senza DB?~~ Verificato il 25/12: 8 su 32 hanno una meccanica; il motore gira senza DB, con i valori di partenza
    delle regole e i tiri dati a mano.
-4. ~~Gli «Attacchi per turno» devono contare in combattimento?~~ Sì (D679). Resta **come**:
-   - la parte che avanza: *ipotesi, si somma al turno dopo, senza tirare*;
-   - il di più vale solo per il colpo d'arma: *ipotesi, sì; altrimenti chi è agile lancerebbe più incantesimi*;
-   - un tetto: *ipotesi, sì, un numero del Master*.
+4. ~~Gli «Attacchi per turno» devono contare in combattimento?~~ Sì (D679). La parte che avanza si somma al turno dopo, il di più
+   è solo un colpo d'arma, con un massimo (D680).
 5. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
 
 ## 8. Da dove riprendere
 
-1. Le risposte alla domanda 4, poi gli attacchi per turno nel motore (D679). 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
+1. Fatto: gli attacchi per turno sono nel motore (D680). 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
 (`mech_templates`), e gli scenari che mancano (gruppo di deboli, corazzato, sorpresa). 3. Un gruppo contro un nemico di livello 25. 4. Solo dopo, tarare
 A20, A21 e A32: sono ancora **proposte**.
 
@@ -479,4 +480,32 @@ if __name__=='__main__':
         for chi in KIT:
             st=prof(chi,L); _,_,v=valori(stato(st,1000,[],L)); u=v[0][0]/1000; o.append(f"{chi}: {A(st):.1f} attacchi, senza {u:.1f}, con {u*A(st):.1f}")
         print(L,' | '.join(o))
+```
+
+`dopo.py`: la stessa prova con i colpi in più dati dal motore. Per rifarla servono gli altri due accanto.
+
+```python
+"""La prova di scontro con gli attacchi in più dati dal motore (D679). Accanto a scontro.py e attacchi.py, da backend/."""
+import copy,random,sys,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from scontro import *
+from attacchi import prof
+KIT={'forte':['Attacco Possente'],'agile':['Colpo Furtivo'],'misto':['Attacco Possente']}
+def lotta(s,limite=80):
+    s=copy.deepcopy(s); memo={}
+    while s['round']<=limite:
+        s['registro'].clear(); c=E.current(s); pg=c['id']=='pg'; g=0; n=1+c['azioni'].get('attacco',0)
+        while True:
+            c,b,v=valori(s,memo)
+            if not v or (not pg and g): break
+            a,_,az=max(v,key=lambda x:x[0]); t=s['combattenti'][b]; prima=t['hp']
+            E.act(s,az,random.Random(1),reactions=False,tiri={f'colpo:{b}':100}); t['hp']=max(0,prima-a); t['vivo']=t['hp']>0
+            if t['hp']<=0:
+                q=s['combattenti']['pg']; return pg,s['round']-1+((g+min(1,prima/a))/n if pg else 1),q['hp']/q['hp_max']
+            g+=1
+        E.next_turn(s,random.Random(1))
+for chi in KIT:
+    for arma in(20,30):
+        st=prof(chi,10); s=stato(st,arma,KIT[chi],10); s0=s['combattenti']['pg']; s0['stat']['attacchi']=1+st['DES']*.005
+        E.start(s,random.Random(1),tiri={'ini:pg':50,'ini:n':1}); v,t,h=lotta(s); print(chi,arma,v,round(t,1),f'{h:.0%}')
 ```

@@ -205,6 +205,8 @@ class CombatantAzioni(Forma):
     principale: int
     bonus: int
     reazione: int
+    attacco: int = forse("D679: i colpi d'arma in più che restano in questo turno; assente = nessuno.")
+    attacco_prossimo: int = forse("D679: i colpi d'arma in più che avrà al prossimo turno, se niente cambia.")
 
 
 class CombatAbilityCd(Forma):
@@ -324,11 +326,12 @@ class Combatant(Forma):
     resistenze: dict[str, float] = forse()
     contatori: dict[str, float]
     storico: list[CombatantStorico]
-    tetti: dict[str, int] = forse()
+    tetti: dict[str, float] = forse()
     portatore: dict[str, int] = forse()
     arma_regola: dict[str, str | int | bool] = forse()
     passive_spese: dict[str, CombatantPassiveSpeseVoce] = forse()
     lancio_doppio: bool = forse()
+    attacchi_resto: float = forse("D679: la parte di attacco che si somma al prossimo turno.")
     rarita: str = forse()
     specie_id: int = forse()
     usi_max: dict[str, int] = forse()

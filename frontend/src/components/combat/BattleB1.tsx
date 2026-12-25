@@ -8,7 +8,7 @@ import { errorText } from "../../api/client";
 import type { Definizione } from "../../api/improvvisati";
 import { pgDelRif } from "../../api/improvvisati";
 import { battleApi, vitaPct, vitaTesto, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
-import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
+import { blocked, colpiInPiu, costText, maxTargets, targetPool } from "./ActionPanel";
 import { ComponiImprovvisato } from "./ComponiImprovvisato";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { gradoScelto, puoFrazionare } from "../../lib/lancio";
@@ -259,7 +259,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
         <div className="b1-win b1-cmd" role="menu" aria-label="Comandi">
           {actor ? (
             <>
-              <span className="b1-who">{myTurn ? actor.nome : `${actor.nome} (fuori turno)`}</span>
+              <span className="b1-who">{myTurn ? actor.nome : `${actor.nome} (fuori turno)`}{myTurn && colpiInPiu(actor) && (
+                <small className="muted" title="Vengono dagli «Attacchi per turno» della scheda: la parte che avanza si somma al turno dopo">{colpiInPiu(actor)}</small>)}</span>
               <div className="b1-cmd-list scroll-y">
                 {cmds.map((c) => {
                   const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" ? 1 : usable.filter((a) => ofCmd(a, c)).length;

@@ -51,7 +51,7 @@ def test_d524_b1_a_push_keeps_a_position_that_is_not_a_distance(client, master):
 
 def test_d524_one_source_per_vocabulary():
     assert rules.DISTANZE == rules.POSITIONS[:3]
-    assert rules.STAT_SCONTRO[:-1] == mech.STAT_COMBATTIMENTO
+    assert rules.STAT_SCONTRO[:-2] == mech.STAT_COMBATTIMENTO
     assert set(mech.STAT_DIFESE) <= set(mech.STAT_COMBATTIMENTO)
     assert set(calcolo.DERIVATE_DI_AZIONE) <= set(rules.STAT_SCONTRO)
     # i nomi delle regole dei valori di partenza (D461) sono quelli di prima

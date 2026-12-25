@@ -16573,7 +16573,7 @@
      },
      "tetti": {
       "additionalProperties": {
-       "type": "integer"
+       "type": "number"
       },
       "type": "object"
      },
@@ -16607,6 +16607,10 @@
      },
      "lancio_doppio": {
       "type": "boolean"
+     },
+     "attacchi_resto": {
+      "type": "number",
+      "description": "D679: la parte di attacco che si somma al prossimo turno."
      },
      "rarita": {
       "type": "string"
@@ -16665,6 +16669,14 @@
      },
      "reazione": {
       "type": "integer"
+     },
+     "attacco": {
+      "type": "integer",
+      "description": "D679: i colpi d'arma in più che restano in questo turno; assente = nessuno."
+     },
+     "attacco_prossimo": {
+      "type": "integer",
+      "description": "D679: i colpi d'arma in più che avrà al prossimo turno, se niente cambia."
      }
     },
     "type": "object",
