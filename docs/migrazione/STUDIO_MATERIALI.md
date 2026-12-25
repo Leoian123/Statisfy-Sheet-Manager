@@ -129,8 +129,11 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 4. **Un'organizzazione lo tiene in archivio** (D593): il libro di una gilda di erboristi vale perché altri sono morti al posto tuo.
 5. **Chi vive dove quella cosa abbonda di solito la conosce**: il Master glielo rivela come notizia (D592).
 
-Così un segreto ha tre prezzi: rischiare, chiedere, o fidarsi. **Manca un pezzo**: un ricordo oggi può riguardare un PG, un luogo, una
-missione, non il segreto di un materiale.
+Così un segreto ha tre prezzi: rischiare, chiedere, o fidarsi.
+
+**Basta la visione**, l'ha notato l'autore (25/12). Un oggetto ha già un testo a parti (D507): una parte nascosta è un dato della
+visione, e si legge con un'abilità a un grado minimo («Erboristeria II») o se il Master la rivela. «Cotto uccide» è una di queste parti:
+per sapere e raccontare un segreto non serve nessun pezzo nuovo. Di nuovo c'è solo ciò che il segreto **fa**.
 
 ## La zona
 
@@ -185,8 +188,8 @@ dello scarto e del mercato che si muove.
 - **C'è già:** le passive con condizione, la visione (D354), le richieste, le versioni che chiedono una scoperta (D671).
 - **Pezzi nuovi, da approvare prima del codice:** gli assi, come voci del catalogo che il Master può cambiare; i valori di un
   materiale sugli assi; se fa da corpo; le righe «produce» e «cerca» di un luogo; un segreto che aggiunge un effetto
-  all'uso dell'opera, o a ciò che l'opera produce; il verso di una promessa; condizioni che leggono il lavoro; la visione sui segreti di un
-  materiale.
+  all'uso dell'opera, o a ciò che l'opera produce; il verso di una promessa; condizioni che leggono il lavoro. Chi conosce un segreto lo dice
+  già la visione (D354, D507).
 
 ## Domande per l'autore
 
