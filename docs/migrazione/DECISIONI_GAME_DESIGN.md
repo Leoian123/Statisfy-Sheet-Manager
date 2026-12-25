@@ -7080,9 +7080,21 @@ questo gli umani si sono da sempre scambiati informazioni». Precisa D673.
 
 ## D675 — Un segreto si scrive con i pezzi del gioco
 
+> **Precisata da D676.** Il «VI» è il grado, e i numeri crescono con il grado.
+
 L'autore (25/12), sul segreto «Mangiato, uccide in un'ora»: «Non ha funzione nel sistema di gioco, direi di più: Tossina VI. Mangiarlo
 infligge 150 hp/s per 24 ore e blocca la rigenerazione». Precisa D673.
 
 - **Un segreto dice che cosa fa con i pezzi del gioco**: quando scatta, quanto, per quanto tempo, che cosa blocca. Una frase non basta.
+
+---
+
+## D676 — Un segreto ha un grado, e i numeri crescono con il grado
+
+L'autore (25/12), sul «VI» di «Tossina VI»: «Sì, è il grado». Precisa D675.
+
+- **Il segreto è un'abilità che l'oggetto porta a un grado**: «Tossina» si scrive una volta sola, e un fungo la porta a II, un altro a VI.
+- **I numeri crescono con il grado.**
+- Il grado è scritto sull'oggetto, come per ogni uso (D174, D183). Chi lo mangia non fa crescere niente (D87).
 
 ---

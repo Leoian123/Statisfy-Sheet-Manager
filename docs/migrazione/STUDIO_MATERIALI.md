@@ -1,6 +1,6 @@
 # Studio — i materiali: segreti, leghe, equilibrio (25/12)
 
-Stato: **aperto**. I principi sono in D672–D675; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
+Stato: **aperto**. I principi sono in D672–D676; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
 un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 
 ## Che cosa ha chiesto l'autore
@@ -130,7 +130,8 @@ Danno della migliore lega possibile, in media sui sei corpi e le cinque promesse
 | Passa dal fungo alla zuppa | mangiare l'opera esegue anche i segreti dei suoi ingredienti | **no** |
 | È nascosto | la visione, ma sull'effetto e non su un testo | **no** |
 
-Letto nel codice, non provato. Che «VI» sia il grado dell'abilità è **[I]**.
+Letto nel codice, non provato. **«VI» è il grado, e i numeri crescono con il grado [A]** (D676): la curva è A31. Un grado I uccide in una decina
+di minuti chi ha 400 Vita, un VI subito: **anche una tossina debole uccide, ma lascia il tempo di cercare aiuto**.
 
 **Quanto è mortale.** Vita massima = 100 + 15 × VIT. Con VIT 100 (1.600) si muore al secondo turno, con VIT 1.000 (15.100) al
 diciassettesimo. In 24 ore fa quasi 13 milioni di danni: **la durata dice che non si aspetta che passi**, serve qualcuno che lo tolga, e
@@ -217,4 +218,3 @@ dello scarto e del mercato che si muove.
 1. Le righe «produce» e «cerca» decidono anche che cosa si trova, e valgono pure per un singolo luogo? *Ipotesi: sì.*
 2. Un'informazione si può mettere in un'offerta, come una merce? *Ipotesi: sì.* Oggi si racconta gratis, o ci si fida.
 3. L'indizio sull'equilibrio dice il verso («troppo molle») ma non di quanto? *Ipotesi: sì.*
-4. Il «VI» di «Tossina VI» è il grado dell'abilità, e i numeri crescono con il grado? *Ipotesi: sì.*

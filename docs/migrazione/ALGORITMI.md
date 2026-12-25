@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D675); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D676); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -481,6 +481,21 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 - La difficoltà non cambia: una lega sbagliata riesce lo stesso, e rende poco. Così D659 resta com'è.
 - Se cambia: A8, A11, e il prezzo a cui conviene un materiale raro.
 
+### A31. Quanto cresce un segreto con il grado (proposta)
+
+`danno a turno = danno al grado VI × (grado ÷ 6)³`
+
+| Tossina | I | II | III | VI | X |
+|---|---|---|---|---|---|
+| Danno a turno | 4 | 33 | 112 | 900 | 4.167 |
+| Turni per uccidere chi ha 400 Vita (VIT 20) | 96 | 12 | 4 | 1 | 1 |
+| Turni per uccidere chi ne ha 15.100 (VIT 1.000) | 3.624 | 453 | 135 | 17 | 4 |
+
+- Che i numeri crescano con il grado è **[A]** (D676), e il grado VI da 150 al secondo pure (D675). La curva è **[I]**: l'esponente 3 è lo
+  stesso della rarità delle creature (D506).
+- In linea retta il grado I farebbe già 150 a turno, e ucciderebbe chi ha 400 Vita in 3 turni.
+- Oggi il motore fa crescere un effetto con il grado solo in linea retta: per la curva manca l'esponente.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -503,6 +518,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 25/12/2026 | A31 | nuova, proposta: quanto cresce un segreto con il grado |
 | 25/12/2026 | A30 | la maestria sfrutta il raro e perdona lo squilibrio; ciò che rovina una lega |
 | 25/12/2026 | A30 | l'equilibrio alza la resa, non abbassa più la difficoltà; proporzioni al posto delle somme |
 | 25/12/2026 | A30 | nuova, proposta: equilibrio di una lega |
