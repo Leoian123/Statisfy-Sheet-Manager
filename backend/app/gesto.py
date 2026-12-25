@@ -433,18 +433,19 @@ def _senza_costi(state: dict, cid: str) -> dict:
 def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     """**La stima del gesto** (nessuna tabella cambia): per ogni bersaglio il minimo e il massimo di ciò che riceve
     (`stima`: {danno|cura|scudo…: [min, max]}), poi, sul primo bersaglio, il tipo del valore, il valore atteso per
-    lancio (media × probabilità di colpire, con i critici ×2), quanti lanci servono per abbatterlo, il costo e la resa
+    lancio (media × probabilità di colpire, con i critici e i blocchi: `engine.atteso`), quanti lanci servono per abbatterlo, il costo e la resa
     per punto di costo; i passi del calcolo e i tiri che l'azione chiede.
     **D422** (TRIZ T8 delle prove al tavolo del 05/12): la stima non rifiuta un'abilità che chi agisce oggi non può
     pagare o che è in ricarica: la calcola come se potesse (risorse piene, nessuna ricarica, su una copia) e lo dice in
     `avviso`. Per un incantesimo dice anche il backlash che rischia (`backlash`: probabilità, gravità, fascia e ciò
     che fa, senza tiro)."""
-    avviso = None
+    avviso, stato = None, g.state
     try:
-        p = E.preview(g.state, g.azione)
+        p = E.preview(stato, g.azione)
     except E.EngineError as ex:
+        stato = _senza_costi(g.state, ATTORE)
         try:
-            p = E.preview(_senza_costi(g.state, ATTORE), g.azione)
+            p = E.preview(stato, g.azione)
         except E.EngineError:
             raise GestoNonValido(str(ex)) from None
         avviso = f"{ex} La stima vale come se potesse."
@@ -453,6 +454,8 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     richieste = E.richieste(p["richieste"], vista)
     hit = next((r["soglia"] for r in richieste if r["key"].startswith("colpo:")), None)
     crit = next((r["soglia"] for r in richieste if r["key"].startswith("crit:")), None)
+    attesi = E.atteso(stato, g.azione, richieste)
+    colpire = {r["key"].removeprefix("colpo:"): r["soglia"] for r in richieste if r["key"].startswith("colpo:")}
     cost_txt, cost = _costo(g.ab, (g.par or {}).get("costo_fattore"))
     out = {"abilita": {"id": E.kid(g.ab), "nome": g.ab["nome"], "tipo": "attacco" if g.ab.get("base") else E.mech_of(g.ab).tipo,
                        "testo": bool(g.ab.get("testo"))},
@@ -467,9 +470,9 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
         kind = "danno" if "danno" in s else "cura" if "cura" in s else "scudo" if "scudo" in s else None
         if kind is not None:
             lo, hi = s[kind]
-            hitp = (hit if hit is not None else 100) / 100
-            critp = (crit or 0) / 100 if kind == "danno" else 0
-            avg = (lo + hi) / 2 * (1 + critp * (rules.regola("critico_moltiplicatore") - 1)) * (hitp if kind == "danno" else 1)
+            soglia = colpire.get(cid)  # la soglia di questo bersaglio; None = non tira o chi legge non la vede
+            hitp = 1.0 if soglia is None or kind != "danno" else max(0.0, min(100.0, soglia)) / 100
+            avg = attesi.get(cid, {}).get(kind, 0.0) * hitp
             hp = rules.num(cb.get("hp_max"))
             # D243, D354: quanti lanci servono dice la vita; solo per chi la vede esatta
             vita_nota = vista is None or vista.grado(cid, "vita") >= E.ESATTO

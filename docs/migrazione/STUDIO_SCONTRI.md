@@ -57,20 +57,21 @@ Nel passo 2 l'arma tipica e quella in prova ricevono **gli stessi tiri**: la dif
 Con 20 danni, difesa 18 e critico 25%: giusto è 0,75 × 2 + 0,25 × 22 = 7. Fare prima la media (25) e poi togliere 18 dà ancora 7, ma con difesa 30 il giusto è
 0,75 × 1 + 0,25 × 10 = 3,25 e l'altro conto dà 1. Lo sbaglio cresce contro chi è corazzato.
 
-Nel motore i modi sono `real`, `min` e `max`: **un modo «medio» non c'è**. `engine.preview` (`backend/app/engine.py:3166`) risolve al minimo e al massimo, e in
-quei modi il colpo va a segno senza critico né blocco (`Ctx.check`, `engine.py:261`): da solo è il dado cancellato. `rules.difficulty` conta già la probabilità di
-colpire (D502). `gesto.stima` conta colpire e critici, ma raddoppia il danno **dopo** la difesa e ignora il blocco: nell'esempio qui sopra darebbe 2,5 invece
-di 7 (letto nel codice, `gesto.py:472`, non provato). Per la prova non va usato così com'è. Nella prova gli esiti si ottengono dando i tiri a mano ad `act` (`tiri`) e pesandoli fuori dal motore.
+Nel motore i modi sono `real`, `min` e `max`: **un modo «medio» non c'è**. `engine.preview` (`backend/app/engine.py:3169`) risolve al minimo e al massimo, e in
+quei modi il colpo va a segno senza critico né blocco (`Ctx.check`, `engine.py:263`): da solo è il dado cancellato. `rules.difficulty` conta già la probabilità di
+colpire (D502). **La media c'è già**: `engine.atteso` dà il danno medio di un colpo a segno, con
+critici prima della difesa e blocchi (scelta 5957; prima la stima sbagliava), e `gesto.stima` lo moltiplica per la probabilità di colpire.
+Per far avanzare lo scontro turno per turno serve ancora altro: togliere quel danno medio alla vita fuori dal motore, o dare i tiri a mano ad `act` (`tiri`) e pesare gli esiti.
 Gli effetti con una probabilità propria si trattano allo stesso modo; lo status che entra solo a volte va seguito nei due casi, o dichiarato.
 
 ## 4. Che cosa c'è già nel programma
 
 | Pezzo | Dove | A che serve |
 |---|---|---|
-| Risolvere un'azione vera | `engine.act` (`engine.py:3075`), `engine.new_state`, `engine.start` | le abilità agiscono con le regole vere: niente formule ricopiate |
+| Risolvere un'azione vera | `engine.act` (`engine.py:3077`), `engine.new_state`, `engine.start` | le abilità agiscono con le regole vere: niente formule ricopiate |
 | Stima senza tirare | `engine.preview`; `gesto.stima` (`backend/app/gesto.py:433`) confronta ogni abilità sugli stessi bersagli | scegliere la mossa |
-| Un colpo con l'arma | `engine.basic_attack` (`engine.py:2696`) | la mossa di confronto |
-| L'ordine del danno | `engine.deal` (`engine.py:1493`) | bonus di chi colpisce, critico, marchio e vulnerabilità, resistenza, blocco, **difesa sottratta** (minimo 1), scudi |
+| Un colpo con l'arma | `engine.basic_attack` (`engine.py:2698`) | la mossa di confronto |
+| L'ordine del danno | `engine.deal` (`engine.py:1495`) | bonus di chi colpisce, critico, marchio e vulnerabilità, resistenza, blocco, **difesa sottratta** (minimo 1), scudi |
 | Avversari per livello | `rules.scala_del_livello` (`backend/app/rules.py:1225`), `rules.creature` | vita, danno, precisione ed evasione tipici |
 | Difficoltà di un incontro | `rules.difficulty` (`rules.py:1461`) e le fasce `difficolta_…_max` | un metro già scritto: vita × danno di una parte contro l'altra |
 | Le abilità | `backend/app/seme/catalogo.json`; le statistiche derivate sono dati | da contare quante hanno una meccanica utilizzabile |

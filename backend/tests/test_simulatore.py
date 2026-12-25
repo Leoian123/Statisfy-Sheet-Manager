@@ -1,8 +1,11 @@
 """Il Simulatore è la stima del gesto unico (D224): `POST /api/gesto` con `modo` «stima» e senza `abilita` stima ogni
 abilità di chi agisce sugli stessi bersagli (minimo, medio, massimo, colpire, critico, lanci, resa per costo), con le
 ipotesi del Master (grado, bonus ai danni, risorse piene). Le schede non cambiano."""
+import json
+
 from conftest import dai_abilita, login
 
+from app import rules
 from app.mech_templates import TEMPLATES
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
@@ -63,3 +66,25 @@ def test_a_spoken_creature_acts_against_a_pg_and_hypotheses_are_master_only(clie
     assert r.status_code == 403 and "ipotesi" in r.json()["detail"], r.text
     opt = client.get("/api/gesto/entita", headers=master).json()
     assert opt["chi"] and "Raro" in opt["rarita"]
+
+
+def _voce(client, master, chiave, **bersaglio) -> dict:
+    out = sim(client, master, {"tipo": "pg", "id": 2}, {"tipo": "voce", "hp": 100000, **bersaglio}, chiave)
+    return {**out, "mezzo": (out["min"] + out["max"]) / 2}
+
+
+def test_the_expected_value_doubles_the_hit_before_the_defence(client, master):
+    """Il critico raddoppia il colpo, poi si toglie la difesa (engine.deal): contro chi è corazzato il valore atteso
+    conta il colpo raddoppiato meno la difesa, non il doppio di ciò che passa."""
+    fisico = json.loads(json.dumps(TPL[1]).replace('"tipo": "Vis"', '"tipo": "fisico"'))
+    assert fisico != TPL[1]
+    dardo = give(client, master, 2, "Colpo", fisico)
+    nudo = _voce(client, master, dardo, evasione=0)
+    molt = rules.regola("critico_moltiplicatore")
+    p, c = nudo["colpire"] / 100, nudo["critico"] / 100
+    assert c > 0
+    assert abs(nudo["medio"] - p * nudo["mezzo"] * (1 + c * (molt - 1))) <= 1
+    difesa = round(nudo["min"] * 0.9)
+    armato = _voce(client, master, dardo, evasione=0, difesa=difesa)
+    atteso = p * ((1 - c) * (nudo["mezzo"] - difesa) + c * (nudo["mezzo"] * molt - difesa))
+    assert armato["min"] > 1 and abs(armato["medio"] - atteso) <= 1.5

@@ -162,11 +162,13 @@ def nascosti(*sts) -> bool:
 # ---------- Contesto di risoluzione ----------
 
 class Ctx:
-    def __init__(self, state: dict, tiri: dict | None, rng: random.Random | None, mode: str = "real"):
+    def __init__(self, state: dict, tiri: dict | None, rng: random.Random | None, mode: str = "real",
+                 contrari: frozenset[str] = frozenset()):
         self.s = state
         self.tiri = {str(k): v for k, v in (tiri or {}).items()}
         self.rng = rng
         self.mode = mode  # real | min | max
+        self.contrari = contrari  # solo nelle stime: i tiri (per chiave) che vanno al contrario del solito (`atteso`)
         self.used: dict[str, float] = {}
         self.a_mano: list[str] = []  # i tiri presi da `tiri` (dati a mano) invece che fatti dal server, in ordine
         # D552: i tiri dell'azione che il Master ha annullato, riusati se la stessa azione si ripete (non sono a mano)
@@ -268,7 +270,7 @@ class Ctx:
             r = next(r for r in self.requests if r["key"] == key)
             r.setdefault("_vista", {"di": di["id"], "campo": campo, "alt": alt or label})
         if self.mode != "real":
-            return want
+            return want != (key in self.contrari)
         v = self._value(key, 1, 100)
         return v <= soglia
 
@@ -3073,12 +3075,13 @@ def reaction_candidates(s: dict, actor: dict, targets: list[str], kind: str = ""
 
 
 def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict | None = None,
-        mode: str = "real", reactions: bool = True, riusa: dict | None = None) -> dict:
+        mode: str = "real", reactions: bool = True, riusa: dict | None = None,
+        contrari: frozenset[str] = frozenset()) -> dict:
     """Usa un'abilità. azione = {attore, abilita (la chiave: `kid`), bersagli[], forza?, uso?}. `uso` = il grado
     scelto all'uso, già verificato da chi chiama (app/uso.py): {grado, efficacia, note[]}. `riusa` (D552) = i tiri
     dell'azione annullata, se è la stessa: valgono al posto dei dadi del server, dopo quelli dati a mano. Modifica
     `state` e restituisce {esito: "ok"|"reazione", eventi, passi, richieste, totali, finestra?}."""
-    ctx = Ctx(state, tiri, rng, mode)
+    ctx = Ctx(state, tiri, rng, mode, contrari)
     ctx.riusa = {str(k): v for k, v in (riusa or {}).items()}
     actor = C(state, str(azione.get("attore") or ""))
     ab = ability(actor, str(azione.get("abilita") or ""))
@@ -3190,6 +3193,47 @@ def preview(state: dict, azione: dict) -> dict:
             critico[cid] = max(critico.get(cid, 0.0), r["soglia"])
     return {"passi": hi["passi"], "passi_vista": hi["passi_vista"], "richieste": hi["richieste"], "stima": stima, "eventi": hi["eventi"],
             "reazioni": reactors, "colpire": colpire, "critico": critico}
+
+
+def atteso(state: dict, azione: dict, richieste: list[dict]) -> dict[str, dict[str, float]]:
+    """Il valore medio di ciò che ogni combattente riceve se il colpo va a segno: {id: {danno|cura…: valore}}, a metà
+    fra il minimo e il massimo, con critici e blocchi pesati per la loro probabilità. Ogni esito lo risolve il motore,
+    così il critico raddoppia il colpo **prima** della difesa e un colpo bloccato non fa niente, come in `deal`.
+    `richieste` = i tiri della stima (`preview`): una probabilità che chi legge non vede (`None`) non si conta.
+    I tiri con le stesse probabilità si provano insieme: di solito sono due esiti in più."""
+    def media(contrari: frozenset[str] = frozenset()) -> dict[str, dict[str, float]]:
+        out: dict[str, dict[str, float]] = {}
+        for mode in ("min", "max"):
+            tot = act(copy.deepcopy(state), azione, mode=mode, reactions=False, contrari=contrari)["totali"]
+            for cid, t in tot.items():
+                for k, v in t.items():
+                    per = out.setdefault(cid, {})
+                    per[k] = per.get(k, 0.0) + num(v) / 2
+        return out
+
+    # la probabilità di critico e di blocco di ogni colpo: le due chiavi finiscono allo stesso modo (`deal`)
+    prob: dict[str, dict[str, float]] = {}
+    for r in richieste:
+        tiro, _, colpo = str(r.get("key") or "").partition(":")
+        if tiro in ("crit", "blocco") and r.get("soglia") is not None:
+            prob.setdefault(colpo, {})[tiro] = max(0.0, min(100.0, num(r["soglia"]))) / 100
+    gruppi: dict[tuple[float, float], list[str]] = {}
+    for colpo, p in prob.items():
+        gruppi.setdefault((p.get("crit", 0.0), p.get("blocco", 0.0)), []).append(colpo)
+
+    base = media()
+    out = copy.deepcopy(base)
+    for (crit, blocco), colpi in gruppi.items():
+        for tiro, peso in (("crit", crit * (1 - blocco)), ("blocco", blocco)):
+            if not peso:
+                continue
+            esito = media(frozenset(f"{tiro}:{x}" for x in colpi))
+            for cid in set(base) | set(esito):
+                prima, dopo = base.get(cid, {}), esito.get(cid, {})
+                for k in set(prima) | set(dopo):
+                    per = out.setdefault(cid, {})
+                    per[k] = per.get(k, 0.0) + peso * (dopo.get(k, 0.0) - prima.get(k, 0.0))
+    return out
 
 
 def toggle_off(state: dict, attore: str, abilita: str) -> dict:

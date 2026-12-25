@@ -2453,7 +2453,7 @@ un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazio
   - **stima** con `abilita` → `{abilita: {id, nome, tipo, testo}, costo, costo_valore, colpire, critico, passi, eventi,
     richieste, paradigma, bersagli: [{cid, nome, stima: {danno|cura|scudo…: [min, max]}, tipo_valore?, min?, max?,
     medio?, lanci?, per_costo?}], tipo_valore?, min?, max?, medio?, lanci?, per_costo?, nota?, avviso?, backlash?}` (i
-    campi in fondo sono del primo bersaglio). Nessuna tabella cambia. **D422**: un'abilità che chi agisce oggi non può
+    campi in fondo sono del primo bersaglio). `medio` conta la probabilità di colpire, i critici (prima della difesa) e i blocchi. Nessuna tabella cambia. **D422**: un'abilità che chi agisce oggi non può
     pagare o che è in ricarica si stima come se potesse, con `avviso` = il perché (applicarla resta 422); per un
     incantesimo `backlash` = il backlash che rischia, senza tiro (`probabilita`, `gravita`, `fascia`, `fascia_nome`,
     `effetto`, `testo_effetto`).

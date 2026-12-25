@@ -536,3 +536,22 @@ def test_stealth_attack_crits_while_invisible_then_reveals():
     use(s, "Colpo Furtivo", tiri={"danno:a.1:n1": 50, "crit:a.1:n1": 75})
     assert s["combattenti"]["n1"]["hp"] == 1000 - 100  # critico ×2 mentre invisibile
     assert not con_nome(p1, "Invisibile")
+
+
+def test_the_expected_damage_matches_many_real_rolls():
+    """`atteso` è la media degli scontri veri: critico prima della difesa, un colpo bloccato non fa niente."""
+    s = base_state(hp=1e6)
+    s["combattenti"]["p1"]["stat"]["critico"] = 25
+    s["combattenti"]["n1"]["stat"].update(difesa=45, blocco=30)
+    azione = {"attore": "p1", "abilita": "Attacco", "bersagli": ["n1"]}
+    p = E.preview(s, azione)
+    atteso = E.atteso(s, azione, p["richieste"])["n1"]["danno"]
+    assert p["stima"]["n1"]["danno"] == [5, 5]
+    assert atteso == pytest.approx(0.7 * (0.75 * 5 + 0.25 * 55))
+    # chi non vede il blocco non lo legge nella media
+    cieco = [{**r, "soglia": None} if r["key"].startswith("blocco:") else r for r in p["richieste"]]
+    assert E.atteso(s, azione, cieco)["n1"]["danno"] == pytest.approx(0.75 * 5 + 0.25 * 55)
+    rng, colpi = random.Random(7), 2000
+    veri = [E.act(copy.deepcopy(s), azione, rng, reactions=False, tiri={"colpo:n1": 1})["totali"].get("n1", {}).get("danno", 0)
+            for _ in range(colpi)]
+    assert sum(veri) / colpi == pytest.approx(atteso, abs=1.7)  # oltre tre errori standard

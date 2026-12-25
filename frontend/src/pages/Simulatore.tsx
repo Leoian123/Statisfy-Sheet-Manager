@@ -142,7 +142,7 @@ export function Simulatore() {
           {top.medio != null ? (
             <div className="sim-kpis">
               <div className="kv"><span className="label">{top.tipo_valore === "danno" ? "Danno a colpo" : top.tipo_valore === "cura" ? "Cura" : "Scudo"}</span><span className="v">{range(top)}</span></div>
-              <div className="kv"><span className="label" title="Media del colpo per la probabilità di colpire, con i critici (×2)">Atteso a lancio</span><span className="v">{ni(top.medio)}</span></div>
+              <div className="kv"><span className="label" title="Media del colpo per la probabilità di colpire, con i critici e i blocchi">Atteso a lancio</span><span className="v">{ni(top.medio)}</span></div>
               {top.colpire != null && <div className="kv"><span className="label">Colpire</span><span className="v">{top.colpire}%</span></div>}
               {top.critico != null && top.tipo_valore === "danno" && <div className="kv"><span className="label">Critico</span><span className="v">{top.critico}%</span></div>}
               {top.lanci != null && <div className="kv"><span className="label">Per abbatterlo</span><span className="v">~{ni(top.lanci)} <small>{top.lanci === 1 ? "lancio" : "lanci"}</small></span></div>}
