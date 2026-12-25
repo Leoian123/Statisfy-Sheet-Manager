@@ -1,4 +1,4 @@
-# Le prove di scontro: abilità ed equipaggiamento insieme, senza il dado
+# Le prove di scontro: abilità ed equipaggiamento insieme, senza la fortuna del dado
 
 Documento vivo, aperto il 25/12/2026. Raccoglie scopo, metodo e risultati delle prove di bilanciamento fatte simulando scontri. Non decide regole:
 **[A]** = parole dell'autore, **[I]** = proposta da confermare. **Finora lo scontro non è stato simulato**: le prove fatte (§6) guardano solo l'arma.
@@ -14,7 +14,8 @@ Che cosa ne segue **[I]**:
 - **Si giudica lo scontro, non l'arma.** Non si cerca la combinazione con più danno: si cerca quali combinazioni danno uno scontro buono.
 - **Un'arma non ha una resa da sola**: ha una resa in mano a qualcuno, con le sue abilità, contro qualcuno.
 - **Le combinazioni estreme servono come allarme** per il Master, non come risultato da proporre.
-- **Le situazioni** (terreno, sorpresa, trovate dei giocatori) restano fuori dal conto e si dichiarano: le giudica il Master (D10).
+- **Le situazioni che si sanno descrivere diventano scenari fissi** (§5): si prova tutto in ognuno e si guarda **dove** un'arma va bene, senza fonderli in un
+  voto solo. **Quelle che non si prevedono**, come le trovate dei giocatori, restano fuori e si dichiarano: le giudica il Master (D10).
 
 ## 2. Che cos'è uno scontro efficace
 
@@ -30,19 +31,37 @@ Che cosa ne segue **[I]**:
 
 L'ultima riga è la **forbice letta nello scontro**: oggi si legge solo dal danno (ALGORITMI, A20) e vale solo per le armi.
 
-## 3. Togliere il dado
+## 3. Togliere il dado: si mette la media al suo posto
 
-Il motore stima già senza tirare: `engine.preview` (`backend/app/engine.py:3166`) risolve l'azione due volte, con i valori al minimo e al
-massimo. In quei modi il colpo va a segno, il critico non c'è e il blocco non c'è (`Ctx.check`, `engine.py:261`).
+Corretto il 25/12, con l'ok dell'autore: prima la strada principale era cancellare il dado, e la media stava accanto.
 
-| Strada | Come tratta i tiri | Che cosa si perde |
+**Cancellare il dado toglie la fortuna, ma anche delle caratteristiche del personaggio.** Precisione, evasione, critico e blocco si vedono solo nei tiri: se si
+colpisce sempre e non c'è critico valgono zero, e il conto pende sempre contro chi è agile. Fare più prove non lo corregge.
+
+| Esempio, numeri inventati | Danno | Colpisce | Critico (× 2) | Dado cancellato | Alla media |
+|---|---|---|---|---|---|
+| Forte | 100 | 70% | 5% | 100 | 73,5 |
+| Agile | 80 | 90% | 25% | 80 | 90 |
+
+| Passo | Che cosa si fa | A che serve |
 |---|---|---|
-| **A. Tolto del tutto [I], la principale** | si colpisce sempre, niente critico né blocco, il danno sta a metà fra minimo e massimo | precisione, evasione, critico e blocco **non valgono nulla**: un personaggio agile sembra più debole di quanto è |
-| B. Alla media | il danno si moltiplica per la probabilità di colpire e per il peso dei critici | niente fortuna, ma i valori medi non accadono mai al tavolo |
+| **1. Alla media (il conto principale)** | ogni esito pesa per la sua probabilità; non si tira niente, il risultato è sempre uguale | confrontare tante combinazioni |
+| 2. Con il dado, alla fine, solo sui casi sospetti | lo scontro si ripete molte volte e si guarda quanto cambia | trovare ciò che la media nasconde, come un colpo che uccide una volta su dieci |
 
-La A è ciò che ha chiesto l'autore. La B si affianca solo per vedere **quanto vale la Destrezza** che la A cancella. In nessuna delle due si tira.
-Manca un modo «valore medio» del motore: oggi ci sono `real`, `min` e `max`. Nella prova si fanno le due risoluzioni e si prende la metà.
-Gli effetti che dipendono da un tiro proprio (una probabilità dentro un'abilità) vanno contati a parte e dichiarati.
+Nel passo 2 l'arma tipica e quella in prova ricevono **gli stessi tiri**: la differenza viene dall'arma, non dalla fortuna.
+
+**La media si fa sul danno arrivato, non prima della difesa.** La difesa si sottrae dopo il critico, con un minimo di 1 (`engine.deal`):
+
+`danno medio = colpire × (1 − blocco) × [(1 − critico) × arrivato(danno) + critico × arrivato(2 × danno)]`
+
+Con 20 danni, difesa 18 e critico 25%: giusto è 0,75 × 2 + 0,25 × 22 = 7. Fare prima la media (25) e poi togliere 18 dà ancora 7, ma con difesa 30 il giusto è
+0,75 × 1 + 0,25 × 10 = 3,25 e l'altro conto dà 1. Lo sbaglio cresce contro chi è corazzato.
+
+Nel motore i modi sono `real`, `min` e `max`: **un modo «medio» non c'è**. `engine.preview` (`backend/app/engine.py:3166`) risolve al minimo e al massimo, e in
+quei modi il colpo va a segno senza critico né blocco (`Ctx.check`, `engine.py:261`): da solo è il dado cancellato. `rules.difficulty` conta già la probabilità di
+colpire (D502). `gesto.stima` conta colpire e critici, ma raddoppia il danno **dopo** la difesa e ignora il blocco: nell'esempio qui sopra darebbe 2,5 invece
+di 7 (letto nel codice, `gesto.py:472`, non provato). Per la prova non va usato così com'è. Nella prova gli esiti si ottengono dando i tiri a mano ad `act` (`tiri`) e pesandoli fuori dal motore.
+Gli effetti con una probabilità propria si trattano allo stesso modo; lo status che entra solo a volte va seguito nei due casi, o dichiarato.
 
 ## 4. Che cosa c'è già nel programma
 
@@ -68,11 +87,13 @@ evasione = Destrezza/20; critico = 5 + Destrezza/40, massimo 75.
 1. **Personaggi**: 3–5 profili scritti a mano (guerriero, agile, mago, chi cura) a tre livelli, per esempio 10, 60 e 200. I punti da A19.
 2. **Equipaggiamento**: l'arma tipica della fascia (A8, A12) e quella in prova; poi armatura e pozione, con lo stesso metro.
 3. **Abilità**: poche per profilo, prese dal catalogo e risolte dal motore, con costi e ricariche veri.
-4. **Avversari**: la scala del livello; uno solo, un gruppo di deboli, uno con molta difesa. Il terzo serve perché la difesa si sottrae.
+4. **Scenari fissi**, con avversari dalla scala del livello: uno contro uno; un gruppo di deboli; uno con molta difesa, perché la difesa si sottrae; un turno di
+   sorpresa. Ogni scenario ha il suo risultato.
 5. **Chi sceglie la mossa**: ogni turno quella che rende di più fra quelle pagabili. È una regola semplice, non un giocatore bravo: le combinazioni che si
    preparano in più turni verranno sottovalutate, e va detto nel risultato.
-6. **Una riga per prova**: profilo, livello, arma, requisiti, abilità, avversario, mosse fatte, turni, vita rimasta, danno di ciascuno.
+6. **Una riga per prova**: scenario, profilo, livello, arma, requisiti, abilità, avversario, mosse fatte, turni, vita rimasta, danno di ciascuno.
 7. **Togliere un pezzo alla volta**: tutto; senza l'arma in prova; senza una abilità. La differenza dice quanto pesa ciascuno, e quanto pesano **insieme**.
+8. **Il dado solo alla fine**, sui casi sospetti (§3).
 
 **Si parte in piccolo**: un livello, due profili, un avversario, arma tipica contro arma in prova. Si allarga solo se i numeri hanno senso a leggerli.
 
@@ -97,8 +118,9 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
 
 1. **Che cos'è uno scontro efficace per l'autore** (§2)? È la prima: senza, la prova misura ma non giudica. *Ipotesi: dura 4–6 turni, chi vince ha rischiato,
    e scegliere bene conta più dell'arma.*
-2. Precisione ed evasione, senza dado, non valgono nulla (§3): va bene così? *Ipotesi: sì, con la strada B accanto come informazione.*
-3. Da verificare prima di partire: quante abilità del seme hanno una meccanica completa, e se `act` si può usare senza DB.
+2. ~~Precisione ed evasione, senza dado, non valgono nulla: va bene così?~~ Chiusa il 25/12: il conto è alla media, quindi valgono (§3).
+3. Da verificare prima di partire: quante abilità del seme hanno una meccanica completa, e se `act` si può usare senza DB,
+   con i tiri dati a mano.
 
 ## 8. Da dove riprendere
 
