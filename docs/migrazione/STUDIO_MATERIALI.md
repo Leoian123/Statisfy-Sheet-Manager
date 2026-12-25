@@ -44,7 +44,8 @@ ciò che segue: se passa, i due assi (tempra e peso) non servono più.
 
 **[A]** (D678) Nessun tetto alle parti: danni e requisiti sono ancorati. **[I]** La misura.
 
-**La forbice è il livello a cui l'arma rende meno il livello a cui si può usare** (ALGORITMI, A20). Un'arma tipica sta a zero. Più è larga, più
+**La forbice è il livello a cui l'arma rende meno il livello a cui si può usare** (ALGORITMI, A20; la ricerca è in
+[STUDIO_FORBICE.md](STUDIO_FORBICE.md)). Un'arma tipica sta a zero. Più è larga, più
 il lavoro è difficile (A21): ciò che le righe allargano, lo deve reggere la maestria.
 
 | Un materiale… | La forbice | Il lavoro |
@@ -60,6 +61,9 @@ il lavoro è difficile (A21): ciò che le righe allargano, lo deve reggere la ma
   usa l'arma il danno saliva da 34 a 46 aggiungendo parti; con la forbice si ferma a 33, fino a sei parti, per un grado IV che voglia riuscire almeno una
   volta su due.
 - **La lega dell'autore** (ferro, stagno, argento) dà forbice −4: un'arma peggiore, ma vale cinque volte tanto. È un oggetto da vendere.
+
+- **Il controllo per il Master** viene dallo stesso studio: se un materiale dà almeno quanto un altro, chiede uguale o meno e in qualcosa è
+  migliore, il secondo è superato, e il programma lo segnala. Non serve dare un prezzo a ogni riga.
 
 ### Una passiva non piatta
 

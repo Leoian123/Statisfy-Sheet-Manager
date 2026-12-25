@@ -296,8 +296,9 @@ flowchart LR
 
 - La forbice fra efficienza e requisiti è dell'autore **[A]** (D654); misurarla così, in livelli, è una **proposta [I]** del 25/12, che riempie il
   «livello a cui rende» rimasto vuoto. Decide quanto è difficile il lavoro (A21), non che cosa si trova (D662), e non vieta niente (D649).
-- **Il 40% ritrova i livelli di A12 da solo**: Forza 125 → 23, 300 → 58, 600 → 118, 1.000 → 198, 2.000 → 398. Un oggetto tipico ha forbice
-  circa zero.
+- **Il 40% viene da A12** (lo aveva trovato [STUDIO_FORBICE.md](STUDIO_FORBICE.md)): Forza 125 → 23, 300 → 58, 600 → 118, 1.000 → 198,
+  2.000 → 398. Un oggetto tipico ha forbice circa zero per costruzione: **la forbice dice quanto un'arma si scosta da quella tipica**, non se è giusta.
+- Accanto alla fascia si leggono il primo livello possibile e quello di ogni classe (D657). Gli oggetti indossati non contano.
 - Esempio dell'autore, una spada da 1.000 danni: usabile al livello 10 ha forbice +396, al livello 100 ha +308.
 - Con il 100% al posto del 40% si ha il primo livello possibile, quello di uno specialista puro: è la colonna «al minimo» qui sotto.
 - La fascia è una sola per oggetto **[A]** (D657). Accanto, come informazione, lo stesso conto con il profilo di una classe
@@ -316,7 +317,8 @@ flowchart LR
   specialista al livello 90; al livello 200, quello suggerito, costa il 39% dei punti liberi. Dal Non comune al Mitico i
   suggerimenti di A12 ne chiedono sempre fra il 35 e il 40%.
 - Limiti: descrive solo chi mette tutto dove serve, e non conta gli oggetti indossati. Il livello a cui rende è
-  tarato sulle armi: per armature e pozioni si passa dalla potenza (A9).
+  tarato sulle armi: per armature e pozioni lo studio propone uno scontro di
+  riferimento, cioè quanti turni in meno per vincere o in più per cadere. Non è ancora costruito.
 
 ### A21. Difficoltà secondo chi userà l'oggetto
 
