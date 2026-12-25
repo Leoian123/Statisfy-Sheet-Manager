@@ -6,7 +6,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 **Come si usa.**
 - Una formula in prova ha la sua fonte **qui**: gli altri documenti la citano con il numero (A1, A2…). Se dicono altro,
   vale questo file. Il numero non cambia e non si riusa.
-- **[A]** l'ha detto l'autore (D643–D676); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
+- **[A]** l'ha detto l'autore (D643–D677); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
@@ -458,6 +458,8 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 
 ### A30. Resa di una lega (proposta)
 
+Se passa A32, questa cade: il lavoro dei due assi lo fanno le righe dei materiali.
+
 `squilibrio = |tempra media − quella voluta| + |peso medio − quello voluto|`, in media sulle parti della lega
 
 `idoneità = 1,5 × (1 − perdita)^squilibrio`, con `perdita = 3 ÷ (9 + M)`: grado I 30%, IV 23%, X 16%, XXX 8%
@@ -496,6 +498,21 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 - In linea retta il grado I farebbe già 150 a turno, e ucciderebbe chi ha 400 Vita in 3 turni.
 - Oggi il motore fa crescere un effetto con il grado solo in linea retta: per la curva manca l'esponente.
 
+### A32. Le righe dei materiali (proposta)
+
+`proprietà = (base + somma delle righe «somma») × (1 + somma delle righe «aumenta»)`, su tutte le dosi del pezzo
+
+`malus = riga × 10 ÷ (9 + M)`: grado I intero, IV 77%, X 53%, XXX 26%; un bonus vale sempre intero
+
+`dosi di un pezzo = 3`: ogni dose porta tutte le righe del suo materiale; tre dosi dello stesso le portano tre volte
+
+- Che le righe si sommino quando la promessa va bene è **[A]** (D677). L'ordine è quello di D17: «× 5» è `aumenta` +400%, e due argenti fanno
+  × 9, non × 25. Tre dosi e la quota del malus **[I]**.
+- **Ogni riga è una quota della base della sua fascia [I]**: +5 su un'arma Comune da 20 è il 25%, e resta il 25% su una Divina, dove +5 fisso
+  peserebbe il 2%. Vale per i danni e per i requisiti: pregio e difetto crescono insieme.
+- Esempio, su una spada da 20 danni, Forza 15, durabilità 10, valore 50: ferro, stagno e argento danno 15, Forza 18, Destrezza 32, 8, 250.
+- Se passa: cadono A30 e il materiale di A7.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -518,6 +535,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 25/12/2026 | A32 | nuova, proposta: le righe dei materiali, a tre dosi per pezzo |
 | 25/12/2026 | A31 | nuova, proposta: quanto cresce un segreto con il grado |
 | 25/12/2026 | A30 | la maestria sfrutta il raro e perdona lo squilibrio; ciò che rovina una lega |
 | 25/12/2026 | A30 | l'equilibrio alza la resa, non abbassa più la difficoltà; proporzioni al posto delle somme |

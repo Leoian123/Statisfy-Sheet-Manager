@@ -7080,6 +7080,8 @@ questo gli umani si sono da sempre scambiati informazioni». Precisa D673.
 
 ## D675 — Un segreto si scrive con i pezzi del gioco
 
+> **Precisata da D677.** È una passiva del materiale, fatta di componenti.
+>
 > **Precisata da D676.** Il «VI» è il grado, e i numeri crescono con il grado.
 
 L'autore (25/12), sul segreto «Mangiato, uccide in un'ora»: «Non ha funzione nel sistema di gioco, direi di più: Tossina VI. Mangiarlo
@@ -7096,5 +7098,23 @@ L'autore (25/12), sul «VI» di «Tossina VI»: «Sì, è il grado». Precisa D6
 - **Il segreto è un'abilità che l'oggetto porta a un grado**: «Tossina» si scrive una volta sola, e un fungo la porta a II, un altro a VI.
 - **I numeri crescono con il grado.**
 - Il grado è scritto sull'oggetto, come per ogni uso (D174, D183). Chi lo mangia non fa crescere niente (D87).
+
+---
+
+## D677 — I segreti sono le passive del materiale, e il crafting ha i suoi inneschi
+
+L'autore (25/12). Precisa D672 e D675, e «non sovrascrive cosa ci siamo detti prima, al contrario cerca di metterlo a terra».
+
+- **I segreti di un materiale sono le sue passive.**
+- **Serve una nuova famiglia di inneschi, quelli del crafting.** Quali sono non è ancora deciso.
+- **La passiva è modulare**: ogni innesco è un componente singolo, e una passiva ne mette insieme quanti ne servono.
+- **I componenti dei materiali usati si sommano, se la promessa va bene.** L'esempio dell'autore, che i numeri li dà solo per capirsi:
+
+| Materiale | Danni base | Requisito di Forza | Requisito di Destrezza | Valore | Durabilità |
+|---|---|---|---|---|---|
+| Ferro | +5 | +10 | | | |
+| Stagno | −10 | −7 | +2 | | |
+| Argento | | | +30 | × 5 | −2 |
+| **I tre insieme** | **−5** | **+3** | **+32** | **× 5** | **−2** |
 
 ---
