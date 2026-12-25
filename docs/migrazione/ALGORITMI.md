@@ -456,6 +456,18 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 - La qualità sale solo fin dove si è già arrivati a mano **[A]**.
 - Un grado peggiorato vale per tutti, anche per chi ha trovato il pezzo **[I]**.
 
+### A30. Equilibrio di una lega (proposta)
+
+`squilibrio = |somma della tempra − quella voluta| + |somma del peso − quello voluto|`; se è 0 o 1 la lega è in equilibrio
+
+`difficoltà del pezzo = A3 (più A21) + 3 × squilibrio`, solo se lo squilibrio è 2 o più
+
+- Che un materiale da solo sia quasi sempre dannoso, e che bilanciare sia quasi obbligatorio, è **[A]** (25/12, da registrare). Assi,
+  tolleranza e numeri sono **[I]**: vedi [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md).
+- Si sommano le parti, da 1 a 4, almeno metà di un materiale che fa da corpo. La promessa sposta il punto voluto di un passo.
+- Esempio: ferro (−3, +1) da solo per «regge» (−1, 0) → 3, cioè +9. Con una parte di carbone (+2, 0) → (−1, +1), squilibrio 1: in
+  equilibrio.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -478,6 +490,7 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 |---|---|---|
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
+| 25/12/2026 | A30 | nuova, proposta: equilibrio di una lega |
 | 24/12/2026 | A27, A28, A29 | nuove: tentativi persi, pezzi pronti, versioni di una ricetta |
 | 24/12/2026 | A4 | a −3 si perde il pezzo, non l'opera |
 | 24/12/2026 | A26 | nuova: quanto dura un lavoro, a mano e col bottone |
