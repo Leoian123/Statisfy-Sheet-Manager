@@ -1,7 +1,8 @@
 # Le prove di scontro: abilità ed equipaggiamento insieme, senza la fortuna del dado
 
 Documento vivo, aperto il 25/12/2026. Raccoglie scopo, metodo e risultati delle prove di bilanciamento fatte simulando scontri. Non decide regole:
-**[A]** = parole dell'autore, **[I]** = proposta da confermare. **Finora lo scontro non è stato simulato**: le prove fatte (§6) guardano solo l'arma.
+**[A]** = parole dell'autore, **[I]** = proposta da confermare. La prima prova di uno
+scontro intero è del 25/12 (§6).
 
 ## 1. Lo scopo
 
@@ -110,7 +111,66 @@ evasione = Destrezza/20; critico = 5 + Destrezza/40, massimo 75.
 **Regole**: mai `backend/statisfy.db`; un DB di prova con `STATISFY_DB_URL` fuori da `backend/`, o nessun DB; nessuna modifica al motore per far tornare
 una prova. I dati li produce il motore, non un modello linguistico. I dati di altri giochi (Wynncraft) non hanno una licenza chiara: non servono.
 
-## 6. Le prove già fatte (25/12), solo sull'arma
+## 6. Le prove già fatte
+
+### La prima prova di scontro (25/12)
+
+Uno contro uno, alla media, con il motore vero e senza database. Script `scontro.py` (§9), circa 20 secondi.
+
+**Chi**: due personaggi di livello 10, con 70 dei 110 punti liberi nella statistica principale e 40 in Vitalità: il **forte** (Forza 89, Destrezza 19) e l'**agile**
+(Forza 19, Destrezza 89), 985 di vita, senza armatura. **Contro**: un nemico della scala del livello 10, 240 di vita, danno 56–84. **Armi**: tipica 20 danni
+(la Spada di Ferro del seme), in prova 30 (due parti di ferro, A32). La spada in prova chiede Forza 35: l'agile non potrebbe usarla, quindi per lui si suppone
+un'arma uguale che chiede Destrezza. **Mossa**: quella che rende di più fra le pagabili.
+
+| Turni per vincere (vita rimasta) | Arma tipica | Arma in prova |
+|---|---|---|
+| **Forte**, ripete il colpo d'arma | 9,2 (54%) | 6,1 (70%) |
+| Forte, sceglie: anche Attacco Possente | 7,7 (64%) | **5,1** (75%) |
+| Forte, sceglie: anche Dardo arcano | 7,3 (64%) | 5,1 (75%) |
+| **Agile**, ripete il colpo d'arma | 12,9 (42%) | 8,6 (61%) |
+| Agile, sceglie: anche Colpo Furtivo | 12,9 (42%) | 8,6 (61%) |
+| Agile, sceglie: anche Dardo arcano | 8,4 (61%) | 8,4 (61%) |
+
+**Contro l'ipotesi del §2, oggi lo scontro non è efficace:**
+
+| Ipotesi | Che cosa esce |
+|---|---|
+| Dura 4–6 turni | solo il forte con l'arma in prova che sceglie bene (5,1); gli altri da 6,1 a 12,9 |
+| Chi vince ha rischiato (resta il 20–60% della vita) | solo i due che ripetono il colpo con l'arma tipica; chi gioca meglio rischia meno. L'agile al 61% è al limite |
+| Scegliere conta più dell'arma | **no** per il forte: scegliere toglie 1,5 turni, l'arma 3,1. Per l'agile l'abilità di classe toglie zero |
+
+**Perché:**
+1. **Le mosse sono poche.** Di 32 abilità del seme 8 hanno una meccanica, 4 fanno danno e 2 curano. Scegliere vuol dire «usa l'Attacco Possente quando è pronto».
+2. **Colpo Furtivo da solo non dà niente**: senza Invisibile è un colpo d'arma che costa Stamina, e nessuna delle 8 abilità rende invisibili.
+3. **La Destrezza non aggiunge danno.** Il danno dell'arma cresce solo con la Forza. Gli «Attacchi per turno» (1 + Destrezza × 0,005) sono sulla scheda e nella
+   stima della difficoltà (`rules.pg_power`), ma il motore non li legge: ognuno ha un'azione principale. Se contassero, i turni con l'arma tipica
+   sarebbero circa 8,4 per il forte e 8,9 per l'agile (diviso a mano, non simulato).
+4. **Il Dardo arcano ignora l'arma**: all'agile rende quanto l'arma in prova, e con il Dardo cambiare arma non serve più.
+
+**Arma e abilità insieme** (forte): l'arma toglie 3,1 turni, la scelta 1,5, insieme 4,1. Meno della somma: si coprono a vicenda.
+
+**La scala dei nemici ha un gradino al livello 25.** Colpo d'arma soltanto, arma tipica della rarità (il punto medio del seme), un nemico solo:
+
+| Livello | Turni per vincere, forte / agile | Turni per cadere, forte / agile |
+|---|---|---|
+| 1 | 3,1 / 3,4 | 31 / 32 |
+| 10 | 8,1 / 11,5 | 20 / 21 |
+| 24 | 11,3 / 19,3 | 18 / 20 |
+| **25** | **45,7 / 78,5** | **2,1 / 2,3** |
+| 60 | 94 / 200 | 0,6 / 0,8 |
+
+Al 25 il nemico tipico passa da Comune a Non comune, e vita e danno si moltiplicano per 8 (`esponente_rarita` 3); l'arma tipica solo per 2. Armature, abilità e gruppo
+non sono contati e aiutano, ma non colmano un fattore così. Il numero lo cambia il Master (D506).
+
+**Controlli**: due esecuzioni danno lo stesso risultato; un turno rifatto a mano torna (26,27 contro 26,20: la stima arrotonda le probabilità al punto intero);
+con il dado vero, 200 scontri per caso, i turni medi distano al più 0,4 dal conto alla media contato a turni interi, tranne l'agile con
+l'arma tipica (14,4 contro 13); e l'unico rischio di perdere è l'agile con l'arma tipica (2%). Un'arma più forte non accorcia mai la vita di chi la usa. A mano, la difficoltà del forte con l'arma tipica viene 0,51 e
+quella dell'agile 0,69: «Equilibrato» per il programma, se non si contano gli attacchi per turno.
+
+**Limiti**: un livello, un nemico, nessuna armatura, cura, pozione o compagno; la mossa si sceglie turno per turno; il danno della sfera Vis è trattato come magico
+generico; i profili li ho scritti io. Dice dove guardare, **non** quali numeri mettere: A20, A21 e A32 non sono state toccate.
+
+### Solo sull'arma (25/12)
 
 Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md), ricerca in
 [STUDIO_FORBICE.md](STUDIO_FORBICE.md). Decisione: D678. Spada da 20 danni, Forza 15.
@@ -125,15 +185,18 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
 
 1. ~~Che cos'è uno scontro efficace?~~ Si prova con l'ipotesi del §2 (25/12); l'autore la conferma o la cambia davanti ai risultati.
 2. ~~Precisione ed evasione, senza dado, non valgono nulla: va bene così?~~ Chiusa il 25/12: il conto è alla media, quindi valgono (§3).
-3. Da verificare prima di partire: quante abilità del seme hanno una meccanica completa, e se `act` si può usare senza DB,
-   con i tiri dati a mano.
+3. ~~Quante abilità sono utilizzabili, e `act` va senza DB?~~ Verificato il 25/12: 8 su 32 hanno una meccanica; il motore gira senza DB, con i valori di partenza
+   delle regole e i tiri dati a mano.
+4. **Gli «Attacchi per turno» devono contare in combattimento?** Oggi si leggono sulla scheda e non fanno niente. *Nessuna ipotesi: è una regola del gioco.*
+5. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
 
 ## 8. Da dove riprendere
 
-1. Fatto: l'ipotesi del §2. 2. Le due verifiche del punto 3. 3. La prova piccola del §5, in uno script fuori dal programma. 4. Risultati qui, nel §6, con la
-data. 5. Solo dopo, tarare A20, A21 e A32: sono ancora **proposte**.
+1. La risposta alla domanda 4, che decide quanto vale la Destrezza. 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
+(`mech_templates`), e gli scenari che mancano (gruppo di deboli, corazzato, sorpresa). 3. Un gruppo contro un nemico di livello 25. 4. Solo dopo, tarare
+A20, A21 e A32: sono ancora **proposte**.
 
-## 9. Gli script delle prove sull'arma
+## 9. Gli script delle prove
 
 Stavano in una cartella temporanea: qui per poterli rifare. Vanno salvati uno accanto all'altro, fuori da `backend/`, e lanciati dalla radice del
 progetto. Non aprono nessun DB.
@@ -239,4 +302,91 @@ for nome,mat in(('ANCORATI',ns['B']),('NON ancorati',ns['V'])):
 # maestria: le due strade su 2 ferro
 for M in(1,4,10):
     q=10/(9+M);riga(f'2 ferro grado {M} alleggerisce',30,round(15+20*q));riga(f'2 ferro grado {M} potenzia',round(20+10/q),35)
+```
+
+`scontro.py`: da `backend/`, `.venv/Scripts/python -X utf8 <cartella>/scontro.py`. Il DB che nomina non viene mai creato.
+
+```python
+"""Prova di scontro alla media, senza DB: si lancia da backend/ con .venv/Scripts/python -X utf8 <cartella>/scontro.py"""
+import copy,json,os,random,re,sys
+os.environ['STATISFY_DB_URL']='sqlite:///'+os.path.join(os.path.dirname(os.path.abspath(__file__)),'mai_creato.db').replace('\\','/')
+sys.path.insert(0,os.getcwd())
+from app import engine as E, mech as MECH, rules as R
+voci=json.load(open('app/seme/catalogo.json',encoding='utf8'))['voci']
+def abil(nome,grado=1):
+    """La meccanica del seme; le risorse per codice, la sfera Vis come danno magico."""
+    t=next(v for v in voci if v['tipo']=='abilita' and v['nome']==nome)['dati']['mech']
+    def giro(x):
+        if isinstance(x,dict):
+            if '$voce' in x: return {'Mana':'MP','Stamina':'SP'}.get(x['$voce']['nome'],'magico')
+            return {k:giro(v) for k,v in x.items()}
+        return [giro(y) for y in x] if isinstance(x,list) else x
+    t=giro(t); t['etichette']=[]
+    m,err=MECH.parse(t); assert not err,err
+    return {'nome':nome,'grado':grado,'efficacia':grado,'mech':MECH.dump(m)}
+def derivate(st,arm):
+    F,D,V,I=(st[k] for k in('FOR','DES','VIT','INT'))
+    return {'hp':100+15*V,'mp':50+10*I,'sp':50+5*F+5*D,'arm':arm,'stat':{'precisione':70+D/10,'evasione':D/20,'critico':min(75,5+D/40),
+      'moltFis':1+F/100,'moltMag':1+I/100,'difesa':V/10+arm*(1+V/100),'difesaMag':I/10,'blocco':0,'iniziativa':10+D/10}}
+def profilo(chi,L,quota=.64):
+    b=9+L; liberi=20+10*(L-1); a=round(liberi*quota)
+    st=dict(FOR=b,DES=b,VIT=b+liberi-a,INT=b); st['FOR' if chi=='forte' else 'DES']+=a; return st
+def stato(st,arma,kit,L,nem=None,arm=0):
+    d=derivate(st,arm); k=nem or R.scala_del_livello(L)
+    pg=E.combatant('pg','PG','alleati',d['hp'],mp=d['mp'],sp=d['sp'],arma=[arma,arma],stat_vals=d['stat'],abilita=[abil("Colpo d'arma"),*map(abil,kit)],attacco_base=False)
+    n=E.combatant('n','Nemico','nemici',k['hp'],arma=k['arma'],stat_vals=k['stat_vals'])
+    s=E.new_state([pg,n]); E.start(s,random.Random(1),tiri={'ini:pg':50,'ini:n':1}); assert E.current(s)['id']=='pg'; return s
+def valori(s,memo=None):
+    # memo: il valore di una mossa qui non cambia fra un turno e l'altro (niente status, niente effetti sulla vita)
+    memo={} if memo is None else memo; c=E.current(s); b='n' if c['id']=='pg' else 'pg'; out=[]
+    for ab in c['abilita']:
+        az={'attore':c['id'],'abilita':E.kid(ab),'bersagli':[b]}
+        if E.can_use(s,c,ab,E.mech_of(ab),False,False): continue
+        k=(c['id'],az['abilita'])
+        if k in memo: out.append((memo[k],ab['nome'],az)); continue
+        p=E.preview(s,az)
+        p_col=next((r['soglia'] for r in p['richieste'] if r['key'].startswith('colpo:')),100)
+        memo[k]=E.atteso(s,az,p['richieste']).get(b,{}).get('danno',0)*max(0,min(100,p_col))/100
+        out.append((memo[k],ab['nome'],az))
+    return c,b,out
+def scontro(s,sempre=None,dado=None,limite=60,memo=None):
+    """Alla media se `dado` è None, altrimenti con i tiri di quel generatore. sempre = l'unica mossa usata."""
+    s=copy.deepcopy(s); mosse=[]; memo={} if memo is None else memo
+    while s['round']<=limite:
+        c=E.current(s)
+        s['registro'].clear(); c,b,v=valori(s,memo)
+        v=[x for x in v if c['id']!='pg' or sempre in(None,x[1])]
+        att,nome,az=max(v,key=lambda x:x[0]); t=s['combattenti'][b]; prima=t['hp']
+        E.act(s,az,dado or random.Random(1),reactions=False,tiri=None if dado else {f'colpo:{b}':100})
+        if dado is None: t['hp']=max(0,prima-att); t['vivo']=t['hp']>0
+        if c['id']=='pg': mosse.append(nome); ultima=(prima/att if att else 1)
+        if t['hp']<=0: 
+            pg=s['combattenti']['pg']
+            return dict(vince=c['id']=='pg',turni=s['round']-1+(min(1,ultima) if c['id']=='pg' else 1),interi=s['round'],vita=pg['hp']/pg['hp_max'],mosse=mosse,resta_n=s['combattenti']['n']['hp']/s['combattenti']['n']['hp_max'])
+        E.next_turn(s,random.Random(1))
+    return dict(vince=False,turni=limite,interi=limite,vita=1,mosse=mosse,resta_n=1)
+def dice(s,sempre,n=200):
+    memo={}; r=[scontro(s,sempre,random.Random(i),memo=memo) for i in range(n)]
+    w=[x for x in r if x['vince']]
+    return f"vince {len(w)/n:.0%} turni {sum(x['interi'] for x in w)/max(1,len(w)):.1f} ({sorted(x['interi'] for x in w)[len(w)//10] if w else '-'}–{sorted(x['interi'] for x in w)[len(w)*9//10] if w else '-'}) vita di chi vince {sum(x['vita'] for x in w)/max(1,len(w)):.0%}"
+if __name__=='__main__':
+    # controllo a mano di un turno
+    s=stato(profilo('forte',10),20,['Attacco Possente'],10); _,_,v=valori(s); d=derivate(profilo('forte',10),0)['stat']
+    mano=20*d['moltFis']*(d['precisione']-6)/100*(1+d['critico']/100); assert abs(v[0][0]-mano)<.01*mano,(v[0],mano); print('un turno a mano',round(mano,2),'motore',round(v[0][0],2))
+    KIT={'forte':['Attacco Possente'],'agile':['Colpo Furtivo']}
+    L=10
+    for chi in('forte','agile'):
+        st=profilo(chi,L); print('\n==',chi,st,{k:round(x,1) for k,x in derivate(st,0)['stat'].items()},'vita',derivate(st,0)['hp'])
+        for arma,nome in((20,'tipica'),(30,'in prova')):
+            for et,kit,sempre in(("solo colpo d'arma",KIT[chi],"Colpo d'arma"),('sceglie, abilità di classe',KIT[chi],None),('sceglie, più Dardo arcano',KIT[chi]+['Dardo arcano'],None)):
+                s=stato(st,arma,kit,L); r=scontro(s,sempre); assert r==scontro(s,sempre)
+                from collections import Counter
+                print(f"{nome:9}{et:28} vince {r['vince']!s:5} turni {r['turni']:.1f} vita {r['vita']:.0%} {dict(Counter(r['mosse']))} | dado: {dice(s,sempre)}")
+    print('\n== la scala dei nemici: colpi per abbattere e per cadere (senza abilità, arma tipica della rarità)')
+    for L in(1,5,10,15,20,24,25,60,120,200):
+        k=R.scala_del_livello(L); arma=R.weapon_base_mid(R.rarity_for_level(L)); o=[]
+        for chi in('forte','agile'):
+            s=stato(profilo(chi,L),arma,[],L); _,_,v=valori(s); E.next_turn(s,random.Random(1)); _,_,w=valori(s)
+            o.append((round(k['hp']/v[0][0],1),round(s['combattenti']['pg']['hp_max']/w[0][0],2)))
+        print(L,'nemico vita',k['hp'],'danno',k['arma'],'arma PG',arma,'(turni per vincere, per cadere) forte',o[0],'agile',o[1])
 ```
