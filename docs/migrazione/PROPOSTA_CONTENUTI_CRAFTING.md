@@ -230,7 +230,8 @@ Un difetto toglie già un gradino di qualità e uno di rarità (D687). In più d
 3. **«Lama più leggera» deve valere per ogni spada?** Oggi un pezzo scrive il requisito finale, «Forza 240», quindi serve solo a spade di quella taglia. Per dire
    «un quinto in meno» manca un pezzo.
    *Ipotesi: una versione del pezzo per ogni taglia.*
-4. **Bastano questi cinque mestieri, e i giudizi sulle coppie ti tornano?** Manca per esempio l'oreficeria, quindi nessuno fa anelli.
-   *Ipotesi: si parte da cinque, gli altri nascono quando servono.*
-5. **Due pezzi che alzano lo stesso numero devono sommarsi?** Oggi conta il più alto, e l'altro occupa posto per niente.
+4. ~~Bastano questi cinque mestieri?~~ **Risposta (26/12)**: non c'è un elenco. Un mestiere nasce con il progetto che lo usa (D692); questi cinque sono solo esempi.
+   Restano da confermare i giudizi sulle coppie.
+5. **Due pezzi che alzano lo stesso danno o la stessa durabilità devono sommarsi?** Oggi conta il più alto, e l'altro occupa posto per niente. I punti a una
+   statistica si sommano già.
    *Ipotesi: resta così, e il Master non li mette insieme.*

@@ -9248,6 +9248,7 @@ export interface components {
             stati: components["schemas"]["Opzione"][];
             come: components["schemas"]["Opzione"][];
             modi: components["schemas"]["Opzione"][];
+            nuove: components["schemas"]["Opzione"][];
         };
         VocabolariOrganizzazioni: {
             flag: components["schemas"]["VocabolariOrganizzazioniFlag"][];

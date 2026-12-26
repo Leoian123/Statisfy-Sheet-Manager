@@ -91,6 +91,7 @@ class VocabolariLavoro(Forma):
     stati: list[Opzione]
     come: list[Opzione]
     modi: list[Opzione]
+    nuove: list[Opzione]
 
 
 class Vocabolari(Forma):

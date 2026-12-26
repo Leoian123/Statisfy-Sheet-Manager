@@ -3,7 +3,8 @@
 - `lavoro`: un giocatore, per un suo personaggio, propone un progetto: da che cosa parte, che cosa promette, con quale
   ambizione. Scrive le parole e ciò che sa; ciò che lascia vuoto (l'abilità di una promessa, l'oggetto di base) lo mette
   il Master. Accettata, i pezzi nuovi e il progetto nascono nel catalogo e il personaggio ne ha il preset: da lì ci lavora
-  quanto vuole senza chiedere di nuovo. Rifiutata, nel catalogo non resta niente.
+  quanto vuole senza chiedere di nuovo. Rifiutata, nel catalogo non resta niente. Un mestiere, un materiale o un'abilità che il
+  catalogo non ha si nominano lì, e nascono insieme al progetto (D692, app/voci_nuove.py).
 - `ricetta`: chi ha già fatto un progetto con le sue mani chiede di farne una ricetta. Il Master dice che cosa serve per
   usarla e che qualità ne esce. Accettata, il personaggio la sa: la rifà col bottone, e la può insegnare con un'offerta (D691).
 
@@ -19,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import al_posto, catalogo, conoscenza as CO, conti_lavoro as C, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA
+from . import abilita as AB, al_posto, catalogo, conoscenza as CO, conti_lavoro as C, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
 from .models import Character, Lavoro, Opera, Progetto, Ticket, User, Voce
 
 LAVORO, RICETTA = "lavoro", "ricetta"
@@ -100,6 +101,7 @@ class ContenutoLavoro(_Corpo):
     pezzi: list[PromessaProposta] = Field(min_length=1, max_length=PZ.PEZZI_MAX)
     requisiti: list[RequisitoProposto] = Field([], max_length=50)
     materiali: list[MaterialeProposto] = Field([], max_length=PZ.MATERIALI_MAX)
+    nuove: list[VN.VoceNuova] = Field([], max_length=VN.MAX)  # D692: ciò che il catalogo non ha ancora
 
     @model_validator(mode="after")
     def _coerente(self):
@@ -111,7 +113,17 @@ class ContenutoLavoro(_Corpo):
         nomi = [catalogo.norm(p.nome) for p in self.pezzi if p.pezzo_id is None]
         if len(set(nomi)) != len(nomi):
             raise ValueError("due promesse nuove hanno lo stesso nome")
+        self.nuove = VN.coerenti(self.nuove, self._indicate())
         return self
+
+    def _indicate(self) -> list[tuple[int | None, tuple[str, ...]]]:
+        """Ogni id di un'abilità o di un oggetto nella proposta, con i tipi di voce nuova che lì vanno bene."""
+        nuovi = [p for p in self.pezzi if p.pezzo_id is None]
+        cosa, sa, da, difetto = ("oggetto",), ("skill",), ("skill", "passiva", "attiva"), ("passiva",)
+        return [
+            (self.oggetto_id, cosa), *((m.oggetto_id, cosa) for x in (self, *nuovi) for m in x.materiali),
+            *((a, sa) for p in nuovi for a in (p.abilita_id, *p.ausiliarie)),
+            *((e.abilita_id, da) for p in nuovi for e in p.effetti), *((p.difetto_id, difetto) for p in nuovi)]
 
     def campi(self) -> dict:
         return self.model_dump(include={"oggetto_id", "rarita_id", "livello_richiesto", "quanti", "grado_richiesto",
@@ -150,7 +162,7 @@ def _voci(db: Session, ids) -> list[dict]:
 
 def scelte(db: Session, user: User, pg_id: int) -> dict:
     """Ciò che un giocatore può mettere in una proposta indicandolo: quello che il suo personaggio conosce, sa fare o ha con
-    sé. Il catalogo intero non si mostra: ciò che manca si scrive a parole, e lo sceglie il Master."""
+    sé. Il catalogo intero non si mostra: ciò che manca si nomina (D692) o si lascia al Master."""
     pg = _suo(db, user, pg_id)
     sa = CO.di(db, pg)
     prog = [p for p in PZ.progetti(db, [k.progetto_id for k in sa if k.progetto_id is not None]) if not p["archiviato"]]
@@ -182,7 +194,10 @@ def _solo_cio_che_sa(db: Session, user: User, c: ContenutoLavoro) -> None:
                              *(x for p in c.pezzi for x in (p.statistica_id, *(e.statistica_id for e in p.effetti)))],
              "pezzi": [x for p in c.pezzi for x in (p.pezzo_id, p.deriva_da_id)], "progetti": [c.deriva_da_id],
              "rarita": [c.rarita_id]}
-    if any(x is not None and x not in s[k] for k, v in usati.items() for x in v):
+    if any(v.somiglia for v in c.nuove):
+        raise RichiestaNonValida("A quali mestieri somiglia uno nuovo lo dice il Master.")
+    nuove = {v.id for v in c.nuove}
+    if any(x is not None and x not in s[k] and x not in nuove for k, v in usati.items() for x in v):
         raise RichiestaNonValida("Indica solo ciò che il personaggio conosce o ha con sé: il resto scrivilo a parole, e lo "
                                  "sceglie il Master.")
 
@@ -199,8 +214,18 @@ def _da_dire(c: ContenutoLavoro) -> list[str]:
     return out
 
 
+def _con_quelle_che_ci_sono(db: Session, c: ContenutoLavoro, *, tieni: bool) -> ContenutoLavoro:
+    """La proposta con le voci nuove che il catalogo ha già al loro posto. Le altre restano (`tieni`) o si tolgono."""
+    if not c.nuove:
+        return c
+    gia = {i: v.id for i, v in VN.gia_nel_catalogo(db, c.nuove).items()}
+    d = VN.con_gli_id(c.model_dump(), lambda i: gia.get(i, i if tieni else None))
+    return ContenutoLavoro.model_validate({**d, "nuove": [v.model_dump() for v in c.nuove if v.id not in gia] if tieni else []})
+
+
 def _controlla(db: Session, c: ContenutoLavoro) -> None:
     """Ciò che app/pezzi.py rifiuterebbe, detto prima di scrivere."""
+    c = _con_quelle_che_ci_sono(db, c, tieni=False)
     try:
         campi = c.campi()
         if not c.rielabora and c.oggetto_id is None:  # manca ancora: non è una rielaborazione
@@ -214,6 +239,8 @@ def _controlla(db: Session, c: ContenutoLavoro) -> None:
 
 
 def _nomi_liberi(db: Session, c: ContenutoLavoro) -> None:
+    for nome in VN.archiviate(db, c.nuove):
+        raise RichiestaNonValida(f"«{nome}» c'è già nel catalogo ma è archiviata: cambia il nome, o rimettila in uso.")
     for tipo, nome in (("progetto", c.nome), *(("pezzo", p.nome) for p in c.pezzi if p.pezzo_id is None)):
         if catalogo.trova(db, tipo, nome) is not None:
             raise RichiestaNonValida(f"Nel catalogo c'è già un {tipo} «{nome}»: "
@@ -237,13 +264,19 @@ def _esegui_lavoro(db: Session, tk: Ticket, c: ContenutoLavoro) -> dict:
         raise RichiestaNonValida(f"Manca ancora {', '.join(manca)}: scrivilo accettando con modifiche.")
     _nomi_liberi(db, c)
     try:
+        mappa, nate = VN.nascono(db, c.nuove, creata_da=tk.author_id)
+        for p in c.pezzi:  # un difetto resta un segreto del Master (D663): nella richiesta chiusa ne va l'id, non il nome
+            p.difetto_id = mappa.get(p.difetto_id, p.difetto_id)
+        c.nuove = VN.coerenti(c.nuove, c._indicate())
+        nate = [x for x in nate if x["id"] in {mappa[v.id] for v in c.nuove}]
+        c = ContenutoLavoro.model_validate(VN.con_gli_id(c.model_dump(), mappa.get))
         ids = [p.pezzo_id if p.pezzo_id is not None else
                PZ.crea_pezzo(db, p.nome, descrizione=p.descrizione, creata_da=tk.author_id, **p.campi()).voce_id for p in c.pezzi]
         r = PZ.crea_progetto(db, c.nome, descrizione=c.descrizione, creata_da=tk.author_id, pezzi=ids, **c.campi())
         CO.impara_progetto(db, pg, r.voce_id, CO.PRESET)
-    except oggetti.OggettoNonValido as ex:
+    except (oggetti.OggettoNonValido, AB.AbilitaNonValida) as ex:
         raise RichiestaNonValida(str(ex)) from None
-    return {"progetto_id": r.voce_id, "nome": c.nome, "pezzi": ids, "pg_id": pg.id, "pg": pg.name}
+    return {"progetto_id": r.voce_id, "nome": c.nome, "pezzi": ids, "pg_id": pg.id, "pg": pg.name, "nate": nate}
 
 
 # ---------------------------------------------------------------- `ricetta`: la creazione che diventa una ricetta
@@ -332,6 +365,9 @@ def _promessa(p: PromessaProposta, nomi: dict[int, str]) -> dict:
 
 def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> list[tuple[str, str]]:
     """Con `master`, anche i conti: quanto è difficile ogni promessa e quante volte il personaggio ce la fa."""
+    nuove = _righe_nuove(db, c, master=master)
+    if master:
+        c = _con_quelle_che_ci_sono(db, c, tieni=True)
     pg = db.get(Character, c.pg_id)
     cat = {p["id"]: p for p in PZ.pezzi(db, [p.pezzo_id for p in c.pezzi if p.pezzo_id is not None])}
     ids = [c.oggetto_id, c.rarita_id, *(r.statistica_id for r in c.requisiti)]
@@ -339,9 +375,9 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
         ids += [m.oggetto_id for m in x.materiali]
     for p in c.pezzi:
         ids += [p.abilita_id, p.statistica_id, *p.ausiliarie, *(e.statistica_id or e.abilita_id for e in p.effetti)]
-    nomi = PZ._nomi(db, ids)
+    nomi = {**PZ._nomi(db, ids), **{v.id: v.nome for v in c.nuove}}
     base = "rielabora un oggetto che ha già" if c.rielabora else "un oggetto da scegliere" if c.oggetto_id is None else nomi.get(c.oggetto_id, "un oggetto che non c'è più")
-    if pg is not None and c.oggetto_id is not None:
+    if pg is not None and c.oggetto_id is not None and c.oggetto_id > 0:
         suoi = [k.progetto_id for k in CO.di(db, pg) if k.progetto_id is not None]
         if db.scalar(select(Progetto.voce_id).where(Progetto.voce_id.in_(suoi), Progetto.oggetto_id == c.oggetto_id).limit(1)) is None:
             base += f" ({pg.name} non ne ha il preset)"
@@ -372,6 +408,23 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
             g = PA.grado_proprio(db, pg, x["abilita_id"])
             parti.append(f"difficoltà {PZ.n(d)}; {pg.name} è al grado {g}: riesce {round(100 * LV.riuscita(db, pg, x, d))} volte su 100")
         righe.append(("Pezzo che c'è già" if p.pezzo_id is not None else "Promessa", " · ".join([f"«{x['nome']}»", *filter(None, parti)])))
+    return righe + nuove
+
+
+def _righe_nuove(db: Session, c: ContenutoLavoro, *, master: bool) -> list[tuple[str, str]]:
+    """D692: ciò che nascerebbe con il progetto. Se c'è già, o se ha nomi vicini, lo si dice solo al Master."""
+    gia = VN.gia_nel_catalogo(db, c.nuove) if master else {}
+    nomi = PZ._nomi(db, [s.abilita_id for v in c.nuove for s in v.somiglia])
+    righe = []
+    for v in c.nuove:
+        testo = f"«{v.nome}», {VN.TIPI[v.tipo][2].lower()}"
+        if v.id in gia:
+            righe.append(("C'è già nel catalogo", f"{testo}: vale «{gia[v.id].nome}»"))
+            continue
+        vicini = VN.simili(db, v) if master else []
+        righe.append(("Nasce nel catalogo", " · ".join(filter(None, [
+            testo, v.descrizione.strip(), *(f"{PZ.NOMI_LEGAMI[s.legame].lower()} con {nomi.get(s.abilita_id, '?')}" for s in v.somiglia),
+            "nomi vicini: " + ", ".join(vicini) if vicini else ""]))))
     return righe
 
 

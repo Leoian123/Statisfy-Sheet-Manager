@@ -6625,6 +6625,8 @@ costruiscilo». Precisa D385, D607 e D299, e risponde alla domanda che D631 avev
 
 ## D643 — Creare è un'azione sola, con una regola per ogni mestiere
 
+> **Precisata da D692.** Un mestiere nuovo nasce con il progetto che lo usa.
+>
 > **Precisata da D664.** Senza un legame scritto fra due abilità non passa niente.
 
 Dal [flusso del crafting](FLUSSO_CRAFTING.md), costruito con l'autore il 23 e 24/12. Vale per D643–D655: qui sta ciò che
@@ -6669,6 +6671,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D645 — Un progetto è un preset più delle promesse
 
+> **Precisata da D692.** Nella proposta si può nominare ciò che il catalogo non ha ancora.
+>
 > **Precisata da D658.** La difficoltà guarda anche a chi userà l'oggetto.
 >
 > **Precisata da D665.** Più è forte l'oggetto scomposto, migliore è la base del preset.
@@ -7249,5 +7253,18 @@ L'autore (26/12), su due domande. Precisa D644 e D670.
 - **Chi sa una ricetta la mette in un'offerta come un oggetto**, regalata o a un prezzo. Chi accetta la sa; chi l'ha data la sa ancora.
 - **Non serve l'ok del Master**: ha già approvato la ricetta quando è nata (D644).
 - **Chi la riceve la può insegnare a sua volta**, a chi vuole. Venduta una volta, non è più un segreto di chi l'ha inventata.
+
+---
+
+## D692 — I mestieri nascono giocando
+
+L'autore (26/12), davanti a una bozza con cinque mestieri: «È limitato solo quei 6 il catalogo deve essere emergente tipo ingegneria». Alla
+domanda se un mestiere nuovo nasce quando il Master approva il progetto che lo usa: «Sì, così». Precisa D643 e D645.
+
+- **Non c'è un elenco di mestieri.** Chi propone un progetto può scrivere un mestiere che non esiste ancora, per esempio Ingegneria.
+- **Nasce quando il Master approva** quel progetto. Lui può cambiarne il nome o scegliere al suo posto uno che c'è già.
+- **A quali mestieri somiglia lo dice il Master**, se vuole, nello stesso momento. Se non lo dice non passa nessun vantaggio (D664).
+- **Vale anche per ciò che serve al progetto**: un materiale, un oggetto di base, un'abilità che il pezzo dà all'oggetto.
+- **I contenuti di partenza sono esempi** per provare: il resto del catalogo lo riempie il tavolo.
 
 ---

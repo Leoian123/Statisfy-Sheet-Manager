@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta } from "../src/api/lavoro.ts";
 import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, promessaDa, promessaNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
 import { activeSection, sections } from "../src/layout/nav.ts";
 
 const pezzo = {
@@ -132,4 +132,23 @@ test("i lavori da confermare si contano nel menu del Master, non in quello del g
   };
   assert.deepEqual(conta("master"), [2, 2]);
   assert.ok(sections({ role: "player", charId: 1, tickets: 0, battle: false, lavori: 2 }).every((s) => !s.tabs.some((t) => t.badge)));
+});
+
+test("ciò che il catalogo non ha si nomina nella proposta (D692)", () => {
+  const ing = voceNuova([], "skill", " Ingegneria "), molla = voceNuova([ing], "oggetto", "Molla");
+  assert.deepEqual([ing.id, ing.nome, molla.id], ["-1", "Ingegneria", "-2"]);
+  assert.equal(voceNuova([ing, molla], "skill", "ingegneria"), ing);  // la stessa parola non ne fa due
+  const m = { ...bozzaProposta(null), nome: "Trappola", rarita: "4", materiali: [{ oggetto_id: molla.id, quantita: "2" }],
+    nuove: [ing, molla, voceNuova([ing, molla], "passiva", "Mai usata")], promesse: [{ ...promessaNuova(), nome: "Scatta", abilita: ing.id }] };
+  assert.deepEqual(nuoveUsate(m).map((v) => v.nome), ["Ingegneria", "Molla"]);
+  const c = corpoProposta(m, 1);
+  assert.ok(typeof c === "object");
+  assert.deepEqual(c.nuove, [{ id: -1, tipo: "skill", nome: "Ingegneria", descrizione: "", somiglia: [] }, { id: -2, tipo: "oggetto", nome: "Molla", descrizione: "", somiglia: [] }]);
+  assert.deepEqual(corpoProposta(bozzaProposta(c), 1), c);
+  // il Master sceglie un mestiere che c'è già: quello nuovo non serve più
+  assert.deepEqual(nuoveUsate({ ...m, promesse: [{ ...m.promesse[0], abilita: "7" }] }).map((v) => v.nome), ["Molla"]);
+  const con = (somiglia: typeof ing.somiglia) => corpoProposta({ ...m, nuove: [{ ...ing, somiglia }, molla] }, 1);
+  assert.match(con([{ abilita_id: "", legame: "gemelle" }]) as string, /a quale mestiere/);
+  assert.match(con([{ abilita_id: "3", legame: "gemelle" }, { abilita_id: "3", legame: "diverse" }]) as string, /due volte/);
+  assert.match(testoAccettata("lavoro", { nome: "Trappola", pg: "Eric", nate: [{ nome: "Ingegneria" }] }), /è nata «Ingegneria»/);
 });

@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6009: il prossimo comincia da 6010), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6012: il prossimo comincia da 6013), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -138,6 +138,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5995–5999 | 5 | Un'opera al posto della sua base (D683) (5995–5999) | [5995_opere_al_posto_della_base.md](5995_opere_al_posto_della_base.md) |
 | 6000–6004 | 5 | Le richieste dell'artigiano e le ricette nelle offerte (D691) (6000–6004) | [6000_richieste_dell_artigiano.md](6000_richieste_dell_artigiano.md) |
 | 6005–6009 | 5 | Le schermate del crafting (6005–6009) | [6005_le_schermate_del_crafting.md](6005_le_schermate_del_crafting.md) |
+| 6010–6012 | 3 | Le voci nuove nella proposta di un artigiano (D692) (6010–6012) | [6010_voci_nuove_nella_proposta.md](6010_voci_nuove_nella_proposta.md) |
 
 ## I blocchi scritti solo nei file di passo
 

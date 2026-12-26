@@ -51992,6 +51992,12 @@
        "$ref": "#/components/schemas/Opzione"
       },
       "type": "array"
+     },
+     "nuove": {
+      "items": {
+       "$ref": "#/components/schemas/Opzione"
+      },
+      "type": "array"
      }
     },
     "type": "object",
@@ -52000,7 +52006,8 @@
      "legami",
      "stati",
      "come",
-     "modi"
+     "modi",
+     "nuove"
     ],
     "description": "Il lavoro dell'artigiano: che cosa cambia un pezzo, quanto due abilità si aiutano, lo stato di un lavoro, che cosa\nfa chi è stanco."
    },

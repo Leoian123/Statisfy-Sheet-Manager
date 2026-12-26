@@ -1,7 +1,7 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli dei pezzi, dei progetti e della conferma, e le frasi del banco. Funzioni
 // pure: che cosa sia valido lo decide il server, qui si leggono i campi scritti a mano. Ogni riferimento è un id.
 import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
-import type { LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta } from "../api/lavoro.ts";
+import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
 import { voc } from "./vocabolari.ts";
 
@@ -135,13 +135,44 @@ function leggiProgetto(m: BozzaProgetto): Omit<CorpoProgetto, "pezzi"> | string 
 
 /** Una promessa della proposta: un pezzo che c'è già (`pezzoId`), oppure uno nuovo con i suoi campi. */
 export interface BozzaPromessa extends BozzaPezzo { pezzoId: string }
-export interface BozzaProposta extends BozzaProgetto { promesse: BozzaPromessa[] }
+export interface BozzaProposta extends BozzaProgetto { promesse: BozzaPromessa[]; nuove: BozzaNuova[] }
+
+/** Una voce che il catalogo non ha ancora (D692): si nomina qui e nasce quando il Master accetta. `id` è provvisorio, negativo,
+    e vale solo dentro la proposta. */
+export type TipoNuova = "skill" | "passiva" | "attiva" | "oggetto";
+type Legame = CompatibilitaAbilita["legame"];
+export interface BozzaNuova { id: string; tipo: TipoNuova; nome: string; descrizione: string; somiglia: { abilita_id: string; legame: Legame }[] }
+export interface VoceNuova { id: number; tipo: TipoNuova; nome: string; descrizione: string; somiglia: { abilita_id: number; legame: Legame }[] }
+
+export const voceNuova = (nuove: BozzaNuova[], tipo: TipoNuova, nome: string): BozzaNuova => {
+  const c = nuove.find((v) => v.tipo === tipo && v.nome.trim().toLowerCase() === nome.trim().toLowerCase());
+  return c ?? { id: String(Math.min(0, ...nuove.map((v) => Number(v.id))) - 1), tipo, nome: nome.trim(), descrizione: "", somiglia: [] };
+};
+
+/** Le voci nuove che la proposta usa davvero: scelta un'altra voce al loro posto, non servono più. */
+export function nuoveUsate(m: BozzaProposta): BozzaNuova[] {
+  const nuovi = m.promesse.filter((p) => !p.pezzoId);
+  const usati = new Set([m.rielabora ? "" : m.oggetto, ...m.materiali.map((x) => x.oggetto_id),
+    ...nuovi.flatMap((p) => [p.abilita, p.difetto, ...p.ausiliarie, ...p.materiali.map((x) => x.oggetto_id), ...p.effetti.filter((e) => e.cosa === "abilita").map((e) => e.rif)])]);
+  return m.nuove.filter((v) => usati.has(v.id));
+}
+
+function leggiNuove(m: BozzaProposta): VoceNuova[] | string {
+  const nuove = nuoveUsate(m);
+  for (const v of nuove) {
+    if (!v.nome.trim()) return "Ogni voce nuova ha un nome.";
+    if (v.somiglia.some((s) => !s.abilita_id)) return `«${v.nome.trim()}»: scegli a quale mestiere somiglia.`;
+    if (new Set(v.somiglia.map((s) => s.abilita_id)).size !== v.somiglia.length) return `«${v.nome.trim()}» somiglia due volte allo stesso mestiere.`;
+  }
+  return nuove.map((v) => ({ id: Number(v.id), tipo: v.tipo, nome: v.nome.trim(), descrizione: v.descrizione.trim(),
+    somiglia: v.somiglia.map((s) => ({ abilita_id: Number(s.abilita_id), legame: s.legame })) }));
+}
 export type PromessaProposta = { pezzo_id: number } | (Omit<PezzoParziale, "descrizione"> & { descrizione: string });
 /** Il contenuto di una richiesta «lavoro» (app/richieste_lavoro.py, ContenutoLavoro). */
 export interface ContenutoLavoro {
   pg_id: number; nome: string; descrizione: string; rielabora: boolean; oggetto_id: number | null; rarita_id: number; livello_richiesto: number | null;
   quanti: number; grado_richiesto: number | null; deriva_da_id: number | null; pezzi: PromessaProposta[];
-  requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[];
+  requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[]; nuove?: VoceNuova[];
 }
 
 export const promessaNuova = (): BozzaPromessa => ({ ...bozzaPezzo(null), pezzoId: "" });
@@ -152,6 +183,7 @@ export function bozzaProposta(c: ContenutoLavoro | null): BozzaProposta {
   const p = c && ({ ...c, pezzi: [] } as unknown as ProgettoDef);
   return {
     ...bozzaProgetto(p), rielabora: !!c?.rielabora,
+    nuove: (c?.nuove ?? []).map((v) => ({ ...v, id: String(v.id), somiglia: v.somiglia.map((s) => ({ ...s, abilita_id: String(s.abilita_id) })) })),
     promesse: (c?.pezzi ?? []).map((x) => ("pezzo_id" in x && x.pezzo_id != null ? promessaDa(String(x.pezzo_id))
       : { ...bozzaPezzo({ ...x, ausiliarie: (x as PezzoParziale).ausiliarie.map((id) => ({ id })) } as unknown as PezzoDef), pezzoId: "" })),
   };
@@ -159,7 +191,7 @@ export function bozzaProposta(c: ContenutoLavoro | null): BozzaProposta {
 
 /** «Parti da»: un progetto che il personaggio conosce, con i suoi pezzi; il nome lo dà il giocatore. */
 export const propostaDa = (p: ScelteProposta["progetti"][number], prima: BozzaProposta): BozzaProposta => ({
-  ...bozzaProgetto(p as unknown as ProgettoDef), nome: prima.nome, descrizione: prima.descrizione, deriva: String(p.id), pezzi: [],
+  ...bozzaProgetto(p as unknown as ProgettoDef), nome: prima.nome, descrizione: prima.descrizione, deriva: String(p.id), pezzi: [], nuove: [],
   promesse: p.pezzi.map((x) => promessaDa(String(x.id))),
 });
 
@@ -177,12 +209,14 @@ export function corpoProposta(m: BozzaProposta, pg_id: number, master = false): 
     if (typeof x === "string") return p.nome.trim() ? `«${p.nome.trim()}»: ${x}` : x;
     pezzi.push({ ...x, descrizione: x.descrizione ?? "" });
   }
+  const nuove = leggiNuove(m);
+  if (typeof nuove === "string") return nuove;
   const chiavi = m.promesse.map((p) => p.pezzoId || p.nome.trim().toLowerCase());
   if (new Set(chiavi).size !== chiavi.length) return "La stessa promessa c'è due volte.";
   return {
     pg_id, nome: c.nome, descrizione: c.descrizione ?? "", rielabora: m.rielabora, oggetto_id: c.oggetto_id, rarita_id: c.rarita_id,
     livello_richiesto: c.livello_richiesto, quanti: c.quanti, grado_richiesto: c.grado_richiesto, deriva_da_id: c.deriva_da_id, pezzi,
-    requisiti: c.requisiti, materiali: c.materiali,
+    requisiti: c.requisiti, materiali: c.materiali, nuove,
   };
 }
 
@@ -199,9 +233,9 @@ export function corpoRicetta(m: BozzaRicetta, c: ContenutoRicetta): ContenutoRic
 
 /** Che cosa è successo accettando la richiesta di un artigiano. */
 export function testoAccettata(tipo: string | null, risultato: unknown): string {
-  const r = (risultato ?? {}) as { nome?: string; pg?: string };
+  const r = (risultato ?? {}) as { nome?: string; pg?: string; nate?: { nome: string }[] };
   return tipo === "ricetta" ? `${r.pg} sa la ricetta «${r.nome}»: la rifà col bottone e la può insegnare con un'offerta.`
-    : `«${r.nome}» è nel catalogo e ${r.pg} ne ha il preset: ci lavora quando vuole.`;
+    : `«${r.nome}» è nel catalogo e ${r.pg} ne ha il preset: ci lavora quando vuole.${r.nate?.length ? ` Con lui ${r.nate.length > 1 ? "sono nate" : "è nata"} ${r.nate.map((v) => `«${v.nome}»`).join(", ")}.` : ""}`;
 }
 
 /* ---------------------------------------------------------------- al banco */

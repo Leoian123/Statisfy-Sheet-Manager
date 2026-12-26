@@ -467,6 +467,15 @@ def modifica_progetto(db: Session, progetto_id: int, **campi) -> Progetto:
     return r
 
 
+def aggiungi_compatibilita(db: Session, abilita_id: int, righe: list[dict]) -> None:
+    """I legami di un mestiere appena nominato (D692): [{abilita_id, legame}]. Una coppia già giudicata resta com'è."""
+    ci_sono = {x for x, _ in legami_di(db, abilita_id)}
+    nuovi = [{"abilita_id": abilita_id, "altra_id": r["abilita_id"], "legame": r["legame"]} for r in righe
+             if r["abilita_id"] not in ci_sono]
+    if nuovi:
+        imposta_compatibilita(db, [*({k: x[k] for k in ("abilita_id", "altra_id", "legame")} for x in compatibilita(db)), *nuovi])
+
+
 def imposta_compatibilita(db: Session, righe: Any) -> None:
     """L'elenco intero dei legami: [{abilita_id, altra_id, legame}]. Uno per coppia, comunque sia girata."""
     out: dict[tuple[int, int], str] = {}

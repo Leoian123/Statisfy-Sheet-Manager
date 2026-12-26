@@ -12,13 +12,15 @@ import { InlineError } from "../Status";
 import { useToast } from "../Toast";
 import { CampiPezzo, CampiProgetto, type ScelteCampi } from "./Campi";
 import { Togli, opzioni } from "./Righe";
+import { VociNuove, conLeNuove } from "./VociNuove";
 
 type PezzoScelta = { id: number; nome: string; effetti: string[] };
 
-export function ModuloProposta({ m, set, scelte, pezzi, master = false }: {
+export function ModuloProposta({ m, set, scelte: note, pezzi, master = false }: {
   m: BozzaProposta; set: (p: Partial<BozzaProposta>) => void; scelte: ScelteCampi; pezzi: PezzoScelta[]; master?: boolean;
 }) {
   const cambia = (i: number, p: Partial<BozzaPromessa>) => set({ promesse: m.promesse.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  const scelte = conLeNuove(note, m, set);
   const liberi = pezzi.filter((p) => !m.promesse.some((x) => x.pezzoId === String(p.id)));
   return (
     <div className="ab-form">
@@ -58,6 +60,7 @@ export function ModuloProposta({ m, set, scelte, pezzi, master = false }: {
           </div>
         </fieldset>
       </CampiProgetto>
+      <VociNuove m={m} set={set} mestieri={note.abilita} master={master} />
       {master && <Campo label="Grado richiesto" title="Per lavorarci, nell'abilità del primo pezzo. Vuoto = chiunque lo conosca">
         <input className="input num" inputMode="numeric" value={m.grado} placeholder="nessuno" onChange={(e) => set({ grado: e.target.value })} /></Campo>}
     </div>
@@ -91,7 +94,7 @@ export function ProponiProgetto({ pg, scelte, chiudi, fatto }: { pg: number; sce
       <button type="button" className="btn primary" disabled={busy || typeof corpo === "string"} onClick={invia}>Manda al Master</button>
     </>}>
       {bozza.avviso}
-      <p className="small muted">Racconta che cosa vuoi fare: ciò che lasci vuoto lo sceglie il Master. Se accetta, ci lavori quanto vuoi senza chiedere di nuovo.</p>
+      <p className="small muted">Racconta che cosa vuoi fare: ciò che lasci vuoto lo sceglie il Master. Se un mestiere o un materiale non c'è, scrivi il suo nome. Se accetta, ci lavori quanto vuoi senza chiedere di nuovo.</p>
       {scelte.progetti.length > 0 && <div className="field"><span className="label" title="Riempie il modulo con ciò che quel progetto ha già: poi cambi quello che vuoi">Parti da</span>
         <SceltaRicerca label="Parti da un progetto che conosci" opzioni={opzioni(scelte.progetti)} value={m.deriva} vuota="da zero" placeholder="da zero"
                        onChange={(v) => { const p = scelte.progetti.find((x) => String(x.id) === v); setM(p ? propostaDa(p, m) : { ...m, deriva: "" }); }} /></div>}

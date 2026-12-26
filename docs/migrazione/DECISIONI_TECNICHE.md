@@ -3932,6 +3932,23 @@ Realizza **D644**, **D645**, **D664** e **D691**; usa D13. Revisione `0163`: due
 
 ---
 
+## D692-T — Come nasce ciò che il catalogo non ha
+
+Realizza **D692**; usa D6, D13 e D691-T. Nessuna revisione: cambia solo il contenuto della richiesta `lavoro`.
+
+- **La proposta porta le voci nuove in un elenco a parte** (`nuove`), ognuna con un id provvisorio negativo che vale solo lì. Promesse, materiali e base le
+  indicano con quell'id, come una voce vera. Una voce nominata e poi non usata si toglie da sola.
+- **Accettando, ognuna nasce e gli id diventano quelli veri**, prima che `app/pezzi.py` scriva pezzi e progetto. Rifiutata o fallita, non resta niente.
+- **Se una voce con quel nome c'è già, anche fra gli altri nomi, vale quella**: non ne nasce una seconda e il Master non deve ritoccare niente. Se è archiviata,
+  si ferma e lo dice.
+- **Al Master si dice che cosa c'è già e quali nomi sono vicini**; al giocatore no, perché rivelerebbe il catalogo (scelta 6001).
+- **I tipi che si possono nominare** sono quattro, in `app/voci_nuove.py`: mestiere (una skill), abilità passiva, abilità attiva, oggetto. Il frontend li riceve.
+- **Un difetto nuovo scritto dal Master resta segreto** (D663): nella richiesta chiusa ne resta l'id, non il nome.
+- **Le somiglianze le scrive solo il Master**, verso mestieri che ci sono già. Una coppia già giudicata resta com'è.
+- *Test.* `tests/test_richieste_lavoro.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

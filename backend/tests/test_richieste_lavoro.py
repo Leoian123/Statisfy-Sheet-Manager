@@ -266,3 +266,100 @@ def test_revision_0163_forward_and_back(tmp_path):
         with eng.connect() as c:
             assert c.execute(text("SELECT count(*) FROM tickets WHERE kind <> 'contenuto'")).scalar() == 0
     eng.dispose()
+
+
+# ---------------------------------------------------------------- D692: ciò che il catalogo non ha nasce con il progetto
+
+def trappola(client, master, b, **campi) -> dict:
+    """Un mestiere, un materiale, un oggetto di base e un'abilità che nel catalogo non ci sono."""
+    return proposta(client, master, b, nome="Trappola a molla", oggetto_id=-3, materiali=[{"oggetto_id": -2, "quantita": 2}], pezzi=[
+        {"nome": "Molla che scatta", "abilita_id": -1, "statistica_id": b.forza, "effetti": [{"cosa": "abilita", "abilita_id": -4}],
+         "materiali": [{"oggetto_id": b.ferro, "quantita": 1}]}], **{"nuove": [
+             {"id": -1, "tipo": "skill", "nome": " Ingegneria ", "descrizione": "Molle, leve e ingranaggi"},
+             {"id": -2, "tipo": "oggetto", "nome": "Molla d'acciaio"}, {"id": -3, "tipo": "oggetto", "nome": "Trappola"},
+             {"id": -4, "tipo": "attiva", "nome": "Scatta"}], **campi})
+
+
+def voce(nome):
+    from app.models import Voce
+    with SessionLocal() as db:
+        return [(v.id, v.sottotipo, v.stato) for v in db.query(Voce).filter_by(nome=nome)]
+
+
+def test_a_new_craft_is_born_with_the_project_that_uses_it(client, master, banco, mio, caso):
+    tk = proponi(client, mio, trappola(client, master, banco))
+    assert not any(voce(n) for n in ("Ingegneria", "Molla d'acciaio", "Trappola", "Scatta"))
+    k = fa(client, master, "get", f"{RL}/{tk['id']}/contesto")
+    nasce = [v for e, v in k["righe"] if e == "Nasce nel catalogo"]
+    assert k["avviso"] == "" and len(nasce) == 4 and "Molle, leve" in nasce[0] and "Ingegneria" in dict(map(tuple, k["righe"]))["Promessa"]
+    c = tk["contenuto"]
+    c["nuove"][0]["somiglia"] = [{"abilita_id": banco.abilita, "legame": "compatibili"}]
+    r = decidi(client, master, tk, "accettata_modificata", contenuto=c)["esito"]["risultato"]
+    assert {x["nome"] for x in r["nate"]} == {"Ingegneria", "Molla d'acciaio", "Trappola", "Scatta"}
+    ing = next(x["id"] for x in r["nate"] if x["tipo"] == "skill")
+    pezzi, progetti = catalogo(client, master)
+    p, g = pezzi["Molla che scatta"], progetti["Trappola a molla"]
+    assert p["abilita_id"] == ing and p["effetti"][0]["nome"] == "Scatta" and g["oggetto_nome"] == "Trappola"
+    assert [m["nome"] for m in g["materiali"]] == ["Molla d'acciaio"]
+    assert voce("Ingegneria")[0][1:] == ("skill", "definita") and voce("Scatta")[0][1:] == ("attiva", "abbozzo")
+    legami = fa(client, master, "get", f"{CAT}/pezzi")["compatibilita"]
+    assert [x["legame"] for x in legami if ing in (x["abilita_id"], x["altra_id"])] == ["compatibili"]
+    # il personaggio lavora con un mestiere che un attimo prima non esisteva
+    fa(client, master, "post", "/api/oggetti/dai", oggetto_id=g["materiali"][0]["oggetto_id"], quantita=2, portatore={"tipo": "pg", "id": banco.pid})
+    assert banco.apri(r["progetto_id"], h=mio)["stato"] == "in_corso"
+    fa(client, master, "get", f"{RL}/{tk['id']}/contesto")
+
+
+def test_a_craft_that_exists_is_used_and_not_doubled(client, master, banco, mio):
+    ing = nuova(client, master, "skill", "Ingegneria")
+    meccanica = nuova(client, master, "skill", "Ingegneria navale")
+    fa(client, master, "put", f"{CAT}/compatibilita", righe=[{"abilita_id": ing, "altra_id": meccanica, "legame": "gemelle"}])
+    tk = proponi(client, mio, trappola(client, master, banco))
+    assert "C'è già" not in str(fa(client, mio, "get", f"{RL}/{tk['id']}/contesto"))  # al giocatore non si dice
+    k = fa(client, master, "get", f"{RL}/{tk['id']}/contesto")
+    assert "Ingegneria" in dict(map(tuple, k["righe"]))["C'è già nel catalogo"] and k["avviso"] == ""
+    c = tk["contenuto"]
+    c["nuove"][0]["somiglia"] = [{"abilita_id": meccanica, "legame": "diverse"}]
+    r = decidi(client, master, tk, "accettata_modificata", contenuto=c)["esito"]["risultato"]
+    assert len(voce("Ingegneria")) == 1 and "Ingegneria" not in {x["nome"] for x in r["nate"]}
+    assert catalogo(client, master)[0]["Molla che scatta"]["abilita_id"] == ing
+    assert [x["legame"] for x in fa(client, master, "get", f"{CAT}/pezzi")["compatibilita"]] == ["gemelle"]  # già giudicata
+
+
+def test_a_name_close_to_another_is_shown_to_the_master(client, master, banco, mio):
+    nuova(client, master, "skill", "Ingegnere")
+    tk = proponi(client, mio, trappola(client, master, banco))
+    assert "nomi vicini: Ingegnere" in str(fa(client, master, "get", f"{RL}/{tk['id']}/contesto"))
+    assert "Ingegnere" not in str(fa(client, mio, "get", f"{RL}/{tk['id']}/contesto"))
+
+
+def test_new_entries_leave_nothing_when_refused_or_failed(client, master, banco, mio):
+    nomi = ("Ingegneria", "Molla d'acciaio", "Trappola", "Scatta")
+    tk = proponi(client, mio, trappola(client, master, banco))
+    cattivo = {**tk["contenuto"], "requisiti": [{"statistica_id": 10 ** 9, "valore": 1}]}
+    decidi(client, master, tk, "accettata_modificata", 422, contenuto=cattivo)
+    assert not any(voce(n) for n in nomi)
+    decidi(client, master, tk, "rifiutata")
+    assert not any(voce(n) for n in nomi)
+
+
+def test_what_a_new_entry_cannot_be_is_refused(client, master, banco, mio):
+    base = trappola(client, master, banco)
+    n = base["nuove"]
+    for nuove in ([], n[:3], [*n, n[0]], [{**n[0], "tipo": "passiva"}, *n[1:]], [{**n[0], "id": 5}, *n[1:]],
+                  [{**n[0], "nome": "  "}, *n[1:]], [*n[:2], {**n[2], "nome": "molla d'acciaio"}, n[3]],
+                  [{**n[0], "somiglia": [{"abilita_id": banco.abilita, "legame": "gemelle"}]}, *n[1:]]):
+        proponi(client, mio, {**base, "nuove": nuove}, 422)
+    tk = proponi(client, mio, {**base, "nuove": [*n, {"id": -9, "tipo": "skill", "nome": "Mai usata"}]})
+    assert "Mai usata" not in str(tk["contenuto"])
+
+
+def test_a_flaw_the_master_invents_stays_secret(client, master, banco, mio):
+    tk = proponi(client, mio, trappola(client, master, banco))
+    c = tk["contenuto"]
+    c["pezzi"][0]["difetto_id"] = -9
+    c["nuove"].append({"id": -9, "tipo": "passiva", "nome": "Molla lenta"})
+    decidi(client, master, tk, "accettata_modificata", contenuto=c)
+    assert catalogo(client, master)[0]["Molla che scatta"]["difetto_id"] == voce("Molla lenta")[0][0]
+    for r in (fa(client, mio, "get", f"{T}/{tk['id']}"), fa(client, mio, "get", f"{RL}/{tk['id']}/contesto")):
+        assert "Molla lenta" not in str(r) and "Ingegneria" in str(r)

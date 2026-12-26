@@ -593,6 +593,24 @@
     "v": "insisti",
     "nome": "Insisti"
    }
+  ],
+  "nuove": [
+   {
+    "v": "skill",
+    "nome": "Mestiere"
+   },
+   {
+    "v": "passiva",
+    "nome": "Abilità passiva"
+   },
+   {
+    "v": "attiva",
+    "nome": "Abilità attiva"
+   },
+   {
+    "v": "oggetto",
+    "nome": "Oggetto"
+   }
   ]
  },
  "turno_secondi": 6,

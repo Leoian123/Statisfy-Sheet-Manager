@@ -6,14 +6,20 @@ import type { ProgettoDef, SezPezzi } from "../../api/lavoro";
 import { conStatistica, type BozzaPezzo, type BozzaProgetto, type BozzaRicetta, type CosaPezzo, type RigaEffetto } from "../../lib/lavoro";
 import { voc } from "../../lib/vocabolari";
 import { Campo } from "../catalogo/Comuni";
-import { SceltaRicerca } from "../SceltaRicerca";
+import { SceltaRicerca, type Crea } from "../SceltaRicerca";
 import { RigheMateriali, RigheVoci, Togli, opzioni } from "./Righe";
 import "../../styles/abilita.css";
 import "../../styles/lavoro.css";
 
 type Voci = { id: number; nome: string }[];
 /** Fra che cosa si sceglie: tutto il catalogo per il Master, ciò che il personaggio conosce o ha per un giocatore. */
-export interface ScelteCampi { abilita: Voci; statistiche: Voci; oggetti: Voci; rarita: Voci; passive?: Voci }
+export interface ScelteCampi {
+  abilita: Voci; statistiche: Voci; oggetti: Voci; rarita: Voci; passive?: Voci;
+  /** le abilità che un pezzo può dare, se non sono le stesse con cui si fa */
+  concede?: Voci;
+  /** D692: ciò che si può nominare anche se il catalogo non ce l'ha */
+  crea?: { mestiere: Crea; passiva: Crea; attiva: Crea; oggetto: Crea };
+}
 const AL_MASTER = "la sceglie il Master";
 
 export function CampiPezzo({ m, set, scelte: s, fermo = false, parole = false }: {
@@ -24,15 +30,15 @@ export function CampiPezzo({ m, set, scelte: s, fermo = false, parole = false }:
     <>
       <div className="field"><span className="label">Si fa con</span>
         <SceltaRicerca label="Abilità con cui si fa" opzioni={opzioni(s.abilita)} value={m.abilita} disabled={fermo} vuota={parole ? AL_MASTER : undefined}
-                       placeholder={parole ? AL_MASTER : "Scegli l'abilità…"} onChange={(abilita) => set({ abilita })} /></div>
+                       placeholder={parole ? AL_MASTER : "Scegli l'abilità…"} crea={s.crea?.mestiere} onChange={(abilita) => set({ abilita })} /></div>
       <Campo label="Statistica"><select className="input" value={m.statistica} onChange={(e) => set({ statistica: e.target.value })}>
         <option value="">{parole ? AL_MASTER : "— scegli —"}</option>{s.statistiche.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></Campo>
       {!parole && <Campo label="Difficoltà" title="Vuota = la dice l'ambizione del progetto">
         <input className="input num" inputMode="decimal" value={m.difficolta} placeholder="dall'ambizione" onChange={(e) => set({ difficolta: e.target.value })} /></Campo>}
       {!parole && <div className="field" title="La passiva che di solito resta se il pezzo riesce male. La conferma il Master"><span className="label">Difetto tipico</span>
-        <SceltaRicerca label="Difetto tipico" opzioni={opzioni(s.passive ?? [])} value={m.difetto} disabled={fermo} vuota="nessuno" placeholder="nessuno" onChange={(difetto) => set({ difetto })} /></div>}
+        <SceltaRicerca label="Difetto tipico" opzioni={opzioni(s.passive ?? [])} value={m.difetto} disabled={fermo} vuota="nessuno" placeholder="nessuno" crea={s.crea?.passiva} onChange={(difetto) => set({ difetto })} /></div>}
       <RigheVoci legenda="Altre abilità che aiutano" title="Ciò che chi lavora sa di altri mestieri e serve qui" voci={m.ausiliarie} max={3}
-                 set={(ausiliarie) => set({ ausiliarie })} scelte={opzioni(s.abilita).filter((o) => o.value !== m.abilita)} aggiungi="＋ Abilità" />
+                 set={(ausiliarie) => set({ ausiliarie })} scelte={opzioni(s.abilita).filter((o) => o.value !== m.abilita)} aggiungi="＋ Abilità" crea={s.crea?.mestiere} />
       <fieldset className="ab-largo ab-gruppo">
         <legend className="label" title="Un valore vuoto lo dice la potenza del pezzo: bravura, statistica e qualità di chi lo fa. Al massimo uno">Che cosa cambia nell'oggetto</legend>
         {m.effetti.map((e, i) => (
@@ -41,15 +47,15 @@ export function CampiPezzo({ m, set, scelte: s, fermo = false, parole = false }:
               {voc().lavoro.effetti.map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}</select>
             <Togli che={`la riga ${i + 1}`} onClick={() => set({ effetti: m.effetti.filter((_, j) => j !== i) })} />
             {(conStatistica(e.cosa) || e.cosa === "abilita") && (
-              <SceltaRicerca label={conStatistica(e.cosa) ? "Statistica" : "Abilità che dà"} opzioni={opzioni(conStatistica(e.cosa) ? s.statistiche : s.abilita)} value={e.rif}
-                             disabled={fermo} onChange={(rif) => effetto(i, { rif })} />)}
+              <SceltaRicerca label={conStatistica(e.cosa) ? "Statistica" : "Abilità che dà"} opzioni={opzioni(conStatistica(e.cosa) ? s.statistiche : s.concede ?? s.abilita)} value={e.rif}
+                             disabled={fermo} crea={!conStatistica(e.cosa) && s.crea ? [s.crea.passiva, s.crea.attiva] : undefined} onChange={(rif) => effetto(i, { rif })} />)}
             {e.cosa !== "abilita" && <input className="input num" inputMode="decimal" value={e.valore} aria-label="Valore" placeholder={e.cosa === "requisito" ? "valore" : "dalla potenza"}
                                             onChange={(x) => effetto(i, { valore: x.target.value })} />}
           </div>
         ))}
         <div className="row"><button type="button" className="btn" onClick={() => set({ effetti: [...m.effetti, { cosa: "danno", rif: "", valore: "" }] })}>＋ Cambia</button></div>
       </fieldset>
-      <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} title="Si consumano quando si comincia il pezzo. Se va perso, sono persi anche loro" />
+      <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} crea={s.crea?.oggetto} title="Si consumano quando si comincia il pezzo. Se va perso, sono persi anche loro" />
     </>
   );
 }
@@ -64,7 +70,7 @@ export function CampiProgetto({ m, set, scelte: s, fermo = false, parole = false
       <label className="row small ab-largo"><input type="checkbox" checked={m.rielabora} onChange={(e) => set({ rielabora: e.target.checked })} /> {parole ? "Rielabora un oggetto che hai già" : "Rielabora un oggetto che qualcuno ha già"}</label>
       {!m.rielabora && <div className="field ab-largo"><span className="label">Oggetto di base</span>
         <SceltaRicerca label="Oggetto di base" opzioni={opzioni(s.oggetti)} value={m.oggetto} disabled={fermo} vuota={parole ? "lo sceglie il Master" : undefined}
-                       placeholder={parole ? "lo sceglie il Master" : "Scegli l'oggetto…"} onChange={(oggetto) => set({ oggetto })} /></div>}
+                       placeholder={parole ? "lo sceglie il Master" : "Scegli l'oggetto…"} crea={s.crea?.oggetto} onChange={(oggetto) => set({ oggetto })} /></div>}
       <Campo label="Ambizione" title="Decide la difficoltà, la fatica e quanto possono pesare le promesse tutte insieme">
         <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
           <option value="">— scegli —</option>{s.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></Campo>
@@ -84,7 +90,7 @@ export function CampiProgetto({ m, set, scelte: s, fermo = false, parole = false
         ))}
         <div className="row"><button type="button" className="btn" onClick={() => set({ requisiti: [...m.requisiti, { statistica_id: "", valore: "" }] })}>＋ Requisito</button></div>
       </fieldset>
-      <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} title="Quelli della base: si consumano quando il lavoro si apre. Ogni pezzo ha i suoi" />
+      <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} crea={s.crea?.oggetto} title="Quelli della base: si consumano quando il lavoro si apre. Ogni pezzo ha i suoi" />
     </>
   );
 }

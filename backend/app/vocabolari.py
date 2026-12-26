@@ -14,7 +14,7 @@ from . import portatore as PT
 from . import abilita, catalogo, dati_comportamento as DC, forge, mech, organizzazioni as OR, quadro, regole
 from . import richieste_abilita as RA, rules
 from . import tipi_danno as TD
-from . import conoscenza as CO, lavoro as LV, luoghi as LU, pezzi as PZ
+from . import conoscenza as CO, lavoro as LV, luoghi as LU, pezzi as PZ, voci_nuove as VN
 from . import visione as V
 from .engine import SI_CONSUMANO
 from .models import _GRADI_VISIONE
@@ -87,6 +87,7 @@ def statici() -> dict:
             "stati": [{"v": k, "nome": n} for k, n in LV.NOMI_STATI.items()],
             "come": [{"v": k, "nome": n} for k, n in CO.NOMI_COME.items()],
             "modi": [{"v": k, "nome": n} for k, n in LV.NOMI_MODI.items()],
+            "nuove": [{"v": k, "nome": n} for k, (_, _, n) in VN.TIPI.items()],
         },
     }
 

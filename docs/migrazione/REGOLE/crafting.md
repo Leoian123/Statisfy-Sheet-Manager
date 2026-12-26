@@ -1,6 +1,6 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0163). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989 e 6000–6004.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0163). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004 e 6010–6012.
 I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py` e `test_richieste_lavoro.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
@@ -17,8 +17,11 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 - Il giocatore **propone un progetto** per il suo personaggio: da che cosa parte, che cosa promette, per chi, con quale ambizione. Il Master accetta, accetta con modifiche o rifiuta (D13, D645). — test: `test_richieste_lavoro.py::test_an_accepted_project_is_born_and_its_author_works_on_it`
 - Accettato, il progetto e i suoi pezzi nuovi nascono e il personaggio ne ha il **preset**: ci lavora quante volte vuole senza chiedere di nuovo (D645). Rifiutato, non resta niente. — test: `test_richieste_lavoro.py::test_a_rejected_project_leaves_nothing`
-- Il giocatore indica solo ciò che il personaggio conosce o ha con sé; ciò che non sa lo scrive a parole e lo sceglie il Master. Abilità e statistica di una promessa le propone lui e le conferma il Master (D664). — test: `test_richieste_lavoro.py::test_the_player_points_only_at_what_the_character_knows`, `test_richieste_lavoro.py::test_what_the_player_leaves_open_the_master_fills`
+- Il giocatore indica ciò che il personaggio conosce o ha con sé, nomina ciò che è nuovo (D692) e lascia al Master ciò che non sa. Abilità e statistica di una promessa le propone lui e le conferma il Master (D664). — test: `test_richieste_lavoro.py::test_the_player_points_only_at_what_the_character_knows`, `test_richieste_lavoro.py::test_what_the_player_leaves_open_the_master_fills`
 - Difficoltà, difetto e grado richiesto li scrive solo il Master (D645, D663). — test: `test_richieste_lavoro.py::test_the_player_points_only_at_what_the_character_knows`
+- **Non c'è un elenco di mestieri**: chi propone può nominarne uno nuovo, e nasce quando il Master accetta. Vale anche per un materiale, un oggetto di base,
+  un'abilità che il pezzo dà (D692). — test: `test_richieste_lavoro.py::test_a_new_craft_is_born_with_the_project_that_uses_it`, `test_richieste_lavoro.py::test_new_entries_leave_nothing_when_refused_or_failed`
+- Se una voce con quel nome c'è già vale quella; al Master si mostrano anche i nomi vicini, al giocatore niente (D692). — test: `test_richieste_lavoro.py::test_a_craft_that_exists_is_used_and_not_doubled`, `test_richieste_lavoro.py::test_a_name_close_to_another_is_shown_to_the_master`
 - Un pezzo che si sa già si rimette nel progetto nuovo com'è (D670). — test: `test_richieste_lavoro.py::test_a_known_piece_is_reused_and_a_taken_name_waits_for_the_master`
 
 ## Al banco
