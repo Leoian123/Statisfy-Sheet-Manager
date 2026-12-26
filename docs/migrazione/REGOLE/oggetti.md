@@ -27,7 +27,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Indossata, un'istanza occupa gli slot che la definizione dichiara; ciò che occupava quegli slot torna nella borsa. Gli slot sono voci del catalogo, che il Master aggiunge (D6, D163, D523). — test: `test_oggetti_b.py::test_wearing_takes_the_whole_alternative_and_sends_the_occupant_to_the_bag`, `test_oggetti_a.py::test_slot_keys_match_the_database_vocabulary`
 - Completare o cambiare una definizione vale subito per tutte le copie: tutto punta per id (D1, D6). — test: `test_oggetti_a.py::test_changing_slots_takes_a_worn_copy_off`
 - Un oggetto si allega al diario per id dell'istanza, mai per nome (D1, D107). — test: `test_journal.py::test_create_with_attachments_snapshot`
-- **Contratto, da costruire con l'incantamento**: una copia può avere un nome dato dal giocatore, una rarità propria e potenziamenti propri. Si incanta l'istanza, non la definizione (D163). — test: nessuno
+- **Contratto, da costruire con l'incantamento**: una copia può avere un nome dato dal giocatore, una rarità propria e potenziamenti propri. Si incanta l'istanza, non la definizione (D163). Per ciò che si crea, quella copia passa a un oggetto nuovo con i suoi numeri (D682). — test: nessuno
 
 ## Denaro e valore
 

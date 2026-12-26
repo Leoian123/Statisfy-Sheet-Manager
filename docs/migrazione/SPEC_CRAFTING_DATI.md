@@ -1,6 +1,6 @@
 # Spec: come si salva il crafting (26/12)
 
-Stato: **proposta, da approvare**. Nessun codice. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
+Stato: **proposta, da approvare**, tranne il §1, deciso in D682. Nessun codice. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
 stanno i dati. Dove una colonna viene da una regola, la decisione è citata; il resto è proposta.
 
 ## In breve
@@ -32,7 +32,7 @@ flowchart LR
 
 Oggi due Spade di Ferro sono identiche: danno, requisiti e abilità stanno sull'oggetto del catalogo, la copia dice solo chi la ha.
 
-| | **A. L'opera è un oggetto nuovo** (proposta) | B. I numeri stanno sulla copia |
+| | **A. L'opera è un oggetto nuovo** (scelta, D682) | B. I numeri stanno sulla copia |
 |---|---|---|
 | Come | si copia l'oggetto di base in una riga nuova e si scrivono i suoi numeri | la copia prende nome, rarità, danno, requisiti, abilità propri |
 | Danno, requisiti, bonus, offerte, registro, costo | funzionano già | vanno insegnati a tutti, uno per uno |
@@ -52,7 +52,9 @@ Oggi due Spade di Ferro sono identiche: danno, requisiti e abilità stanno sull'
 - il costo di un'opera è ciò che è entrato (D656), non il suo valore: nella prova il programma ha segnato il valore.
 
 **Rispetto a D163.** D163 dice che si incanta la copia, non la definizione. Al tavolo resta vero: rielaborare una spada cambia solo quella copia, che passa a
-una riga sua. Cambia dove sta scritto, e la tensione 5 del flusso (§8) andrebbe corretta. **Questo punto è difficile da disfare.**
+una riga sua. Cambia dove sta scritto. **Questo punto è difficile da disfare.**
+
+**Rispetto a D662-T.** Diceva che un oggetto modificato, creato o trovato, sta sulla copia. Per ciò che si crea vale D682; per il bottino modificato la domanda è nel §6.
 
 **Gli oggetti in serie non moltiplicano le righe:** mille chiodi col bottone sono l'oggetto del catalogo e basta. Mille spade dalla stessa ricetta indicano
 tutte la stessa opera. Una riga nuova nasce solo quando esce qualcosa di diverso.
@@ -152,9 +154,10 @@ un'abilità (D645).
 
 ## 6. Domande per l'autore
 
-1. **Un'opera è un oggetto nuovo, con una riga sua (§1)?** *Ipotesi: sì.* È la scelta più costosa da cambiare dopo.
+1. ~~Un'opera è un oggetto nuovo, con una riga sua (§1)?~~ **Sì** (D682).
 2. **Chi chiede «una Spada di Ferro» accetta anche un'opera nata da quella?** Per esempio una missione, o una ricetta che la vuole come materiale. *Ipotesi: sì, ma parte
    solo se chi la dà la sceglie: il programma non la prende mai da solo.*
 3. **L'elenco del §3 basta?** *Ipotesi: sì, per cominciare.*
+4. **Anche il bottino modificato, dopo l'MVP, è un oggetto nuovo?** *Ipotesi: sì: così il pezzo si costruisce una volta sola.* Non ferma il nucleo.
 
 Le due regole ancora aperte del flusso (§11: fino a dove vale un pezzo pronto, come nasce un'abilità che non si ha) non cambiano queste tabelle.

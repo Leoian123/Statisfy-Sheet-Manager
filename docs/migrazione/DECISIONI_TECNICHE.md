@@ -3761,6 +3761,8 @@ Realizza **D641**; precisa **D631** (dove era scritto «manca un pezzo») e **D6
 
 ## D662-T — Il bottino pesca oggetti già scritti (parte tecnica)
 
+> **Superata in parte da D682**: ciò che si crea è un oggetto nuovo, non una copia con i suoi scarti. Per il bottino modificato resta da decidere.
+
 Realizza **D662**. Decisa il 24/12/2026, non ancora costruita.
 
 - **Una sola lista di categorie**: il tiro del tesoro usa le categorie degli oggetti (`categoria_oggetto`, D160) per id. Il tipo
@@ -3784,6 +3786,22 @@ Realizza **D681**; corregge ciò che la scelta 5958 costruiva per D680. Revision
 - **La regola vale sopra il numero scritto nel catalogo** (`rules.PARAMETRI_DA_REGOLA`). La regola `scontro_attacchi_massimi` non c'è più.
 - **La revisione cambia solo la formula di partenza**: una formula scritta da altri resta com'è.
 - *Test.* `tests/test_d679.py`.
+
+---
+
+## D682 — Un'opera creata è un oggetto nuovo
+
+L'autore (26/12), alla domanda se un'opera creata diventa un oggetto nuovo con una riga sua: «Sì, oggetto nuovo». Realizza D648 e
+D651; precisa D163 per ciò che si crea e supera in parte D662-T. Il resto del modello è in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md), da approvare.
+
+- **I numeri di un'opera stanno in una riga di `oggetto` sua**, che nasce copiando la base: nome, danno, requisiti, durabilità, rarità, ciò che
+  concede. La copia in borsa la indica per id, come ogni oggetto.
+- **Rielaborare cambia solo quella copia**: passa a una riga nuova, e la definizione di partenza resta com'è (D651).
+- **Una riga nuova nasce solo quando esce qualcosa di diverso**: le copie uguali fatte in serie indicano la stessa riga.
+- **Le opere restano fuori** dall'elenco degli oggetti del Master, dall'export del catalogo e dal tesoro tirato a sorte (D662). Due opere possono avere lo stesso nome.
+- *Perché.* Provato sul motore il 26/12: con i numeri sulla copia, uno scambio che indica l'oggetto ha preso il capolavoro al posto della spada brutta;
+  con l'oggetto nuovo danno, requisiti, scambio e registro funzionano senza cambiare codice.
+- *Non deciso.* Se vale anche per il bottino modificato, dopo l'MVP: D662-T lo mette sulla copia.
 
 ---
 

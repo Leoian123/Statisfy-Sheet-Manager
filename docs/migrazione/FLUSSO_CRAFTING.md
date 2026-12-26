@@ -475,7 +475,7 @@ giuste che si escludono. Si cerca di avere tutte e due, usando prima ciò che il
 | 2 | L'opera deve premiare chi la fa | chi la riceve non deve saltare 200 livelli | a livello 50 un artigiano dedicato (statistica 560, grado X) fa un'arma **Unica, danno 252**; quella tipica del suo livello è da 30–60 | **decisa dall'autore**: i requisiti per equipaggiare. Con il suggerimento di 1.000, a livello 50 l'Unica non la impugna ancora nessuno. Farne una **per** un livello 50 passa da difficoltà 130 a 176, fuori portata del grado X (A21) | separare per condizione |
 | 3 | Le statistiche crescono senza fine | l'artigiano può indossare ciò che crea e ricominciare | se i punti crescono quanto la potenza esplode: 2.100, 6.510, 15.771… | punti sulla curva del danno: ogni giro aggiunge meno del precedente e si ferma. Statistica 1.000, grado X, 14 capolavori tutti sulla stessa statistica: +816, +1.056, +1.114, poi fermo a +1.131 | freno già dentro la formula |
 | 4 | Un'opera eccelsa deve rendere | il mercato non deve essere una zecca | **non è un problema**: chi compra deve avere le monete, e senza lo scambio non avviene (`backend/app/valute.py:240`). Un'Unica vale 6.250 corone, cioè tutto il giro d'armi di 312 giorni in un luogo di riferimento | nessuna regola nuova (autore: chi la compra senza fallire?). Chi può pagarla è raro, e va trovato | usare una risorsa presente: la borsa |
-| 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | il progetto è la voce del catalogo; qualità, potenza, nome e autore stanno sulla copia (contratto di D163, D181) | separare l'insieme dalla parte |
+| 5 | Ogni opera è diversa | il catalogo non deve riempirsi di copie | la qualità non ha posto, e una voce per ogni opera lo gonfia | l'opera è un oggetto nuovo, fuori dall'elenco del Master; le copie uguali indicano la stessa riga (D682) | separare l'insieme dalla parte |
 | 6 | Lavorare a mano deve far crescere | l'uso non fa crescere (D66) | niente expertise | **c'è già**: le routine contano gli usi e il Master accetta il progresso in blocco (D381, D541) | usare una risorsa presente |
 | 7 | Un'opera può durare mesi | il gioco non deve fermarsi | l'artigiano resta indietro sul calendario | un lavoro lungo o ripetuto è una **routine**: approvata una volta, va avanti da sola. È anche il bottone | azione preparata prima |
 | 8 | Le regole cambieranno (D26) | gli oggetti già fatti no | se si ricalcola, una spada venduta cambia da sola | i numeri si scrivono sulla copia quando l'opera finisce, e restano (D263) | copia al posto dell'originale |
@@ -540,7 +540,7 @@ Che cosa resta debole:
 
 ## 10. Che cosa serve al programma
 
-Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/12), da approvare: lì un'opera è un oggetto nuovo, e la tensione 5 del §8 cambierebbe.
+Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/12), da approvare: un'opera è un oggetto nuovo (D682).
 
 - **C'è già:** le skill con i loro gradi, le richieste (D13), il tiro con soglia e margine (D499), il tempo e il riposo
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
@@ -572,8 +572,8 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   - **manca il requisito sulla copia**: oggi sta sulla definizione, e rielaborare una spada le cambierebbe tutte. Vale lo
     stesso per il difetto, che è una passiva di quella copia.
 - **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla. Le regole ci sono (D660, D661), il programma no.
-- **Per gli oggetti in serie** manca anche una copia con nome, rarità, qualità e difetti suoi (contratto di D163): oggi due
-  spade uguali sono identiche. Lo stesso pezzo servirà al bottino modificato, dopo l'MVP (D662).
+- **Nome, rarità, qualità e difetti di un'opera** stanno in un oggetto nuovo (D682); mancano la qualità e il legame con la base. Se lo stesso pezzo
+  servirà al bottino modificato, dopo l'MVP, non è deciso (D662).
 
 ## 11. Che cosa deve decidere l'autore
 
@@ -624,7 +624,7 @@ Detto dall'autore il 24/12. **Non si costruisce ora**: è più lavoro da LLM, ma
 
 **Che cosa deve lasciare aperto chi costruisce prima:**
 
-- la copia di un oggetto ha una rarità e abilità sue, diverse dalla definizione (D163);
+- la copia di un oggetto ha una rarità e abilità sue, diverse da quelle di partenza (D163): per un'opera, passando a un oggetto nuovo (D682);
 - si contano gli usi per copia, e si ricorda da chi e come è stata usata;
 - i requisiti di evoluzione sono dati, uno per gradino di rarità, non codice.
 

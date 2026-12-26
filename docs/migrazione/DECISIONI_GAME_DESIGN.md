@@ -2190,6 +2190,8 @@ Decisione 4 di 4.
 ## D163 — Definizione e istanza di un oggetto
 
 > **Precisata da D647 e D651.** Una rielaborazione e un difetto cambiano quella copia, non le altre.
+>
+> **Precisata da D682.** Ciò che si crea è un oggetto nuovo.
 
 Risposta dell'autore del 28/11/2026, punto 1 degli oggetti.
 - **Definizione** (uguale per tutte le copie): nome, descrizione, categorie, slot che occupa, ciò che concede, requisiti, valore, peso, durabilità massima, se si impila.
