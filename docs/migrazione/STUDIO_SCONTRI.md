@@ -253,6 +253,47 @@ Turni per vincere; fra parentesi quante volte vince, se non è sempre:
 
 **Trovato durante la prova, e corretto**: se il primo colpo di un'abilità abbatteva il bersaglio, il motore rifiutava tutta l'abilità (scelta 5961).
 
+### I nemici ai vari livelli (26/12)
+
+Domanda: quanta vita e quanto danno deve avere un nemico perché uno scontro uno contro uno duri 5 turni e resti metà della vita? Personaggi forte, agile e misto, arma tipica della rarità del
+livello, le mosse della prova sopra (il veleno cresce con l'arma). Script `nemici.py`, `scala_nuova.py`, `gruppo.py` (§9). Il programma non è stato cambiato.
+
+| Livello | Vita oggi | Vita che serve (forte / agile / misto) | Danno oggi | Danno che serve (forte / agile / misto) |
+|---|---|---|---|---|
+| 1 | 60 | 109 / 101 / 105 | 16 | 58 / 59 / 58 |
+| 10 | 240 | 166 / 133 / 139 | 70 | 172 / 172 / 175 |
+| 24 | 520 | 254 / 207 / 241 | 154 | 340 / 379 / 322 |
+| **25** | **4.320** | 520 / 434 / 491 | **1.280** | 353 / 408 / 334 |
+| 60 | 33.480 | 1.912 / 1.861 / 2.620 | 9.990 | 789 / 997 / 911 |
+| 120 | 156.160 | 7.438 / 8.036 / 13.760 | 46.720 | 1.640 / 3.554 / 2.226 |
+| 200 | 505.000 | 28.876 / 32.745 / 55.485 | 151.250 | 2.553 / 27.938 / 6.055 |
+
+- **La vita giusta raddoppia a ogni rarità, come l'arma. Il danno giusto no**: cresce col livello, come la vita dei personaggi. Oggi un numero solo (`esponente_rarita`, 3) moltiplica tutti
+  e due per 8, 27, 64, 125: nessun valore di quel numero li sistema insieme.
+- **Oggi fino al 24 i nemici sono innocui, dal 25 impossibili da soli** (0 vittorie su 200 fino al 120; al 200 solo l'agile, 2%).
+- **Nemmeno il gruppo basta**: quattro personaggi contro un nemico solo della scala di oggi vincono il 43% delle volte al 25 (3 caduti su 4), il 50% al 40, mai al 60 e al 120, il 23% al 200.
+  Al 24 lo stesso gruppo vince sempre, in due o tre round, senza caduti.
+
+**Scala candidata [I]**: vita = (90 + 7,5 × livello) × 2^(grado della rarità − 1); danno = 45 + 12,5 × livello, senza rarità. Scontri interi, scegliendo bene, arma tipica
+(vittorie, turni, vita rimasta contando 0 chi perde):
+
+| Livello | Forte | Agile | Misto |
+|---|---|---|---|
+| 1 | 98%, 4,7, 55% | 97%, 4,7, 56% | 99%, 4,6, 56% |
+| 10 | 94%, 4,7, 51% | 95%, 5,8, 43% | 93%, 5,4, 44% |
+| 25 | 90%, 5,4, 44% | 96%, 5,6, 47% | 92%, 5,3, 43% |
+| 60 | 90%, 5,6, 40% | 100%, 5,5, 60% | 98%, 4,5, 62% |
+| 120 | 96%, 4,9, 51% | 100%, 5,0, 81% | 100%, 3,2, 82% |
+| 200 | 96%, 4,4, 58% | 100%, 4,1, 96% | 100%, 3,0, 89% |
+
+- **Fino al 60 circa tiene per tutti e tre**: 4,5–5,8 turni e un rischio vero. Il salto al 25 sparisce.
+- **Oltre, agile e misto rischiano poco.** La precisione dei nemici è fissa (75) mentre l'evasione cresce con la Destrezza: al 200 l'agile viene colpito solo il 5% delle volte, il minimo.
+  Alzare il danno non lo risolve: servirebbe una precisione che cresce col livello. Il misto resta il più forte perché Forza e Destrezza si moltiplicano.
+- **Ripetere un colpo solo ora si paga**: fra i livelli 10 e 40 chi ripete vince il 59–91% delle volte, chi sceglie l'86–100%.
+
+**Limiti**: nessuna armatura (il programma non ha un'armatura tipica per rarità; con l'armatura serve più danno); un nemico solo; il gruppo contro la scala candidata non è provato; la rarità è
+quella tipica del livello: con la candidata un nemico più raro dello stesso livello avrebbe più vita ma non più danno.
+
 ### Solo sull'arma (25/12)
 
 Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md), ricerca in
@@ -272,13 +313,16 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
    delle regole e i tiri dati a mano.
 4. ~~Gli «Attacchi per turno» devono contare in combattimento?~~ Sì (D679). La parte che avanza si somma al turno dopo, il di più
    è solo un colpo d'arma (D680); senza massimo, si tara la Destrezza (D681).
-5. **I nemici tipici devono avere meno vita e picchiare di più?** *Ipotesi: sì, circa due terzi della vita e il doppio del danno al livello 10 (§6).*
-6. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
+5. **I nemici tipici devono avere meno vita e picchiare di più?** *Provato a tutti i livelli il 26/12 (§6): fino al 24 meno vita dal 10 in su e più
+   danno, dal 25 molto meno di entrambi. Da decidere: la rarità di un nemico moltiplica anche il danno, o solo la vita? Per separarle serve un numero in più nelle regole.*
+6. **Il gradino del livello 25 è voluto?** *L'ipotesi «è per un gruppo» non regge: quattro personaggi perdono più di una volta su due (§6).*
+7. **La precisione dei nemici deve crescere col livello?** *Oggi è fissa e ai livelli alti chi è agile non viene quasi mai colpito (§6).*
 
 ## 8. Da dove riprendere
 
 1. Fatto: gli attacchi per turno sono nel motore (D680, D681). 2. Fatto: la prova con cinque mosse e cinque situazioni (§6); manca
-la sorpresa. 3. La vita e il danno dei nemici ai vari livelli. 4. Un gruppo contro un nemico di livello 25. 5. Solo dopo, tarare
+la sorpresa. 3. Fatto: i nemici ai vari livelli e il gruppo contro la scala di
+oggi. 4. Se l'autore l'accetta, la scala nuova; poi armatura e gruppo. 5. Solo dopo, tarare
 A20, A21 e A32: sono ancora **proposte**.
 
 ## 9. Gli script delle prove
@@ -648,4 +692,94 @@ if __name__=='__main__':
             print(f'\n{sc} | {chi} | arma {arma}')
             for k,(o,m) in out.items(): print(f'  {k:16} vince {m[0]:4.0%}  turni {m[1]:4.1f}  vita {m[2]:4.0%}  {"" if o in((),"caso") else " > ".join(o)}')
     print(round(time.time()-t),'s')
+```
+
+`nemici.py`, `scala_nuova.py` e `gruppo.py`: i nemici ai vari livelli, circa un minuto ciascuno.
+
+```python
+"""Quanta vita e quanto danno deve avere un nemico, livello per livello, perché uno scontro uno contro uno duri 5 turni e a chi vince resti metà
+della vita. Accanto a mosse.py; da backend/. Il veleno cresce con l'arma: metà del colpo medio fra forte e agile, come a livello 10."""
+import sys,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import mosse as X
+from mosse import *
+MEGLIO={'forte':('Attacco Possente','Veleno','Affondo'),'agile':('Veleno','Attacco Possente','Affondo'),'misto':('Attacco Possente','Veleno','Affondo')}
+def arma_di(L): return R.weapon_base_mid(R.rarity_for_level(L))
+def crea(chi,L,vita,danno,arma=None):
+    """danno = la media dell'arma del nemico; le altre statistiche sono quelle della scala di oggi."""
+    st=prof(chi,L); d=derivate(st,0); d['stat']['attacchi']=1+st['DES']/OGNI; base=arma_di(L); arma=arma or base; k=R.scala_del_livello(L)
+    vel=.5*base*sum(derivate(prof(c,L),0)['stat']['moltFis'] for c in('forte','agile'))/2
+    m=mosse(); m[1]=ab('Veleno',M(Ef('status_applica',F('fissa',min=round(vel,1),tipo='Veleno'),status='Veleno',stack=1,turni=3),tipo='skill',mp=10,cooldown=cd(3),tiro_colpire=True))
+    pg=E.combatant('pg','PG','alleati',d['hp'],mp=d['mp'],sp=d['sp'],arma=[arma,arma],stat_vals=d['stat'],abilita=[abil(ARMA),*m[:3]],attacco_base=False)
+    n=E.combatant('n0','Nemico','nemici',vita,arma=[danno*.8,danno*1.2],stat_vals=k['stat_vals'])
+    s=E.new_state([pg,n],status=STATUS); E.start(s,random.Random(1),tiri={'ini:pg':50,'ini:n0':1}); return s
+def bisez(f,a,b,giri):
+    """f cresce; a e b sono gli estremi, si cerca in scala logaritmica."""
+    for _ in range(giri):
+        m=(a*b)**.5
+        if f(m)<0: a=m
+        else: b=m
+    return (a*b)**.5
+def giusto(chi,L,n=80):
+    s=crea(chi,L,1,1); P=s['combattenti']['pg']; colpo=arma_di(L)*P['stat']['moltFis']; semi=range(n)
+    v=bisez(lambda x:media(crea(chi,L,x,0.001),MEGLIO[chi],semi)[1]-5,colpo,colpo*30,8)
+    d=bisez(lambda x:.5-media(crea(chi,L,v,x),MEGLIO[chi],semi)[2],P['hp_max']*.02,P['hp_max']*2,8)
+    return v,d
+def riga(a):
+    L,chi=a; return L,chi,*giusto(chi,L)
+if __name__=='__main__':
+    LIV=(1,5,10,20,24,25,40,60,100,119,120,200); casi=[(L,c) for L in LIV for c in('forte','agile','misto')]
+    with ProcessPoolExecutor(8) as ex: r={(L,c):(v,d) for L,c,v,d in ex.map(riga,casi)}
+    for L in LIV:
+        k=R.scala_del_livello(L); od=sum(k['arma'])/2
+        print(f"L{L:3} oggi vita {k['hp']:7} danno {od:7.0f} |"," | ".join(f"{c}: vita {r[L,c][0]:6.0f} (×{r[L,c][0]/k['hp']:.2f}) danno {r[L,c][1]:5.0f} (×{r[L,c][1]/od:.2f})" for c in('forte','agile','misto')),flush=True)
+```
+
+```python
+"""La scala dei nemici di oggi e quella candidata, con gli scontri interi. Accanto a nemici.py; da backend/."""
+import sys,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from nemici import *
+def oggi(L): k=R.scala_del_livello(L); return k['hp'],sum(k['arma'])/2
+def candidata(L): return (90+7.5*L)*2**(R.rarity_info(R.rarity_for_level(L))['grade']-1),45+12.5*L
+def riga(a):
+    L,chi=a; out=[]
+    for et,f,o,m in(('oggi',oggi,MEGLIO[chi],1),('ripete',candidata,(),1),('sceglie',candidata,MEGLIO[chi],1),('ripete arma+50%',candidata,(),1.5),('sceglie arma+50%',candidata,MEGLIO[chi],1.5)):
+        v,d=f(L); x=media(crea(chi,L,v,d,arma_di(L)*m),o,range(200)); out.append(f'{et}: {x[0]:4.0%} {x[1]:4.1f}t {x[2]:3.0%}')
+    return f'L{L:3} {chi:5} '+' | '.join(out)
+if __name__=='__main__':
+    print('vince, turni di chi vince, vita rimasta (0 a chi perde)')
+    with ProcessPoolExecutor(8) as ex:
+        for r in ex.map(riga,[(L,c) for L in(1,5,10,24,25,40,60,119,120,200) for c in('forte','agile','misto')]): print(r,flush=True)
+```
+
+```python
+"""Quattro personaggi (due forti, un agile, un misto) contro un nemico solo della scala di oggi. Accanto a nemici.py; da backend/."""
+import sys,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from nemici import *
+def uno(L,seme,s0,chi):
+    s=copy.deepcopy(s0); rnd=random.Random(seme); C=s['combattenti']; n=C['n0']
+    vivi=lambda:[c for k,c in C.items() if k!='n0' and c['vivo']]
+    while s['round']<=60 and n['vivo'] and vivi():
+        s['registro'].clear(); c=E.current(s)
+        if c is n: E.act(s,{'attore':'n0','abilita':E.kid(n['abilita'][0]),'bersagli':[rnd.choice(vivi())['id']]},rnd,reactions=False)
+        else:
+            A={a['nome']:a for a in c['abilita']}
+            for _ in range(8):
+                ok=[x for x in(*MEGLIO[chi[c['id']]],ARMA) if utile(x,c,n) and not E.can_use(s,c,A[x],E.mech_of(A[x]),False,False)]
+                if not ok or not n['vivo']: break
+                E.act(s,{'attore':c['id'],'abilita':E.kid(A[ok[0]]),'bersagli':['n0']},rnd,reactions=False)
+        if n['vivo'] and vivi(): E.next_turn(s,rnd)
+    return not n['vivo'],s['round'],4-len(vivi()),n['hp']/n['hp_max']
+def riga(L):
+    k=R.scala_del_livello(L); chi={}; cs=[]
+    for i,x in enumerate(('forte','forte','agile','misto')):
+        c=copy.deepcopy(crea(x,L,1,1)['combattenti']['pg']); c.update(id=f'p{i}',nome=f'P{i}',rif=f'p{i}'); c.pop('ini',None); chi[c['id']]=x; cs.append(c)
+    n=E.combatant('n0','Nemico','nemici',k['hp'],arma=k['arma'],stat_vals=k['stat_vals']); s=E.new_state([*cs,n],status=STATUS)
+    E.start(s,random.Random(1),tiri={'ini:n0':1,**{f'ini:p{i}':50 for i in range(4)}}); r=[uno(L,i,s,chi) for i in range(100)]
+    return f"L{L:3} vince il gruppo {sum(x[0] for x in r)}% round {sum(x[1] for x in r)/100:.1f} caduti {sum(x[2] for x in r)/100:.1f} su 4, vita rimasta al nemico {sum(x[3] for x in r)/100:.0%}"
+if __name__=='__main__':
+    with ProcessPoolExecutor(7) as ex:
+        for x in ex.map(riga,(10,24,25,40,60,120,200)): print(x,flush=True)
 ```
