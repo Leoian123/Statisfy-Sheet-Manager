@@ -6,8 +6,8 @@ serie fino a uno stop) → `finisci` (si tirano i difetti) → `concludi` (il Ma
 - **Un passaggio costa fatica e tempo** (D646, D668): la fatica della giornata è l'intensità dello status con il flag
   `stanchezza`, il tempo passa con `tempo.avanza_tempo`, solo per chi lavora.
 - **Sotto zero ci si ferma sempre** (D646, D663): chi lavora sceglie se insistere, e a fine lavoro quel pezzo tira il
-  difetto. Abbastanza sotto zero, o con un critico negativo, il pezzo è perso con i suoi materiali e gli altri restano
-  (D669); il tentativo dopo è un po' più facile (D670).
+  difetto. Sotto il gradino più basso delle qualità, o con un critico negativo, il pezzo si rompe con i suoi materiali e gli
+  altri restano (D669, D687); il tentativo dopo è un po' più facile (D670). Se si rielabora, si rompe l'oggetto.
 - **Il costo dell'opera** è quello dei materiali usciti, anche persi, più il lavoro pagato ad altri (D656).
 Nessuna funzione fa `commit`.
 """
@@ -360,7 +360,7 @@ def _un_passaggio(db: Session, lavoro: Lavoro, q: _Quadro, p: dict, t: LavoroPez
     db.add(x)
     t.punti += punti
     t.sotto_zero = t.sotto_zero or t.punti < 0
-    if critico or C.perso(t.punti):
+    if critico or (t.punti < 0 and QU.dei_punti(QU.definizioni(db), t.punti) is None):  # D687: sotto tutta la scala
         t.stato = "perso"
     db.flush()
     return x
@@ -398,13 +398,9 @@ def passa(db: Session, lavoro: Lavoro, pezzo_id: int, *, stop: int | None = None
         fatti.append(x.id)
         if t.stato == "perso":
             perche = "perso"
-            if x.critico and lavoro.rielabora:  # D651: un esito davvero pessimo rompe l'oggetto per sempre
+            if lavoro.rielabora:
                 perche = "rotto"
-                ist = _copia(db, lavoro)
-                with registro.all_ora(db, _ora(db, di_chi(db, lavoro))):
-                    oggetti.togli(db, ist.id, 1, causa=_causa(
-                        lavoro, utente, _costo_di(db, PT.corpo(di_chi(db, lavoro)), ist.oggetto_id, 1)))
-                lavoro.stato, lavoro.fine_ora = PERSO, _ora(db, di_chi(db, lavoro))
+                _rompi(db, lavoro, utente)
             break
         if t.punti < 0:
             perche = "avviso"
@@ -424,6 +420,21 @@ def _copia(db: Session, lavoro: Lavoro) -> OggettoIstanza:
     if ist is None or ist.portatore_id != PT.corpo(di_chi(db, lavoro)).portatore_id:
         raise LavoroNonValido("La copia da rielaborare non è più di chi lavora: annulla, o riportagliela.")
     return ist
+
+
+def _rompi(db: Session, lavoro: Lavoro, utente: int | None) -> None:
+    """L'oggetto che si rielabora si rompe per sempre (D651, D687)."""
+    ist, chi = _copia(db, lavoro), di_chi(db, lavoro)
+    with registro.all_ora(db, _ora(db, chi)):
+        oggetti.togli(db, ist.id, 1, causa=_causa(lavoro, utente, _costo_di(db, PT.corpo(chi), ist.oggetto_id, 1)))
+    lavoro.stato, lavoro.fine_ora = PERSO, _ora(db, chi)
+    db.flush()
+
+
+def _provati(db: Session, tent: dict[int, list[LavoroPezzo]]) -> set[int]:
+    """I tentativi con almeno un passaggio: senza, i punti sono zero ma il pezzo non è ancora niente."""
+    ids = [t.id for tt in tent.values() for t in tt]
+    return set(db.scalars(select(Passaggio.lavoro_pezzo_id).where(Passaggio.lavoro_pezzo_id.in_(ids)).distinct()))
 
 
 def finisci(db: Session, lavoro: Lavoro) -> None:
@@ -467,12 +478,6 @@ def annulla(db: Session, lavoro: Lavoro, *, utente: int | None = None, note: lis
 
 # ---------------------------------------------------------------- ciò che ne esce
 
-def qualita_dei_punti(scala: list[dict], punti: int) -> dict | None:
-    """A6: la qualità più alta che quei punti raggiungono; vuoto se non ne raggiungono nessuna (la promessa non c'è)."""
-    return next((q for q in reversed(scala) if q["punti_minimi"] is not None and not q["archiviata"]
-                 and punti >= q["punti_minimi"]), None)
-
-
 def _potenza(db: Session, chi: Portatore, p: dict, qualita: dict | None) -> float | None:
     """A7; per un pezzo che cambia solo numeri già scritti, quella che valgono (A11). Vuota se non ha un pregio: un
     requisito più basso è un obiettivo, non un pregio (D658)."""
@@ -484,39 +489,39 @@ def _potenza(db: Session, chi: Portatore, p: dict, qualita: dict | None) -> floa
     return round(sum(scritti), 1) if scritti else None
 
 
-def _forza(righe: list[dict]) -> float:
-    """A11: la somma delle potenze; un difetto dimezza quella del suo pregio."""
-    return sum((r["potenza"] or 0) / (2 if r["difetto"] else 1) for r in righe)
-
-
-def _rarita(q: _Quadro, forza: float) -> int | None:
-    """A11: la rarità di quella forza, mai sotto quella dell'oggetto di partenza."""
+def _rarita(q: _Quadro, prima: list[dict], righe: list[dict], tolti: int = 0) -> int | None:
+    """A11: la rarità della potenza di tutte le promesse, mai sotto quella dell'oggetto di partenza; poi ogni difetto ne
+    toglie un gradino (D687). `prima` = le promesse che l'oggetto aveva già, `tolti` = i difetti che questo lavoro leva."""
     base = q.base.rarita_id if q.base is not None else None
-    if forza < rules.regola("lavoro_potenza_soglia"):
-        return base
-    nuova = C.rarita_del_gradino(C.gradino_potenza(forza) + 1e-9)["id"]
-    return nuova if base is None or C.gradino(nuova) > C.gradino(base) else base
+    vecchi = sum(1 for r in prima if r["difetto"]) + tolti
+    di_prima = C.rarita_di(sum(r["potenza"] or 0 for r in prima))
+    base = opere.rarita_con_difetti(base, vecchi, 0, di_prima)  # quella scritta conta già i suoi difetti
+    piena = C.rarita_di(sum(r["potenza"] or 0 for r in prima + righe))
+    if piena is None or (base is not None and C.gradino(base) >= C.gradino(piena)):
+        piena = base
+    return opere.rarita_con_difetti(piena, 0, sum(1 for r in prima + righe if r["difetto"]))
 
 
 def proposta(db: Session, lavoro: Lavoro, q: _Quadro | None = None) -> dict:
-    """**Che cosa uscirebbe adesso**, da confermare (D664): {pezzi: [{pezzo_id, nome, riuscito, qualita_id, potenza, difetto,
-    difetto_id}], somma, limite, forza, rarita_id, costo}. Il posto è di tutta l'opera (D667): in una rielaborazione contano
+    """**Che cosa uscirebbe adesso**, da confermare (D664): {pezzi: [{pezzo_id, nome, riuscito, rotto, qualita_id, potenza,
+    difetto, difetto_id}], somma, limite, rarita_id, costo}. Il posto è di tutta l'opera (D667): in una rielaborazione contano
     anche le promesse che l'oggetto aveva già."""
     q = q or _quadro(db, lavoro)
     scala, tent = QU.definizioni(db), _tentativi(db, lavoro)
-    righe = []
+    provati, righe = _provati(db, tent), []
     for p in q.pezzi:
         t = _attuale(tent.get(p["id"]))
-        qual = qualita_dei_punti(scala, t.punti) if t is not None else None
+        qual = QU.dei_punti(scala, t.punti) if t is not None and t.id in provati else None
         difetto = t is not None and t.tiro_difetto is not None and t.tiro_difetto < t.rischio_difetto
-        righe.append({"pezzo_id": p["id"], "nome": p["nome"], "riuscito": qual is not None,
+        rotto = difetto and qual is not None and QU.si_rompe(scala, qual["id"])  # D687
+        righe.append({"pezzo_id": p["id"], "nome": p["nome"], "riuscito": qual is not None and not rotto, "rotto": rotto,
                       "qualita_id": qual["id"] if qual else None, "difetto": difetto,
                       "difetto_id": p["difetto_id"] if difetto else None,
                       "potenza": _potenza(db, chi_fa(db, lavoro, t), p, qual) if t is not None else None})
-    buone = [r for r in righe if r["riuscito"]] + _gia_promesse(db, lavoro)
-    forza = _forza(buone)
-    return {"pezzi": righe, "somma": round(sum(r["potenza"] or 0 for r in buone), 1), "limite": C.limite(q.g),
-            "forza": round(forza, 1), "rarita_id": _rarita(q, forza), "costo": costo(db, lavoro)}
+    prima, buone = _gia_promesse(db, lavoro), [r for r in righe if r["riuscito"]]
+    somma = sum(r["potenza"] or 0 for r in prima + buone)
+    return {"pezzi": righe, "somma": round(somma, 1), "limite": C.limite(q.g), "rarita_id": _rarita(q, prima, buone),
+            "costo": costo(db, lavoro)}
 
 
 def _numeri(db: Session, q: _Quadro, righe: list[dict]) -> tuple[dict, dict[int, float], list[int]]:
@@ -558,9 +563,8 @@ def _numeri(db: Session, q: _Quadro, righe: list[dict]) -> tuple[dict, dict[int,
 
 
 def _scelte(prop: dict, scelte: list[dict] | None, scala: list[dict]) -> tuple[list[dict], list[dict]]:
-    """La proposta con ciò che il Master ha cambiato ({pezzo_id, riuscito?, qualita_id?, potenza?, difetto_id?}): (le
-    promesse mantenute, quelle non mantenute che lasciano un difetto). Il difetto si tira a parte dalla riuscita (D647):
-    una promessa mancata non dà niente, ma il suo guasto resta, alla qualità più bassa."""
+    """La proposta con ciò che il Master ha cambiato ({pezzo_id, riuscito?, rotto?, qualita_id?, potenza?, difetto_id?}):
+    (le promesse mantenute, i pezzi rotti)."""
     per = {r["pezzo_id"]: dict(r) for r in prop["pezzi"]}
     for s in scelte or []:
         r = per.get(s["pezzo_id"])
@@ -569,21 +573,27 @@ def _scelte(prop: dict, scelte: list[dict] | None, scala: list[dict]) -> tuple[l
         r.update({k: v for k, v in s.items() if k != "pezzo_id"})
         if "difetto_id" in s:
             r["difetto"] = s["difetto_id"] is not None
-    out = [r for r in per.values() if r["riuscito"] or r["difetto"]]
-    for r in out:
-        if not r["riuscito"]:
-            r.update(potenza=None, qualita_id=next(q["id"] for q in scala if not q["archiviata"]))
+        if s.get("riuscito") and "rotto" not in s:
+            r["rotto"] = False
+        if s.get("rotto"):
+            r["riuscito"] = False
+    buone = [r for r in per.values() if r["riuscito"]]
+    for r in buone:
         if r["qualita_id"] is None:
             raise LavoroNonValido(f"«{r['nome']}»: scegli la qualità.")
+        if r["difetto"] and QU.si_rompe(scala, r["qualita_id"]):
+            nome = next((x["nome"] for x in scala if x["id"] == r["qualita_id"]), "")
+            raise LavoroNonValido(f"«{r['nome']}»: {nome} con un difetto si rompe (D687). Segnalo rotto, o togli il difetto.")
         if r["difetto"] and r["difetto_id"] is None:
             raise LavoroNonValido(f"«{r['nome']}» è uscito con un difetto: scegli quale (D647).")
-    return [r for r in out if r["riuscito"]], [r for r in out if not r["riuscito"]]
+    return buone, [r for r in per.values() if r["rotto"]]
 
 
 def concludi(db: Session, lavoro: Lavoro, *, nome: str | None = None, descrizione: str | None = None,
              rarita_id=_MANCA, valore=_MANCA, pagato: float | None = None, pezzi: list[dict] | None = None,
-             togli_difetti: list[int] | None = None, utente: int | None = None, note: list[str] | None = None) -> int:
-    """**Il Master conferma, e l'opera nasce** (D664, D682). Ritorna l'id dell'oggetto. I numeri si scrivono adesso e restano
+             togli_difetti: list[int] | None = None, utente: int | None = None, note: list[str] | None = None) -> int | None:
+    """**Il Master conferma, e l'opera nasce** (D664, D682). Ritorna l'id dell'oggetto; vuoto se un pezzo
+    rotto si porta via l'oggetto che si rielaborava (D687). I numeri si scrivono adesso e restano
     (D263). `pezzi` = ciò che il Master cambia della proposta; `togli_difetti` = i difetti dell'oggetto di prima che questo
     lavoro ha tolto (D647)."""
     _aperto(lavoro, DA_CONFERMARE)
@@ -591,23 +601,29 @@ def concludi(db: Session, lavoro: Lavoro, *, nome: str | None = None, descrizion
     q = _quadro(db, lavoro)
     if lavoro.rielabora:
         _copia(db, lavoro)
-    righe, guasti = _scelte(proposta(db, lavoro, q), pezzi, QU.definizioni(db))
+    righe, rotti = _scelte(proposta(db, lavoro, q), pezzi, QU.definizioni(db))
+    if pagato is not None:
+        lavoro.pagato = pagato
+    if rotti and lavoro.rielabora:
+        _rompi(db, lavoro, utente)
+        return None
     prima = _gia_promesse(db, lavoro, togli_difetti)
     somma, limite = sum(r["potenza"] or 0 for r in prima + righe), C.limite(q.g)
     if somma >= limite:
         raise LavoroNonValido(f"Le promesse insieme hanno potenza {PZ.n(somma)}, e un'opera {q.progetto['rarita_nome']} ne "
                               f"accoglie meno di {PZ.n(limite)}: chi crea scelga a quali toglierne (D667).")
-    if pagato is not None:
-        lavoro.pagato = pagato
     p, chi = PT.corpo(di_chi(db, lavoro)), di_chi(db, lavoro)
     campi, stat, abil = _numeri(db, q, righe)
-    campi["rarita"] = _rarita(q, _forza(prima + righe)) if rarita_id is _MANCA else rarita_id
+    campi["rarita"] = None if rarita_id is _MANCA else rarita_id
+    if rarita_id is _MANCA:
+        tolti = sum(x["difetto"] for x in _gia_promesse(db, lavoro)) - sum(x["difetto"] for x in prima)
+        campi["rarita"] = _rarita(q, prima, righe, tolti)
     if valore is not _MANCA:
         campi["valore"] = valore
     per = {x["id"]: x for x in q.pezzi}
     promesse = [{"promessa": r["nome"], "qualita_id": r["qualita_id"], "potenza": r["potenza"],
                  "difetto_id": r["difetto_id"] if r["difetto"] else None}
-                for r in righe + guasti if per[r["pezzo_id"]]["effetti"] or r["difetto"]]
+                for r in righe if per[r["pezzo_id"]]["effetti"] or r["difetto"]]
     arg = {"descrizione": descrizione, "campi": campi, "fatta_da": chi, "creata_da": utente, "note": note, "lavoro": lavoro}
     totale = costo(db, lavoro)
     with registro.all_ora(db, _ora(db, chi)):
@@ -716,7 +732,7 @@ def leggi(db: Session, lavoro: Lavoro, *, master: bool) -> dict:
         tt = tent.get(p["id"], [])
         t = _attuale(tt)
         chi = chi_fa(db, lavoro, t)
-        qual = qualita_dei_punti(scala, t.punti) if t is not None else None
+        qual = QU.dei_punti(scala, t.punti) if t is not None and t.id in fatti else None
         righe.append({
             "pezzo_id": p["id"], "nome": p["nome"], "descrizione": p["descrizione"], "abilita": p["abilita_nome"],
             "statistica": p["statistica_nome"], "ausiliarie": [a["nome"] for a in p["ausiliarie"]],

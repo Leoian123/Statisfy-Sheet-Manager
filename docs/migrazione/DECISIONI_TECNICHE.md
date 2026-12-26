@@ -3834,10 +3834,23 @@ approvate in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md). Revisione `0159`.
   di un difetto sono statistiche derivate (D412): un talento le cambia con un modificatore, senza codice.
 - **Il registro ha la causa `lavoro`**, e il movimento porta il suo costo (D656).
 - **Il Master apre e conferma, il giocatore fa i passaggi.** La proposta, il costo e i tiri del difetto non arrivano al giocatore (D663).
-- *Da confermare.* Rielaborando, **solo un passaggio disastroso rompe l'oggetto**; se il pezzo nuovo va perso scendendo a −3, l'oggetto resta. D651 dice «un esito
-  davvero pessimo». *Alternativa*: si rompe anche a −3. *Costo del cambio*: una riga in `lavoro.passa` e il suo test.
+- *Chiuso da D687.* Quando si rompe l'oggetto che si rielabora: anche quando il pezzo scende sotto il gradino più basso, non solo con un passaggio disastroso.
 - *Da fare.* Conoscenza, ricette, bottone, richiesta di approvazione; mezzi e materiali migliori (oggi il materiale vale 1).
 - *Test.* `tests/test_lavoro.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
+## D687-T — Come il programma tiene la scala e le rotture
+
+Realizza **D687**; precisa D682-T e D686-T. Revisione `0160`.
+
+- **La scala è l'unica fonte di quando ci si rompe**: i punti minimi di una qualità possono stare sotto zero (Scadente −2, Povero 0), e sotto il gradino più
+  basso il pezzo è perso. La regola `lavoro_perso_a` non c'è più. I numeri sono un seme provvisorio (D26).
+- **La revisione cambia solo i gradini rimasti com'erano nati**: ciò che il Master ha rinominato o ritoccato resta suo.
+- **La rarità scritta conta già i difetti**, a differenza della qualità, che li toglie in lettura: è il numero che il resto del programma usa (valore,
+  arma). Mettere o togliere un difetto la sposta (`opere.rarita_con_difetti`). Il difetto non dimezza più la potenza della sua promessa (A11).
+- **Un difetto su una promessa Scadente si rifiuta** quando la scrive il Master; nel lavoro la proposta dice «si rompe», e il Master può cambiare idea (D10).
+- *Test.* `tests/test_lavoro.py`, `tests/test_opere.py`, `frontend/tests/lavoro.test.ts`.
 
 ---
 

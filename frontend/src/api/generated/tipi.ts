@@ -5940,7 +5940,7 @@ export interface components {
             punti: number;
             sotto_zero: boolean;
             stop: number | null;
-            /** @description quella che i punti raggiungono adesso; vuota = la promessa non c'è ancora */
+            /** @description quella che i punti raggiungono adesso; vuota = nessun passaggio ancora */
             qualita: string | null;
             prova: components["schemas"]["ProvaPassaggio"] | null;
             passaggi: components["schemas"]["PassaggioFatto"][];
@@ -5984,6 +5984,8 @@ export interface components {
             pezzo_id: number;
             nome: string;
             riuscito: boolean;
+            /** @description sotto il gradino più basso: il pezzo si rompe, e con lui l'oggetto che si rielabora */
+            rotto: boolean;
             qualita_id: number | null;
             potenza: number | null;
             difetto: boolean;
@@ -6249,7 +6251,6 @@ export interface components {
             pezzi: components["schemas"]["PezzoProposto"][];
             somma: number;
             limite: number;
-            forza: number;
             rarita_id: number | null;
             costo: number | null;
         };
@@ -6333,7 +6334,7 @@ export interface components {
             nome: string;
             descrizione: string;
             ordine: number;
-            /** @description da quanti punti di un lavoro si raggiunge; vuoto = senza un minimo */
+            /** @description da quanti punti di un lavoro si raggiunge, anche sotto zero; vuoto = senza un minimo */
             punti_minimi: number | null;
             /** @description quanto conta sulla potenza di una promessa */
             moltiplicatore: number;

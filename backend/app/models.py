@@ -1482,13 +1482,12 @@ class PngIncontrato(Base):
 
 class Qualita(Base):
     """**Un gradino della scala delle qualità** di ciò che si crea (D647, D648, D665; revisione 0158). Il nome è della
-    voce; `ordine` è il posto nella scala (0 = la peggiore); `punti_minimi` = da quanti punti del lavoro si raggiunge
-    (vuoto = senza un minimo); `moltiplicatore` = quanto conta sulla potenza di una promessa. Solo app/qualita.py la
+    voce; `ordine` è il posto nella scala (0 = la peggiore); `punti_minimi` = da quanti punti del lavoro si raggiunge,
+    anche sotto zero (vuoto = senza un minimo; revisione 0160); `moltiplicatore` = quanto conta sulla potenza di una promessa. Solo app/qualita.py la
     legge e la scrive."""
     __tablename__ = "qualita"
     __table_args__ = (
         CheckConstraint("ordine >= 0", name="ordine"),
-        CheckConstraint("punti_minimi IS NULL OR punti_minimi >= 0", name="punti_minimi"),
         CheckConstraint("moltiplicatore >= 0", name="moltiplicatore"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)

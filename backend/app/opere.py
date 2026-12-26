@@ -8,6 +8,8 @@ registro la segue. Quello che ha in più sta qui:
 - **le promesse** (`opera_pezzo`): il testo, la qualità, la potenza, il difetto. La qualità scritta è quella **prima**
   del difetto; `lettura_opere.di` toglie un gradino in lettura (D647), così tolto il difetto torna quella di prima (D665). La qualità
   dell'opera è la più bassa fra le sue promesse (D665) e non è salvata;
+- **un difetto toglie anche un gradino di rarità** (D687), che si scrive nell'oggetto; e una promessa al gradino più basso
+  non ne può avere uno: si romperebbe;
 - **un difetto è una passiva** del catalogo che l'opera concede mentre è indossata (o posseduta, se non si indossa):
   metterlo la aggiunge, toglierlo la toglie (`oggetti.allinea_difetti`).
 
@@ -22,7 +24,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, concessioni, consegne, oggetti, oggetto_parti, registro
+from . import catalogo, concessioni, conti_lavoro as C, consegne, oggetti, oggetto_parti, registro
 from . import lettura_opere as LO, qualita as QU, statistiche_fonte as SF
 from .models import Abilita, Lavoro, Oggetto, OggettoIstanza, Opera, OperaPezzo, Voce
 from .portatore import Portatore
@@ -80,10 +82,34 @@ def _promesse(db: Session, righe: Any) -> list[dict]:
                 raise OperaNonValida(f"«{testo}»: il difetto è un'abilità passiva del catalogo (D647).")
             if did in difetti:
                 raise OperaNonValida(f"Il difetto «{a.voce.nome}» c'è due volte: tienilo su una promessa sola.")
+            if QU.si_rompe(QU.definizioni(db), q.voce_id):
+                raise OperaNonValida(f"«{testo}»: {q.voce.nome} con un difetto si rompe (D687). Togli il difetto, o la promessa.")
             difetti.add(did)
         out.append({"promessa": testo, "qualita_id": q.voce_id, "potenza": None if pot is None else float(pot),
                     "difetto_id": did})
     return out
+
+
+def rarita_con_difetti(rarita_id: int | None, prima: int, dopo: int, piena_id: int | None = None) -> int | None:
+    """D687: ogni difetto toglie un gradino di rarità, mai sotto la più bassa; tolto il difetto, il gradino torna. Dal
+    gradino più basso non si sa quanti ne erano scesi: si risale al più fino a `piena_id`, la rarità senza difetti."""
+    if rarita_id is None or prima == dopo:
+        return rarita_id
+    ora = C.gradino(rarita_id)
+    nuovo = ora + prima - dopo
+    if ora == 1 and nuovo > 1:
+        nuovo = min(nuovo, C.gradino(piena_id))
+    return C.rarita_del_gradino(nuovo)["id"]
+
+
+def _sposta_rarita(db: Session, o: Oggetto, prima: int, righe: list[dict]) -> None:
+    """La rarità segue i difetti messi e tolti a mano."""
+    base = db.get(Oggetto, db.get(Opera, o.voce_id).base_id or o.voce_id)
+    forza = C.rarita_di(sum(r["potenza"] or 0 for r in righe))
+    piena = max((base.rarita_id, forza), key=C.gradino)
+    r = rarita_con_difetti(o.rarita_id, prima, sum(1 for x in righe if x["difetto_id"] is not None), piena)
+    if r != o.rarita_id:
+        oggetti.modifica(db, o.voce_id, rarita=r)
 
 
 def _imposta_promesse(db: Session, o: Oggetto, righe: list[dict]) -> list[str]:
@@ -127,6 +153,8 @@ def _nuova(db: Session, da: Oggetto, nome: str | None, *, descrizione, campi: di
         for i, r in enumerate(_da_promesse(db, da.voce_id)):
             db.add(OperaPezzo(opera_id=o.voce_id, ordine=i, **r))
         db.flush()
+    if "rarita" not in (campi or {}):
+        _sposta_rarita(db, o, len(vecchi), righe)
     oggetti._annota(note, _imposta_promesse(db, o, righe))
     return o
 
@@ -147,8 +175,11 @@ def modifica(db: Session, oggetto_id: int, *, promesse=_MANCA, fatta_da=_MANCA) 
     r = _opera(db, oggetto_id)
     if fatta_da is not _MANCA:
         r.fatta_da_id = None if fatta_da is None else fatta_da.portatore_id
-    note = _imposta_promesse(db, oggetti._oggetto(db, oggetto_id), _promesse(db, promesse)) \
-        if promesse is not _MANCA else []
+    note = []
+    if promesse is not _MANCA:
+        o, righe = oggetti._oggetto(db, oggetto_id), _promesse(db, promesse)
+        _sposta_rarita(db, o, len(LO.difetti(db, oggetto_id)), righe)
+        note = _imposta_promesse(db, o, righe)
     db.flush()
     return note
 

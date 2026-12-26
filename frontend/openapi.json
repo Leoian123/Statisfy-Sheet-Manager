@@ -35951,7 +35951,7 @@
         "type": "null"
        }
       ],
-      "description": "quella che i punti raggiungono adesso; vuota = la promessa non c'è ancora"
+      "description": "quella che i punti raggiungono adesso; vuota = nessun passaggio ancora"
      },
      "prova": {
       "anyOf": [
@@ -36248,6 +36248,10 @@
      "riuscito": {
       "type": "boolean"
      },
+     "rotto": {
+      "type": "boolean",
+      "description": "sotto il gradino più basso: il pezzo si rompe, e con lui l'oggetto che si rielabora"
+     },
      "qualita_id": {
       "anyOf": [
        {
@@ -36287,6 +36291,7 @@
      "pezzo_id",
      "nome",
      "riuscito",
+     "rotto",
      "qualita_id",
      "potenza",
      "difetto",
@@ -37613,9 +37618,6 @@
      "limite": {
       "type": "number"
      },
-     "forza": {
-      "type": "number"
-     },
      "rarita_id": {
       "anyOf": [
        {
@@ -37642,7 +37644,6 @@
      "pezzi",
      "somma",
      "limite",
-     "forza",
      "rarita_id",
      "costo"
     ]
@@ -38017,7 +38018,7 @@
         "type": "null"
        }
       ],
-      "description": "da quanti punti di un lavoro si raggiunge; vuoto = senza un minimo"
+      "description": "da quanti punti di un lavoro si raggiunge, anche sotto zero; vuoto = senza un minimo"
      },
      "moltiplicatore": {
       "type": "number",

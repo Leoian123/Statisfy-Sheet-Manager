@@ -222,8 +222,9 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Un'**opera** è un oggetto creato da qualcuno: nasce copiando un oggetto del catalogo e poi ha nome, danno, durabilità, requisiti, statistiche e abilità suoi. L'oggetto di partenza non cambia (D682). — test: `test_opere.py::test_a_work_copies_its_base_and_changes_only_itself`
 - **Rielaborare** cambia una copia sola: quella passa a un'opera nuova, le altre restano com'erano (D651, D682). — test: `test_opere.py::test_reworking_changes_one_copy_only`
 - Un'opera ha delle **promesse** scritte a parole, ognuna con la sua qualità. La qualità dell'opera è la più bassa fra le sue promesse (D665, D685). — test: `test_opere.py::test_a_work_is_worth_its_lowest_promise`
-- Un **difetto** è una passiva: finché c'è, la sua promessa scende di un gradino, mai sotto il più basso; tolto il difetto, torna com'era (D647, D665). — test: `test_opere.py::test_a_flaw_lowers_one_step_and_grants_its_passive_until_removed`
-- Le **qualità** sono una scala del catalogo che il Master cambia: scadente, base, buona, eccellente, capolavoro (D647, D648). — test: `test_opere.py::test_the_scale_starts_with_five_steps_and_the_master_changes_it`
+- Un **difetto** è una passiva: finché c'è, la sua promessa scende di un gradino; tolto il difetto, torna com'era. Una promessa già al gradino più basso non ne può avere: si romperebbe (D647, D665, D687). — test: `test_opere.py::test_a_flaw_lowers_one_step_and_grants_its_passive_until_removed`
+- Ogni difetto toglie anche un gradino di **rarità** all'opera, mai sotto la più bassa; tolto il difetto, il gradino torna (D687). — test: `test_opere.py::test_a_flaw_lowers_the_rarity_too_and_gives_it_back`
+- Le **qualità** sono una scala del catalogo che il Master cambia: scadente, povero, base, buono, eccelso, capolavoro (D647, D648, D687). — test: `test_opere.py::test_the_scale_starts_with_six_steps_and_the_master_changes_it`
 - Le opere stanno in un elenco loro: fuori dagli oggetti del Master, dall'export e da ciò che una fonte può concedere; due opere possono avere lo stesso nome (D682). — test: `test_opere.py::test_two_works_can_share_a_name_and_stay_out_of_the_catalogue`
 
 ## La Fede degli oggetti

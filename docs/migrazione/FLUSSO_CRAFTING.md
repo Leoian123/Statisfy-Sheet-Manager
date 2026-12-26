@@ -162,12 +162,13 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
   il difetto, e poi quale. **Ogni promessa andata male tira il suo [A]** (D663): un oggetto può uscire con più difetti.
 - **Il Master prende i difetti da una lista che esiste già, e ne può creare di nuovi [A].** Sono passive del catalogo con
   un'etichetta «difetto» **[I]**. L'avviso dice che si rischia un difetto, non quale: lo si legge sull'oggetto finito **[A]** (D663).
-- **Un difetto abbassa di un gradino la qualità dell'oggetto, fino a «scadente» [A]**: capolavoro → eccellente → buona →
-  base → scadente. Più in basso non si va: resta solo il difetto **[I]**. Scadente vale ×0,8 di potenza, cioè circa il 9%
-  di danno in meno **[I]**.
+- **Un difetto abbassa di un gradino la qualità e la rarità dell'oggetto [A]** (D687): capolavoro → eccelso → buono → base →
+  povero → scadente. Sotto scadente **si rompe [A]**: il pezzo se si crea, l'oggetto se si rielabora.
 - **Quel 100% si ritocca con passive e attive del catalogo [A]**, con i modificatori di sempre (`imposta`, `somma`,
   `aumenta`, D17), fra 0 e 100 **[I]**: un talento lo abbassa a 60, un altro lo imposta a 0, una maledizione tiene il
   difetto anche a chi avrebbe un talento. I numeri della tabella valgono a 100%.
+
+Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la promessa non c'era.
 
 | Chi lavora, per una promessa di base | Riuscita pulita | Se scende sotto zero e insiste: riuscita con difetto | Perso |
 |---|---|---|---|
@@ -217,7 +218,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - **La rarità ha un calcolo di base: un braccio di ferro fra pregi e difetti [A].** I pregi sono ciò che l'oggetto dà:
   danno, punti, abilità passive e attive concesse. La formula **[I]**:
 
-> **Forza dell'oggetto = somma delle potenze dei pregi. Ogni difetto dimezza il pregio che ha guastato.**
+> **Forza dell'oggetto = somma delle potenze dei pregi. Poi ogni difetto toglie un gradino di rarità (D687).**
 
 | Forza | 10 | 50 | 250 | 1.250 | 6.250 | 31.250 | 156.250 | 781.250 |
 |---|---|---|---|---|---|---|---|---|
@@ -381,7 +382,7 @@ dalla durabilità della copia.
 
 Kelvin ha Forgia V, Ignis III, Forza 100, Destrezza 80, Vitalità 20 (6 passaggi al giorno). Il capitano vuole una spada
 con la **lama affilata** (difficoltà 60, con Forza) e la **tempra robusta** (difficoltà 90, con Destrezza; qui Ignis c'entra).
-Kelvin punta a eccellente: 9 punti per promessa.
+Kelvin punta a eccelso: 9 punti per promessa.
 
 | Giorno | Promessa | Passaggi | Punti |
 |---|---|---|---|

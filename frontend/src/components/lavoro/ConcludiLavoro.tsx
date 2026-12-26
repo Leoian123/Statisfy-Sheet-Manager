@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroIntero, type SezPezzi } from "../../api/lavoro";
 import { oggettiApi, type SezOggetti, type SezOpere } from "../../api/oggetti";
-import { bozzaConcludi, corpoConcludi, potenzaDiPrima, sommaPotenze, type BozzaConcludi, type CorpoConcludi, type RigaConferma } from "../../lib/lavoro";
+import { RARITA_PROPOSTA, bozzaConcludi, corpoConcludi, potenzaDiPrima, sommaPotenze, type EsitoPezzo, type BozzaConcludi, type CorpoConcludi, type RigaConferma } from "../../lib/lavoro";
 import { n } from "../../lib/format";
 import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError, Loading } from "../Status";
@@ -26,9 +26,12 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
   const passive = (dati.sez.concedibili?.abilita ?? []).filter((a) => a.tipo === "passiva" && !a.archiviata).map((a) => ({ value: String(a.id), nome: a.nome }));
   const somma = sommaPotenze(m, potenzaDiPrima(l));
   const troppo = somma >= l.limite;
-  const corpo = corpoConcludi(m);
-  const guasto = typeof corpo === "string" ? corpo : troppo ? "Le promesse pesano troppo per questa ambizione: chi crea scelga a quali togliere." : "";
-  const nessuno = m.righe.every((r) => !r.riuscito);
+  const corpo = corpoConcludi(m, dati.opere.qualita);
+  const siRompe = l.rielabora && m.righe.some((r) => r.esito === "rotto");
+  const guasto = typeof corpo === "string" ? corpo : troppo && !siRompe ? "Le promesse pesano troppo per questa ambizione: chi crea scelga a quali togliere." : "";
+  const nessuno = m.righe.every((r) => r.esito !== "riuscito");
+  const toccate = JSON.stringify([m.righe, m.togli]) !== JSON.stringify([bozzaConcludi(l).righe, []]);
+  const rarita = toccate ? "Calcolata alla conferma" : `Proposta: ${dati.rarita.find((r) => r.id === l.proposta?.rarita_id)?.nome ?? "nessuna"}`;
   return (
     <fieldset className="ab-gruppo stack">
       <legend className="label">Conferma il lavoro</legend>
@@ -36,33 +39,37 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
         {m.righe.map((r, i) => (
           <div key={r.pezzo_id} className="lv-conferma">
             <div className="lv-testa">
-              <label className="row small"><input type="checkbox" checked={r.riuscito} onChange={(e) => riga(i, { riuscito: e.target.checked })} /> <b>{r.nome}</b></label>
-              <label className="row small" title="Una passiva che resta sull'oggetto e abbassa la qualità di un gradino">
-                <input type="checkbox" checked={r.difetto} onChange={(e) => riga(i, { difetto: e.target.checked })} /> con un difetto</label>
+              <b className="small">{r.nome}</b>
+              <select className="input lv-esito" aria-label={`Com'è andato ${r.nome}`} value={r.esito} title="Sotto la qualità più bassa un pezzo si rompe"
+                onChange={(e) => riga(i, { esito: e.target.value as EsitoPezzo })}>
+                <option value="riuscito">Riuscito</option><option value="mancato">Non riuscito</option><option value="rotto">Si rompe</option></select>
+              {r.esito === "riuscito" && <label className="row small" title="Una passiva che resta sull'oggetto e toglie un gradino di qualità e uno di rarità">
+                <input type="checkbox" checked={r.difetto} onChange={(e) => riga(i, { difetto: e.target.checked })} /> con un difetto</label>}
             </div>
-            {r.riuscito && <>
+            {r.esito === "riuscito" && <>
               <label className="field"><span className="label">Qualità</span>
                 <select className="input" value={r.qualita} onChange={(e) => riga(i, { qualita: e.target.value })}>
                   <option value="">— scegli —</option>{dati.opere.qualita.filter((q) => !q.archiviata || String(q.id) === r.qualita).map((q) => <option key={q.id} value={q.id}>{q.nome}</option>)}</select></label>
               <label className="field"><span className="label" title="Quanto pesa la promessa: dice i numeri che cambiano">Potenza</span>
                 <input className="input num" inputMode="decimal" value={r.potenza} placeholder="—" onChange={(e) => riga(i, { potenza: e.target.value })} /></label>
             </>}
-            {r.difetto && <div className="field"><span className="label">Quale difetto</span>
+            {r.esito === "riuscito" && r.difetto && <div className="field"><span className="label">Quale difetto</span>
               <SceltaRicerca label={`Difetto di ${r.nome}`} opzioni={passive} value={r.difettoId} placeholder="Scegli…" onChange={(difettoId) => riga(i, { difettoId })} /></div>}
           </div>
         ))}
       </div>
-      <p className={`small ${troppo ? "bad" : "muted"}`}>Potenza delle promesse: {n(somma)}, sotto {n(l.limite)} per un'opera {l.ambizione}.</p>
-      {nessuno && <p className="small warn">Nessuna promessa è riuscita: esce {l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}{m.righe.some((r) => r.difetto) ? ", con il difetto" : ""}.</p>}
+      <p className={`hint ${troppo ? "bad" : ""}`}>Potenza delle promesse: {n(somma)}, sotto {n(l.limite)} per un'opera {l.ambizione}.</p>
+      {siRompe && <p className="hint bad">Un pezzo si rompe, e con lui {l.base ? `«${l.base}»` : "l'oggetto"}: confermando va perso.</p>}
+      {nessuno && !siRompe && <p className="hint warn">Nessuna promessa è riuscita: esce {l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}.</p>}
       {l.difetti_di_prima.map((d) => (
         <label key={d.id} className="row small"><input type="checkbox" checked={m.togli.includes(d.id)}
           onChange={(e) => set({ togli: e.target.checked ? [...m.togli, d.id] : m.togli.filter((x) => x !== d.id) })} /> Questo lavoro ha tolto «{d.nome}»</label>
       ))}
       <div className="lv-campi">
         <label className="field"><span className="label">Nome</span><input className="input" value={m.nome} maxLength={120} placeholder={l.rielabora ? l.base ?? "" : l.nome} onChange={(e) => set({ nome: e.target.value })} /></label>
-        <label className="field"><span className="label" title="Proposta dalla potenza delle promesse">Rarità</span>
+        <label className="field"><span className="label" title="Dalla potenza delle promesse, meno un gradino per difetto">Rarità</span>
           <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
-            <option value="">— nessuna —</option>{dati.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></label>
+            <option value={RARITA_PROPOSTA}>{rarita}</option><option value="">— nessuna —</option>{dati.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></label>
         <label className="field"><span className="label" title="Vuoto = quello della sua rarità">Valore (corone)</span><input className="input num" inputMode="decimal" value={m.valore} placeholder="dalla rarità" onChange={(e) => set({ valore: e.target.value })} /></label>
         <label className="field"><span className="label" title="Il lavoro pagato ad altri: entra nel costo dell'opera, non sposta denaro">Lavoro pagato</span><input className="input num" inputMode="decimal" value={m.pagato} onChange={(e) => set({ pagato: e.target.value })} /></label>
         <label className="field ab-largo"><span className="label">Descrizione</span><textarea className="input" rows={2} maxLength={4000} value={m.descrizione} placeholder="quella dell'oggetto di partenza" onChange={(e) => set({ descrizione: e.target.value })} /></label>

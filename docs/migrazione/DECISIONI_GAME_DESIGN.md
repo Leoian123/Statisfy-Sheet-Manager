@@ -6703,6 +6703,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D647 — Chi scende sotto zero rischia un difetto
 
+> **Precisata da D687.** Un difetto toglie anche un gradino di rarità, e sotto scadente si rompe.
+>
 > **Precisata da D663.** Un tiro per ogni promessa scesa sotto zero.
 
 - **Se una promessa scende sotto zero, a fine lavoro si tira il difetto**, a parte dalla riuscita. La possibilità di base è
@@ -6715,6 +6717,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D648 — L'oggetto finito: potenza, qualità, rarità, doni
 
+> **Precisata da D687.** I difetti abbassano la rarità di un gradino l'uno.
+>
 > **Precisata da D667.** Le promesse si dividono il posto dell'opera.
 
 - **Ogni promessa ha la sua potenza**: una promessa debole non abbassa le altre. Le statistiche di chi crea contano senza
@@ -6759,6 +6763,8 @@ L'autore (24/12): «meglio attenerci ai classici».
 ---
 
 ## D651 — Un oggetto finito si può rielaborare, e si può rompere
+
+> **Precisata da D687.** L'«esito davvero pessimo» è scendere sotto scadente.
 
 - **Rielaborare è un lavoro come creare**, con gli stessi avvisi e la stessa scelta (D646).
 - **Quanto si perde dipende da quanto va male**: un esito davvero pessimo rompe l'oggetto per sempre; altrimenti si
@@ -6940,6 +6946,8 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D643, D645 e D646.
 ---
 
 ## D665 — Com'è fatto l'oggetto finito
+
+> **Precisata da D687.** La scala ha sei gradini, e sotto l'ultimo si rompe.
 
 L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
 
@@ -7195,5 +7203,19 @@ Precisa D645.
 
 - **Il testo di una promessa dice com'è fatto il pezzo**, con parole da artigiano, senza frasi a effetto.
 - **Non sono etichette da un elenco**: è solo il modo di scriverle. La promessa resta libera, e che cosa cambia nell'oggetto lo dice D684.
+
+---
+
+## D687 — La scala delle qualità ha sei gradini, e sotto l'ultimo si rompe
+
+L'autore (26/12): «Se si scende sotto a scadente si rompe. Scala: Scadente - Povero - Base - Buono - Eccelso - Capolavoro. Devono essere lo
+speculare della scala di rarità». Precisa D647, D648, D651 e D665.
+
+- **La scala**: Scadente, Povero, Base, Buono, Eccelso, Capolavoro. Scadente è ciò che resta di un pezzo finito sotto zero.
+- **Un difetto toglie un gradino a tutte e due le scale**: uno alla qualità della sua promessa, uno alla rarità dell'oggetto. Una spada
+  Rara e Buona con un difetto è Non comune e Base. Tolto il difetto, tornano entrambi.
+- **Verso l'alto le due scale non si toccano**: un capolavoro non alza la rarità, è il meglio che quel progetto poteva dare (D648).
+- **Sotto Scadente si rompe**, per troppi punti persi o per un difetto. Se si sta creando si rompe quel pezzo con i suoi materiali, e gli
+  altri restano (D669); se si rielabora un oggetto finito, si rompe l'oggetto.
 
 ---

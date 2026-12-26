@@ -40,8 +40,8 @@ test("un progetto senza oggetto di base rielabora una copia sola", () => {
 });
 
 const lavoro = { pagato: 0, proposta: { somma: 130, pezzi: [
-  { pezzo_id: 9, nome: "Filo", riuscito: true, qualita_id: 2, potenza: 80, difetto: true, difetto_id: null },
-  { pezzo_id: 10, nome: "Manico", riuscito: false, qualita_id: null, potenza: 40, difetto: false, difetto_id: null }], rarita_id: 4 } } as unknown as LavoroIntero;
+  { pezzo_id: 9, nome: "Filo", riuscito: true, rotto: false, qualita_id: 2, potenza: 80, difetto: true, difetto_id: null },
+  { pezzo_id: 10, nome: "Manico", riuscito: false, rotto: true, qualita_id: 1, potenza: 40, difetto: true, difetto_id: null }], rarita_id: 4 } } as unknown as LavoroIntero;
 
 test("la conferma: un difetto senza nome si sceglie, una promessa mancata non porta qualità", () => {
   const m = bozzaConcludi(lavoro);
@@ -49,15 +49,17 @@ test("la conferma: un difetto senza nome si sceglie, una promessa mancata non po
   const c = corpoConcludi({ ...m, righe: m.righe.map((r) => (r.difetto ? { ...r, difettoId: "77" } : r)) });
   assert.ok(typeof c === "object");
   assert.deepEqual(c.pezzi, [
-    { pezzo_id: 9, riuscito: true, qualita_id: 2, potenza: 80, difetto_id: 77 },
-    { pezzo_id: 10, riuscito: false, qualita_id: null, potenza: null, difetto_id: null }]);
-  assert.ok(!("nome" in c) && !("valore" in c));
+    { pezzo_id: 9, riuscito: true, rotto: false, qualita_id: 2, potenza: 80, difetto_id: 77 },
+    { pezzo_id: 10, riuscito: false, rotto: true, qualita_id: null, potenza: null, difetto_id: null }]);
+  assert.ok(!("nome" in c) && !("rarita_id" in c) && !("valore" in c));
+  const scala = [{ id: 1, nome: "Vecchia", archiviata: true }, { id: 2, nome: "Scadente", archiviata: false }];
+  assert.match(corpoConcludi(m, scala) as string, /Scadente con un difetto si rompe/);
   assert.equal(potenzaDiPrima(lavoro), 50);
   assert.equal(sommaPotenze(m, 50), 130);
 });
 
 test("l'avviso dice il rischio, non il difetto", () => {
-  assert.match(testoPerche("avviso", { nome: "Filo", punti: -1 }), /può restarci un difetto/);
+  assert.match(testoPerche("avviso", { nome: "Filo", punti: -1 }), /può rompersi.*può restarci un difetto/);
   assert.match(testoPerche("uno", { nome: "Filo", punti: 2 }), /2 punti/);
   assert.deepEqual([4634, 7200, 20].map(durataLavoro), ["1 ora e 17 min", "2 ore", "1 min"]);
   assert.equal(nomeStato("in_corso"), "Al banco");

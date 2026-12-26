@@ -2147,7 +2147,6 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 
 - CHECK `ck_qualita_moltiplicatore`: `moltiplicatore >= 0`
 - CHECK `ck_qualita_ordine`: `ordine >= 0`
-- CHECK `ck_qualita_punti_minimi`: `punti_minimi IS NULL OR punti_minimi >= 0`
 
 ## `rango`
 

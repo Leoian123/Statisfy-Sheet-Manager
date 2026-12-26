@@ -106,10 +106,10 @@ export function corpoProgetto(m: BozzaProgetto): CorpoProgetto | string {
 export const nomeStato = (s: string) => voc().lavoro.stati.find((x) => x.v === s)?.nome ?? s;
 
 /** Perché ci si è fermati, detto a chi lavora. Sotto zero avvisa del rischio, non dice di quale difetto (D663). */
-export function testoPerche(perche: LavoroEsito["perche"], p: Pick<PezzoAlBanco, "nome" | "punti">): string {
+export function testoPerche(perche: LavoroEsito["perche"], p: Pick<PezzoAlBanco, "nome" | "punti">, rielabora = false): string {
   switch (perche) {
-    case "avviso": return `«${p.nome}» è sotto zero: può restarci un difetto. Vuoi insistere?`;
-    case "perso": return `«${p.nome}» è da buttare: il materiale è perso. Gli altri pezzi restano.`;
+    case "avviso": return `«${p.nome}» è sotto zero: se ti fermi qui ${rielabora ? "l'oggetto" : "il pezzo"} può rompersi, e se lo recuperi può restarci un difetto. Vuoi insistere?`;
+    case "perso": return `«${p.nome}» si è rotto: il materiale è perso. Gli altri pezzi restano.`;
     case "rotto": return "L'oggetto si è rotto.";
     case "stanco": return "Per oggi è abbastanza: da qui in poi si lavora da stanchi.";
     case "stop": return `«${p.nome}» è a ${p.punti} punti, come volevi.`;
@@ -127,38 +127,47 @@ export function durataLavoro(secondi: number): string {
 /** Il pezzo si può cominciare: non c'è già e i materiali bastano. */
 export const mancano = (p: Pick<PezzoAlBanco, "materiali">) => p.materiali.filter((m) => m.ha < m.quantita).map((m) => `${m.nome} ${m.ha}/${m.quantita}`);
 
-export interface RigaConferma { pezzo_id: number; nome: string; riuscito: boolean; qualita: string; potenza: string; difetto: boolean; difettoId: string }
+/** Com'è andato un pezzo: la promessa c'è, non c'è, o il pezzo si è rotto (D687). */
+export type EsitoPezzo = "riuscito" | "mancato" | "rotto";
+export interface RigaConferma { pezzo_id: number; nome: string; esito: EsitoPezzo; qualita: string; potenza: string; difetto: boolean; difettoId: string }
 export interface BozzaConcludi { nome: string; descrizione: string; rarita: string; valore: string; pagato: string; righe: RigaConferma[]; togli: number[] }
 export interface CorpoConcludi {
-  nome?: string; descrizione?: string; rarita_id: number | null; valore?: number; pagato: number; togli_difetti: number[];
-  pezzi: { pezzo_id: number; riuscito: boolean; qualita_id: number | null; potenza: number | null; difetto_id: number | null }[];
+  nome?: string; descrizione?: string; rarita_id?: number | null; valore?: number; pagato: number; togli_difetti: number[];
+  pezzi: { pezzo_id: number; riuscito: boolean; rotto: boolean; qualita_id: number | null; potenza: number | null; difetto_id: number | null }[];
 }
+/** La rarità che calcola il server, con i difetti confermati. */
+export const RARITA_PROPOSTA = "proposta";
 
 export const bozzaConcludi = (l: LavoroIntero): BozzaConcludi => ({
-  nome: "", descrizione: "", rarita: testoId(l.proposta?.rarita_id), valore: "", pagato: testoNumero(l.pagato ?? 0), togli: [],
-  righe: (l.proposta?.pezzi ?? []).map((p) => ({ pezzo_id: p.pezzo_id, nome: p.nome, riuscito: p.riuscito, qualita: testoId(p.qualita_id),
-    potenza: testoNumero(p.potenza), difetto: p.difetto, difettoId: testoId(p.difetto_id) })),
+  nome: "", descrizione: "", rarita: RARITA_PROPOSTA, valore: "", pagato: testoNumero(l.pagato ?? 0), togli: [],
+  righe: (l.proposta?.pezzi ?? []).map((p) => ({ pezzo_id: p.pezzo_id, nome: p.nome, esito: p.rotto ? "rotto" : p.riuscito ? "riuscito" : "mancato", qualita: testoId(p.qualita_id),
+    potenza: testoNumero(p.potenza), difetto: p.difetto && !p.rotto, difettoId: testoId(p.difetto_id) })),
 });
 
-export function corpoConcludi(m: BozzaConcludi): CorpoConcludi | string {
+/** `scala` = le qualità dalla peggiore: con un difetto, la più bassa si rompe (D687). */
+export function corpoConcludi(m: BozzaConcludi, scala: { id: number; nome: string; archiviata: boolean }[] = []): CorpoConcludi | string {
+  const ultima = scala.find((q) => !q.archiviata);
   const [valore, pagato] = [m.valore, m.pagato].map(numero);
   if ((valore != null && !(valore >= 0)) || (pagato != null && !(pagato >= 0))) return "Valore e lavoro pagato sono numeri da 0 in su.";
   for (const r of m.righe) {
-    if (r.riuscito && !r.qualita) return `«${r.nome}»: scegli la qualità.`;
-    if (r.riuscito && !((numero(r.potenza) ?? 0) >= 0)) return `«${r.nome}»: la potenza è un numero da 0 in su, oppure vuota.`;
+    if (r.esito !== "riuscito") continue;
+    if (!r.qualita) return `«${r.nome}»: scegli la qualità.`;
+    if (!((numero(r.potenza) ?? 0) >= 0)) return `«${r.nome}»: la potenza è un numero da 0 in su, oppure vuota.`;
+    if (r.difetto && ultima && r.qualita === String(ultima.id)) return `«${r.nome}»: ${ultima.nome} con un difetto si rompe. Segnalo rotto, o togli il difetto.`;
     if (r.difetto && !r.difettoId) return `«${r.nome}» è uscito con un difetto: scegli quale.`;
   }
   return {
     ...(m.nome.trim() ? { nome: m.nome.trim() } : {}), ...(m.descrizione.trim() ? { descrizione: m.descrizione.trim() } : {}),
-    rarita_id: idDi(m.rarita), ...(valore != null ? { valore } : {}), pagato: pagato ?? 0, togli_difetti: m.togli,
-    pezzi: m.righe.map((r) => ({ pezzo_id: r.pezzo_id, riuscito: r.riuscito, qualita_id: r.riuscito ? idDi(r.qualita) : null,
-      potenza: r.riuscito ? numero(r.potenza) : null, difetto_id: r.difetto ? idDi(r.difettoId) : null })),
+    ...(m.rarita !== RARITA_PROPOSTA ? { rarita_id: idDi(m.rarita) } : {}), ...(valore != null ? { valore } : {}), pagato: pagato ?? 0, togli_difetti: m.togli,
+    pezzi: m.righe.map((r) => ({ pezzo_id: r.pezzo_id, riuscito: r.esito === "riuscito", rotto: r.esito === "rotto",
+      qualita_id: r.esito === "riuscito" ? idDi(r.qualita) : null, potenza: r.esito === "riuscito" ? numero(r.potenza) : null,
+      difetto_id: r.esito === "riuscito" && r.difetto ? idDi(r.difettoId) : null })),
   };
 }
 
 /** Quanto pesano insieme le promesse che si stanno confermando (D667); `prima` = quelle che l'oggetto aveva già. */
 export const sommaPotenze = (m: BozzaConcludi, prima: number) =>
-  prima + m.righe.reduce((s, r) => s + (r.riuscito ? numero(r.potenza) ?? 0 : 0), 0);
+  prima + m.righe.reduce((s, r) => s + (r.esito === "riuscito" ? numero(r.potenza) ?? 0 : 0), 0);
 /** Le promesse già presenti sull'oggetto occupano la differenza fra la somma proposta e i pezzi nuovi. */
 export const potenzaDiPrima = (l: LavoroIntero) =>
   Math.max(0, (l.proposta?.somma ?? 0) - (l.proposta?.pezzi ?? []).reduce((s, p) => s + (p.riuscito ? p.potenza ?? 0 : 0), 0));

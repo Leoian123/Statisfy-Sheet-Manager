@@ -99,7 +99,6 @@
   "lavoro_legame_gemelle": 80.0,
   "lavoro_malus_stanchezza": 10.0,
   "lavoro_numero_passo": 2.0,
-  "lavoro_perso_a": 3.0,
   "lavoro_potenza_passo": 5.0,
   "lavoro_potenza_soglia": 10.0,
   "lavoro_punti_massimi": 3.0,
@@ -26841,21 +26840,21 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "ordine": 1,
+    "ordine": 2,
     "punti_minimi": 3.0,
     "moltiplicatore": 1.0
    }
   },
   {
    "tipo": "qualita",
-   "nome": "Buona",
+   "nome": "Buono",
    "id": 880,
    "descrizione": "Fatta con cura.",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "ordine": 2,
+    "ordine": 3,
     "punti_minimi": 6.0,
     "moltiplicatore": 1.1
    }
@@ -26869,37 +26868,51 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "ordine": 4,
+    "ordine": 5,
     "punti_minimi": 12.0,
     "moltiplicatore": 1.5
    }
   },
   {
    "tipo": "qualita",
-   "nome": "Eccellente",
+   "nome": "Eccelso",
    "id": 881,
    "descrizione": "Pochi la fanno così.",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "ordine": 3,
+    "ordine": 4,
     "punti_minimi": 9.0,
     "moltiplicatore": 1.25
    }
   },
   {
    "tipo": "qualita",
+   "nome": "Povero",
+   "id": 885,
+   "descrizione": "Fa il suo, e si vede che è venuto male.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 1,
+    "punti_minimi": 0.0,
+    "moltiplicatore": 0.8
+   }
+  },
+  {
+   "tipo": "qualita",
    "nome": "Scadente",
    "id": 878,
-   "descrizione": "Riuscita male: tiene, ma si vede.",
+   "descrizione": "Tiene a malapena: un altro colpo e si rompe.",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],
    "dati": {
     "ordine": 0,
-    "punti_minimi": null,
-    "moltiplicatore": 0.8
+    "punti_minimi": -2.0,
+    "moltiplicatore": 0.6
    }
   }
  ],

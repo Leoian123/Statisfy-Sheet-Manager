@@ -12,6 +12,7 @@
 .lv-pezzo.sotto { border-color: var(--bad); }
 .lv-testa { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; min-width: 0; }
 .lv-testa > b { overflow-wrap: anywhere; }
+.lv-testa > .lv-esito { width: auto; }
 .lv-punti { font-size: 1.35em; font-weight: 700; }
 .lv-comandi { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .lv-comandi .input.num { width: 76px; }

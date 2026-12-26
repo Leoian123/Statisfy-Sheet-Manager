@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5980: il prossimo comincia da 5981), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5983: il prossimo comincia da 5984), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -132,6 +132,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5961 | 1 | Il bersaglio che cade a metà di un'abilità (26/12) (5961) | [5961_il_bersaglio_che_cade_a_meta.md](5961_il_bersaglio_che_cade_a_meta.md) |
 | 5962–5968 | 7 | Le opere e i requisiti che vietano (D682, D649) (5962–5968) | [5962_le_opere.md](5962_le_opere.md) |
 | 5969–5980 | 12 | Il lavoro dell'artigiano (D686-T) (5969–5980) | [5969_il_lavoro_dell_artigiano.md](5969_il_lavoro_dell_artigiano.md) |
+| 5981–5983 | 3 | La scala delle qualità (D687) (5981–5983) | [5981_la_scala_delle_qualita.md](5981_la_scala_delle_qualita.md) |
 
 ## I blocchi scritti solo nei file di passo
 

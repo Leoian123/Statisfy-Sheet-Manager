@@ -80,7 +80,7 @@ function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio
       const r = await fn();
       setL(r.lavoro);
       const p = r.lavoro.pezzi.find((x) => x.pezzo_id === pezzo);
-      setDetto(p && r.perche ? { pezzo: p.pezzo_id, testo: testoPerche(r.perche, p), male: ["avviso", "perso", "rotto"].includes(r.perche) } : null);
+      setDetto(p && r.perche ? { pezzo: p.pezzo_id, testo: testoPerche(r.perche, p, r.lavoro.rielabora), male: ["avviso", "perso", "rotto"].includes(r.perche) } : null);
       if (r.note.length) toast("LAVORO", r.note);
       onCambio();
       return r;
@@ -92,8 +92,9 @@ function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio
   const pronti = l.pezzi.filter((p) => p.cominciato).length;
   const finisci = async () => {
     const senza = l.pezzi.filter((p) => !p.qualita).map((p) => p.nome);
-    const s = senza.length ? `Non sono ancora riusciti: ${senza.join(", ")}. L'oggetto uscirà senza.` : "Poi il Master guarda il lavoro e lo conferma.";
-    if (await conferma(`Finire il lavoro? ${s}`)) await fai(() => lavoroApi.finisci(l.id));
+    const s = senza.length ? `Non sono ancora stati lavorati: ${senza.join(", ")}. L'oggetto uscirà senza.` : "Poi il Master guarda il lavoro e lo conferma.";
+    const sotto = l.pezzi.filter((p) => p.cominciato && p.punti < 0).map((p) => p.nome);
+    if (await conferma(`Finire il lavoro? ${sotto.length ? `Sotto zero, possono rompersi: ${sotto.join(", ")}. ` : ""}${s}`)) await fai(() => lavoroApi.finisci(l.id));
   };
   return (
     <div className="stack">
@@ -104,7 +105,7 @@ function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio
       </div>
       {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
       {l.giornata && <Giornata g={l.giornata} />}
-      {l.stato === "perso" && <p className="small bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
+      {l.stato === "perso" && <p className="hint bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
       {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}
       {l.opera_nome && l.stato === "concluso" && <p className="small">Ne è uscito «{l.opera_nome}».</p>}
       <div className="lv-pezzi">
@@ -156,8 +157,8 @@ function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
         <span className="small muted" title={p.ausiliarie.length ? `Aiutano: ${p.ausiliarie.join(", ")}` : undefined}>{p.abilita} · {p.statistica}{p.chi.id !== l.chi.id || p.chi.tipo !== l.chi.tipo ? ` · lo fa ${p.chi.nome}` : ""}</span>
         <span className="spacer" />
         {p.cominciato && <span className="lv-punti num" title="Punti fatti finora">{p.punti}</span>}
-        {p.qualita && <span className="chip good">{p.qualita}</span>}
-        {p.sotto_zero && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto">a rischio</span>}
+        {p.qualita && <span className={`chip ${p.punti < 0 ? "bad" : "good"}`}>{p.qualita}</span>}
+        {p.sotto_zero && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto, che toglie un gradino">a rischio</span>}
         {p.persi > 0 && <span className="chip muted" title="Da ogni tentativo perso si impara qualcosa">{p.persi} {p.persi === 1 ? "perso" : "persi"}</span>}
       </div>
       {p.effetti.length > 0 && <span className="small">{p.effetti.join(" · ")}</span>}
@@ -168,7 +169,7 @@ function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
             {x.punti > 0 ? `+${x.punti}` : x.punti}</span>)}
         </div>
       )}
-      {detto && <p className={`small ${detto.male ? "bad" : ""}`} role="status">{detto.testo}</p>}
+      {detto && <p className={`hint ${detto.male ? "bad" : ""}`} role="status">{detto.testo}</p>}
       {aperto && !p.cominciato && (
         <div className="lv-comandi">
           <span className="small muted">{p.materiali.length ? `Servono ${p.materiali.map((m) => `${m.quantita} ${m.nome}`).join(", ")}` : "Non chiede materiali"}</span>
@@ -178,7 +179,7 @@ function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
                   onClick={() => fai(() => lavoroApi.comincia(l.id, p.pezzo_id, daChiave(altro)))}>{p.persi ? "Ricomincia" : "Comincia"}</button>
         </div>
       )}
-      {aperto && !p.cominciato && manca.length > 0 && <span className="small bad">Mancano: {manca.join(", ")}</span>}
+      {aperto && !p.cominciato && manca.length > 0 && <span className="hint bad">Mancano: {manca.join(", ")}</span>}
       {aperto && p.cominciato && pr && (
         <>
           <span className="small muted" title={`Esce fra ${n(pr.da)} e ${n(pr.a)}, serve ${n(pr.difficolta)}. Fatica ${n(pr.fatica)}`}>

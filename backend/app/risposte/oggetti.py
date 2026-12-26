@@ -34,7 +34,7 @@ class QualitaDef(Forma):
     nome: str
     descrizione: str
     ordine: int
-    punti_minimi: float | None = campo("da quanti punti di un lavoro si raggiunge; vuoto = senza un minimo")
+    punti_minimi: float | None = campo("da quanti punti di un lavoro si raggiunge, anche sotto zero; vuoto = senza un minimo")
     moltiplicatore: float = campo("quanto conta sulla potenza di una promessa")
     archiviata: bool
 

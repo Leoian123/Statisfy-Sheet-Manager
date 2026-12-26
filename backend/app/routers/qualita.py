@@ -23,11 +23,14 @@ router = APIRouter(prefix="/api/catalogo/qualita", tags=["catalogo"], dependenci
 Numero = Field(None, ge=0, le=QU.NUMERO_MAX, allow_inf_nan=False)
 
 
+Punti = Field(None, ge=-QU.NUMERO_MAX, le=QU.NUMERO_MAX, allow_inf_nan=False)  # anche sotto zero (D687)
+
+
 class QualitaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=QU.DESCRIZIONE_MAX)
-    punti_minimi: float | None = Numero
+    punti_minimi: float | None = Punti
     moltiplicatore: float = Field(1, ge=0, le=QU.NUMERO_MAX, allow_inf_nan=False)
 
 
@@ -35,7 +38,7 @@ class QualitaModifica(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str | None = Field(None, min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=QU.DESCRIZIONE_MAX)
-    punti_minimi: float | None = Numero
+    punti_minimi: float | None = Punti
     moltiplicatore: float | None = Numero
     archiviata: bool | None = None
     sposta: Literal[-1, 1] | None = None

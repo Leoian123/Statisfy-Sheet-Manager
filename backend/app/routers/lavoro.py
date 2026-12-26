@@ -113,6 +113,7 @@ class ConfermaPezzo(Corpo):
     """Ciò che il Master cambia di un pezzo; un campo non indicato resta com'è nella proposta."""
     pezzo_id: int
     riuscito: bool | None = None
+    rotto: bool | None = None
     qualita_id: int | None = None
     potenza: float | None = Field(None, ge=0, le=opere.POTENZA_MAX, allow_inf_nan=False)
     difetto_id: int | None = None

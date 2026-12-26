@@ -512,8 +512,6 @@ LAVORO: dict[str, tuple] = {
     "lavoro_punto_ogni": (20.0, 1.0, 1e4, "Lavoro: margine per un punto in più",
                           "Ogni quanti punti di margine un passaggio dà o toglie un punto in più (A4)"),
     "lavoro_punti_massimi": (3.0, 1.0, 100.0, "Lavoro: punti di un passaggio, al massimo", "Quanti punti dà o toglie al più (A4)"),
-    "lavoro_perso_a": (3.0, 1.0, 1000.0, "Lavoro: pezzo perso, quanto sotto zero",
-                       "A quanti punti sotto zero un pezzo è perso con i suoi materiali (A4)"),
     "lavoro_critico": (40.0, 1.0, 1e4, "Lavoro: critico negativo", "Mancare di così tanto perde subito il pezzo (A4)"),
     "lavoro_rischio_difetto": (100.0, 0.0, 100.0, "Lavoro: possibilità di un difetto",
                                "La possibilità (in %) per un pezzo sceso sotto zero, prima di passive e attive (A5)"),

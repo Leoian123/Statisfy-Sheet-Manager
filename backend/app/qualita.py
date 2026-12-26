@@ -2,7 +2,8 @@
 peggiore alla migliore. I numeri di partenza sono la formula A6 di docs/migrazione/ALGORITMI.md; il Master li cambia,
 e aggiunge o archivia gradini, senza che il motore ne conosca il nome.
 
-- `punti_minimi` = da quanti punti di un lavoro si raggiunge il gradino (vuoto = senza un minimo);
+- `punti_minimi` = da quanti punti di un lavoro si raggiunge il gradino, anche sotto zero (vuoto = senza un minimo);
+  sotto il gradino più basso ci si rompe (D687);
 - `moltiplicatore` = quanto conta sulla potenza di una promessa.
 
 Le opere (app/opere.py) ne indicano una per id. Nessuna funzione qui fa `commit`.
@@ -49,11 +50,23 @@ def sotto(scala: list[dict], qualita_id: int) -> int:
     return next((q["id"] for q in reversed(scala[:i]) if not q["archiviata"]), qualita_id)
 
 
-def _numero(v, che: str, *, vuoto: bool) -> float | None:
+def dei_punti(scala: list[dict], punti: float) -> dict | None:
+    """A6: la qualità più alta che quei punti raggiungono; vuoto se stanno sotto tutta la scala."""
+    return next((q for q in reversed(scala) if not q["archiviata"]
+                 and (q["punti_minimi"] is None or punti >= q["punti_minimi"])), None)
+
+
+def si_rompe(scala: list[dict], qualita_id: int) -> bool:
+    """Un difetto porterebbe sotto il gradino più basso (D687)."""
+    return sotto(scala, qualita_id) == qualita_id
+
+
+def _numero(v, che: str, *, vuoto: bool, minimo: float = 0) -> float | None:
     if v is None and vuoto:
         return None
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= NUMERO_MAX:
-        raise QualitaNonValida(f"{che}: un numero da 0 in su" + (", oppure vuoto." if vuoto else "."))
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) \
+            or not minimo <= v <= NUMERO_MAX:
+        raise QualitaNonValida(f"{che}: un numero" + ("" if minimo < 0 else " da 0 in su") + (", oppure vuoto." if vuoto else "."))
     return float(v)
 
 
@@ -67,7 +80,7 @@ def _descrizione(t: str | None) -> str | None:
 def crea(db: Session, nome: str, *, descrizione: str | None = None, punti_minimi: float | None = None,
          moltiplicatore: float = 1, creata_da: int | None = None) -> Voce:
     """Un gradino nuovo, in cima alla scala."""
-    punti = _numero(punti_minimi, "Punti minimi", vuoto=True)
+    punti = _numero(punti_minimi, "Punti minimi", vuoto=True, minimo=-NUMERO_MAX)
     molt = _numero(moltiplicatore, "Moltiplicatore", vuoto=False)
     try:
         v = catalogo.crea(db, TIPO, nome, descrizione=_descrizione(descrizione), creata_da=creata_da, stato="definita")
@@ -92,7 +105,7 @@ def modifica(db: Session, qualita_id: int, *, nome=_MANCA, descrizione=_MANCA, p
     if descrizione is not _MANCA:
         catalogo.descrivi(db, v, _descrizione(descrizione))
     if punti_minimi is not _MANCA:
-        r.punti_minimi = _numero(punti_minimi, "Punti minimi", vuoto=True)
+        r.punti_minimi = _numero(punti_minimi, "Punti minimi", vuoto=True, minimo=-NUMERO_MAX)
     if moltiplicatore is not _MANCA:
         r.moltiplicatore = _numero(moltiplicatore, "Moltiplicatore", vuoto=False)
     if archiviata is not None and archiviata != (v.stato == "archiviata"):

@@ -333,24 +333,49 @@ def test_going_below_zero_can_leave_a_flaw_the_master_picks(client, master, p1, 
     banco.azione(lav, "concludi", 422)  # quale difetto?
     r = banco.azione(lav, "concludi", pezzi=[{"pezzo_id": p, "difetto_id": pas}])["lavoro"]
     o = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == r["opera_id"])
-    assert o["opera"]["promesse"][0]["difetto"]["id"] == pas and o["opera"]["qualita"]["nome"] == "Scadente"
+    assert o["opera"]["promesse"][0]["difetto"]["id"] == pas and o["opera"]["qualita"]["nome"] == "Povero"
 
 
-def test_a_flaw_stays_even_if_the_promise_is_missed(client, master, banco, caso):
-    pas = passiva(client, master, "Crepa nel filo", {"tipo": "somma", "bersaglio_tipo": "statistica",
-                                                     "statistica_id": banco.forza, "valore": -1})
-    p = banco.pezzo(difficolta=C.fisso(6) + 10, difetto_id=pas)
-    lav = banco.apri(banco.progetto(p))["id"]
-    banco.comincia(lav, p)
-    caso(0)
-    banco.passa(lav, p)
-    x = banco.azione(lav, "finisci")["lavoro"]["proposta"]["pezzi"][0]
-    assert not x["riuscito"] and x["difetto"] and x["difetto_id"] == pas
+def test_below_the_lowest_step_the_piece_breaks(client, master, banco, caso):
+    """D687: fermarsi sotto zero con un difetto rompe il pezzo; senza il difetto resta una promessa scadente."""
+    p, liscio = banco.pezzo(difficolta=C.fisso(6) + 10), banco.pezzo("Manico", effetti=[{"cosa": "durabilita"}])
+
+    g = banco.progetto(p, liscio, nome="Spada incerta")
+
+    def fermo_sotto_zero():
+        lav = banco.apri(g)["id"]
+        banco.comincia(lav, p)
+        banco.comincia(lav, liscio)  # cominciato e mai toccato: non è niente
+        caso(0)
+        x = banco.passa(lav, p, modo="riposa")["lavoro"]["pezzi"][0]
+        assert -2 <= x["punti"] < 0 and x["qualita"] == "Scadente"
+        [x, y] = banco.azione(lav, "finisci")["lavoro"]["proposta"]["pezzi"]
+        assert x["rotto"] and x["difetto"] and not x["riuscito"] and not y["riuscito"] and y["qualita_id"] is None
+        return lav, x["qualita_id"]
+
+    def uscita(r):
+        return next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == r["opera_id"])
+    lav, _ = fermo_sotto_zero()
     r = banco.azione(lav, "concludi")["lavoro"]
     assert r["opera_nome"] == r["nome"]  # senza un nome scritto, quello del progetto
+    assert uscita(r)["opera"]["promesse"] == [] and uscita(r)["danno_base"] == 10
+    lav, scadente = fermo_sotto_zero()
+    pas = passiva(client, master, "Crepa nel filo", {"tipo": "somma", "bersaglio_tipo": "statistica",
+                                                     "statistica_id": banco.forza, "valore": -1})
+    banco.azione(lav, "concludi", 422, pezzi=[{"pezzo_id": p, "riuscito": True, "difetto_id": pas}])
+    r = banco.azione(lav, "concludi", pezzi=[{"pezzo_id": p, "riuscito": True, "difetto_id": None}])["lavoro"]
+    assert uscita(r)["opera"]["qualita"] == {"id": scadente, "nome": "Scadente"}
+
+
+def test_a_flaw_takes_a_step_of_rarity(client, master, banco, caso):
+    pas = passiva(client, master, "Tempra storta", {"tipo": "somma", "bersaglio_tipo": "statistica",
+                                                    "statistica_id": banco.forza, "valore": -1})
+    p = banco.pezzo(difficolta=40)
+    lav = finito(banco, caso, banco.progetto(p), p)
+    piena = lav["proposta"]["rarita_id"]
+    r = banco.azione(lav["id"], "concludi", pezzi=[{"pezzo_id": p, "difetto_id": pas}])["lavoro"]
     o = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == r["opera_id"])
-    assert o["danno_base"] == 10 and o["opera"]["promesse"][0]["difetto"]["id"] == pas
-    assert o["opera"]["qualita"]["nome"] == "Scadente"
+    assert C.gradino(piena) > 1 and C.gradino(o["rarita_id"]) == C.gradino(piena) - 1
 
 
 # ---------------------------------------------------------------- rielaborare
@@ -376,13 +401,25 @@ def test_reworking_adds_to_one_copy_and_to_its_cost(client, master, banco, caso)
     assert banco.azione(lav, "finisci")["lavoro"]["proposta"]["somma"] == 2 * C.potenza(6, 100, 1)
 
 
-def test_a_critical_failure_breaks_what_you_rework(client, master, banco, caso):
+@pytest.mark.parametrize("come", ("critico", "troppo sotto", "difetto"))
+def test_below_the_lowest_step_what_you_rework_breaks(client, master, banco, caso, come):
     iid = dai_oggetto(client, master, banco.base, "pg", banco.pid)["ids"][0]
-    p = banco.pezzo(difficolta=400)
+    p = banco.pezzo(difficolta=400 if come == "critico" else C.fisso(6) + 10)
     lav = banco.apri(banco.progetto(p, nome="Rifare tutto", oggetto_id=None), istanza_id=iid)["id"]
     banco.comincia(lav, p)
-    r = banco.passa(lav, p)
-    assert r["perche"] == "rotto" and r["lavoro"]["stato"] == "perso"
+    if come != "critico":
+        caso(0)
+        assert banco.passa(lav, p)["perche"] == "avviso"
+    if come == "difetto":
+        banco.azione(lav, "finisci")
+        r = banco.azione(lav, "concludi")
+        assert r["lavoro"]["opera_id"] is None
+    else:
+        while (r := banco.passa(lav, p, modo="riposa"))["perche"] == "avviso":
+            pass
+        assert r["perche"] == "rotto"
+        assert come == "critico" or not any(x["critico"] for x in r["lavoro"]["pezzi"][0]["passaggi"])
+    assert r["lavoro"]["stato"] == "perso"
     assert all(i["id"] != iid for i in istanze(client, master, "pg", banco.pid))
     banco.comincia(lav, p, 422)
     with SessionLocal() as db:
@@ -471,4 +508,26 @@ def test_the_revision_goes_forward_and_back(tmp_path):
         assert conta("SELECT count(*) FROM derivata") == 3 and inspect(eng).has_table("passaggio")
         sposta("downgrade", "0158")
         assert conta("SELECT count(*) FROM derivata") == 1 and not inspect(eng).has_table("lavoro")
+    # 0160: la scala in sei gradini; ciò che il Master ha ritoccato resta suo
+    sposta("upgrade", "0159")
+    with eng.begin() as c:
+        for i, (nome, da, m) in enumerate((("Scadente", None, .8), ("Base", 3, 1), ("Fatta bene", 6, 1.1),
+                                           ("Eccellente", 9, 1.25), ("Capolavoro", 12, 1.5))):
+            c.execute(text("DELETE FROM qualita WHERE ordine = :i"), {"i": i})
+            c.execute(text("INSERT INTO voce (id, tipo, nome, nome_norm) VALUES (:v, 'qualita', :n, lower(:n))"),
+                      {"v": 9000 + i, "n": nome})
+            c.execute(text("INSERT INTO qualita (voce_id, ordine, punti_minimi, moltiplicatore) VALUES (:v, :i, :d, :m)"),
+                      {"v": 9000 + i, "i": i, "d": da, "m": m})
+
+    def scala():
+        with eng.connect() as c:
+            return [tuple(x) for x in c.execute(text(
+                "SELECT v.nome, q.punti_minimi FROM qualita q JOIN voce v ON v.id = q.voce_id ORDER BY q.ordine"))]
+    prima = scala()
+    for _ in range(2):
+        sposta("upgrade", "0160")
+        assert scala() == [("Scadente", -2), ("Povero", 0), ("Base", 3), ("Fatta bene", 6), ("Eccelso", 9),
+                           ("Capolavoro", 12)]
+        sposta("downgrade", "0159")
+        assert scala() == prima
     eng.dispose()

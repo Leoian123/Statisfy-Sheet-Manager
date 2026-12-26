@@ -92,8 +92,8 @@ flowchart LR
 | da 40 | +3 |
 | negativo | gli stessi, tolti |
 
-- La promessa è mantenuta da 3 punti. Sotto zero c'è l'avviso: chi lavora si ferma o insiste **[A]**. A −3 il pezzo è
-  perso, e gli altri restano **[A]** (D669). Ogni tentativo perso aiuta il prossimo (A27). Un margine di −40 o peggio è un critico negativo: perso subito, senza scelta **[A]**; la soglia **[I]**.
+- Con almeno un passaggio la promessa c'è, alla qualità dei suoi punti (A6). Sotto zero c'è l'avviso: chi lavora si ferma o insiste **[A]**.
+  Sotto il gradino più basso, cioè da −3, il pezzo si rompe e gli altri restano **[A]** (D669, D687). Ogni tentativo perso aiuta il prossimo (A27). Un margine di −40 o peggio è un critico negativo: perso subito, senza scelta **[A]**; la soglia **[I]**.
 
 ### A5. Difetto
 
@@ -107,13 +107,15 @@ flowchart LR
 
 | Punti | Qualità | Moltiplicatore |
 |---|---|---|
-| — | scadente | × 0,8 |
+| −2 | scadente | × 0,6 |
+| 0 | povero | × 0,8 |
 | 3 | base | × 1 |
-| 6 | buona | × 1,1 |
-| 9 | eccellente | × 1,25 |
+| 6 | buono | × 1,1 |
+| 9 | eccelso | × 1,25 |
 | 12 | capolavoro | × 1,5 |
 
-- Un difetto fa scendere di un gradino la promessa che ha guastato, fino a scadente **[A]**. L'oggetto porta il nome della
+- I nomi sono **[A]** (D687); punti e moltiplicatori **[I]**.
+- Un difetto fa scendere di un gradino la promessa che ha guastato; sotto scadente si rompe **[A]** (D687). L'oggetto porta il nome della
   qualità più bassa fra le sue promesse **[A]** (D665).
 
 ### A13. Passaggi al giorno e stanchezza
@@ -178,7 +180,7 @@ flowchart LR
 
 ### A11. Rarità
 
-`forza = somma delle potenze dei pregi`; ogni difetto dimezza la potenza del pregio che ha guastato
+`forza = somma delle potenze dei pregi`; poi ogni difetto toglie un gradino di rarità **[A]** (D687), mai sotto la più bassa
 
 | Forza da | 10 | 50 | 250 | 1.250 | 6.250 | 31.250 | 156.250 | 781.250 |
 |---|---|---|---|---|---|---|---|---|
@@ -188,7 +190,7 @@ flowchart LR
 - Un braccio di ferro fra pregi e difetti **[A]**; la formula **[I]**, presa così per ora dall'autore (24/12).
 - Danno ed effetti si riportano a potenza con le formule al contrario di A8 e A9. Per un'abilità senza numeri, chi approva
   dice a quale rarità vale. I requisiti non contano: chiedere poco è l'obiettivo, non un pregio **[A]** (D658). Il Master conferma (D10).
-- Esempio: «La Promessa di Thanatos», 11.300 + 3 × 6.250 = circa 30.000 → Unico; con un difetto sul danno 24.400 → Unico.
+- Esempio: «La Promessa di Thanatos», 11.300 + 3 × 6.250 = circa 30.000 → Unico; con un difetto → Epico.
 
 ### A12. Requisiti suggeriti
 
@@ -552,6 +554,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 26/12/2026 | A4, A6, A11 | sei qualità, da −2 punti; sotto scadente si rompe; un difetto toglie un gradino di rarità invece di dimezzare la potenza (D687) |
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
 | 25/12/2026 | A20, A32 | la forbice ha una misura (proposta), ed è l'ancora delle righe dei materiali: niente tetto alle parti |

@@ -44,7 +44,7 @@ function Modulo({ q, dati, busy, errore, fai, chiudi, creata, nuova }: {
   const bozza = useBozza("qualita", q?.id ?? "nuova", m, setM);
   const punti = numero(m.punti), molt = numero(m.molt);
   const guasto = !m.nome.trim() ? "Dai un nome alla qualità."
-    : punti != null && !(punti >= 0) ? "I punti minimi sono un numero da 0 in su, oppure vuoti."
+    : punti != null && !Number.isFinite(punti) ? "I punti minimi sono un numero, anche sotto zero, oppure vuoti."
     : molt == null || !(molt >= 0) ? "Quanto conta sulla potenza è un numero da 0 in su." : "";
   const posto = q ? dati.qualita.findIndex((x) => x.id === q.id) : -1;
   const sposta = (id: number, di: -1 | 1) => void fai(() => oggettiApi.modificaQualita(id, { sposta: di }));
@@ -67,7 +67,7 @@ function Modulo({ q, dati, busy, errore, fai, chiudi, creata, nuova }: {
         <Campo label="Nome" largo><input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} /></Campo>
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} /></Campo>
-        <Campo label="Da quanti punti" title="I punti del lavoro da cui si raggiunge; vuoto = senza un minimo">
+        <Campo label="Da quanti punti" title="I punti del lavoro da cui si raggiunge, anche sotto zero: sotto la qualità più bassa il pezzo si rompe. Vuoto = senza un minimo">
           <input className="input num" inputMode="decimal" value={m.punti} placeholder="senza un minimo" onChange={(e) => set({ punti: e.target.value })} /></Campo>
         <Campo label="Potenza ×" title="Quanto conta sulla potenza della promessa: 1 non la cambia">
           <input className="input num" inputMode="decimal" value={m.molt} onChange={(e) => set({ molt: e.target.value })} /></Campo>

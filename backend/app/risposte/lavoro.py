@@ -175,7 +175,7 @@ class PezzoAlBanco(Forma):
     punti: int
     sotto_zero: bool
     stop: int | None
-    qualita: str | None = campo("quella che i punti raggiungono adesso; vuota = la promessa non c'è ancora")
+    qualita: str | None = campo("quella che i punti raggiungono adesso; vuota = nessun passaggio ancora")
     prova: ProvaPassaggio | None
     passaggi: list[PassaggioFatto]
 
@@ -184,6 +184,7 @@ class PezzoProposto(Forma):
     pezzo_id: int
     nome: str
     riuscito: bool
+    rotto: bool = campo("sotto il gradino più basso: il pezzo si rompe, e con lui l'oggetto che si rielabora")
     qualita_id: int | None
     potenza: float | None
     difetto: bool
@@ -194,7 +195,6 @@ class PropostaLavoro(Forma):
     pezzi: list[PezzoProposto]
     somma: float
     limite: float
-    forza: float
     rarita_id: int | None
     costo: float | None
 

@@ -33,6 +33,13 @@ def rarita_del_gradino(g: float) -> dict:
     return s[max(1, min(len(s), math.floor(g))) - 1]
 
 
+def rarita_di(forza: float) -> int | None:
+    """A11: la rarità di quella forza; vuota se non arriva alla prima soglia."""
+    if forza < _r("lavoro_potenza_soglia"):
+        return None
+    return rarita_del_gradino(gradino_potenza(forza) + 1e-9)["id"]
+
+
 def limite(g: int) -> float:
     """Quanta potenza accoglie un'opera di quell'ambizione: meno della soglia della rarità dopo (A3, D667)."""
     return _r("lavoro_potenza_soglia") * _r("lavoro_potenza_passo") ** g
@@ -78,10 +85,6 @@ def punti(margine: float) -> tuple[int, bool]:
     """A4: (punti dati o tolti, critico negativo)."""
     n = int(min(_r("lavoro_punti_massimi"), 1 + abs(margine) // _r("lavoro_punto_ogni")))
     return (n if margine >= 0 else -n), margine <= -_r("lavoro_critico")
-
-
-def perso(punti_: int) -> bool:
-    return punti_ <= -_r("lavoro_perso_a")
 
 
 def livello_dei_requisiti(valori) -> int:

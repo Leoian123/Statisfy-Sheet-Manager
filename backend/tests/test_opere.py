@@ -41,11 +41,11 @@ def base(client, h, nome="Spada da opera", **campi) -> int:
                                          **campi})["id"]
 
 
-def test_the_scale_starts_with_five_steps_and_the_master_changes_it(client, master, p1):
+def test_the_scale_starts_with_six_steps_and_the_master_changes_it(client, master, p1):
     voci = client.get("/api/catalogo/qualita", headers=master).json()["qualita"]
-    assert [q["nome"] for q in voci] == ["Scadente", "Base", "Buona", "Eccellente", "Capolavoro"]
-    assert voci[0]["punti_minimi"] is None
-    assert [q["punti_minimi"] for q in voci[1:]] == sorted(q["punti_minimi"] for q in voci[1:])
+    assert [q["nome"] for q in voci] == ["Scadente", "Povero", "Base", "Buono", "Eccelso", "Capolavoro"]
+    assert voci[0]["punti_minimi"] == -2 and voci[1]["punti_minimi"] == 0
+    assert [q["punti_minimi"] for q in voci] == sorted(q["punti_minimi"] for q in voci)
     assert [q["moltiplicatore"] for q in voci] == sorted(q["moltiplicatore"] for q in voci)
     r = client.post("/api/catalogo/qualita", json={"nome": "Leggendaria", "punti_minimi": 20, "moltiplicatore": 2},
                     headers=master).json()
@@ -67,13 +67,13 @@ def test_a_work_copies_its_base_and_changes_only_itself(client, master):
     q = scala(client, master)
     prima = next(o for o in sezione(client, master)["oggetti"] if o["id"] == b)
     o = opera(client, master, base_id=b, nome="Alba di Kelvin", danno_base=89,
-              promesse=[{"promessa": "Lama più leggera, bilanciata meglio", "qualita_id": q["Buona"], "potenza": 12},
-                        {"promessa": "Affilata", "qualita_id": q["Eccellente"]}],
+              promesse=[{"promessa": "Lama più leggera, bilanciata meglio", "qualita_id": q["Buono"], "potenza": 12},
+                        {"promessa": "Affilata", "qualita_id": q["Eccelso"]}],
               fatta_da={"tipo": "pg", "id": pid}, portatore={"tipo": "pg", "id": pid})
     assert (o["danno_base"], o["durabilita_max"], o["slot"]) == (89, 40, [["manoPrincipale"]])
     assert [c["oggetto_id"] for c in o["concessioni"]] == [vista] and o["statistiche"][0]["valore"] == 2
     assert o["opera"]["base_id"] == b and o["opera"]["fatta_da"]["nome"] == "Kelvin"
-    assert o["opera"]["qualita"]["nome"] == "Buona"  # la più bassa fra le promesse (D665)
+    assert o["opera"]["qualita"]["nome"] == "Buono"  # la più bassa fra le promesse (D665)
     assert next(x for x in sezione(client, master)["oggetti"] if x["id"] == b) == prima
     [x] = [x for x in istanze(client, master, "pg", pid) if x["oggetto_id"] == o["id"]]
     assert x["nome"] == "Alba di Kelvin" and "fatta_da" not in {k for k, v in x["opera"].items() if v is not None}
@@ -105,23 +105,40 @@ def test_a_flaw_lowers_one_step_and_grants_its_passive_until_removed(client, mas
     crepa = passiva(client, master, "Crepa nella lama", {"bersaglio_tipo": "derivata", "derivata": "critico",
                                                          "tipo": "somma", "valore": -5})
     o = opera(client, master, base_id=base(client, master, "Spada con crepa"), portatore={"tipo": "pg", "id": pid},
-              promesse=[{"promessa": "Robusta", "qualita_id": q["Buona"], "difetto_id": crepa}])
+              promesse=[{"promessa": "Robusta", "qualita_id": q["Buono"], "difetto_id": crepa}])
     p = o["opera"]["promesse"][0]
-    assert (p["qualita"]["nome"], p["qualita_senza_difetto"]["nome"]) == ("Base", "Buona")
+    assert (p["qualita"]["nome"], p["qualita_senza_difetto"]["nome"]) == ("Base", "Buono")
     [iid] = [x["id"] for x in istanze(client, master, "pg", pid) if x["oggetto_id"] == o["id"]]
     assert possiede(pid, crepa) == []
     indossa(client, master, pid, iid)
     assert len(possiede(pid, crepa)) == 1
     comportamenti(client, master, o["id"], concessioni=[])  # riscrivere ciò che dà non toglie il difetto
     assert len(possiede(pid, crepa)) == 1
-    r = client.patch(f"{OP}/{o['id']}", json={"promesse": [{"promessa": "Robusta", "qualita_id": q["Buona"]}]},
+    r = client.patch(f"{OP}/{o['id']}", json={"promesse": [{"promessa": "Robusta", "qualita_id": q["Buono"]}]},
                      headers=master).json()
-    assert next(x for x in r["opere"] if x["id"] == o["id"])["opera"]["qualita"]["nome"] == "Buona"
+    assert next(x for x in r["opere"] if x["id"] == o["id"])["opera"]["qualita"]["nome"] == "Buono"
     assert possiede(pid, crepa) == []
-    # il gradino più basso resta dov'è
+    # sotto il gradino più basso si rompe: una promessa così non si scrive (D687)
     r = client.patch(f"{OP}/{o['id']}", json={"promesse": [{"promessa": "Robusta", "qualita_id": q["Scadente"],
-                                                           "difetto_id": crepa}]}, headers=master).json()
-    assert next(x for x in r["opere"] if x["id"] == o["id"])["opera"]["qualita"]["nome"] == "Scadente"
+                                                           "difetto_id": crepa}]}, headers=master)
+    assert r.status_code == 422 and "si rompe" in r.text
+
+
+def test_a_flaw_lowers_the_rarity_too_and_gives_it_back(client, master):
+    q = scala(client, master)
+    crepa = passiva(client, master, "Crepa che si nota", {"bersaglio_tipo": "derivata", "derivata": "critico",
+                                                          "tipo": "somma", "valore": -5})
+    righe = [{"promessa": "Robusta", "qualita_id": q["Buono"]}]
+    guasta = [{**righe[0], "difetto_id": crepa}]
+
+    def rarita(oid, promesse):
+        r = client.patch(f"{OP}/{oid}", json={"promesse": promesse}, headers=master).json()
+        return next(x for x in r["opere"] if x["id"] == oid)["rarita"]
+    o = opera(client, master, base_id=base(client, master, "Spada rara", rarita="raro"), promesse=guasta)
+    assert o["rarita"] == "non_comune" and rarita(o["id"], righe) == "raro" and rarita(o["id"], guasta) == "non_comune"
+    # dalla più bassa non si scende, e tolto il difetto non si guadagna un gradino
+    o = opera(client, master, base_id=base(client, master, "Spada comune", rarita="comune"), promesse=guasta)
+    assert o["rarita"] == "comune" and rarita(o["id"], righe) == "comune"
 
 
 def test_a_work_is_worth_its_lowest_promise(client, master):
@@ -174,9 +191,9 @@ def test_a_reworked_item_does_not_deliver_twice(client, master):
                   concessioni=[{"oggetto_id": dono, "vincolata": False}])
     indossa(client, master, pid, iid)
     assert scheda(client, master, pid)["totals"]["STR"] == s0 + 5
-    r = rielabora(client, master, iid, promesse=[{"promessa": "Più leggero", "qualita_id": q["Buona"]}])
+    r = rielabora(client, master, iid, promesse=[{"promessa": "Più leggero", "qualita_id": q["Buono"]}])
     x = copia(client, master, pid, r["id"])
-    assert x["indossata"] == ["anello1"] and x["opera"]["qualita"]["nome"] == "Buona"
+    assert x["indossata"] == ["anello1"] and x["opera"]["qualita"]["nome"] == "Buono"
     assert scheda(client, master, pid)["totals"]["STR"] == s0 + 5
     assert sum(x["quantita"] for x in istanze(client, master, "pg", pid) if x["oggetto_id"] == dono) == 1
     r = rielabora(client, master, r["id"], nome="Anello del dono, di nuovo")  # e nemmeno la volta dopo
