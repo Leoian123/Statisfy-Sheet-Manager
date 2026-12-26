@@ -2423,6 +2423,8 @@ export interface components {
             concessioni?: components["schemas"]["Concessione"][];
             statistiche?: components["schemas"]["StatisticaFonte"][];
             uso?: components["schemas"]["UsoOggetto"] | null;
+            /** @description D682: da dove viene e com'è riuscita, se è un'opera; vuoto = è del catalogo */
+            opera?: components["schemas"]["OperaDi"] | null;
         };
         DefinizioneOggettoEffettivi: {
             valore: number | null;
@@ -3989,10 +3991,12 @@ export interface components {
             archiviato: boolean;
             /** @description le alternative di slot della definizione (vuoto = non si indossa) */
             slot?: components["schemas"]["SlotKey"][][];
-            /** @description D10, D30: i requisiti che il portatore non raggiunge; si mostrano, non vietano nulla */
+            /** @description D649: i requisiti che il portatore non raggiunge; finché ne manca uno non la indossa */
             requisiti_mancanti?: components["schemas"]["RequisitoMancante"][];
             /** @description i testi di ciò che l'oggetto dà (D113, D164) */
             concede?: string[];
+            /** @description D682: com'è riuscita, se è un'opera */
+            opera?: components["schemas"]["OperaDi"] | null;
             /** @description D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso */
             uso?: components["schemas"]["UsoIstanza"] | null;
             /** @description D507: solo al Master, le parti del testo con la condizione e se il portatore le legge (`descrizione` è il testo che il portatore legge adesso) */
@@ -5262,6 +5266,14 @@ export interface components {
             a: components["schemas"]["IstanzeDi"];
             note: string[];
         };
+        OggettiIstanzeRielaboraEsito: {
+            /** @description la copia rielaborata */
+            id: number;
+            /** @description l'opera che è diventata */
+            oggetto_id: number;
+            a: components["schemas"]["IstanzeDi"];
+            note: string[];
+        };
         OggettiIstanzeSpostaNuovoEsito: {
             id: number;
             da: components["schemas"]["IstanzeDi"];
@@ -5275,6 +5287,22 @@ export interface components {
         OggettiIstanzeToltoEsito: {
             da: components["schemas"]["IstanzeDi"];
             note: string[];
+        };
+        OperaChi: {
+            tipo: string;
+            id: number;
+            nome: string;
+        };
+        /** @description Ciò che un oggetto ha in più perché qualcuno l'ha creato (D682). */
+        OperaDi: {
+            /** @description l'oggetto del catalogo da cui è nata */
+            base_id: number | null;
+            base: string | null;
+            /** @description la più bassa fra le promesse (D665) */
+            qualita: components["schemas"]["Breve"] | null;
+            promesse: components["schemas"]["PromessaOpera"][];
+            /** @description solo nell'elenco del Master (D354) */
+            fatta_da?: components["schemas"]["OperaChi"] | null;
         };
         Opt: {
             v: string;
@@ -6030,6 +6058,17 @@ export interface components {
             segni: string;
             statura: string;
         };
+        /** @description Una promessa di un'opera e com'è riuscita (D648, D665). */
+        PromessaOpera: {
+            id: number;
+            promessa: string;
+            /** @description la qualità, con il difetto già tolto (D647) */
+            qualita: components["schemas"]["Breve"];
+            qualita_senza_difetto: components["schemas"]["Breve"];
+            potenza: number | null;
+            /** @description la passiva che la indebolisce */
+            difetto: components["schemas"]["Breve"] | null;
+        };
         PropostaViaggio: {
             da: components["schemas"]["Breve"];
             a: components["schemas"]["Breve"];
@@ -6090,6 +6129,18 @@ export interface components {
         QuadroPresentiOrologio: {
             ora: number;
             calendario: string;
+        };
+        /** @description Un gradino della scala delle qualità (D647, D648). */
+        QualitaDef: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            ordine: number;
+            /** @description da quanti punti di un lavoro si raggiunge; vuoto = senza un minimo */
+            punti_minimi: number | null;
+            /** @description quanto conta sulla potenza di una promessa */
+            moltiplicatore: number;
+            archiviata: boolean;
         };
         QuotaGuadagno: {
             chiave: string;
@@ -7608,6 +7659,13 @@ export interface components {
             tipo?: string;
             archiviata: boolean;
         };
+        /** @description Le opere (D682): oggetti creati da qualcuno, fuori dall'elenco del catalogo. */
+        SezOpere: {
+            id?: number;
+            opere: components["schemas"]["DefinizioneOggetto"][];
+            qualita: components["schemas"]["QualitaDef"][];
+            note?: string[];
+        };
         SezPreset: {
             id?: number;
             note?: string[];
@@ -7623,6 +7681,11 @@ export interface components {
             nome: string;
             tipo: string;
             etichette: number[];
+        };
+        SezQualita: {
+            id?: number;
+            /** @description dalla peggiore alla migliore */
+            qualita: components["schemas"]["QualitaDef"][];
         };
         SezRazze: {
             id?: number;

@@ -201,6 +201,31 @@ class UsoIstanza(UsoOggetto):
     usabile: bool
 
 
+class PromessaOpera(Forma):
+    """Una promessa di un'opera e com'è riuscita (D648, D665)."""
+    id: int
+    promessa: str
+    qualita: Breve = campo("la qualità, con il difetto già tolto (D647)")
+    qualita_senza_difetto: Breve
+    potenza: float | None
+    difetto: Breve | None = campo("la passiva che la indebolisce")
+
+
+class OperaChi(Forma):
+    tipo: str
+    id: int
+    nome: str
+
+
+class OperaDi(Forma):
+    """Ciò che un oggetto ha in più perché qualcuno l'ha creato (D682)."""
+    base_id: int | None = campo("l'oggetto del catalogo da cui è nata")
+    base: str | None
+    qualita: Breve | None = campo("la più bassa fra le promesse (D665)")
+    promesse: list[PromessaOpera]
+    fatta_da: OperaChi | None = forse("solo nell'elenco del Master (D354)")
+
+
 class IstanzaOggetto(Forma):
     """La copia di un oggetto che un portatore ha (D163, revisione 0049): nome e dati letti adesso dalla definizione."""
     id: int
@@ -222,9 +247,10 @@ class IstanzaOggetto(Forma):
     rarita_nome: str = forse()
     archiviato: bool
     slot: list[list[SlotKey]] = forse("le alternative di slot della definizione (vuoto = non si indossa)")
-    requisiti_mancanti: list[RequisitoMancante] = forse("D10, D30: i requisiti che il portatore non raggiunge; si "
-                                                        "mostrano, non vietano nulla")
+    requisiti_mancanti: list[RequisitoMancante] = forse("D649: i requisiti che il portatore non raggiunge; "
+                                                        "finché ne manca uno non la indossa")
     concede: list[str] = forse("i testi di ciò che l'oggetto dà (D113, D164)")
+    opera: OperaDi | None = forse("D682: com'è riuscita, se è un'opera")
     uso: UsoIstanza | None = forse("D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso")
     parti: list[ParteLetta] = forse("D507: solo al Master, le parti del testo con la condizione e se il portatore "
                                     "le legge (`descrizione` è il testo che il portatore legge adesso)")

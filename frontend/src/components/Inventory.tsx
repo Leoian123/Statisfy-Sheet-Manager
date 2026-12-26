@@ -95,10 +95,11 @@ export function Inventory({ c, onChange, master, onReload }: {
     const req = requisitiMancantiTesto(x);
     return (
       <span className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {req && <span className="chip warn" title={`Requisiti non raggiunti: ${req}. Non vietano nulla: giudica il Master.`}>requisiti</span>}
+        {req && <span className="chip warn" title={x.indossata.length ? `Non li raggiungi più: ${req}. Se lo togli, non puoi rimetterlo.` : `Non puoi ancora equipaggiarlo: ${req}`}>requisiti</span>}
         {x.quantita > 1 && <span className="small muted">×{x.quantita}</span>}
         {x.indossata.length > 0
           ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} aria-label={`Togli ${x.nome}`} title="Torna nella borsa">Togli</button>
+          : req ? null  // D649: chi non ha i requisiti non lo indossa; il perché sta nell'etichetta
           : alt.length === 1
             ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => indossa(x, 1)}
                       aria-label={`Indossa ${x.nome}`} title={avvisoTolte(x, 1, oggetti, slotDefs)}>Indossa</button>

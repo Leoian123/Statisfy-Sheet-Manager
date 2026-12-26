@@ -144,7 +144,7 @@ export function Attesa({ titolo, errore, pronto }: { titolo: string; errore: str
 export const altezza = (v: string) => ({ "--scroll-max": v }) as CSSProperties;
 
 /** Elenco compatto delle voci: ricerca, archiviate, una riga per voce con il dettaglio nel titolo. */
-export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova, nuova, riga, altro, vuoto, filtri, mostra, max = "min(64vh, 620px)", chipAbbozzo, blocco = true }: {
+export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova, nuova, riga, altro, vuoto, filtri, mostra, max = "min(64vh, 620px)", chipAbbozzo, blocco = true, inOrdine }: {
   titolo: string; voci: V[]; scelta: number | "nuova" | null; onScegli: (id: number) => void; onNuova: () => void; nuova: string;
   /** La riga di una voce: testo secondario, etichette a destra, dettaglio al passaggio. */
   riga: (v: V) => { prima?: ReactNode; sotto: string; chips?: ReactNode; dettaglio: string };
@@ -158,6 +158,8 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
   chipAbbozzo?: boolean;
   /** D495: le caselle per archiviare più voci insieme (no dove l'archivio ha la sua via, come i calendari) */
   blocco?: boolean;
+  /** le voci restano nell'ordine in cui arrivano (una scala, dal primo gradino all'ultimo), non in quello alfabetico */
+  inOrdine?: boolean;
 }) {
   const s = useSceltaRighe();
   const toast = useToast();
@@ -179,8 +181,10 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
   const [daCompletare, setDaCompletare] = useState(false);
   // C: gli abbozzi (D6) da completare, nei tipi che hanno il flag
   const abbozzi = voci.filter((v) => eAbbozzo(v) && !v.archiviata).length;
-  const visibili = useMemo(() => cerca(voci, testo, archiviate, altro).filter((v) => (!mostra || mostra(v)) && (!daCompletare || eAbbozzo(v))),
-                           [voci, testo, archiviate, altro, mostra, daCompletare]);
+  const visibili = useMemo(() => {
+    const trovate = cerca(voci, testo, archiviate, altro).filter((v) => (!mostra || mostra(v)) && (!daCompletare || eAbbozzo(v)));
+    return inOrdine ? voci.filter((v) => trovate.includes(v)) : trovate;
+  }, [voci, testo, archiviate, altro, mostra, daCompletare, inOrdine]);
   const totale = voci.filter((v) => archiviate || !v.archiviata).length;
   return (
     <Win title={titolo} className="ab-elenco" right={<>

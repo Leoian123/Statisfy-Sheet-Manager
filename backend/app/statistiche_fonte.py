@@ -333,6 +333,20 @@ def consegna(db: Session, p: Portatore, fonte_id: int, *, stato: str | None = No
 
 # ---------------------------------------------------------------- raccolta per il calcolo
 
+def eredita_doni(db: Session, p: Portatore, da_fonte: int, a_fonte: int) -> None:
+    """**Un oggetto rielaborato non dona una seconda volta** (D173, D651): le righe della fonte nuova che corrispondono
+    a una riga già donata dalla vecchia a quel portatore contano come donate. Il segno è un dono a zero, che la lettura
+    salta: ciò che era stato donato resta com'era, sotto la fonte di prima."""
+    gia = {(r.statistica_id, r.vale_se) for r in db.scalars(
+        select(FonteStatistica).join(DonoStatistica, DonoStatistica.fonte_statistica_id == FonteStatistica.id)
+        .where(FonteStatistica.fonte_id == da_fonte, DonoStatistica.portatore_id == p.portatore_id))}
+    for r in db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id == a_fonte)) if gia else ():
+        if (r.statistica_id, r.vale_se) in gia:
+            db.add(DonoStatistica(portatore_id=p.portatore_id, statistica_id=r.statistica_id, valore=0,
+                                  fonte_statistica_id=r.id, fonte_id=a_fonte, at=_ora()))
+    db.flush()
+
+
 def _mod(*, valore: float, statistica_id: int, nome: str, fonte: Mapping, vincolata: bool, ordine: list,
          rid: int | None) -> dict:
     """Una riga nella forma che la funzione unica riceve (app/calcolo.py): un bonus fisso `somma` sulla statistica,
@@ -358,7 +372,8 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
     from . import concessioni  # import locale: concessioni usa questo modulo
     out: list[dict] = []
     fonti = [f for f in concessioni.vincolanti(db, p) if f.get("tipo") in TIPI_FONTE]
-    doni = list(db.scalars(select(DonoStatistica).where(DonoStatistica.portatore_id == p.portatore_id)
+    doni = list(db.scalars(select(DonoStatistica).where(DonoStatistica.portatore_id == p.portatore_id,
+                                                        DonoStatistica.valore != 0)  # un dono a zero: `eredita_doni`
                            .order_by(DonoStatistica.at, DonoStatistica.id)))
     if not fonti and not doni:
         return []

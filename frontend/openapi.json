@@ -1863,6 +1863,98 @@
     }
    }
   },
+  "/api/catalogo/opere": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezOpere"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezOpere"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/opere/{oggetto_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezOpere"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/qualita": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezQualita"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezQualita"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/qualita/{qualita_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezQualita"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalogo/risorse": {
    "get": {
     "responses": {
@@ -5345,6 +5437,22 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/OggettiIstanzeIndossaNuovoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/oggetti/istanze/{istanza_id}/rielabora": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OggettiIstanzeRielaboraEsito"
         }
        }
       }
@@ -19730,6 +19838,17 @@
         "type": "null"
        }
       ]
+     },
+     "opera": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperaDi"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D682: da dove viene e com'è riuscita, se è un'opera; vuoto = è del catalogo"
      }
     },
     "type": "object",
@@ -26580,7 +26699,7 @@
        "$ref": "#/components/schemas/RequisitoMancante"
       },
       "type": "array",
-      "description": "D10, D30: i requisiti che il portatore non raggiunge; si mostrano, non vietano nulla"
+      "description": "D649: i requisiti che il portatore non raggiunge; finché ne manca uno non la indossa"
      },
      "concede": {
       "items": {
@@ -26588,6 +26707,17 @@
       },
       "type": "array",
       "description": "i testi di ciò che l'oggetto dà (D113, D164)"
+     },
+     "opera": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperaDi"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D682: com'è riuscita, se è un'opera"
      },
      "uso": {
       "anyOf": [
@@ -32396,6 +32526,34 @@
      "note"
     ]
    },
+   "OggettiIstanzeRielaboraEsito": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "la copia rielaborata"
+     },
+     "oggetto_id": {
+      "type": "integer",
+      "description": "l'opera che è diventata"
+     },
+     "a": {
+      "$ref": "#/components/schemas/IstanzeDi"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "oggetto_id",
+     "a",
+     "note"
+    ]
+   },
    "OggettiIstanzeSpostaNuovoEsito": {
     "properties": {
      "id": {
@@ -32457,6 +32615,86 @@
      "da",
      "note"
     ]
+   },
+   "OperaChi": {
+    "properties": {
+     "tipo": {
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
+     "nome"
+    ]
+   },
+   "OperaDi": {
+    "properties": {
+     "base_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'oggetto del catalogo da cui è nata"
+     },
+     "base": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "qualita": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la più bassa fra le promesse (D665)"
+     },
+     "promesse": {
+      "items": {
+       "$ref": "#/components/schemas/PromessaOpera"
+      },
+      "type": "array"
+     },
+     "fatta_da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OperaChi"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo nell'elenco del Master (D354)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "base_id",
+     "base",
+     "qualita",
+     "promesse"
+    ],
+    "description": "Ciò che un oggetto ha in più perché qualcuno l'ha creato (D682)."
    },
    "Opt": {
     "properties": {
@@ -36156,6 +36394,54 @@
     ],
     "description": "Profilo descrittivo (solo testo, nessun effetto sulle regole)."
    },
+   "PromessaOpera": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "promessa": {
+      "type": "string"
+     },
+     "qualita": {
+      "$ref": "#/components/schemas/Breve",
+      "description": "la qualità, con il difetto già tolto (D647)"
+     },
+     "qualita_senza_difetto": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "potenza": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "difetto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la passiva che la indebolisce"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "promessa",
+     "qualita",
+     "qualita_senza_difetto",
+     "potenza",
+     "difetto"
+    ],
+    "description": "Una promessa di un'opera e com'è riuscita (D648, D665)."
+   },
    "PropostaViaggio": {
     "properties": {
      "da": {
@@ -36457,6 +36743,51 @@
      "ora",
      "calendario"
     ]
+   },
+   "QualitaDef": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "ordine": {
+      "type": "integer"
+     },
+     "punti_minimi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "da quanti punti di un lavoro si raggiunge; vuoto = senza un minimo"
+     },
+     "moltiplicatore": {
+      "type": "number",
+      "description": "quanto conta sulla potenza di una promessa"
+     },
+     "archiviata": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "ordine",
+     "punti_minimi",
+     "moltiplicatore",
+     "archiviata"
+    ],
+    "description": "Un gradino della scala delle qualità (D647, D648)."
    },
    "QuotaGuadagno": {
     "properties": {
@@ -43778,6 +44109,37 @@
      "archiviata"
     ]
    },
+   "SezOpere": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "opere": {
+      "items": {
+       "$ref": "#/components/schemas/DefinizioneOggetto"
+      },
+      "type": "array"
+     },
+     "qualita": {
+      "items": {
+       "$ref": "#/components/schemas/QualitaDef"
+      },
+      "type": "array"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "opere",
+     "qualita"
+    ],
+    "description": "Le opere (D682): oggetti creati da qualcuno, fuori dall'elenco del catalogo."
+   },
    "SezPreset": {
     "properties": {
      "id": {
@@ -43857,6 +44219,24 @@
      "nome",
      "tipo",
      "etichette"
+    ]
+   },
+   "SezQualita": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "qualita": {
+      "items": {
+       "$ref": "#/components/schemas/QualitaDef"
+      },
+      "type": "array",
+      "description": "dalla peggiore alla migliore"
+     }
+    },
+    "type": "object",
+    "required": [
+     "qualita"
     ]
    },
    "SezRazze": {

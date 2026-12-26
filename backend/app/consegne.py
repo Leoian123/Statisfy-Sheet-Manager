@@ -65,3 +65,13 @@ def di_concessioni(db: Session, p: Portatore, concessione_ids) -> dict[int, int]
         return {}
     return dict(db.execute(select(Consegna.concessione_id, Consegna.quante)
                            .where(Consegna.portatore_id == p.portatore_id, Consegna.concessione_id.in_(ids))).all())
+
+
+def eredita(db: Session, p: Portatore, da_a: dict[int, int]) -> None:
+    """Il conto di ogni concessione vecchia passa a quella nuova che la sostituisce ({vecchia: nuova}), per quel
+    portatore: un oggetto rielaborato non consegna di nuovo ciò che ha già consegnato (D173, D651)."""
+    for vecchia, nuova in da_a.items():
+        r = _riga(db, p, vecchia)
+        if r is not None and _riga(db, p, nuova) is None:
+            db.add(Consegna(concessione_id=nuova, portatore_id=p.portatore_id, quante=r.quante, ultima_at=r.ultima_at))
+    db.flush()

@@ -433,7 +433,8 @@ def per_editor(db: Session) -> dict:
 
     def voci(*tipi):
         return [{"id": i, "nome": n, "tipo": t} for i, n, t in db.execute(
-            select(Voce.id, Voce.nome, Voce.tipo).where(Voce.tipo.in_(tipi), Voce.stato != "archiviata")
+            select(Voce.id, Voce.nome, Voce.tipo).where(Voce.tipo.in_(tipi), Voce.stato != "archiviata",
+                                                           Voce.nome_norm.not_like(f"%{catalogo.SEGNO_OPERA}%"))
             .order_by(Voce.nome_norm))]
     etichette_di: dict[int, list[int]] = {}
     for v, e in db.execute(select(VoceEtichetta.voce_id, VoceEtichetta.etichetta_id)

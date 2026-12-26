@@ -205,3 +205,12 @@ def imposta(db: Session, oggetto_id: int, righe: list[dict]) -> list[OggettoPart
         out.append(x)
     db.flush()
     return out
+
+
+def copia(db: Session, da_id: int, a_id: int) -> None:
+    """Le parti del testo di un oggetto, copiate su un'opera nata da lui (D682). Ciò che è stato rivelato a chi ha letto
+    la parte di prima resta sulla parte di prima."""
+    for x in di(db, [da_id]).get(da_id, []):
+        db.add(OggettoParte(oggetto_id=a_id, ordine=x.ordine, testo=x.testo, modo=x.modo, abilita_id=x.abilita_id,
+                            grado_min=x.grado_min))
+    db.flush()

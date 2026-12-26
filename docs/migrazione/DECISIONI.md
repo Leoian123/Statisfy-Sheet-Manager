@@ -693,7 +693,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D679 | Gli «Attacchi per turno» contano in combattimento | [game design](DECISIONI_GAME_DESIGN.md) |
 | D680 | La parte di attacco che avanza si somma al turno dopo | [game design](DECISIONI_GAME_DESIGN.md) |
 | D681 | Gli attacchi per turno non hanno un massimo: si tara la Destrezza | [game design](DECISIONI_GAME_DESIGN.md) · [tecniche](DECISIONI_TECNICHE.md) (D681-T) |
-| D682 | Un'opera creata è un oggetto nuovo | [tecniche](DECISIONI_TECNICHE.md) |
+| D682 | Un'opera creata è un oggetto nuovo | [tecniche](DECISIONI_TECNICHE.md) + D682-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D683 | Un'opera vale come la sua base, se chi la dà la sceglie | [game design](DECISIONI_GAME_DESIGN.md) |
 | D684 | Che cosa può cambiare un pezzo | [game design](DECISIONI_GAME_DESIGN.md) |
 | D685 | Una promessa si scrive come si parla in bottega | [game design](DECISIONI_GAME_DESIGN.md) |

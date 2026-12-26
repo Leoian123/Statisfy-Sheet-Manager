@@ -2,7 +2,7 @@
 
 Ramo: **`main`**, il solo su cui si lavora. Dal 22 dicembre contiene tutto `Post_Migrazione_1`.
 Decisioni: **D1–D685** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del
-database: **0157**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
+database: **0158**. Ciò che è aperto sta in una coda sola: [DOMANDE_IN_SOSPESO.md](migrazione/DOMANDE_IN_SOSPESO.md).
 
 ## In una riga
 
@@ -55,6 +55,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Il tempo di ciascuno, dopo il primo passo** | i fatti di un PG portano il suo presente; chi è indietro recupera giocando o a forfait; le letture che osservano; il programma tiene le copie di com'erano PNG ed esemplari (revisione 0142), che le letture del giocatore non usano ancora; chi rientra nella conta riparte dalla frontiera | D540–D542, D561, D569 |
 | **Le risposte del tavolo di gruppo del 16 dicembre** | l'improvvisato del giocatore come richiesta; gli effetti di talenti, razze e oggetti scritti dove il Master li incontra; un costo in ogni risorsa; il motivo di una correzione; «Annulla» che conserva i dadi; gli esiti e il bottino della chiusura; le offerte che danno una fonte, con «Rimanda»; il critico e i dadi in chiaro; la proposta di chiudere una missione; «A terra» come status e «inerme» a 0 HP; la scala dei talenti per livello (revisioni 0138–0141, 0143); i PNG incontrati nei Legami, con «Presenta» del Master (revisione 0144) | D543–D560, D570, D586 |
 | **La memoria** | un PG e un PNG ricordano ciò che hanno visto, com'era; i registri e la cronaca non cambiano quando si impara qualcosa dopo; i ricordi si raccontano, anche falsi, e si depositano nell'archivio di un'organizzazione; il Master dà un permesso o una notizia; i luoghi si conoscono un pezzo alla volta, con la data, e di una cosa si può sapere solo che c'è | D587, D588, D591–D593, D595, D596 |
+| **Le opere e i requisiti** | un oggetto creato da qualcuno ha numeri, promesse, qualità e difetti suoi; il Master le crea dal catalogo o rielabora una copia sola; chi non ha i requisiti di un oggetto non lo equipaggia. Il lavoro dell'artigiano con i suoi tiri non c'è ancora (revisione 0158) | D649, D682, D682-T |
 | **Il motore economico** | pagare in monete, con il resto; lo scambio e l'offerta al prezzo, con il perché di ogni prezzo; il cambio di valuta; il registro dei movimenti e che cosa si annulla; paghe, debiti, tributi e casse, a scadenza; il mercato che si muove da solo e i luoghi collegati; il guadagno e le passive del mercante; gli eventi che, mentre durano, pesano sui luoghi (una carestia); la sezione Economia, dove il giocatore legge solo ciò che il suo PG conosce (revisione 0156) | D605–D641 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).

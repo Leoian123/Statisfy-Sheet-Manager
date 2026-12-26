@@ -7,11 +7,17 @@ import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { BonusCorpo, RigaConcessione, RigaStatistica, ValeSe } from "./titoli";
 import type { SlotKey } from "./types";
+import type { CorpoOpera } from "../lib/opere";
 
 export type CategoriaOggetto = Risposte["CategoriaOggetto"];
 export type RequisitoOggetto = Risposte["RequisitoOggetto"];
 export type DefinizioneOggetto = Risposte["DefinizioneOggetto"];
 export type SezOggetti = Risposte["SezOggetti"];
+/** D682: gli oggetti creati da qualcuno; D647: la scala di com'è riuscita una promessa */
+export type OperaDi = Risposte["OperaDi"];
+export type SezOpere = Risposte["SezOpere"];
+export type QualitaDef = Risposte["QualitaDef"];
+export type SezQualita = Risposte["SezQualita"];
 /** D174: `grado` = il grado a cui l'oggetto esegue l'abilità dell'uso (vuoto = 1) */
 /** D166: `cariche` = la carica sull'istanza (quante ne ha ogni copia; vuoto = nessuna); `ricarica_s` = in quanti secondi di
  *  tempo di gioco tornano tutte (vuoto = non tornano con il tempo). */
@@ -36,6 +42,7 @@ export interface OggettoCorpo {
   peso?: number | null; durabilita_max?: number | null; impilabile?: boolean; alias?: string[];
   slot_incantesimi?: number | null; rarita?: string | null; danno_base?: number | null;
 }
+export interface QualitaCorpo { nome?: string; descrizione?: string | null; punti_minimi?: number | null; moltiplicatore?: number }
 export type IstanzeDi = Risposte["IstanzeDi"];
 
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
@@ -50,6 +57,15 @@ export const oggettiApi = {
   modificaOggetto: (id: number, b: OggettoCorpo) => request<SezOggetti>("PATCH", `/catalogo/oggetti/${id}`, b),
   archiviaOggetto: (id: number, a: boolean) => request<SezOggetti>("POST", `/catalogo/oggetti/${id}/${stato(a)}`),
   comportamenti: (id: number, b: ComportamentiCorpo) => request<SezOggetti>("PATCH", `/catalogo/oggetti/${id}/comportamenti`, b),
+  opere: () => request<SezOpere>("GET", "/catalogo/opere"),
+  creaOpera: (b: CorpoOpera & { base_id: number }) => request<SezOpere>("POST", "/catalogo/opere", b),
+  /** le promesse e chi l'ha fatta: i numeri si cambiano con `modificaOggetto` */
+  modificaOpera: (id: number, b: Partial<Pick<CorpoOpera, "promesse" | "fatta_da">>) => request<SezOpere>("PATCH", `/catalogo/opere/${id}`, b),
+  rielabora: (istanza: number, b: Partial<CorpoOpera>) =>
+    request<Risposte["OggettiIstanzeRielaboraEsito"]>("POST", `/oggetti/istanze/${istanza}/rielabora`, b),
+  qualita: () => request<SezQualita>("GET", "/catalogo/qualita"),
+  creaQualita: (b: QualitaCorpo & { nome: string }) => request<SezQualita>("POST", "/catalogo/qualita", b),
+  modificaQualita: (id: number, b: QualitaCorpo & { archiviata?: boolean; sposta?: -1 | 1 }) => request<SezQualita>("PATCH", `/catalogo/qualita/${id}`, b),
   // le copie di un PG (il proprietario o il Master)
   indossa: (charId: number, istanza: number, alternativa?: number) =>
     request<Risposte["CharactersOggettiIndossaNuovoEsito"]>("POST", `/characters/${charId}/oggetti/${istanza}/indossa`,

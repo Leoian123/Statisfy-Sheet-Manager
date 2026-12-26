@@ -211,13 +211,20 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Requisiti
 
-> **Deciso e non ancora nel programma (D649):** chi non ha i requisiti non equipaggia l'oggetto. Qui sotto c'è ciò che il
-> programma fa oggi.
-
-- I requisiti di un oggetto (statistiche per id e livello) si calcolano sul personaggio e si mostrano; non vietano nulla, nemmeno indossare (D10, D30). — test: `test_oggetti_b.py::test_requirements_are_shown_and_never_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D10, D30: i requisiti non raggiunti si leggono…»)
+- Chi non raggiunge i requisiti di un oggetto (statistiche per id e livello) non lo equipaggia, chiunque sia e chiunque prema il tasto, Master compreso: per farlo il Master abbassa i requisiti dell'oggetto (D649). — test: `test_oggetti_b.py::test_missing_requirements_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D649: i requisiti non raggiunti si leggono…»)
+- I requisiti si guardano quando si indossa: ciò che è già addosso resta anche se un requisito viene a mancare, ma una volta tolto non si rimette (D649). — test: `test_oggetti_b.py::test_missing_requirements_block_wearing`
 
 - I requisiti si confrontano con i valori del personaggio senza ciò che l'oggetto stesso dà: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25 (D177). — test: `test_oggetti_d.py::test_requirements_are_checked_without_what_the_item_itself_gives`
 - Si toglie solo ciò che vale finché si ha l'oggetto: ciò che l'oggetto ha già consegnato per sempre è del personaggio e conta (D186). — test: `test_oggetti_d.py::test_what_an_item_already_delivered_for_good_counts_for_its_requirements`
+
+## Le opere
+
+- Un'**opera** è un oggetto creato da qualcuno: nasce copiando un oggetto del catalogo e poi ha nome, danno, durabilità, requisiti, statistiche e abilità suoi. L'oggetto di partenza non cambia (D682). — test: `test_opere.py::test_a_work_copies_its_base_and_changes_only_itself`
+- **Rielaborare** cambia una copia sola: quella passa a un'opera nuova, le altre restano com'erano (D651, D682). — test: `test_opere.py::test_reworking_changes_one_copy_only`
+- Un'opera ha delle **promesse** scritte a parole, ognuna con la sua qualità. La qualità dell'opera è la più bassa fra le sue promesse (D665, D685). — test: `test_opere.py::test_a_work_is_worth_its_lowest_promise`
+- Un **difetto** è una passiva: finché c'è, la sua promessa scende di un gradino, mai sotto il più basso; tolto il difetto, torna com'era (D647, D665). — test: `test_opere.py::test_a_flaw_lowers_one_step_and_grants_its_passive_until_removed`
+- Le **qualità** sono una scala del catalogo che il Master cambia: scadente, base, buona, eccellente, capolavoro (D647, D648). — test: `test_opere.py::test_the_scale_starts_with_five_steps_and_the_master_changes_it`
+- Le opere stanno in un elenco loro: fuori dagli oggetti del Master, dall'export e da ciò che una fonte può concedere; due opere possono avere lo stesso nome (D682). — test: `test_opere.py::test_two_works_can_share_a_name_and_stay_out_of_the_catalogue`
 
 ## La Fede degli oggetti
 
@@ -233,9 +240,10 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 - **Il tesoro tirato pesca oggetti veri** del catalogo e non li modifica (D662, D662-T). Oggi il tiro della Forgia scrive solo un
   testo («Oggetto Raro (Arma)») e i materiali. Le sue sei categorie si tolgono: restano quelle degli oggetti.
-- **I requisiti vietano di equipaggiare** (D649), con ciò che li abbassa o ne rende esenti. Oggi si mostrano soltanto.
+- **Le esenzioni dai requisiti** (D649): una passiva dell'arma che li toglie, un personaggio esente. Oggi il Master abbassa i requisiti dell'oggetto.
+- **Il lavoro che crea un'opera**: oggi la crea e la rielabora il Master a mano, e la potenza di una promessa si annota senza cambiare nessun numero.
 - **Il crafting** (D643–D653, D656, D658–D661, D663–D671; [flusso](../FLUSSO_CRAFTING.md), formule in [ALGORITMI](../ALGORITMI.md)): il lavoro con i suoi
-  passaggi, la qualità, il difetto, i doni, gli influssi, «si dona, non si vende».
+  passaggi, i tiri da cui escono qualità e difetti, i doni, gli influssi, «si dona, non si vende».
 - **Il costo di ciò che si forgia** arriva con il crafting (D656, D632, D162, D167): è il costo dei materiali più il lavoro pagato ad altri. Fino ad allora un oggetto forgiato, dato a mano dal Master, costa quanto il suo valore, e chi lo vende a quel prezzo risulta guadagnare zero.
 - **Il motore economico** (D605–D613, D605-T; schema [A011](../../artefatti/A011_economia_schema.html)): il nucleo di D613 è costruito, e con le tappe 5–8 anche i pagamenti a scadenza, il mercato che si muove, il guadagno, le passive del mercante e i luoghi collegati. Ci sono: il registro dei movimenti (D614), pagare (D615), il prezzo e lo scambio (D616–D619, D619-T), annullare, il cambio di valuta e la sezione Economia, con le viste Scambio e Registro (D620–D623), paghe, debiti, tributi e cassa, con la vista Scadenze (D624–D627), il mercato che si muove e la vista Mondo (D607, D628–D631), il guadagno come lettura con la vista Guadagno e le passive del mercante (D610, D611, D632–D636), i luoghi collegati (D608, D639). Mancano: un PNG senza monete non paga dal mondo; fra due giocatori l'annullamento passa dal Master.
 

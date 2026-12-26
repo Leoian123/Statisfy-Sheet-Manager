@@ -2,7 +2,7 @@
 
 - indossare occupa tutti gli slot di un'alternativa e rimette nella borsa ciò che li occupava; due mani è un'alternativa
   con due slot (D163, D6); togliere;
-- i requisiti si calcolano e si mostrano, non vietano (D10, D30);
+- chi non ha i requisiti non indossa l'oggetto (D649);
 - l'oggetto è una fonte (D113, D164): concessioni e «Statistiche che dà» valgono mentre è indossato o mentre è
   posseduto; la stessa abilità da più oggetti è una sola istanza; vincolata o no come ogni concessione (D80);
 - la Fede di un oggetto conta nella potenza dei miracoli (D140);
@@ -103,7 +103,7 @@ def test_the_owner_wears_and_another_player_cannot(client, master, p1, p2):
     assert client.post(f"{PG}/{pid}/oggetti/{elmo}/togli", headers=p2).status_code == 404
 
 
-def test_requirements_are_shown_and_never_block_wearing(client, master):
+def test_missing_requirements_block_wearing(client, master):
     pid = pg_id(client, master, "Kelvin")
     c = scheda(client, master, pid)
     stra = c["totals"]["STR"]
@@ -113,10 +113,15 @@ def test_requirements_are_shown_and_never_block_wearing(client, master):
     assert x["requisiti_mancanti"] == [{"statistica_id": None, "codice": "Livello", "richiesto": c["level"] + 50, "attuale": c["level"]},
                                        {"statistica_id": stat_id(client, master, "STR"), "codice": "STR",
                                         "richiesto": stra + 10, "attuale": stra}]
-    indossa(client, master, pid, iid)  # non vietano nulla (D10, D30)
-    assert copia(client, master, pid, iid)["indossata"] == ["manoPrincipale"]
+    detto = indossa(client, master, pid, iid, atteso=422)["detail"]  # D649: nemmeno se lo chiede il Master
+    assert "STR" in detto and "Livello" in detto
+    assert client.post(f"/api/oggetti/istanze/{iid}/indossa", json={}, headers=master).status_code == 422
+    assert copia(client, master, pid, iid)["indossata"] == []
     client.patch(f"{CAT}/{oid}", json={"requisiti": [], "livello_richiesto": None}, headers=master)
     assert copia(client, master, pid, iid)["requisiti_mancanti"] == []
+    indossa(client, master, pid, iid)
+    client.patch(f"{CAT}/{oid}", json={"livello_richiesto": c["level"] + 50}, headers=master)
+    assert copia(client, master, pid, iid)["indossata"] == ["manoPrincipale"]  # ciò che è già addosso resta
 
 
 # ---------------------------------------------------------------- l'oggetto come fonte (D113, D164)

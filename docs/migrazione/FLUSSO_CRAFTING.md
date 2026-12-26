@@ -565,13 +565,13 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
 - **Per i requisiti:**
   - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di
     Forza; un oggetto può concedere una passiva anche solo se posseduto (D164);
-  - **manca il blocco**: oggi non impediscono di equipaggiare (D10, D30);
+  - **c'è già il blocco**: chi non li raggiunge non equipaggia (D649, D682-T);
   - **manca un pezzo solo per ogni sconto ed esenzione**: un modificatore che ha per bersaglio i requisiti di un oggetto
     **[I]**. Portato da una passiva o da uno status del personaggio lo rende esente; portato da una passiva dell'arma ne
     toglie i requisiti. Per l'arma va detto che questa passiva conta, mentre oggi ciò che un oggetto dà non vale per i
     suoi requisiti (D177);
-  - **manca il requisito sulla copia**: oggi sta sulla definizione, e rielaborare una spada le cambierebbe tutte. Vale lo
-    stesso per il difetto, che è una passiva di quella copia.
+  - **c'è già il requisito di quella copia sola**: chi rielabora una spada ne fa un'opera, con i suoi requisiti e i suoi
+    difetti (D682).
 - **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla. Le regole ci sono (D660, D661), il programma no.
 - **Nome, rarità, qualità e difetti di un'opera** stanno in un oggetto nuovo (D682); mancano la qualità e il legame con la base. Se lo stesso pezzo
   servirà al bottino modificato, dopo l'MVP, non è deciso (D662).

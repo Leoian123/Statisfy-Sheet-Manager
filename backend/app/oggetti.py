@@ -16,7 +16,10 @@ e ciò che un oggetto fa (pacchetto B).
 - **Indossare e togliere** (D163, D6; pacchetto B): un'istanza si indossa in una delle alternative di slot della sua
   definizione e le occupa tutte; ciò che occupava uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
   caso «due mani»: un'arma a due mani è un'alternativa con due slot.
-- **I requisiti** (D10, D30) si calcolano e si mostrano (`requisiti_mancanti`): non vietano nulla, nemmeno indossare.
+- **I requisiti** (D649) vietano di indossare: `indossa` si ferma se ne manca uno (`requisiti_mancanti`). Ciò che è già
+  indossato resta addosso anche se poi un requisito viene meno.
+- **Le opere** (D682) sono oggetti con la loro riga in `opera` (app/opere.py): qui si copia la definizione di partenza
+  (`copia_per_opera`) e si porta una copia su un'opera nuova (`trasforma`). L'elenco del catalogo non le comprende.
 - **L'oggetto è una fonte** (D113, D164, D135, D136), con lo stesso meccanismo di titoli, classi e dei: ciò che
   concede (`concessione`) e le statistiche che dà (`fonte_statistica`), ognuna con la condizione «mentre indossato» o
   «mentre posseduto» (`vale_se`). Si registra in app/concessioni.py con i due **stati** in cui si detiene: posseduto
@@ -49,9 +52,10 @@ from sqlalchemy.orm import Session
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
 from . import catalogo, concessioni, memo, registro, rules
+from . import lettura_opere as LO
 from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
-                     Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot, Slot,
-                     Statistica, Voce)
+                     Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot, Opera,
+                     Slot, Statistica, Voce, VoceEtichetta, VoceFlag)
 
 TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
 QUANTITA_MAX = 10 ** 9
@@ -381,6 +385,39 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=()
     return o
 
 
+# le colonne di `oggetto` che un'opera copia dalla sua base (D682): tutte, meno la voce
+_COLONNE_COPIATE = tuple(c.key for c in Oggetto.__table__.columns if c.key != "voce_id")
+
+
+def copia_per_opera(db: Session, da: Oggetto, nome: str, *, descrizione: str | None = None,
+                    creata_da: int | None = None) -> Oggetto:
+    """**La riga di un'opera nasce copiando quella di partenza** (D682): numeri, categorie, slot, requisiti, uso, ciò che
+    concede. Il nome può esserci già. La usa solo app/opere.py, che ci aggiunge le statistiche e le parti del testo."""
+    if da.voce_id in {o.voce_id for o in oggetti_valuta(db)}:
+        raise OggettoNonValido(f"«{da.voce.nome}» è una moneta: non si lavora.")
+    voce = _voce(catalogo.crea_opera, db, nome, creata_da=creata_da,
+                 descrizione=da.voce.descrizione if descrizione is None else descrizione.strip() or None)
+    o = Oggetto(voce_id=voce.id, voce=voce, **{k: getattr(da, k) for k in _COLONNE_COPIATE})
+    db.add(o)
+    db.flush()
+    for tabella in (OggettoCategoria, OggettoSlot, OggettoRequisito):
+        colonne = [c.key for c in tabella.__table__.columns if c.key not in ("id", "oggetto_id")]
+        for r in db.scalars(select(tabella).where(tabella.oggetto_id == da.voce_id)):
+            db.add(tabella(oggetto_id=o.voce_id, **{k: getattr(r, k) for k in colonne}))
+    db.flush()
+    for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == da.voce_id)).all():
+        db.add(VoceFlag(voce_id=o.voce_id, flag=f.flag, valore=f.valore))
+    for e in db.scalars(select(VoceEtichetta).where(VoceEtichetta.voce_id == da.voce_id)).all():
+        db.add(VoceEtichetta(voce_id=o.voce_id, etichetta_id=e.etichetta_id))
+    db.flush()
+    concessioni.imposta(db, voce, [{k: r[k] for k in CAMPI_CONCESSIONE}
+                                   for r in concessioni.di_fonti(db, [da.voce_id]).get(da.voce_id, [])])
+    return o
+
+
+CAMPI_CONCESSIONE = ("oggetto_id", "vincolata", "parametri", "limite_consegne", "vale_se")
+
+
 def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, categorie=_MANCA, slot=_MANCA,
              requisiti=_MANCA, livello_richiesto=_MANCA, valore=_MANCA, peso=_MANCA, durabilita_max=_MANCA,
              impilabile=_MANCA, alias=_MANCA, slot_incantesimi=_MANCA, rarita=_MANCA, danno_base=_MANCA) -> Oggetto:
@@ -466,13 +503,16 @@ def _per_definizione(db: Session, tabella, colonna, ids) -> dict[int, list]:
     return out
 
 
-def definizioni(db: Session, ids=None) -> list[dict]:
-    """Le definizioni in ordine alfabetico, archiviate comprese (o solo quelle di `ids`): [{id, nome, descrizione,
-    alias, categorie: [id], slot: [[slot]], requisiti: [{statistica_id, codice, valore}], livello_richiesto, valore,
+def definizioni(db: Session, ids=None, *, opere: bool = False) -> list[dict]:
+    """Le definizioni del catalogo in ordine alfabetico, archiviate comprese; con `opere`, invece, le opere (D682); con
+    `ids`, solo quelle, opere comprese. `opera` = da dove viene un'opera (app/lettura_opere.py), vuoto per le altre:
+    [{id, nome, descrizione, alias, categorie: [id], slot: [[slot]], requisiti: [{statistica_id, codice, valore}], livello_richiesto, valore,
     peso, durabilita_max, impilabile, copie: quante istanze ne esistono, archiviata}]."""
     q = select(Oggetto)
     if ids is not None:
         q = q.where(Oggetto.voce_id.in_(sorted(set(ids))))
+    else:
+        q = q.where(E_OPERA if opere else ~E_OPERA)
     tutte = sorted(db.scalars(q), key=lambda o: o.voce.nome_norm)
     ids_ = [o.voce_id for o in tutte]
     cat = _per_definizione(db, OggettoCategoria, "categoria_id", ids_)
@@ -484,7 +524,7 @@ def definizioni(db: Session, ids=None) -> list[dict]:
     copie = {k: int(v) for k, v in db.execute(select(OggettoIstanza.oggetto_id, func.sum(OggettoIstanza.quantita))
                                              .group_by(OggettoIstanza.oggetto_id)).all()}
     from . import concessioni, statistiche_fonte as SF  # import locale: concessioni registra questo modulo come fonte
-    conc, stat = concessioni.di_fonti(db, ids_), SF.di_fonti(db, ids_)
+    conc, stat, nate = concessioni.di_fonti(db, ids_), SF.di_fonti(db, ids_), LO.di(db, ids_)
     usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({o.uso_id for o in tutte if o.uso_id})))}
     return [{"id": o.voce_id, "nome": o.voce.nome, "descrizione": o.voce.descrizione or "",
              "alias": alias.get(o.voce_id, []), "categorie": sorted(cat.get(o.voce_id, [])),
@@ -500,8 +540,12 @@ def definizioni(db: Session, ids=None) -> list[dict]:
              "danno_base": _pulito(o.danno_base), **_derivati_out(o),
              # pacchetto B: ciò che dà (D113, D164) e il suo uso (D165, D166)
              "concessioni": conc.get(o.voce_id, []), "statistiche": stat.get(o.voce_id, []),
-             "uso": _uso_out(o, usi),
+             "uso": _uso_out(o, usi), "opera": nate.get(o.voce_id),
              "copie": copie.get(o.voce_id, 0), "stato": o.voce.stato, "archiviata": o.voce.stato == "archiviata"} for o in tutte]
+
+
+# D682: l'oggetto è un'opera. Serve anche a chi elenca gli oggetti fra cui scegliere (concessioni, preset)
+E_OPERA = Oggetto.voce_id.in_(select(Opera.oggetto_id))
 
 
 def _pulito(v):
@@ -814,9 +858,9 @@ def togli(db: Session, istanza_id: int, quantita: int | None = None, *, causa: r
 def di(db: Session, p: Portatore) -> list[dict]:
     """Le istanze di un portatore, in ordine di arrivo: [{id, oggetto_id, nome, descrizione, quantita, durabilita,
     durabilita_max, alternativa, indossata: [slot] (vuota = nella borsa), slot: le alternative della definizione,
-    impilabile, peso, valore, categorie: [id], categorie_nomi: [{id, nome}] (per la scheda dell'oggetto),
+    impilabile, peso, valore, opera (com'è riuscita, D665; vuoto se non è un'opera), categorie: [id], categorie_nomi: [{id, nome}] (per la scheda dell'oggetto),
     rarita, rarita_id, rarita_nome, archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
-    richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; non vietano nulla), concede
+    richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; vietano di indossarla, D649), concede
     (i testi di ciò che dà, D113), uso ({abilita_id, nome, consuma, vale_se, usabile: lo stato lo permette adesso}
     oppure vuoto)}]. Nome e dati si leggono adesso dalla definizione (D1): l'istanza non ne copia nulla."""
     righe = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
@@ -827,6 +871,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     mancanti = requisiti_mancanti(db, p, ids)
     from . import concessioni, statistiche_fonte as SF  # import locale: concessioni registra questo modulo come fonte
     conc, stat = concessioni.di_fonti(db, ids), SF.di_fonti(db, ids)
+    nate = LO.di(db, ids, master=False)
     usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({r.oggetto.uso_id for r in righe
                                                                        if r.oggetto.uso_id})))} if righe else {}
     nomi_cat = {v.id: v.nome for v in db.scalars(select(Voce).where(Voce.id.in_({c for cs in cat.values() for c in cs})))}         if cat else {}
@@ -851,7 +896,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
                     "requisiti_mancanti": mancanti.get(o.voce_id, []),
                     "concede": [*(s["testo"] for s in stat.get(o.voce_id, [])),
                                 *(c["testo"] for c in conc.get(o.voce_id, []))],
-                    "uso": uso})
+                    "uso": uso, "opera": nate.get(o.voce_id)})
     return out
 
 
@@ -962,6 +1007,22 @@ def _detentori(db: Session, oggetto_id: int) -> list:
     return _detentori_in(db, oggetto_id)
 
 
+def allinea_difetti(db: Session, o: Oggetto, prima: set[int]) -> list[str]:
+    """Ciò che un'opera concede segue i suoi difetti (D647): quelli di `prima` che non ci sono più si tolgono, quelli
+    nuovi si aggiungono, vincolati (valgono finché l'opera è indossata o, se non si indossa, posseduta)."""
+    ora = LO.difetti(db, o.voce_id)
+    righe = [{"id": r["id"], **{k: r[k] for k in CAMPI_CONCESSIONE}}
+             for r in concessioni.di_fonti(db, [o.voce_id]).get(o.voce_id, []) if r["oggetto_id"] not in prima - ora]
+    ci_sono = {r["oggetto_id"] for r in righe}
+    stato = INDOSSATO if alternative_di(db, [o.voce_id]).get(o.voce_id) else POSSEDUTO
+    righe += [{"oggetto_id": did, "vincolata": True, "parametri": None, "limite_consegne": None, "vale_se": stato}
+              for did in sorted(ora - ci_sono)]
+    try:
+        return concessioni.imposta(db, o.voce, righe)
+    except concessioni.ConcessioneNonValida as e:
+        raise OggettoNonValido(str(e)) from None
+
+
 def comportamenti(db: Session, oggetto_id: int, *, concessioni_=_MANCA, bonus=_MANCA, statistiche=_MANCA, uso=_MANCA,
                   creata_da: int | None = None) -> list[str]:
     """**Ciò che l'oggetto fa**, come per ogni fonte (D113 §3, D164) più il suo uso (D166): `statistiche` = le
@@ -978,6 +1039,8 @@ def comportamenti(db: Session, oggetto_id: int, *, concessioni_=_MANCA, bonus=_M
             note += SF.imposta(db, o.voce, statistiche or [])
         if concessioni_ is not _MANCA:
             note += concessioni.imposta(db, o.voce, concessioni_ or [], applicata_da=creata_da)
+            if LO.difetti(db, o.voce_id):  # i difetti di un'opera ci restano: si tolgono dalla promessa
+                note += allinea_difetti(db, o, set())
         if bonus is not _MANCA and bonus:
             note += concessioni.aggiungi_bonus(db, o.voce, bonus, creata_da=creata_da)
     except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
@@ -1078,8 +1141,8 @@ def _slot_di(alts: dict[int, list[list[str]]], ist: OggettoIstanza) -> set[str]:
 
 def indossa_se_libero(db: Session, ist: OggettoIstanza, *, note: list[str] | None = None) -> bool:
     """**Indossa l'istanza solo se un'alternativa dei suoi slot è tutta libera** (D485: la dotazione di partenza nasce
-    indossata, senza togliere di dosso nulla). Un oggetto senza slot, o già indossato, resta com'è. Ritorna se lo ha
-    indossato."""
+    indossata, senza togliere di dosso nulla). Un oggetto senza slot, già indossato, o di cui chi lo porta non
+    ha i requisiti (D649: lo dice in `note`) resta com'è. Ritorna se lo ha indossato."""
     if ist.alternativa is not None:
         return False
     p = portatore_di(db, ist)
@@ -1090,6 +1153,10 @@ def indossa_se_libero(db: Session, ist: OggettoIstanza, *, note: list[str] | Non
     libera = next((n for n, a in enumerate(proprie, 1) if not set(a) & occupati), None)
     if libera is None:
         return False
+    manca = _manca(db, p, ist.oggetto_id)
+    if manca:
+        _annota(note, [f"{p.name} non può ancora equipaggiare «{ist.oggetto.voce.nome}» ({manca}): resta in borsa."])
+        return False
     indossa(db, ist.id, libera, note=note)
     return True
 
@@ -1099,8 +1166,8 @@ def indossa(db: Session, istanza_id: int, alternativa: int | None = None, *,
     """**Indossa un'istanza** in una delle alternative di slot della sua definizione (`alternativa`, da 1; vuota = la
     prima che ha tutti gli slot liberi, altrimenti la prima). L'istanza occupa **tutti** gli slot dell'alternativa;
     ogni altra istanza del portatore che occupa uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
-    caso «due mani» (D6): un'arma a due mani è un'alternativa con due slot. I requisiti non contano (D10, D30): si
-    mostrano. Le concessioni seguono (D164). Ritorna le istanze tolte di dosso."""
+    caso «due mani» (D6): un'arma a due mani è un'alternativa con due slot. **Chi non ha i requisiti non
+    la indossa** (D649), nemmeno se lo chiede il Master: abbassa i requisiti dell'oggetto. Le concessioni seguono (D164). Ritorna le istanze tolte di dosso."""
     ist = istanza_esistente(db, istanza_id)
     p = portatore_di(db, ist)
     nome = ist.oggetto.voce.nome
@@ -1116,6 +1183,9 @@ def indossa(db: Session, istanza_id: int, alternativa: int | None = None, *,
         raise OggettoNonValido(f"«{nome}» si indossa in {len(proprie)} modi: l'alternativa va da 1 a {len(proprie)}.")
     if ist.alternativa == alternativa:
         return []
+    manca = _manca(db, p, ist.oggetto_id) if ist.alternativa is None else ""  # cambiare mano non è equipaggiare
+    if manca:
+        raise OggettoNonValido(f"{p.name} non può equipaggiare «{nome}»: {manca}.")
     voluti = set(proprie[alternativa - 1])
     toccati = {ist.oggetto_id} | {i.oggetto_id for i in tutte if i.id != ist.id and _slot_di(alts, i) & voluti}
     prima = {oid: _stati(db, p, oid) for oid in toccati}
@@ -1142,14 +1212,61 @@ def togli_di_dosso(db: Session, istanza_id: int, *, note: list[str] | None = Non
     return ist
 
 
-# ---------------------------------------------------------------- i requisiti (D10, D30)
+def _se_uguali(db: Session, ist: OggettoIstanza, nuovo_id: int) -> int | None:
+    """L'alternativa dell'oggetto nuovo che occupa gli stessi slot della copia indossata; vuota se non c'è."""
+    alts = alternative_di(db, [ist.oggetto_id, nuovo_id])
+    miei = _slot_di(alts, ist)
+    return next((n for n, a in enumerate(alts.get(nuovo_id, []), 1) if miei and set(a) == miei), None)
+
+
+def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.Causa,
+              note: list[str] | None = None) -> OggettoIstanza:
+    """**Una copia diventa un'altra definizione** (D682, D651): quella copia sola, il resto della pila resta com'è. Tiene
+    il suo posto e, se era indossata, resta addosso se gli slot sono gli stessi e chi la porta ha i nuovi requisiti;
+    altrimenti torna nella borsa. La durabilità attuale non supera la nuova massima; chi l'aveva piena la ha piena. Il
+    registro scrive che quella di prima
+    esce e la nuova entra. La usa solo app/opere.py. Ritorna la copia nuova."""
+    ist = istanza_esistente(db, istanza_id)
+    p, vecchio = portatore_di(db, ist), ist.oggetto
+    prima = _stati(db, p, vecchio.voce_id)
+    dove = _se_uguali(db, ist, nuovo.voce_id) if ist.alternativa is not None else None
+    if ist.quantita > 1:
+        ist.quantita -= 1
+        ist = _nuova(db, p, vecchio.voce_id, 1, ist.durabilita)
+    piena = ist.durabilita is None or ist.durabilita == vecchio.durabilita_max
+    ist.oggetto_id, ist.oggetto, ist.alternativa = nuovo.voce_id, nuovo, None
+    ist.durabilita = nuovo.durabilita_max if piena or nuovo.durabilita_max is None \
+        else min(ist.durabilita, nuovo.durabilita_max)
+    if not nuovo.uso_cariche:
+        ist.cariche_spese, ist.ricarica_s = 0, None
+    db.flush()
+    registro.scrivi(db, vecchio.voce_id, 1, p.portatore_id, None, causa)
+    registro.scrivi(db, nuovo.voce_id, 1, None, p.portatore_id, causa)
+    _annota(note, _cambio(db, p, vecchio.voce_id, prima))
+    _annota(note, _cambio(db, p, nuovo.voce_id, set()))
+    if dove is not None:
+        manca = _manca(db, p, nuovo.voce_id)
+        if manca:
+            _annota(note, [f"{p.name} non può più equipaggiare «{nuovo.voce.nome}» ({manca}): torna nella borsa."])
+        else:
+            indossa(db, ist.id, dove, note=note)
+    return ist
+
+
+# ---------------------------------------------------------------- i requisiti (D649)
+
+def _manca(db: Session, p: Portatore, oggetto_id: int) -> str:
+    """I requisiti che mancano, da leggere («STR 15 su 35 · Livello 3 su 5»); vuoto se li ha tutti."""
+    return " · ".join(f"{r['codice']} {r['attuale']} su {r['richiesto']}"
+                      for r in requisiti_mancanti(db, p, [oggetto_id]).get(oggetto_id, []))
+
 
 def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list[dict]]:
     """**I requisiti che il portatore non raggiunge**, per definizione: {id: [{statistica_id, codice, richiesto,
     attuale}]}. Il totale è quello della scheda (la funzione unica, con ogni modificatore che il portatore ha) **senza
     ciò che dà l'oggetto stesso** (D177: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25); il
-    livello è una riga con `statistica_id` vuoto e codice «Livello». Il sistema calcola e mostra, non vieta (D10,
-    D30): nessuna funzione legge questo elenco per decidere qualcosa. Una statistica che il portatore non ha vale 0."""
+    livello è una riga con `statistica_id` vuoto e codice «Livello». Chi ne ha anche uno solo non indossa l'oggetto
+    (D649, `indossa`). Una statistica che il portatore non ha vale 0."""
     ids = sorted({i for i in oggetto_ids if i is not None})
     if not ids:
         return {}

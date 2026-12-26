@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -36,7 +37,8 @@ NOMI_TIPI_VOCE = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": 
                   "dotazione": "Dotazione", "rarita": "Rarità", "slot": "Slot",
                   "ambiente": "Ambiente", "categoria_bottino": "Categoria di bottino",
                   "modo_acquisizione": "Modo di acquisizione", "rapporto_razze": "Rapporto fra razze",
-                  "voce_guadagno": "Voce del guadagno"}
+                  "voce_guadagno": "Voce del guadagno", "qualita": "Qualità"}
+SEGNO_OPERA = "\x1f"  # D682: divide il nome di un'opera dal suo id nella forma di confronto (`_norm_di_opera`)
 SOTTOTIPI = {"abilita": _TIPI_ABILITA}
 STATI = _STATI_VOCE
 
@@ -250,7 +252,8 @@ def cerca(db: Session, testo: str, tipo: str | None = None, *, archiviate: bool 
         return []
     like = f"%{n.replace(chr(92), chr(92) * 2).replace('%', chr(92) + '%').replace('_', chr(92) + '_')}%"
     alias = select(VoceAlias.voce_id).where(VoceAlias.testo_norm.like(like, escape="\\"))
-    q = select(Voce).where(or_(Voce.nome_norm.like(like, escape="\\"), Voce.id.in_(alias)))
+    q = select(Voce).where(or_(Voce.nome_norm.like(like, escape="\\"), Voce.id.in_(alias)),
+                           Voce.nome_norm.not_like(f"%{SEGNO_OPERA}%"))  # D682: le opere non sono nel catalogo
     if tipo:
         q = q.where(Voce.tipo == tipo)
     if not archiviate:
@@ -339,10 +342,37 @@ def nome(db: Session, vid) -> str | None:
     return nomi(db).get(vid)
 
 
+def _norm_di_opera(voce: Voce, nome: str) -> str:
+    """D682: due opere possono avere lo stesso nome. La forma di confronto porta l'id della voce, dopo un segno che
+    nessuno scrive: resta unica, si cerca per nome, e nessun nome scritto altrove la trova al posto di un oggetto del
+    catalogo."""
+    return f"{norm(nome)}{SEGNO_OPERA}{voce.id}"
+
+
+def e_opera(voce: Voce) -> bool:
+    return SEGNO_OPERA in voce.nome_norm
+
+
+def crea_opera(db: Session, nome: str, *, descrizione: str | None = None, creata_da: int | None = None) -> Voce:
+    """La voce di un'opera (D682; app/opere.py): un oggetto definito, con un nome che può esserci già."""
+    nome, ora = _nome(nome), _ora()
+    v = Voce(tipo="oggetto", sottotipo="", nome=nome, nome_norm=f"{SEGNO_OPERA}{uuid4().hex}", descrizione=descrizione,
+             stato="definita", creata_da=creata_da, created_at=ora, updated_at=ora)
+    db.add(v)
+    db.flush()
+    v.nome_norm = _norm_di_opera(v, nome)
+    db.flush()
+    return v
+
+
 def rinomina(db: Session, voce: Voce, nome: str) -> Voce:
     """Cambia il nome mostrato di una voce (l'id resta: nessun riferimento cambia). Rifiutato se il nome è già di
-    un'altra voce dello stesso tipo."""
+    un'altra voce dello stesso tipo; un'opera può avere il nome di un'altra (D682)."""
     nome = _nome(nome)
+    if e_opera(voce):
+        voce.nome, voce.nome_norm, voce.updated_at = nome, _norm_di_opera(voce, nome), _ora()
+        db.flush()
+        return voce
     altra = trova(db, voce.tipo, nome, voce.sottotipo)
     if altra is not None and altra.id != voce.id:
         raise VoceNonValida(f"Esiste già: «{altra.nome}» (id {altra.id}).")
@@ -394,6 +424,8 @@ def imposta_alias(db: Session, voce: Voce, alias) -> None:
     if isinstance(alias, str) or not all(isinstance(a, str) for a in alias):
         raise VoceNonValida("Alias: un elenco di testi.")
     voluti = {norm(a): a for a in alias if norm(a) and norm(a) != voce.nome_norm}
+    if voluti and e_opera(voce):
+        raise VoceNonValida("Un'opera non ha altri nomi: non è nel catalogo, e un nome la confonderebbe con le altre.")
     for riga in list(db.scalars(select(VoceAlias).where(VoceAlias.voce_id == voce.id))):
         if riga.testo_norm in voluti:
             voluti.pop(riga.testo_norm)

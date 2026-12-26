@@ -215,14 +215,15 @@ def test_two_items_with_the_same_use_share_the_cooldown(client, master, p1):
 def test_requirements_are_checked_without_what_the_item_itself_gives(client, master):
     """D177: il confronto con i requisiti usa i valori del personaggio senza i contributi dell'oggetto di cui si
     guardano i requisiti (un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25); quelli degli altri oggetti
-    contano. I requisiti restano mostrati e non vietano nulla."""
+    contano (D649: finché non lo è, non si indossa)."""
     pid = pg_id(client, master, "Kelvin")
     str_id = stat_id(client, master, "STR")
     s0 = scheda(client, master, pid)["totals"]["STR"]
-    oid, iid = una(client, master, "Guanto D177", pid, slot=[["mani"]],
-                   requisiti=[{"statistica_id": str_id, "valore": s0 + 3}])
+    oid, iid = una(client, master, "Guanto D177", pid, slot=[["mani"]])
     comportamenti(client, master, oid, statistiche=[{"statistica_id": str_id, "valore": 5, "vincolata": True}])
-    indossa(client, master, pid, iid)  # non vieta nulla
+    indossa(client, master, pid, iid)
+    client.patch(f"/api/catalogo/oggetti/{oid}", json={"requisiti": [{"statistica_id": str_id, "valore": s0 + 3}]},
+                 headers=master)
     assert scheda(client, master, pid)["totals"]["STR"] == s0 + 5
     assert copia(client, master, pid, iid)["requisiti_mancanti"] == [
         {"statistica_id": str_id, "codice": "STR", "richiesto": s0 + 3, "attuale": s0}]
@@ -238,10 +239,11 @@ def test_what_an_item_already_delivered_for_good_counts_for_its_requirements(cli
     pid = pg_id(client, master, "Kelvin")
     str_id = stat_id(client, master, "STR")
     s0 = scheda(client, master, pid)["totals"]["STR"]
-    oid, iid = una(client, master, "Guanto D186", pid, slot=[["mani"]],
-                   requisiti=[{"statistica_id": str_id, "valore": s0 + 3}])
+    oid, iid = una(client, master, "Guanto D186", pid, slot=[["mani"]])
     comportamenti(client, master, oid, statistiche=[{"statistica_id": str_id, "valore": 5, "vincolata": False}])
     indossa(client, master, pid, iid)
+    client.patch(f"/api/catalogo/oggetti/{oid}", json={"requisiti": [{"statistica_id": str_id, "valore": s0 + 3}]},
+                 headers=master)
     assert scheda(client, master, pid)["totals"]["STR"] == s0 + 5
     assert copia(client, master, pid, iid)["requisiti_mancanti"] == []
 

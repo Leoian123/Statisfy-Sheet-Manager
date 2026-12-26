@@ -26,7 +26,7 @@ test("D163: dove indossare: la prima alternativa con gli slot liberi, e ciò che
   assert.equal(alternativaLibera(ist(4, "Pozione", []), tutti), null);  // non si indossa
 });
 
-test("D10, D30: i requisiti non raggiunti si leggono, e il dettaglio dice ciò che l'oggetto dà e il suo uso", () => {
+test("D649: i requisiti non raggiunti si leggono, e il dettaglio dice ciò che l'oggetto dà e il suo uso", () => {
   const x = ist(5, "Spadone", [["manoPrincipale", "manoSecondaria"]], [], {
     requisiti_mancanti: [{ statistica_id: null, codice: "Livello", richiesto: 5, attuale: 3 }, { statistica_id: 1, codice: "STR", richiesto: 15, attuale: 12.5 }],
     concede: ["FED +30 · mentre è indossato · finché ha la fonte"],
@@ -35,7 +35,7 @@ test("D10, D30: i requisiti non raggiunti si leggono, e il dettaglio dice ciò c
   assert.equal(requisitiMancantiTesto(x), "Livello 3 / 5 · STR 12,5 / 15");
   assert.equal(requisitiMancantiTesto(ist(6, "Anello", [["anello1"]])), "");
   const d = dettaglioIstanza(x);
-  assert.match(d, /non vietano nulla/);
+  assert.match(d, /Non si può equipaggiare: Livello 3/);
   assert.match(d, /Dà: FED \+30/);
   assert.match(d, /Uso: Fendente · da indossato/);
 });

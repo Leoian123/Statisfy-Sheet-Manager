@@ -7,6 +7,7 @@
 import { TIPI_PORTATORE, nomePortatore, type Portatore, type TipoPortatore } from "../../lib/portatori";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { RielaboraIstanza } from "./RielaboraIstanza";
 import { SchedaOggetto } from "./SchedaOggetto";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
@@ -15,7 +16,7 @@ import type { Character, IstanzaOggetto, SlotDef } from "../../api/types";
 import { cerca } from "../../lib/catalogo";
 import {
   altriPortatori, chiavePortatore, daChiave, dettaglioIstanza, dettaglioOggetto, inCategoria,
-  opzioniCategorie, quantita, requisitiTesto, slotTesto, tolteIndossando,
+  opzioniCategorie, quantita, requisitiMancantiTesto, requisitiTesto, slotTesto, tolteIndossando,
 } from "../../lib/oggetti";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
@@ -31,7 +32,7 @@ export type DopoGesto = (toccati: IstanzeDi[]) => void;
 
 /* ---------------------------------------------------------------- finestra */
 
-function Finestra({ titolo, chiudi, children, piede }: { titolo: string; chiudi: () => void; children: ReactNode; piede: ReactNode }) {
+export function Finestra({ titolo, chiudi, children, piede }: { titolo: string; chiudi: () => void; children: ReactNode; piede: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -278,15 +279,18 @@ export function TogliIstanza({ istanza, da, chiudi, onFatto }: { istanza: Istanz
 
 /* ---------------------------------------------------------------- pezzi da montare */
 
-/** I due comandi di una copia (sposta, togli), con le loro finestre: da montare su ogni riga di un inventario. */
+/** I comandi del Master su una copia (rielabora, sposta, togli), con le loro finestre: da montare su ogni riga di un inventario. */
 export function AzioniIstanza({ istanza, da, onFatto }: { istanza: IstanzaOggetto; da: PortatoreRif; onFatto?: DopoGesto }) {
-  const [aperta, setAperta] = useState<"sposta" | "togli" | null>(null);
+  const [aperta, setAperta] = useState<"rielabora" | "sposta" | "togli" | null>(null);
   return (
     <>
+      <button type="button" className="btn ghost icon" aria-label={`Rielabora ${istanza.nome}`} title="Rielabora: cambia i numeri di questa copia sola"
+              onClick={() => setAperta("rielabora")}>⚒</button>
       <button type="button" className="btn ghost icon" aria-label={`Sposta ${istanza.nome}`} title="Sposta a un altro portatore (anche una parte della pila)"
               onClick={() => setAperta("sposta")}>⇄</button>
       <button type="button" className="btn ghost icon" aria-label={`Togli ${istanza.nome}`} title="Togli (anche una parte della pila)"
               onClick={() => setAperta("togli")}>✕</button>
+      {aperta === "rielabora" && <RielaboraIstanza istanza={istanza} chiudi={() => setAperta(null)} onFatto={onFatto} />}
       {aperta === "sposta" && <SpostaIstanza istanza={istanza} da={da} chiudi={() => setAperta(null)} onFatto={onFatto} />}
       {aperta === "togli" && <TogliIstanza istanza={istanza} da={da} chiudi={() => setAperta(null)} onFatto={onFatto} />}
     </>
@@ -438,6 +442,8 @@ function Indossa({ x, lista, slot, chi, onFatto, onErrore }: {
     return <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Metti ${x.nome} nella borsa`} title="Torna nella borsa"
       onClick={() => fai(() => oggettiApi.toglidiDossoIstanza(x.id), `«${x.nome}» nella borsa`)}>Nella borsa</button>;
   }
+  const manca = requisitiMancantiTesto(x);  // D649
+  if (manca) return <span className="chip warn" title={`${chi.nome ?? "Chi lo porta"} non può equipaggiarlo: ${manca}`}>requisiti</span>;
   if (alt.length === 1) return <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Indossa ${x.nome}`} title={avviso(1)} onClick={() => indossa(1)}>Indossa</button>;
   return (
     <select className="input tv-mini ogg-dove" value="" disabled={busy} aria-label={`Indossa ${x.nome}: dove`} title="Scegli dove indossarlo: occupa tutti gli slot dell'alternativa"

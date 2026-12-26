@@ -21,3 +21,7 @@
 .ogg-albero .ab-riga { padding-left: calc(6px + var(--livello, 0) * 16px); }
 .ogg-ramo { flex: 0 0 auto; width: 1em; text-align: center; }
 .ogg-comportamento { border: 1px dashed var(--line-strong); }
+
+/* le promesse di un'opera (D682): il testo e il ✕ sulla prima riga, qualità, potenza e difetto sotto */
+.ogg-promessa { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ogg-promessa-dati { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: start; }

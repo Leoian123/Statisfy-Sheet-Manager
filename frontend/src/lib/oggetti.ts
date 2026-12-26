@@ -33,8 +33,8 @@ export function tolteIndossando(x: IstanzaOggetto, alternativa: number, oggetti:
   return oggetti.filter((o) => o.id !== x.id && o.indossata.some((s) => voluti.has(s)));
 }
 
-/** D10, D30: i requisiti non raggiunti da leggere, «Livello 3 / 5 · STR 12 / 15»; "" se li raggiunge tutti. Non
- *  vietano nulla: si mostrano soltanto. */
+/** D649: i requisiti non raggiunti da leggere, «Livello 3 / 5 · STR 12 / 15»; "" se li raggiunge tutti. Finché ne manca
+ *  uno l'oggetto non si indossa. */
 export function requisitiMancantiTesto(x: IstanzaOggetto): string {
   return (x.requisiti_mancanti ?? []).map((r) => `${r.codice} ${nf(r.attuale)} / ${nf(r.richiesto)}`).join(" · ");
 }
@@ -44,9 +44,10 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
   const req = requisitiMancantiTesto(x);
   return [
     x.nome + (x.quantita > 1 ? ` ×${x.quantita}` : ""), x.descrizione,
+    x.opera?.qualita ? `Qualità: ${x.opera.qualita.nome}` : "",
     x.slot?.length ? `Si indossa: ${slotTesto(x.slot, slot)}` : "",
     x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "",
-    req ? `Requisiti non raggiunti (non vietano nulla): ${req}` : "",
+    req ? `Non si può equipaggiare: ${req}` : "",
     ...(x.concede ?? []).map((t) => `Dà: ${t}`),
     x.uso ? `Uso: ${x.uso.nome}${x.uso.grado != null ? ` · grado ${x.uso.grado}` : ""}${x.uso.consuma ? " · consuma 1" : ""} · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}` : "",
     x.peso != null ? `Peso ${nf(x.peso)} kg` : "",

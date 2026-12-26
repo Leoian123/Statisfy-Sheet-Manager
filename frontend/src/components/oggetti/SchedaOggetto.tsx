@@ -13,6 +13,7 @@ import type { IstanzaOggetto, SlotDef } from "../../api/types";
 import { rarityKey } from "../../lib/format";
 import { NOMI_MODO, type ParteLetta } from "../../api/oggettoParti";
 import { requisitiMancantiTesto, slotTesto } from "../../lib/oggetti";
+import { testoPromessa } from "../../lib/opere";
 import { RivelaA } from "../visione/RivelaA";
 import "../../styles/scheda-oggetto.css";
 
@@ -84,6 +85,12 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
               <span className={`chip${x.indossata.length ? " good" : ""}`}>{x.indossata.length ? "Indossato" : "Nella borsa"}</span>
               {x.archiviato && <span className="chip muted">Archiviato nel catalogo</span>}
             </div>
+            {x.opera && x.opera.promesse.length > 0 && (
+              <section>
+                <h4 className="so-sez" title="La qualità è la più bassa fra le promesse">Com'è fatto{x.opera.qualita ? ` · ${x.opera.qualita.nome}` : ""}</h4>
+                <ul className="so-lista">{x.opera.promesse.map((p) => <li key={p.id}>{testoPromessa(p)}</li>)}</ul>
+              </section>
+            )}
             {effetti.length > 0 && (
               <section>
                 <h4 className="so-sez">Effetti</h4>
@@ -102,11 +109,12 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
             {req && (
               <section>
                 <h4 className="so-sez">Requisiti</h4>
-                <p className="so-req">Non raggiunti (non vietano nulla, giudica il Master): {req}</p>
+                <p className="so-req">{x.indossata.length ? "Non li raggiunge più: se lo toglie, non può rimetterlo" : "Non si può ancora equipaggiare"}: {req}</p>
               </section>
             )}
             <section className="so-piede">
               <Riga k="Dove">{dove}</Riga>
+              {x.opera?.base && x.opera.base !== x.nome && <Riga k="Nato da">{x.opera.base}</Riga>}
               {x.slot && x.slot.length > 0 && <Riga k="Si indossa">{slotTesto(x.slot, slot)}</Riga>}
               <Riga k="Peso">{x.peso != null ? `${nf(x.peso)} kg` : "non noto"}</Riga>
               <Riga k="Valore">{x.valore != null ? `${nf(x.valore)} corone` : "non noto"}</Riga>

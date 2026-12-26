@@ -5,7 +5,7 @@ from typing import Literal
 
 from .base import Forma, campo, forse
 from .comuni import SlotKey
-from .scheda import Character, IstanzaOggetto, SlotDef, UsoOggetto
+from .scheda import Character, IstanzaOggetto, OperaDi, SlotDef, UsoOggetto
 from .tempo import TipoPortatore
 from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta, ValeSe
 
@@ -26,6 +26,22 @@ class RequisitoOggetto(Forma):
     statistica_id: int
     codice: str
     valore: float
+
+
+class QualitaDef(Forma):
+    """Un gradino della scala delle qualità (D647, D648)."""
+    id: int
+    nome: str
+    descrizione: str
+    ordine: int
+    punti_minimi: float | None = campo("da quanti punti di un lavoro si raggiunge; vuoto = senza un minimo")
+    moltiplicatore: float = campo("quanto conta sulla potenza di una promessa")
+    archiviata: bool
+
+
+class SezQualita(Forma):
+    id: int = forse()
+    qualita: list[QualitaDef] = campo("dalla peggiore alla migliore")
 
 
 class DefinizioneOggettoEffettivi(Forma):
@@ -63,6 +79,22 @@ class DefinizioneOggetto(Forma):
                                            "«quando vale» (D164); l'uso (D166)")
     statistiche: list[StatisticaFonte] = forse()
     uso: UsoOggetto | None = forse()
+    opera: OperaDi | None = forse("D682: da dove viene e com'è riuscita, se è un'opera; vuoto = è del catalogo")
+
+
+class SezOpere(Forma):
+    """Le opere (D682): oggetti creati da qualcuno, fuori dall'elenco del catalogo."""
+    id: int = forse()
+    opere: list[DefinizioneOggetto]
+    qualita: list[QualitaDef]
+    note: list[str] = forse()
+
+
+class OggettiIstanzeRielaboraEsito(Forma):
+    id: int = campo("la copia rielaborata")
+    oggetto_id: int = campo("l'opera che è diventata")
+    a: IstanzeDi
+    note: list[str]
 
 
 class SezOggettiStatistiche(Forma):

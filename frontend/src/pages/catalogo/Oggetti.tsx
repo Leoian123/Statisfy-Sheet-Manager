@@ -332,7 +332,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
           <div className="row"><button type="button" className="btn" disabled={m.slot.length >= dati.slot.length} onClick={() => set({ slot: [...m.slot, []] })}>＋ Alternativa di slot</button></div>
         </fieldset>
         <fieldset className="ab-largo ab-gruppo">
-          <legend className="label" title="Si calcolano e si mostrano; non vietano">Requisiti · {[livello != null ? `Livello ${livello}` : "", ...m.requisiti.filter((r) => r.statistica_id).map((r) => `${dati.statistiche.find((s) => String(s.id) === r.statistica_id)?.codice ?? "?"} ${r.valore}`)].filter(Boolean).join(" · ") || "nessuno"}</legend>
+          <legend className="label" title="Chi non li raggiunge tutti non lo equipaggia">Requisiti · {[livello != null ? `Livello ${livello}` : "", ...m.requisiti.filter((r) => r.statistica_id).map((r) => `${dati.statistiche.find((s) => String(s.id) === r.statistica_id)?.codice ?? "?"} ${r.valore}`)].filter(Boolean).join(" · ") || "nessuno"}</legend>
           <Campo label="Livello" title="Vuoto = nessun requisito di livello">
             <input className="input num" inputMode="numeric" value={m.livello} placeholder="—" onChange={(e) => set({ livello: e.target.value })} />
           </Campo>

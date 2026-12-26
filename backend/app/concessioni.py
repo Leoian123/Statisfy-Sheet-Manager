@@ -98,6 +98,7 @@ from sqlalchemy.orm import Session
 from .portatore import e_portatore, Portatore
 from . import abilita as AB
 from . import anello_commercio
+from . import catalogo
 from . import consegne as CG
 from . import insight as INS
 from . import memo
@@ -605,6 +606,9 @@ def valide(db: Session, fonte: Voce | FonteEsterna, righe: Any) -> list[dict]:
                                        f"mantiene («vincolata»); «{ogg.nome}» non può essere consegnata.")
         if oid in visti:
             raise ConcessioneNonValida(f"Concessioni: «{ogg.nome}» compare due volte. Tienine una sola.")
+        if isinstance(fonte, Voce) and catalogo.e_opera(ogg) and not catalogo.e_opera(fonte):
+            raise ConcessioneNonValida(f"Concessione: «{ogg.nome}» è un'opera, un oggetto del tavolo: una voce del "
+                                       "catalogo non la concede (D682).")
         visti.add(oid)
         if ogg.tipo == "abilita" and db.get(Abilita, oid) is None or ogg.tipo == "status" and db.get(Status, oid) is None:
             raise ConcessioneNonValida("Concessione: la voce indicata non è completa nel catalogo.")
@@ -809,7 +813,8 @@ def per_editor(db: Session) -> dict:
           for v in db.scalars(select(Voce).join(Status, Status.voce_id == Voce.id).order_by(Voce.nome_norm))]
     # D170: anche gli oggetti del catalogo, che si consegnano una volta con la quantità
     og = [{"id": v.id, "nome": v.nome, "archiviata": v.stato == "archiviata"}
-          for v in db.scalars(select(Voce).where(Voce.tipo == "oggetto").order_by(Voce.nome_norm))]
+          for v in db.scalars(select(Voce).where(Voce.tipo == "oggetto",
+                                                   Voce.nome_norm.not_like(f"%{catalogo.SEGNO_OPERA}%")).order_by(Voce.nome_norm))]
     return {"abilita": ab, "status": st, "oggetti": og}
 
 

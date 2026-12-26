@@ -33,7 +33,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D535 (revisione 0135): gli elenchi del mondo che il Master cura (app/elenchi.py)
               "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze",
               # D610, D632 (revisione 0154): una voce del guadagno, la lettura del registro con la formula come dato
-              "voce_guadagno")
+              "voce_guadagno",
+              # D647, D682 (revisione 0158): un gradino della scala delle qualità di ciò che si crea
+              "qualita")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -1299,8 +1301,8 @@ class Oggetto(ConRarita, Base):
     - `peso` (kg) e `durabilita_max`: dati mostrati, regole in seguito (D167). Vuoti = non definiti.
     - `impilabile`: le copie dello stesso portatore stanno in una sola istanza con una quantità (D163). Un oggetto con
       le cariche sull'istanza non si impila (D204, CHECK `impilabile_cariche`, revisione 0055): ogni copia ha le sue.
-    - `livello_richiesto`: il requisito di livello; vuoto = nessuno. I requisiti si calcolano e si mostrano, non
-      vietano (D10, D30).
+    - `livello_richiesto`: il requisito di livello; vuoto = nessuno. Chi non raggiunge i requisiti non lo indossa
+      (D649).
     - **L'uso** (D165, D166, D174; pacchetto B): `uso_id` = l'abilità del catalogo che usare l'oggetto esegue (bere
       la pozione, colpire con l'arma, leggere la pergamena: un'attiva, una skill o un incantesimo), con la sua
       meccanica, i suoi costi, la sua ricarica e i suoi bersagli; vuoto = non si usa. `uso_grado` (D174): il grado a
@@ -1474,6 +1476,62 @@ class PngIncontrato(Base):
     ora: Mapped[int] = mapped_column(Integer, nullable=False)
     modo: Mapped[str] = mapped_column(String(10), nullable=False)
     created_at: Mapped[str] = istante()
+
+
+class Qualita(Base):
+    """**Un gradino della scala delle qualità** di ciò che si crea (D647, D648, D665; revisione 0158). Il nome è della
+    voce; `ordine` è il posto nella scala (0 = la peggiore); `punti_minimi` = da quanti punti del lavoro si raggiunge
+    (vuoto = senza un minimo); `moltiplicatore` = quanto conta sulla potenza di una promessa. Solo app/qualita.py la
+    legge e la scrive."""
+    __tablename__ = "qualita"
+    __table_args__ = (
+        CheckConstraint("ordine >= 0", name="ordine"),
+        CheckConstraint("punti_minimi IS NULL OR punti_minimi >= 0", name="punti_minimi"),
+        CheckConstraint("moltiplicatore >= 0", name="moltiplicatore"),
+    )
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    punti_minimi: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    moltiplicatore: Mapped[float] = mapped_column(Float, nullable=False, default=1, server_default="1")
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Opera(Base):
+    """**Un oggetto creato da qualcuno** (D682, revisione 0158): i suoi numeri stanno nella riga di `oggetto` indicata
+    da `oggetto_id`, che nasce copiando la base; qui c'è da dove viene.
+    - `base_id`: l'oggetto del catalogo da cui è nata, mai un'altra opera (D683: vale come la sua base se chi la dà la
+      sceglie); vuota = non viene da un oggetto del catalogo (D644).
+    - `fatta_da_id`: il portatore che l'ha fatta; vuoto = non detto, o non c'è più.
+    Un oggetto con la sua riga qui non è del catalogo del Master: non si elenca con gli altri, non si esporta e non esce
+    dal tesoro. Solo app/opere.py la scrive."""
+    __tablename__ = "opera"
+    __table_args__ = (CheckConstraint("base_id IS NULL OR base_id <> oggetto_id", name="base"),)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), primary_key=True)
+    base_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None, index=True)
+    fatta_da_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    created_at: Mapped[str] = istante()
+
+
+class OperaPezzo(Base):
+    """**Una promessa di un'opera** e com'è riuscita (D648, D665; revisione 0158). `promessa` è il testo, scritto come
+    si parla in bottega (D685); `qualita_id` è la qualità **prima** del difetto, che si toglie in lettura: tolto il
+    difetto torna da sola quella di prima (D665); `potenza` = la sua potenza (vuota = non detta); `difetto_id` = la
+    passiva del catalogo che la indebolisce (D647). Solo app/opere.py la scrive."""
+    __tablename__ = "opera_pezzo"
+    __table_args__ = (
+        UniqueConstraint("opera_id", "ordine"),
+        CheckConstraint("ordine >= 0", name="ordine"),
+        CheckConstraint("potenza IS NULL OR potenza >= 0", name="potenza"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    opera_id: Mapped[int] = mapped_column(ForeignKey("opera.oggetto_id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    promessa: Mapped[str] = mapped_column(Text, nullable=False)
+    qualita_id: Mapped[int] = mapped_column(ForeignKey("qualita.voce_id"), index=True)
+    potenza: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    difetto_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
 
 
 class OggettoIstanza(Base):

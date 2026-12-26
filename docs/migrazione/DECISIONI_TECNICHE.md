@@ -3805,6 +3805,22 @@ D651; precisa D163 per ciò che si crea e supera in parte D662-T. Il resto del m
 
 ---
 
+## D682-T — Come sono salvate le opere, e i requisiti che vietano
+
+Realizza **D682**, **D649**, **D647** e **D665**. L'autore ha approvato le tabelle di [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/12: «Sì, comincia»);
+qui c'è solo il primo blocco. Revisione `0158`.
+
+- **`opera`** sta accanto alla sua riga di `oggetto` (stesso id) e dice da quale base nasce e chi l'ha fatta. **`opera_pezzo`** ha una riga per
+  promessa: testo, qualità prima del difetto, potenza, difetto. La qualità dell'opera e quella di adesso si calcolano, non si salvano.
+- **`qualita`** è un tipo di voce del catalogo con un ordine, i punti da cui si raggiunge e quanto conta sulla potenza. I valori di partenza sono di A6.
+- **I requisiti si controllano in un punto solo**, quando si indossa (`oggetti.indossa`): risponde 422 e dice che cosa manca. Il confronto è quello
+  di D177 e D186.
+- **Una voce del catalogo non può concedere un'opera**, perché le opere non si esportano.
+- *Da fare.* Offerte e scambi non propongono ancora un'opera al posto della sua base (D683).
+- *Test.* `tests/test_opere.py`, `frontend/tests/opere.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

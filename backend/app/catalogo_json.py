@@ -74,7 +74,8 @@ TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "statu
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
           "scala_reputazione", "calendario", "preset", "tipo_legame", "rarita", "slot",
           "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze",
-          "voce_guadagno")  # D610 (revisione 0154)
+          "voce_guadagno",  # D610 (revisione 0154)
+          "qualita")  # D647 (revisione 0158)
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -156,6 +157,7 @@ FUORI = frozenset((
     "pressione", "pressione_ritocco",  # D607 (revisione 0153): la pressione dei mercati e le sue correzioni
     "costo_medio",  # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
     "innesco_mercato", "innesco_misura",  # D641 (revisione 0156): ciò che un evento concede ai luoghi, come l'innesco
+    "opera", "opera_pezzo",  # D682 (revisione 0158): ciò che si crea al tavolo; le loro voci non si esportano
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 
@@ -354,7 +356,8 @@ class _Esporta:
 
     def voci(self, ids: list[int] | None = None) -> list[dict]:
         v = _t("voce")
-        q = select(v).where(v.c.tipo.not_in(TIPI_FUORI))
+        q = select(v).where(v.c.tipo.not_in(TIPI_FUORI),
+                            v.c.id.not_in(select(_t("opera").c.oggetto_id)))  # D682: le opere sono del tavolo
         if ids is not None:
             q = q.where(v.c.id.in_(ids))
         righe_voce = list(self.db.execute(q).mappings())
