@@ -270,7 +270,7 @@ livello, le mosse della prova sopra (il veleno cresce con l'arma). Script `nemic
 
 - **La vita giusta raddoppia a ogni rarità, come l'arma. Il danno giusto no**: cresce col livello, come la vita dei personaggi. Oggi un numero solo (`esponente_rarita`, 3) moltiplica tutti
   e due per 8, 27, 64, 125: nessun valore di quel numero li sistema insieme.
-- **Oggi fino al 24 i nemici sono innocui, dal 25 impossibili da soli** (0 vittorie su 200 fino al 120; al 200 solo l'agile, 2%).
+- **Oggi fino al 24 si vince sempre (al 10 in circa 7 turni con il 70% della vita, al 24 in circa 10 con metà), dal 25 da soli è impossibile** (0 vittorie su 200 fino al 120; al 200 solo l'agile, 2%).
 - **Nemmeno il gruppo basta**: quattro personaggi contro un nemico solo della scala di oggi vincono il 43% delle volte al 25 (3 caduti su 4), il 50% al 40, mai al 60 e al 120, il 23% al 200.
   Al 24 lo stesso gruppo vince sempre, in due o tre round, senza caduti.
 
