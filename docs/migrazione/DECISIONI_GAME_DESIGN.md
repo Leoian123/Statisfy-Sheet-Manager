@@ -6651,6 +6651,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 > **Precisata da D670 e D671.** Una promessa mantenuta sblocca la sua ricetta, e una ricetta si può migliorare.
 >
 > **Precisata da D688.** Chi è del mestiere lo dice il grado, non la classe.
+>
+> **Precisata da D691.** Una ricetta passa con un'offerta, e chi la riceve la può insegnare.
 
 - **Una ricetta è una richiesta di creazione che ha sempre esito positivo**, se si rispettano materiali e passi: chi la
   conosce preme un bottone e ottiene l'oggetto a qualità base.
@@ -7237,5 +7239,15 @@ L'autore (26/12), su tre domande. Precisa D644, D663, D669 e D670.
 - **È del mestiere chi ha l'abilità del pezzo sopra il grado III**: «Dall'abilità, si è del mestiere quando almeno è superiore a 3». Da lì il
   bottone di una ricetta riesce sempre; sotto, con la ricetta si lavora a mano e si può fallire. La classe conta solo se la ricetta la chiede.
 - **Chi riesce in un pezzo con un'abilità che non ha, la impara al grado I.** Tira come un grado I; se il pezzo va male non impara niente.
+
+---
+
+## D691 — Una ricetta si vende e si insegna con un'offerta
+
+L'autore (26/12), su due domande. Precisa D644 e D670.
+
+- **Chi sa una ricetta la mette in un'offerta come un oggetto**, regalata o a un prezzo. Chi accetta la sa; chi l'ha data la sa ancora.
+- **Non serve l'ok del Master**: ha già approvato la ricetta quando è nata (D644).
+- **Chi la riceve la può insegnare a sua volta**, a chi vuole. Venduta una volta, non è più un segreto di chi l'ha inventata.
 
 ---

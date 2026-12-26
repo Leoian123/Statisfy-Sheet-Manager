@@ -23,11 +23,11 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, oggetti, opere, pezzi as PZ, portatore as PT, qualita as QU
+from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, oggetti, opere, pezzi as PZ, png_nomi, portatore as PT, qualita as QU
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Abilita, Classe, Oggetto, Opera, Statistica, User, Voce
+from ..models import Abilita, Character, Classe, Npc, Oggetto, Opera, Statistica, User, Voce
 from .oggetti import Corpo, Numero, PortatoreIn, RequisitoIn, Testo, Tipo, _fai, _portatore
 
 catalogo = APIRouter(prefix="/api/catalogo", tags=["lavoro"], dependencies=[Depends(require_master)])
@@ -263,7 +263,11 @@ def _visto(db: Session, user: User, rif: PortatoreIn):
 
 @router.get("/conoscenza", responses=RISP.forma(RISP.SaFare))
 def conoscenza(tipo: Tipo = Query(), id: int = Query(), user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return LV.sa_fare(db, _visto(db, user, PortatoreIn(tipo=tipo, id=id)))
+    chi = _visto(db, user, PortatoreIn(tipo=tipo, id=id))
+    if _master(user):
+        return LV.sa_fare(db, chi)
+    noti = png_nomi.Nomi(db, chi if isinstance(chi, Character) else None)  # D508: il PNG con il nome che il PG conosce
+    return LV.sa_fare(db, chi, lambda x: noti(x) if isinstance(x, Npc) else x.name)
 
 
 @router.post("/conoscenza", status_code=201, responses=RISP.forma(RISP.SaFare, 201), dependencies=[Depends(require_master)])

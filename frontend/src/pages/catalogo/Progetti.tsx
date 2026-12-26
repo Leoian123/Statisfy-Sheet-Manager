@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { lavoroApi, type ProgettoDef, type SezPezzi } from "../../api/lavoro";
 import { Attesa, Azioni, Campo, Elenco, NotaCopia, Scheda, useBozza, useScelta, useSezione, type Fai } from "../../components/catalogo/Comuni";
-import { RigheMateriali, RigheVoci, Togli, opzioni } from "../../components/lavoro/Righe";
+import { CampiProgetto, CampiRicetta } from "../../components/lavoro/Campi";
+import { RigheVoci, opzioni } from "../../components/lavoro/Righe";
 import { SceltaRicerca } from "../../components/SceltaRicerca";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
@@ -41,7 +42,6 @@ function Modulo({ progetto, modello, dati, busy, errore, fai, chiudi, creato, du
   const [m, setM] = useState<BozzaProgetto>(() => (modello && !progetto ? { ...bozzaProgetto(modello), nome: `${modello.nome} (nuovo)`, opera: "", deriva: String(modello.id) } : bozzaProgetto(progetto)));
   const bozza = useBozza("progetti", progetto?.id ?? "nuova", m, setM);
   const set = (p: Partial<BozzaProgetto>) => setM((x) => ({ ...x, ...p }));
-  const requisito = (i: number, p: Partial<BozzaProgetto["requisiti"][number]>) => set({ requisiti: m.requisiti.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const corpo = corpoProgetto(m);
   const fermo = !!progetto?.usato;
   const s = dati.scelte;
@@ -64,46 +64,14 @@ function Modulo({ progetto, modello, dati, busy, errore, fai, chiudi, creato, du
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} /></Campo>
         <Campo label="Descrizione" largo><textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} /></Campo>
         <fieldset className="lv-campi ab-largo" disabled={fermo}>
-          <label className="row small ab-largo"><input type="checkbox" checked={m.rielabora} onChange={(e) => set({ rielabora: e.target.checked })} /> Rielabora un oggetto che qualcuno ha già</label>
-          {!m.rielabora && <div className="field ab-largo"><span className="label">Oggetto di base</span>
-            <SceltaRicerca label="Oggetto di base" opzioni={opzioni(s.oggetti)} value={m.oggetto} disabled={fermo} placeholder="Scegli l'oggetto…" onChange={(oggetto) => set({ oggetto })} /></div>}
-          <Campo label="Ambizione" title="Decide la difficoltà, la fatica e quanto possono pesare le promesse tutte insieme">
-            <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
-              <option value="">— scegli —</option>{s.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></Campo>
-          {!m.rielabora && <Campo label="Quanti ne escono"><input className="input num" inputMode="numeric" value={m.quanti} onChange={(e) => set({ quanti: e.target.value })} /></Campo>}
-          <Campo label="Livello richiesto" title="Vuoto = quello dell'oggetto di base">
-            <input className="input num" inputMode="numeric" value={m.livello} placeholder="dalla base" onChange={(e) => set({ livello: e.target.value })} /></Campo>
-          <RigheVoci legenda="Pezzi" title="Ogni pezzo è una promessa e si lavora per conto suo" voci={m.pezzi} set={(pezzi) => set({ pezzi })} max={20} aggiungi="＋ Pezzo"
-                     scelte={opzioni(dati.pezzi.filter((p) => !p.archiviato || m.pezzi.includes(String(p.id))))} />
-          <fieldset className="ab-largo ab-gruppo">
-            <legend className="label" title="Nessuna riga = quelli dell'oggetto di base. Chiedere meno rende il lavoro più difficile">Requisiti dell'oggetto finito</legend>
-            {m.requisiti.map((r, i) => (
-              <div key={i} className="lv-riga">
-                <select className="input" value={r.statistica_id} aria-label={`Statistica del requisito ${i + 1}`} onChange={(e) => requisito(i, { statistica_id: e.target.value })}>
-                  <option value="">— statistica —</option>{s.statistiche.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
-                <input className="input num" inputMode="decimal" value={r.valore} aria-label={`Valore del requisito ${i + 1}`} onChange={(e) => requisito(i, { valore: e.target.value })} />
-                <Togli che={`il requisito ${i + 1}`} onClick={() => set({ requisiti: m.requisiti.filter((_, j) => j !== i) })} />
-              </div>
-            ))}
-            <div className="row"><button type="button" className="btn" onClick={() => set({ requisiti: [...m.requisiti, { statistica_id: "", valore: "" }] })}>＋ Requisito</button></div>
-          </fieldset>
-          <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} title="Quelli della base: si consumano quando il lavoro si apre. Ogni pezzo ha i suoi" />
+          <CampiProgetto m={m} set={set} scelte={s} fermo={fermo}>
+            <RigheVoci legenda="Pezzi" title="Ogni pezzo è una promessa e si lavora per conto suo" voci={m.pezzi} set={(pezzi) => set({ pezzi })} max={20} aggiungi="＋ Pezzo"
+                       scelte={opzioni(dati.pezzi.filter((p) => !p.archiviato || m.pezzi.includes(String(p.id))))} />
+          </CampiProgetto>
           <div className="field ab-largo"><span className="label">Deriva da</span>
             <SceltaRicerca label="Deriva da" opzioni={opzioni(dati.progetti.filter((p) => p.id !== progetto?.id))} value={m.deriva} disabled={fermo} vuota="nessuno" placeholder="nessuno" onChange={(deriva) => set({ deriva })} /></div>
         </fieldset>
-        <fieldset className="ab-largo ab-gruppo">
-          <legend className="label" title="Chi conosce questo progetto deve avere questo grado e questa classe per usarlo. Vuoti = chiunque lo conosca">Come ricetta</legend>
-          <div className="lv-campi">
-            <Campo label="Grado richiesto" title={progetto?.mestiere_nome ? `In «${progetto.mestiere_nome}», l'abilità del primo pezzo` : "Nell'abilità del primo pezzo"}>
-              <input className="input num" inputMode="numeric" value={m.grado} placeholder={progetto?.grado_suggerito ? `consigliato ${progetto.grado_suggerito}` : "nessuno"} onChange={(e) => set({ grado: e.target.value })} /></Campo>
-            <div className="field"><span className="label">Classe richiesta</span>
-              <SceltaRicerca label="Classe richiesta" opzioni={opzioni(s.classi)} value={m.classe} vuota="nessuna" placeholder="nessuna" onChange={(classe) => set({ classe })} /></div>
-            <Campo label="Qualità che ne esce"><select className="input" value={m.qualita} onChange={(e) => set({ qualita: e.target.value })}>
-              <option value="">quella di base</option>{s.qualita.map((q) => <option key={q.id} value={q.id}>{q.nome}</option>)}</select></Campo>
-            {!!progetto?.opere.length && !m.rielabora && <Campo label="Che cosa ne esce" title="Ogni copia fatta con la ricetta è questo oggetto"><select className="input" value={m.opera} onChange={(e) => set({ opera: e.target.value })}>
-              <option value="">nasce la prossima volta</option>{progetto.opere.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}</select></Campo>}
-          </div>
-        </fieldset>
+        <CampiRicetta m={m} set={set} scelte={s} progetto={progetto} />
         <Azioni esiste={!!progetto} archiviata={!!progetto?.archiviato} busy={busy} guasto={typeof corpo === "string" ? corpo : ""} errore={errore} sporco={bozza.sporco}
                 onDuplica={progetto ? () => duplica(progetto.id) : undefined}
                 onArchivia={() => { if (progetto) void fai(() => lavoroApi.modificaProgetto(progetto.id, { archiviato: !progetto.archiviato })); }} />

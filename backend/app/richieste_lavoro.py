@@ -1,0 +1,432 @@
+"""**L'artigiano propone, il Master approva** (D644, D645, D664, D666): due tipi di richiesta di decisione (D13).
+
+- `lavoro`: un giocatore, per un suo personaggio, propone un progetto: da che cosa parte, che cosa promette, con quale
+  ambizione. Scrive le parole e ciò che sa; ciò che lascia vuoto (l'abilità di una promessa, l'oggetto di base) lo mette
+  il Master. Accettata, i pezzi nuovi e il progetto nascono nel catalogo e il personaggio ne ha il preset: da lì ci lavora
+  quanto vuole senza chiedere di nuovo. Rifiutata, nel catalogo non resta niente.
+- `ricetta`: chi ha già fatto un progetto con le sue mani chiede di farne una ricetta. Il Master dice che cosa serve per
+  usarla e che qualità ne esce. Accettata, il personaggio la sa: la rifà col bottone, e la può insegnare con un'offerta (D691).
+
+Difficoltà e difetto di un pezzo e il grado richiesto li scrive solo il Master (D645, D663). Il giocatore indica soltanto ciò
+che il suo personaggio conosce o ha in borsa; il resto lo dice a parole. Se parte da un oggetto di cui non ha il preset il
+Master lo legge, e giudica lui (D10). Pezzi e progetti li scrive app/pezzi.py, ciò che si sa app/conoscenza.py.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import al_posto, catalogo, conoscenza as CO, conti_lavoro as C, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA
+from .models import Character, Lavoro, Opera, Progetto, Ticket, User, Voce
+
+LAVORO, RICETTA = "lavoro", "ricetta"
+Testo = Field("", max_length=4000)
+
+
+class RichiestaNonValida(decisioni.DecisioneNonValida):
+    pass
+
+
+class NonPermesso(PermissionError):
+    pass
+
+
+# ---------------------------------------------------------------- il contenuto
+
+class _Corpo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class MaterialeProposto(_Corpo):
+    oggetto_id: int
+    quantita: int = Field(1, ge=1, le=oggetti.QUANTITA_MAX)
+
+
+class EffettoProposto(_Corpo):
+    cosa: Literal[PZ.EFFETTI]
+    statistica_id: int | None = None
+    abilita_id: int | None = None
+    valore: float | None = Field(None, gt=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
+
+
+class RequisitoProposto(_Corpo):
+    statistica_id: int
+    valore: float = Field(gt=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
+
+
+class PromessaProposta(_Corpo):
+    """Un pezzo del catalogo (`pezzo_id`) oppure uno nuovo, con il suo nome. Abilità o statistica vuote = le dice il Master."""
+    pezzo_id: int | None = None
+    nome: str = Field("", max_length=120)
+    descrizione: str = Testo
+    abilita_id: int | None = None
+    statistica_id: int | None = None
+    ausiliarie: list[int] = Field([], max_length=PZ.AUSILIARIE_MAX)
+    difficolta: float | None = Field(None, ge=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
+    difetto_id: int | None = None
+    deriva_da_id: int | None = None
+    effetti: list[EffettoProposto] = Field([], max_length=PZ.EFFETTI_MAX)
+    materiali: list[MaterialeProposto] = Field([], max_length=PZ.MATERIALI_MAX)
+
+    @model_validator(mode="after")
+    def _una_sola(self):
+        self.nome = " ".join(self.nome.split())
+        if (self.pezzo_id is None) == (not self.nome):
+            raise ValueError("ogni promessa è un pezzo che c'è già oppure uno nuovo, con il suo nome")
+        if self.pezzo_id is not None and self.model_fields_set - {"pezzo_id", "nome"} and self != PromessaProposta(pezzo_id=self.pezzo_id):
+            raise ValueError("un pezzo che c'è già resta com'è")
+        return self
+
+    def campi(self) -> dict:
+        """Ciò che ne scrive app/pezzi.py; un'abilità o una statistica ancora da dire non c'è."""
+        d = self.model_dump(exclude={"pezzo_id", "nome", "descrizione"})
+        return {k: v for k, v in d.items() if v is not None or k not in ("abilita_id", "statistica_id")}
+
+
+class ContenutoLavoro(_Corpo):
+    pg_id: int
+    nome: str = Field(min_length=1, max_length=120)
+    descrizione: str = Testo
+    rielabora: bool = False
+    oggetto_id: int | None = None  # vuoto, se non rielabora = lo dice il Master
+    rarita_id: int
+    livello_richiesto: int | None = Field(None, ge=1, le=9999)
+    quanti: int = Field(1, ge=1, le=PZ.COPIE_MAX)
+    grado_richiesto: int | None = Field(None, ge=1, le=PZ.GRADO_MAX)
+    deriva_da_id: int | None = None
+    pezzi: list[PromessaProposta] = Field(min_length=1, max_length=PZ.PEZZI_MAX)
+    requisiti: list[RequisitoProposto] = Field([], max_length=50)
+    materiali: list[MaterialeProposto] = Field([], max_length=PZ.MATERIALI_MAX)
+
+    @model_validator(mode="after")
+    def _coerente(self):
+        self.nome = " ".join(self.nome.split())
+        if not self.nome:
+            raise ValueError("dai un nome al progetto")
+        if self.rielabora and (self.oggetto_id is not None or self.quanti != 1):
+            raise ValueError("chi rielabora parte da una copia che ha già, una sola")
+        nomi = [catalogo.norm(p.nome) for p in self.pezzi if p.pezzo_id is None]
+        if len(set(nomi)) != len(nomi):
+            raise ValueError("due promesse nuove hanno lo stesso nome")
+        return self
+
+    def campi(self) -> dict:
+        return self.model_dump(include={"oggetto_id", "rarita_id", "livello_richiesto", "quanti", "grado_richiesto",
+                                        "deriva_da_id", "requisiti", "materiali"})
+
+
+class ContenutoRicetta(_Corpo):
+    pg_id: int
+    progetto_id: int
+    grado_richiesto: int | None = Field(None, ge=1, le=PZ.GRADO_MAX)
+    classe_id: int | None = None
+    qualita_id: int | None = None
+    opera_id: int | None = None
+
+
+# ---------------------------------------------------------------- ciò che il giocatore può indicare
+
+def _suo(db: Session, user: User, pg_id: int) -> Character:
+    pg = db.get(Character, pg_id)
+    if pg is None or pg.owner_id != user.id:  # di un personaggio non suo non deve sapere nulla
+        raise NonPermesso()
+    return pg
+
+
+def _pg(db: Session, pg_id: int) -> Character:
+    pg = db.get(Character, pg_id)
+    if pg is None:
+        raise RichiestaNonValida("Il personaggio non c'è più: rifiuta la richiesta.")
+    return pg
+
+
+def _voci(db: Session, ids) -> list[dict]:
+    return [{"id": i, "nome": n} for i, n in db.execute(
+        select(Voce.id, Voce.nome).where(Voce.id.in_(set(ids)), Voce.stato != "archiviata").order_by(Voce.nome_norm))]
+
+
+def scelte(db: Session, user: User, pg_id: int) -> dict:
+    """Ciò che un giocatore può mettere in una proposta indicandolo: quello che il suo personaggio conosce, sa fare o ha con
+    sé. Il catalogo intero non si mostra: ciò che manca si scrive a parole, e lo sceglie il Master."""
+    pg = _suo(db, user, pg_id)
+    sa = CO.di(db, pg)
+    prog = [p for p in PZ.progetti(db, [k.progetto_id for k in sa if k.progetto_id is not None]) if not p["archiviato"]]
+    pz = [p for p in PZ.pezzi(db, [*(k.pezzo_id for k in sa if k.pezzo_id is not None),
+                                   *(x["id"] for p in prog for x in p["pezzi"])]) if not p["archiviato"]]
+    monete = {o.voce_id for o in oggetti.oggetti_valuta(db)}
+    materiali = {m["oggetto_id"] for x in (*prog, *pz) for m in x["materiali"]}
+    borsa = {i["oggetto_id"] for i in oggetti.di(db, pg)}
+    cose = (borsa | materiali | {p["oggetto_id"] for p in prog if p["oggetto_id"] is not None}) - monete
+    cose -= set(db.scalars(select(Opera.oggetto_id).where(Opera.oggetto_id.in_(cose))))
+    return {"abilita": _voci(db, [*(a["abilita_id"] for a in PA.di(db, pg)), *(p["abilita_id"] for p in pz),
+                                  *(a["id"] for p in pz for a in p["ausiliarie"])]),
+            "statistiche": _voci(db, [int(s) for s in PA.statistiche_di(db, pg)] + [p["statistica_id"] for p in pz]
+                                 + [r["statistica_id"] for p in prog for r in p["requisiti"]]),
+            "oggetti": _voci(db, cose), "rarita": [{"id": r["id"], "nome": r["nome"]} for r in C.scala()],
+            "pezzi": [{"id": p["id"], "nome": p["nome"], "effetti": [e["testo"] for e in p["effetti"]]} for p in pz],
+            "progetti": [{k: p[k] for k in ("id", "nome", "oggetto_id", "rarita_id", "livello_richiesto", "quanti", "pezzi",
+                                            "requisiti", "materiali")} for p in prog],
+            "ricette": sorted(da_chiedere(db, pg))}
+
+
+def _solo_cio_che_sa(db: Session, user: User, c: ContenutoLavoro) -> None:
+    s = {k: {x["id"] for x in v} for k, v in scelte(db, user, c.pg_id).items() if k != "ricette"}
+    if c.grado_richiesto is not None or any(p.difficolta is not None or p.difetto_id is not None for p in c.pezzi):
+        raise RichiestaNonValida("Difficoltà, difetti e grado richiesto li decide il Master.")
+    usati = {"oggetti": [c.oggetto_id, *(m.oggetto_id for x in (c, *c.pezzi) for m in x.materiali)],
+             "abilita": [x for p in c.pezzi for x in (p.abilita_id, *p.ausiliarie, *(e.abilita_id for e in p.effetti))],
+             "statistiche": [*(r.statistica_id for r in c.requisiti),
+                             *(x for p in c.pezzi for x in (p.statistica_id, *(e.statistica_id for e in p.effetti)))],
+             "pezzi": [x for p in c.pezzi for x in (p.pezzo_id, p.deriva_da_id)], "progetti": [c.deriva_da_id],
+             "rarita": [c.rarita_id]}
+    if any(x is not None and x not in s[k] for k, v in usati.items() for x in v):
+        raise RichiestaNonValida("Indica solo ciò che il personaggio conosce o ha con sé: il resto scrivilo a parole, e lo "
+                                 "sceglie il Master.")
+
+
+# ---------------------------------------------------------------- `lavoro`: il progetto proposto
+
+def _da_dire(c: ContenutoLavoro) -> list[str]:
+    """Ciò che il giocatore ha lasciato al Master e senza cui il progetto non nasce."""
+    out = [] if c.rielabora or c.oggetto_id is not None else ["l'oggetto di base"]
+    for p in c.pezzi:
+        manca = [n for n, v in (("l'abilità", p.abilita_id), ("la statistica", p.statistica_id)) if v is None]
+        if p.pezzo_id is None and manca:
+            out.append(f"{' e '.join(manca)} di «{p.nome}»")
+    return out
+
+
+def _controlla(db: Session, c: ContenutoLavoro) -> None:
+    """Ciò che app/pezzi.py rifiuterebbe, detto prima di scrivere."""
+    try:
+        campi = c.campi()
+        if not c.rielabora and c.oggetto_id is None:  # manca ancora: non è una rielaborazione
+            del campi["oggetto_id"], campi["quanti"]
+        PZ.controlla_progetto(db, {**campi, "pezzi": [p.pezzo_id for p in c.pezzi if p.pezzo_id is not None]})
+        for p in c.pezzi:
+            if p.pezzo_id is None:
+                PZ.controlla_pezzo(db, p.campi())
+    except PZ.PezzoNonValido as ex:
+        raise RichiestaNonValida(str(ex)) from None
+
+
+def _nomi_liberi(db: Session, c: ContenutoLavoro) -> None:
+    for tipo, nome in (("progetto", c.nome), *(("pezzo", p.nome) for p in c.pezzi if p.pezzo_id is None)):
+        if catalogo.trova(db, tipo, nome) is not None:
+            raise RichiestaNonValida(f"Nel catalogo c'è già un {tipo} «{nome}»: "
+                                     + ("cambia il nome." if tipo == "progetto" else "scegli quello, oppure cambia il nome."))
+
+
+def proponi_lavoro(db: Session, user: User, contenuto: dict, motivazione: str = "") -> Ticket:
+    c: ContenutoLavoro = decisioni._valida(decisioni._tipo(LAVORO), contenuto)  # type: ignore[assignment]
+    pg = _suo(db, user, c.pg_id)
+    _solo_cio_che_sa(db, user, c)
+    _controlla(db, c)
+    testo = f"{pg.name} propone un progetto: «{c.nome}»." + (f"\n\n{motivazione}" if motivazione else "")
+    return decisioni.proponi(db, LAVORO, c.model_dump(mode="json"), autore_tipo="giocatore", autore_id=user.id,
+                             titolo=f"Progetto: {c.nome} ({pg.name})", testo=testo[:5000], char_id=pg.id)
+
+
+def _esegui_lavoro(db: Session, tk: Ticket, c: ContenutoLavoro) -> dict:
+    pg = _pg(db, c.pg_id)
+    manca = _da_dire(c)
+    if manca:
+        raise RichiestaNonValida(f"Manca ancora {', '.join(manca)}: scrivilo accettando con modifiche.")
+    _nomi_liberi(db, c)
+    try:
+        ids = [p.pezzo_id if p.pezzo_id is not None else
+               PZ.crea_pezzo(db, p.nome, descrizione=p.descrizione, creata_da=tk.author_id, **p.campi()).voce_id for p in c.pezzi]
+        r = PZ.crea_progetto(db, c.nome, descrizione=c.descrizione, creata_da=tk.author_id, pezzi=ids, **c.campi())
+        CO.impara_progetto(db, pg, r.voce_id, CO.PRESET)
+    except oggetti.OggettoNonValido as ex:
+        raise RichiestaNonValida(str(ex)) from None
+    return {"progetto_id": r.voce_id, "nome": c.nome, "pezzi": ids, "pg_id": pg.id, "pg": pg.name}
+
+
+# ---------------------------------------------------------------- `ricetta`: la creazione che diventa una ricetta
+
+def _fatto_a_mano(db: Session, pg: Character, progetto_id: int) -> list[int]:
+    """Gli oggetti usciti dai lavori a mano di quel personaggio con quel progetto, confermati dal Master."""
+    return list(db.scalars(select(Opera.oggetto_id).join(Lavoro, Lavoro.id == Opera.lavoro_id)
+                           .where(Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id,
+                                  Lavoro.stato == "concluso", Lavoro.bottone.is_(False)).order_by(Opera.oggetto_id)))
+
+
+def _aperta(db: Session, pg_id: int, progetto_id: int) -> bool:
+    return any((t.contenuto or {}).get("progetto_id") == progetto_id for t in db.scalars(
+        select(Ticket).where(Ticket.decisione_tipo == RICETTA, Ticket.char_id == pg_id, Ticket.status.in_(decisioni.APERTE))))
+
+
+def da_chiedere(db: Session, pg: Character) -> set[int]:
+    """I progetti di cui il personaggio può chiedere la ricetta adesso."""
+    presi = [k.progetto_id for k in CO.di(db, pg) if k.come == CO.PRESET]
+    return {p["id"] for p in PZ.progetti(db, presi) if not p["archiviato"] and _fatto_a_mano(db, pg, p["id"])
+            and not _aperta(db, pg.id, p["id"])}
+
+
+def proponi_ricetta(db: Session, user: User, pg_id: int, progetto_id: int, motivazione: str = "") -> Ticket:
+    """I valori di partenza li mette il programma: il grado consigliato (A16), mai sopra quello di chi la inventa, che
+    altrimenti non potrebbe più lavorare al suo progetto; il resto com'è già scritto sul progetto."""
+    pg = _suo(db, user, pg_id)
+    k = CO.del_progetto(db, pg, progetto_id)
+    if k is None:
+        raise RichiestaNonValida("Il personaggio non conosce questo progetto.")
+    pr = PZ.progetti(db, [progetto_id])[0]
+    if k.come == CO.RICETTA:
+        raise RichiestaNonValida(f"{pg.name} sa già la ricetta «{pr['nome']}».")
+    if pr["archiviato"]:
+        raise RichiestaNonValida(f"«{pr['nome']}» è archiviato.")
+    if not _fatto_a_mano(db, pg, progetto_id):
+        raise RichiestaNonValida(f"Prima fai «{pr['nome']}» a mano: una ricetta nasce da una creazione riuscita.")
+    if _aperta(db, pg.id, progetto_id):
+        raise RichiestaNonValida(f"La ricetta di «{pr['nome']}» è già stata chiesta: aspetta il Master.")
+    grado = pr["grado_richiesto"]
+    if grado is None and pr["grado_suggerito"] is not None and pr["mestiere_id"] is not None:
+        grado = min(pr["grado_suggerito"], PA.grado_proprio(db, pg, pr["mestiere_id"])) or None
+    c = ContenutoRicetta(pg_id=pg.id, progetto_id=progetto_id, grado_richiesto=grado, classe_id=pr["classe_id"],
+                         qualita_id=pr["qualita_id"], opera_id=pr["opera_id"])
+    testo = f"{pg.name} vuole fare di «{pr['nome']}» una ricetta." + (f"\n\n{motivazione}" if motivazione else "")
+    return decisioni.proponi(db, RICETTA, c.model_dump(mode="json"), autore_tipo="giocatore", autore_id=user.id,
+                             titolo=f"Ricetta: {pr['nome']} ({pg.name})", testo=testo[:5000], char_id=pg.id)
+
+
+def _progetto_di(db: Session, c: ContenutoRicetta) -> dict:
+    pr = next(iter(PZ.progetti(db, [c.progetto_id])), None)
+    if pr is None or pr["archiviato"]:
+        raise RichiestaNonValida("Il progetto non c'è più, o è archiviato: rifiuta la richiesta.")
+    return pr
+
+
+def _esegui_ricetta(db: Session, tk: Ticket, c: ContenutoRicetta) -> dict:
+    pg, pr = _pg(db, c.pg_id), _progetto_di(db, c)
+    campi = {"grado_richiesto": c.grado_richiesto, "classe_id": c.classe_id, "qualita_id": c.qualita_id}
+    # con un'altra qualità l'opera di prima non vale più: resta solo se il Master ne ha scelta un'altra
+    if c.qualita_id == pr["qualita_id"] or c.opera_id != pr["opera_id"]:
+        campi["opera_id"] = c.opera_id
+    try:
+        PZ.modifica_progetto(db, c.progetto_id, **campi)
+        CO.impara_progetto(db, pg, c.progetto_id, CO.RICETTA)
+    except oggetti.OggettoNonValido as ex:
+        raise RichiestaNonValida(str(ex)) from None
+    return {"progetto_id": c.progetto_id, "nome": pr["nome"], "pg_id": pg.id, "pg": pg.name}
+
+
+# ---------------------------------------------------------------- ciò che serve per decidere (D13)
+
+def _quote(righe, nomi) -> str:
+    return ", ".join(f"{m.quantita} {nomi.get(m.oggetto_id, '?')}" for m in righe)
+
+
+def _promessa(p: PromessaProposta, nomi: dict[int, str]) -> dict:
+    """Una promessa con i nomi accanto agli id, come la manda `pezzi.pezzi`."""
+    return {"nome": p.nome, "descrizione": p.descrizione, "abilita_id": p.abilita_id, "statistica_id": p.statistica_id,
+            "abilita_nome": nomi.get(p.abilita_id), "statistica_nome": nomi.get(p.statistica_id), "difficolta": p.difficolta,
+            "ausiliarie": [{"id": a, "nome": nomi.get(a, "?")} for a in p.ausiliarie],
+            "effetti": [{**e.model_dump(), "testo": PZ.testo_effetto({**e.model_dump(), "nome": nomi.get(e.statistica_id or e.abilita_id, "")})}
+                        for e in p.effetti],
+            "materiali": [{"nome": nomi.get(m.oggetto_id, "?"), "quantita": m.quantita} for m in p.materiali]}
+
+
+def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> list[tuple[str, str]]:
+    """Con `master`, anche i conti: quanto è difficile ogni promessa e quante volte il personaggio ce la fa."""
+    pg = db.get(Character, c.pg_id)
+    cat = {p["id"]: p for p in PZ.pezzi(db, [p.pezzo_id for p in c.pezzi if p.pezzo_id is not None])}
+    ids = [c.oggetto_id, c.rarita_id, *(r.statistica_id for r in c.requisiti)]
+    for x in (c, *c.pezzi):
+        ids += [m.oggetto_id for m in x.materiali]
+    for p in c.pezzi:
+        ids += [p.abilita_id, p.statistica_id, *p.ausiliarie, *(e.statistica_id or e.abilita_id for e in p.effetti)]
+    nomi = PZ._nomi(db, ids)
+    base = "rielabora un oggetto che ha già" if c.rielabora else "un oggetto da scegliere" if c.oggetto_id is None else nomi.get(c.oggetto_id, "un oggetto che non c'è più")
+    if pg is not None and c.oggetto_id is not None:
+        suoi = [k.progetto_id for k in CO.di(db, pg) if k.progetto_id is not None]
+        if db.scalar(select(Progetto.voce_id).where(Progetto.voce_id.in_(suoi), Progetto.oggetto_id == c.oggetto_id).limit(1)) is None:
+            base += f" ({pg.name} non ne ha il preset)"
+    righe = [("Per", pg.name if pg else "un personaggio che non c'è più"), ("Progetto", c.nome)]
+    if c.descrizione.strip():
+        righe.append(("Descrizione", c.descrizione.strip()))
+    righe += [("Parte da", base), ("Ambizione", nomi.get(c.rarita_id, "?"))]
+    if c.quanti > 1:
+        righe.append(("Ne escono", str(c.quanti)))
+    if c.livello_richiesto or c.requisiti:
+        righe.append(("Per chi", ", ".join([*([f"livello {c.livello_richiesto}"] if c.livello_richiesto else []),
+                                             *(f"{nomi.get(r.statistica_id, '?')} {PZ.n(r.valore)}" for r in c.requisiti)])))
+    if c.materiali:
+        righe.append(("Materiali della base", _quote(c.materiali, nomi)))
+    pz = [cat.get(p.pezzo_id) if p.pezzo_id is not None else _promessa(p, nomi) for p in c.pezzi]
+    senza = ("un'abilità da scegliere", "una statistica da scegliere")
+    fascia = _fascia(db, c, [x for x in pz if x is not None])
+    for x, p in zip(pz, c.pezzi):
+        if x is None:
+            righe.append(("Pezzo", "uno che non c'è più"))
+            continue
+        aiuti = ", ".join(a["nome"] for a in x["ausiliarie"])
+        parti = [x["descrizione"].strip(), f"si fa con {x['abilita_nome'] or senza[0]} e {x['statistica_nome'] or senza[1]}",
+                 f"aiutano {aiuti}" if aiuti else "", *(e["testo"] for e in x["effetti"]),
+                 "consuma " + ", ".join(f"{m['quantita']} {m['nome']}" for m in x["materiali"]) if x["materiali"] else ""]
+        if master and pg is not None and x["abilita_id"] is not None and c.rarita_id in {r["id"] for r in C.scala()}:
+            d = x["difficolta"] if x["difficolta"] is not None else C.difficolta(C.gradino(c.rarita_id), fascia)
+            g = PA.grado_proprio(db, pg, x["abilita_id"])
+            parti.append(f"difficoltà {PZ.n(d)}; {pg.name} è al grado {g}: riesce {round(100 * LV.riuscita(db, pg, x, d))} volte su 100")
+        righe.append(("Pezzo che c'è già" if p.pezzo_id is not None else "Promessa", " · ".join([f"«{x['nome']}»", *filter(None, parti)])))
+    return righe
+
+
+def _fascia(db: Session, c: ContenutoLavoro, pz: list[dict]) -> float:
+    """A21, prima che il progetto esista: come `lavoro._quadro_di`."""
+    base = db.get(oggetti.Oggetto, c.oggetto_id) if c.oggetto_id is not None else None
+    req = {r.statistica_id: r.valore for r in c.requisiti} or (PZ.requisiti_di(db, base.voce_id) if base is not None else {})
+    req.update({e["statistica_id"]: e["valore"] for p in pz for e in p["effetti"] if e["cosa"] == "requisito"})
+    return C.fascia(c.livello_richiesto or (base.livello_richiesto if base is not None else None), req.values())
+
+
+def _righe_ricetta(db: Session, c: ContenutoRicetta) -> list[tuple[str, str]]:
+    pg = db.get(Character, c.pg_id)
+    pr = next(iter(PZ.progetti(db, [c.progetto_id])), None)
+    if pg is None or pr is None:
+        return [("Ricetta", "il personaggio o il progetto non c'è più")]
+    fatti = _fatto_a_mano(db, pg, c.progetto_id)
+    nomi, qual = PZ._nomi(db, [*fatti, c.classe_id, c.qualita_id, c.opera_id]), al_posto.qualita(db, fatti)
+    grado = "nessuno" if c.grado_richiesto is None else f"{c.grado_richiesto} in {pr['mestiere_nome']}"
+    if pr["grado_suggerito"] is not None and pr["grado_suggerito"] != c.grado_richiesto:
+        grado += f" (il programma consiglia {pr['grado_suggerito']})"
+    return [("Per", pg.name), ("Progetto", pr["nome"]), ("Ambizione", pr["rarita_nome"]),
+            ("Pezzi", ", ".join(x["nome"] for x in pr["pezzi"])),
+            ("Fatti a mano", ", ".join(f"{nomi.get(x, '?')}{f' ({qual[x]})' if x in qual else ''}" for x in fatti) or "nessuno"),
+            ("Grado per usarla", grado), ("Classe per usarla", nomi.get(c.classe_id, "nessuna")),
+            ("Qualità che ne esce", nomi.get(c.qualita_id, "quella di base")),
+            *([("Ne esce", nomi.get(c.opera_id, "?"))] if c.opera_id is not None else [])]
+
+
+def contesto(db: Session, tk: Ticket, *, master: bool) -> dict:
+    """{righe [[etichetta, valore]…], avviso ("" oppure perché così com'è non si può accettare)}, con i nomi accanto agli id.
+    Di una richiesta accettata con modifiche si spiega il contenuto eseguito."""
+    if tk.decisione_tipo not in (LAVORO, RICETTA):
+        raise RichiestaNonValida("Non è la richiesta di un artigiano.")
+    lavoro = tk.decisione_tipo == LAVORO
+    try:
+        c = (ContenutoLavoro if lavoro else ContenutoRicetta).model_validate((tk.esito or {}).get("contenuto") or tk.contenuto or {})
+    except ValueError:
+        return {"righe": [], "avviso": "Il contenuto non rispetta più lo schema: rifiuta la richiesta."}
+    aperta, avviso = tk.status in decisioni.APERTE, ""
+    if aperta and master:
+        try:
+            _pg(db, c.pg_id)
+            if not lavoro:
+                _progetto_di(db, c)
+            else:
+                _controlla(db, c)
+                manca = _da_dire(c)
+                if manca:
+                    avviso = f"Da scegliere: {', '.join(manca)}."
+                _nomi_liberi(db, c)
+        except RichiestaNonValida as ex:
+            avviso = " ".join(filter(None, (avviso, str(ex))))
+    return {"righe": _righe_lavoro(db, c, master=master and aperta) if lavoro else _righe_ricetta(db, c), "avviso": avviso}
+
+
+decisioni.registra(LAVORO, ContenutoLavoro, _esegui_lavoro)
+decisioni.registra(RICETTA, ContenutoRicetta, _esegui_ricetta)

@@ -1,6 +1,6 @@
 # Spec: come si salva il crafting (26/12)
 
-Stato: **tabelle approvate dall'autore il 26/12**. Costruiti tre blocchi: opere, qualità e requisiti che vietano (D682-T); pezzi, progetti e lavoro (D686-T); conoscenza e bottone (D688-T). Resta la richiesta di approvazione. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
+Stato: **tabelle approvate dall'autore il 26/12**. Costruiti quattro blocchi: opere, qualità e requisiti che vietano (D682-T); pezzi, progetti e lavoro (D686-T); conoscenza e bottone (D688-T); la richiesta del progetto e quella della ricetta (D691-T). Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
 stanno i dati. Dove una colonna viene da una regola, la decisione è citata; il resto è proposta.
 
 ## In breve
@@ -117,7 +117,7 @@ Il giocatore vede solo i progetti e i pezzi che il suo personaggio conosce; il M
 | Dove | Che cosa si aggiunge |
 |---|---|
 | tipi di voce | `pezzo`, `progetto`, `qualita` |
-| tipi di richiesta | `lavoro`: il Master approva un progetto (D645) |
+| tipi di richiesta | `lavoro`: il Master approva un progetto (D645); `ricetta`: una creazione diventa una ricetta (D644) |
 | cause del registro | `lavoro`: materiali che entrano, opera che esce, e il suo costo (D656) |
 | «indossa» | si ferma se manca un requisito (D649). Nessuna tabella nuova |
 

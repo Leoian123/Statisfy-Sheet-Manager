@@ -1,8 +1,9 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli e le frasi del banco (lib/lavoro.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { LavoroIntero, PezzoDef, ProgettoDef } from "../src/api/lavoro.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta } from "../src/api/lavoro.ts";
+import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, promessaDa, promessaNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
 
 const pezzo = {
   id: 9, nome: "Lama più leggera", descrizione: "", abilita_id: 1, abilita_nome: "Forgia", statistica_id: 2, statistica_nome: "Forza", ausiliarie: [{ id: 3, nome: "Affilatura" }],
@@ -81,4 +82,38 @@ test("l'avviso dice il rischio, non il difetto", () => {
   assert.match(mancanoAncora([spada], {}), /^Spada: /);
   assert.equal(mancanoAncora([spada], { 7: { 9: 1 } }), "");
   assert.deepEqual(copieMateriali({ 7: { 9: 1 } }), [{ istanza_id: 9, quantita: 1 }]);
+});
+
+test("il giocatore lascia vuoto ciò che non sa, il Master no (D645)", () => {
+  const m = { ...bozzaProposta(null), nome: " Spada da duello ", rarita: "4", promesse: [{ ...promessaNuova(), nome: "Lama più leggera" }, promessaDa("9")] };
+  const c = corpoProposta(m, 1);
+  assert.ok(typeof c === "object");
+  assert.deepEqual([c.nome, c.oggetto_id, c.rielabora, c.grado_richiesto, c.quanti], ["Spada da duello", null, false, null, 1]);
+  assert.deepEqual(c.pezzi, [{ nome: "Lama più leggera", descrizione: "", abilita_id: null, statistica_id: null, ausiliarie: [], difficolta: null, difetto_id: null,
+    deriva_da_id: null, effetti: [], materiali: [] }, { pezzo_id: 9 }]);
+  assert.match(corpoProposta(m, 1, true) as string, /oggetto di base/);
+  assert.match(corpoProposta({ ...m, oggetto: "3" }, 1, true) as string, /«Lama più leggera»: Scegli l'abilità/);
+  assert.match(corpoProposta({ ...m, promesse: [] }, 1) as string, /una promessa/);
+  assert.match(corpoProposta({ ...m, promesse: [promessaNuova()] }, 1) as string, /promette/);
+  assert.match(corpoProposta({ ...m, promesse: [promessaDa("9"), promessaDa("9")] }, 1) as string, /due volte/);
+  // il Master la riapre: ciò che non tocca resta uguale, per id
+  assert.deepEqual(corpoProposta(bozzaProposta(c), 1), c);
+});
+
+test("si parte da un progetto noto: pezzi e base suoi, nome del giocatore", () => {
+  const noto = { id: 40, nome: "Spada", oggetto_id: 3, rarita_id: 4, livello_richiesto: 5, quanti: 1, pezzi: [{ id: 9, nome: "Filo" }],
+    requisiti: [{ statistica_id: 2, valore: 8 }], materiali: [{ oggetto_id: 5, quantita: 2 }] } as unknown as ScelteProposta["progetti"][number];
+  const c = corpoProposta(propostaDa(noto, { ...bozzaProposta(null), nome: "Spada mia" }), 1);
+  assert.ok(typeof c === "object");
+  assert.deepEqual([c.nome, c.deriva_da_id, c.oggetto_id, c.livello_richiesto], ["Spada mia", 40, 3, 5]);
+  assert.deepEqual([c.pezzi, c.requisiti, c.materiali], [[{ pezzo_id: 9 }], [{ statistica_id: 2, valore: 8 }], [{ oggetto_id: 5, quantita: 2 }]]);
+});
+
+test("la ricetta: il Master ne cambia i requisiti; si insegnano solo le ricette (D644, D691)", () => {
+  const c = { pg_id: 1, progetto_id: 40, grado_richiesto: 4, classe_id: null, qualita_id: null, opera_id: 70 };
+  assert.deepEqual(corpoRicetta(bozzaRicetta(c), c), c);
+  assert.deepEqual(corpoRicetta({ ...bozzaRicetta(c), grado: "", classe: "6" }, c), { ...c, grado_richiesto: null, classe_id: 6 });
+  assert.match(corpoRicetta({ ...bozzaRicetta(c), grado: "x" }, c) as string, /grado/);
+  assert.match(testoAccettata("ricetta", { nome: "Spada", pg: "Eric" }), /^Eric sa la ricetta «Spada»/);
+  assert.deepEqual(ricetteDaDare([{ id: 1, nome: "Spada", come: "ricetta" }, { id: 2, nome: "Elmo", come: "preset" }]).map((x) => x.id), [1]);
 });

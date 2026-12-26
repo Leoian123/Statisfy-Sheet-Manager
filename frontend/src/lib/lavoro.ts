@@ -1,7 +1,7 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli dei pezzi, dei progetti e della conferma, e le frasi del banco. Funzioni
 // pure: che cosa sia valido lo decide il server, qui si leggono i campi scritti a mano. Ogni riferimento è un id.
 import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
-import type { LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef } from "../api/lavoro.ts";
+import type { LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
 import { voc } from "./vocabolari.ts";
 
@@ -19,6 +19,7 @@ export interface BozzaProgetto {
 }
 
 interface Materiale { oggetto_id: number; quantita: number }
+type PezzoParziale = Omit<CorpoPezzo, "abilita_id" | "statistica_id"> & { abilita_id: number | null; statistica_id: number | null };
 export interface CorpoPezzo {
   nome: string; descrizione: string | null; abilita_id: number; statistica_id: number; ausiliarie: number[]; difficolta: number | null;
   difetto_id: number | null; deriva_da_id: number | null;
@@ -71,6 +72,13 @@ export function corpoPezzo(m: BozzaPezzo): CorpoPezzo | string {
   if (!m.nome.trim()) return "Scrivi che cosa promette il pezzo.";
   if (!m.abilita) return "Scegli l'abilità con cui si fa.";
   if (!m.statistica) return "Scegli la statistica con cui si fa.";
+  const c = leggiPezzo(m);
+  return typeof c === "string" ? c : { ...c, abilita_id: Number(m.abilita), statistica_id: Number(m.statistica) };
+}
+
+/** Il pezzo com'è scritto: abilità e statistica possono mancare ancora (in una proposta le dice il Master). */
+function leggiPezzo(m: BozzaPezzo): PezzoParziale | string {
+  if (!m.nome.trim()) return "Scrivi che cosa promette il pezzo.";
   if (m.ausiliarie.some((a) => !a) || new Set([m.abilita, ...m.ausiliarie]).size !== m.ausiliarie.length + 1) return "Le abilità che aiutano sono tutte diverse, e diverse da quella principale.";
   const d = numero(m.difficolta);
   if (d != null && !(d >= 0)) return "La difficoltà è un numero da 0 in su, oppure vuota.";
@@ -83,7 +91,7 @@ export function corpoPezzo(m: BozzaPezzo): CorpoPezzo | string {
   const mat = materiali(m.materiali);
   if (typeof mat === "string") return mat;
   return {
-    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, abilita_id: Number(m.abilita), statistica_id: Number(m.statistica),
+    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, abilita_id: idDi(m.abilita), statistica_id: idDi(m.statistica),
     ausiliarie: m.ausiliarie.map(Number), difficolta: d, difetto_id: idDi(m.difetto), deriva_da_id: idDi(m.deriva),
     effetti: m.effetti.map((e) => ({ cosa: e.cosa, statistica_id: conStatistica(e.cosa) ? idDi(e.rif) : null,
       abilita_id: e.cosa === "abilita" ? idDi(e.rif) : null, valore: e.cosa === "abilita" ? null : numero(e.valore) })),
@@ -94,9 +102,17 @@ export function corpoPezzo(m: BozzaPezzo): CorpoPezzo | string {
 export function corpoProgetto(m: BozzaProgetto): CorpoProgetto | string {
   if (!m.nome.trim()) return "Dai un nome al progetto.";
   if (!m.rielabora && !m.oggetto) return "Scegli l'oggetto di base.";
-  if (!m.rarita) return "Scegli l'ambizione.";
+  const c = leggiProgetto(m);
+  if (typeof c === "string") return c;
   if (!m.pezzi.length || m.pezzi.some((p) => !p)) return "Un progetto ha almeno un pezzo.";
   if (new Set(m.pezzi).size !== m.pezzi.length) return "Lo stesso pezzo c'è due volte.";
+  return { ...c, pezzi: m.pezzi.map(Number) };
+}
+
+/** Il progetto com'è scritto, senza guardare i pezzi: l'oggetto di base può mancare ancora (in una proposta lo dice il Master). */
+function leggiProgetto(m: BozzaProgetto): Omit<CorpoProgetto, "pezzi"> | string {
+  if (!m.nome.trim()) return "Dai un nome al progetto.";
+  if (!m.rarita) return "Scegli l'ambizione.";
   const livello = m.livello.trim() ? intero(m.livello) : null;
   if (m.livello.trim() && livello == null) return "Il livello richiesto è un intero da 1 in su, oppure vuoto.";
   const quanti = m.rielabora ? 1 : intero(m.quanti);
@@ -108,11 +124,84 @@ export function corpoProgetto(m: BozzaProgetto): CorpoProgetto | string {
   const mat = materiali(m.materiali);
   if (typeof mat === "string") return mat;
   return {
-    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : Number(m.oggetto), rarita_id: Number(m.rarita),
-    livello_richiesto: livello, quanti, deriva_da_id: idDi(m.deriva), pezzi: m.pezzi.map(Number),
+    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : idDi(m.oggetto), rarita_id: Number(m.rarita),
+    livello_richiesto: livello, quanti, deriva_da_id: idDi(m.deriva),
     requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })), materiali: mat,
     qualita_id: idDi(m.qualita), opera_id: idDi(m.opera), grado_richiesto: grado, classe_id: idDi(m.classe),
   };
+}
+
+/* ---------------------------------------------------------------- la proposta di un giocatore (D644, D645) */
+
+/** Una promessa della proposta: un pezzo che c'è già (`pezzoId`), oppure uno nuovo con i suoi campi. */
+export interface BozzaPromessa extends BozzaPezzo { pezzoId: string }
+export interface BozzaProposta extends BozzaProgetto { promesse: BozzaPromessa[] }
+export type PromessaProposta = { pezzo_id: number } | (Omit<PezzoParziale, "descrizione"> & { descrizione: string });
+/** Il contenuto di una richiesta «lavoro» (app/richieste_lavoro.py, ContenutoLavoro). */
+export interface ContenutoLavoro {
+  pg_id: number; nome: string; descrizione: string; rielabora: boolean; oggetto_id: number | null; rarita_id: number; livello_richiesto: number | null;
+  quanti: number; grado_richiesto: number | null; deriva_da_id: number | null; pezzi: PromessaProposta[];
+  requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[];
+}
+
+export const promessaNuova = (): BozzaPromessa => ({ ...bozzaPezzo(null), pezzoId: "" });
+export const promessaDa = (pezzoId: string): BozzaPromessa => ({ ...bozzaPezzo(null), pezzoId });
+
+/** Il modulo vuoto, oppure già riempito con la proposta che il Master sta per ritoccare. */
+export function bozzaProposta(c: ContenutoLavoro | null): BozzaProposta {
+  const p = c && ({ ...c, pezzi: [] } as unknown as ProgettoDef);
+  return {
+    ...bozzaProgetto(p), rielabora: !!c?.rielabora,
+    promesse: (c?.pezzi ?? []).map((x) => ("pezzo_id" in x && x.pezzo_id != null ? promessaDa(String(x.pezzo_id))
+      : { ...bozzaPezzo({ ...x, ausiliarie: (x as PezzoParziale).ausiliarie.map((id) => ({ id })) } as unknown as PezzoDef), pezzoId: "" })),
+  };
+}
+
+/** «Parti da»: un progetto che il personaggio conosce, con i suoi pezzi; il nome lo dà il giocatore. */
+export const propostaDa = (p: ScelteProposta["progetti"][number], prima: BozzaProposta): BozzaProposta => ({
+  ...bozzaProgetto(p as unknown as ProgettoDef), nome: prima.nome, descrizione: prima.descrizione, deriva: String(p.id), pezzi: [],
+  promesse: p.pezzi.map((x) => promessaDa(String(x.id))),
+});
+
+/** La proposta scritta a mano; un testo = che cosa non va. Al giocatore si chiede il minimo: ciò che lascia vuoto lo sceglie il
+    Master (`master`), a cui invece serve tutto per accettare. */
+export function corpoProposta(m: BozzaProposta, pg_id: number, master = false): ContenutoLavoro | string {
+  if (master && !m.rielabora && !m.oggetto) return "Scegli l'oggetto di base.";
+  const c = leggiProgetto(m);
+  if (typeof c === "string") return c;
+  if (!m.promesse.length) return "Scrivi almeno una promessa.";
+  const pezzi: PromessaProposta[] = [];
+  for (const p of m.promesse) {
+    if (p.pezzoId) { pezzi.push({ pezzo_id: Number(p.pezzoId) }); continue; }
+    const x = master ? corpoPezzo(p) : leggiPezzo(p);
+    if (typeof x === "string") return p.nome.trim() ? `«${p.nome.trim()}»: ${x}` : x;
+    pezzi.push({ ...x, descrizione: x.descrizione ?? "" });
+  }
+  const chiavi = m.promesse.map((p) => p.pezzoId || p.nome.trim().toLowerCase());
+  if (new Set(chiavi).size !== chiavi.length) return "La stessa promessa c'è due volte.";
+  return {
+    pg_id, nome: c.nome, descrizione: c.descrizione ?? "", rielabora: m.rielabora, oggetto_id: c.oggetto_id, rarita_id: c.rarita_id,
+    livello_richiesto: c.livello_richiesto, quanti: c.quanti, grado_richiesto: c.grado_richiesto, deriva_da_id: c.deriva_da_id, pezzi,
+    requisiti: c.requisiti, materiali: c.materiali,
+  };
+}
+
+/** Il contenuto di una richiesta «ricetta»: che cosa serve per usarla, e che cosa ne esce. */
+export interface ContenutoRicetta { pg_id: number; progetto_id: number; grado_richiesto: number | null; classe_id: number | null; qualita_id: number | null; opera_id: number | null }
+export type BozzaRicetta = Pick<BozzaProgetto, "grado" | "classe" | "qualita" | "opera">;
+export const bozzaRicetta = (c: ContenutoRicetta): BozzaRicetta => ({
+  grado: testoNumero(c.grado_richiesto), classe: testoId(c.classe_id), qualita: testoId(c.qualita_id), opera: testoId(c.opera_id) });
+export function corpoRicetta(m: BozzaRicetta, c: ContenutoRicetta): ContenutoRicetta | string {
+  const grado = m.grado.trim() ? intero(m.grado) : null;
+  if (m.grado.trim() && grado == null) return "Il grado richiesto è un intero da 1 in su, oppure vuoto.";
+  return { pg_id: c.pg_id, progetto_id: c.progetto_id, grado_richiesto: grado, classe_id: idDi(m.classe), qualita_id: idDi(m.qualita), opera_id: idDi(m.opera) };
+}
+
+/** Che cosa è successo accettando la richiesta di un artigiano. */
+export function testoAccettata(tipo: string | null, risultato: unknown): string {
+  const r = (risultato ?? {}) as { nome?: string; pg?: string };
+  return tipo === "ricetta" ? `${r.pg} sa la ricetta «${r.nome}»: la rifà col bottone e la può insegnare con un'offerta.`
+    : `«${r.nome}» è nel catalogo e ${r.pg} ne ha il preset: ci lavora quando vuole.`;
 }
 
 /* ---------------------------------------------------------------- al banco */

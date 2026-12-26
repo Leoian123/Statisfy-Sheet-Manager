@@ -2115,6 +2115,14 @@ export interface components {
             /** @description quante risorse hanno una regola in questo contesto */
             regole: number;
         };
+        ContestoLavoro: {
+            righe: [
+                string,
+                string
+            ][];
+            /** @description perché così com'è non si può accettare; vuoto = si può */
+            avviso: string;
+        };
         /** @description Ciò che serve per decidere senza guardare altro: i nomi accanto agli id del contenuto. */
         ContestoRichiesta: {
             tipo: components["schemas"]["TipoRichiestaAbilita"];
@@ -2395,7 +2403,7 @@ export interface components {
             stack?: number;
         };
         /** @enum {string} */
-        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato" | "passo_missione" | "pagamento";
+        DecisioneTipo: "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo" | "recupero" | "progresso_routine" | "improvvisato" | "passo_missione" | "pagamento" | "lavoro" | "ricetta";
         /** @description Un incantesimo dato al momento (D401): le sfere per id, il livello richiesto lo conferma il Master. */
         Definizione: {
             nome: string;
@@ -5995,6 +6003,11 @@ export interface components {
             usato: boolean;
             archiviato: boolean;
         };
+        PezzoNoto: {
+            id: number;
+            nome: string;
+            effetti: string[];
+        };
         PezzoPreset: {
             voce_id: number;
             tipo: string | null;
@@ -6292,6 +6305,17 @@ export interface components {
             classe_nome: string | null;
             usato: boolean;
             archiviato: boolean;
+        };
+        ProgettoNoto: {
+            id: number;
+            nome: string;
+            oggetto_id: number | null;
+            rarita_id: number;
+            livello_richiesto: number | null;
+            quanti: number;
+            pezzi: components["schemas"]["VoceBreve"][];
+            requisiti: components["schemas"]["RequisitoProgetto"][];
+            materiali: components["schemas"]["MaterialeLavoro"][];
         };
         ProgettoSaputo: {
             conoscenza_id: number;
@@ -7649,6 +7673,17 @@ export interface components {
             tipo: components["schemas"]["TipoOss"];
             id: number;
             nome: string;
+        };
+        /** @description D645: ciò che un giocatore può indicare in una proposta, preso da ciò che il suo personaggio conosce o ha con sé. */
+        ScelteProposta: {
+            abilita: components["schemas"]["VoceBreve"][];
+            statistiche: components["schemas"]["VoceBreve"][];
+            oggetti: components["schemas"]["VoceBreve"][];
+            rarita: components["schemas"]["VoceBreve"][];
+            pezzi: components["schemas"]["PezzoNoto"][];
+            progetti: components["schemas"]["ProgettoNoto"][];
+            /** @description D644: i progetti di cui può chiedere la ricetta adesso */
+            ricette: number[];
         };
         /** @description La scheda di un PNG composto dagli strati, dalla promozione di una comparsa in su. */
         Scheda: {

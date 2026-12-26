@@ -12,6 +12,8 @@ niente) o rifiuta; chi la fa la ritira.
 - **I doni** (D554, solo il Master, a un PG): voci del catalogo che non sono oggetti (una razza, un titolo, un talento,
   uno status…), date accettando con il `dai` del loro tipo (`richieste_catalogo.dai_voce`), come le ricompense di una
   missione. Tutto o niente: se un dono non si può dare (la razza è già quella), l'offerta non si accetta.
+- **Le ricette** (D691): chi sa una ricetta la mette fra i doni di un'offerta, a un PG o a un PNG, e continua a saperla; non
+  serve il Master. Se quando si accetta non la sa più, o chi la riceve la sa già, l'offerta non si accetta.
 - **Rimanda** (D554): il destinatario ci pensa; l'offerta resta aperta, con l'ora in cui è stata rimandata.
 - **Al prezzo** (D619): l'offerta non scrive le monete; il conguaglio lo calcola il programma, e accettarla è eseguire
   lo scambio (app/scambi.py). Solo oggetti: niente doni né missione.
@@ -29,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from . import portatore as PT
 from . import missioni as MS
-from . import al_posto, oggetti, registro
+from . import al_posto, conoscenza as CO, oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
@@ -183,7 +185,7 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
         if an.cambiato:
             raise OffertaInConflitto("Il prezzo è cambiato dall'anteprima: guardala di nuovo.")
         visto = round(float(an.prezzo), 6)
-    _controlla_doni(db, user, a, dati.doni)
+    _controlla_doni(db, user, da, a, dati.doni)
     m = None
     if dati.missione_id is not None:
         if user.role != "master":
@@ -225,14 +227,30 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
     return o
 
 
-def _controlla_doni(db: Session, user: User, a: PT.Portatore, doni: list[DonoIn]) -> None:
+def _e_ricetta(v: Voce | None) -> bool:
+    """D691: un progetto fra i doni è la sua ricetta, che chi offre insegna."""
+    return v is not None and v.tipo == "progetto"
+
+
+def _insegna_ricetta(db: Session, da: PT.Portatore, a: PT.Portatore, v: Voce) -> str:
+    if v.stato == "archiviata" or not CO.ha_ricetta(db, da, v.id):
+        raise OffertaNonValida(f"{_nome(da)} non può più insegnare la ricetta «{v.nome}».")
+    if CO.ha_ricetta(db, a, v.id):
+        raise OffertaNonValida(f"{_nome(a)} sa già la ricetta «{v.nome}».")
+    CO.impara_progetto(db, a, v.id, CO.RICETTA, da=da)
+    return f"{_nome(a)} ha imparato la ricetta «{v.nome}»."
+
+
+def _controlla_doni(db: Session, user: User, da: PT.Portatore, a: PT.Portatore, doni: list[DonoIn]) -> None:
     """D554: i doni li offre il Master, a un PG; ogni voce c'è, non è archiviata, si dà a un personaggio e non è un
-    oggetto (gli oggetti sono le voci con la quantità). La durata solo per un tipo che dura."""
-    if not doni:
-        return
-    if user.role != "master":
-        raise OffertaNonPermessa("Una razza, un titolo o un'altra voce del catalogo la offre il Master.")
-    if not isinstance(a, Character):
+    oggetto (gli oggetti sono le voci con la quantità). La durata solo per un tipo che dura. D691: una ricetta la offre chi
+    la sa, a chiunque."""
+    ricette = {d.voce_id for d in doni if _e_ricetta(db.get(Voce, d.voce_id)) and CO.ha_ricetta(db, da, d.voce_id)}
+    altri = [d for d in doni if d.voce_id not in ricette]
+    if altri and user.role != "master":
+        raise OffertaNonPermessa("Si offrono solo le ricette che si sanno; una razza, un titolo o un'altra voce del catalogo "
+                                 "la offre il Master.")
+    if altri and not isinstance(a, Character):
         raise OffertaNonValida("Una voce del catalogo si offre a un PG.")
     visti: set[int] = set()
     for d in doni:
@@ -244,6 +262,12 @@ def _controlla_doni(db: Session, user: User, a: PT.Portatore, doni: list[DonoIn]
         visti.add(d.voce_id)
         if v.stato == "archiviata":
             raise OffertaNonValida(f"«{v.nome}» è archiviata.")
+        if d.voce_id in ricette:
+            if d.durata_s is not None:
+                raise OffertaNonValida(f"«{v.nome}» non dura un tempo: togli la durata.")
+            continue
+        if _e_ricetta(v):
+            raise OffertaNonValida(f"{_nome(da)} non sa la ricetta «{v.nome}».")
         if RC.a_quantita(v.tipo):
             raise OffertaNonValida(f"«{v.nome}» è un oggetto: si offre fra gli oggetti, con la quantità.")
         if not RC.si_da(v.tipo):
@@ -362,7 +386,11 @@ def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portat
                 _passa(db, da, a, v, note, causa)
             else:
                 _passa(db, a, da, v, note, causa)
-    for d in doni(db, o):  # D554: con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
+    for d in doni(db, o):  # D691: la ricetta la insegna chi offre. D554: il resto con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
+        v = db.get(Voce, d.voce_id)
+        if _e_ricetta(v):
+            note.append(_insegna_ricetta(db, da, a, v))
+            continue
         try:
             with registro.per(db, causa):
                 note += RC.dai_voce(db, a, d.voce_id, durata_s=d.durata_s, applicata_da=user.id)
@@ -439,7 +467,8 @@ def out(db: Session, user: User, o: Offerta) -> dict:
     for d in doni(db, o):
         tipo = db.scalar(select(Voce.tipo).where(Voce.id == d.voce_id)) or ""
         regali.append({"id": d.id, "voce_id": d.voce_id, "nome": _nome_voce(db, d.voce_id), "durata_s": d.durata_s,
-                       "tipo": tipo, "tipo_nome": catalogo.NOMI_TIPI_VOCE.get(tipo, tipo)})
+                       "tipo": tipo, "tipo_nome": CO.NOMI_COME[CO.RICETTA] if tipo == "progetto"
+                       else catalogo.NOMI_TIPI_VOCE.get(tipo, tipo)})
     return {"id": o.id, "da": _parte_out(da), "a": _parte_out(a), "voci": righe, "doni": regali,
             "rimandata_at": o.rimandata_at, "al_prezzo": bool(o.al_prezzo), "luogo": _luogo_out(db, o),
             "ritocco": ({"tipo": o.ritocco_tipo, "valore": o.ritocco_valore, "motivo": o.ritocco_motivo}

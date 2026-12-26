@@ -1,8 +1,9 @@
 // Il lavoro dell'artigiano (D643–D670): pezzi, progetti e compatibilità del catalogo (solo Master), e i lavori al banco.
-import type { CorpoPezzo, CorpoProgetto, CorpoConcludi } from "../lib/lavoro";
+import type { ContenutoLavoro, CorpoPezzo, CorpoProgetto, CorpoConcludi } from "../lib/lavoro";
 import type { RifPortatore } from "../lib/portatori";
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
+import type { Ticket } from "./tickets";
 
 export type SezPezzi = Risposte["SezPezzi"];
 export type PezzoDef = Risposte["PezzoDef"];
@@ -13,6 +14,8 @@ export type LavoroIntero = Risposte["LavoroIntero"];
 export type PezzoAlBanco = Risposte["PezzoAlBanco"];
 export type SaFare = Risposte["SaFare"];
 export type LavoroEsito = Risposte["LavoroEsito"];
+export type ScelteProposta = Risposte["ScelteProposta"];
+export type ContestoLavoro = Risposte["ContestoLavoro"];
 export type CopiaScelta = { istanza_id: number; quantita: number };
 export type Legame = { abilita_id: number; altra_id: number; legame: CompatibilitaAbilita["legame"] };
 
@@ -38,4 +41,10 @@ export const lavoroApi = {
   annulla: (id: number) => post(id, "annulla"),
   riprendi: (id: number) => post(id, "riprendi"),
   concludi: (id: number, b: CorpoConcludi) => post(id, "concludi", b),
+
+  // D644, D645: l'artigiano propone, il Master approva (l'esito passa da ticketsApi.decide)
+  scelteProposta: (pg: number) => request<ScelteProposta>("GET", `/richieste-lavoro/scelte?pg_id=${pg}`),
+  proponi: (b: ContenutoLavoro & { motivazione: string }) => request<Ticket>("POST", "/richieste-lavoro/progetti", b),
+  chiediRicetta: (b: { pg_id: number; progetto_id: number; motivazione: string }) => request<Ticket>("POST", "/richieste-lavoro/ricette", b),
+  contesto: (ticket: number) => request<ContestoLavoro>("GET", `/richieste-lavoro/${ticket}/contesto`),
 };

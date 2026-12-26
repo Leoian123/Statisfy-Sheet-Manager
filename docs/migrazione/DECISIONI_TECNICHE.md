@@ -3911,6 +3911,27 @@ Realizza **D683**. Nessuna revisione: la scelta arriva con l'accettazione e non 
 
 ---
 
+## D691-T — Come l'artigiano propone, e come passa una ricetta
+
+Realizza **D644**, **D645**, **D664** e **D691**; usa D13. Revisione `0163`: due valori in più nell'elenco chiuso dei tipi di richiesta, nessuna tabella.
+
+- **`lavoro`** porta un progetto e i suoi pezzi, ognuno del catalogo (per id) o nuovo (con il nome). Accettata, `app/pezzi.py` li scrive e il personaggio ne ha
+  il preset. Rifiutata, non resta niente.
+- **`ricetta`** porta un progetto e ciò che serve per usarlo: grado, classe, qualità, opera che ne esce. Accettata, si scrivono sul progetto e chi l'ha chiesta
+  passa dal preset alla ricetta. La chiede chi ha già concluso quel progetto a mano, una richiesta alla volta.
+- **Il giocatore indica per id solo ciò che il suo personaggio conosce o ha con sé.** Il resto lo scrive a parole e lascia vuoto il campo: il server non rivela
+  che cosa c'è nel catalogo, e il Master completa accettando con modifiche. Difficoltà, difetto e grado li scrive solo il Master (D645, D663).
+- **Si può partire da un oggetto di cui non si ha il preset**: il Master lo legge nella richiesta e giudica (D10). Legge anche la difficoltà di ogni promessa e
+  quante volte su cento quel personaggio ci riesce; il giocatore no.
+- **Le richieste stanno in `app/richieste_lavoro.py`**; ciò che `app/pezzi.py` rifiuterebbe si controlla prima di scrivere, con le stesse funzioni.
+- **La ricetta in un'offerta** è un dono (`offerta_dono`) la cui voce è un progetto: la offre chi la sa, anche un giocatore, a un PG o a un PNG. Si ricontrolla
+  quando si accetta: chi la dà deve saperla ancora, chi la riceve non deve saperla già. Le altre voci del catalogo le offre solo il Master (D554).
+- *Da confermare.* **Passano le ricette dei progetti, non quelle dei singoli pezzi** (D670) né i preset. Alternativa: si insegna anche un pezzo solo. Costo: una
+  condizione in meno e una scelta in più a schermo.
+- *Test.* `tests/test_richieste_lavoro.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

@@ -29,3 +29,5 @@
 }
 .lv-riga-sa { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .lv-togli { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 0 0 6px; font: inherit; }
+.lv-largo { flex: 1 1 200px; min-width: 0; }
+.lv-pezzo summary { cursor: pointer; margin-bottom: 8px; }

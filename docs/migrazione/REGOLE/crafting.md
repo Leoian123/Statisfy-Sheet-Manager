@@ -1,7 +1,7 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0162). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989.
-I test sono in `backend/tests/test_lavoro.py` e `test_ricette.py`.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0163). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989 e 6000–6004.
+I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py` e `test_richieste_lavoro.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
 
@@ -12,6 +12,14 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Un **progetto** mette insieme dei pezzi su un oggetto e sceglie l'**ambizione**, cioè la rarità a cui punta: decide la difficoltà e quanto possono pesare insieme le promesse (D645, D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
 - Dal primo lavoro un pezzo e un progetto non cambiano più, nome e descrizione a parte: per cambiarli se ne fa uno che deriva da quello (D263, D671). — test: `test_lavoro.py::test_a_piece_and_a_project_are_written_once_and_then_stay`
 - Due abilità possono essere **gemelle**, **compatibili** o **diverse**: chi è bravo in una parte avvantaggiato nell'altra, ma solo sulla parte fissa del tiro. Una coppia non scritta non aiuta (D643, D664). — test: `test_lavoro.py::test_a_close_craft_helps_only_the_fixed_part`
+
+## Proporre un progetto
+
+- Il giocatore **propone un progetto** per il suo personaggio: da che cosa parte, che cosa promette, per chi, con quale ambizione. Il Master accetta, accetta con modifiche o rifiuta (D13, D645). — test: `test_richieste_lavoro.py::test_an_accepted_project_is_born_and_its_author_works_on_it`
+- Accettato, il progetto e i suoi pezzi nuovi nascono e il personaggio ne ha il **preset**: ci lavora quante volte vuole senza chiedere di nuovo (D645). Rifiutato, non resta niente. — test: `test_richieste_lavoro.py::test_a_rejected_project_leaves_nothing`
+- Il giocatore indica solo ciò che il personaggio conosce o ha con sé; ciò che non sa lo scrive a parole e lo sceglie il Master. Abilità e statistica di una promessa le propone lui e le conferma il Master (D664). — test: `test_richieste_lavoro.py::test_the_player_points_only_at_what_the_character_knows`, `test_richieste_lavoro.py::test_what_the_player_leaves_open_the_master_fills`
+- Difficoltà, difetto e grado richiesto li scrive solo il Master (D645, D663). — test: `test_richieste_lavoro.py::test_the_player_points_only_at_what_the_character_knows`
+- Un pezzo che si sa già si rimette nel progetto nuovo com'è (D670). — test: `test_richieste_lavoro.py::test_a_known_piece_is_reused_and_a_taken_name_waits_for_the_master`
 
 ## Al banco
 
@@ -48,14 +56,17 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Chi riesce in un pezzo con un'abilità che non ha **la impara** al grado I, quando il Master conferma. Se va male non impara niente (D688). — test: `test_ricette.py::test_an_ability_is_learned_only_by_succeeding`
 - Anche col bottone le promesse stanno nel limite dell'ambizione: se lo superano scendono tutte insieme (D667). — test: `test_ricette.py::test_the_button_never_goes_over_the_room_of_the_work`
 
+- **Farne una ricetta** è una richiesta: la fa chi ha già concluso quel progetto a mano. Il Master dice grado, classe e qualità; il programma propone il grado, mai sopra quello di chi la inventa (D644). — test: `test_richieste_lavoro.py::test_a_creation_becomes_a_recipe_when_the_master_agrees`, `test_richieste_lavoro.py::test_the_starting_grade_never_shuts_out_who_made_it`
+- Una ricetta **si vende e si insegna con un'offerta**, a un PG o a un PNG, senza il Master: chi la dà la sa ancora, chi la riceve la può insegnare a sua volta (D691). — test: `test_richieste_lavoro.py::test_a_recipe_is_sold_with_an_offer_and_can_be_passed_on`, `test_richieste_lavoro.py::test_who_no_longer_knows_a_recipe_cannot_deliver_it`
+
 ## Non deciso
 
+- **Se si può insegnare un pezzo solo**, senza la ricetta intera. Oggi con un'offerta passa solo la ricetta di un progetto (D691-T).
 - **Chi fissa i numeri di una ricetta scritta dal Master.** Oggi il primo che preme il bottone; poi ogni copia è uguale (D688-T).
 
 ## Da fare nel programma
 
-- **Comprare, vendere e insegnare una ricetta fra personaggi** (D644): oggi la dà il Master. **Le versioni** di una ricetta (D671) e lo scomporre (D665).
-- **La richiesta del giocatore**: proporre un progetto e farselo approvare (D645). Oggi pezzi e progetti li scrive il Master; il giocatore apre da sé solo ciò che il suo personaggio conosce.
+- **Le versioni** di una ricetta (D671) e lo scomporre (D665).
 - **Mezzi migliori**: bottega, tecniche e materiali che scontano la difficoltà o alzano la potenza (D659, A7, A21); le passive dei materiali (D672–D678).
 - **Quanto insegna un lavoro** (D670, A17), i **doni** e gli **influssi** (D648, D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).

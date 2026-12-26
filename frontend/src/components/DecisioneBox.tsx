@@ -34,6 +34,9 @@ import { InlineError } from "./Status";
 import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti";
 import { erroreRamo, righeRamo } from "../lib/fonti";
 import { regolaTesto } from "../lib/vocabolari";
+import { lavoroApi, type ContestoLavoro, type SezPezzi } from "../api/lavoro";
+import { bozzaProposta, bozzaRicetta, corpoProposta, corpoRicetta, testoAccettata, type ContenutoLavoro, type ContenutoRicetta } from "../lib/lavoro";
+import { ModuloArtigiano, type BozzaArtigiano } from "./lavoro/ModuloArtigiano";
 
 /** D541: il contenuto di una richiesta «progresso_routine» (app/recupero.py, ContenutoProgresso). */
 type ContenutoProgresso = { pg_id: number; da: number; a: number;
@@ -68,6 +71,11 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const [operePag, setOperePag] = useState<OperaAlPosto[]>([]);
   const [sceltaPag, setSceltaPag] = useState<SceltaOpere>({});
   const [moduloPag, setModuloPag] = useState<{ importo: string; resto: boolean } | null>(null);
+  // D644, D645: il progetto che un artigiano propone, o la ricetta che chiede per ciò che ha già fatto
+  const artigiano = tipo === "lavoro" || tipo === "ricetta";
+  const [ctxArt, setCtxArt] = useState<ContestoLavoro | null>(null);
+  const [catArt, setCatArt] = useState<SezPezzi | null>(null);
+  const [moduloArt, setModuloArt] = useState<BozzaArtigiano | null>(null);
   const [moduloP, setModuloP] = useState<ContenutoProgresso | null>(null);
   const [statusCat, setStatusCat] = useState<StatusDef[] | null>(null);
   const [moduloC, setModuloC] = useState<ContenutoCombinazione | null>(null);
@@ -100,9 +108,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     if (voce) richiesteCatalogoApi.contesto(t.id).then((c) => { if (vivo) setCtxVoce(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     if (ramo && master) fontiApi.vocabolarioRami().then((v) => { if (vivo) setVocRami(v); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     if (combinazione && master) statusApi.catalogo().then((c) => { if (vivo) setStatusCat(c.status); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    setCtxArt(null); setModuloArt(null);
+    if (artigiano) lavoroApi.contesto(t.id).then((c) => { if (vivo) setCtxArt(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    if (artigiano && master && aperta) lavoroApi.sezione().then((c) => { if (vivo) setCatArt(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     setModuloR(null); setModuloC(null);
     return () => { vivo = false; };
-  }, [t.id, t.version, abilita, voce, ramo, combinazione, master]);
+  }, [t.id, t.version, abilita, voce, ramo, combinazione, artigiano, aperta, master]);
 
   useEffect(() => {
     if (!spec || !master) return;
@@ -136,6 +147,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     else if (combinazione) setModuloC(structuredClone((t.contenuto ?? {}) as unknown as ContenutoCombinazione));
     else if (progresso) setModuloP(structuredClone((t.contenuto ?? {}) as unknown as ContenutoProgresso));
     else if (improvvisato) setLivelloImp(String(defImp?.livello_lancio ?? 1));
+    else if (artigiano) setModuloArt(tipo === "lavoro" ? { proposta: bozzaProposta((t.contenuto ?? null) as unknown as ContenutoLavoro | null) }
+      : { ricetta: bozzaRicetta(t.contenuto as unknown as ContenutoRicetta), progetto: (t.contenuto as unknown as ContenutoRicetta).progetto_id });
     else if (pagamento) setModuloPag({ importo: String(contPag.importo ?? ""), resto: !!contPag.resto_mancante_accettato });
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
@@ -182,6 +195,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         if (!(Number.isFinite(imp) && imp > 0)) { setErrore("L'importo è un numero maggiore di zero; per non far pagare nulla, rifiuta la richiesta."); return; }
         contenuto = { ...(t.contenuto ?? {}), importo: imp, resto_mancante_accettato: moduloPag.resto,
           copie: Object.entries(sceltaPag).map(([i, n]) => ({ istanza_id: Number(i), quantita: n })) };
+      } else if (artigiano) {
+        if (!moduloArt) return;
+        const c = "proposta" in moduloArt ? corpoProposta(moduloArt.proposta, (t.contenuto as unknown as ContenutoLavoro).pg_id, true)
+          : corpoRicetta(moduloArt.ricetta, t.contenuto as unknown as ContenutoRicetta);
+        if (typeof c === "string") { setErrore(c); return; }
+        contenuto = c as unknown as Record<string, unknown>;
       } else if (progresso) {
         if (!moduloP) return;
         if (!moduloP.righe.some((x) => (x.punti ?? 0) > 0)) { setErrore("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta."); return; }
@@ -207,7 +226,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   // D447: un incantesimo dal grimorio con le sole parole del giocatore: la definizione la scrive il Master
   const grimorioDaDefinire = tipo === "incantesimo" && (t.contenuto as { oggetto_istanza_id?: number | null; sfere?: unknown[] } | null)?.oggetto_istanza_id != null
     && !((t.contenuto as { sfere?: unknown[] }).sfere ?? []).length;
-  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire || progresso;
+  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire || progresso || (tipo === "lavoro" && !!ctxArt?.avviso);
   // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
   const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
   const testoProposta = !spec ? "" : ctx?.abilita_proposta
@@ -226,6 +245,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {grimorioDaDefinire && <span className="small muted">Ancora da definire: scrivi sfere, meccanica e livello con «Definisci e accetta».</span>}
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {ctxArt?.righe.map(([k, v], i) => <span key={i} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {combinazione && <RigheCombinazione c={(t.contenuto ?? {}) as unknown as ContenutoCombinazione} cat={statusCat} />}
@@ -243,7 +263,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           <span className="small muted">Accettata, il pagamento avviene adesso; rifiutata, il dovuto è condonato.</span>
           {operePag.length > 0 && <span className="small muted">Chi paga ha anche opere nate da quell'oggetto: valgono lo stesso, se le sceglie. Le indichi accettando con modifiche.</span>}
         </>}
-        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -258,11 +278,13 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
       {aperta && ctxVoce?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctxVoce.avviso}</span></div>}
       {aperta && ctx?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctx.avviso}</span></div>}
 
+      {aperta && ctxArt?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ACCETTARE]</span><span className="small">{ctxArt.avviso}</span></div>}
+
       {t.esito && (
         <div className={`rq-decision rq-dec-${t.esito.esito === "rifiutata" ? "bad" : "good"}`}>
           <b>{testoEsito(t.esito.esito, t.deciso_da_name)}.</b>{" "}
           {t.esito.esito !== "rifiutata" && (missione ? <RisultatoMissione risultato={t.esito.risultato} master={master} />
-            : <span className="small">{voce ? testoRisultatoVoce(t.esito.risultato) : testoRisultato(tipo, t.esito.risultato)}</span>)}
+            : <span className="small">{artigiano ? testoAccettata(tipo, t.esito.risultato) : voce ? testoRisultatoVoce(t.esito.risultato) : testoRisultato(tipo, t.esito.risultato)}</span>)}
         </div>
       )}
 
@@ -322,6 +344,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           )}
           {modifica && ramo && moduloR && <ModuloRamo m={moduloR} set={setModuloR} voc={vocRami} />}
           {modifica && combinazione && moduloC && <ModuloCombinazione c={moduloC} cat={statusCat} set={setModuloC} />}
+          {modifica && artigiano && moduloArt && <ModuloArtigiano b={moduloArt} set={setModuloArt} dati={catArt} />}
           {modifica && progresso && moduloP && (
             <div className="stack rq-dec-mod">
               {moduloP.righe.map((x, i) => (
@@ -348,7 +371,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <AlPosto nome="l'oggetto dovuto" servono={Math.max(0, Math.trunc(Number(moduloPag.importo.trim().replace(",", ".")) || 0))} opere={operePag} scelta={sceltaPag} onScelta={setSceltaPag} />
             </div>
           )}
-          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && (
+          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
@@ -366,12 +389,13 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <button type="button" className="btn primary" disabled={fermo} onClick={() => decidi("accettata_modificata")}>Accetta con queste modifiche</button>
               <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
             </> : <>
-              <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
-                title={progresso ? "Scrivi i punti di progresso con «Definisci e accetta»"
+              <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (artigiano && (!ctxArt || !!ctxArt.avviso)) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
+                title={artigiano && serveModifica ? "Manca ancora qualcosa: scrivilo con «Definisci e accetta»"
+                  : progresso ? "Scrivi i punti di progresso con «Definisci e accetta»"
                   : senzaRarita ? "Manca la rarità della missione: sceglila con «Definisci e accetta»"
                   : serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>
-              <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>
+              <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce) || (artigiano && !ctxArt)} onClick={apriModifica}>
                 {serveModifica ? "Definisci e accetta" : "Accetta con modifiche"}</button>
             </>}
             <button type="button" className="btn danger" disabled={fermo} onClick={() => decidi("rifiutata")}>Rifiuta</button>

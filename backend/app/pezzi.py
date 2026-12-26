@@ -240,6 +240,19 @@ def _effetti_validi(db: Session, righe) -> list[dict]:
     return out
 
 
+def _ausiliarie_valide(db: Session, principale: int | None, ids) -> list[int]:
+    ids = [_voce_di(db, Abilita, x, "Abilità che aiutano").voce_id for x in _elenco(ids, "Abilità che aiutano", AUSILIARIE_MAX)]
+    _unici([*([] if principale is None else [principale]), *ids], "Abilità che aiutano")
+    return ids
+
+
+def _requisiti_validi(db: Session, righe) -> list[tuple[int, float]]:
+    out = [(_voce_di(db, Statistica, g.get("statistica_id"), "Requisiti").voce_id,
+            _numero(g.get("valore"), "Requisiti", vuoto=False)) for g in _elenco(righe, "Requisiti", 50)]
+    _unici([s for s, _ in out], "Requisiti")
+    return out
+
+
 def _difetto(db: Session, vid) -> int | None:
     if vid is None:
         return None
@@ -305,9 +318,7 @@ def _righe_pezzo(db: Session, r: Pezzo, c: dict) -> None:
         ids = c["ausiliarie"] if "ausiliarie" in c else \
             list(db.scalars(select(PezzoAusiliaria.abilita_id).where(PezzoAusiliaria.pezzo_id == pid)
                             .order_by(PezzoAusiliaria.ordine)))
-        ids = [_voce_di(db, Abilita, x, "Abilità che aiutano").voce_id
-               for x in _elenco(ids, "Abilità che aiutano", AUSILIARIE_MAX)]
-        _unici([r.abilita_id, *ids], "Abilità che aiutano")
+        ids = _ausiliarie_valide(db, r.abilita_id, ids)
         db.execute(delete(PezzoAusiliaria).where(PezzoAusiliaria.pezzo_id == pid))
         db.add_all(PezzoAusiliaria(pezzo_id=pid, abilita_id=x, ordine=i) for i, x in enumerate(ids))
     if "effetti" in c:
@@ -319,6 +330,16 @@ def _righe_pezzo(db: Session, r: Pezzo, c: dict) -> None:
         db.execute(delete(MaterialeRichiesto).where(MaterialeRichiesto.pezzo_id == pid))
         db.add_all(MaterialeRichiesto(pezzo_id=pid, **x) for x in righe)
     db.flush()
+
+
+def controlla_pezzo(db: Session, campi: dict) -> None:
+    """Ciò che `crea_pezzo` rifiuterebbe, senza scrivere niente: una proposta si controlla prima che esista (D13). Un campo
+    che manca non si guarda."""
+    r = Pezzo()
+    _campi_pezzo(db, r, campi)
+    _ausiliarie_valide(db, r.abilita_id, campi.get("ausiliarie"))
+    _effetti_validi(db, campi.get("effetti"))
+    _materiali_validi(db, campi.get("materiali"))
 
 
 def crea_pezzo(db: Session, nome: str, *, descrizione: str | None = None, creata_da: int | None = None, **campi) -> Pezzo:
@@ -403,9 +424,7 @@ def _righe_progetto(db: Session, r: Progetto, c: dict) -> None:
         db.execute(delete(ProgettoPezzo).where(ProgettoPezzo.progetto_id == pid))
         db.add_all(ProgettoPezzo(progetto_id=pid, pezzo_id=x, ordine=i) for i, x in enumerate(ids))
     if "requisiti" in c:
-        righe = [(_voce_di(db, Statistica, g.get("statistica_id"), "Requisiti").voce_id,
-                  _numero(g.get("valore"), "Requisiti", vuoto=False)) for g in _elenco(c["requisiti"], "Requisiti", 50)]
-        _unici([s for s, _ in righe], "Requisiti")
+        righe = _requisiti_validi(db, c["requisiti"])
         db.execute(delete(ProgettoRequisito).where(ProgettoRequisito.progetto_id == pid))
         db.add_all(ProgettoRequisito(progetto_id=pid, statistica_id=s, valore=v) for s, v in righe)
     if "materiali" in c:
@@ -413,6 +432,14 @@ def _righe_progetto(db: Session, r: Progetto, c: dict) -> None:
         db.execute(delete(MaterialeRichiesto).where(MaterialeRichiesto.progetto_id == pid))
         db.add_all(MaterialeRichiesto(progetto_id=pid, **x) for x in righe)
     db.flush()
+
+
+def controlla_progetto(db: Session, campi: dict) -> None:
+    """Come `controlla_pezzo`, per un progetto; `pezzi` = quelli del catalogo."""
+    _campi_progetto(db, Progetto(quanti=1), campi)
+    _unici([_voce_di(db, Pezzo, x, "Pezzi").voce_id for x in campi.get("pezzi") or []], "Pezzi")
+    _requisiti_validi(db, campi.get("requisiti"))
+    _materiali_validi(db, campi.get("materiali"))
 
 
 def crea_progetto(db: Session, nome: str, *, descrizione: str | None = None, creata_da: int | None = None,

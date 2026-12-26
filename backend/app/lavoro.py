@@ -115,7 +115,7 @@ class _Quadro:
     @property
     def fascia(self) -> float:
         """A21: il gradino di chi userà l'oggetto; 1 se l'oggetto non chiede niente."""
-        return C.gradino_livello(max(self.livello or 1, C.livello_dei_requisiti(self.requisiti.values())))
+        return C.fascia(self.livello, self.requisiti.values())
 
 
 def _quadro(db: Session, lavoro: Lavoro) -> _Quadro:
@@ -339,13 +339,14 @@ def _insieme(*elenchi: list[dict]) -> list[dict]:
     return list(out.values())
 
 
-def sa_fare(db: Session, chi: Portatore) -> dict:
-    """I progetti e i pezzi che conosce, e che cosa ne può fare adesso (D644, D666, D670)."""
+def sa_fare(db: Session, chi: Portatore, nome=lambda x: x.name) -> dict:
+    """I progetti e i pezzi che conosce, e che cosa ne può fare adesso (D644, D666, D670). `nome` = come chi legge chiama chi
+    glieli ha insegnati (D508)."""
     righe = CO.di(db, chi)
     prog = {p["id"]: p for p in PZ.progetti(db, [k.progetto_id for k in righe if k.progetto_id is not None])}
     pezzi = {p["id"]: p for p in PZ.pezzi(db, [k.pezzo_id for k in righe if k.pezzo_id is not None])}
     ambizioni = {r["id"]: r["nome"] for r in C.scala()}
-    da = {k.da_id: x.name for k in righe if k.da_id is not None and (x := PT.entita(db, k.da_id)) is not None}
+    da = {k.da_id: nome(x) for k in righe if k.da_id is not None and (x := PT.entita(db, k.da_id)) is not None}
     regge = _regge(db, chi)
     out = {"progetti": [], "pezzi": []}
     for k in righe:
@@ -952,6 +953,14 @@ def _aggiungi(db: Session, o: Oggetto, stat: dict[int, float], abil: list[int], 
 
 def _chi(p: Portatore) -> dict:
     return {"tipo": PT.tipo_di(p), "id": p.id, "nome": p.name}
+
+
+def riuscita(db: Session, chi: Portatore, p: dict, d: float) -> float:
+    """Con quale possibilità chi lavora porta un pezzo di difficoltà `d` alla qualità di base senza mai perderlo (A26)."""
+    scala = QU.definizioni(db)
+    base = QU.di_base(scala)
+    m, propria, _ = _maestria(db, chi, p)
+    return C.a_mano(m, propria, d, (base["punti_minimi"] if base else None) or 1, QU.fondo(scala))[0]
 
 
 def _prova(db: Session, lavoro: Lavoro, q: _Quadro, p: dict, chi: Portatore, giorno: dict) -> dict:

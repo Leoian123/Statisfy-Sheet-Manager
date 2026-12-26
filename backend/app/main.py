@@ -31,6 +31,7 @@ from .routers import richieste_abilita as rotte_richieste_abilita
 from .routers import talenti as rotte_talenti
 from .routers import devozione as rotte_devozione
 from .routers import richieste_catalogo as rotte_richieste_catalogo
+from .routers import richieste_lavoro as rotte_richieste_lavoro
 from .routers import catalogo_json as rotte_catalogo_json
 from .routers import voci as rotte_voci
 from .routers import elenchi as rotte_elenchi
@@ -133,6 +134,7 @@ app.include_router(rotte_voci_guadagno.router)  # D610, D632: le voci del guadag
 app.include_router(rotte_qualita.router)  # D647: la scala delle qualità
 app.include_router(rotte_opere.router)  # D682: le opere
 app.include_router(rotte_lavoro.catalogo)  # D669: i pezzi e i progetti
+app.include_router(rotte_richieste_lavoro.router)  # D645, D644: il progetto proposto e la ricetta chiesta
 app.include_router(rotte_lavoro.router)  # D646: il lavoro dell'artigiano
 app.include_router(rotte_voci.router)  # D426: una sola via per creare una voce del catalogo, con i nomi alla soglia
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi

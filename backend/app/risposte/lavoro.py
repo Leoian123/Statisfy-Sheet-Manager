@@ -274,3 +274,33 @@ class PezzoSaputo(SaFareComune):
 class SaFare(Forma):
     progetti: list[ProgettoSaputo]
     pezzi: list[PezzoSaputo]
+
+
+class PezzoNoto(VoceBreve):
+    effetti: list[str]
+
+
+class ProgettoNoto(VoceBreve):
+    oggetto_id: int | None
+    rarita_id: int
+    livello_richiesto: int | None
+    quanti: int
+    pezzi: list[VoceBreve]
+    requisiti: list[RequisitoProgetto]
+    materiali: list[MaterialeLavoro]
+
+
+class ScelteProposta(Forma):
+    """D645: ciò che un giocatore può indicare in una proposta, preso da ciò che il suo personaggio conosce o ha con sé."""
+    abilita: list[VoceBreve]
+    statistiche: list[VoceBreve]
+    oggetti: list[VoceBreve]
+    rarita: list[VoceBreve]
+    pezzi: list[PezzoNoto]
+    progetti: list[ProgettoNoto]
+    ricette: list[int] = campo("D644: i progetti di cui può chiedere la ricetta adesso")
+
+
+class ContestoLavoro(Forma):
+    righe: list[tuple[str, str]]
+    avviso: str = campo("perché così com'è non si può accettare; vuoto = si può")

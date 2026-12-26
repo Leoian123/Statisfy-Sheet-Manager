@@ -4,12 +4,13 @@
 import { useState, type FormEvent } from "react";
 import { lavoroApi, type CompatibilitaAbilita, type PezzoDef, type SezPezzi } from "../../api/lavoro";
 import { Attesa, Azioni, Campo, Elenco, NotaCopia, Scheda, altezza, useBozza, useScelta, useSezione, type Fai } from "../../components/catalogo/Comuni";
-import { RigheMateriali, RigheVoci, Togli, opzioni } from "../../components/lavoro/Righe";
+import { CampiPezzo } from "../../components/lavoro/Campi";
+import { Togli, opzioni } from "../../components/lavoro/Righe";
 import { SceltaRicerca } from "../../components/SceltaRicerca";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { bozzaPezzo, conStatistica, corpoPezzo, type BozzaPezzo, type CosaPezzo, type RigaEffetto } from "../../lib/lavoro";
+import { bozzaPezzo, corpoPezzo, type BozzaPezzo } from "../../lib/lavoro";
 import { regolaTesto, voc } from "../../lib/vocabolari";
 import "../../styles/lavoro.css";
 
@@ -45,7 +46,6 @@ function Modulo({ pezzo, modello, dati, busy, errore, fai, chiudi, creato, dupli
   const [m, setM] = useState<BozzaPezzo>(() => (modello && !pezzo ? { ...bozzaPezzo(modello), nome: `${modello.nome} (nuovo)`, deriva: String(modello.id) } : bozzaPezzo(pezzo)));
   const bozza = useBozza("pezzi", pezzo?.id ?? "nuova", m, setM);
   const set = (p: Partial<BozzaPezzo>) => setM((x) => ({ ...x, ...p }));
-  const effetto = (i: number, p: Partial<RigaEffetto>) => set({ effetti: m.effetti.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const corpo = corpoPezzo(m);
   const fermo = !!pezzo?.usato;
   const s = dati.scelte;
@@ -69,33 +69,7 @@ function Modulo({ pezzo, modello, dati, busy, errore, fai, chiudi, creato, dupli
         </Campo>
         <Campo label="Descrizione" largo><textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} /></Campo>
         <fieldset className="lv-campi ab-largo" disabled={fermo}>
-          <div className="field"><span className="label">Si fa con</span>
-            <SceltaRicerca label="Abilità con cui si fa" opzioni={opzioni(s.abilita)} value={m.abilita} disabled={fermo} placeholder="Scegli l'abilità…" onChange={(abilita) => set({ abilita })} /></div>
-          <Campo label="Statistica"><select className="input" value={m.statistica} onChange={(e) => set({ statistica: e.target.value })}>
-            <option value="">— scegli —</option>{s.statistiche.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></Campo>
-          <Campo label="Difficoltà" title="Vuota = la dice l'ambizione del progetto">
-            <input className="input num" inputMode="decimal" value={m.difficolta} placeholder="dall'ambizione" onChange={(e) => set({ difficolta: e.target.value })} /></Campo>
-          <div className="field" title="La passiva che di solito resta se il pezzo riesce male. La conferma il Master"><span className="label">Difetto tipico</span>
-            <SceltaRicerca label="Difetto tipico" opzioni={opzioni(s.passive)} value={m.difetto} disabled={fermo} vuota="nessuno" placeholder="nessuno" onChange={(difetto) => set({ difetto })} /></div>
-          <RigheVoci legenda="Altre abilità che aiutano" title="Ciò che chi lavora sa di altri mestieri e serve qui" voci={m.ausiliarie} max={3}
-                     set={(ausiliarie) => set({ ausiliarie })} scelte={opzioni(s.abilita).filter((o) => o.value !== m.abilita)} aggiungi="＋ Abilità" />
-          <fieldset className="ab-largo ab-gruppo">
-            <legend className="label" title="Un valore vuoto lo dice la potenza del pezzo: bravura, statistica e qualità di chi lo fa. Al massimo uno">Che cosa cambia nell'oggetto</legend>
-            {m.effetti.map((e, i) => (
-              <div key={i} className="lv-effetto">
-                <select className="input" value={e.cosa} aria-label={`Che cosa cambia ${i + 1}`} onChange={(x) => effetto(i, { cosa: x.target.value as CosaPezzo, rif: "" })}>
-                  {voc().lavoro.effetti.map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}</select>
-                <Togli che={`la riga ${i + 1}`} onClick={() => set({ effetti: m.effetti.filter((_, j) => j !== i) })} />
-                {(conStatistica(e.cosa) || e.cosa === "abilita") && (
-                  <SceltaRicerca label={conStatistica(e.cosa) ? "Statistica" : "Abilità che dà"} opzioni={opzioni(conStatistica(e.cosa) ? s.statistiche : s.abilita)} value={e.rif}
-                                 disabled={fermo} onChange={(rif) => effetto(i, { rif })} />)}
-                {e.cosa !== "abilita" && <input className="input num" inputMode="decimal" value={e.valore} aria-label="Valore" placeholder={e.cosa === "requisito" ? "valore" : "dalla potenza"}
-                                                onChange={(x) => effetto(i, { valore: x.target.value })} />}
-              </div>
-            ))}
-            <div className="row"><button type="button" className="btn" onClick={() => set({ effetti: [...m.effetti, { cosa: "danno", rif: "", valore: "" }] })}>＋ Cambia</button></div>
-          </fieldset>
-          <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} title="Si consumano quando si comincia il pezzo. Se va perso, sono persi anche loro" />
+          <CampiPezzo m={m} set={set} scelte={s} fermo={fermo} />
           <div className="field ab-largo"><span className="label">Deriva da</span>
             <SceltaRicerca label="Deriva da" opzioni={opzioni(dati.pezzi.filter((p) => p.id !== pezzo?.id))} value={m.deriva} disabled={fermo} vuota="nessuno" placeholder="nessuno" onChange={(deriva) => set({ deriva })} /></div>
         </fieldset>

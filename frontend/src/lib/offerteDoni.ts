@@ -20,6 +20,11 @@ export function aggiungiDono(scelti: DonoScelto[], voci: VoceDono[], value: stri
   return [...scelti, { voce_id: v.id, nome: v.nome, tipo_nome: v.tipo_nome }];
 }
 
+/** D691: ciò che chi offre può insegnare: le ricette che sa, non i preset. */
+export function ricetteDaDare(progetti: { id: number; nome: string; come: string }[]): VoceDono[] {
+  return progetti.filter((p) => p.come === "ricetta").map((p) => ({ id: p.id, nome: p.nome, tipo: "progetto", tipo_nome: "Ricetta", si_da: true, quantita: false }));
+}
+
 export function togliDono(scelti: DonoScelto[], voceId: number): DonoScelto[] {
   return scelti.filter((d) => d.voce_id !== voceId);
 }

@@ -7745,6 +7745,70 @@
     }
    }
   },
+  "/api/richieste-lavoro/progetti": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ticket"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/richieste-lavoro/ricette": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ticket"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/richieste-lavoro/scelte": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScelteProposta"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/richieste-lavoro/{ticket_id}/contesto": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContestoLavoro"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/ricordi": {
    "get": {
     "responses": {
@@ -18700,6 +18764,35 @@
      "regole"
     ]
    },
+   "ContestoLavoro": {
+    "properties": {
+     "righe": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array"
+     },
+     "avviso": {
+      "type": "string",
+      "description": "perché così com'è non si può accettare; vuoto = si può"
+     }
+    },
+    "type": "object",
+    "required": [
+     "righe",
+     "avviso"
+    ]
+   },
    "ContestoRichiesta": {
     "properties": {
      "tipo": {
@@ -19976,7 +20069,9 @@
      "progresso_routine",
      "improvvisato",
      "passo_missione",
-     "pagamento"
+     "pagamento",
+     "lavoro",
+     "ricetta"
     ]
    },
    "Definizione": {
@@ -36288,6 +36383,28 @@
      "archiviato"
     ]
    },
+   "PezzoNoto": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "effetti": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "effetti"
+    ]
+   },
    "PezzoPreset": {
     "properties": {
      "voce_id": {
@@ -37913,6 +38030,72 @@
      "classe_nome",
      "usato",
      "archiviato"
+    ]
+   },
+   "ProgettoNoto": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rarita_id": {
+      "type": "integer"
+     },
+     "livello_richiesto": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "quanti": {
+      "type": "integer"
+     },
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "requisiti": {
+      "items": {
+       "$ref": "#/components/schemas/RequisitoProgetto"
+      },
+      "type": "array"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeLavoro"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "oggetto_id",
+     "rarita_id",
+     "livello_richiesto",
+     "quanti",
+     "pezzi",
+     "requisiti",
+     "materiali"
     ]
    },
    "ProgettoSaputo": {
@@ -44460,6 +44643,64 @@
      "id",
      "nome"
     ]
+   },
+   "ScelteProposta": {
+    "properties": {
+     "abilita": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "statistiche": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "oggetti": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "rarita": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/PezzoNoto"
+      },
+      "type": "array"
+     },
+     "progetti": {
+      "items": {
+       "$ref": "#/components/schemas/ProgettoNoto"
+      },
+      "type": "array"
+     },
+     "ricette": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "description": "D644: i progetti di cui può chiedere la ricetta adesso"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita",
+     "statistiche",
+     "oggetti",
+     "rarita",
+     "pezzi",
+     "progetti",
+     "ricette"
+    ],
+    "description": "D645: ciò che un giocatore può indicare in una proposta, preso da ciò che il suo personaggio conosce o ha con sé."
    },
    "Scheda": {
     "properties": {

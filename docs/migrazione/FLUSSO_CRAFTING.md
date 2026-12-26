@@ -330,7 +330,7 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
 - **Una ricetta si migliora per versioni [A]** (D671): una voce sale e una scende, fra tempo, materiali, grado richiesto,
   requisiti e qualità (ALGORITMI, A29). La qualità del bottone sale solo fin dove si è già arrivati a mano **[A]**.
 - **Farne una ricetta per altri è una richiesta [A]** (D644): serve a chi vuole insegnare, a chi ha una bottega, a chi vuole
-  aprire una fabbrica. Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[A]** (D666).
+  aprire una fabbrica. Si vende e si insegna con un'offerta **[A]** (D691). Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[A]** (D666).
 - Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri **[A]** (D656). I casi particolari (più
   cose che escono, un lavoro fallito) sono nello [studio](STUDIO_CRAFTING.md) §4 **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
@@ -560,7 +560,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
      la possibilità del difetto: serve un bersaglio nuovo per i modificatori;
   5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
   6. **il vincolo di cessione**: si dona, non si vende;
-  7. **la richiesta «fanne una ricetta per altri»**: un tipo nuovo nell'elenco chiuso delle richieste;
+  7. ~~la richiesta «fanne una ricetta per altri»~~: **c'è** (D691-T);
   8. l'uso per scontro rispettato dalle passive che scattano su un evento;
   9. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
 - **Per i requisiti:**

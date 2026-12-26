@@ -108,6 +108,11 @@ def livello_dei_requisiti(valori) -> int:
     return alto
 
 
+def fascia(livello: int | None, requisiti) -> float:
+    """A21: il gradino di chi userà l'oggetto; 1 se l'oggetto non chiede niente."""
+    return gradino_livello(max(livello or 1, livello_dei_requisiti(requisiti)))
+
+
 def difficolta(ambizione: int, fascia: float) -> float:
     """A3 e A21: l'ambizione, più quanto chi userà l'oggetto sta più in basso di lei."""
     return (_r("lavoro_difficolta_base") + _r("lavoro_difficolta_gradino") * ambizione
