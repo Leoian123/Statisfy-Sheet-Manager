@@ -36,6 +36,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 ## Che cosa ne esce
 
 - Il programma propone com'è riuscita ogni promessa e il **Master conferma**, cambiando ciò che vuole: solo allora l'opera nasce (D13, D664). — test: `test_lavoro.py::test_the_master_confirms_and_the_work_is_born_with_its_cost`
+- Il menu dice al Master quanti lavori finiti lo aspettano (scelta 6005). — test: `test_lavoro.py::test_the_menu_tells_the_master_how_many_jobs_wait_for_him`
 - Le promesse insieme hanno un limite, quello dell'ambizione. Se lo superano, chi crea dice a quali togliere (D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
 - Un pezzo sceso sotto zero può lasciare un **difetto**: si tira a fine lavoro e lo sceglie il Master da un elenco (D647). — test: `test_lavoro.py::test_going_below_zero_can_leave_a_flaw_the_master_picks`
 - Un difetto toglie un gradino di qualità alla sua promessa e uno di rarità all'oggetto (D687). — test: `test_lavoro.py::test_a_flaw_takes_a_step_of_rarity`

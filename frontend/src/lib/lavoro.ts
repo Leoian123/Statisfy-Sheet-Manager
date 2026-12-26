@@ -223,6 +223,12 @@ export function testoPerche(perche: LavoroEsito["perche"], p: Pick<PezzoAlBanco,
 }
 
 /** Quanto dura un passaggio: «1 ora e 17 min», «40 min» (al minuto). */
+/** Prima ciò che aspetta qualcuno: da confermare, sul banco, poi i chiusi. Dentro ogni gruppo resta l'ordine del server. */
+export function primaGliAperti<T extends { stato: LavoroIntero["stato"] }>(xx: T[]): T[] {
+  const peso = (s: LavoroIntero["stato"]) => (s === "da_confermare" ? 0 : s === "in_corso" ? 1 : 2);
+  return [...xx].sort((a, b) => peso(a.stato) - peso(b.stato));
+}
+
 export function durataLavoro(secondi: number): string {
   const min = Math.max(1, Math.round(secondi / 60)), h = Math.floor(min / 60), m = min % 60;
   return [h ? `${h} ${h === 1 ? "ora" : "ore"}` : "", m ? `${m} min` : ""].filter(Boolean).join(" e ");

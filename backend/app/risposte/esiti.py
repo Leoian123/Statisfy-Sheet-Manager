@@ -226,6 +226,7 @@ class ForgeEncountersCloseNuovoEsito(Forma):
 
 class TicketsSummaryEsito(Forma):
     count: int
+    lavori: int = campo("i lavori d'artigiano che aspettano la conferma del Master (D664); al giocatore 0")
 
 
 class TicketsRotateNuovoEsito(Forma):

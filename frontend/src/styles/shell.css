@@ -28,7 +28,7 @@
   align-items: center; justify-content: center; font-size: var(--fs-xs); background: var(--gold); color: var(--on-accent);
 }
 .sh-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent); }
-.sh-tab .sh-dot { margin-left: 6px; }
+.sh-tab .sh-dot, .sh-tab .sh-badge { margin-left: 6px; }
 .sh-grow { flex: 1; }
 
 /* ---------- Profilo ---------- */

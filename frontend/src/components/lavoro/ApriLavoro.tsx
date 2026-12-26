@@ -1,4 +1,5 @@
-/* Aprire un lavoro (solo Master): chi, quale progetto, e se rielabora quale delle sue copie. */
+/* Aprire un lavoro: chi, quale progetto, e se rielabora quale delle sue copie. Il Master sceglie fra tutti; chi lavora parte
+   da un progetto che conosce, già scelto. */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type SezLavori } from "../../api/lavoro";

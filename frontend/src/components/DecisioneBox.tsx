@@ -261,7 +261,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           <span className="small rq-pre"><span className="muted">Non pagato</span> {contPag.importo ?? "—"}</span>
           {contPag.motivo && <span className="small rq-pre"><span className="muted">Perché</span> {contPag.motivo}</span>}
           <span className="small muted">Accettata, il pagamento avviene adesso; rifiutata, il dovuto è condonato.</span>
-          {operePag.length > 0 && <span className="small muted">Chi paga ha anche opere nate da quell'oggetto: valgono lo stesso, se le sceglie. Le indichi accettando con modifiche.</span>}
+          {operePag.length > 0 && <span className="small muted">Chi paga ha anche opere nate da quell'oggetto: valgono lo stesso, ma partono solo se le indichi tu, accettando con modifiche.</span>}
         </>}
         {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
@@ -363,12 +363,12 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           )}
           {modifica && pagamento && moduloPag && (
             <div className="stack rq-dec-mod">
-              <div className="field"><label className="label" htmlFor={`rq-dec-pag-${t.id}`}>Importo da pagare adesso</label>
+              <div className="field"><label className="label" htmlFor={`rq-dec-pag-${t.id}`}>{contPag.oggetto_id != null ? "Quanti ne dà adesso" : "Importo da pagare adesso"}</label>
                 <input className="input num" id={`rq-dec-pag-${t.id}`} inputMode="decimal" value={moduloPag.importo} onChange={(e) => setModuloPag({ ...moduloPag, importo: e.target.value })} />
                 <span className="hint">Una parte, uno sconto o una mora: lo decidi tu.</span></div>
-              <label className="row small rq-casella"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
-                Va bene se chi incassa non ha le monete per tutto il resto: la differenza resta a lui</label>
-              <AlPosto nome="l'oggetto dovuto" servono={Math.max(0, Math.trunc(Number(moduloPag.importo.trim().replace(",", ".")) || 0))} opere={operePag} scelta={sceltaPag} onScelta={setSceltaPag} />
+              {contPag.oggetto_id == null && <label className="row small rq-casella"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
+                Va bene se chi incassa non ha le monete per tutto il resto: la differenza resta a chi paga</label>}
+              <AlPosto chi="chi paga" servono={Math.max(0, Math.trunc(Number(moduloPag.importo.trim().replace(",", ".")) || 0))} opere={operePag} scelta={sceltaPag} onScelta={setSceltaPag} />
             </div>
           )}
           {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && (

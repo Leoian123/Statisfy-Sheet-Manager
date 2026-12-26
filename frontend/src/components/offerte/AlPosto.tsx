@@ -6,8 +6,12 @@ import type { OperaAlPosto } from "../../api/offerte";
 import { cambiaScelta, conQualita, esitoScelta, quanteScelte, type SceltaOpere } from "../../lib/alPosto";
 import { importo } from "../../lib/economia";
 
-export function AlPosto({ nome, servono, comuni, opere, scelta, onScelta }: {
-  nome: string; servono: number;
+export function AlPosto({ nome, chi, servono, comuni, opere, scelta, onScelta }: {
+  /** vuoto = lo dice già chi la mostra */
+  nome?: string;
+  /** chi dà, se non è chi sceglie */
+  chi?: string;
+  servono: number;
   /** quante copie comuni ha chi dà; vuoto = non si sa, e allora lo dice il server */
   comuni?: number | null;
   opere: OperaAlPosto[]; scelta: SceltaOpere; onScelta: (s: SceltaOpere) => void;
@@ -17,7 +21,7 @@ export function AlPosto({ nome, servono, comuni, opere, scelta, onScelta }: {
   const pieno = quanteScelte(scelta) >= servono;
   return (
     <fieldset className="off-alposto">
-      <legend className="xs muted" title={`Le opere nate da «${nome}» valgono come quella, ma partono solo se le scegli`}>Al posto di «{nome}» puoi dare</legend>
+      <legend className="xs muted" title={`Le opere nate da ${nome ? `«${nome}»` : "quell'oggetto"} valgono come quella, ma partono solo se le scegli`}>Al posto di {nome ? `«${nome}»` : "quell'oggetto"} {chi ? `${chi} può` : "puoi"} dare</legend>
       <div className="scroll-y off-alposto-l">
         {opere.map((o) => (
           <label key={o.istanza_id} className="small">

@@ -483,7 +483,7 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
   const inScheda = scheda != null ? (lista ?? []).find((x) => x.id === scheda) ?? null : null;
   return (
     <div className="stack">
-      {inScheda && <SchedaOggetto x={inScheda} chiudi={() => setScheda(null)} />}
+      {inScheda && <SchedaOggetto x={inScheda} slot={slot} chiudi={() => setScheda(null)} />}
       <div className="row">
         <span className="small muted">{lista ? `${lista.length} ${lista.length === 1 ? "copia" : "copie"}${peso ? ` · ${(Math.round(peso * 100) / 100).toLocaleString("it-IT")} kg` : ""}` : ""}</span>
         <span className="spacer" />

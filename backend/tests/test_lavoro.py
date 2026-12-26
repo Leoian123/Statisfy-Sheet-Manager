@@ -539,3 +539,18 @@ def test_the_revision_goes_forward_and_back(tmp_path):
         assert not inspect(eng).has_table("conoscenza")
         assert "bottone" not in {c["name"] for c in inspect(eng).get_columns("lavoro")}
     eng.dispose()
+
+
+def test_the_menu_tells_the_master_how_many_jobs_wait_for_him(client, master, p1, banco):
+    """D664: un lavoro finito aspetta la conferma, e il conto sta nel menu del Master; al giocatore non arriva."""
+    conta = lambda h: fa(client, h, "get", "/api/tickets/summary")["lavori"]  # noqa: E731
+    prima = conta(master)
+    a = banco.pezzo()
+    lav = banco.apri(banco.progetto(a))["id"]
+    banco.comincia(lav, a)
+    banco.passa(lav, a)
+    assert conta(master) == prima  # sul banco: tocca ancora a chi lavora
+    banco.azione(lav, "finisci")
+    assert (conta(master), conta(p1)) == (prima + 1, 0)
+    banco.azione(lav, "riprendi")
+    assert conta(master) == prima

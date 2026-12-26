@@ -57,9 +57,12 @@ const id = (n: number) => encodeURIComponent(n);
 
 /** Evento per il contatore del menu: parte dopo ogni azione che può cambiare richieste nuove o non lette. */
 export const TICKETS_CHANGED = "statisfy-tickets-changed";
+export function avvisaRichieste() {
+  try { window.dispatchEvent(new Event(TICKETS_CHANGED)); } catch { /* fuori dal browser (test) */ }
+}
 async function changed<T>(p: Promise<T>): Promise<T> {
   const out = await p;
-  try { window.dispatchEvent(new Event(TICKETS_CHANGED)); } catch { /* fuori dal browser (test) */ }
+  avvisaRichieste();
   return out;
 }
 

@@ -1,19 +1,24 @@
 /* Il banco (D643–D670): i lavori aperti e chiusi, e quello che si sta facendo. Lo usano la pagina «Lavori» del Master
-   (tutti) e la scheda del PG (i suoi). Il giocatore fa i passaggi; aprire e confermare tocca al Master (D664). Ciò che il
+   (tutti) e la scheda del PG (i suoi). Il giocatore apre ciò che sa fare e fa i passaggi; confermare tocca al Master (D664). Ciò che il
    giocatore non deve sapere (i tiri del difetto, la proposta) il server non lo manda. */
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroEsito, type LavoroIntero, type PezzoAlBanco, type SezLavori } from "../../api/lavoro";
+import { useAppData } from "../../auth/AppData";
 import { testoBreve } from "../../lib/calendario";
 import { n } from "../../lib/format";
-import { copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, testoPerche, type SceltaMateriali } from "../../lib/lavoro";
+import { copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, primaGliAperti, testoPerche, type SceltaMateriali } from "../../lib/lavoro";
 import { altriPortatori, chiavePortatore, daChiave } from "../../lib/oggetti";
 import type { RifPortatore } from "../../lib/portatori";
 import { conferma } from "../../lib/conferma";
 import { voc } from "../../lib/vocabolari";
+import type { IstanzaOggetto } from "../../api/types";
+import { oggettiApi } from "../../api/oggetti";
+import { avvisaRichieste } from "../../api/tickets";
 import { altezza } from "../catalogo/Comuni";
 import { ScegliPortatore, usePortatori } from "../oggetti/GestioneOggetti";
 import { InlineError, Loading } from "../Status";
+import { SchedaOggetto } from "../oggetti/SchedaOggetto";
 import { useToast } from "../Toast";
 import { Win } from "../Win";
 import { ApriLavoro } from "./ApriLavoro";
@@ -23,14 +28,18 @@ import { SaFare } from "./SaFare";
 import "../../styles/abilita.css";
 import "../../styles/lavoro.css";
 
-export function Lavori({ chi, master, onCambio }: { chi?: RifPortatore; master: boolean; onCambio?: () => void }) {
+export function Lavori({ chi, master, oggetti, onCambio }: {
+  chi?: RifPortatore; master: boolean; onCambio?: () => void;
+  /** la borsa di chi si guarda, se chi mostra la schermata l'ha già: il Master può leggere quella di chiunque */
+  oggetti?: IstanzaOggetto[];
+}) {
   const [sez, setSez] = useState<SezLavori | null>(null);
   const [scelto, setScelto] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [apre, setApre] = useState(false);
   const [versione, setVersione] = useState(0);
   const chiave = chi ? chiavePortatore(chi) : "";
-  const leggi = useCallback(() => lavoroApi.lavori(daChiave(chiave) ?? undefined).then((r) => { setSez(r); return r; }).catch((e) => { setErr(errorText(e)); return null; }), [chiave]);
+  const leggi = useCallback(() => lavoroApi.lavori(daChiave(chiave) ?? undefined).then((x) => { const r = { ...x, lavori: primaGliAperti(x.lavori) }; setSez(r); return r; }).catch((e) => { setErr(errorText(e)); return null; }), [chiave]);
   useEffect(() => {
     let vivo = true;
     void leggi().then((r) => { if (vivo) setScelto(r?.lavori.find((l) => l.stato === "in_corso" || l.stato === "da_confermare")?.id ?? null); });
@@ -40,11 +49,12 @@ export function Lavori({ chi, master, onCambio }: { chi?: RifPortatore; master: 
   const cambiato = () => { void leggi(); setVersione((v) => v + 1); onCambio?.(); };
   const elenco = (
     <>
+      {chi && <span className="label">Lavori</span>}
       {sez.lavori.length === 0 ? <p className="small muted">Nessun lavoro{master ? ": aprine uno con un progetto del catalogo." : ": comincia da ciò che sai fare, o quando il Master ne apre uno lo trovi qui."}</p> : (
         <div className="scroll-y" style={altezza(chi ? "220px" : "min(64vh, 620px)")}>
           {sez.lavori.map((l) => (
             <button key={l.id} type="button" className={`ab-riga${l.id === scelto ? " attiva" : ""}`} aria-pressed={l.id === scelto}
-                    title={l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : undefined} onClick={() => setScelto(l.id)}>
+                    title={[l.nome, l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : ""].filter(Boolean).join("\n")} onClick={() => setScelto(l.id)}>
               <span className="ab-nome">{l.nome}</span>
               <span className="small muted">{[chi ? "" : l.chi.nome, l.rielabora ? "rielabora" : "", l.bottone ? "con la ricetta" : ""].filter(Boolean).join(" · ")}</span>
               <span className={`chip ${l.stato === "da_confermare" ? "gold" : l.stato === "in_corso" ? "violet" : "muted"}`}>{nomeStato(l.stato)}</span>
@@ -57,7 +67,7 @@ export function Lavori({ chi, master, onCambio }: { chi?: RifPortatore; master: 
       <InlineError message={err} />
     </>
   );
-  const banco = scelto != null && <Banco key={scelto} id={scelto} master={master} onCambio={cambiato} />;
+  const banco = scelto != null && <Banco key={scelto} id={scelto} master={master} oggetti={oggetti} onCambio={cambiato} />;
   return chi ? <div className="stack"><SaFare chi={chi} master={master} versione={versione} onAperto={(id) => { setScelto(id); cambiato(); }} />{elenco}{banco}</div> : (
     <div className="ab-pagina lv-pagina">
       <Win title="Lavori">{elenco}</Win>
@@ -66,7 +76,7 @@ export function Lavori({ chi, master, onCambio }: { chi?: RifPortatore; master: 
   );
 }
 
-function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio: () => void }) {
+function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean; oggetti?: IstanzaOggetto[]; onCambio: () => void }) {
   const toast = useToast();
   const [l, setL] = useState<LavoroIntero | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -81,6 +91,7 @@ function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio
     setBusy(true); setErr(null);
     try {
       const r = await fn();
+      if (r.lavoro.stato !== l?.stato) avvisaRichieste();
       setL(r.lavoro);
       const p = r.lavoro.pezzi.find((x) => x.pezzo_id === pezzo);
       setDetto(p && r.perche ? { pezzo: p.pezzo_id, testo: testoPerche(r.perche, p, r.lavoro.rielabora), male: ["avviso", "perso", "rotto"].includes(r.perche) } : null);
@@ -104,13 +115,14 @@ function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio
       <div className="lv-testa">
         <b>{l.nome}</b>
         <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.ambizione, l.quanti > 1 ? `ne escono ${l.quanti}` : ""].filter(Boolean).join(" · ")}</span>
-        <span className="chip muted">{nomeStato(l.stato)}</span>
+        <span className="chip muted" title={[l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : "", l.fine_ora != null ? `Finito il ${testoBreve(l.fine_ora)}` : ""].filter(Boolean).join("\n") || undefined}>{nomeStato(l.stato)}</span>
       </div>
       {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
+      {l.materiali.length > 0 && <p className="small muted">Per la base: {l.materiali.map((m) => `${m.quantita} ${m.nome}`).join(", ")}.</p>}
       {l.giornata && <Giornata g={l.giornata} />}
       {l.stato === "perso" && <p className="hint bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
       {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}
-      {l.opera_nome && l.stato === "concluso" && <p className="small">Ne è uscito «{l.opera_nome}».</p>}
+      {l.opera_nome && l.stato === "concluso" && <Uscita l={l} oggetti={oggetti} master={master} />}
       {l.bottone ? <p className="small muted">Fatto con la ricetta: {l.pezzi.map((p) => p.nome).join(", ")}.</p> : <div className="lv-pezzi">
         {l.pezzi.map((p) => <Pezzo key={p.pezzo_id} l={l} p={p} aperto={aperto} master={master} busy={busy} fai={fai}
                                    detto={detto?.pezzo === p.pezzo_id ? detto : null} />)}
@@ -128,6 +140,27 @@ function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio
       )}
       {master && l.stato === "concluso" && l.costo != null && <p className="small muted">È costato {n(l.costo)} corone{l.pagato ? `, di cui ${n(l.pagato)} di lavoro pagato` : ""}.</p>}
     </div>
+  );
+}
+
+/** Ciò che ne è uscito: la sua scheda si apre se chi ha lavorato l'ha ancora con sé. */
+function Uscita({ l, oggetti, master }: { l: LavoroIntero; oggetti?: IstanzaOggetto[]; master: boolean }) {
+  const { rules } = useAppData();
+  const [x, setX] = useState<IstanzaOggetto | null>(null);
+  const [detto, setDetto] = useState("");
+  const apri = async () => {
+    setDetto("");
+    try {
+      const borsa = oggetti ?? (await oggettiApi.istanze(l.chi.tipo, l.chi.id)).istanze;
+      const sua = borsa.find((o) => o.oggetto_id === l.opera_id) ?? null;
+      setX(sua);
+      if (!sua) setDetto(`${l.chi.nome} non l'ha più con sé.`);
+    } catch (e) { setDetto(errorText(e)); }
+  };
+  return (
+    <div className="small">Ne è uscito {oggetti || master ? <button type="button" className="lv-link" title="Apri la sua scheda" onClick={apri}>«{l.opera_nome}»</button> : `«${l.opera_nome}»`}
+      {l.quanti > 1 ? ` × ${l.quanti}` : ""}.{detto && <span className="muted" role="status"> {detto}</span>}
+      {x && <SchedaOggetto x={x} slot={rules?.slots ?? []} chiudi={() => setX(null)} />}</div>
   );
 }
 

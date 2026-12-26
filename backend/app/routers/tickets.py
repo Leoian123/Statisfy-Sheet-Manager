@@ -26,6 +26,7 @@ from ..models import Character, Issue, Ticket, User
 import threading
 
 from .. import decisioni
+from .. import lavoro as LV
 from .. import risposte as RISP
 from .journal import _clean_text, _like
 
@@ -151,7 +152,8 @@ def _editable(t: Ticket) -> None:
 
 @router.get("/summary", responses=RISP.forma(RISP.TicketsSummaryEsito))
 def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Contatori per il menu: Master = richieste nuove (aperte); giocatore = sue richieste con risposte non lette."""
+    """Contatori per il menu: Master = richieste nuove (aperte); giocatore = sue richieste con risposte non lette. Per il Master anche i
+    lavori d'artigiano da confermare (D664): non sono richieste, e si contano a parte."""
     if user.role == "master":
         n = db.scalar(select(func.count()).select_from(Ticket).where(Ticket.status == "aperta", Ticket.kind != "comunicazione",
                                                                      Ticket.archived_at.is_(None)))
@@ -160,7 +162,7 @@ def summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
                       .where(or_(and_(Ticket.author_id == user.id, Ticket.seen_by_author.is_(False)),
                                  and_(Ticket.recipient_id == user.id, Ticket.seen_by_recipient.is_(False))),
                              Ticket.archived_at.is_(None)))
-    return {"count": n or 0}
+    return {"count": n or 0, "lavori": LV.da_confermare(db) if user.role == "master" else 0}
 
 
 @router.get("", responses=RISP.forma(RISP.TicketList))

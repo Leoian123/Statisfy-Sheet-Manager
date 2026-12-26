@@ -13,6 +13,8 @@ export interface NavTab {
   end?: boolean;
   /** Punto di richiamo (es. scontro in corso) */
   dot?: boolean;
+  /** Quante cose da guardare */
+  badge?: number;
 }
 export interface NavSection {
   key: string;
@@ -33,12 +35,14 @@ export interface NavCtx {
   charId: number | null;
   tickets: number;
   battle: boolean;
+  /** Lavori d'artigiano da confermare (solo Master) */
+  lavori?: number;
 }
 
 const isChar = (p: string) => /^\/personaggi\/\d+/.test(p);
 const charSub = (p: string) => p.replace(/^\/personaggi\/\d+/, "");
 
-export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[] {
+export function sections({ role, charId, tickets, battle, lavori }: NavCtx): NavSection[] {
   const pg = (s = "") => (charId != null ? `/personaggi/${charId}${s}` : "/crea");
   const richieste: NavSection = {
     key: "richieste", label: "Richieste", icon: "inbox", to: "/richieste", badge: tickets,
@@ -64,10 +68,10 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
         ] : [],
       },
       {
-        key: "mondo", label: "Mondo", icon: "world", to: "/master/forgia",
+        key: "mondo", label: "Mondo", icon: "world", to: "/master/forgia", badge: lavori,
         match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/master/abilita") || p.startsWith("/master/catalogo") || p.startsWith("/legami") || p.startsWith("/master/visione") || p.startsWith("/master/lavori"),
         tabs: [
-          { label: "Forgia", to: "/master/forgia" }, { label: "Abilità", to: "/master/abilita" }, { label: "Catalogo", to: "/master/catalogo" }, { label: "PNG", to: "/master/png" }, { label: "Lavori", to: "/master/lavori" },
+          { label: "Forgia", to: "/master/forgia" }, { label: "Abilità", to: "/master/abilita" }, { label: "Catalogo", to: "/master/catalogo" }, { label: "PNG", to: "/master/png" }, { label: "Lavori", to: "/master/lavori", badge: lavori },
           { label: "Legami", to: "/legami" }, { label: "Visione", to: "/master/visione" }, { label: "Simulatore", to: "/master/simulatore" },
         ],
       },

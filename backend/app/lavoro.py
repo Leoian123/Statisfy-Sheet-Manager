@@ -1045,6 +1045,11 @@ def elenco(db: Session, portatori_ids: set[int] | None = None) -> list[Lavoro]:
     return list(db.scalars(q))
 
 
+def da_confermare(db: Session) -> int:
+    """Quanti lavori finiti aspettano la conferma del Master (D664)."""
+    return db.scalar(select(func.count()).select_from(Lavoro).where(Lavoro.stato == DA_CONFERMARE)) or 0
+
+
 def breve(db: Session, lavoro: Lavoro) -> dict:
     return {"id": lavoro.id, "stato": lavoro.stato, "nome": db.get(Voce, lavoro.progetto_id).nome,
             "chi": _chi(di_chi(db, lavoro)), "rielabora": bool(lavoro.rielabora), "bottone": bool(lavoro.bottone),

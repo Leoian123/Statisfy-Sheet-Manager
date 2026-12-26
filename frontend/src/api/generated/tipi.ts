@@ -8853,6 +8853,8 @@ export interface components {
         };
         TicketsSummaryEsito: {
             count: number;
+            /** @description i lavori d'artigiano che aspettano la conferma del Master (D664); al giocatore 0 */
+            lavori: number;
         };
         /** @enum {string} */
         TipoAbilita: "incantesimo" | "miracolo" | "skill" | "passiva" | "attiva";

@@ -50174,11 +50174,16 @@
     "properties": {
      "count": {
       "type": "integer"
+     },
+     "lavori": {
+      "type": "integer",
+      "description": "i lavori d'artigiano che aspettano la conferma del Master (D664); al giocatore 0"
      }
     },
     "type": "object",
     "required": [
-     "count"
+     "count",
+     "lavori"
     ]
    },
    "TipoAbilita": {

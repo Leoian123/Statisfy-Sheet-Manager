@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta } from "../src/api/lavoro.ts";
 import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, promessaDa, promessaNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, promessaDa, promessaNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import { activeSection, sections } from "../src/layout/nav.ts";
 
 const pezzo = {
   id: 9, nome: "Lama più leggera", descrizione: "", abilita_id: 1, abilita_nome: "Forgia", statistica_id: 2, statistica_nome: "Forza", ausiliarie: [{ id: 3, nome: "Affilatura" }],
@@ -116,4 +117,19 @@ test("la ricetta: il Master ne cambia i requisiti; si insegnano solo le ricette 
   assert.match(corpoRicetta({ ...bozzaRicetta(c), grado: "x" }, c) as string, /grado/);
   assert.match(testoAccettata("ricetta", { nome: "Spada", pg: "Eric" }), /^Eric sa la ricetta «Spada»/);
   assert.deepEqual(ricetteDaDare([{ id: 1, nome: "Spada", come: "ricetta" }, { id: 2, nome: "Elmo", come: "preset" }]).map((x) => x.id), [1]);
+});
+
+test("nell'elenco dei lavori viene prima ciò che aspetta qualcuno", () => {
+  const xx = ([["concluso", 5], ["in_corso", 4], ["annullato", 3], ["da_confermare", 2], ["in_corso", 1]] as [LavoroIntero["stato"], number][]).map(([stato, id]) => ({ stato, id }));
+  assert.deepEqual(primaGliAperti(xx).map((x) => x.id), [2, 4, 1, 5, 3]);
+  assert.equal(xx[0].id, 5);  // l'elenco di partenza non cambia
+});
+
+test("i lavori da confermare si contano nel menu del Master, non in quello del giocatore (D664)", () => {
+  const conta = (role: "master" | "player") => {
+    const sec = activeSection(sections({ role, charId: 1, tickets: 0, battle: false, lavori: 2 }), "/master/lavori");
+    return [sec?.badge, sec?.tabs.find((t) => t.to === "/master/lavori")?.badge];
+  };
+  assert.deepEqual(conta("master"), [2, 2]);
+  assert.ok(sections({ role: "player", charId: 1, tickets: 0, battle: false, lavori: 2 }).every((s) => !s.tabs.some((t) => t.badge)));
 });

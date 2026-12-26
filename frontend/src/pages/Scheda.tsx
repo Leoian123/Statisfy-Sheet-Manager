@@ -263,7 +263,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
-        {tab === "lavori" && <Lavori key={c.id} chi={{ tipo: "pg", id: c.id }} master={master} onCambio={() => onReload()} />}
+        {tab === "lavori" && <Lavori key={c.id} chi={{ tipo: "pg", id: c.id }} master={master} oggetti={c.oggetti} onCambio={() => onReload()} />}
         {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
         {tab === "pet" && <FamigliPersonaggio c={c} master={master} onReload={onReload} />}
         {tab === "maledizioni" && <MaledizioniPersonaggio c={c} master={master} onReload={onReload} />}

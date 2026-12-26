@@ -132,8 +132,9 @@ export function AppShell() {
   // Richieste da guardare (Master: nuove; giocatore: risposte non lette) e scontro in corso: richiami nel menu
   const [ticketCount, setTicketCount] = useState(0);
   const [battle, setBattle] = useState(false);
+  const [lavori, setLavori] = useState(0);
   const refreshCounts = useCallback(async () => {
-    try { setTicketCount((await ticketsApi.summary()).count); } catch { /* facoltativo */ }
+    try { const r = await ticketsApi.summary(); setTicketCount(r.count); setLavori(r.lavori); } catch { /* facoltativo */ }
     try { setBattle(!!(await battleApi.active()).scontro); } catch { /* facoltativo */ }
   }, []);
   usePolling(refreshCounts, 30000, [refreshCounts, location.pathname]);
@@ -160,13 +161,19 @@ export function AppShell() {
   // scorsa fino alle Abilità, sotto Vita e Mana
   useEffect(() => { mainRef.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }, [location.pathname]);
 
+  // La linguetta della pagina aperta si vede sempre, anche dove le altre non ci stanno (telefono)
+  useEffect(() => {
+    const t = headRef.current?.querySelector<HTMLElement>(".sh-tab.active"), barra = t?.parentElement;
+    if (t && barra) barra.scrollLeft = t.offsetLeft - barra.offsetLeft - (barra.clientWidth - t.offsetWidth) / 2;
+  }, [location.pathname, lavori]);
+
   function pickTheme(t: Theme) {
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem("statisfy-theme", t); } catch { /* ignora */ }
     setTheme(t);
   }
 
-  const list = sections({ role: isMaster ? "master" : "player", charId: currentId, tickets: ticketCount, battle });
+  const list = sections({ role: isMaster ? "master" : "player", charId: currentId, tickets: ticketCount, battle, lavori });
   const sec = activeSection(list, location.pathname);
   const title = location.pathname.startsWith("/account") ? "Il mio account" : sec?.label ?? "";
   const profile = (compact?: boolean) => (
@@ -227,7 +234,7 @@ export function AppShell() {
           {sec && sec.tabs.length > 0 && (
             <nav className="sh-tabs" aria-label={`Sezione ${sec.label}`}>
               {sec.tabs.map((t) => (
-                <NavLink key={t.to} to={t.to} end={t.end} className="sh-tab">{t.label}{t.dot && <span className="sh-dot" aria-label="in corso" />}</NavLink>
+                <NavLink key={t.to} to={t.to} end={t.end} className="sh-tab">{t.label}{!!t.badge && <span className="sh-badge num" aria-label={`${t.badge} da guardare`}>{t.badge}</span>}{t.dot && <span className="sh-dot" aria-label="in corso" />}</NavLink>
               ))}
             </nav>
           )}
