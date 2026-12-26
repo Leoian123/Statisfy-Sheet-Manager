@@ -1,6 +1,6 @@
 # Spec: come si salva il crafting (26/12)
 
-Stato: **proposta, da approvare**, tranne il §1, deciso in D682. Nessun codice. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
+Stato: **proposta, da approvare**, tranne il §1 (D682) e il §3 (D684). Nessun codice. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
 stanno i dati. Dove una colonna viene da una regola, la decisione è citata; il resto è proposta.
 
 ## In breve
@@ -9,7 +9,7 @@ Quattro cose, ognuna con un compito solo:
 
 | Cosa | Che cos'è | Al tavolo |
 |---|---|---|
-| **Pezzo** | che cosa si sa fare, letto una volta dal Master | «manico che non si spezza», con Intaglio |
+| **Pezzo** | che cosa si sa fare, letto una volta dal Master | «manico in frassino, robusto», con Intaglio |
 | **Progetto** | quali pezzi, su quale base, per chi | «spada per una guardia» |
 | **Lavoro** | una volta che qualcuno ci prova: tiri, punti, avvisi | «Kelvin ci lavora da tre giorni» |
 | **Opera** | l'oggetto che ne esce, con i suoi numeri | «Alba di Kelvin», danno 89 |
@@ -123,7 +123,7 @@ Il giocatore vede solo i progetti e i pezzi che il suo personaggio conosce; il M
 
 ## 3. L'elenco chiuso: che cosa può cambiare un pezzo
 
-Per ognuna il motore ha un conto suo, quindi è grammatica. Proposta: **danno**, **durabilità**, **una statistica**, **un'abilità** (passiva o attiva del catalogo),
+Per ognuna il motore ha un conto suo, quindi è grammatica. Deciso in D684: **danno**, **durabilità**, **una statistica**, **un'abilità** (passiva o attiva del catalogo),
 **un requisito** (per abbassarlo). La difesa di un'armatura passa da una passiva, come oggi (D455). Una promessa che non entra qui la traduce il Master in
 un'abilità (D645).
 
@@ -157,7 +157,7 @@ un'abilità (D645).
 
 1. ~~Un'opera è un oggetto nuovo, con una riga sua (§1)?~~ **Sì** (D682).
 2. ~~Chi chiede «una Spada di Ferro» accetta anche un'opera nata da quella?~~ **Sì, se chi la dà la sceglie** (D683).
-3. **L'elenco del §3 basta?** *Ipotesi: sì, per cominciare.*
+3. ~~L'elenco del §3 basta?~~ **Sì** (D684).
 4. **Anche il bottino modificato, dopo l'MVP, è un oggetto nuovo?** *Ipotesi: sì: così il pezzo si costruisce una volta sola.* Non ferma il nucleo.
 
 Le due regole ancora aperte del flusso (§11: fino a dove vale un pezzo pronto, come nasce un'abilità che non si ha) non cambiano queste tabelle.

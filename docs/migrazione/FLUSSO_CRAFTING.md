@@ -73,7 +73,7 @@ flowchart TD
 | Livello | Chi lo capisce |
 |---|---|
 | L'opera: una spada per una guardia | il Master, quando la approva |
-| Il pezzo: «manico che non si spezza», Intaglio | il Master, una volta sola |
+| Il pezzo: «manico in frassino, robusto», Intaglio | il Master, una volta sola |
 | Il passaggio: un tiro | nessuno: è un numero |
 | Perché il frassino regge e la quercia no | è racconto: il programma non lo chiede **[A]** |
 
@@ -108,7 +108,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
   ci sono. Per un avventuriero mediocre la spada giusta è la migliore che lui riesce a impugnare, e può essere un
   capolavoro quanto quella di un campione.
 - **Parte da un preset di base [A]**: il progetto «spada» ha già tutte le caratteristiche di una spada, e le promesse si
-  aggiungono. Una spada che promette solo di cantare taglia comunque, come una spada qualsiasi. Chi inventa
+  aggiungono. Una spada che ha di suo solo «scanalatura che fischia» taglia comunque, come una spada qualsiasi. Chi inventa
   qualcosa di mai visto può partire senza preset **[I]**.
 - **Un preset è una conoscenza dell'artigiano [A]**, e si ottiene in due modi: da una **ricetta**, oppure **scomponendo un
   oggetto**. Chi scompone una spada di base ha il preset della spada di base. Scomporre consuma l'oggetto; si impara
@@ -122,9 +122,10 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - Per ogni promessa propone l'abilità e la statistica, e il Master le conferma: le decide il senso della promessa, non la
   statistica più alta di chi lavora **[A]** (D664). Problemi diversi chiedono competenze diverse **[A]**: battere usa Forza,
   incastonare Destrezza, calcolare Intelligenza **[I]**.
-- La **difficoltà sta dentro la promessa** **[I]**: «taglia l'acciaio» è più dura di «taglia bene» perché fa di più. Chi
+- La **difficoltà sta dentro la promessa** **[I]**: «affilatura che regge sull'acciaio» è più dura di «lama affilata» perché fa di più. Chi
   promette cose facili ottiene un oggetto che fa cose facili.
-- Le promesse sono libere, non un elenco, così non escono sempre le solite spade **[A]**. Il Master le traduce in
+- Le promesse sono libere, non un elenco, così non escono sempre le solite spade **[A]**.
+  Si scrivono come si parla in bottega: «lama più leggera», «bilanciamento migliore», «robusta» **[A]** (D685). Il Master le traduce in
   abilità dell'oggetto con i pezzi che esistono già (D119).
 
 ### Passo 3. L'approvazione del Master
@@ -278,7 +279,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - Un talento concede e non agisce (D113): il dono è quindi un'abilità passiva concessa dal talento, che vale mentre si
   crea **[I]**. Così la può concedere anche una classe o un titolo, senza regole a parte (D112, D121).
 - Una promessa rimasta aperta è un vantaggio che manca, non un difetto: il difetto viene
-  dall'essere scesi sotto zero (passo 4). «La spada si spezza, perché?» ha una risposta, e risolverlo è un nuovo lavoro, anche di un altro artigiano **[I]**, a partire dall'idea dell'autore di ragionare per problemi e soluzioni.
+  dall'essere scesi sotto zero (passo 4). «La lama si scheggia, perché?» ha una risposta, e risolverlo è un nuovo lavoro, anche di un altro artigiano **[I]**, a partire dall'idea dell'autore di ragionare per problemi e soluzioni.
 
 - **Un oggetto può nascere anche con qualcosa che nessuno ha promesso, mai a caso: per un influsso [A].** L'influsso è
   qualcosa che è fluito nel lavoro senza che l'artigiano se ne accorgesse: la magia usata più di una volta per superare un
@@ -313,8 +314,8 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 - Il lavoro si ferma da solo appena scende sotto zero, e chi lavora sceglie: **fermarsi col difetto, o rischiare l'oggetto per
   mantenere almeno la promessa** **[A]**. A difficoltà 90 il grado IV che insiste riesce nel 72% dei casi (nel 31% con un difetto)
   e perde l'oggetto nel 28%; se si ferma riesce nel 41% e lo danneggia nel 59%.
-- Il difetto lo propone chi approva, insieme alla promessa: «chiede meno Forza» può lasciare l'arma sbilanciata (meno
-  precisione), «taglia di più» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro, e l'oggetto
+- Il difetto lo propone chi approva, insieme alla promessa: «lama più leggera» può lasciare l'arma sbilanciata (meno
+  precisione), «filo più sottile» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro, e l'oggetto
   risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[A]** (D665).
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
   lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
@@ -379,16 +380,16 @@ dalla durabilità della copia.
 ## 4. Un esempio intero
 
 Kelvin ha Forgia V, Ignis III, Forza 100, Destrezza 80, Vitalità 20 (6 passaggi al giorno). Il capitano vuole una spada
-che **tagli bene** (difficoltà 60, con Forza) e che **non si spezzi** (difficoltà 90, con Destrezza; qui Ignis c'entra).
+con la **lama affilata** (difficoltà 60, con Forza) e la **tempra robusta** (difficoltà 90, con Destrezza; qui Ignis c'entra).
 Kelvin punta a eccellente: 9 punti per promessa.
 
 | Giorno | Promessa | Passaggi | Punti |
 |---|---|---|---|
-| 1 | Taglia bene | 118, 94, 126, 101 | 3, 5, 8, **11** |
-| 1 | Non si spezza | 126, 129 | 2, 4 |
-| 2 | Non si spezza | 124, 117 | 6, 8 |
-| 2 | Non si spezza | 87: colpo sbagliato | 7 |
-| 2 | Non si spezza | 113 | **9** |
+| 1 | Lama affilata | 118, 94, 126, 101 | 3, 5, 8, **11** |
+| 1 | Tempra robusta | 126, 129 | 2, 4 |
+| 2 | Tempra robusta | 124, 117 | 6, 8 |
+| 2 | Tempra robusta | 87: colpo sbagliato | 7 |
+| 2 | Tempra robusta | 113 | **9** |
 
 - **Qualità:** 11 e 9 punti, quindi tutte e due eccellenti (×1,25). Il materiale è comune (×1).
 - **Taglio:** 5 × 100 × 1,25 = **625**, cioè danno circa 89.
@@ -606,7 +607,7 @@ qualità di un gradino, fino a scadente, e un altro lavoro lo può togliere; i b
 **Prima del codice**, una prova su carta di una sera, con persone vere: dieci chiodi col bottone, un pezzo di spada da scoprire, uno
 stufato con le stesse regole, uno scudo che riusa il pezzo scoperto, una versione migliore, un'invenzione. Se lo stufato chiede regole sue,
 se un lavoro supera i cinque minuti, o se il riuso non fa risparmiare tempo a tutti, il flusso va rivisto.
-La scheda da stampare è [A015](../artefatti/A015_prova_su_carta_crafting.html).
+La scheda da stampare è [A016](../artefatti/A016_prova_su_carta_crafting.html).
 
 **Dopo l'MVP: di che cosa è fatto un mestiere.** Uno studio, chiesto dall'autore il 24/12, che scomponga ogni mestiere nelle
 sue parti e ci applichi il principio di Pareto, per limitare i tuttologi. Fino ad allora valgono i tre gradini di A18.

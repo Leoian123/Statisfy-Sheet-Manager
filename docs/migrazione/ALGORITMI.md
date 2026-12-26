@@ -541,7 +541,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 5. **Non coperti**: armature, magie, abilità di classe.
 6. **Dividere rende ancora un po'.** Per A8 e A9 un quinto della potenza vale metà del danno: chi divide il posto in tre ha più effetti
    in tutto, ognuno più debole. È la scelta fra specialista e versatile; se al tavolo nessuno fa mai una promessa sola, va
-   rivista (prova su carta, [A015](../artefatti/A015_prova_su_carta_crafting.html)).
+   rivista (prova su carta, [A016](../artefatti/A016_prova_su_carta_crafting.html)).
 
 7. **Il sacrificio che non costa (A29).** Un maestro peggiora sempre il grado richiesto, che lui ha già. Il massimo di due passi
    lo contiene; se al tavolo si sceglie sempre quello, il grado esce dalle voci che si possono peggiorare.

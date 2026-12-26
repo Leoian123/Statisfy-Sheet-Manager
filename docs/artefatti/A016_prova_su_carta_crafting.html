@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- ARTEFATTO
+id: A016
+tipo: soluzione # stato | soluzione | confronto
+stato: proposta # attuale | proposta | accettato → Dxxx | realizzato | superato da Axxx
+data: 2026-12-26
+ramo: main
+revisione_schema: 0156
+coppia: —
+decisioni: [D643, D644, D645, D646, D647, D648, D652, D658, D659, D663, D664, D665, D666, D667, D668, D669, D670, D671, D685]
+lato: game design # game design | tecnica | entrambi
+-->
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crafting: la prova su carta</title>
+<style>
+@page{size:A4;margin:11mm}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e8e4;color:#1c1c1a;font:14px/1.42 "Segoe UI",system-ui,sans-serif}
+.pag{background:#fff;width:210mm;max-width:100%;margin:16px auto;padding:12mm}
+h1{font:600 25px/1.15 Georgia,serif;margin:0 0 3px} h2{font:600 16px/1.2 Georgia,serif;margin:14px 0 5px} h3{font-size:14.5px;margin:0 0 3px}
+.chi{color:#5d5b54;margin:0 0 10px;border-bottom:2px solid #1c1c1a;padding-bottom:7px}
+p{margin:0 0 6px} ol,ul{margin:0 0 6px;padding-left:20px} li{margin-bottom:4px}
+table{border-collapse:collapse;width:calc(100% - 1px);margin:5px 0 7px;font-variant-numeric:tabular-nums} th,td{border:1px solid #a9a69c;padding:3px 6px;text-align:center;font-size:12.5px} tr:first-child th{background:#efede6} th{font-weight:600}
+td.s,th.s{text-align:left} td.fuori{color:#8f8c83} td.v{height:30px}
+.card,.lav{border:1.5px solid #1c1c1a;padding:9px 11px;margin-bottom:10px;break-inside:avoid} .riga{font-size:12.8px}
+.lav h3 span{display:inline-block;width:21px;height:21px;border-radius:50%;background:#1c1c1a;color:#fff;text-align:center;line-height:21px;margin-right:7px;font-size:12px}
+.pr{display:grid;grid-template-columns:1fr 24mm 24mm 79mm;gap:7px;margin-top:9px;align-items:end} .pr3{display:grid;grid-template-columns:1fr 36mm 36mm;gap:7px;margin-top:8px}
+.l{border-bottom:1px solid #1c1c1a;height:26px;font-size:10.5px;color:#5d5b54}
+.punti{display:flex;gap:2px;align-items:center} .punti i{font-size:10.5px;color:#5d5b54;font-style:normal;margin-right:3px} .punti u{flex:1;height:22px;border:1px solid #a9a69c}
+.nota{background:#f4f2ec;padding:7px 10px;margin:7px 0} .due{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.scorri{overflow-x:auto}
+@media(max-width:700px){.pag{padding:16px}.due,.pr,.pr3{grid-template-columns:1fr}.card,.lav{overflow-x:auto}}
+@media print{body{background:#fff}.pag{margin:0;padding:0;width:auto;break-after:page}.pag:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+
+<main class="pag"><h1>Creare qualcosa</h1><p class="chi">Foglio 1, per i giocatori. Una copia a testa. Servono un d100, una matita e un cronometro.</p>
+<h2>Prima: il progetto</h2>
+<ol><li><b>Per chi è?</b> Di&rsquo; chi userà l&rsquo;oggetto e a che livello è.</li>
+<li><b>Di quali pezzi è fatto?</b> Si parte da un oggetto normale. Aggiungi solo i <b>pezzi</b> che vuoi fare a modo tuo, e di&rsquo; come vuoi ognuno, con parole da bottega: «lama più leggera», «bilanciamento migliore», «manico robusto».</li>
+<li><b>Come lo fai?</b> Racconta il gesto: è quello a dire l&rsquo;abilità. Un manico intagliato è Intaglio, uno battuto è Forgia. Proponi anche la statistica. Se un altro mestiere ti aiuta, dillo. Un gesto che non sai fare si tira con la tabella di «Chi impara».</li>
+<li><b>Quanto in alto punti?</b> Scegli l&rsquo;ambizione dell&rsquo;opera. Più è alta, più è difficile e più posto c&rsquo;è. I pezzi <b>si dividono lo stesso posto</b>.</li></ol>
+<p>Il Master approva ogni pezzo nuovo, una volta sola, e ti dice la difficoltà. Unire i pezzi è gratis.</p>
+<h2>Durante: un pezzo nuovo</h2>
+<p>Ogni <b>passaggio</b> è un d100: cerca il risultato sulla riga della difficoltà nella tua scheda e segna i punti del pezzo.</p>
+<table><tr><th>Punti</th><th class="s">Che cosa vuol dire</th></tr>
+<tr><td>3 o più</td><td class="s"><b>Riuscito.</b> Puoi fermarti, o continuare se vuoi.</td></tr>
+<tr><td>da 0 a 2</td><td class="s">Non ancora. Se ti fermi qui, il pezzo resta normale.</td></tr>
+<tr><td>−1 o −2</td><td class="s"><b>Avviso.</b> Scegli: chiudere, o insistere. In tutti e due i casi rischi un difetto, e non sai quale.</td></tr>
+<tr><td>−3, o «perso subito»</td><td class="s"><b>Pezzo perso</b>, con i suoi materiali. Gli altri pezzi restano. Riprova quando vuoi: il prossimo tentativo è più facile.</td></tr></table>
+<ul><li><b>Gli stop.</b> Se vuoi, tira più passaggi di fila e di&rsquo; prima dove ti fermi. L&rsquo;avviso ti ferma sempre.</li>
+<li><b>La fatica.</b> Un passaggio costa fatica: Comune <b>1</b>, Non comune <b>2</b>, Raro <b>4</b>, Epico <b>8</b>. Finita quella del giorno riposi e continui domani, anche a metà. Oppure insisti, con un malus sempre più grande.</li></ul>
+<h2>Dopo: il pezzo è tuo</h2>
+<ul><li><b>Riusarlo.</b> Scrivilo nel repertorio. In un&rsquo;altra opera entra <b>senza tirare</b>, a qualità base, con i suoi materiali e la fatica scritta sulla tua scheda. Vale fino all&rsquo;ambizione a cui l&rsquo;hai risolto. Con i pezzi pronti non si insiste da stanchi.</li>
+<li><b>Migliorarlo.</b> Scegli una voce che sale e una che scende, poi rifai il pezzo a mano. Se riesce hai la versione nuova; se va male perdi i materiali e tieni la vecchia. Nessuna voce si sposta più di due volte.</li></ul>
+<table><tr><th>Voce</th><th>Tempo</th><th>Materiali</th><th>Grado richiesto</th><th>Requisiti dell&rsquo;oggetto</th><th>Qualità</th></tr><tr><th>Sale</th><td>−25%</td><td>−25%</td><td>uno in meno</td><td>−20%</td><td>un gradino in più, se ci sei già arrivato a mano</td></tr><tr><th>Scende</th><td>+33%</td><td>+33%</td><td>uno in più, anche per te</td><td>+25%</td><td>un gradino in meno</td></tr></table>
+<h2>Il mio repertorio</h2>
+<table><tr><th class="s">Pezzo, e che cosa sa fare</th><th>Abilità</th><th>Ambizione</th><th>Qualità</th><th>Potenza</th><th>Fatica</th></tr><tr><td class="s" style="height:23px;width:44%"></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s" style="height:23px;width:44%"></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s" style="height:23px;width:44%"></td><td></td><td></td><td></td><td></td><td></td></tr></table></main>
+
+<main class="pag"><h1>Tre artigiani</h1><p class="chi">Foglio 2, per i giocatori. Uno a testa. In grigio ciò che esce solo con un bonus o un malus.</p>
+<section class="card"><h3>Chi impara</h3><p>Primo anno di bottega. Sbaglia spesso, e a volte ha fortuna.</p>
+<p class="riga"><b>Forgia I</b> e <b>Cucina I</b> · Forza e Destrezza <b>40</b> · Intelligenza <b>20</b> · <b>6</b> di fatica al giorno</p>
+<table class="d"><tr><th>Difficoltà</th><th>perso subito</th><th>−2</th><th>−1</th><th>+1</th><th>+2</th><th>+3</th></tr><tr><th>50</th><td class="fuori">fino a −12</td><td class="">−11 / 15</td><td class="">16 / 42</td><td class="">43 / 69</td><td class="">70 / 96</td><td class="">da 97</td></tr><tr><th>70</th><td class="">fino a 15</td><td class="">16 / 42</td><td class="">43 / 69</td><td class="">70 / 96</td><td class="">97 / 123</td><td class="fuori">da 124</td></tr><tr><th>90</th><td class="">fino a 42</td><td class="">43 / 69</td><td class="">70 / 96</td><td class="">97 / 123</td><td class="fuori">124 / 150</td><td class="fuori">da 151</td></tr></table>
+<p class="riga">Al d100: ausiliaria ammessa <b>+5</b> · ogni 10 di difficoltà in più <b>−14</b> · ogni punto di fatica oltre il limite del giorno <b>−14</b>, che si somma (−14, −28…) · ogni tentativo già perso su quel pezzo <b>+7</b>, al massimo due</p>
+<p class="riga">Fatica di un pezzo pronto: Comune <b>4</b> · Non comune <b>6</b> — Forza di partenza, per il Master: For o Des <b>40</b>, Int <b>20</b></p></section>
+<section class="card"><h3>Chi lavora</h3><p>Dieci anni di mestiere. Il paese viene qui.</p>
+<p class="riga"><b>Forgia IV</b> e <b>Cucina IV</b> · Forza e Destrezza <b>100</b> · Intelligenza <b>50</b> · <b>8</b> di fatica al giorno</p>
+<table class="d"><tr><th>Difficoltà</th><th>perso subito</th><th>−2</th><th>−1</th><th>+1</th><th>+2</th><th>+3</th></tr><tr><th>50</th><td class="fuori">fino a −100</td><td class="fuori">−99 / −64</td><td class="fuori">−63 / −29</td><td class="">−28 / 7</td><td class="">8 / 43</td><td class="">da 44</td></tr><tr><th>70</th><td class="fuori">fino a −64</td><td class="fuori">−63 / −29</td><td class="">−28 / 7</td><td class="">8 / 43</td><td class="">44 / 79</td><td class="">da 80</td></tr><tr><th>90</th><td class="fuori">fino a −29</td><td class="">−28 / 7</td><td class="">8 / 43</td><td class="">44 / 79</td><td class="">80 / 114</td><td class="fuori">da 115</td></tr><tr><th>110</th><td class="">fino a 7</td><td class="">8 / 43</td><td class="">44 / 79</td><td class="">80 / 114</td><td class="fuori">115 / 150</td><td class="fuori">da 151</td></tr></table>
+<p class="riga">Al d100: ausiliaria ammessa <b>+12</b> · ogni 10 di difficoltà in più <b>−18</b> · ogni punto di fatica oltre il limite del giorno <b>−18</b>, che si somma (−18, −36…) · ogni tentativo già perso su quel pezzo <b>+9</b>, al massimo due</p>
+<p class="riga">Fatica di un pezzo pronto: Comune <b>1</b> · Non comune <b>4</b> · Raro <b>22</b> — Forza di partenza, per il Master: For o Des <b>400</b>, Int <b>200</b></p></section>
+<section class="card"><h3>Chi è bravo</h3><p>Il nome si conosce anche nelle città vicine.</p>
+<p class="riga"><b>Forgia VI</b> e <b>Cucina VI</b> · Forza e Destrezza <b>150</b> · Intelligenza <b>70</b> · <b>8</b> di fatica al giorno</p>
+<table class="d"><tr><th>Difficoltà</th><th>perso subito</th><th>−2</th><th>−1</th><th>+1</th><th>+2</th><th>+3</th></tr><tr><th>50</th><td class="fuori">fino a −181</td><td class="fuori">−180 / −136</td><td class="fuori">−135 / −90</td><td class="fuori">−89 / −45</td><td class="">−44 / 1</td><td class="">da 2</td></tr><tr><th>70</th><td class="fuori">fino a −136</td><td class="fuori">−135 / −90</td><td class="fuori">−89 / −45</td><td class="">−44 / 1</td><td class="">2 / 46</td><td class="">da 47</td></tr><tr><th>90</th><td class="fuori">fino a −90</td><td class="fuori">−89 / −45</td><td class="">−44 / 1</td><td class="">2 / 46</td><td class="">47 / 92</td><td class="">da 93</td></tr><tr><th>110</th><td class="fuori">fino a −45</td><td class="">−44 / 1</td><td class="">2 / 46</td><td class="">47 / 92</td><td class="">93 / 137</td><td class="fuori">da 138</td></tr><tr><th>130</th><td class="">fino a 1</td><td class="">2 / 46</td><td class="">47 / 92</td><td class="">93 / 137</td><td class="fuori">138 / 182</td><td class="fuori">da 183</td></tr></table>
+<p class="riga">Al d100: ausiliaria ammessa <b>+19</b> · ogni 10 di difficoltà in più <b>−23</b> · ogni punto di fatica oltre il limite del giorno <b>−23</b>, che si somma (−23, −46…) · ogni tentativo già perso su quel pezzo <b>+11</b>, al massimo due</p>
+<p class="riga">Fatica di un pezzo pronto: Comune <b>1</b> · Non comune <b>3</b> · Raro <b>9</b> · Epico <b>59</b> — Forza di partenza, per il Master: For o Des <b>900</b>, Int <b>420</b></p></section>
+<p class="riga">Esempio di lettura. «Chi lavora», difficoltà 90, tira 52: sta fra 44 e 79, quindi +1. Se è a 2 di fatica oltre il limite del giorno toglie 36 e diventa 16: sta fra 8 e 43, quindi −1.</p></main>
+
+<main class="pag"><h1>Sei lavori</h1><p class="chi">Foglio 3, per i giocatori. Una copia a testa. Fateli in quest&rsquo;ordine.</p>
+<section class="lav"><h3><span>1</span>Dieci chiodi, col bottone</h3><p>Hai la ricetta: una barra di ferro, dieci chiodi. Dillo e basta. Fatica: quella di un pezzo pronto Comune.</p></section>
+<section class="lav"><h3><span>2</span>Un pezzo da scoprire</h3><p>Una guardia di livello 25 vuole una spada come la Spada di Ferro (danno 20, chiede Forza 15), ma con <b>un pezzo fatto a modo tuo</b>. Se lo perdi riprova, fino a tre volte.</p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Pezzo, e come lo vuoi</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>3</span>Uno stufato</h3><p>Stesse regole, con Cucina. È per una compagnia di livello 10 che parte domani all&rsquo;alba. <b>Un pezzo.</b></p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Pezzo, e come lo vuoi</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>4</span>Uno scudo, con un pezzo che sai già</h3><p>La stessa guardia vuole uno scudo. Rimetti il pezzo del lavoro 2, senza tirare, e aggiungine <b>uno nuovo</b>. Stessa ambizione.</p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Pezzo, e come lo vuoi</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>5</span>La tua versione</h3><p>Prendi il pezzo del lavoro 2 e miglioralo. Che cosa sale, e che cosa sacrifichi?</p><div class="pr3" style="grid-template-columns:1fr 1fr"><span class="l">Sale</span><span class="l">Scende</span></div><div class="pr"><span class="l">Pezzo, e come lo vuoi</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+<section class="lav"><h3><span>6</span>Un&rsquo;invenzione</h3><p>Qualcosa che nel gioco non esiste ancora. Quanti pezzi vuoi, anche di mestieri diversi.</p><div class="pr3"><span class="l">Per chi è, e che livello ha</span><span class="l b">Ambizione</span><span class="l b">Difficoltà</span></div><div class="pr"><span class="l">Pezzo, e come lo vuoi</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div><div class="pr"><span class="l">Pezzo, e come lo vuoi</span><span class="l b">Abilità</span><span class="l b">Statistica</span><span class="punti"><i>Punti</i><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span></div></section>
+</main>
+
+<main class="pag"><h1>Per il Master</h1><p class="chi">Foglio 4. Non farlo vedere: che a mano possa venire meglio è un segreto del gioco (D644).</p>
+<h2>1. Approvare</h2><p>Il gesto raccontato dice davvero quell&rsquo;abilità e quella statistica? L&rsquo;aiuto di un altro mestiere c&rsquo;entra? Un pezzo già risolto non si riapprova. Poi la difficoltà: la base dell&rsquo;ambizione, più l&rsquo;aggiunta se l&rsquo;oggetto è per chi sta più in basso.</p>
+<table><tr><th>Ambizione</th><th>Base</th><th>Per liv. 1</th><th>10</th><th>25</th><th>60</th><th>120</th><th>Posto in tutto</th></tr><tr><th>Comune</th><td>50</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>49</td></tr><tr><th>Non comune</th><td>70</td><td>+20</td><td>+12</td><td>—</td><td>—</td><td>—</td><td>249</td></tr><tr><th>Raro</th><td>90</td><td>+40</td><td>+32</td><td>+20</td><td>—</td><td>—</td><td>1.249</td></tr><tr><th>Epico</th><td>110</td><td>+60</td><td>+52</td><td>+40</td><td>+20</td><td>—</td><td>6.249</td></tr></table>
+<h2>2. A fine lavoro, per ogni pezzo riuscito</h2>
+<div class="due"><div><table><tr><th>Punti</th><th>Qualità</th><th>Si moltiplica per</th></tr><tr><td>3</td><td>base</td><td>1</td></tr><tr><td>6</td><td>buona</td><td>1,1</td></tr><tr><td>9</td><td>eccellente</td><td>1,25</td></tr><tr><td>12</td><td>capolavoro</td><td>1,5</td></tr><tr><td>—</td><td>scadente</td><td>0,8</td></tr></table></div>
+<div><p><b>Difetto.</b> Ogni pezzo sceso sotto zero, anche se poi risalito, ne prende uno; se è riuscito scende di una qualità.</p><p><b>Potenza</b> = forza di partenza (sulla scheda) × qualità.</p><p><b>Il posto è dell&rsquo;opera intera.</b> Se le potenze sommate lo superano, chi crea dice a quali pezzi togliere, fino a starci.</p><p>L&rsquo;oggetto porta il nome della qualità <b>più bassa</b>.</p></div></div>
+<h2>3. Che cosa fa il pezzo</h2><p>Leggi la riga più vicina alla potenza (oltre 1.249: danno 162 a 2.500, 240 a 6.249) e scegli la colonna. Un effetto che non c&rsquo;è, scrivilo tu.</p>
+<table><tr><th>Potenza</th><th>Danno</th><th>Punti a una statistica</th><th>Danno al primo colpo</th><th>Scatta sotto questa vita</th><th>Bonus a una prova</th></tr><tr><th>10</th><td>15</td><td>+2,5</td><td>+8%</td><td>3%</td><td>+3</td></tr><tr><th>25</th><td>22</td><td>+3,7</td><td>+13%</td><td>5%</td><td>+5</td></tr><tr><th>49</th><td>30</td><td>+5</td><td>+16%</td><td>6%</td><td>+6</td></tr><tr><th>100</th><td>40</td><td>+6,7</td><td>+19%</td><td>7%</td><td>+7</td></tr><tr><th>249</th><td>60</td><td>+10</td><td>+24%</td><td>9%</td><td>+9</td></tr><tr><th>500</th><td>81</td><td>+13,5</td><td>+27%</td><td>10%</td><td>+10</td></tr><tr><th>900</th><td>104</td><td>+17,4</td><td>+30%</td><td>11%</td><td>+11</td></tr><tr><th>1.249</th><td>120</td><td>+20</td><td>+32%</td><td>12%</td><td>+12</td></tr></table>
+<h2>4. La rarità</h2><p>Somma le potenze dei pezzi; quello con un difetto conta metà. Conferma o correggi.</p>
+<table><tr><th>Somma da</th><td>10</td><td>50</td><td>250</td><td>1.250</td><td>6.250</td></tr><tr><th>Rarità</th><td>Comune</td><td>Non comune</td><td>Raro</td><td>Epico</td><td>Unico</td></tr></table>
+<h2>5. Difetti pronti</h2><p>Inventati per la prova; cambiali come vuoi. <b>Arma:</b> sbilanciata (−5 alla precisione) · fragile (si consuma il doppio) · pesante (chiede 5 di Forza in più) · stride (non si usa di nascosto). <b>Cibo:</b> pesante (−5 alla prima prova dopo mangiato) · si guasta (dura un giorno) · odora (si sente da lontano).</p></main>
+
+<main class="pag"><h1>Che cosa guardare</h1><p class="chi">Foglio 5, per chi tiene il cronometro. Misura il tempo per decidere, non quello per fare i conti: quelli li farà il programma.</p>
+<div class="scorri"><table><tr><th class="s">Lavoro</th><th>Minuti chi crea</th><th>Minuti Master</th><th>Passaggi</th><th>Giorni</th><th>Pezzi persi</th><th>Rarità e qualità</th><th>Divertente? 1–5</th></tr>
+<tr><td class="s v">1. Chiodi</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">2. Pezzo da scoprire</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">3. Stufato</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">4. Scudo col riuso</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">5. Versione</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td class="s v">6. Invenzione</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table></div>
+<h2>Quando il flusso va rivisto</h2>
+<table><tr><th class="s">Se succede</th><th class="s">Vuol dire</th></tr>
+<tr><td class="s">Un lavoro supera i cinque minuti</td><td class="s">è troppo pesante</td></tr>
+<tr><td class="s">Lo stufato chiede regole sue</td><td class="s">«una regola per ogni mestiere» non regge</td></tr>
+<tr><td class="s">Il lavoro 4 non è più veloce del 2, per chi crea e per il Master</td><td class="s">il riuso non serve: il pezzo è l&rsquo;unità sbagliata</td></tr>
+<tr><td class="s">Nel lavoro 5 tutti sacrificano la stessa voce</td><td class="s">il sacrificio non costa: la scelta è finta</td></tr></table>
+<h2>Che cosa dovrebbe venire</h2><p>Dai conti, su 20.000 prove, per un pezzo solo, insistendo sempre, fermandosi a 3 punti e contando l&rsquo;aiuto dei tentativi persi. Se al tavolo va molto diverso, è un&rsquo;informazione.</p>
+<table><tr><th class="s">Chi</th><th>Ambizione</th><th>Riesce al primo tentativo</th><th>Entro il terzo</th><th>Passaggi in tutto</th><th>Giorni</th></tr><tr><td class="s">Chi impara</td><td>Comune</td><td>72%</td><td>100%</td><td>5,4</td><td>0,9</td></tr><tr><td class="s">Chi impara</td><td>Non comune</td><td>7%</td><td>52%</td><td>16</td><td>5,3</td></tr><tr><td class="s">Chi lavora</td><td>Non comune</td><td>100%</td><td>100%</td><td>2,2</td><td>0,5</td></tr><tr><td class="s">Chi lavora</td><td>Raro</td><td>73%</td><td>100%</td><td>6,7</td><td>3,3</td></tr><tr><td class="s">Chi lavora</td><td>Epico</td><td>1%</td><td>22%</td><td>34,5</td><td>34,5</td></tr><tr><td class="s">Chi è bravo</td><td>Raro</td><td>100%</td><td>100%</td><td>2,2</td><td>1,1</td></tr><tr><td class="s">Chi è bravo</td><td>Epico</td><td>68%</td><td>100%</td><td>9,1</td><td>9,1</td></tr></table>
+<h2>Due sospetti da controllare</h2>
+<ol><li><b>Un pezzo o tanti?</b> Dividersi il posto dovrebbe rendere vera la scelta: una cosa benissimo, o tre discretamente. Nel lavoro 6 scelgono tutti lo stesso numero di pezzi?</li>
+<li><b>Il limite nasconde la qualità.</b> Chi è molto più bravo dell&rsquo;ambizione scelta sbatte contro il limite: un pezzo capolavoro e uno base riempiono lo stesso posto. Se succede, chi ha lavorato di più ci resta male?</li></ol>
+<h2>Domande alla fine</h2>
+<ul><li>Quando è arrivato l&rsquo;avviso, la scelta era vera o ovvia?</li><li>Il gesto raccontato bastava a dire l&rsquo;abilità, o avete discusso?</li><li>Perdere un pezzo è sembrato un passo avanti o una punizione?</li><li>Che cosa avresti voluto fare e non si poteva?</li></ul>
+<p class="riga">Le regole vengono da D643–D671, i numeri da docs/migrazione/ALGORITMI.md.</p></main>
+</body></html>

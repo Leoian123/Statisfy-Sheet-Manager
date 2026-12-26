@@ -7178,3 +7178,22 @@ L'autore (26/12), alla domanda se un'opera può valere come la sua base, se il g
 - **Parte solo se chi la dà la sceglie.** Il gioco non la prende mai da solo al posto di quella comune.
 
 ---
+
+## D684 — Che cosa può cambiare un pezzo
+
+L'autore (26/12), alla domanda se i cinque cambiamenti proposti bastano: «Sì, bastano». Precisa D645 e D669.
+
+- **Un pezzo può cambiare cinque cose dell'oggetto**: il danno, la durabilità, una statistica, un'abilità passiva o attiva, un requisito.
+- **Tutto il resto passa da un'abilità**, che il Master sceglie o scrive quando approva.
+
+---
+
+## D685 — Una promessa si scrive come si parla in bottega
+
+L'autore (26/12): «un gergo mezzo tecnico e mezzo parlato tipo: Una lama più leggera, bilanciamento migliore, affilata, robusta e via dicendo».
+Precisa D645.
+
+- **Il testo di una promessa dice com'è fatto il pezzo**, con parole da artigiano, senza frasi a effetto.
+- **Non sono etichette da un elenco**: è solo il modo di scriverle. La promessa resta libera, e che cosa cambia nell'oggetto lo dice D684.
+
+---
