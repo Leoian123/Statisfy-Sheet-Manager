@@ -246,6 +246,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ### Solo contratto, nessun test possibile
 
 - I libri abilità restano il contratto dei talenti (D18, D169).
+- Un'opera vale come la sua base solo se chi la dà la sceglie (D683): si costruisce con il crafting.
 - L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163); è anche il bottino modificato, dopo l'MVP (D662).
 - Il valore non si legge: niente totali, resto o pagamenti (D161).
 - Durabilità che scende e regola del carico (D167).

@@ -7168,3 +7168,13 @@ Corregge D680.
 - **Se gli attacchi sono troppi, si cambia quanto la Destrezza ne dà**: quanti punti valgono un attacco in più è un numero che il Master cambia.
 
 ---
+
+## D683 — Un'opera vale come la sua base, se chi la dà la sceglie
+
+L'autore (26/12), alla domanda se un'opera può valere come la sua base, se il giocatore la sceglie: «Sì, se la sceglie». Precisa D648.
+
+- **Chi chiede una Spada di Ferro accetta anche un'opera nata da una Spada di Ferro**: una missione, uno scambio, una ricetta che la vuole
+  come materiale.
+- **Parte solo se chi la dà la sceglie.** Il gioco non la prende mai da solo al posto di quella comune.
+
+---

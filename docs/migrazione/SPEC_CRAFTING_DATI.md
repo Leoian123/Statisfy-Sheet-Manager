@@ -49,6 +49,7 @@ Oggi due Spade di Ferro sono identiche: danno, requisiti e abilità stanno sull'
 **Che cosa chiede A:**
 - due opere con lo stesso nome oggi sono rifiutate: il nome va reso unico solo dentro, non a schermo;
 - le opere non vanno nell'elenco del Master, nell'export del catalogo né nel tesoro tirato a sorte (D662);
+- chi conta o prende «una Spada di Ferro» propone anche le opere nate da quella, e aspetta che le si scelga (D683);
 - il costo di un'opera è ciò che è entrato (D656), non il suo valore: nella prova il programma ha segnato il valore.
 
 **Rispetto a D163.** D163 dice che si incanta la copia, non la definizione. Al tavolo resta vero: rielaborare una spada cambia solo quella copia, che passa a
@@ -155,8 +156,7 @@ un'abilità (D645).
 ## 6. Domande per l'autore
 
 1. ~~Un'opera è un oggetto nuovo, con una riga sua (§1)?~~ **Sì** (D682).
-2. **Chi chiede «una Spada di Ferro» accetta anche un'opera nata da quella?** Per esempio una missione, o una ricetta che la vuole come materiale. *Ipotesi: sì, ma parte
-   solo se chi la dà la sceglie: il programma non la prende mai da solo.*
+2. ~~Chi chiede «una Spada di Ferro» accetta anche un'opera nata da quella?~~ **Sì, se chi la dà la sceglie** (D683).
 3. **L'elenco del §3 basta?** *Ipotesi: sì, per cominciare.*
 4. **Anche il bottino modificato, dopo l'MVP, è un oggetto nuovo?** *Ipotesi: sì: così il pezzo si costruisce una volta sola.* Non ferma il nucleo.
 
