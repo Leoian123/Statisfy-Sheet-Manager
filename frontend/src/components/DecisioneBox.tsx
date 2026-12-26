@@ -37,6 +37,8 @@ import { regolaTesto } from "../lib/vocabolari";
 import { lavoroApi, type ContestoLavoro, type SezPezzi } from "../api/lavoro";
 import { bozzaProposta, bozzaRicetta, corpoProposta, corpoRicetta, testoAccettata, type ContenutoLavoro, type ContenutoRicetta } from "../lib/lavoro";
 import { ModuloArtigiano, type BozzaArtigiano } from "./lavoro/ModuloArtigiano";
+import { bozzaRoutine, corpoRoutine, type BozzaRoutine, type ContenutoRoutine } from "../lib/routine";
+import { ModuloRoutine, RigheRoutine, useScelteRoutine } from "./routine/ModuloRoutine";
 
 /** D541: il contenuto di una richiesta «progresso_routine» (app/recupero.py, ContenutoProgresso). */
 type ContenutoProgresso = { pg_id: number; da: number; a: number;
@@ -60,6 +62,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const combinazione = tipo === "combinazione_status";
   // D541: il progresso che le routine di un salto a forfait propongono; il Master scrive i punti di ogni abilità
   const progresso = tipo === "progresso_routine";
+  // D381: il modello di una routine; il Master lo ritocca con lo stesso modulo della pagina Routine
+  const routine = tipo === "routine";
+  const { scelte: scelteRt, errore: erroreRt } = useScelteRoutine(routine ? t.char_id ?? null : null);
+  const [moduloRt, setModuloRt] = useState<BozzaRoutine | null>(null);
   // D543: l'incantesimo improvvisato che un giocatore chiede di lanciare; il Master ne giudica il livello richiesto
   const improvvisato = tipo === "improvvisato";
   const defImp = improvvisato ? ((t.contenuto ?? {}) as { definizione?: { nome?: string; descrizione?: string; livello_lancio?: number; sfere?: unknown[] } }).definizione ?? {} : null;
@@ -146,6 +152,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     else if (ramo) setModuloR(structuredClone((t.contenuto ?? {}) as unknown as ContenutoRamo));
     else if (combinazione) setModuloC(structuredClone((t.contenuto ?? {}) as unknown as ContenutoCombinazione));
     else if (progresso) setModuloP(structuredClone((t.contenuto ?? {}) as unknown as ContenutoProgresso));
+    else if (routine) setModuloRt(bozzaRoutine(t.contenuto as unknown as ContenutoRoutine));
     else if (improvvisato) setLivelloImp(String(defImp?.livello_lancio ?? 1));
     else if (artigiano) setModuloArt(tipo === "lavoro" ? { proposta: bozzaProposta((t.contenuto ?? null) as unknown as ContenutoLavoro | null) }
       : { ricetta: bozzaRicetta(t.contenuto as unknown as ContenutoRicetta), progetto: (t.contenuto as unknown as ContenutoRicetta).progetto_id });
@@ -201,6 +208,11 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           : corpoRicetta(moduloArt.ricetta, t.contenuto as unknown as ContenutoRicetta);
         if (typeof c === "string") { setErrore(c); return; }
         contenuto = c as unknown as Record<string, unknown>;
+      } else if (routine) {
+        if (!moduloRt) return;
+        const c = corpoRoutine(moduloRt);
+        if (typeof c === "string") { setErrore(c); return; }
+        contenuto = { ...(t.contenuto ?? {}), ...c };
       } else if (progresso) {
         if (!moduloP) return;
         if (!moduloP.righe.some((x) => (x.punti ?? 0) > 0)) { setErrore("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta."); return; }
@@ -252,6 +264,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {progresso && ((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.map((x) => (
           <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.punti != null ? ` · ${x.punti} punti` : ""}</span>
         ))}
+        {routine && <RigheRoutine c={t.contenuto as unknown as ContenutoRoutine} scelte={scelteRt} />}
         {improvvisato && defImp && <>
           <span className="small rq-pre"><span className="muted">Incantesimo</span> {defImp.nome ?? "—"} · livello richiesto {defImp.livello_lancio ?? "—"} · {(defImp.sfere ?? []).length} {(defImp.sfere ?? []).length === 1 ? "sfera" : "sfere"}</span>
           {defImp.descrizione && <span className="small rq-pre"><span className="muted">Descrizione</span> {defImp.descrizione}</span>}
@@ -263,7 +276,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           <span className="small muted">Accettata, il pagamento avviene adesso; rifiutata, il dovuto è condonato.</span>
           {operePag.length > 0 && <span className="small muted">Chi paga ha anche opere nate da quell'oggetto: valgono lo stesso, ma partono solo se le indichi tu, accettando con modifiche.</span>}
         </>}
-        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && !routine && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -275,6 +288,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         </div>
       )}
       {ctxErr && <InlineError message={ctxErr} />}
+      {erroreRt && <InlineError message={erroreRt} />}
       {aperta && ctxVoce?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctxVoce.avviso}</span></div>}
       {aperta && ctx?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctx.avviso}</span></div>}
 
@@ -345,6 +359,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           {modifica && ramo && moduloR && <ModuloRamo m={moduloR} set={setModuloR} voc={vocRami} />}
           {modifica && combinazione && moduloC && <ModuloCombinazione c={moduloC} cat={statusCat} set={setModuloC} />}
           {modifica && artigiano && moduloArt && <ModuloArtigiano b={moduloArt} set={setModuloArt} dati={catArt} />}
+          {modifica && routine && moduloRt && scelteRt && <ModuloRoutine b={moduloRt} set={setModuloRt} scelte={scelteRt} id={`rq-rt-${t.id}`} />}
           {modifica && progresso && moduloP && (
             <div className="stack rq-dec-mod">
               {moduloP.righe.map((x, i) => (
@@ -371,7 +386,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <AlPosto chi="chi paga" servono={Math.max(0, Math.trunc(Number(moduloPag.importo.trim().replace(",", ".")) || 0))} opere={operePag} scelta={sceltaPag} onScelta={setSceltaPag} />
             </div>
           )}
-          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && (
+          {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && !artigiano && !routine && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />

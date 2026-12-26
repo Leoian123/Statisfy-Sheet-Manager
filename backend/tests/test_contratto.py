@@ -10,9 +10,6 @@ from app.main import app
 # Rotte che rispondono con qualcosa senza un modello, e perché. Una rotta nuova non si aggiunge qui: si dichiara la
 # sua risposta con `responses=RISP.forma(…)`.
 SENZA_MODELLO = {
-    # le routine non hanno ancora una pagina: nessuno legge la risposta
-    "GET /api/routine", "POST /api/routine", "GET /api/routine/contesti", "GET /api/routine/agenda",
-    "PATCH /api/routine/{rid}", "PUT /api/routine/{rid}/quando", "DELETE /api/routine/{rid}/quando",
     # il frontend non le chiama
     "POST /api/catalogo/voci", "GET /api/catalogo/voci/tipi", "GET /api/catalogo/etichette/portate/{voce_id}",
     "PUT /api/catalogo/etichette/portate/{voce_id}",

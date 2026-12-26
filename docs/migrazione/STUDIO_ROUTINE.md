@@ -203,3 +203,5 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
   della routine, gli stop; il passo con una preda salta con un avviso; il resto del tempo è riposo; il progresso è una
   richiesta in cui il Master scrive i punti. Regole in [REGOLE/routine.md](REGOLE/routine.md), scelte 5823–5829.
   Prossimo: R-3 (l'esito) o R-4 (le prede).
+- **R-6 (26/12)**: le schermate. La linguetta «Routine» del personaggio (elenco, modulo, quando si fa, chi prevale, i
+  prossimi sette giorni) e la proposta letta e ritoccata dal Master. Scelte 6013–6018. Restano R-3, R-4 e R-5.

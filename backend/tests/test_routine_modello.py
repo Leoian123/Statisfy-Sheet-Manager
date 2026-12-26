@@ -196,3 +196,19 @@ def test_il_giocatore_legge_i_contesti_da_cui_sceglie(client, master):
     # con quell'id il giocatore scrive la sua routine
     r = _studio(client, master, p1)
     assert r["contesto"]["id"] == _contesto()
+
+
+def test_l_agenda_parte_dal_presente_del_pg(client, master):
+    """D472: chi è indietro legge i suoi blocchi da dove è lui, non dall'orologio del mondo."""
+    from app import presenti
+    from app.models import Character
+    p1 = login(client, "giocatore1")
+    t0 = _adesso(client, master)
+    with SessionLocal() as db:
+        presenti.riga(db, db.get(Character, KELVIN)).ora = t0 - GIORNO
+        db.commit()
+    r = _studio(client, master, p1)
+    _quando(client, p1, r["id"], prossima_ora=t0 - GIORNO + 3600, durata_s=3600)
+    ag = _ok(client.get(f"{R}/agenda", params={"pg_id": KELVIN}, headers=p1))
+    assert ag["adesso"] == ag["da"] == t0 - GIORNO
+    assert [b["inizio"] for b in ag["blocchi"]] == [t0 - GIORNO + 3600]

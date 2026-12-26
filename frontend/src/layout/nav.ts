@@ -1,6 +1,6 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
-   Giocatore: Personaggio · Gioca (tavolo, economia) · Richieste · Diario (pagine, calendario, mappa dei legami, regni)
+   Giocatore: Personaggio (scheda, level up, routine) · Gioca (tavolo, economia) · Richieste · Diario (pagine, calendario, mappa dei legami, regni)
    Master:    Tavolo (plancia, economia) · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Visione, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
@@ -64,6 +64,7 @@ export function sections({ role, charId, tickets, battle, lavori }: NavCtx): Nav
         tabs: charId != null ? [
           { label: "Scheda", to: pg(), end: true },
           { label: "Level up", to: pg("/level-up") },
+          { label: "Routine", to: pg("/routine") },
           { label: "Plancia del PG", to: pg("/plancia") },
         ] : [],
       },
@@ -94,7 +95,7 @@ export function sections({ role, charId, tickets, battle, lavori }: NavCtx): Nav
     {
       key: "personaggio", label: "Personaggio", icon: "pg", to: pg(), charPicker: true,
       match: (p) => (isChar(p) && charSub(p) !== "/plancia") || p.startsWith("/crea"),
-      tabs: charId != null ? [{ label: "Scheda", to: pg(), end: true }, { label: "Level up", to: pg("/level-up") }] : [],
+      tabs: charId != null ? [{ label: "Scheda", to: pg(), end: true }, { label: "Level up", to: pg("/level-up") }, { label: "Routine", to: pg("/routine") }] : [],
     },
     {
       key: "gioca", label: "Gioca", icon: "dice", to: pg("/plancia"), dot: battle,

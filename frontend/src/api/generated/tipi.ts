@@ -375,6 +375,13 @@ export interface components {
             creato_at: string;
             scade_at: string;
         };
+        AgendaRoutine: {
+            /** @description il presente del PG (D472) */
+            adesso: number;
+            da: number;
+            a: number;
+            blocchi: components["schemas"]["BloccoRoutine"][];
+        };
         /** @description Ciò che una variante aggiunge alla meccanica di base: nient'altro è ammesso (lo rifiuta il server). */
         Aggiunta: {
             /** @constant */
@@ -935,6 +942,15 @@ export interface components {
         };
         /** @enum {string} */
         BersaglioScala: "png" | "dio" | "organizzazione" | "affinita";
+        BloccoRoutine: {
+            routine_id: number;
+            nome: string;
+            inizio: number;
+            fine: number;
+            stato: components["schemas"]["StatoRoutine"];
+            /** @description la routine che prevale in questo blocco (D390) */
+            superata_da: components["schemas"]["Breve"] | null;
+        };
         Board: {
             campaign: components["schemas"]["BoardCampaign"] | null;
             party: components["schemas"]["BoardPc"][];
@@ -5877,6 +5893,20 @@ export interface components {
         };
         /** @enum {string} */
         PassoPrezzo: "valore" | "mercato" | "scarto" | "pagamento";
+        PassoRoutine: {
+            ordine: number;
+            abilita_id: number | null;
+            abilita: string | null;
+            /** @description la preda, con il suo livello: finché non c'è R-4 il passo salta */
+            specie_id: number | null;
+            specie: string | null;
+            livello: number | null;
+            /** @description la fonte: un oggetto del catalogo, per esempio un manuale */
+            oggetto_id: number | null;
+            oggetto: string | null;
+            durata_s: number | null;
+            testo: string;
+        };
         /**
          * @description D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha
          *     più d'una (lui per primo); ogni altra voce ne ha una sola.
@@ -7467,6 +7497,23 @@ export interface components {
             motivo: string;
             at: string;
         };
+        Routine: {
+            id: number;
+            pg_id: number;
+            nome: string;
+            stato: components["schemas"]["StatoRoutine"];
+            priorita: number;
+            contesto: components["schemas"]["Breve"];
+            passi: components["schemas"]["PassoRoutine"][];
+            stop: components["schemas"]["StopRoutine"][];
+            /** @description quando si fa; null = non è in programma */
+            quando: components["schemas"]["Innesco"] | null;
+            /** @description l'ultima richiesta di approvazione; null = l'ha scritta il Master */
+            richiesta_id: number | null;
+        };
+        RoutineContestiEsito: {
+            contesti: components["schemas"]["Contesto"][];
+        };
         RulesConfig: {
             creation: components["schemas"]["RulesConfigCreation"];
             level: components["schemas"]["RulesConfigLevel"];
@@ -8328,6 +8375,8 @@ export interface components {
             eccezione: boolean;
         };
         /** @enum {string} */
+        StatoRoutine: "proposta" | "approvata" | "rifiutata";
+        /** @enum {string} */
         StatoScadenza: "attiva" | "ferma" | "finita";
         /**
          * @description Uno status addosso a un portatore: la durata è in secondi (`null` = perenne), `turni` la stessa in turni di
@@ -8582,6 +8631,10 @@ export interface components {
             medio?: number;
             lanci?: number | null;
             per_costo?: number | null;
+        };
+        StopRoutine: {
+            risorsa_id: number;
+            sotto_pct: number;
         };
         StoricoUsi: {
             istanza_id: number;

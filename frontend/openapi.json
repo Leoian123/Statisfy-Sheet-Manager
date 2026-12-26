@@ -7898,6 +7898,117 @@
     }
    }
   },
+  "/api/routine": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Routine"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Routine"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/routine/agenda": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgendaRoutine"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/routine/contesti": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoutineContestiEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/routine/{rid}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Routine"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/routine/{rid}/quando": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Routine"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Routine"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/rules": {
    "get": {
     "responses": {
@@ -11064,6 +11175,33 @@
      "scade_at"
     ]
    },
+   "AgendaRoutine": {
+    "properties": {
+     "adesso": {
+      "type": "integer",
+      "description": "il presente del PG (D472)"
+     },
+     "da": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer"
+     },
+     "blocchi": {
+      "items": {
+       "$ref": "#/components/schemas/BloccoRoutine"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "adesso",
+     "da",
+     "a",
+     "blocchi"
+    ]
+   },
    "Aggiunta": {
     "properties": {
      "v": {
@@ -13625,6 +13763,45 @@
      "dio",
      "organizzazione",
      "affinita"
+    ]
+   },
+   "BloccoRoutine": {
+    "properties": {
+     "routine_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "inizio": {
+      "type": "integer"
+     },
+     "fine": {
+      "type": "integer"
+     },
+     "stato": {
+      "$ref": "#/components/schemas/StatoRoutine"
+     },
+     "superata_da": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la routine che prevale in questo blocco (D390)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "routine_id",
+     "nome",
+     "inizio",
+     "fine",
+     "stato",
+     "superata_da"
     ]
    },
    "Board": {
@@ -35828,6 +36005,111 @@
      "pagamento"
     ]
    },
+   "PassoRoutine": {
+    "properties": {
+     "ordine": {
+      "type": "integer"
+     },
+     "abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "abilita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "specie_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la preda, con il suo livello: finché non c'è R-4 il passo salta"
+     },
+     "specie": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "livello": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la fonte: un oggetto del catalogo, per esempio un manuale"
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "durata_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "testo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ordine",
+     "abilita_id",
+     "abilita",
+     "specie_id",
+     "specie",
+     "livello",
+     "oggetto_id",
+     "oggetto",
+     "durata_s",
+     "testo"
+    ]
+   },
    "Percorso": {
     "properties": {
      "id": {
@@ -43644,6 +43926,89 @@
     ],
     "description": "D499: la rettifica del Master su un tiro: un bonus o malus e/o una soglia nuova, con il motivo."
    },
+   "Routine": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "pg_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "stato": {
+      "$ref": "#/components/schemas/StatoRoutine"
+     },
+     "priorita": {
+      "type": "integer"
+     },
+     "contesto": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "passi": {
+      "items": {
+       "$ref": "#/components/schemas/PassoRoutine"
+      },
+      "type": "array"
+     },
+     "stop": {
+      "items": {
+       "$ref": "#/components/schemas/StopRoutine"
+      },
+      "type": "array"
+     },
+     "quando": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Innesco"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quando si fa; null = non è in programma"
+     },
+     "richiesta_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'ultima richiesta di approvazione; null = l'ha scritta il Master"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "pg_id",
+     "nome",
+     "stato",
+     "priorita",
+     "contesto",
+     "passi",
+     "stop",
+     "quando",
+     "richiesta_id"
+    ]
+   },
+   "RoutineContestiEsito": {
+    "properties": {
+     "contesti": {
+      "items": {
+       "$ref": "#/components/schemas/Contesto"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "contesti"
+    ]
+   },
    "RulesConfig": {
     "properties": {
      "creation": {
@@ -47560,6 +47925,14 @@
      "eccezione"
     ]
    },
+   "StatoRoutine": {
+    "type": "string",
+    "enum": [
+     "proposta",
+     "approvata",
+     "rifiutata"
+    ]
+   },
    "StatoScadenza": {
     "type": "string",
     "enum": [
@@ -48927,6 +49300,21 @@
      "cid",
      "nome",
      "stima"
+    ]
+   },
+   "StopRoutine": {
+    "properties": {
+     "risorsa_id": {
+      "type": "integer"
+     },
+     "sotto_pct": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "risorsa_id",
+     "sotto_pct"
     ]
    },
    "StoricoUsi": {

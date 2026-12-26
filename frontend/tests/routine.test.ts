@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, stopNuovo, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
+
+const ORA = 3600, GIORNO = 86400;
+const studio: CorpoRoutine = { nome: "Studio", contesto_id: 4, stop: [{ risorsa_id: 2, sotto_pct: 40 }],
+  passi: [{ abilita_id: 7, specie_id: null, livello: null, oggetto_id: 9, durata_s: ORA }] };
+
+test("una routine letta e rimandata senza cambi è la stessa", () => {
+  assert.deepEqual(corpoRoutine(bozzaRoutine(studio)), studio);
+  assert.deepEqual(cambiati(studio, corpoRoutine(bozzaRoutine(studio)) as CorpoRoutine), {});
+});
+
+test("il modulo dice che cosa manca", () => {
+  const b = bozzaRoutine(studio);
+  assert.match(corpoRoutine(bozzaRoutine()) as string, /nome/);
+  assert.match(corpoRoutine({ ...b, contesto_id: null }) as string, /che cosa fa/);
+  assert.match(corpoRoutine({ ...b, passi: [passoNuovo({ abilita_id: 7 })] }) as string, /Passo 1: scrivi quanto dura/);
+  assert.match(corpoRoutine({ ...b, passi: [{ ...passoNuovo(), durata_s: undefined }] }) as string, /non è scritta bene/);
+  for (const sotto_pct of [0, 100, 12.5]) assert.match(corpoRoutine({ ...b, stop: [stopNuovo({ risorsa_id: 2, sotto_pct })] }) as string, /da 1 a 99/);
+  assert.match(corpoRoutine({ ...b, stop: [...b.stop, stopNuovo({ risorsa_id: 2, sotto_pct: 10 })] }) as string, /una sola per risorsa/);
+});
+
+test("un passo con una preda si conserva anche senza durata", () => {
+  const caccia = { ...studio, passi: [{ abilita_id: null, specie_id: 3, livello: 12, oggetto_id: null, durata_s: null }] };
+  assert.deepEqual(corpoRoutine(bozzaRoutine(caccia)), caccia);
+  assert.match(quantiGiri(caccia.passi, ORA), /saltano/);
+});
+
+test("D390: il nome è libero, il resto rimette in approvazione", () => {
+  const nome = cambiati(studio, { ...studio, nome: "Studio all'alba" });
+  assert.deepEqual(nome, { nome: "Studio all'alba" });
+  assert.equal(rende(nome), false);
+  assert.equal(rende(cambiati(studio, { ...studio, stop: [] })), true);
+  assert.equal(rende(cambiati(studio, { ...studio, contesto_id: 5 })), true);
+});
+
+test("quanti giri stanno in un blocco", () => {
+  assert.equal(quantiGiri(studio.passi, 2.5 * ORA), "2 giri da 1 h.");
+  assert.equal(quantiGiri(studio.passi, ORA), "1 giro da 1 h.");
+  assert.match(quantiGiri(studio.passi, 600), /non ci sta intero/);
+});
+
+test("quando si fa: che cosa si manda e che cosa non va", () => {
+  const base = { ora: 10 * GIORNO, durata: ORA, ripete: true, ogni: GIORNO };
+  assert.deepEqual(corpoQuando(base, 0, "data"), { prossima_ora: 10 * GIORNO, ogni_s: GIORNO, durata_s: ORA });
+  assert.deepEqual(corpoQuando({ ...base, ripete: false }, 0, "data"), { prossima_ora: 10 * GIORNO, ogni_s: null, durata_s: ORA });
+  assert.equal(corpoQuando({ ...base, ora: null }, 0, "data"), "data");
+  assert.match(corpoQuando({ ...base, durata: 2 * GIORNO }, 0, "data") as string, /durare più/);
+  assert.match(corpoQuando({ ...base, ripete: false }, 11 * GIORNO, "data") as string, /già passato/);
+  assert.equal(typeof corpoQuando(base, 11 * GIORNO, "data"), "object"); // una ricorrente può essere cominciata prima
+});
+
+test("di una ricorrente si dice la prossima volta dal presente del PG", () => {
+  const q = { prossima_ora: 7 * ORA, ogni_s: GIORNO, durata_s: ORA };
+  assert.match(testoQuando(q, 0), /Ogni 1 g per 1 h, la prossima Giorno 0 · 07:00/);
+  assert.match(testoQuando(q, 2 * GIORNO + 8 * ORA), /Giorno 3 · 07:00/);
+  assert.match(testoQuando({ ...q, ogni_s: null }, GIORNO), /\(passata\)/);
+  assert.equal(testoQuando(null, 0), "Non è in programma");
+});

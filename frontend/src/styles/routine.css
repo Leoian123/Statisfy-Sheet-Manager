@@ -1,0 +1,32 @@
+/* Le routine di un PG (pages/Routine.tsx) e il loro modulo, anche nella decisione del Master. */
+.rt-pagina { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .rt-pagina { grid-template-columns: minmax(0, 1fr); } }
+.rt-lista, .rt-agenda { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.rt-lista { --scroll-max: 65vh; }
+.rt-agenda { --scroll-max: 50vh; }
+.rt-riga { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.rt-riga:last-child { border-bottom: 0; }
+.rt-testa { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
+.rt-nome { overflow-wrap: anywhere; min-width: 0; }
+.rt-agenda li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.rt-agenda li:last-child { border-bottom: 0; }
+.rt-ferma > .rt-nome { color: var(--muted); }
+.rt-superata > .rt-nome { text-decoration: line-through; }
+.rt-modulo { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.rt-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; align-items: start; }
+.rt-gruppo { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.rt-gruppo > legend { padding: 0; margin-bottom: 6px; }
+.rt-passo { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: start; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.rt-passo > .rt-durata { grid-column: 2 / 4; grid-row: 2; }
+.rt-passo > .rt-via { grid-column: 4; grid-row: 1; }
+.rt-n { padding-top: 10px; }
+.rt-preda { grid-column: 2 / 4; padding-top: 8px; }
+.rt-durata { display: inline-flex; gap: 6px; align-items: center; }
+.rt-piu { align-self: flex-start; }
+.rt-stop > select.input { width: auto; max-width: 100%; }
+.rt-pct { width: 4.5em; }
+@media (max-width: 560px) {
+  .rt-passo { grid-template-columns: 1.4em minmax(0, 1fr) auto; }
+  .rt-passo > .sr, .rt-passo > .rt-preda, .rt-passo > .rt-durata { grid-column: 2; grid-row: auto; }
+  .rt-passo > .rt-via { grid-column: 3; }
+}

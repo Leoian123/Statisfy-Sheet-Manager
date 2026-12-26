@@ -36,6 +36,7 @@ import { RegniMaster } from "./pages/RegniMaster";
 import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
 import { Visione } from "./pages/Visione";
 import { Lavori } from "./pages/Lavori";
+import { Routine } from "./pages/Routine";
 import { Calendario } from "./pages/Calendario";
 
 export function App() {
@@ -73,6 +74,7 @@ function Gate() {
           <Route path="/personaggi/:id" element={<Scheda />} />
           <Route path="/personaggi/:id/plancia" element={<PlanciaGiocatore />} />
           <Route path="/personaggi/:id/level-up" element={<LevelUp />} />
+          <Route path="/personaggi/:id/routine" element={<Routine />} />
           <Route path="/personaggi/:id/combattimento" element={<ToPlancia />} />
           <Route path="/scontro" element={<Scontro />} />
           <Route path="/crea" element={<Crea />} />

@@ -51,6 +51,7 @@ from .regni_pubblici import *
 from .reputazione import *
 from .richieste import *
 from .richieste_abilita import *
+from .routine import *
 from .scheda import *
 from .ricordi import *
 from .scontri import *

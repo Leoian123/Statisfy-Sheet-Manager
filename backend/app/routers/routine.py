@@ -10,7 +10,8 @@
 - `PUT /api/routine/{id}/quando` {prossima_ora | tra_s, ogni_s, durata_s, prevale}: quando si fa (un innesco
   «routine»). Se il blocco si sovrappone ad altre routine del PG la risposta è 409 con `conflitti` finché `prevale`
   («questa» o «altre») non dice quale vale; `DELETE /api/routine/{id}/quando`: non si fa più.
-- `GET /api/routine/agenda?pg_id=&da=&a=`: i blocchi del PG nella finestra, con quelli superati.
+- `GET /api/routine/agenda?pg_id=&da=&a=`: i blocchi del PG nella finestra (senza `da`: dal suo
+  presente, D472), con quelli superati.
 - `GET /api/routine/contesti`: i contesti fra cui il giocatore sceglie quello della routine (prova «Crescita», B3: la
   lettura dei contesti del tempo è del Master), con ciò che vi si rigenera.
 Una routine di un PG non suo è 404.
@@ -22,8 +23,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import accesso, decisioni
+from .. import accesso, decisioni, presenti
 from .. import inneschi as IN
+from .. import risposte as RISP
 from .. import routine as RT
 from ..auth import current_user
 from ..db import get_db
@@ -78,12 +80,12 @@ def _fai(db: Session, fn, *args, **kw):
         raise HTTPException(422, str(e)) from None
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(list[RISP.Routine]))
 def elenco(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [RT.api(db, r) for r in RT.di_pg(db, _pg(db, user, pg_id))]
 
 
-@router.get("/contesti")
+@router.get("/contesti", responses=RISP.forma(RISP.RoutineContestiEsito))
 def contesti(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """I contesti del catalogo non archiviati, per il `contesto_id` di una routine (D390): {contesti: [{id, nome,
     rigenerazioni: [{risorsa, ogni_secondi, formula}]}]}. Solo dati del catalogo: nessun portatore, nessun gruppo."""
@@ -91,11 +93,11 @@ def contesti(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return {"contesti": contesti_con_regole(db)}
 
 
-@router.get("/agenda")
+@router.get("/agenda", responses=RISP.forma(RISP.AgendaRoutine))
 def agenda(pg_id: int, da: int | None = None, a: int | None = None, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
     pg = _pg(db, user, pg_id)
-    adesso = IN._adesso(db)
+    adesso = presenti.presente(db, pg)  # D472: un blocco di un PG si conta dal suo presente
     da = adesso if da is None else da
     a = da + 7 * RT.GIORNO if a is None else a
     if a < da or a - da > RT.ORIZZONTE:
@@ -103,7 +105,7 @@ def agenda(pg_id: int, da: int | None = None, a: int | None = None, user: User =
     return {"adesso": adesso, "da": da, "a": a, "blocchi": RT.agenda(db, pg, da, a)}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Routine, 201))
 def crea(data: RoutineIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     pg = _pg(db, user, data.pg_id)
     with _CREATE_LOCK:
@@ -115,7 +117,7 @@ def crea(data: RoutineIn, user: User = Depends(current_user), db: Session = Depe
     return RT.api(db, r)
 
 
-@router.patch("/{rid}")
+@router.patch("/{rid}", responses=RISP.forma(RISP.Routine))
 def modifica(rid: int, data: RoutineDati, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = {k: v for k, v in inviati(data).items() if k != "motivazione"}
     with _CREATE_LOCK:
@@ -132,7 +134,7 @@ def elimina(rid: int, user: User = Depends(current_user), db: Session = Depends(
     db.commit()
 
 
-@router.put("/{rid}/quando")
+@router.put("/{rid}/quando", responses=RISP.forma(RISP.Routine))
 def quando(rid: int, data: QuandoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
         r = _fai(db, RT.pianifica, db, user, rid, **data.model_dump())
@@ -142,7 +144,7 @@ def quando(rid: int, data: QuandoIn, user: User = Depends(current_user), db: Ses
     return RT.api(db, r)
 
 
-@router.delete("/{rid}/quando")
+@router.delete("/{rid}/quando", responses=RISP.forma(RISP.Routine))
 def non_si_fa(rid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _fai(db, RT.togli_pianificazione, db, user, rid)
     db.commit()
