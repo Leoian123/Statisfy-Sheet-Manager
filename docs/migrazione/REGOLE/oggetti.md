@@ -211,10 +211,14 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Requisiti
 
-- Chi non raggiunge i requisiti di un oggetto (statistiche per id e livello) non lo equipaggia, chiunque sia e chiunque prema il tasto, Master compreso: per farlo il Master abbassa i requisiti dell'oggetto (D649). — test: `test_oggetti_b.py::test_missing_requirements_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D649: i requisiti non raggiunti si leggono…»)
+- Chi non raggiunge i requisiti di un oggetto (statistiche per id e livello) non lo equipaggia, chiunque sia e chiunque prema il tasto, Master compreso: per farlo il Master abbassa i requisiti dell'oggetto o rende esente il personaggio (D649). — test: `test_oggetti_b.py::test_missing_requirements_block_wearing`, `frontend/tests/oggetti_b.test.ts` («D649: i requisiti non raggiunti si leggono…»)
 - I requisiti si guardano quando si indossa: ciò che è già addosso resta anche se un requisito viene a mancare, ma una volta tolto non si rimette (D649). — test: `test_oggetti_b.py::test_missing_requirements_block_wearing`
 
 - I requisiti si confrontano con i valori del personaggio senza ciò che l'oggetto stesso dà: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25 (D177). — test: `test_oggetti_d.py::test_requirements_are_checked_without_what_the_item_itself_gives`
+- Il Master rende **esente** un personaggio, o gli fa uno sconto, con una passiva o uno status che cambia la «Quota dei requisiti»: 100% = per intero, 0% = esente. Vale anche per il livello (D649). — test: `test_esenzioni_requisiti.py::test_an_exempt_character_wears_anything_level_included`, `test_esenzioni_requisiti.py::test_a_discount_lowers_every_requirement_and_says_who_gives_it`, `test_esenzioni_requisiti.py::test_a_discounted_level_is_a_whole_number`
+- L'esenzione può valere solo per gli oggetti che portano un'etichetta, anche uno solo (D477, D649). — test: `test_esenzioni_requisiti.py::test_an_exemption_for_some_items_only_goes_by_their_label`
+- Un oggetto può avere una passiva che toglie i **suoi** requisiti, e solo i suoi (D177, D649). — test: `test_esenzioni_requisiti.py::test_a_weapon_passive_frees_only_that_weapon`, `test_esenzioni_requisiti.py::test_a_status_given_by_a_weapon_frees_only_that_weapon_too`
+- Persa l'esenzione, ciò che è addosso resta; una volta tolto non si rimette (D649). — test: `test_esenzioni_requisiti.py::test_losing_the_exemption_keeps_what_is_worn_until_taken_off`
 - Si toglie solo ciò che vale finché si ha l'oggetto: ciò che l'oggetto ha già consegnato per sempre è del personaggio e conta (D186). — test: `test_oggetti_d.py::test_what_an_item_already_delivered_for_good_counts_for_its_requirements`
 
 ## Le opere
@@ -226,6 +230,13 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Ogni difetto toglie anche un gradino di **rarità** all'opera, mai sotto la più bassa; tolto il difetto, il gradino torna (D687). — test: `test_opere.py::test_a_flaw_lowers_the_rarity_too_and_gives_it_back`
 - Le **qualità** sono una scala del catalogo che il Master cambia: scadente, povero, base, buono, eccelso, capolavoro (D647, D648, D687). — test: `test_opere.py::test_the_scale_starts_with_six_steps_and_the_master_changes_it`
 - Le opere stanno in un elenco loro: fuori dagli oggetti del Master, dall'export e da ciò che una fonte può concedere; due opere possono avere lo stesso nome (D682). — test: `test_opere.py::test_two_works_can_share_a_name_and_stay_out_of_the_catalogue`
+- Chi chiede un oggetto accetta anche un'opera nata da quello, ma parte solo se chi la dà la sceglie; senza una scelta passano solo le copie comuni (D683). — test: `test_al_posto.py::test_without_a_choice_only_ordinary_copies_go`
+- L'opera scelta passa con il suo valore e il suo costo, e il resto sono copie comuni (D683). — test: `test_al_posto.py::test_a_chosen_work_goes_with_its_own_value`
+- Non si sceglie una copia di un altro, di un altro oggetto o più di quante ne servono (D683). — test: `test_al_posto.py::test_a_wrong_foreign_or_insufficient_choice_is_refused`
+- In uno scambio al prezzo l'opera si paga per ciò che è; a un prezzo che chi compra non ha visto non passa (D683, D619). — test: `test_al_posto.py::test_a_dearer_work_does_not_go_without_the_buyer_seeing_its_price`
+- Annullare lo scambio ridà la stessa opera (D609, D683). — test: `test_al_posto.py::test_undoing_gives_the_same_work_back`
+- Un pagamento in oggetti prende un'opera solo se il Master la indica accettando l'arretrato (D624, D683). — test: `test_al_posto.py::test_a_due_payment_takes_a_work_only_when_the_master_names_it`
+- Anche al banco chi lavora può dare un'opera come materiale, se la sceglie (D683). — test: `test_ricette.py::test_a_work_is_a_material_only_when_chosen`
 
 ## La Fede degli oggetti
 
@@ -241,7 +252,6 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 - **Il tesoro tirato pesca oggetti veri** del catalogo e non li modifica (D662, D662-T). Oggi il tiro della Forgia scrive solo un
   testo («Oggetto Raro (Arma)») e i materiali. Le sue sei categorie si tolgono: restano quelle degli oggetti.
-- **Le esenzioni dai requisiti** (D649): una passiva dell'arma che li toglie, un personaggio esente. Oggi il Master abbassa i requisiti dell'oggetto.
 - **Il crafting** (D643–D653, D656, D658–D661, D663–D671; [flusso](../FLUSSO_CRAFTING.md), formule in [ALGORITMI](../ALGORITMI.md)): il lavoro con i suoi
   passaggi c'è ([crafting](crafting.md)); mancano ricette e richieste, i doni, gli influssi, «si dona, non si vende».
 - **Il costo di ciò che si forgia** lo scrive il lavoro (D656, D686-T): materiali più lavoro pagato ad altri. Un oggetto forgiato dato a mano dal Master, invece, costa quanto il suo valore, e chi lo vende a quel prezzo risulta guadagnare zero.
@@ -254,7 +264,6 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 ### Solo contratto, nessun test possibile
 
 - I libri abilità restano il contratto dei talenti (D18, D169).
-- Un'opera vale come la sua base solo se chi la dà la sceglie (D683): da costruire in offerte e scambi.
 - L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163); è anche il bottino modificato, dopo l'MVP (D662).
 - Il valore non si legge: niente totali, resto o pagamenti (D161).
 - Durabilità che scende e regola del carico (D167).

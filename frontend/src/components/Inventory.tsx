@@ -13,7 +13,7 @@ import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { testoRicchezza } from "../lib/economia";
 import { testoPunto } from "../lib/guadagno";
-import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
+import { alternativaLibera, dettaglioIstanza, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { SchedaOggetto } from "./oggetti/SchedaOggetto";
 import { useToast } from "./Toast";
@@ -92,7 +92,8 @@ export function Inventory({ c, onChange, master, onReload }: {
   // scheda (il polling della plancia ogni 5 s: tavolo del 7 dicembre, turni 126, 127, 138)
   function azioni(x: IstanzaOggetto) {
     const alt = x.slot ?? [];
-    const req = requisitiMancantiTesto(x);
+    const manca = requisitiMancantiTesto(x);
+    const req = manca && [manca, quotaRequisitiTesto(x)].filter(Boolean).join(" — ");
     return (
       <span className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
         {req && <span className="chip warn" title={x.indossata.length ? `Non li raggiungi più: ${req}. Se lo togli, non puoi rimetterlo.` : `Non puoi ancora equipaggiarlo: ${req}`}>requisiti</span>}

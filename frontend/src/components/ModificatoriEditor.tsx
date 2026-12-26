@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
 import { modificatoriApi, type BersaglioMod, type Modificatore, type ParametroContributo, type TipoMod, type VocabolarioMod } from "../api/modificatori";
 import {
-  AIUTO_CONTRIBUTO, AVVISO_LIMITE, PARAMETRI_CONTRIBUTO, avvisiCondizione, avvisoLimite, bozzaVuota, conBersaglio, parametriDi, testoBozza, type BozzaModificatore,
+  AIUTO_CONTRIBUTO, AVVISO_LIMITE, PARAMETRI_CONTRIBUTO, avvisiCondizione, avvisoLimite, bozzaVuota, conBersaglio, parametriDi, sugliOggetti, testoBozza, type BozzaModificatore,
 } from "../lib/modificatori";
 
 /** Il vocabolario dell'editor: letto una volta, condiviso da tutti gli editor della pagina. */
@@ -174,10 +174,10 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
                        onChange={(e) => cambia(i, { valore: e.target.value })} />
                 {(voc.etichette?.length ?? 0) > 0 && (
                   <select className="input md-contro" value={b.contro_etichetta_id ?? ""} aria-label={`Modificatore ${i + 1}: contro chi`} disabled={disabled}
-                          title="Vale solo contro un bersaglio che porta questa etichetta (la sua specie, la sua razza o uno status che ha addosso): «+10% contro i non-morti» (D477). Oggi agisce sul danno inflitto"
+                          title="Vale solo contro un bersaglio che porta questa etichetta (la sua specie, la sua razza o uno status che ha addosso): «+10% contro i non-morti» (D477). Agisce sul danno inflitto e, per «Quota dei requisiti», sugli oggetti che portano l'etichetta (D649)"
                           onChange={(e) => cambia(i, { contro_etichetta_id: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">contro chiunque</option>
-                    {voci(voc.etichette ?? [], b.contro_etichetta_id).map((x) => <option key={x.id} value={x.id}>contro {x.nome}</option>)}
+                    <option value="">{sugliOggetti(b) ? "per ogni oggetto" : "contro chiunque"}</option>
+                    {voci(voc.etichette ?? [], b.contro_etichetta_id).map((x) => <option key={x.id} value={x.id}>{sugliOggetti(b) ? "per gli oggetti" : "contro"} {x.nome}</option>)}
                   </select>
                 )}
                 <label className="ab-check xs md-ist" title={DALLA_FONTE}>

@@ -167,8 +167,14 @@ class StatusAddosso(Forma):
 class RequisitoMancante(Forma):
     statistica_id: int | None
     codice: str
-    richiesto: int
-    attuale: int
+    richiesto: float = campo("ciò che serve a questo portatore: il requisito dell'oggetto per la sua quota")
+    attuale: float
+
+
+class QuotaRequisiti(Forma):
+    """D649: quanto contano i requisiti di un oggetto per chi lo porta, se non contano per intero."""
+    valore: float = campo("in percentuale; 0 = esente")
+    perche: list[str] = campo("chi la cambia, da leggere: «Dono del fabbro −20»")
 
 
 class UsoOggettoCaricheIstanza(Forma):
@@ -249,6 +255,7 @@ class IstanzaOggetto(Forma):
     slot: list[list[SlotKey]] = forse("le alternative di slot della definizione (vuoto = non si indossa)")
     requisiti_mancanti: list[RequisitoMancante] = forse("D649: i requisiti che il portatore non raggiunge; "
                                                         "finché ne manca uno non la indossa")
+    requisiti_quota: QuotaRequisiti | None = forse("D649: quanto contano i requisiti per lui; null = per intero")
     concede: list[str] = forse("i testi di ciò che l'oggetto dà (D113, D164)")
     opera: OperaDi | None = forse("D682: com'è riuscita, se è un'opera")
     uso: UsoIstanza | None = forse("D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso")

@@ -25,6 +25,11 @@ import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
 import { statusApi, type StatusDef } from "../api/status";
 import { ModuloCombinazione, RigheCombinazione, type ContenutoCombinazione } from "./CombinazioneStatus";
+import { economiaApi } from "../api/economia";
+import type { OperaAlPosto } from "../api/offerte";
+import type { SceltaOpere } from "../lib/alPosto";
+import { AlPosto } from "./offerte/AlPosto";
+import "../styles/offerte.css";
 import { InlineError } from "./Status";
 import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti";
 import { erroreRamo, righeRamo } from "../lib/fonti";
@@ -58,7 +63,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const [livelloImp, setLivelloImp] = useState<string | null>(null);
   // D624: un pagamento a scadenza che non è avvenuto; il Master può scrivere un altro importo o confermare il resto che manca (D616)
   const pagamento = tipo === "pagamento";
-  const contPag = (pagamento ? t.contenuto ?? {} : {}) as { importo?: number; motivo?: string; resto_mancante_accettato?: boolean };
+  const contPag = (pagamento ? t.contenuto ?? {} : {}) as { importo?: number; motivo?: string; resto_mancante_accettato?: boolean; oggetto_id?: number | null };
+  // D683: se si paga con un oggetto, le opere che chi paga può dare al suo posto: le indica il Master
+  const [operePag, setOperePag] = useState<OperaAlPosto[]>([]);
+  const [sceltaPag, setSceltaPag] = useState<SceltaOpere>({});
   const [moduloPag, setModuloPag] = useState<{ importo: string; resto: boolean } | null>(null);
   const [moduloP, setModuloP] = useState<ContenutoProgresso | null>(null);
   const [statusCat, setStatusCat] = useState<StatusDef[] | null>(null);
@@ -110,6 +118,14 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     }
     return () => { vivo = false; };
   }, [t.id, t.version, spec, master]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setOperePag([]); setSceltaPag({});
+    if (!pagamento || !master || !aperta || contPag.oggetto_id == null) return;
+    let vivo = true;
+    economiaApi.operePerArretrato(t.id).then((x) => { if (vivo) setOperePag(x); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [t.id, t.version, pagamento, master, aperta, contPag.oggetto_id]);
 
   function apriModifica() {
     setErrore(null);
@@ -164,7 +180,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         if (!moduloPag) return;
         const imp = Number(moduloPag.importo.trim().replace(",", "."));
         if (!(Number.isFinite(imp) && imp > 0)) { setErrore("L'importo è un numero maggiore di zero; per non far pagare nulla, rifiuta la richiesta."); return; }
-        contenuto = { ...(t.contenuto ?? {}), importo: imp, resto_mancante_accettato: moduloPag.resto };
+        contenuto = { ...(t.contenuto ?? {}), importo: imp, resto_mancante_accettato: moduloPag.resto,
+          copie: Object.entries(sceltaPag).map(([i, n]) => ({ istanza_id: Number(i), quantita: n })) };
       } else if (progresso) {
         if (!moduloP) return;
         if (!moduloP.righe.some((x) => (x.punti ?? 0) > 0)) { setErrore("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta."); return; }
@@ -224,6 +241,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           <span className="small rq-pre"><span className="muted">Non pagato</span> {contPag.importo ?? "—"}</span>
           {contPag.motivo && <span className="small rq-pre"><span className="muted">Perché</span> {contPag.motivo}</span>}
           <span className="small muted">Accettata, il pagamento avviene adesso; rifiutata, il dovuto è condonato.</span>
+          {operePag.length > 0 && <span className="small muted">Chi paga ha anche opere nate da quell'oggetto: valgono lo stesso, se le sceglie. Le indichi accettando con modifiche.</span>}
         </>}
         {!abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
@@ -327,6 +345,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
                 <span className="hint">Una parte, uno sconto o una mora: lo decidi tu.</span></div>
               <label className="row small rq-casella"><input type="checkbox" checked={moduloPag.resto} onChange={(e) => setModuloPag({ ...moduloPag, resto: e.target.checked })} />
                 Va bene se chi incassa non ha le monete per tutto il resto: la differenza resta a lui</label>
+              <AlPosto nome="l'oggetto dovuto" servono={Math.max(0, Math.trunc(Number(moduloPag.importo.trim().replace(",", ".")) || 0))} opere={operePag} scelta={sceltaPag} onScelta={setSceltaPag} />
             </div>
           )}
           {modifica && !abilita && !voce && !missione && !ramo && !combinazione && !progresso && !improvvisato && !pagamento && (

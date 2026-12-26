@@ -3120,6 +3120,25 @@
     }
    }
   },
+  "/api/economia/arretrati/{tid}/opere": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/OperaAlPosto"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/economia/guadagno": {
    "get": {
     "responses": {
@@ -4473,6 +4492,36 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/conoscenza": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaFare"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SaFare"
         }
        }
       }
@@ -19603,6 +19652,36 @@
     ],
     "description": "---------------------------------------------------------------- bestiario"
    },
+   "DataAlPosto": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "qualita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "qualita",
+     "quantita"
+    ]
+   },
    "DataCalendario": {
     "properties": {
      "calendario_id": {
@@ -27069,6 +27148,17 @@
       "type": "array",
       "description": "D649: i requisiti che il portatore non raggiunge; finché ne manca uno non la indossa"
      },
+     "requisiti_quota": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/QuotaRequisiti"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D649: quanto contano i requisiti per lui; null = per intero"
+     },
      "concede": {
       "items": {
        "type": "string"
@@ -27403,6 +27493,10 @@
      "rielabora": {
       "type": "boolean"
      },
+     "bottone": {
+      "type": "boolean",
+      "description": "fatto con la ricetta, senza passaggi"
+     },
      "inizio_ora": {
       "anyOf": [
        {
@@ -27431,6 +27525,7 @@
      "nome",
      "chi",
      "rielabora",
+     "bottone",
      "inizio_ora",
      "fine_ora"
     ]
@@ -27496,6 +27591,10 @@
      },
      "rielabora": {
       "type": "boolean"
+     },
+     "bottone": {
+      "type": "boolean",
+      "description": "fatto con la ricetta, senza passaggi"
      },
      "inizio_ora": {
       "anyOf": [
@@ -27644,6 +27743,7 @@
      "nome",
      "chi",
      "rielabora",
+     "bottone",
      "inizio_ora",
      "fine_ora",
      "progetto_id",
@@ -28546,7 +28646,14 @@
      },
      "ha": {
       "type": "integer",
-      "description": "quante copie ne ha chi lavora"
+      "description": "quante copie comuni ne ha chi lavora"
+     },
+     "opere": {
+      "items": {
+       "$ref": "#/components/schemas/OperaAlPosto"
+      },
+      "type": "array",
+      "description": "D683: le opere che può dare al suo posto, se le sceglie"
      }
     },
     "type": "object",
@@ -28554,7 +28661,8 @@
      "oggetto_id",
      "nome",
      "quantita",
-     "ha"
+     "ha",
+     "opere"
     ]
    },
    "MaterialeLavoro": {
@@ -29772,6 +29880,17 @@
      "nome": {
       "type": "string"
      },
+     "qualita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il nome della qualità, se è un'opera"
+     },
      "quantita": {
       "type": "integer"
      },
@@ -29783,6 +29902,7 @@
     "required": [
      "oggetto_id",
      "nome",
+     "qualita",
      "quantita",
      "moneta"
     ]
@@ -33313,6 +33433,57 @@
      "note"
     ]
    },
+   "OperaAlPosto": {
+    "properties": {
+     "istanza_id": {
+      "type": "integer"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "qualita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il nome della sua qualità; vuoto = senza promesse"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "indossata": {
+      "type": "boolean"
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "istanza_id",
+     "oggetto_id",
+     "nome",
+     "qualita",
+     "quantita",
+     "indossata",
+     "valore"
+    ],
+    "description": "D683: un'opera che chi dà può scegliere al posto dell'oggetto chiesto, da cui è nata."
+   },
    "OperaChi": {
     "properties": {
      "tipo": {
@@ -35953,6 +36124,10 @@
       ],
       "description": "quella che i punti raggiungono adesso; vuota = nessun passaggio ancora"
      },
+     "pronto": {
+      "type": "boolean",
+      "description": "chi lavora lo sa già fare e lo mette senza tirare; se è cominciato, lo ha messo così"
+     },
      "prova": {
       "anyOf": [
        {
@@ -35987,6 +36162,7 @@
      "sotto_zero",
      "stop",
      "qualita",
+     "pronto",
      "prova",
      "passaggi"
     ]
@@ -36296,6 +36472,79 @@
      "potenza",
      "difetto",
      "difetto_id"
+    ]
+   },
+   "PezzoSaputo": {
+    "properties": {
+     "conoscenza_id": {
+      "type": "integer"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "chi gliel'ha insegnato"
+     },
+     "dal_lavoro_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "abilita": {
+      "type": "string"
+     },
+     "effetti": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "risolto": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'ambizione dell'opera in cui l'ha fatto con le sue mani"
+     },
+     "pronto": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conoscenza_id",
+     "id",
+     "nome",
+     "descrizione",
+     "da",
+     "dal_lavoro_id",
+     "abilita",
+     "effetti",
+     "risolto",
+     "pronto"
     ]
    },
    "PgRegni": {
@@ -37529,6 +37778,106 @@
       },
       "type": "array"
      },
+     "qualita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la qualità di ciò che esce dalla ricetta; vuota = quella di base"
+     },
+     "qualita_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "opera_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'opera che esce dalla ricetta; vuota = nasce la prima volta"
+     },
+     "opere": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array",
+      "description": "quelle nate da questo progetto"
+     },
+     "mestiere_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'abilità del primo pezzo: su questa si guarda il grado richiesto"
+     },
+     "mestiere_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "grado_richiesto": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "grado_suggerito": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "classe_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "classe_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "usato": {
       "type": "boolean"
      },
@@ -37552,8 +37901,146 @@
      "pezzi",
      "requisiti",
      "materiali",
+     "qualita_id",
+     "qualita_nome",
+     "opera_id",
+     "opere",
+     "mestiere_id",
+     "mestiere_nome",
+     "grado_richiesto",
+     "grado_suggerito",
+     "classe_id",
+     "classe_nome",
      "usato",
      "archiviato"
+    ]
+   },
+   "ProgettoSaputo": {
+    "properties": {
+     "conoscenza_id": {
+      "type": "integer"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "chi gliel'ha insegnato"
+     },
+     "dal_lavoro_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "come": {
+      "type": "string",
+      "enum": [
+       "preset",
+       "ricetta"
+      ]
+     },
+     "base": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rielabora": {
+      "type": "boolean"
+     },
+     "ambizione": {
+      "type": "string"
+     },
+     "quanti": {
+      "type": "integer"
+     },
+     "pezzi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeDaAvere"
+      },
+      "type": "array",
+      "description": "quelli della base e di ogni pezzo, insieme"
+     },
+     "manca": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "perché non lo può ancora usare; vuoto = può"
+     },
+     "senza_bottone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "perché con la ricetta deve lavorare a mano; vuoto = può usarla"
+     },
+     "secondi": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quanto dura con la ricetta, notti comprese; vuoto = non ha la ricetta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conoscenza_id",
+     "id",
+     "nome",
+     "descrizione",
+     "da",
+     "dal_lavoro_id",
+     "come",
+     "base",
+     "rielabora",
+     "ambizione",
+     "quanti",
+     "pezzi",
+     "materiali",
+     "manca",
+     "senza_bottone",
+     "secondi"
     ]
    },
    "PromessaOpera": {
@@ -38058,6 +38545,27 @@
      "nome",
      "valore"
     ]
+   },
+   "QuotaRequisiti": {
+    "properties": {
+     "valore": {
+      "type": "number",
+      "description": "in percentuale; 0 = esente"
+     },
+     "perche": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "chi la cambia, da leggere: «Dono del fabbro −20»"
+     }
+    },
+    "type": "object",
+    "required": [
+     "valore",
+     "perche"
+    ],
+    "description": "D649: quanto contano i requisiti di un oggetto per chi lo porta, se non contano per intero."
    },
    "RaccontoSessione": {
     "properties": {
@@ -40918,10 +41426,11 @@
       "type": "string"
      },
      "richiesto": {
-      "type": "integer"
+      "type": "number",
+      "description": "ciò che serve a questo portatore: il requisito dell'oggetto per la sua quota"
      },
      "attuale": {
-      "type": "integer"
+      "type": "number"
      }
     },
     "type": "object",
@@ -43126,6 +43635,27 @@
      "help"
     ]
    },
+   "SaFare": {
+    "properties": {
+     "progetti": {
+      "items": {
+       "$ref": "#/components/schemas/ProgettoSaputo"
+      },
+      "type": "array"
+     },
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/PezzoSaputo"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "progetti",
+     "pezzi"
+    ]
+   },
    "Scadenza": {
     "properties": {
      "id": {
@@ -43887,6 +44417,18 @@
        "$ref": "#/components/schemas/VoceBreve"
       },
       "type": "array"
+     },
+     "classi": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "qualita": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
      }
     },
     "type": "object",
@@ -43895,7 +44437,9 @@
      "passive",
      "statistiche",
      "oggetti",
-     "rarita"
+     "rarita",
+     "classi",
+     "qualita"
     ]
    },
    "ScelteOsservatori": {
@@ -51191,6 +51735,12 @@
       },
       "type": "array"
      },
+     "come": {
+      "items": {
+       "$ref": "#/components/schemas/Opzione"
+      },
+      "type": "array"
+     },
      "modi": {
       "items": {
        "$ref": "#/components/schemas/Opzione"
@@ -51203,6 +51753,7 @@
      "effetti",
      "legami",
      "stati",
+     "come",
      "modi"
     ],
     "description": "Il lavoro dell'artigiano: che cosa cambia un pezzo, quanto due abilità si aiutano, lo stato di un lavoro, che cosa\nfa chi è stanco."
@@ -52545,6 +53096,42 @@
         "type": "null"
        }
       ]
+     },
+     "qualita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il nome della qualità, se è un'opera"
+     },
+     "opere": {
+      "items": {
+       "$ref": "#/components/schemas/OperaAlPosto"
+      },
+      "type": "array",
+      "description": "D683: solo per chi decide se accettare: le opere che può dare al posto di ciò che gli è chiesto"
+     },
+     "comuni": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quante copie comuni ha chi accetta; vuoto = chi legge non decide per lui"
+     },
+     "date_al_posto": {
+      "items": {
+       "$ref": "#/components/schemas/DataAlPosto"
+      },
+      "type": "array",
+      "description": "a offerta accettata: le opere passate al posto di ciò che era chiesto"
      }
     },
     "type": "object",
@@ -52587,6 +53174,17 @@
      },
      "nome": {
       "type": "string"
+     },
+     "qualita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il nome della qualità, se è un'opera (D683)"
      },
      "quantita": {
       "type": "integer"
@@ -52639,6 +53237,7 @@
      "lato",
      "oggetto_id",
      "nome",
+     "qualita",
      "quantita",
      "dal_catalogo",
      "moneta",

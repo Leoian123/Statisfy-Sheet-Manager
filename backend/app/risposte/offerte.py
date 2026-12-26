@@ -23,6 +23,24 @@ class OffertaA(Forma):
 type Lato = Literal["dai", "chiedi"]
 
 
+class OperaAlPosto(Forma):
+    """D683: un'opera che chi dà può scegliere al posto dell'oggetto chiesto, da cui è nata."""
+    istanza_id: int
+    oggetto_id: int
+    nome: str
+    qualita: str | None = campo("il nome della sua qualità; vuoto = senza promesse")
+    quantita: int
+    indossata: bool
+    valore: float | None
+
+
+class DataAlPosto(Forma):
+    oggetto_id: int
+    nome: str
+    qualita: str | None
+    quantita: int
+
+
 class VoceOfferta(Forma):
     id: int = forse()
     lato: Lato
@@ -31,6 +49,11 @@ class VoceOfferta(Forma):
     quantita: int
     dal_catalogo: bool = forse()
     valore: float | None = forse()
+    qualita: str | None = forse("il nome della qualità, se è un'opera")
+    opere: list[OperaAlPosto] = forse("D683: solo per chi decide se accettare: le opere che può dare al posto di ciò che "
+                                      "gli è chiesto")
+    comuni: int | None = forse("quante copie comuni ha chi accetta; vuoto = chi legge non decide per lui")
+    date_al_posto: list[DataAlPosto] = forse("a offerta accettata: le opere passate al posto di ciò che era chiesto")
 
 
 class OffertaMissioneBreve(Forma):
@@ -116,6 +139,7 @@ class VoceScambio(Forma):
     lato: Lato
     oggetto_id: int
     nome: str
+    qualita: str | None = campo("il nome della qualità, se è un'opera (D683)")
     quantita: int
     dal_catalogo: bool
     moneta: bool = campo("è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605)")

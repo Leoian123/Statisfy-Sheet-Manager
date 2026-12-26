@@ -11,6 +11,7 @@ import type { SlotKey } from "../../api/types";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scelte, Scheda, altezza, lasciare, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { SceltaRarita } from "../../components/missioni/Pezzi";
 import { ComportamentoOggetto } from "../../components/oggetti/ComportamentoOggetto";
+import { EtichetteOggetto } from "../../components/oggetti/EtichetteOggetto";
 import { PartiTesto } from "../../components/oggetti/PartiTesto";
 import { BottoneDaiOggetto } from "../../components/oggetti/GestioneOggetti";
 import { useToast } from "../../components/Toast";
@@ -218,6 +219,7 @@ export function Oggetti() {
                              busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} creato={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
               <ComportamentoOggetto key={aperto ? `b${aperto.id}` : "b-nuovo"} ogg={aperto} dati={dati} busy={busy} fai={fai} />
               <PartiTesto key={aperto ? `t${aperto.id}` : "t-nuovo"} ogg={aperto} dati={dati} />
+              {aperto && <EtichetteOggetto key={`e${aperto.id}`} id={aperto.id} nome={aperto.nome} />}
             </>
           : (
             <Win title="Scheda dell'oggetto">

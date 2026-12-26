@@ -9,10 +9,15 @@ serie fino a uno stop) → `finisci` (si tirano i difetti) → `concludi` (il Ma
   difetto. Sotto il gradino più basso delle qualità, o con un critico negativo, il pezzo si rompe con i suoi materiali e gli
   altri restano (D669, D687); il tentativo dopo è un po' più facile (D670). Se si rielabora, si rompe l'oggetto.
 - **Il costo dell'opera** è quello dei materiali usciti, anche persi, più il lavoro pagato ad altri (D656).
+
+**Con la ricetta** (`bottone`, D644) si salta tutto: escono i materiali, passa il tempo che ci si metterebbe a mano, e l'oggetto
+nasce a qualità base senza tiri né conferma. Vale se ogni pezzo è `pronto`: chi lavora l'ha già risolto con le sue mani (D670),
+oppure ne ha la ricetta ed è del mestiere (D688). Un pezzo pronto entra così anche in un lavoro a mano, in ogni opera.
 Nessuna funzione fa `commit`.
 """
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from fractions import Fraction
@@ -21,7 +26,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import (abilita as AB, concessioni, conti_lavoro as C, guadagno, oggetti, opere, pezzi as PZ, pg_abilita as PA, portatore as PT,
+from . import (abilita as AB, al_posto, classi, concessioni, conoscenza as CO, conti_lavoro as C, guadagno, oggetti, opere, pezzi as PZ, pg_abilita as PA, portatore as PT,
                presenti, qualita as QU, registro, risorse, rules, statistiche_fonte as SF, status_istanze as SI, tempo, visione)
 from .models import (_STATI_LAVORO, Character, Contesto, Lavoro, LavoroPezzo, Movimento, Oggetto, OggettoIstanza, Opera,
                      OperaPezzo, Passaggio, Progetto, Statistica, Voce, VoceFlag)
@@ -115,9 +120,12 @@ class _Quadro:
 
 def _quadro(db: Session, lavoro: Lavoro) -> _Quadro:
     pr = PZ.progetti(db, [lavoro.progetto_id])[0]
-    per = {p["id"]: p for p in PZ.pezzi(db, [x["id"] for x in pr["pezzi"]])}
     ist = db.get(OggettoIstanza, lavoro.istanza_id) if lavoro.istanza_id is not None else None
-    oid = pr["oggetto_id"] if not lavoro.rielabora else None if ist is None else ist.oggetto_id
+    return _quadro_di(db, pr, pr["oggetto_id"] if not lavoro.rielabora else None if ist is None else ist.oggetto_id)
+
+
+def _quadro_di(db: Session, pr: dict, oid: int | None) -> _Quadro:
+    per = {p["id"]: p for p in PZ.pezzi(db, [x["id"] for x in pr["pezzi"]])}
     base = db.get(Oggetto, oid) if oid is not None else None
     req = {r["statistica_id"]: r["valore"] for r in pr["requisiti"]} \
         or (PZ.requisiti_di(db, base.voce_id) if base is not None else {})
@@ -221,15 +229,37 @@ def _costo_di(db: Session, p: Portatore, oggetto_id: int, q: int) -> Fraction | 
     return c.esce(q)[1] / q
 
 
-def _consuma(db: Session, lavoro: Lavoro, righe: list[dict], utente: int | None, note: list[str]) -> None:
+def _consuma(db: Session, lavoro: Lavoro, righe: list[dict], utente: int | None, note: list[str], copie=()) -> None:
+    """Escono i materiali. `copie` (`al_posto.CopiaIn`) = le opere che chi lavora ha scelto al posto della loro base (D683);
+    il resto sono copie comuni. Ogni copia esce con il costo del suo oggetto."""
     p = PT.corpo(di_chi(db, lavoro))
+    scelte: dict[int, list] = {}
+    for c in copie:
+        ist = oggetti.istanza(db, c.istanza_id)
+        if ist is not None and ist.id == lavoro.istanza_id:
+            raise LavoroNonValido("L'oggetto che si rielabora non può essere anche un materiale.")
+        opera = None if ist is None else db.get(Opera, ist.oggetto_id)
+        scelte.setdefault(opera.base_id if opera is not None else ist.oggetto_id if ist is not None else 0, []).append(c)
+    if set(scelte) - {r["oggetto_id"] for r in righe}:
+        raise LavoroNonValido("Una delle copie scelte non serve a questo lavoro: scegli di nuovo.")
     mancano = [f"{r['nome']} ({ha} su {r['quantita']})" for r in righe
-               if (ha := oggetti.quante(db, p, r["oggetto_id"])) < r["quantita"]]
+               if r["oggetto_id"] not in scelte and (ha := oggetti.quante(db, p, r["oggetto_id"])) < r["quantita"]]
     if mancano:
         raise LavoroNonValido(f"A {p.name} mancano i materiali: {', '.join(mancano)}.")
     for r in righe:
-        oggetti.togli_quantita(db, p, r["oggetto_id"], r["quantita"], note=note,
-                               causa=_causa(lavoro, utente, _costo_di(db, p, r["oggetto_id"], r["quantita"])))
+        prese: dict[int, list] = {}
+        for ist, n in al_posto.prendi(db, p, r["oggetto_id"], r["quantita"], scelte.get(r["oggetto_id"], ())):
+            prese.setdefault(ist.oggetto_id, []).append((ist.id, n))
+        for oggetto_id, uscite in prese.items():
+            causa = _causa(lavoro, utente, _costo_di(db, p, oggetto_id, sum(n for _, n in uscite)))
+            for iid, n in uscite:
+                oggetti.togli(db, iid, n, causa=causa, note=note)
+
+
+def _da_avere(db: Session, p: Portatore, righe: list[dict]) -> list[dict]:
+    """I materiali con quanti ne ha chi lavora, e le opere che può dare al loro posto."""
+    return [{**r, "ha": oggetti.quante(db, p, r["oggetto_id"]), "opere": al_posto.proponibili(db, p, r["oggetto_id"])}
+            for r in righe]
 
 
 def _usciti(db: Session, lavoro: Lavoro) -> list[Movimento]:
@@ -245,6 +275,103 @@ def costo(db: Session, lavoro: Lavoro) -> float | None:
             return None
         tot += m.costo * m.quantita
     return tot
+
+
+# ---------------------------------------------------------------- chi può, e che cosa sa già fare (D644, D666, D670, D688)
+
+def _del_mestiere(db: Session, chi: Portatore, abilita_id: int) -> bool:
+    return PA.grado_proprio(db, chi, abilita_id) >= rules.regola("lavoro_grado_mestiere")
+
+
+def pronto(db: Session, chi: Portatore, p: dict, progetto_id: int) -> bool:
+    """Questo pezzo chi lavora lo mette senza tirare: l'ha già risolto (D670), o ne ha la ricetta ed è del mestiere (D688)."""
+    k = CO.del_pezzo(db, chi, p["id"])
+    if k is not None and k.rarita_id is not None:
+        return True
+    return (k is not None or CO.ha_ricetta(db, chi, progetto_id)) and _del_mestiere(db, chi, p["abilita_id"])
+
+
+def manca_per(db: Session, chi: Portatore, pr: dict) -> str | None:
+    """Che cosa manca a chi lavora per usare un progetto che conosce, preset o ricetta (D644, D666); vuoto se niente."""
+    if pr["grado_richiesto"] is not None and pr["mestiere_id"] is not None \
+            and PA.grado_proprio(db, chi, pr["mestiere_id"]) < pr["grado_richiesto"]:
+        return f"serve «{pr['mestiere_nome']}» al grado {pr['grado_richiesto']}"
+    if pr["classe_id"] is not None and not any(classi.possiede(db, chi, k) is not None
+                                               for k in classi.discendenti(db, pr["classe_id"])):
+        return f"serve la classe «{pr['classe_nome']}»"
+    return None
+
+
+def _non_pronti(db: Session, chi: Portatore, q: _Quadro) -> list[dict]:
+    return [p for p in q.pezzi if not pronto(db, chi, p, q.progetto["id"])]
+
+
+def _perche_non_bottone(db: Session, chi: Portatore, q: _Quadro) -> str | None:
+    no = _non_pronti(db, chi, q)
+    if not no:
+        return None
+    nomi = ", ".join(dict.fromkeys(f"«{p['abilita_nome']}»" for p in no))
+    return f"non è ancora del mestiere in {nomi}: si lavora a mano"
+
+
+def _qualita_del_bottone(db: Session, pr: dict) -> dict:
+    scala = QU.definizioni(db)
+    qual = next((x for x in scala if x["id"] == pr["qualita_id"]), None) or QU.di_base(scala)
+    if qual is None:
+        raise LavoroNonValido("Nel catalogo manca la scala delle qualità.")
+    return qual
+
+
+def _fatica_media(db: Session, chi: Portatore, q: _Quadro, p: dict, qual: dict, g: int | None = None) -> float:
+    """A26: la fatica che di solito serve a mano per portare il pezzo a quella qualità, in un'opera di quel gradino."""
+    g = q.g if g is None else g
+    m, propria, _ = _maestria(db, chi, p)
+    d = p["difficolta"] if p["difficolta"] is not None else C.difficolta(g, q.fascia)
+    return C.a_mano(m, propria, d, qual["punti_minimi"] or 1, QU.fondo(QU.definizioni(db)))[1] * C.fatica(g)
+
+
+def _insieme(*elenchi: list[dict]) -> list[dict]:
+    """I materiali di più elenchi, una riga per oggetto."""
+    out: dict[int, dict] = {}
+    for r in (r for righe in elenchi for r in righe):
+        x = out.setdefault(r["oggetto_id"], {**r, "quantita": 0})
+        x["quantita"] += r["quantita"]
+    return list(out.values())
+
+
+def sa_fare(db: Session, chi: Portatore) -> dict:
+    """I progetti e i pezzi che conosce, e che cosa ne può fare adesso (D644, D666, D670)."""
+    righe = CO.di(db, chi)
+    prog = {p["id"]: p for p in PZ.progetti(db, [k.progetto_id for k in righe if k.progetto_id is not None])}
+    pezzi = {p["id"]: p for p in PZ.pezzi(db, [k.pezzo_id for k in righe if k.pezzo_id is not None])}
+    ambizioni = {r["id"]: r["nome"] for r in C.scala()}
+    da = {k.da_id: x.name for k in righe if k.da_id is not None and (x := PT.entita(db, k.da_id)) is not None}
+    regge = _regge(db, chi)
+    out = {"progetti": [], "pezzi": []}
+    for k in righe:
+        comune = {"conoscenza_id": k.id, "da": da.get(k.da_id), "dal_lavoro_id": k.lavoro_id}
+        if k.pezzo_id is not None:
+            p = pezzi[k.pezzo_id]
+            out["pezzi"].append({**comune, "id": p["id"], "nome": p["nome"], "descrizione": p["descrizione"],
+                                 "abilita": p["abilita_nome"], "effetti": [e["testo"] for e in p["effetti"]],
+                                 "risolto": ambizioni.get(k.rarita_id),
+                                 "pronto": k.rarita_id is not None or _del_mestiere(db, chi, p["abilita_id"])})
+            continue
+        pr = prog[k.progetto_id]
+        q = _quadro_di(db, pr, pr["oggetto_id"])
+        ricetta = k.come == CO.RICETTA
+        perche = "archiviato" if pr["archiviato"] else manca_per(db, chi, pr)
+        qual = _qualita_del_bottone(db, pr)
+        out["progetti"].append({
+            **comune, "id": pr["id"], "nome": pr["nome"], "descrizione": pr["descrizione"], "come": k.come,
+            "base": pr["oggetto_nome"], "rielabora": pr["oggetto_id"] is None, "ambizione": pr["rarita_nome"],
+            "quanti": pr["quanti"], "pezzi": [p["nome"] for p in q.pezzi], "manca": perche,
+            "senza_bottone": _perche_non_bottone(db, chi, q) if ricetta and perche is None else None,
+            "materiali": _da_avere(db, PT.corpo(chi), _insieme(pr["materiali"], *(p["materiali"] for p in q.pezzi))),
+            "secondi": C.durata(sum(_fatica_media(db, chi, q, p, qual) for p in q.pezzi), regge) if ricetta else None})
+    for v in out.values():
+        v.sort(key=lambda x: x["nome"].lower())
+    return out
 
 
 # ---------------------------------------------------------------- aprire, cominciare, lavorare
@@ -267,13 +394,23 @@ def _ora(db: Session, chi: Portatore) -> int:
 
 
 def apri(db: Session, chi: Portatore, progetto_id: int, *, istanza_id: int | None = None, utente: int | None = None,
-         note: list[str] | None = None) -> Lavoro:
+         eccezione: bool = True, note: list[str] | None = None, copie=()) -> Lavoro:
     """**Si comincia un lavoro**: escono i materiali della base. `istanza_id` = la copia da rielaborare, per un progetto
-    senza oggetto di base (D651)."""
-    note = [] if note is None else note
+    senza oggetto di base (D651). `eccezione` = lo decide il Master, e non conta se chi lavora conosce il progetto né se ha
+    ciò che il progetto chiede (D666)."""
+    r, pr = _apre(db, chi, progetto_id, istanza_id, utente, eccezione)
+    with registro.all_ora(db, _ora(db, chi)):
+        _consuma(db, r, pr["materiali"], utente, [] if note is None else note, copie)
+    return r
+
+
+def _apre(db: Session, chi: Portatore, progetto_id: int, istanza_id: int | None, utente: int | None, eccezione: bool,
+          bottone: bool = False) -> tuple[Lavoro, dict]:
     pr = next(iter(PZ.progetti(db, [progetto_id])), None)
-    if pr is None:
+    if pr is None or (not eccezione and CO.del_progetto(db, chi, progetto_id) is None):
         raise LavoroNonValido("Progetto non trovato.")
+    if not eccezione and (manca := manca_per(db, chi, pr)) is not None:
+        raise LavoroNonValido(f"{chi.name} non può ancora usare «{pr['nome']}»: {manca}.")
     if pr["archiviato"]:
         raise LavoroNonValido(f"«{pr['nome']}» è archiviato.")
     rielabora = pr["oggetto_id"] is None
@@ -287,30 +424,101 @@ def apri(db: Session, chi: Portatore, progetto_id: int, *, istanza_id: int | Non
         if db.scalar(select(Lavoro.id).where(Lavoro.istanza_id == istanza_id, Lavoro.stato.in_((IN_CORSO, DA_CONFERMARE)))):
             raise LavoroNonValido("Su questa copia c'è già un lavoro in corso.")
     r = Lavoro(portatore_id=chi.portatore_id, progetto_id=progetto_id, istanza_id=istanza_id, rielabora=rielabora,
-               stato=IN_CORSO, inizio_ora=_ora(db, chi), pagato=0, creato_da=utente)
+               bottone=bottone, stato=IN_CORSO, inizio_ora=_ora(db, chi), pagato=0, creato_da=utente)
     db.add(r)
     db.flush()
+    return r, pr
+
+
+def usa_ricetta(db: Session, chi: Portatore, progetto_id: int, *, istanza_id: int | None = None, utente: int | None = None,
+                eccezione: bool = False, note: list[str] | None = None, copie=()) -> Lavoro:
+    """**Il bottone** (D644, D668): escono tutti i materiali, passa il tempo che di solito ci si mette a mano, e l'oggetto nasce
+    alla qualità della ricetta. Nessun tiro e nessuna conferma: la ricetta è un lavoro già accettato. Le copie della stessa
+    ricetta sono lo stesso oggetto; se i pezzi non cambiano niente, quello del catalogo. `eccezione` = lo decide il Master, per
+    chi non ha ciò che la ricetta chiede o non è del mestiere."""
+    note = [] if note is None else note
+    _libero(db, chi)
+    lavoro, pr = _apre(db, chi, progetto_id, istanza_id, utente, eccezione, bottone=True)
+    if not CO.ha_ricetta(db, chi, progetto_id):
+        raise LavoroNonValido(f"{chi.name} non ha questa ricetta.")
+    q = _quadro(db, lavoro)
+    if not eccezione and (perche := _perche_non_bottone(db, chi, q)) is not None:
+        raise LavoroNonValido(f"{chi.name} {perche}.")
+    qual = _qualita_del_bottone(db, pr)
     with registro.all_ora(db, _ora(db, chi)):
-        _consuma(db, r, pr["materiali"], utente, note)
-    return r
+        _consuma(db, lavoro, _insieme(pr["materiali"], *(p["materiali"] for p in q.pezzi)), utente, note, copie)
+    # prima di far passare il tempo: chi lavora deve avere le statistiche e il grado di adesso
+    fatica = sum(_fatica_media(db, chi, q, p, qual) for p in q.pezzi)
+    pronta = pr["opera_id"]
+    if pronta is None and not lavoro.rielabora and not pr["requisiti"] and pr["livello_richiesto"] is None \
+            and not any(p["effetti"] for p in q.pezzi):
+        pronta = pr["oggetto_id"]
+    righe = [] if pronta is not None else _righe_del_bottone(db, lavoro, chi, q, qual)
+    _lavora(db, chi, fatica, utente)
+    lavoro.fine_ora = _ora(db, chi)
+    if pronta is not None:
+        totale = costo(db, lavoro)
+        with registro.all_ora(db, _ora(db, chi)):
+            oggetti.dai(db, PT.corpo(chi), pronta, pr["quanti"], note=note,
+                        causa=_causa(lavoro, utente, None if totale is None else Fraction(totale) / pr["quanti"]))
+        lavoro.stato = CONCLUSO
+        db.flush()
+        return lavoro
+    prima = _gia_promesse(db, lavoro)
+    oid = _nasce(db, lavoro, q, righe, prima, rarita_id=_rarita(q, prima, righe), utente=utente, note=note)
+    if not lavoro.rielabora:
+        db.get(Progetto, progetto_id).opera_id = oid
+        db.flush()
+    return lavoro
 
 
-def comincia(db: Session, lavoro: Lavoro, pezzo_id: int, *, altro: Portatore | None = None, utente: int | None = None,
-             note: list[str] | None = None) -> LavoroPezzo:
+def _righe_del_bottone(db: Session, lavoro: Lavoro, chi: Portatore, q: _Quadro, qual: dict) -> list[dict]:
+    """Ogni pezzo riuscito a quella qualità. Se le potenze insieme non ci stanno, quelle che si calcolano scendono tutte della
+    stessa parte fino a starci (D667): il bottone non fa scegliere, e riesce sempre."""
+    righe = [{"pezzo_id": p["id"], "nome": p["nome"], "riuscito": True, "rotto": False, "qualita_id": qual["id"],
+              "difetto": False, "difetto_id": None, "potenza": _potenza(db, chi, p, qual)} for p in q.pezzi]
+    mobili = [r for r, p in zip(righe, q.pezzi) if r["potenza"] and _dalla_potenza(p)]
+    ferme = sum(r["potenza"] or 0 for r in righe) - sum(r["potenza"] for r in mobili)
+    posto = C.limite(q.g) - ferme - sum(r["potenza"] or 0 for r in _gia_promesse(db, lavoro))
+    if posto <= 0:
+        raise LavoroNonValido(f"Un'opera {q.progetto['rarita_nome']} non ha più posto per questi pezzi (D667).")
+    somma = sum(r["potenza"] for r in mobili)
+    if somma >= posto:
+        for r in mobili:  # un decimo in meno a ognuna: il limite non si tocca
+            r["potenza"] = max(0.0, math.floor(10 * r["potenza"] * posto / somma) / 10 - 0.1)
+    return righe
+
+
+def comincia(db: Session, lavoro: Lavoro, pezzo_id: int, *, altro: Portatore | None = None, senza_tirare: bool = False,
+             utente: int | None = None, note: list[str] | None = None, copie=()) -> LavoroPezzo:
     """**Un tentativo nuovo su un pezzo**: escono i suoi materiali. `altro` = l'artigiano che lo fa al posto di chi ha
-    aperto il lavoro (D669)."""
+    aperto il lavoro (D669). `senza_tirare` = lo sa già fare e lo mette com'è, a qualità base, con il suo tempo (D670)."""
     _aperto(lavoro)
-    p = _quadro(db, lavoro).pezzo(pezzo_id)
+    q = _quadro(db, lavoro)
+    p = q.pezzo(pezzo_id)
     tt = _tentativi(db, lavoro).get(pezzo_id, [])
     if _attuale(tt) is not None:
         raise LavoroNonValido(f"«{p['nome']}» è già cominciato.")
     if altro is not None and altro.portatore_id == lavoro.portatore_id:
         altro = None
+    chi = altro or di_chi(db, lavoro)
+    if senza_tirare:
+        _libero(db, chi)
+        if lavoro.rielabora:
+            _copia(db, lavoro)
+        if not pronto(db, chi, p, lavoro.progetto_id):
+            raise LavoroNonValido(f"{chi.name} non sa ancora fare «{p['nome']}» senza provarci.")
     with registro.all_ora(db, _ora(db, di_chi(db, lavoro))):
-        _consuma(db, lavoro, p["materiali"], utente, [] if note is None else note)
+        _consuma(db, lavoro, p["materiali"], utente, [] if note is None else note, copie)
     t = LavoroPezzo(lavoro_id=lavoro.id, pezzo_id=pezzo_id, tentativo=len(tt) + 1, punti=0, sotto_zero=False,
                     portatore_id=None if altro is None else altro.portatore_id, stato="in_corso")
     db.add(t)
+    if senza_tirare:
+        base = QU.di_base(QU.definizioni(db))
+        k = CO.del_pezzo(db, chi, pezzo_id)
+        g = q.g if k is None or k.rarita_id is None else C.gradino(k.rarita_id)  # A28: il tempo che ci mise allora
+        _lavora(db, chi, _fatica_media(db, chi, q, p, base, g), utente)
+        t.punti = max(1, math.ceil(base["punti_minimi"] or 1))
     db.flush()
     return t
 
@@ -320,35 +528,41 @@ def _difficolta(db: Session, lavoro: Lavoro, q: _Quadro, p: dict, chi: Portatore
     return d - C.sconto_tentativi(_persi(db, lavoro, p["id"], chi))
 
 
+def _lavora(db: Session, chi: Portatore, resta: float, utente: int | None) -> int:
+    """Quella fatica, senza insistere da stanchi: ciò che non sta nella giornata continua il giorno dopo (A26, D668). Ritorna
+    quanto è durata, notti comprese."""
+    regge, ctx, riga, durata = _regge(db, chi), _contesto(db), _stanchezza(db, chi), 0
+    oggi = float(riga.valore) if riga is not None else 0.0
+    while oggi + resta > regge + 1e-9:
+        fa = max(0.0, regge - oggi)
+        if fa > 0:
+            s = C.secondi(fa, regge)
+            _vive(db, chi, s, ctx)
+            durata += s
+        durata += _notte(db, chi)
+        oggi, resta = 0.0, resta - fa
+    s = C.secondi(resta, regge)
+    _vive(db, chi, s, ctx)
+    _segna_fatica(db, chi, oggi + resta, utente)
+    return durata + s
+
+
 def _un_passaggio(db: Session, lavoro: Lavoro, q: _Quadro, p: dict, t: LavoroPezzo, chi: Portatore, modo: str,
                   utente: int | None) -> Passaggio | None:
     """Un tiro; vuoto se chi lavora è stanco e ha scelto di fermarsi."""
     costa, regge = C.fatica(q.g), _regge(db, chi)
     riga = _stanchezza(db, chi)
     oggi = float(riga.valore) if riga is not None else 0.0
-    malus, durata, ctx = 0.0, 0, _contesto(db)
+    malus = 0.0
     if modo == "insisti":
         malus = max(0.0, oggi + costa - regge) * visione.derivata(db, chi, rules.MALUS_STANCHEZZA)
         durata = C.secondi(costa, regge)
-        _vive(db, chi, durata, ctx)
-        oggi += costa
+        _vive(db, chi, durata, _contesto(db))
+        _segna_fatica(db, chi, oggi + costa, utente)
     else:
         if modo == "fermati" and oggi > 0 and oggi + costa > regge + 1e-9:
             return None
-        resta = costa
-        while oggi + resta > regge + 1e-9:  # A26: ciò che non sta nella giornata continua il giorno dopo
-            fa = max(0.0, regge - oggi)
-            if fa > 0:
-                s = C.secondi(fa, regge)
-                _vive(db, chi, s, ctx)
-                durata += s
-            durata += _notte(db, chi)
-            oggi, resta = 0.0, resta - fa
-        s = C.secondi(resta, regge)
-        _vive(db, chi, s, ctx)
-        durata += s
-        oggi += resta
-    _segna_fatica(db, chi, oggi, utente)
+        durata = _lavora(db, chi, costa, utente)
     m, propria, _ = _maestria(db, chi, p)
     sotto, sopra = C.dado(propria)
     dado = sotto + (sopra - sotto) * _caso()
@@ -379,6 +593,8 @@ def passa(db: Session, lavoro: Lavoro, pezzo_id: int, *, stop: int | None = None
     t = _attuale(_tentativi(db, lavoro).get(pezzo_id))
     if t is None:
         raise LavoroNonValido(f"«{p['nome']}» non è cominciato.")
+    if _senza_tiri(db, t):
+        raise LavoroNonValido(f"«{p['nome']}» è già a posto: chi lavora lo sapeva fare.")
     if lavoro.rielabora:
         _copia(db, lavoro)
     chi = chi_fa(db, lavoro, t)
@@ -431,8 +647,17 @@ def _rompi(db: Session, lavoro: Lavoro, utente: int | None) -> None:
     db.flush()
 
 
+def _senza_tiri(db: Session, t: LavoroPezzo) -> bool:
+    """Messo da chi lo sapeva già fare (D670): ha i punti senza un passaggio."""
+    return t.punti > 0 and t.id not in _tirati(db, {0: [t]})
+
+
 def _provati(db: Session, tent: dict[int, list[LavoroPezzo]]) -> set[int]:
-    """I tentativi con almeno un passaggio: senza, i punti sono zero ma il pezzo non è ancora niente."""
+    """I tentativi con almeno un passaggio, o messi già pronti: senza, i punti sono zero ma il pezzo non è ancora niente."""
+    return _tirati(db, tent) | {t.id for tt in tent.values() for t in tt if t.punti > 0}
+
+
+def _tirati(db: Session, tent: dict[int, list[LavoroPezzo]]) -> set[int]:
     ids = [t.id for tt in tent.values() for t in tt]
     return set(db.scalars(select(Passaggio.lavoro_pezzo_id).where(Passaggio.lavoro_pezzo_id.in_(ids)).distinct()))
 
@@ -463,10 +688,9 @@ def riprendi(db: Session, lavoro: Lavoro) -> None:
 
 
 def annulla(db: Session, lavoro: Lavoro, *, utente: int | None = None, note: list[str] | None = None) -> None:
-    """Solo prima del primo passaggio: i materiali tornano a chi li aveva, al costo di prima."""
+    """Solo prima del primo passaggio, o del primo pezzo già pronto: i materiali tornano a chi li aveva, al costo di prima."""
     _aperto(lavoro)
-    if db.scalar(select(Passaggio.id).join(LavoroPezzo, LavoroPezzo.id == Passaggio.lavoro_pezzo_id)
-                 .where(LavoroPezzo.lavoro_id == lavoro.id).limit(1)) is not None:
+    if _provati(db, _tentativi(db, lavoro)):
         raise LavoroNonValido("Il lavoro è già cominciato: i materiali sono andati. Si può solo finire.")
     p = PT.corpo(di_chi(db, lavoro))
     for m in _usciti(db, lavoro):
@@ -478,10 +702,15 @@ def annulla(db: Session, lavoro: Lavoro, *, utente: int | None = None, note: lis
 
 # ---------------------------------------------------------------- ciò che ne esce
 
+def _dalla_potenza(p: dict) -> bool:
+    """La sua potenza la fa chi lavora; falso se i numeri sono già scritti."""
+    return any(e["cosa"] == "abilita" or (e["cosa"] in PZ.CALCOLATI and e["valore"] is None) for e in p["effetti"])
+
+
 def _potenza(db: Session, chi: Portatore, p: dict, qualita: dict | None) -> float | None:
     """A7; per un pezzo che cambia solo numeri già scritti, quella che valgono (A11). Vuota se non ha un pregio: un
     requisito più basso è un obiettivo, non un pregio (D658)."""
-    if any(e["cosa"] == "abilita" or (e["cosa"] in PZ.CALCOLATI and e["valore"] is None) for e in p["effetti"]):
+    if _dalla_potenza(p):
         m = _maestria(db, chi, p)[2]
         return round(C.potenza(m, _statistiche(db, chi).get(p["statistica_id"], 0),
                                1.0 if qualita is None else qualita["moltiplicatore"]), 1)
@@ -612,19 +841,50 @@ def concludi(db: Session, lavoro: Lavoro, *, nome: str | None = None, descrizion
     if somma >= limite:
         raise LavoroNonValido(f"Le promesse insieme hanno potenza {PZ.n(somma)}, e un'opera {q.progetto['rarita_nome']} ne "
                               f"accoglie meno di {PZ.n(limite)}: chi crea scelga a quali toglierne (D667).")
-    p, chi = PT.corpo(di_chi(db, lavoro)), di_chi(db, lavoro)
-    campi, stat, abil = _numeri(db, q, righe)
-    campi["rarita"] = None if rarita_id is _MANCA else rarita_id
     if rarita_id is _MANCA:
         tolti = sum(x["difetto"] for x in _gia_promesse(db, lavoro)) - sum(x["difetto"] for x in prima)
-        campi["rarita"] = _rarita(q, prima, righe, tolti)
+        rarita_id = _rarita(q, prima, righe, tolti)
+    oid = _nasce(db, lavoro, q, righe, prima, rarita_id=rarita_id, valore=valore, nome=nome, descrizione=descrizione,
+                 utente=utente, note=note)
+    _insegna(db, lavoro, q, righe, note)
+    return oid
+
+
+def _insegna(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], note: list[str]) -> None:
+    """**Che cosa resta a chi ha lavorato** (D666, D670, D688): la ricetta di ogni pezzo riuscito a mano, il preset del progetto, e
+    al grado I l'abilità di un pezzo riuscito a chi non la aveva."""
+    tent = _tentativi(db, lavoro)
+    tirati = _tirati(db, tent)
+    for r in righe:
+        t = _attuale(tent.get(r["pezzo_id"]))
+        if t is None or t.id not in tirati:
+            continue
+        chi, p = chi_fa(db, lavoro, t), q.pezzo(r["pezzo_id"])
+        CO.impara_pezzo(db, chi, p["id"], rarita_id=q.progetto["rarita_id"], lavoro=lavoro)
+        if PA.grado_proprio(db, chi, p["abilita_id"]) == 0:
+            try:
+                PA.dai(db, chi, p["abilita_id"])
+                note.append(f"{chi.name} ha imparato «{p['abilita_nome']}», al grado I.")
+            except PA.IstanzaNonValida as ex:
+                note.append(f"{chi.name} non impara «{p['abilita_nome']}»: {ex}")
+    CO.impara_progetto(db, di_chi(db, lavoro), lavoro.progetto_id, CO.PRESET, lavoro=lavoro)
+
+
+def _nasce(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], prima: list[dict], *, rarita_id: int | None, valore=_MANCA,
+           nome: str | None = None, descrizione: str | None = None, utente: int | None, note: list[str]) -> int:
+    """L'opera con i numeri dei pezzi riusciti, o la copia rielaborata; il lavoro è concluso. Ritorna l'id dell'oggetto."""
+    p, chi = PT.corpo(di_chi(db, lavoro)), di_chi(db, lavoro)
+    campi, stat, abil = _numeri(db, q, righe)
+    campi["rarita"] = rarita_id
     if valore is not _MANCA:
         campi["valore"] = valore
     per = {x["id"]: x for x in q.pezzi}
     promesse = [{"promessa": r["nome"], "qualita_id": r["qualita_id"], "potenza": r["potenza"],
                  "difetto_id": r["difetto_id"] if r["difetto"] else None}
                 for r in righe if per[r["pezzo_id"]]["effetti"] or r["difetto"]]
-    arg = {"descrizione": descrizione, "campi": campi, "fatta_da": chi, "creata_da": utente, "note": note, "lavoro": lavoro}
+    # le copie di una ricetta sono lo stesso oggetto, chiunque le faccia: non hanno un autore
+    autore = None if lavoro.bottone and not lavoro.rielabora else chi
+    arg = {"descrizione": descrizione, "campi": campi, "fatta_da": autore, "creata_da": utente, "note": note, "lavoro": lavoro}
     totale = costo(db, lavoro)
     with registro.all_ora(db, _ora(db, chi)):
         if not lavoro.rielabora:
@@ -719,36 +979,39 @@ def leggi(db: Session, lavoro: Lavoro, *, master: bool) -> dict:
     ids = [t.id for tt in tent.values() for t in tt]
     for x in db.scalars(select(Passaggio).where(Passaggio.lavoro_pezzo_id.in_(ids)).order_by(Passaggio.id)):
         fatti.setdefault(x.lavoro_pezzo_id, []).append(x)
+    provati = _provati(db, tent)
     giorni: dict[int, dict] = {}
 
     def giorno(chi) -> dict:
         return giorni.setdefault(chi.portatore_id, giornata(db, chi))
-
-    def materiali(righe) -> list[dict]:
-        return [{**r, "ha": oggetti.quante(db, PT.corpo(di), r["oggetto_id"])} for r in righe]
 
     righe = []
     for p in q.pezzi:
         tt = tent.get(p["id"], [])
         t = _attuale(tt)
         chi = chi_fa(db, lavoro, t)
-        qual = QU.dei_punti(scala, t.punti) if t is not None and t.id in fatti else None
+        qual = QU.dei_punti(scala, t.punti) if t is not None and t.id in provati else None
+        messo = t is not None and t.id in provati and t.id not in fatti
         righe.append({
             "pezzo_id": p["id"], "nome": p["nome"], "descrizione": p["descrizione"], "abilita": p["abilita_nome"],
             "statistica": p["statistica_nome"], "ausiliarie": [a["nome"] for a in p["ausiliarie"]],
-            "effetti": [e["testo"] for e in p["effetti"]], "materiali": materiali(p["materiali"]),
+            "effetti": [e["testo"] for e in p["effetti"]], "materiali": _da_avere(db, PT.corpo(di), p["materiali"]) if aperto else [{**m, "ha": 0, "opere": []} for m in p["materiali"]],
             "chi": _chi(chi), "persi": sum(1 for x in tt if x.stato == "perso"),
             "cominciato": t is not None, "punti": t.punti if t is not None else 0,
             "sotto_zero": t is not None and t.sotto_zero, "stop": t.stop if t is not None else None,
             "qualita": qual["nome"] if qual is not None else None,
-            "prova": _prova(db, lavoro, q, p, chi, giorno(chi)) if aperto else None,
+            "pronto": messo or (aperto and t is None and pronto(db, chi, p, lavoro.progetto_id)),
+            "prova": _prova(db, lavoro, q, p, chi, giorno(chi)) if aperto and not messo else None,
             "passaggi": [{"id": x.id, "tentativo": y.tentativo, "risultato": round(x.risultato, 1),
                           "difficolta": round(x.difficolta, 1), "malus": round(x.malus, 1), "punti": x.punti,
                           "critico": x.critico, "secondi": x.secondi} for y in tt for x in fatti.get(y.id, [])]})
     opera = db.scalar(select(Opera.oggetto_id).where(Opera.lavoro_id == lavoro.id).order_by(Opera.oggetto_id.desc()))
+    if opera is None and lavoro.stato == CONCLUSO:  # con la ricetta esce una copia di un oggetto che c'era già
+        opera = db.scalar(select(Movimento.oggetto_id).where(Movimento.lavoro_id == lavoro.id,
+                                                             Movimento.a_portatore_id.is_not(None)).order_by(Movimento.id.desc()))
     out = {"id": lavoro.id, "stato": lavoro.stato, "progetto_id": lavoro.progetto_id, "nome": q.progetto["nome"],
            "descrizione": q.progetto["descrizione"], "chi": _chi(di), "rielabora": bool(lavoro.rielabora),
-           "istanza_id": lavoro.istanza_id, "base": q.base.voce.nome if q.base is not None else None,
+           "bottone": bool(lavoro.bottone), "istanza_id": lavoro.istanza_id, "base": q.base.voce.nome if q.base is not None else None,
            "ambizione_id": q.progetto["rarita_id"], "ambizione": q.progetto["rarita_nome"], "limite": C.limite(q.g),
            "quanti": q.progetto["quanti"], "inizio_ora": lavoro.inizio_ora, "fine_ora": lavoro.fine_ora,
            "giornata": giorno(di) if aperto else None, "materiali": q.progetto["materiali"], "pezzi": righe,
@@ -775,5 +1038,6 @@ def elenco(db: Session, portatori_ids: set[int] | None = None) -> list[Lavoro]:
 
 def breve(db: Session, lavoro: Lavoro) -> dict:
     return {"id": lavoro.id, "stato": lavoro.stato, "nome": db.get(Voce, lavoro.progetto_id).nome,
-            "chi": _chi(di_chi(db, lavoro)), "rielabora": bool(lavoro.rielabora), "inizio_ora": lavoro.inizio_ora,
+            "chi": _chi(di_chi(db, lavoro)), "rielabora": bool(lavoro.rielabora), "bottone": bool(lavoro.bottone),
+            "inizio_ora": lavoro.inizio_ora,
             "fine_ora": lavoro.fine_ora}

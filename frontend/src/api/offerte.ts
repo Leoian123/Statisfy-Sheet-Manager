@@ -11,6 +11,9 @@ export type TipoParte = TipoPortatore;
 export interface Parte { tipo: TipoParte; id: number; nome?: string }
 export type Lato = Risposte["Lato"];
 export type VoceOfferta = Risposte["VoceOfferta"];
+/** D683: un'opera che chi accetta può dare al posto di ciò che gli è chiesto, e quelle passate così */
+export type OperaAlPosto = Risposte["OperaAlPosto"];
+export type DataAlPosto = Risposte["DataAlPosto"];
 export type StatoOfferta = Risposte["StatoOfferta"];
 export type Offerta = Risposte["Offerta"];
 export type DestinatariOfferta = Risposte["DestinatariOfferta"];
@@ -27,8 +30,10 @@ export interface OffertaCorpo {
 export type AnteprimaScambio = Risposte["AnteprimaScambio"];
 export type RigaPrezzo = Risposte["RigaPrezzo"];
 export interface MonetaCorpo { oggetto_id: number; quantita: number }
+/** D683: una copia scelta da chi accetta, per una voce che l'offerta gli chiede */
+export interface CopiaOffertaCorpo { voce_id: number; istanza_id: number; quantita: number }
 /** D619: ciò che chi accetta un'offerta al prezzo aggiunge: il prezzo che ha visto, le monete che sceglie, la conferma del resto */
-export interface AccettaCorpo { prezzo_visto?: number | null; monete?: MonetaCorpo[] | null; resto_mancante_accettato?: boolean }
+export interface AccettaCorpo { prezzo_visto?: number | null; monete?: MonetaCorpo[] | null; resto_mancante_accettato?: boolean; copie?: CopiaOffertaCorpo[] }
 /** gli esiti di una decisione (D554: anche «rimanda»), come li vuole la rotta */
 export type EsitoOfferta = "accetta" | "rifiuta" | "rimanda" | "ritira";
 
@@ -39,7 +44,7 @@ export const offerteApi = {
   decidi: (id: number, esito: EsitoOfferta, altro: AccettaCorpo = {}) => request<Risposte["OfferteNuovoEsito"]>("POST", `${O}/${enc(id)}`, { esito, ...altro }),
   /** D619: che cosa succederebbe facendo questa offerta al prezzo e accettandola; non scrive nulla */
   anteprima: (b: OffertaCorpo) => request<AnteprimaScambio>("POST", `${O}/anteprima`, b),
-  anteprimaDi: (id: number, b: { monete?: MonetaCorpo[] | null; prezzo_visto?: number | null } = {}) => request<AnteprimaScambio>("POST", `${O}/${enc(id)}/anteprima`, b),
+  anteprimaDi: (id: number, b: { monete?: MonetaCorpo[] | null; prezzo_visto?: number | null; copie?: CopiaOffertaCorpo[] } = {}) => request<AnteprimaScambio>("POST", `${O}/${enc(id)}/anteprima`, b),
   /** D619: chi ha offerto rivede il prezzo: quello di adesso diventa quello visto */
   rivedi: (id: number, resto_mancante_accettato?: boolean) => request<AnteprimaScambio>("POST", `${O}/${enc(id)}/prezzo`, resto_mancante_accettato == null ? {} : { resto_mancante_accettato }),
 };

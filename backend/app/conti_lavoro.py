@@ -6,6 +6,7 @@ Ogni numero è una regola `lavoro_*` del Master (`app/regole.py`), letta dal qua
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 from . import quadro, rules
 
@@ -118,6 +119,72 @@ def sconto_tentativi(persi: int) -> float:
     return min(_r("lavoro_tentativo_tetto"), _r("lavoro_tentativo_sconto") * persi)
 
 
+# ---------------------------------------------------------------- quanto ci si mette di solito (A16, A26)
+
+@lru_cache(maxsize=4096)
+def _a_mano(da: float, a: float, ogni: float, massimi: int, critico: float, arrivo: int, fondo: int) -> tuple[float, float]:
+    """(possibilità di arrivare ad `arrivo` punti senza mai perdere il pezzo, passaggi che servono in media) insistendo
+    sempre, con un margine che cade a caso fra `da` e `a`. Sotto `fondo` punti il pezzo è perso e si ricomincia. Sono due
+    sistemi di equazioni, una per ogni numero di punti da cui si può passare."""
+    def quota(x: float, y: float) -> float:
+        if a - da < 1e-9:
+            return float(x <= da < y)
+        return max(0.0, min(a, y) - max(da, x)) / (a - da)
+
+    esiti: dict[int, float] = {}
+    for k in range(1, massimi + 1):
+        esiti[k] = quota((k - 1) * ogni, math.inf if k == massimi else k * ogni)
+        esiti[-k] = quota(max(-critico, -math.inf if k == massimi else -k * ogni), max(-critico, -(k - 1) * ogni))
+    perso = 1 - sum(esiti.values())  # il critico
+    stati = range(fondo, arrivo)
+    n, zero = len(stati), -fondo
+    riesce = [[float(i == j) for j in range(n)] + [0.0] for i in range(n)]
+    quanti = [[float(i == j) for j in range(n)] + [1.0] for i in range(n)]
+    for i, s in enumerate(stati):
+        quanti[i][zero] -= perso
+        for k, p in esiti.items():
+            if s + k >= arrivo:
+                riesce[i][n] += p
+            elif s + k >= fondo:
+                riesce[i][s + k - fondo] -= p
+                quanti[i][s + k - fondo] -= p
+            else:
+                quanti[i][zero] -= p
+    return _risolvi(riesce, zero, 0.0), _risolvi(quanti, zero, math.inf)
+
+
+def _risolvi(m: list[list[float]], quale: int, altrimenti: float) -> float:
+    """Il valore di un'incognita di un sistema di equazioni; `altrimenti` se non ha una soluzione (non si arriva mai)."""
+    n = len(m)
+    for c in range(n):
+        r = max(range(c, n), key=lambda i: abs(m[i][c]))
+        if abs(m[r][c]) < 1e-12:
+            return altrimenti
+        m[c], m[r] = m[r], m[c]
+        for i in range(n):
+            if i != c and m[i][c]:
+                f = m[i][c] / m[c][c]
+                m[i] = [x - f * y for x, y in zip(m[i], m[c])]
+    return m[quale][n] / m[quale][quale]
+
+
+def a_mano(m: float, propria: float, difficolta_: float, arrivo: float, fondo: float | None) -> tuple[float, float]:
+    """A16, A26: (possibilità di riuscire, passaggi medi) di chi ha maestria `m` nel tiro e `propria` nel caso. `arrivo` = i
+    punti della qualità voluta, `fondo` = quelli del gradino più basso."""
+    sotto, sopra = dado(propria)
+    base = fisso(m) - difficolta_
+    fondo = -arrivo * 2 if fondo is None else fondo
+    ok, quanti = _a_mano(base + sotto, base + sopra, _r("lavoro_punto_ogni"), int(_r("lavoro_punti_massimi")),
+                         _r("lavoro_critico"), max(1, math.ceil(arrivo)), max(-50, min(0, math.ceil(fondo))))
+    return max(0.0, min(1.0, ok)), min(max(1.0, quanti), _r("lavoro_bottone_passaggi"))
+
+
+def grado_suggerito(gradino_: int, arrivo: float, fondo: float | None) -> int | None:
+    """A16: il primo grado con cui il lavoro a mano, insistendo, riesce abbastanza spesso; vuoto se non ce n'è uno."""
+    d, quota = difficolta(gradino_, gradino_), _r("lavoro_ricetta_riuscita") / 100
+    return next((g for g in range(1, 101) if a_mano(g, g, d, arrivo, fondo)[0] >= quota), None)
+
+
 # ---------------------------------------------------------------- la giornata (A13, A26)
 
 def fatica(ambizione: int) -> float:
@@ -135,6 +202,12 @@ def regge(vitalita: float) -> float:
 def secondi(fatica_: float, regge_: float) -> int:
     """Quanto dura quella fatica: chi regge di più, nella stessa giornata fa di più."""
     return max(1, round(fatica_ / regge_ * _r("lavoro_giornata_ore") * 3600))
+
+
+def durata(fatica_: float, regge_: float) -> int:
+    """Quanto passa in tutto per quella fatica, notti comprese, cominciando riposati."""
+    giorni = max(0, math.ceil(fatica_ / regge_ - 1e-9) - 1)
+    return giorni * GIORNO + secondi(fatica_ - giorni * regge_, regge_)
 
 
 def notte() -> int:

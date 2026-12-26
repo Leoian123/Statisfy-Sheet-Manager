@@ -2,7 +2,7 @@
 // bozze delle concessioni e delle statistiche di una fonte con stati (D164, D170).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, tolteIndossando } from "../src/lib/oggetti.ts";
+import { alternativaLibera, dettaglioIstanza, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, tolteIndossando } from "../src/lib/oggetti.ts";
 import { bozzaStatDa, bozzaStatVuota, concedibiliDi, gruppoDi, righeStatDa } from "../src/lib/statisticheFonte.ts";
 import { bozzaConcDa, bozzaConcVuota, erroreConcessioni, oggettoDi, righeConcDa } from "../src/lib/titoli.ts";
 import type { Concedibili, Concessione } from "../src/api/titoli.ts";
@@ -38,6 +38,14 @@ test("D649: i requisiti non raggiunti si leggono, e il dettaglio dice ciò che l
   assert.match(d, /Non si può equipaggiare: Livello 3/);
   assert.match(d, /Dà: FED \+30/);
   assert.match(d, /Uso: Fendente · da indossato/);
+});
+
+test("D649: chi è esente o ha uno sconto lo legge, con il perché", () => {
+  const x = ist(7, "Maglio", [["manoPrincipale"]], [], { requisiti_quota: { valore: 0, perche: ["Senza peso = 0"] } });
+  assert.equal(quotaRequisitiTesto(x), "Esente dai requisiti: Senza peso = 0");
+  assert.match(dettaglioIstanza(x), /Esente dai requisiti/);
+  assert.equal(quotaRequisitiTesto({ ...x, requisiti_quota: { valore: 80, perche: ["Presa salda −20"] } }), "Quota dei requisiti 80%: Presa salda −20");
+  assert.equal(quotaRequisitiTesto(ist(8, "Anello", [["anello1"]])), "");
 });
 
 const CAT: Concedibili = { abilita: [{ id: 7, nome: "Spada", tipo: "skill", x: 5, archiviata: false }], status: [],

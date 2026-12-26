@@ -3,6 +3,7 @@
 // annullare arrivano dal server.
 import type { MerceVoce, MovimentoRegistro, Ricchezza, ScambioContrario, ScambioRegistro } from "../api/economia.ts";
 import type { AnteprimaScambio, OffertaCorpo, Parte, RigaPrezzo } from "../api/offerte.ts";
+import { conQualita } from "./alPosto.ts";
 
 /** Una riga di «Dai» o di «Ricevi»: un oggetto per id, quante copie, e quante ce ne sono (vuoto = dal catalogo o non si sa). */
 export interface RigaScambio { oggetto_id: number; nome: string; quantita: number; max?: number; dal_catalogo?: boolean }
@@ -31,7 +32,7 @@ export function decidePer(utente: { id: number; role: string } | null | undefine
 /** Le scelte di un lato: ciò che la parte ha (con il massimo) e, se chi compone lo può scrivere, il catalogo. */
 export function scelteLato(merce: MerceVoce[] | null, catalogo: Scelta[], dalCatalogo: boolean, gia: RigaScambio[]): Scelta[] {
   const presi = new Set(gia.map((r) => r.oggetto_id));
-  const sue: Scelta[] = (merce ?? []).map((v) => ({ id: v.oggetto_id, nome: v.nome, max: v.quantita, moneta: v.moneta }));
+  const sue: Scelta[] = (merce ?? []).map((v) => ({ id: v.oggetto_id, nome: conQualita(v), max: v.quantita, moneta: v.moneta }));
   const ha = new Set(sue.map((s) => s.id));
   const altre = dalCatalogo ? catalogo.filter((c) => !ha.has(c.id)).map((c) => ({ ...c, dal_catalogo: true })) : [];
   return [...sue, ...altre].filter((s) => !presi.has(s.id));

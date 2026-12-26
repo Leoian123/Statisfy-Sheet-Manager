@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { oggettiApi, type DefinizioneOggetto, type SezOggetti, type SezOpere } from "../../api/oggetti";
 import { Attesa, Azioni, Elenco, Scheda, useBozza, useScelta, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { ComportamentoOggetto } from "../../components/oggetti/ComportamentoOggetto";
+import { EtichetteOggetto } from "../../components/oggetti/EtichetteOggetto";
 import { BottoneDaiOggetto } from "../../components/oggetti/GestioneOggetti";
 import { CampiOpera } from "../../components/oggetti/ModuloOpera";
 import { SceltaRicerca } from "../../components/SceltaRicerca";
@@ -46,6 +47,7 @@ export function Opere() {
           : aperta ? <>
             <Modifica key={`p${aperta.id}-${aperta.archiviata}`} opera={aperta} dati={dati} busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} />
             <ComportamentoOggetto key={`b${aperta.id}`} ogg={aperta} dati={dati.catalogo} busy={busy} fai={faiOggetto} />
+            <EtichetteOggetto key={`e${aperta.id}`} id={aperta.id} nome={aperta.nome} />
           </> : (
             <Win title="Scheda dell'opera">
               <p className="small muted">Un'opera è un oggetto con i suoi numeri, nato da uno del catalogo. Quello di partenza non cambia.</p>

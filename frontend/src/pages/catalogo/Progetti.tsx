@@ -7,7 +7,7 @@ import { RigheMateriali, RigheVoci, Togli, opzioni } from "../../components/lavo
 import { SceltaRicerca } from "../../components/SceltaRicerca";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { bozzaProgetto, corpoProgetto, type BozzaProgetto } from "../../lib/lavoro";
+import { bozzaProgetto, campiRicetta, corpoProgetto, type BozzaProgetto } from "../../lib/lavoro";
 import "../../styles/lavoro.css";
 
 export function Progetti() {
@@ -38,7 +38,7 @@ function Modulo({ progetto, modello, dati, busy, errore, fai, chiudi, creato, du
   chiudi: () => void; creato: (id: number) => void; duplica: (id: number) => void;
 }) {
   const toast = useToast();
-  const [m, setM] = useState<BozzaProgetto>(() => (modello && !progetto ? { ...bozzaProgetto(modello), nome: `${modello.nome} (nuovo)`, deriva: String(modello.id) } : bozzaProgetto(progetto)));
+  const [m, setM] = useState<BozzaProgetto>(() => (modello && !progetto ? { ...bozzaProgetto(modello), nome: `${modello.nome} (nuovo)`, opera: "", deriva: String(modello.id) } : bozzaProgetto(progetto)));
   const bozza = useBozza("progetti", progetto?.id ?? "nuova", m, setM);
   const set = (p: Partial<BozzaProgetto>) => setM((x) => ({ ...x, ...p }));
   const requisito = (i: number, p: Partial<BozzaProgetto["requisiti"][number]>) => set({ requisiti: m.requisiti.map((x, j) => (j === i ? { ...x, ...p } : x)) });
@@ -48,7 +48,7 @@ function Modulo({ progetto, modello, dati, busy, errore, fai, chiudi, creato, du
   async function salva(e: FormEvent) {
     e.preventDefault();
     if (typeof corpo === "string") return;
-    const r = await fai(() => (progetto ? lavoroApi.modificaProgetto(progetto.id, fermo ? { nome: corpo.nome, descrizione: corpo.descrizione } : corpo) : lavoroApi.creaProgetto(corpo)));
+    const r = await fai(() => (progetto ? lavoroApi.modificaProgetto(progetto.id, { ...(fermo ? { nome: corpo.nome, descrizione: corpo.descrizione } : { ...corpo, opera_id: undefined }), ...campiRicetta(corpo, progetto) }) : lavoroApi.creaProgetto({ ...corpo, opera_id: undefined })));
     if (!r) return;
     bozza.salvato();
     toast("CATALOGO", [`Progetto «${corpo.nome}» ${progetto ? "aggiornato" : "nel catalogo"}.`]);
@@ -59,7 +59,7 @@ function Modulo({ progetto, modello, dati, busy, errore, fai, chiudi, creato, du
       <form className="ab-form" onSubmit={salva}>
         {bozza.avviso}
         {!progetto && <NotaCopia da={modello?.nome} />}
-        {fermo && <p className="hint ab-largo">È già servito a un lavoro: cambiano solo il nome e la descrizione. Per il resto premi «Duplica» e fanne uno nuovo.</p>}
+        {fermo && <p className="hint ab-largo">È già servito a un lavoro: cambiano solo il nome, la descrizione e la ricetta. Per il resto premi «Duplica» e fanne uno nuovo.</p>}
         <Campo label="Nome" largo title="È anche il nome dell'oggetto finito, se non ne scrivi un altro">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} /></Campo>
         <Campo label="Descrizione" largo><textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} /></Campo>
@@ -90,6 +90,19 @@ function Modulo({ progetto, modello, dati, busy, errore, fai, chiudi, creato, du
           <RigheMateriali righe={m.materiali} set={(materiali) => set({ materiali })} oggetti={opzioni(s.oggetti)} title="Quelli della base: si consumano quando il lavoro si apre. Ogni pezzo ha i suoi" />
           <div className="field ab-largo"><span className="label">Deriva da</span>
             <SceltaRicerca label="Deriva da" opzioni={opzioni(dati.progetti.filter((p) => p.id !== progetto?.id))} value={m.deriva} disabled={fermo} vuota="nessuno" placeholder="nessuno" onChange={(deriva) => set({ deriva })} /></div>
+        </fieldset>
+        <fieldset className="ab-largo ab-gruppo">
+          <legend className="label" title="Chi conosce questo progetto deve avere questo grado e questa classe per usarlo. Vuoti = chiunque lo conosca">Come ricetta</legend>
+          <div className="lv-campi">
+            <Campo label="Grado richiesto" title={progetto?.mestiere_nome ? `In «${progetto.mestiere_nome}», l'abilità del primo pezzo` : "Nell'abilità del primo pezzo"}>
+              <input className="input num" inputMode="numeric" value={m.grado} placeholder={progetto?.grado_suggerito ? `consigliato ${progetto.grado_suggerito}` : "nessuno"} onChange={(e) => set({ grado: e.target.value })} /></Campo>
+            <div className="field"><span className="label">Classe richiesta</span>
+              <SceltaRicerca label="Classe richiesta" opzioni={opzioni(s.classi)} value={m.classe} vuota="nessuna" placeholder="nessuna" onChange={(classe) => set({ classe })} /></div>
+            <Campo label="Qualità che ne esce"><select className="input" value={m.qualita} onChange={(e) => set({ qualita: e.target.value })}>
+              <option value="">quella di base</option>{s.qualita.map((q) => <option key={q.id} value={q.id}>{q.nome}</option>)}</select></Campo>
+            {!!progetto?.opere.length && !m.rielabora && <Campo label="Che cosa ne esce" title="Ogni copia fatta con la ricetta è questo oggetto"><select className="input" value={m.opera} onChange={(e) => set({ opera: e.target.value })}>
+              <option value="">nasce la prossima volta</option>{progetto.opere.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}</select></Campo>}
+          </div>
         </fieldset>
         <Azioni esiste={!!progetto} archiviata={!!progetto?.archiviato} busy={busy} guasto={typeof corpo === "string" ? corpo : ""} errore={errore} sporco={bozza.sporco}
                 onDuplica={progetto ? () => duplica(progetto.id) : undefined}

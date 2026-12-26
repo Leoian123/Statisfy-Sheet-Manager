@@ -56,6 +56,16 @@ def dei_punti(scala: list[dict], punti: float) -> dict | None:
                  and (q["punti_minimi"] is None or punti >= q["punti_minimi"])), None)
 
 
+def di_base(scala: list[dict]) -> dict | None:
+    """La qualità del bottone (D644): il gradino che lascia la potenza com'è, cioè quello con il moltiplicatore più vicino a 1."""
+    return min((q for q in scala if not q["archiviata"]), key=lambda q: abs(q["moltiplicatore"] - 1), default=None)
+
+
+def fondo(scala: list[dict]) -> float | None:
+    """I punti del gradino più basso, sotto cui ci si rompe; vuoto se non ha un minimo."""
+    return next((q["punti_minimi"] for q in scala if not q["archiviata"]), None)
+
+
 def si_rompe(scala: list[dict], qualita_id: int) -> bool:
     """Un difetto porterebbe sotto il gradino più basso (D687)."""
     return sotto(scala, qualita_id) == qualita_id

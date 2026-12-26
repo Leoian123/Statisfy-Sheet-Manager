@@ -437,8 +437,12 @@ def vincolanti(db: Session, p: Portatore) -> list[dict]:
     return memo.di_sessione(db, ("concessioni.vincolanti", type(p).__name__, p.id), lambda: _vincolanti(db, p))
 
 
-def _vincolanti(db: Session, p: Portatore) -> list[dict]:
-    fonti = [v for f in _fonti_registrate().values() for v in f.vincolanti(db, p)]
+def _vincolanti(db: Session, p: Portatore, *, tranne: str | None = None) -> list[dict]:
+    return _con_catena(db, [v for t, f in _fonti_registrate().items() if t != tranne for v in f.vincolanti(db, p)])
+
+
+def _con_catena(db: Session, fonti: list[dict]) -> list[dict]:
+    """Quelle fonti e gli status che concedono in modo vincolato, a loro volta fonti (D81), dalla più vecchia."""
     visti = {_chiave(f) for f in fonti}
     nuove = list(fonti)
     genitori: dict | None = None
@@ -836,6 +840,22 @@ def _concesse(db: Session, p: Portatore, tipo: str, *, vincolata: bool, fonti: l
     return [{"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": f["nome"], "fonte_tipo": f["tipo"],
              "acquisito_at": f.get("acquisito_at") or "", "oggetto_id": c.oggetto_id, "parametri": c.parametri or {},
              "vincolata": vincolata} for c, f in righe]
+
+
+def vincolate_senza(db: Session, p: Portatore, tipo: str) -> set[int]:
+    """Le abilità e gli status che il portatore ha per una concessione vincolata **anche senza le fonti di quel tipo**:
+    {id}. D177, D649: ciò che dà solo un oggetto vale per i requisiti di quell'oggetto, non degli altri."""
+    fonti = _vincolanti(db, p, tranne=tipo)
+    return {t["oggetto_id"] for che in ("abilita", "status") for t in _concesse(db, p, che, vincolata=True, fonti=fonti)}
+
+
+def date_da(db: Session, voce: Voce) -> dict[str, list[dict]]:
+    """**Ciò che una fonte dà in modo vincolato, in qualunque stato la si detenga** e anche se nessuno la detiene:
+    {"abilita": […], "status": […]}, nella forma di `_concesse`, con ciò che danno gli status che concede (D81).
+    D649: un'arma che toglie i suoi requisiti lo fa prima di essere indossata."""
+    fonti = _con_catena(db, [{"voce_id": voce.id, "tipo": voce.tipo, "nome": voce.nome, "acquisito_at": "",
+                              "stati": stati_di(voce.tipo)}])
+    return {che: _concesse(db, None, che, vincolata=True, fonti=fonti) for che in ("abilita", "status")}
 
 
 def status_vincolati(db: Session, p: Any) -> list[dict]:

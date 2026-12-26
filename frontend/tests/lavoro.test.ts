@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef } from "../src/api/lavoro.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, corpoConcludi, corpoPezzo, corpoProgetto, durataLavoro, mancano, nomeStato, potenzaDiPrima, sommaPotenze, testoPerche } from "../src/lib/lavoro.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
 
 const pezzo = {
   id: 9, nome: "Lama più leggera", descrizione: "", abilita_id: 1, abilita_nome: "Forgia", statistica_id: 2, statistica_nome: "Forza", ausiliarie: [{ id: 3, nome: "Affilatura" }],
@@ -39,6 +39,18 @@ test("un progetto senza oggetto di base rielabora una copia sola", () => {
   assert.equal(bozzaProgetto(null).rielabora, false);
 });
 
+test("la ricetta si cambia da sola, e una qualità nuova non rimanda l'opera di prima", () => {
+  const p = { id: 1, nome: "Spada", descrizione: "", oggetto_id: 3, rarita_id: 4, livello_richiesto: null, quanti: 1, deriva_da_id: null,
+    pezzi: [{ id: 9, nome: "x" }], requisiti: [], materiali: [], qualita_id: null, opera_id: 70, grado_richiesto: 4, classe_id: null } as unknown as ProgettoDef;
+  const leggi = (b: object) => { const c = corpoProgetto({ ...bozzaProgetto(p), ...b }); assert.ok(typeof c === "object"); return campiRicetta(c, p); };
+  assert.deepEqual(leggi({}), { qualita_id: null, grado_richiesto: 4, classe_id: null });
+  assert.deepEqual(leggi({ opera: "" }), { qualita_id: null, grado_richiesto: 4, classe_id: null, opera_id: null });
+  assert.deepEqual(leggi({ qualita: "8", opera: "" }), { qualita_id: 8, grado_richiesto: 4, classe_id: null });
+  assert.match(corpoProgetto({ ...bozzaProgetto(p), grado: "0" }) as string, /grado/);
+  assert.equal(tempoRicetta(5400), "1 ora e 30 min");
+  assert.equal(tempoRicetta(86400 * 2 + 60), "3 giorni");
+});
+
 const lavoro = { pagato: 0, proposta: { somma: 130, pezzi: [
   { pezzo_id: 9, nome: "Filo", riuscito: true, rotto: false, qualita_id: 2, potenza: 80, difetto: true, difetto_id: null },
   { pezzo_id: 10, nome: "Manico", riuscito: false, rotto: true, qualita_id: 1, potenza: 40, difetto: true, difetto_id: null }], rarita_id: 4 } } as unknown as LavoroIntero;
@@ -63,5 +75,10 @@ test("l'avviso dice il rischio, non il difetto", () => {
   assert.match(testoPerche("uno", { nome: "Filo", punti: 2 }), /2 punti/);
   assert.deepEqual([4634, 7200, 20].map(durataLavoro), ["1 ora e 17 min", "2 ore", "1 min"]);
   assert.equal(nomeStato("in_corso"), "Al banco");
-  assert.deepEqual(mancano({ materiali: [{ oggetto_id: 5, nome: "Acciaio", quantita: 2, ha: 1 }] }), ["Acciaio 1/2"]);
+  assert.deepEqual(mancano({ materiali: [{ oggetto_id: 5, nome: "Acciaio", quantita: 2, ha: 1, opere: [] }] }), ["Acciaio 1/2"]);
+  const spada = { oggetto_id: 7, nome: "Spada", quantita: 2, ha: 1, opere: [{ istanza_id: 9, oggetto_id: 8, nome: "Lama", qualita: "Buono", quantita: 1, indossata: false, valore: 5 }] };
+  assert.deepEqual(mancano({ materiali: [spada] }), []);
+  assert.match(mancanoAncora([spada], {}), /^Spada: /);
+  assert.equal(mancanoAncora([spada], { 7: { 9: 1 } }), "");
+  assert.deepEqual(copieMateriali({ 7: { 9: 1 } }), [{ istanza_id: 9, quantita: 1 }]);
 });

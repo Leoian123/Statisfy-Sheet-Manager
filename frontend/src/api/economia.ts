@@ -2,7 +2,7 @@
 // e la merce. Comporre uno scambio e vederne l'anteprima passa dalle offerte al prezzo (`./offerte`).
 import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
-import type { Parte } from "./offerte";
+import type { OperaAlPosto, Parte } from "./offerte";
 
 const enc = encodeURIComponent;
 const E = "/economia";
@@ -61,6 +61,8 @@ export const economiaApi = {
   creaScadenza: (b: ScadenzaCorpo) => request<Scadenza>("POST", `${E}/scadenze`, b),
   modificaScadenza: (id: number, b: Partial<ScadenzaCorpo> & { attivo?: boolean }) => request<Scadenza>("PATCH", `${E}/scadenze/${enc(id)}`, b),
   chiudiScadenza: (id: number) => request<void>("DELETE", `${E}/scadenze/${enc(id)}`),
+  /** D683, solo il Master: le opere che chi paga può dare al posto dell'oggetto dovuto */
+  operePerArretrato: (ticketId: number) => request<OperaAlPosto[]>("GET", `${E}/arretrati/${enc(ticketId)}/opere`),
   registraScadenza: (id: number) => request<ScadenzaRegistrata>("POST", `${E}/scadenze/${enc(id)}/registra`),
   /** D607, solo il Master: i mercati del mondo, e ciò che li fa (pesi delle misure, giri delle categorie, regole) */
   mondo: () => request<Mondo>("GET", `${E}/mondo`),

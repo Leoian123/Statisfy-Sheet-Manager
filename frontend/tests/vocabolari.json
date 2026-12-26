@@ -570,6 +570,16 @@
     "nome": "Annullato"
    }
   ],
+  "come": [
+   {
+    "v": "preset",
+    "nome": "Preset"
+   },
+   {
+    "v": "ricetta",
+    "nome": "Ricetta"
+   }
+  ],
   "modi": [
    {
     "v": "fermati",

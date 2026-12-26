@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .base import Forma, campo, forse
+from .offerte import OperaAlPosto
 from .tempo import TipoPortatore
 
 CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito"]
@@ -23,7 +24,8 @@ class MaterialeLavoro(Forma):
 
 
 class MaterialeDaAvere(MaterialeLavoro):
-    ha: int = campo("quante copie ne ha chi lavora")
+    ha: int = campo("quante copie comuni ne ha chi lavora")
+    opere: list[OperaAlPosto] = campo("D683: le opere che può dare al suo posto, se le sceglie")
 
 
 class EffettoPezzo(Forma):
@@ -76,6 +78,16 @@ class ProgettoDef(Forma):
     pezzi: list[VoceBreve]
     requisiti: list[RequisitoProgetto]
     materiali: list[MaterialeLavoro]
+    qualita_id: int | None = campo("la qualità di ciò che esce dalla ricetta; vuota = quella di base")
+    qualita_nome: str | None
+    opera_id: int | None = campo("l'opera che esce dalla ricetta; vuota = nasce la prima volta")
+    opere: list[VoceBreve] = campo("quelle nate da questo progetto")
+    mestiere_id: int | None = campo("l'abilità del primo pezzo: su questa si guarda il grado richiesto")
+    mestiere_nome: str | None
+    grado_richiesto: int | None
+    grado_suggerito: int | None
+    classe_id: int | None
+    classe_nome: str | None
     usato: bool
     archiviato: bool
 
@@ -94,6 +106,8 @@ class ScelteLavoro(Forma):
     statistiche: list[VoceBreve]
     oggetti: list[VoceBreve]
     rarita: list[VoceBreve]
+    classi: list[VoceBreve]
+    qualita: list[VoceBreve]
 
 
 class SezPezzi(Forma):
@@ -116,6 +130,7 @@ class LavoroBreve(Forma):
     nome: str
     chi: ChiLavora
     rielabora: bool
+    bottone: bool = campo("fatto con la ricetta, senza passaggi")
     inizio_ora: int | None
     fine_ora: int | None
 
@@ -176,6 +191,7 @@ class PezzoAlBanco(Forma):
     sotto_zero: bool
     stop: int | None
     qualita: str | None = campo("quella che i punti raggiungono adesso; vuota = nessun passaggio ancora")
+    pronto: bool = campo("chi lavora lo sa già fare e lo mette senza tirare; se è cominciato, lo ha messo così")
     prova: ProvaPassaggio | None
     passaggi: list[PassaggioFatto]
 
@@ -224,3 +240,37 @@ class LavoroEsito(Forma):
     note: list[str]
     passaggi: list[int] = forse("i passaggi appena fatti")
     perche: Literal["uno", "stop", "avviso", "perso", "rotto", "stanco", "troppi"] = forse("perché ci si è fermati")
+
+
+class SaFareComune(Forma):
+    conoscenza_id: int
+    id: int
+    nome: str
+    descrizione: str
+    da: str | None = campo("chi gliel'ha insegnato")
+    dal_lavoro_id: int | None
+
+
+class ProgettoSaputo(SaFareComune):
+    come: Literal["preset", "ricetta"]
+    base: str | None
+    rielabora: bool
+    ambizione: str
+    quanti: int
+    pezzi: list[str]
+    materiali: list[MaterialeDaAvere] = campo("quelli della base e di ogni pezzo, insieme")
+    manca: str | None = campo("perché non lo può ancora usare; vuoto = può")
+    senza_bottone: str | None = campo("perché con la ricetta deve lavorare a mano; vuoto = può usarla")
+    secondi: int | None = campo("quanto dura con la ricetta, notti comprese; vuoto = non ha la ricetta")
+
+
+class PezzoSaputo(SaFareComune):
+    abilita: str
+    effetti: list[str]
+    risolto: str | None = campo("l'ambizione dell'opera in cui l'ha fatto con le sue mani")
+    pronto: bool
+
+
+class SaFare(Forma):
+    progetti: list[ProgettoSaputo]
+    pezzi: list[PezzoSaputo]

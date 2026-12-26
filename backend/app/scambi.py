@@ -40,9 +40,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import offerte as OF
-from . import dopo_scambio, mercato, oggetti, presenti, prezzi, regole, registro, valute
+from . import al_posto, dopo_scambio, mercato, oggetti, presenti, prezzi, regole, registro, valute
 from . import portatore as PT
 from .models import Character, Movimento, Offerta, Oggetto, OggettoIstanza, Possedimento, Scambio, User
+from .offerte import VoceProposta
 from .valute import frazione, testo
 
 
@@ -64,14 +65,6 @@ class RestoDaConfermare(ScambioNonValido, OF.OffertaInConflitto):
     def __init__(self, messaggio: str, anteprima: "Anteprima"):
         super().__init__(messaggio)
         self.anteprima = anteprima
-
-
-@dataclass(frozen=True)
-class VoceProposta:
-    lato: str  # «dai» o «chiedi», di chi agisce
-    oggetto_id: int
-    quantita: int
-    dal_catalogo: bool = False
 
 
 @dataclass(frozen=True)
@@ -127,10 +120,9 @@ def _ritocco(tipo, valore, motivo) -> prezzi.Ritocco | None:
         raise ScambioNonValido(str(e)) from None
 
 
-def proposta_di(db: Session, o: Offerta) -> Proposta:
-    """La proposta di un'offerta che c'è."""
-    return Proposta(OF.da_di(db, o), OF.a_di(db, o),
-                    tuple(VoceProposta(v.lato, v.oggetto_id, v.quantita, v.dal_catalogo) for v in OF.voci(db, o)),
+def proposta_di(db: Session, o: Offerta, copie=()) -> Proposta:
+    """La proposta di un'offerta che c'è; `copie` = quelle che la controparte sceglie di dare (D683): il prezzo è il loro."""
+    return Proposta(OF.da_di(db, o), OF.a_di(db, o), OF.voci_scelte(db, o, copie),
                     db.get(Possedimento, o.possedimento_id) if o.possedimento_id is not None else None,
                     _ritocco(o.ritocco_tipo, o.ritocco_valore, o.ritocco_motivo))
 
@@ -172,10 +164,11 @@ def _monete(db: Session, monete: dict[int, int]) -> str:
 
 
 def anteprima(db: Session, pr: Proposta, *, monete: dict[int, int] | None = None,
-              prezzo_visto=None) -> Anteprima:
+              prezzo_visto=None, legge: User | None = None) -> Anteprima:
     """**Che cosa succederebbe eseguendo `pr`**, senza scrivere nulla: le righe del prezzo, il pagamento e ciò che
     impedisce. `monete` sono quelle scelte dalla controparte, se paga lei ({oggetto_id: quante}); `prezzo_visto` è il
-    conguaglio di un'anteprima di prima: `cambiato` dice se quello di adesso se ne scosta oltre la tolleranza."""
+    conguaglio di un'anteprima di prima: `cambiato` dice se quello di adesso se ne scosta oltre la tolleranza. `legge` = chi la
+    legge: se gli mancano le copie comuni ma ha opere che valgono lo stesso, glielo si dice (D683), solo per chi decide."""
     da, a = pr.da, pr.a
     scritto = pr.luogo is not None
     luogo = pr.luogo if scritto else prezzi.luogo_di(db, a)
@@ -223,12 +216,15 @@ def anteprima(db: Session, pr: Proposta, *, monete: dict[int, int] | None = None
         # ciò che si muove c'è? (non è della proposta: le borse cambiano)
         chi = a if compra else da
         if not v.dal_catalogo and oggetti.quante(db, chi, v.oggetto_id) < v.quantita:
-            an.impedisce.append(f"{chi.name} non ha {v.quantita} × «{nome}».")
+            aiuto = al_posto.suggerimento(db, chi, v.oggetto_id) if legge and not v.copie and OF._decide(legge, chi) else ""
+            an.impedisce.append(f"{chi.name} non ha {v.quantita} × «{nome}».{aiuto}")
 
+    qualita = al_posto.qualita(db, {v.oggetto_id for v in pr.voci})
     for v in pr.voci:
         o = db.get(Oggetto, v.oggetto_id)
         nome = o.voce.nome
-        riga = {"lato": v.lato, "oggetto_id": v.oggetto_id, "nome": nome, "quantita": v.quantita,
+        riga = {"lato": v.lato, "oggetto_id": v.oggetto_id, "nome": nome, "qualita": qualita.get(v.oggetto_id),
+                "quantita": v.quantita,
                 "dal_catalogo": v.dal_catalogo, "moneta": v.oggetto_id in valuta, "pagamento": False,
                 "valore_di_mercato": None, "prezzo": None, "totale": None}
         an.voci.append(riga)
@@ -308,17 +304,21 @@ def ora_dello_scambio(db: Session, agisce: PT.Portatore, controparte: PT.Portato
 # ---------------------------------------------------------------- l'esecuzione
 
 def esegui(db: Session, user: User, o: Offerta, *, prezzo_visto=None, monete: dict[int, int] | None = None,
-           resto_mancante_accettato: bool = False) -> tuple[list[str], Anteprima]:
+           resto_mancante_accettato: bool = False, copie=()) -> tuple[list[str], Anteprima]:
     """**Esegue lo scambio di un'offerta al prezzo aperta**, tutto o niente. Chi chiama ha già controllato che `user`
     decide per il destinatario (`offerte.decidi`). `prezzo_visto` è il conguaglio dell'anteprima che chi accetta ha
     visto (vuoto = non lo controlla); il prezzo si confronta sempre con quello visto da chi ha offerto
     (`Offerta.prezzo_visto`). `monete` e `resto_mancante_accettato` valgono per chi accetta, se è lui che paga; se
-    paga chi ha offerto valgono le monete e la conferma scritte sull'offerta (D616). Ritorna le note e l'anteprima
-    eseguita."""
+    paga chi ha offerto valgono le monete e la conferma scritte sull'offerta (D616). `copie` = quelle che chi accetta
+    sceglie di dare (D683): si pagano per ciò che sono, quindi se il prezzo cambia oltre la tolleranza chi ha offerto deve
+    vederlo e lo scambio non parte. Ritorna le note e l'anteprima eseguita."""
     if not o.al_prezzo:
         raise ScambioNonValido("L'offerta non è al prezzo.")
-    pr = proposta_di(db, o)
-    an = anteprima(db, pr, monete=monete, prezzo_visto=o.prezzo_visto)
+    pr = proposta_di(db, o, copie)
+    an = anteprima(db, pr, monete=monete, prezzo_visto=o.prezzo_visto, legge=user)
+    if an.cambiato and {v.oggetto_id for v in pr.voci} != {v.oggetto_id for v in OF.voci(db, o)}:
+        raise PrezzoCambiato(f"Con le copie scelte il conguaglio è {testo(abs(an.prezzo))}, e {pr.da.name} non ha visto "
+                             "questo prezzo. Per dare quell'opera fai tu una proposta con l'opera: così la vede prima.", an)
     if an.impedisce:
         raise ScambioNonValido(" ".join(an.impedisce))
     if an.cambiato or (prezzo_visto is not None and _cambiato(db, frazione(prezzo_visto), an.prezzo)):
@@ -352,7 +352,7 @@ def esegui(db: Session, user: User, o: Offerta, *, prezzo_visto=None, monete: di
                 scarto=float(an.scarto.valore), righe=an.righe)
             causa = registro.Causa("scambio", offerta_id=o.id, autore_id=user.id, scambio_id=avvenuto.id)
             pagate = {r["oggetto_id"] for r in an.voci if r["pagamento"]}
-            for v in OF.voci(db, o):
+            for v in pr.voci:
                 if v.lato == "dai" and v.oggetto_id in pagate:
                     continue  # le monete con cui chi agisce paga le muove il pagamento
                 if v.lato == "dai":
@@ -387,7 +387,7 @@ def rivedi(db: Session, user: User, o: Offerta, *, resto_mancante_accettato: boo
     pr = proposta_di(db, o)
     if not OF._decide(user, pr.da):
         raise OF.OffertaNonPermessa("Il prezzo lo rivede chi ha fatto l'offerta.")
-    an = anteprima(db, pr)
+    an = anteprima(db, pr, legge=user)
     if an.senza_prezzo:
         raise ScambioNonValido(" ".join(an.impedisce))
     o.prezzo_visto = round(float(an.prezzo), 6)
@@ -538,8 +538,9 @@ def annulla(db: Session, user: User, s: Scambio) -> tuple[Scambio, list[str]]:
 
 def contrario(db: Session, s: Scambio) -> dict | None:
     """**Lo scambio contrario** a uno che non si annulla più (D609): la stessa parte che aveva agito, con ciò che
-    aveva ricevuto dal lato «dai» e ciò che aveva dato dal lato «chiedi», da proporre al prezzo di oggi. Le monete
-    del pagamento non ci sono: le ricalcola il prezzo. Vuoto se la proposta di allora non c'è più."""
+    aveva ricevuto dal lato «dai» e ciò che aveva dato dal lato «chiedi», da proporre al prezzo di oggi. Se aveva ricevuto
+    un'opera al posto di ciò che aveva chiesto, è l'opera che torna (D683). Le monete del pagamento non ci sono: le
+    ricalcola il prezzo. Vuoto se la proposta di allora non c'è più."""
     o = db.get(Offerta, s.offerta_id) if s.offerta_id is not None else None
     da, a = PT.entita(db, s.agisce_portatore_id), PT.entita(db, s.controparte_portatore_id)
     if o is None or da is None or a is None:
@@ -550,9 +551,13 @@ def contrario(db: Session, s: Scambio) -> dict | None:
              or righe)
     if not merce:
         return None
+    date = OF.date_al_posto(db, o)
+    cose = [("chiedi" if v.lato == "dai" else "dai", v.oggetto_id, n) for v in merce
+            if (n := v.quantita - sum(x["quantita"] for x in date.get(v.oggetto_id, []) if v.lato == "chiedi")) > 0]
+    cose += [("dai", x["oggetto_id"], x["quantita"]) for xs in date.values() for x in xs]
     return {"da": OF._parte_out(da), "a": OF._parte_out(a), "luogo_id": s.possedimento_id,
-            "voci": [{"lato": "chiedi" if v.lato == "dai" else "dai", "oggetto_id": v.oggetto_id,
-                      "nome": OF._nome_oggetto(db, v.oggetto_id), "quantita": v.quantita} for v in merce]}
+            "voci": [{"lato": lato, "oggetto_id": x, "nome": OF._nome_oggetto(db, x), "quantita": n}
+                     for lato, x, n in cose]}
 
 
 # ---------------------------------------------------------------- il registro per chi legge (D609)
@@ -615,7 +620,7 @@ def ricchezza_out(db: Session, p: PT.Portatore) -> dict:
 
 
 def merce_di(db: Session, p: PT.Portatore, *, tutto: bool) -> list[dict]:
-    """**Ciò che un portatore può dare in uno scambio**, per definizione: [{oggetto_id, nome, quantita, moneta}].
+    """**Ciò che un portatore può dare in uno scambio**, per definizione: [{oggetto_id, nome, qualita, quantita, moneta}].
     `tutto` = anche ciò che indossa (per chi decide per lui); altrimenti solo ciò che ha nella borsa (D622: di un
     PNG il giocatore vede la borsa, non ciò che indossa)."""
     valuta = {x.voce_id for x in oggetti.oggetti_valuta(db)}
@@ -623,7 +628,9 @@ def merce_di(db: Session, p: PT.Portatore, *, tutto: bool) -> list[dict]:
     for i in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == PT.corpo(p).portatore_id)):
         if tutto or i.alternativa is None:
             conta[i.oggetto_id] = conta.get(i.oggetto_id, 0) + i.quantita
-    out = [{"oggetto_id": o, "nome": OF._nome_oggetto(db, o), "quantita": n, "moneta": o in valuta}
+    qualita = al_posto.qualita(db, conta)
+    out = [{"oggetto_id": o, "nome": OF._nome_oggetto(db, o), "qualita": qualita.get(o), "quantita": n,
+            "moneta": o in valuta}
            for o, n in conta.items()]
     return sorted(out, key=lambda x: (x["moneta"], x["nome"].lower()))
 

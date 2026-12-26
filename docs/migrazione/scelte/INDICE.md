@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5983: il prossimo comincia da 5984), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5999: il prossimo comincia da 6000), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -133,6 +133,9 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5962–5968 | 7 | Le opere e i requisiti che vietano (D682, D649) (5962–5968) | [5962_le_opere.md](5962_le_opere.md) |
 | 5969–5980 | 12 | Il lavoro dell'artigiano (D686-T) (5969–5980) | [5969_il_lavoro_dell_artigiano.md](5969_il_lavoro_dell_artigiano.md) |
 | 5981–5983 | 3 | La scala delle qualità (D687) (5981–5983) | [5981_la_scala_delle_qualita.md](5981_la_scala_delle_qualita.md) |
+| 5984–5989 | 6 | Ricette e ciò che si sa fare (D688) (5984–5989) | [5984_ricette_e_conoscenza.md](5984_ricette_e_conoscenza.md) |
+| 5990–5994 | 5 | Le esenzioni dai requisiti (D649) (5990–5994) | [5990_esenzioni_dai_requisiti.md](5990_esenzioni_dai_requisiti.md) |
+| 5995–5999 | 5 | Un'opera al posto della sua base (D683) (5995–5999) | [5995_opere_al_posto_della_base.md](5995_opere_al_posto_della_base.md) |
 
 ## I blocchi scritti solo nei file di passo
 

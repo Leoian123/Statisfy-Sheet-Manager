@@ -16,9 +16,11 @@ import {
   aggiungiRiga, avvisoResto, chiaveParte, corpoScambio, decidePer, importo, parteDaChiave, quantitaValida, ritoccoValido, scelteLato,
   testoRicchezza, type RigaScambio, type Scelta,
 } from "../../lib/economia";
+import { conQualita, copieScelte, type SceltaOpere } from "../../lib/alPosto";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
+import { AlPosto } from "../offerte/AlPosto";
 import { Anteprima } from "./Anteprima";
 
 export interface Precompilato { da: string; a: string; dai: RigaScambio[]; ricevi: RigaScambio[]; luogo_id: number | null }
@@ -49,7 +51,7 @@ function Lato({ titolo, righe, scelte, setRighe, vuoto }: {
   );
 }
 
-const vociTesto = (o: Offerta, lato: "dai" | "chiedi") => o.voci.filter((v) => v.lato === lato).map((v) => `${v.quantita} × ${v.nome}`).join(", ");
+const vociTesto = (o: Offerta, lato: "dai" | "chiedi") => o.voci.filter((v) => v.lato === lato).map((v) => `${v.quantita} × ${conQualita(v)}`).join(", ");
 
 /** Un'offerta al prezzo aperta: il suo prezzo di adesso e ciò che chi guarda può farne. */
 function Aperta({ o, onFatto }: { o: Offerta; onFatto: () => void }) {
@@ -62,10 +64,13 @@ function Aperta({ o, onFatto }: { o: Offerta; onFatto: () => void }) {
   const [ok, setOk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const monete: MonetaCorpo[] | null = paga.length ? paga.map((r) => ({ oggetto_id: r.oggetto_id, quantita: r.quantita })) : null;
-  const firma = JSON.stringify(monete);
+  // D683: le opere date al posto di ciò che è chiesto; il prezzo è il loro, e si legge prima di eseguire
+  const [alPosto, setAlPosto] = useState<Record<number, SceltaOpere>>({});
+  const copie = copieScelte(o.voci, alPosto);
+  const firma = JSON.stringify({ monete, copie });
 
   const leggi = useCallback(async () => {
-    try { setAn(await offerteApi.anteprimaDi(o.id, { monete: firma === "null" ? null : JSON.parse(firma) })); setErr(null); } catch (e) { setErr(errorText(e)); }
+    try { setAn(await offerteApi.anteprimaDi(o.id, JSON.parse(firma))); setErr(null); } catch (e) { setErr(errorText(e)); }
   }, [o.id, firma]);
   useEffect(() => { void leggi(); }, [leggi]);
 
@@ -82,7 +87,7 @@ function Aperta({ o, onFatto }: { o: Offerta; onFatto: () => void }) {
   async function fai(esito: "accetta" | "rifiuta" | "ritira") {
     setErr(null);
     try {
-      const r = await offerteApi.decidi(o.id, esito, esito === "accetta" ? { prezzo_visto: an?.prezzo ?? null, monete: pagaLaControparte ? monete : null, resto_mancante_accettato: pagaLaControparte && ok } : {});
+      const r = await offerteApi.decidi(o.id, esito, esito === "accetta" ? { prezzo_visto: an?.prezzo ?? null, monete: pagaLaControparte ? monete : null, resto_mancante_accettato: pagaLaControparte && ok, copie } : {});
       toast("SCAMBIO", [`${o.da.nome} ⇄ ${o.a.nome}: ${r.stato}.`, ...r.note.slice(0, 5)], { gold: esito === "accetta" });
       onFatto();
     } catch (e) { setErr(errorText(e)); void leggi(); }
@@ -96,7 +101,11 @@ function Aperta({ o, onFatto }: { o: Offerta; onFatto: () => void }) {
     <div className="ec-aperta">
       <div className="small"><b>{o.da.nome}</b> propone a <b>{o.a.nome}</b>
         {vociTesto(o, "dai") && <> · dà {vociTesto(o, "dai")}</>}{vociTesto(o, "chiedi") && <> · riceve {vociTesto(o, "chiedi")}</>}</div>
+      {o.puoi.decidere && o.voci.map((v) => v.id != null && (
+        <AlPosto key={v.id} nome={v.nome ?? ""} servono={v.quantita} comuni={v.comuni} opere={v.opere ?? []} scelta={alPosto[v.id] ?? {}}
+          onScelta={(s) => setAlPosto((x) => ({ ...x, [v.id as number]: s }))} />))}
       {an && <Anteprima an={an} />}
+      {an?.cambiato && copie.length > 0 && <p className="hint warn small">{o.da.nome} non ha visto questo prezzo: per dare quell'opera rifiuta e fai tu una proposta con l'opera.</p>}
       {pagaLaControparte && o.puoi.decidere && merce && (
         <Lato titolo={`${o.a.nome} paga con (vuoto = le monete proposte)`} righe={paga} scelte={scelte} setRighe={setPaga} vuoto="Non ha monete." />)}
       {resto && <label className="small row ec-resto"><input type="checkbox" checked={ok} disabled={!resto.puoConfermare} onChange={(e) => setOk(e.target.checked)} /> {resto.testo}{resto.puoConfermare && " Confermo."}</label>}

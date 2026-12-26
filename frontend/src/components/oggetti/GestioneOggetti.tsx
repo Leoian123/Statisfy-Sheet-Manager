@@ -16,7 +16,7 @@ import type { Character, IstanzaOggetto, SlotDef } from "../../api/types";
 import { cerca } from "../../lib/catalogo";
 import {
   altriPortatori, chiavePortatore, daChiave, dettaglioIstanza, dettaglioOggetto, inCategoria,
-  opzioniCategorie, quantita, requisitiMancantiTesto, requisitiTesto, slotTesto, tolteIndossando,
+  opzioniCategorie, quantita, quotaRequisitiTesto, requisitiMancantiTesto, requisitiTesto, slotTesto, tolteIndossando,
 } from "../../lib/oggetti";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
@@ -443,7 +443,7 @@ function Indossa({ x, lista, slot, chi, onFatto, onErrore }: {
       onClick={() => fai(() => oggettiApi.toglidiDossoIstanza(x.id), `«${x.nome}» nella borsa`)}>Nella borsa</button>;
   }
   const manca = requisitiMancantiTesto(x);  // D649
-  if (manca) return <span className="chip warn" title={`${chi.nome ?? "Chi lo porta"} non può equipaggiarlo: ${manca}`}>requisiti</span>;
+  if (manca) return <span className="chip warn" title={`${chi.nome ?? "Chi lo porta"} non può equipaggiarlo: ${[manca, quotaRequisitiTesto(x)].filter(Boolean).join(" — ")}`}>requisiti</span>;
   if (alt.length === 1) return <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Indossa ${x.nome}`} title={avviso(1)} onClick={() => indossa(1)}>Indossa</button>;
   return (
     <select className="input tv-mini ogg-dove" value="" disabled={busy} aria-label={`Indossa ${x.nome}: dove`} title="Scegli dove indossarlo: occupa tutti gli slot dell'alternativa"

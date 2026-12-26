@@ -97,6 +97,10 @@ DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag", "bonusFortu
 BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO, RISCHIO_BACKLASH,
                             TEMPO_LANCIO)
 
+# D649: la derivata che dice quanto conta un requisito degli oggetti, in percentuale (0 = esente). È qui perché le sue
+# righe «contro un'etichetta» (D477) guardano le etichette dell'oggetto da indossare, e il motivo si legge così
+QUOTA_REQUISITI = "requisiti"
+
 MOTIVO_IN_CORSO = "un effetto in corso prevale su uno permanente"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
 MOTIVO_TETTO = "vale il tetto più basso"
@@ -196,8 +200,11 @@ def condizione_vera(condizione: Mapping | None, in_uso: Iterable[int] | None) ->
     return condizione is None or condizione.get("abilita_id") in set(in_uso or ())
 
 
-def motivo_contro(nome: Any) -> str:
-    """Perché una riga che vale contro un'etichetta adesso non vale (D477)."""
+def motivo_contro(nome: Any, derivata: str | None = None) -> str:
+    """Perché una riga che vale contro un'etichetta adesso non vale (D477); per i requisiti (D649) il bersaglio è
+    l'oggetto da indossare."""
+    if derivata == QUOTA_REQUISITI:
+        return f"vale solo per gli oggetti «{nome}»"
     return f"vale solo contro un bersaglio «{nome}»"
 
 
@@ -224,7 +231,7 @@ def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = 
             out.append({**m, "tace": motivo_condizione(condizione.get("nome"))})
         elif contro is not None and not contro_vera(contro, bersaglio):
             # D477: contro un'etichetta vale solo davanti a chi la porta; sulla scheda, dove non c'è un bersaglio, tace
-            out.append({**m, "tace": motivo_contro(contro.get("nome"))})
+            out.append({**m, "tace": motivo_contro(contro.get("nome"), m.get("derivata"))})
         elif condizione is not None or contro is not None:
             out.append({k: v for k, v in m.items() if k != "tace"})
         else:

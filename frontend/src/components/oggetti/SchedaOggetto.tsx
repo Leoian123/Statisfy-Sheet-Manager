@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import type { IstanzaOggetto, SlotDef } from "../../api/types";
 import { rarityKey } from "../../lib/format";
 import { NOMI_MODO, type ParteLetta } from "../../api/oggettoParti";
-import { requisitiMancantiTesto, slotTesto } from "../../lib/oggetti";
+import { quotaRequisitiTesto, requisitiMancantiTesto, slotTesto } from "../../lib/oggetti";
 import { testoPromessa } from "../../lib/opere";
 import { RivelaA } from "../visione/RivelaA";
 import "../../styles/scheda-oggetto.css";
@@ -55,6 +55,7 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
     if (d && !d.open) d.showModal();
   }, []);
   const req = requisitiMancantiTesto(x);
+  const quota = quotaRequisitiTesto(x);
   const testo = x.descrizione?.trim() ?? "";
   const dove = x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "Nella borsa";
   const effetti = [
@@ -106,10 +107,11 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
               </section>
             )}
             {x.parti && x.parti.length > 0 && <PartiDelTesto parti={x.parti} oggetto={x.nome} />}
-            {req && (
+            {(req || quota) && (
               <section>
                 <h4 className="so-sez">Requisiti</h4>
-                <p className="so-req">{x.indossata.length ? "Non li raggiunge più: se lo toglie, non può rimetterlo" : "Non si può ancora equipaggiare"}: {req}</p>
+                {req && <p className="so-req">{x.indossata.length ? "Non li raggiunge più: se lo toglie, non può rimetterlo" : "Non si può ancora equipaggiare"}: {req}</p>}
+                {quota && <p className="small muted">{quota}</p>}
               </section>
             )}
             <section className="so-piede">

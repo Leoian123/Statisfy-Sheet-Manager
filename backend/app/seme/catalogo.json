@@ -76,6 +76,7 @@
   "lavoro_ausiliaria_1": 0.2,
   "lavoro_ausiliaria_2": 0.1,
   "lavoro_ausiliaria_3": 0.05,
+  "lavoro_bottone_passaggi": 20.0,
   "lavoro_caso_sopra": 20.0,
   "lavoro_caso_sopra_extra": 20.0,
   "lavoro_caso_sopra_grado": 2.0,
@@ -93,6 +94,7 @@
   "lavoro_giornata_ore": 8.0,
   "lavoro_giornata_raddoppio": 2.0,
   "lavoro_giornata_vitalita": 10.0,
+  "lavoro_grado_mestiere": 4.0,
   "lavoro_grado_minimo": 1.0,
   "lavoro_legame_compatibili": 60.0,
   "lavoro_legame_diverse": 30.0,
@@ -104,6 +106,7 @@
   "lavoro_punti_massimi": 3.0,
   "lavoro_punto_ogni": 20.0,
   "lavoro_requisito_quota": 40.0,
+  "lavoro_ricetta_riuscita": 85.0,
   "lavoro_rischio_difetto": 100.0,
   "lavoro_tentativo_sconto": 5.0,
   "lavoro_tentativo_tetto": 10.0,
@@ -880,6 +883,26 @@
    "coda_formula": "%",
    "coda_spiegazione": "%",
    "nota": "La possibilità di un difetto per un pezzo sceso sotto zero mentre si lavora (D647)."
+  },
+  {
+   "chiave": "requisiti",
+   "nome": "Quota dei requisiti",
+   "formato": "pct",
+   "fonte": "Regole (D649)",
+   "ordine": 23,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "base": 100
+   },
+   "tetto": null,
+   "formula": {
+    "parametro": "base"
+   },
+   "testo": null,
+   "coda_formula": "%",
+   "coda_spiegazione": "%",
+   "nota": "Quanto contano i requisiti degli oggetti, livello compreso: 100% = per intero, 0% = esente (D649)."
   }
  ],
  "tabelle": [

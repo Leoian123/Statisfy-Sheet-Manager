@@ -325,7 +325,7 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
 - **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
   e il baratto, lascia passare il dono; lo mette il Master o l'opera **[A]** (D666).
 - **Chi mantiene una promessa ha la ricetta di quel pezzo [A]** (D670), e lo rimette in altre opere senza tirare. Un pezzo pronto
-  vale fino all'ambizione a cui è stato risolto **[I]**, da confermare (ALGORITMI, A28). Un'opera tutta di pezzi pronti si fa
+  vale in ogni opera **[A]** (D688; ALGORITMI, A28). Un'opera tutta di pezzi pronti si fa
   col bottone **[I]**.
 - **Una ricetta si migliora per versioni [A]** (D671): una voce sale e una scende, fra tempo, materiali, grado richiesto,
   requisiti e qualità (ALGORITMI, A29). La qualità del bottone sale solo fin dove si è già arrivati a mano **[A]**.
@@ -567,8 +567,8 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di
     Forza; un oggetto può concedere una passiva anche solo se posseduto (D164);
   - **c'è già il blocco**: chi non li raggiunge non equipaggia (D649, D682-T);
-  - **manca un pezzo solo per ogni sconto ed esenzione**: un modificatore che ha per bersaglio i requisiti di un oggetto
-    **[I]**. Portato da una passiva o da uno status del personaggio lo rende esente; portato da una passiva dell'arma ne
+  - **c'è già un pezzo solo per ogni sconto ed esenzione** (D689-T): un modificatore che ha per bersaglio i requisiti di un oggetto.
+    Portato da una passiva o da uno status del personaggio lo rende esente; portato da una passiva dell'arma ne
     toglie i requisiti. Per l'arma va detto che questa passiva conta, mentre oggi ciò che un oggetto dà non vale per i
     suoi requisiti (D177);
   - **c'è già il requisito di quella copia sola**: chi rielabora una spada ne fa un'opera, con i suoi requisiti e i suoi
@@ -583,10 +583,10 @@ Ciò che ha detto è in D643–D678. Resta aperto:
 
 1. **Come si misura la forbice** (D654; una proposta è in ALGORITMI, A20); è un'etichetta da leggere, non ferma il resto (D662). La fascia è una sola per oggetto,
    con le classi come informazione (D657); il livello di un requisito e quello a cui un oggetto rende sono in prova (A20).
-2. **Fino a dove vale un pezzo pronto** (D670): proposto, fino all'ambizione a cui è stato risolto (A28).
-3. **Come nasce un'abilità che non si ha** (D669): proposto, si tira come grado I e resta a chi porta a termine il pezzo.
+2. ~~Fino a dove vale un pezzo pronto~~: in ogni opera (D688).
+3. ~~Come nasce un'abilità che non si ha~~: si tira come grado I e la impara chi riesce (D688).
 
-Le ipotesi che erano regole del gioco l'autore le ha rilette il 24/12 (D663–D666). Tolti i punti 2 e 3, gli **[I]** rimasti sono numeri, che stanno in
+Le ipotesi che erano regole del gioco l'autore le ha rilette il 24/12 (D663–D666). Gli **[I]** rimasti sono numeri, che stanno in
 [ALGORITMI.md](ALGORITMI.md) e cambia il Master (D26), o modi di costruire.
 
 Già risposto dall'autore il 23 e 24/12: un oggetto può avere anche ciò che nessuno ha promesso, se viene da un influsso, di cui

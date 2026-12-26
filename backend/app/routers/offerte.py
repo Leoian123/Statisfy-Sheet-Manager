@@ -4,10 +4,11 @@
   Master anche a nome di un PNG, dal catalogo e con una missione.
 - `GET /api/offerte?pg_id=&stato=&limit=` → le offerte (il giocatore: quelle dei suoi PG).
 - `POST /api/offerte/{id}` {esito: accetta|rifiuta|rimanda|ritira, prezzo_visto?, monete?,
-  resto_mancante_accettato?} → l'offerta e le note degli oggetti. Accettare un'offerta al prezzo è eseguire lo scambio
+  resto_mancante_accettato?, copie?} → l'offerta e le note degli oggetti. Accettare un'offerta al prezzo è eseguire lo scambio
   (D619): 409 se il prezzo è cambiato oltre la tolleranza o se il resto che manca va confermato.
 - `POST /api/offerte/anteprima` {come la creazione, con `al_prezzo`} → l'anteprima dello scambio, senza scrivere nulla.
-- `POST /api/offerte/{id}/anteprima` {monete?, prezzo_visto?} → l'anteprima dello scambio di un'offerta che c'è.
+  `copie` [{voce_id, istanza_id, quantita}] = quali copie dà chi accetta, anche opere nate da ciò che è chiesto (D683).
+- `POST /api/offerte/{id}/anteprima` {monete?, prezzo_visto?, copie?} → l'anteprima dello scambio di un'offerta che c'è.
 - `POST /api/offerte/{id}/prezzo` {resto_mancante_accettato?} → chi ha offerto rivede il prezzo: quello di adesso
   diventa quello visto.
 - `GET /api/offerte/destinatari?pg_id=` → {pg, npc, valute}: a chi si offre e le valute da chiedere in cambio. Il
@@ -23,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import offerte as OF
-from .. import oggetti, png_nomi, scambi, scambio_visto, valute
+from .. import al_posto, oggetti, png_nomi, scambi, scambio_visto, valute
 from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -114,7 +115,7 @@ def anteprima(data: OF.OffertaIn, user: User = Depends(current_user), db: Sessio
     """D619: che cosa succederebbe facendo questa offerta al prezzo e accettandola. Non scrive nulla."""
     _puo_offrire(db, user, data)
     try:
-        an = scambi.anteprima(db, scambi.proposta_da(db, user, data), prezzo_visto=data.prezzo_visto)
+        an = scambi.anteprima(db, scambi.proposta_da(db, user, data), prezzo_visto=data.prezzo_visto, legge=user)
         out = _anteprima_per(db, user, an)
     except (*OF.ERRORI, valute.PagamentoNonValido) as e:
         db.rollback()
@@ -166,12 +167,14 @@ class DecisioneIn(BaseModel):
     prezzo_visto: float | None = None
     monete: list[MonetaIn] | None = Field(None, max_length=OF.VOCI_MAX)
     resto_mancante_accettato: bool = False
+    copie: list[OF.CopiaSceltaIn] = Field(default_factory=list, max_length=al_posto.SCELTE_MAX)  # D683
 
 
 class AnteprimaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     monete: list[MonetaIn] | None = Field(None, max_length=OF.VOCI_MAX)
     prezzo_visto: float | None = None
+    copie: list[OF.CopiaSceltaIn] = Field(default_factory=list, max_length=al_posto.SCELTE_MAX)  # D683
 
 
 class PrezzoIn(BaseModel):
@@ -197,7 +200,10 @@ def anteprima_di(oid: int, data: AnteprimaIn, user: User = Depends(current_user)
         if not o.al_prezzo:
             raise scambi.ScambioNonValido("L'offerta non è al prezzo.")
         visto = data.prezzo_visto if data.prezzo_visto is not None else o.prezzo_visto
-        an = scambi.anteprima(db, scambi.proposta_di(db, o), monete=_monete(data.monete), prezzo_visto=visto)
+        if data.copie and not OF._decide(user, OF.a_di(db, o)):
+            raise OF.OffertaNonPermessa("Quali copie dare lo sceglie chi le dà (D683).")
+        an = scambi.anteprima(db, scambi.proposta_di(db, o, data.copie), monete=_monete(data.monete),
+                              prezzo_visto=visto, legge=user)
         out = _anteprima_per(db, user, an)
     except (*OF.ERRORI, valute.PagamentoNonValido) as e:
         db.rollback()
@@ -225,7 +231,7 @@ def decidi(oid: int, data: DecisioneIn, user: User = Depends(current_user), db: 
     try:
         o = _sua(db, user, oid)
         note = OF.decidi(db, user, o, data.esito, prezzo_visto=data.prezzo_visto, monete=_monete(data.monete),
-                         resto_mancante_accettato=data.resto_mancante_accettato)
+                         resto_mancante_accettato=data.resto_mancante_accettato, copie=data.copie)
     except (*OF.ERRORI, valute.PagamentoNonValido) as e:
         db.rollback()
         raise _errore(e) from None

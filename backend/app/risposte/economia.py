@@ -97,6 +97,7 @@ class Ricchezza(Forma):
 class MerceVoce(Forma):
     oggetto_id: int
     nome: str
+    qualita: str | None = campo("il nome della qualità, se è un'opera")
     quantita: int
     moneta: bool
 

@@ -432,7 +432,7 @@ def test_below_the_lowest_step_what_you_rework_breaks(client, master, banco, cas
 def test_the_player_works_only_on_their_own(client, master, p1, p2, banco, caso):
     p = banco.pezzo(difficolta=40)
     g = banco.progetto(p)
-    banco.apri(g, 403, h=p1)
+    banco.apri(g, 404, h=p1)  # non lo conosce, o il PG non è suo
     lav = banco.apri(g)["id"]
     mio = next(h for h in (p1, p2) if client.get(f"{LAV}/{lav}", headers=h).status_code == 200)
     altrui = p2 if mio is p1 else p1
@@ -530,4 +530,12 @@ def test_the_revision_goes_forward_and_back(tmp_path):
                            ("Capolavoro", 12)]
         sposta("downgrade", "0159")
         assert scala() == prima
+    # 0161: le ricette e ciò che si sa fare
+    for _ in range(2):
+        sposta("upgrade", "0161")
+        assert inspect(eng).has_table("conoscenza")
+        assert {"qualita_id", "opera_id", "classe_id", "grado_richiesto"} <= {c["name"] for c in inspect(eng).get_columns("progetto")}
+        sposta("downgrade", "0160")
+        assert not inspect(eng).has_table("conoscenza")
+        assert "bottone" not in {c["name"] for c in inspect(eng).get_columns("lavoro")}
     eng.dispose()

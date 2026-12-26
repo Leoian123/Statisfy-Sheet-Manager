@@ -489,6 +489,13 @@ LAVORO: dict[str, tuple] = {
                                 "Di quanto ogni punto di maestria riduce la fortuna di chi comincia (A2)"),
     "lavoro_grado_minimo": (1.0, 0.0, 100.0, "Lavoro: grado di chi non ha l'abilità",
                             "Con quale grado tira i passaggi chi non ha l'abilità del pezzo (0: non riesce quasi mai)"),
+    "lavoro_grado_mestiere": (4.0, 0.0, 100.0, "Lavoro: grado di chi è del mestiere",
+                              "Da quale grado nell'abilità del pezzo il bottone di una ricetta riesce sempre; sotto, si tira a "
+                              "mano (D688)"),
+    "lavoro_ricetta_riuscita": (85.0, 1.0, 99.0, "Lavoro: grado suggerito di una ricetta",
+                                "Quante volte su cento il lavoro a mano deve riuscire, al grado suggerito (A16)"),
+    "lavoro_bottone_passaggi": (20.0, 1.0, 1000.0, "Lavoro: passaggi del bottone, al massimo",
+                                "Quanti passaggi conta al più il bottone, per chi a mano ne farebbe moltissimi (A26)"),
     "lavoro_ausiliaria_1": (0.2, 0.0, 1.0, "Lavoro: prima abilità d'aiuto", "Quanto pesa rispetto alla principale (A1)"),
     "lavoro_ausiliaria_2": (0.1, 0.0, 1.0, "Lavoro: seconda abilità d'aiuto", "Quanto pesa rispetto alla principale (A1)"),
     "lavoro_ausiliaria_3": (0.05, 0.0, 1.0, "Lavoro: terza abilità d'aiuto", "Quanto pesa rispetto alla principale (A1)"),

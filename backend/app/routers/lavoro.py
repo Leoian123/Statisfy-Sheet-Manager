@@ -6,8 +6,11 @@ Il Master scrive ciò che si sa fare:
   `PATCH /api/catalogo/progetti/{id}`; `PUT /api/catalogo/compatibilita` {righe}: l'elenco intero.
 Al banco:
 - `GET /api/lavori` (`?tipo=&id=` = quelli di un portatore): il giocatore vede quelli del suo PG;
-- `POST /api/lavori` {portatore, progetto_id, istanza_id}: solo Master; `GET /api/lavori/{id}`;
-- `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro} e `…/passa` {stop, modo}: chi lavora, o il Master;
+- `GET /api/lavori/conoscenza?tipo=&id=`: che cosa sa fare un portatore; `POST` {portatore, progetto_id e come, oppure
+  pezzo_id, da} e `DELETE /api/lavori/conoscenza/{id}`: solo Master;
+- `POST /api/lavori` {portatore, progetto_id, istanza_id, bottone}: il giocatore solo con un progetto che il suo PG conosce e
+  può usare, `bottone` = con la ricetta (D644); il Master sempre. `GET /api/lavori/{id}`;
+- `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro, senza_tirare} e `…/passa` {stop, modo}: chi lavora, o il Master;
 - `POST /api/lavori/{id}/finisci` e `…/annulla`: chi lavora, o il Master;
 - `POST /api/lavori/{id}/riprendi` e `…/concludi`: solo Master (D664).
 """
@@ -20,11 +23,11 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import accesso, conti_lavoro, lavoro as LV, oggetti, opere, pezzi as PZ, portatore as PT
+from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, oggetti, opere, pezzi as PZ, portatore as PT, qualita as QU
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Abilita, Oggetto, Opera, Statistica, User, Voce
+from ..models import Abilita, Classe, Oggetto, Opera, Statistica, User, Voce
 from .oggetti import Corpo, Numero, PortatoreIn, RequisitoIn, Testo, Tipo, _fai, _portatore
 
 catalogo = APIRouter(prefix="/api/catalogo", tags=["lavoro"], dependencies=[Depends(require_master)])
@@ -76,6 +79,10 @@ class ProgettoModifica(Corpo):
     pezzi: list[int] = Field([], max_length=PZ.PEZZI_MAX)
     requisiti: list[RequisitoIn] = Field([], max_length=50)
     materiali: list[MaterialeIn] = Field([], max_length=PZ.MATERIALI_MAX)
+    qualita_id: int | None = None
+    opera_id: int | None = None
+    grado_richiesto: int | None = Field(None, ge=1, le=PZ.GRADO_MAX)
+    classe_id: int | None = None
     archiviato: bool | None = None
 
 
@@ -98,10 +105,22 @@ class ApriIn(Corpo):
     portatore: PortatoreIn
     progetto_id: int
     istanza_id: int | None = None
+    bottone: bool = False
+    copie: list[al_posto.CopiaIn] = Field([], max_length=al_posto.SCELTE_MAX)  # D683: le opere date al posto dei materiali
+
+
+class InsegnaIn(Corpo):
+    portatore: PortatoreIn
+    progetto_id: int | None = None
+    come: Literal[CO.COME] | None = None
+    pezzo_id: int | None = None
+    da: PortatoreIn | None = None
 
 
 class CominciaIn(Corpo):
     altro: PortatoreIn | None = None
+    senza_tirare: bool = False
+    copie: list[al_posto.CopiaIn] = Field([], max_length=al_posto.SCELTE_MAX)  # D683: le opere date al posto dei materiali
 
 
 class PassaIn(Corpo):
@@ -143,7 +162,8 @@ def _sezione(db: Session, **extra) -> dict:
             "scelte": {"abilita": _voci(db, Abilita), "passive": _voci(db, Abilita, Abilita.sottotipo == "passiva"),
                        "statistiche": _voci(db, Statistica),
                        "oggetti": _voci(db, Oggetto, Voce.id.not_in(monete), Voce.id.not_in(select(Opera.oggetto_id))),
-                       "rarita": [{"id": r["id"], "nome": r["nome"]} for r in conti_lavoro.scala()]}}
+                       "rarita": [{"id": r["id"], "nome": r["nome"]} for r in conti_lavoro.scala()],
+                       "classi": _voci(db, Classe), "qualita": [{"id": q["id"], "nome": q["nome"]} for q in QU.definizioni(db) if not q["archiviata"]]}}
 
 
 def _campi(data: Corpo) -> dict:
@@ -234,11 +254,42 @@ def elenco(tipo: Tipo | None = Query(None), id: int | None = Query(None), user: 
                          for p in PZ.progetti(db) if not p["archiviato"]] if _master(user) else []}
 
 
-@router.post("", status_code=201, responses=RISP.forma(RISP.LavoroEsito, 201), dependencies=[Depends(require_master)])
+def _visto(db: Session, user: User, rif: PortatoreIn):
+    chi = _portatore(db, rif)
+    if not accesso.vede(user, chi):
+        raise HTTPException(404, "Portatore non trovato.")
+    return chi
+
+
+@router.get("/conoscenza", responses=RISP.forma(RISP.SaFare))
+def conoscenza(tipo: Tipo = Query(), id: int = Query(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return LV.sa_fare(db, _visto(db, user, PortatoreIn(tipo=tipo, id=id)))
+
+
+@router.post("/conoscenza", status_code=201, responses=RISP.forma(RISP.SaFare, 201), dependencies=[Depends(require_master)])
+def insegna(data: InsegnaIn, db: Session = Depends(get_db)):
+    if (data.progetto_id is None) == (data.pezzo_id is None):
+        raise HTTPException(422, "Scegli un progetto, oppure un pezzo.")
+    chi, da = _portatore(db, data.portatore), _portatore(db, data.da) if data.da is not None else None
+    if data.progetto_id is not None:
+        _fai(CO.impara_progetto, db, chi, data.progetto_id, data.come, da=da)
+    else:
+        _fai(CO.impara_pezzo, db, chi, data.pezzo_id, da=da)
+    db.commit()
+    return LV.sa_fare(db, chi)
+
+
+@router.delete("/conoscenza/{conoscenza_id}", status_code=204, dependencies=[Depends(require_master)])
+def dimentica(conoscenza_id: int, db: Session = Depends(get_db)):
+    _fai(CO.dimentica, db, conoscenza_id)
+    db.commit()
+
+
+@router.post("", status_code=201, responses=RISP.forma(RISP.LavoroEsito, 201))
 def apri(data: ApriIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     note: list[str] = []
-    r = _fai(LV.apri, db, _portatore(db, data.portatore), data.progetto_id, istanza_id=data.istanza_id, utente=user.id,
-             note=note)
+    r = _fai(LV.usa_ricetta if data.bottone else LV.apri, db, _visto(db, user, data.portatore), data.progetto_id,
+             istanza_id=data.istanza_id, utente=user.id, eccezione=_master(user), note=note, copie=data.copie)
     return _esito(db, user, r, note)
 
 
@@ -256,7 +307,8 @@ def comincia(lavoro_id: int, pezzo_id: int, data: CominciaIn, user: User = Depen
     if altro is not None and not _master(user) and not accesso.vede(user, altro):
         raise HTTPException(403, "Chi altro ci lavora lo dice il Master.")
     note: list[str] = []
-    _fai(LV.comincia, db, r, pezzo_id, altro=altro, utente=user.id, note=note)
+    _fai(LV.comincia, db, r, pezzo_id, altro=altro, senza_tirare=data.senza_tirare, utente=user.id, note=note,
+         copie=data.copie)
     return _esito(db, user, r, note)
 
 

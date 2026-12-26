@@ -1,5 +1,6 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli dei pezzi, dei progetti e della conferma, e le frasi del banco. Funzioni
 // pure: che cosa sia valido lo decide il server, qui si leggono i campi scritti a mano. Ogni riferimento è un id.
+import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
 import type { LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
 import { voc } from "./vocabolari.ts";
@@ -14,6 +15,7 @@ export interface BozzaPezzo {
 export interface BozzaProgetto {
   nome: string; descrizione: string; rielabora: boolean; oggetto: string; rarita: string; livello: string; quanti: string; deriva: string;
   pezzi: string[]; requisiti: { statistica_id: string; valore: string }[]; materiali: RigaMateriale[];
+  qualita: string; opera: string; grado: string; classe: string;
 }
 
 interface Materiale { oggetto_id: number; quantita: number }
@@ -25,6 +27,7 @@ export interface CorpoPezzo {
 export interface CorpoProgetto {
   nome: string; descrizione: string | null; oggetto_id: number | null; rarita_id: number; livello_richiesto: number | null; quanti: number;
   deriva_da_id: number | null; pezzi: number[]; requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[];
+  qualita_id: number | null; opera_id?: number | null; grado_richiesto: number | null; classe_id: number | null;
 }
 
 const idDi = (v: string) => (v ? Number(v) : null);
@@ -45,6 +48,14 @@ export const bozzaProgetto = (p: ProgettoDef | null): BozzaProgetto => ({
   pezzi: (p?.pezzi ?? []).map((x) => String(x.id)),
   requisiti: (p?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNumero(r.valore) })),
   materiali: righeMateriali(p?.materiali ?? []),
+  qualita: testoId(p?.qualita_id), opera: testoId(p?.opera_id), grado: testoNumero(p?.grado_richiesto), classe: testoId(p?.classe_id),
+});
+
+/** Ciò che riguarda la ricetta: si cambia anche dopo il primo lavoro. Con una qualità diversa l'opera di prima non vale più, e la
+    toglie il server: non si rimanda. */
+export const campiRicetta = (c: CorpoProgetto, prima: ProgettoDef) => ({
+  qualita_id: c.qualita_id, grado_richiesto: c.grado_richiesto, classe_id: c.classe_id,
+  ...(c.qualita_id === prima.qualita_id && c.opera_id !== prima.opera_id ? { opera_id: c.opera_id } : {}),
 });
 
 const intero = (v: string) => { const n = numero(v); return n != null && Number.isInteger(n) && n >= 1 ? n : null; };
@@ -92,17 +103,21 @@ export function corpoProgetto(m: BozzaProgetto): CorpoProgetto | string {
   if (quanti == null) return "Quanti ne escono: un intero da 1 in su.";
   if (m.requisiti.some((r) => !r.statistica_id || !((numero(r.valore) ?? 0) > 0))) return "Ogni requisito ha una statistica e un valore maggiore di 0.";
   if (new Set(m.requisiti.map((r) => r.statistica_id)).size !== m.requisiti.length) return "Una statistica compare due volte fra i requisiti.";
+  const grado = m.grado.trim() ? intero(m.grado) : null;
+  if (m.grado.trim() && grado == null) return "Il grado richiesto è un intero da 1 in su, oppure vuoto.";
   const mat = materiali(m.materiali);
   if (typeof mat === "string") return mat;
   return {
     nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : Number(m.oggetto), rarita_id: Number(m.rarita),
     livello_richiesto: livello, quanti, deriva_da_id: idDi(m.deriva), pezzi: m.pezzi.map(Number),
     requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })), materiali: mat,
+    qualita_id: idDi(m.qualita), opera_id: idDi(m.opera), grado_richiesto: grado, classe_id: idDi(m.classe),
   };
 }
 
 /* ---------------------------------------------------------------- al banco */
 
+export const nomeCome = (v: string) => voc().lavoro.come.find((x) => x.v === v)?.nome ?? v;
 export const nomeStato = (s: string) => voc().lavoro.stati.find((x) => x.v === s)?.nome ?? s;
 
 /** Perché ci si è fermati, detto a chi lavora. Sotto zero avvisa del rischio, non dice di quale difetto (D663). */
@@ -124,8 +139,25 @@ export function durataLavoro(secondi: number): string {
   return [h ? `${h} ${h === 1 ? "ora" : "ore"}` : "", m ? `${m} min` : ""].filter(Boolean).join(" e ");
 }
 
-/** Il pezzo si può cominciare: non c'è già e i materiali bastano. */
-export const mancano = (p: Pick<PezzoAlBanco, "materiali">) => p.materiali.filter((m) => m.ha < m.quantita).map((m) => `${m.nome} ${m.ha}/${m.quantita}`);
+/** Quanto dura una ricetta: in giorni se passa la giornata, altrimenti come un passaggio. */
+export function tempoRicetta(secondi: number): string {
+  const giorni = Math.ceil(secondi / 86400);
+  return secondi > 86400 ? `${giorni} giorni` : durataLavoro(secondi);
+}
+
+export type MaterialeDaAvere = PezzoAlBanco["materiali"][number];
+/** Per ogni materiale (l'id dell'oggetto), le opere scelte al suo posto (D683). */
+export type SceltaMateriali = Record<number, SceltaOpere>;
+
+/** I materiali che non bastano, nemmeno contando le opere che si potrebbero dare al loro posto. */
+export const mancano = (p: { materiali: MaterialeDaAvere[] }) => p.materiali.filter((m) => m.ha + m.opere.reduce((a, o) => a + o.quantita, 0) < m.quantita).map((m) => `${m.nome} ${m.ha}/${m.quantita}`);
+
+/** Che cosa manca con le opere scelte finora; vuoto = si può cominciare. */
+export const mancanoAncora = (righe: MaterialeDaAvere[], s: SceltaMateriali): string =>
+  righe.map((m) => ({ nome: m.nome, e: esitoScelta(m.quantita, m.ha, s[m.oggetto_id] ?? {}) })).filter((x) => x.e.manca).map((x) => `${x.nome}: ${x.e.testo}`).join(" ");
+
+export const copieMateriali = (s: SceltaMateriali) =>
+  Object.values(s).flatMap((x) => Object.entries(x).map(([i, q]) => ({ istanza_id: Number(i), quantita: q })));
 
 /** Com'è andato un pezzo: la promessa c'è, non c'è, o il pezzo si è rotto (D687). */
 export type EsitoPezzo = "riuscito" | "mancato" | "rotto";

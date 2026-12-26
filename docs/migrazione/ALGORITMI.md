@@ -9,7 +9,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 - **[A]** l'ha detto l'autore (D643–D678); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
-- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A20–A22 (la durabilità, non l'usura), A26 e A27: stanno in
+- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27 e A28: stanno in
   `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
   rarità. Oggi il materiale vale sempre 1 in A7, e gli sconti di A21 non ci sono. Le altre voci non sono nel programma.
 - Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
@@ -231,7 +231,8 @@ flowchart LR
 
 - Il requisito sale con il valore dell'oggetto, in preziosi o in potenza **[A]**. Corone e forza hanno le stesse soglie,
   quindi si confrontano da sole: un anello d'oro inutile in battaglia chiede comunque un buon orafo.
-- Il grado è il primo con cui il lavoro a mano, insistendo, riesce almeno 85 volte su 100 **[I]**.
+- Il grado è il primo con cui il lavoro a mano, insistendo, riesce almeno 85 volte su 100 **[I]**. Nel programma si calcola da A1–A4 e dalla scala delle
+  qualità: dà gli stessi gradi fino a Unico; sopra conta l'abilità da sola e consiglia XIII, XVII e XXII.
 - È un suggerimento: la ricetta può chiedere altro (una classe, una statistica, un livello) o niente.
 - Se cambia A1, A2 o A3, va ricalcolato. Vale per un oggetto della sua fascia: se ne serve chi sta più in basso, il grado
   sale con A21.
@@ -448,9 +449,9 @@ Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si reg
 `potenza = quella del pezzo a qualità base (D644), finché una versione non la alza (A29); tempo = A26 all'ambizione del pezzo; tiri = nessuno`
 
 - Riusarlo senza tirare è **[A]** (D670). Occupa il posto dell'opera come gli altri (A3).
-- **Vale fino all'ambizione a cui è stato risolto [I]**, da confermare: in un'opera più alta si rifà a mano. Senza questo freno tre pezzi
-  Non comuni pronti sommano 747, cioè un Raro senza nessun rischio, ed è il difetto che D667 ha tolto.
-- Chi l'ha risolto lo può sempre rifare; il grado di A16 vale per chi riceve la ricetta **[I]**.
+- **Vale in ogni opera [A]** (D688), qualunque sia l'ambizione a cui è stato risolto. Conseguenza da tenere d'occhio: tre pezzi Non comuni pronti
+  sommano 747, cioè un Raro senza nessun rischio.
+- Chi l'ha risolto lo può sempre rifare **[I]**; chi ne ha solo la ricetta deve essere del mestiere, cioè sopra il grado III **[A]** (D688).
 
 ### A29. Le versioni di una ricetta
 

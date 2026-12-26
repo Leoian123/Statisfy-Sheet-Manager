@@ -6649,6 +6649,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 > **Precisata da D668.** Quanto tempo e quali materiali chiede il bottone.
 >
 > **Precisata da D670 e D671.** Una promessa mantenuta sblocca la sua ricetta, e una ricetta si può migliorare.
+>
+> **Precisata da D688.** Chi è del mestiere lo dice il grado, non la classe.
 
 - **Una ricetta è una richiesta di creazione che ha sempre esito positivo**, se si rispettano materiali e passi: chi la
   conosce preme un bottone e ottiene l'oggetto a qualità base.
@@ -6919,6 +6921,8 @@ contratto per l'eventuale creazione di oggetti modificati però per il post mvp�
 ## D663 — Quando un lavoro va male
 
 > **Precisata da D669.** Si perde solo il pezzo andato male.
+>
+> **Precisata da D688.** Chi è del mestiere, e che cosa impara chi riesce senza avere l'abilità.
 
 L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D646 e D647.
 
@@ -7007,6 +7011,8 @@ L'autore (24/12), sulle quattro proposte: «Sì, tutte». Precisa D644 e D646.
 
 ## D669 — L'unità del crafting è il pezzo
 
+> **Precisata da D688.** Chi riesce in un pezzo con un'abilità che non ha, la impara.
+
 L'autore (24/12): «l'unità non è il sistema di crafting ma la promessa, di conseguenza il crafting diviene un insieme di
 passaggi». Sulla proposta che ne è venuta: «Sì, registra tutto». Precisa D645, D646 e D663.
 
@@ -7022,6 +7028,8 @@ passaggi». Sulla proposta che ne è venuta: «Sì, registra tutto». Precisa D6
 ---
 
 ## D670 — Provare sblocca la promessa, la promessa sblocca la ricetta
+
+> **Precisata da D688.** Un pezzo pronto vale in ogni opera.
 
 L'autore (24/12): «provare sblocca la promessa, una promessa sblocca la ricetta una ricetta si può riprovare all'infinito. Di
 conseguenza il gioco del crafter diventa scoprire queste promesse, ottimizzarle e sviluppare il modo migliore per fare
@@ -7217,5 +7225,17 @@ speculare della scala di rarità». Precisa D647, D648, D651 e D665.
 - **Verso l'alto le due scale non si toccano**: un capolavoro non alza la rarità, è il meglio che quel progetto poteva dare (D648).
 - **Sotto Scadente si rompe**, per troppi punti persi o per un difetto. Se si sta creando si rompe quel pezzo con i suoi materiali, e gli
   altri restano (D669); se si rielabora un oggetto finito, si rompe l'oggetto.
+
+---
+
+## D688 — Fin dove vale ciò che si sa fare
+
+L'autore (26/12), su tre domande. Precisa D644, D663, D669 e D670.
+
+- **Un pezzo già pronto vale in ogni opera**, anche più ambiziosa di quella in cui è stato risolto: «B, il master è d'accordo». Chi ha fatto un
+  manico su una spada Non comune lo rimette senza tirare in una spada Epica. L'ultima parola sull'opera resta del Master (D664).
+- **È del mestiere chi ha l'abilità del pezzo sopra il grado III**: «Dall'abilità, si è del mestiere quando almeno è superiore a 3». Da lì il
+  bottone di una ricetta riesce sempre; sotto, con la ricetta si lavora a mano e si può fallire. La classe conta solo se la ricetta la chiede.
+- **Chi riesce in un pezzo con un'abilità che non ha, la impara al grado I.** Tira come un grado I; se il pezzo va male non impara niente.
 
 ---

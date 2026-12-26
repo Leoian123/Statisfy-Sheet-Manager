@@ -89,6 +89,7 @@ class VocabolariLavoro(Forma):
     effetti: list[Opzione]
     legami: list[Opzione]
     stati: list[Opzione]
+    come: list[Opzione]
     modi: list[Opzione]
 
 

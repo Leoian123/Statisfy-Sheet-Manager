@@ -288,6 +288,12 @@ def senza_dato(db: Session) -> list[dict]:
     return [{"id": i, "nome": n, "comportamento": f} for i, n, f in righe if (i, f) not in con]
 
 
+def abilita_su(db: Session, derivata: str) -> set[int]:
+    """Le abilità che indicano quella derivata fra i loro dati, per id."""
+    did = derivate.id_di(db, derivata)
+    return set(db.scalars(select(AbilitaDato.abilita_id).where(AbilitaDato.derivata_id == did))) if did is not None else set()
+
+
 # D611: i legami che app/anello_commercio.py segue
 anello_commercio.registra(anello_commercio.FLAG_MODIFICA, lambda db: [
     (r.abilita_id, r.statistica_id, r.derivata) for r in db.scalars(

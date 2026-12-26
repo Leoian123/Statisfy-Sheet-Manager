@@ -132,6 +132,10 @@ export const catalogoApi = {
   etichette: () => request<SezEtichette>("GET", `${C}/etichette`),
   creaEtichetta: (b: EtichettaCorpo & { nome: string; abbozzo?: boolean }) => request<SezEtichette>("POST", `${C}/etichette`, b),
   modificaEtichetta: (id: number, b: EtichettaCorpo) => request<SezEtichette>("PATCH", `${C}/etichette/${id}`, b),
+  /** D477: le etichette che una voce del catalogo porta, per id */
+  etichettePortate: (voce: number) => request<{ voce_id: number; etichette: number[] }>("GET", `${C}/etichette/portate/${voce}`),
+  impostaEtichettePortate: (voce: number, etichette_ids: number[]) =>
+    request<{ voce_id: number; etichette: number[] }>("PUT", `${C}/etichette/portate/${voce}`, { etichette_ids }),
   dotazioni: () => request<SezDotazioni>("GET", `${C}/dotazioni`),
   creaDotazione: (b: DotazioneCorpo & { nome: string }) => request<SezDotazioni>("POST", `${C}/dotazioni`, b),
   modificaDotazione: (id: number, b: DotazioneCorpo) => request<SezDotazioni>("PATCH", `${C}/dotazioni/${id}`, b),

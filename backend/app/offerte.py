@@ -6,6 +6,8 @@ niente) o rifiuta; chi la fa la ritira.
 - **Gli oggetti** si indicano per definizione e quantità. All'accettazione si prendono le copie di quella definizione
   dalla borsa di chi le dà (prima quelle non indossate); un PNG può dare dal catalogo (`dal_catalogo`, solo il
   Master), come «Dai», sia quando offre sia quando è a lui che si chiede. Le monete sono oggetti (D161): pagare è chiedere Corona ×4.
+- **Un'opera al posto della sua base** (D683): chi accetta può scegliere quali copie dà per ciò che gli è chiesto, anche
+  opere nate da quell'oggetto (app/al_posto.py). Senza una scelta partono solo le copie comuni.
 - **La missione** (solo il Master, a un PG): accettando, il PG la prende (nasce la sua partecipazione, D244).
 - **I doni** (D554, solo il Master, a un PG): voci del catalogo che non sono oggetti (una razza, un titolo, un talento,
   uno status…), date accettando con il `dai` del loro tipo (`richieste_catalogo.dai_voce`), come le ricompense di una
@@ -16,6 +18,8 @@ niente) o rifiuta; chi la fa la ritira.
 La condivisione di una partecipazione fra giocatori resta `missione_offerta` (D267)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -25,12 +29,13 @@ from sqlalchemy.orm import Session
 
 from . import portatore as PT
 from . import missioni as MS
-from . import oggetti, registro
+from . import al_posto, oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
 from . import calcolo, dopo_scambio, prezzi
-from .models import Character, Missione, Offerta, OffertaDono, OffertaVoce, Oggetto, Possedimento, User, Voce
+from .models import (Character, Missione, Movimento, Offerta, OffertaDono, OffertaVoce, Oggetto, Opera, Possedimento,
+                     User, Voce)
 
 NOTA_MAX = 300
 VOCI_MAX = 20
@@ -68,6 +73,21 @@ class VoceIn(BaseModel):
     oggetto_id: int
     quantita: int = Field(1, ge=1, le=oggetti.QUANTITA_MAX)
     dal_catalogo: bool = False
+
+
+class CopiaSceltaIn(al_posto.CopiaIn):
+    """D683: una copia che chi accetta dà per una voce chiesta (l'id della voce dell'offerta)."""
+    voce_id: int
+
+
+@dataclass(frozen=True)
+class VoceProposta:
+    """Una voce di ciò che passa: di chi offre (`lato`), che cosa e quante, e le copie scelte da chi le dà."""
+    lato: str  # «dai» o «chiedi», di chi offre
+    oggetto_id: int
+    quantita: int
+    dal_catalogo: bool = False
+    copie: tuple[al_posto.CopiaIn, ...] = ()
 
 
 class DonoIn(BaseModel):
@@ -186,7 +206,7 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
             if isinstance(da if v.lato == "dai" else a, Character) or user.role != "master":
                 raise OffertaNonValida("Dal catalogo dà solo un PNG, a nome del Master.")
         elif v.lato == "dai" and _ha(db, da, v.oggetto_id) < v.quantita:
-            raise OffertaNonValida(f"{_nome(da)} non ha {v.quantita} × «{_nome_oggetto(db, v.oggetto_id)}».")
+            raise OffertaNonValida(al_posto.manca(db, da, v.oggetto_id, v.quantita))
     o = Offerta(da_portatore_id=da.portatore_id, a_portatore_id=a.portatore_id,
                 missione_id=m.id if m else None, nota=dati.nota.strip(), stato=APERTA, autore_id=user.id,
                 creata_at=_ora(), al_prezzo=dati.al_prezzo, possedimento_id=dati.luogo_id,
@@ -255,24 +275,51 @@ def voci(db: Session, o: Offerta) -> list[OffertaVoce]:
     return list(db.scalars(select(OffertaVoce).where(OffertaVoce.offerta_id == o.id).order_by(OffertaVoce.id)))
 
 
-def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, note: list[str],
+def voci_scelte(db: Session, o: Offerta, copie: Sequence[CopiaSceltaIn] = ()) -> tuple[VoceProposta, ...]:
+    """**Che cosa passa davvero** (D683): le voci dell'offerta, con le copie scelte da chi accetta al posto di quelle
+    chieste. Ogni riga dice l'oggetto che passa, così prezzo, valore e registro sono i suoi. Le scelte si controllano qui,
+    prima di muovere qualcosa."""
+    righe, per = voci(db, o), {}
+    for c in copie:
+        per.setdefault(c.voce_id, []).append(c)
+    if set(per) - {v.id for v in righe if v.lato == "chiedi" and not v.dal_catalogo}:
+        raise OffertaNonValida("Le copie si scelgono solo per ciò che l'offerta chiede a chi accetta.")
+    out: dict[tuple, VoceProposta] = {}
+
+    def metti(v: OffertaVoce, oggetto_id: int, n: int, scelta: tuple = ()) -> None:
+        k = (v.lato, oggetto_id, bool(v.dal_catalogo))
+        x = out.get(k) or VoceProposta(v.lato, oggetto_id, 0, bool(v.dal_catalogo))
+        out[k] = replace(x, quantita=x.quantita + n, copie=x.copie + scelta)
+
+    a = a_di(db, o)
+    for v in righe:
+        prese = al_posto.scelte(db, a, v.oggetto_id, v.quantita, per.get(v.id, ()))
+        for ist, q in prese:
+            metti(v, ist.oggetto_id, q, (al_posto.CopiaIn(istanza_id=ist.id, quantita=q),))
+        if (resta := v.quantita - sum(q for _, q in prese)) > 0:
+            metti(v, v.oggetto_id, resta)
+    return tuple(out.values())
+
+
+def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: VoceProposta, note: list[str],
            causa: registro.Causa) -> None:
     verso = PT.corpo(verso)  # D590: offre e riceve una personalità, gli oggetti sono del corpo
     if v.dal_catalogo:
         oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
         return
-    if _ha(db, chi, v.oggetto_id) < v.quantita:
-        raise OffertaNonValida(f"{_nome(chi)} non ha {v.quantita} × «{_nome_oggetto(db, v.oggetto_id)}».")
-    oggetti.sposta_quantita(db, chi, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
+    # chi accetta legge il messaggio: le opere di chi offre non gliele si dicono
+    al_posto.sposta(db, chi, verso, v.oggetto_id, v.quantita, v.copie, note=note, causa=causa, aiuta=v.lato == "chiedi")
 
 
 def decidi(db: Session, user: User, o: Offerta, esito: str, *, prezzo_visto: float | None = None,
-           monete: dict[int, int] | None = None, resto_mancante_accettato: bool = False) -> list[str]:
+           monete: dict[int, int] | None = None, resto_mancante_accettato: bool = False,
+           copie: Sequence[CopiaSceltaIn] = ()) -> list[str]:
     """Accetta, rifiuta o rimanda (chi decide per il destinatario), ritira (chi decide per chi offre). Rimandata,
     l'offerta resta aperta (D554). Accettando, ciò che
     chi offre dà passa al destinatario e ciò che chiede passa a chi offre, e la missione si apre per il PG: tutto o
     niente (chi chiama annulla la transazione all'errore). Ritorna le note degli oggetti.
-    Un'offerta al prezzo accettata si esegue (D619: `scambi.esegui`, a cui vanno gli ultimi tre argomenti)."""
+    Un'offerta al prezzo accettata si esegue (D619: `scambi.esegui`, a cui vanno prezzo, monete e resto). `copie` = le
+    copie che chi accetta ha scelto di dare (D683); vuoto = le comuni."""
     if esito not in ESITI:
         raise OffertaNonValida(f"L'esito è uno fra {', '.join(ESITI)}.")
     if o.stato != APERTA:
@@ -290,18 +337,19 @@ def decidi(db: Session, user: User, o: Offerta, esito: str, *, prezzo_visto: flo
     if esito == "accetta":
         if o.al_prezzo:
             return _SCAMBI["esegui"](db, user, o, prezzo_visto=prezzo_visto, monete=monete,
-                                     resto_mancante_accettato=resto_mancante_accettato)[0]
+                                     resto_mancante_accettato=resto_mancante_accettato, copie=copie)[0]
         with registro.all_ora(db, _SCAMBI["ora"](db, da, a)):  # D617: l'ora è il presente di chi agisce
-            _accetta(db, user, o, da, a, note)
+            _accetta(db, user, o, da, a, note, copie)
     o.stato = {"accetta": "accettata", "rifiuta": "rifiutata", "ritira": "ritirata"}[esito]
     o.decisa_at = _ora()
     db.flush()
     return note
 
 
-def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portatore, note: list[str]) -> None:
+def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portatore, note: list[str],
+             copie: Sequence[CopiaSceltaIn] = ()) -> None:
     """Ciò che un'offerta non al prezzo muove quando viene accettata."""
-    righe = voci(db, o)
+    righe = voci_scelte(db, o, copie)
     # D609: l'offerta accettata è uno scambio avvenuto; i suoi movimenti lo indicano (luogo non detto, D6)
     avvenuto = (registro.apri_scambio(db, eseguito_da=user.id, offerta_id=o.id, agisce=da.portatore_id,
                                       controparte=a.portatore_id) if righe else None)
@@ -350,14 +398,41 @@ def _luogo_out(db: Session, o: Offerta) -> dict | None:
     return {"id": p.id, "nome": p.nome} if p is not None else None
 
 
+def date_al_posto(db: Session, o: Offerta) -> dict[int, list[dict]]:
+    """{id della base: le opere che chi ha accettato ha dato al suo posto [{oggetto_id, nome, qualita, quantita}]}, dai
+    movimenti dell'offerta (D683)."""
+    chieste = {v.oggetto_id for v in voci(db, o) if v.lato == "chiedi"}
+    righe = db.execute(select(Opera.base_id, Movimento.oggetto_id, Movimento.quantita)
+                       .join(Opera, Opera.oggetto_id == Movimento.oggetto_id)
+                       .where(Movimento.offerta_id == o.id, Movimento.a_portatore_id == PT.corpo(da_di(db, o)).portatore_id,
+                              Opera.base_id.in_(chieste), Movimento.oggetto_id.not_in(chieste))
+                       .order_by(Movimento.id)).all() if chieste else []
+    # ciò che chi offre aveva dato e un annullamento gli ha ridato non è una scelta di chi ha accettato
+    suoi = {v.oggetto_id for v in voci(db, o) if v.lato == "dai"}
+    righe = [r for r in righe if r[1] not in suoi]
+    q, fuori = al_posto.qualita(db, {x for _, x, _ in righe}), {}
+    for base, x, n in righe:
+        fuori.setdefault(base, []).append({"oggetto_id": x, "nome": _nome_oggetto(db, x), "qualita": q.get(x),
+                                           "quantita": n})
+    return fuori
+
+
 def out(db: Session, user: User, o: Offerta) -> dict:
     da, a = da_di(db, o), a_di(db, o)
-    righe = []
-    for v in voci(db, o):
+    righe, sue = [], voci(db, o)
+    qualita = al_posto.qualita(db, {v.oggetto_id for v in sue})
+    sceglie = o.stato == APERTA and _decide(user, a)  # D683: le opere le vede solo chi le può dare
+    date = date_al_posto(db, o) if o.stato == "accettata" else {}
+    for v in sue:
         ogg = db.get(Oggetto, v.oggetto_id)
         valore = oggetti.derivati(ogg)["valori"]["valore"] if ogg is not None else None
         righe.append({"id": v.id, "lato": v.lato, "oggetto_id": v.oggetto_id, "nome": _nome_oggetto(db, v.oggetto_id),
-                      "quantita": v.quantita, "dal_catalogo": v.dal_catalogo, "valore": valore})
+                      "quantita": v.quantita, "dal_catalogo": v.dal_catalogo, "valore": valore,
+                      "qualita": qualita.get(v.oggetto_id), "opere": [], "comuni": None,
+                      "date_al_posto": date.get(v.oggetto_id, []) if v.lato == "chiedi" else []})
+        if sceglie and v.lato == "chiedi" and not v.dal_catalogo:
+            righe[-1]["opere"] = al_posto.proponibili(db, a, v.oggetto_id)
+            righe[-1]["comuni"] = _ha(db, a, v.oggetto_id)
     m = db.get(Missione, o.missione_id) if o.missione_id is not None else None
     aperta = o.stato == APERTA
     regali = []

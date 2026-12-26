@@ -3816,7 +3816,6 @@ qui c'è solo il primo blocco. Revisione `0158`.
 - **I requisiti si controllano in un punto solo**, quando si indossa (`oggetti.indossa`): risponde 422 e dice che cosa manca. Il confronto è quello
   di D177 e D186.
 - **Una voce del catalogo non può concedere un'opera**, perché le opere non si esportano.
-- *Da fare.* Offerte e scambi non propongono ancora un'opera al posto della sua base (D683).
 - *Test.* `tests/test_opere.py`, `frontend/tests/opere.test.ts`.
 
 ---
@@ -3851,6 +3850,64 @@ Realizza **D687**; precisa D682-T e D686-T. Revisione `0160`.
   arma). Mettere o togliere un difetto la sposta (`opere.rarita_con_difetti`). Il difetto non dimezza più la potenza della sua promessa (A11).
 - **Un difetto su una promessa Scadente si rifiuta** quando la scrive il Master; nel lavoro la proposta dice «si rompe», e il Master può cambiare idea (D10).
 - *Test.* `tests/test_lavoro.py`, `tests/test_opere.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
+## D688-T — Come sono salvate le ricette e ciò che si sa fare
+
+Realizza **D644**, **D666**, **D668**, **D670** e **D688**; precisa D686-T. Tabelle approvate dall'autore il 26/12 ([spec](SPEC_CRAFTING_DATI.md)). Revisione `0161`.
+
+- **`conoscenza`** dice che cosa un portatore sa fare: un progetto (preset o ricetta) oppure un pezzo. La scrive solo `app/conoscenza.py`. Un pezzo porta
+  l'ambizione a cui chi lo sa l'ha risolto; vuota = gliel'ha insegnato qualcuno.
+- **Un pezzo è pronto** (`lavoro.pronto`) se chi lavora l'ha risolto con le sue mani, a qualunque grado, oppure se ne ha la ricetta ed è del mestiere (regola
+  `lavoro_grado_mestiere`, 4 nel seme). Un progetto si fa **col bottone** se se ne ha la ricetta e tutti i suoi pezzi sono pronti.
+- **Un pezzo pronto non ha passaggi**: ha i punti della qualità di base, la potenza di chi lo mette adesso, e il tempo di A26 all'ambizione a cui fu risolto.
+- **Col bottone non conferma nessuno**: escono tutti i materiali, passa il tempo, nasce l'oggetto. Se le potenze insieme superano il limite scendono tutte in
+  proporzione, perché il bottone riesce sempre (D667).
+- **Le copie di una ricetta sono lo stesso oggetto**: l'opera nasce la prima volta, resta sul progetto (`opera_id`) e non ha un autore. Se i pezzi non cambiano
+  niente esce l'oggetto del catalogo. Il Master può scegliere quale opera esce fra quelle nate da quel progetto.
+- **Il grado che un progetto chiede** si guarda nell'abilità del suo primo pezzo, che è la base (D669). Il programma ne consiglia uno, calcolato (A16).
+- **Ciò che riguarda la ricetta si cambia anche dopo il primo lavoro**; il resto del progetto no (D263).
+- **Il giocatore apre da sé un lavoro** con un progetto che il suo personaggio conosce e può usare; non vede gli altri. Il Master apre qualunque lavoro e può
+  fare un'eccezione a ciò che la ricetta chiede.
+- **Si impara quando il Master conferma**: ogni pezzo riuscito a mano, il preset del progetto, e l'abilità al grado I per chi non la aveva.
+- *Da confermare.* I numeri dell'opera di una ricetta scritta dal Master li fissa **chi preme il bottone per primo**: se è un apprendista, la spada resta
+  debole finché il Master non sceglie un'altra opera o la ritocca. Alternativa: li scrive chi crea la ricetta. Costo: un passo in più nel modulo.
+- *Test.* `tests/test_ricette.py`, `tests/test_lavoro.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
+## D689-T — Come un personaggio o un'arma tolgono i requisiti di un oggetto
+
+Realizza la parte di **D649** rimasta aperta; precisa D682-T. Usa D177, D186, D412 e D477. Revisione `0162`.
+
+- **Quanto contano i requisiti è una statistica derivata**, «Quota dei requisiti»: 100% di partenza, 0% = esente. La cambia un modificatore qualunque di una passiva o di uno status: `imposta 0` esenta, `somma −20` fa uno sconto. Vale per le statistiche e per il livello.
+- **Il Master esenta un personaggio** dandogli una passiva o uno status così. Per certi oggetti soltanto, anche uno solo, la riga vale «per gli oggetti con quell'etichetta» (D477): il bersaglio è l'oggetto da indossare.
+- **Ciò che un oggetto dà sulla quota vale solo per i suoi requisiti**, e si legge dalla definizione: l'arma lo fa prima di essere indossata. Il resto di ciò che dà continua a non contare per lui (D177). Per gli altri oggetti la riga tace, e la scheda dice perché. Ciò che ha consegnato per sempre è del personaggio e vale per tutti (D186).
+- **Il controllo resta in un punto solo** (`oggetti.indossa`), e l'esenzione persa segue la regola di sempre: ciò che è addosso resta, una volta tolto non si rimette.
+- **Il giocatore legge la quota e chi la cambia** nella scheda dell'oggetto. Un effetto nascosto resta senza nome (D53).
+- *Da confermare.* **Un anello non può esentare dai requisiti degli altri oggetti**, mentre la stessa passiva data da un titolo vale per tutti. Alternativa: vale
+  anche dall'anello, se la riga indica un'etichetta. Costo: poche righe.
+- *Test.* `tests/test_esenzioni_requisiti.py`, `frontend/tests/oggetti_b.test.ts`.
+
+---
+
+## D690-T — Come si sceglie un'opera al posto della sua base
+
+Realizza **D683**. Nessuna revisione: la scelta arriva con l'accettazione e non si salva.
+
+- **`app/al_posto.py` è il solo punto** che dice quali copie valgono come un oggetto (le sue e quelle delle opere con quella base) e che le prende. Lo usano offerte, scambi, pagamenti a scadenza e lavori.
+- **Chi accetta manda le copie scelte** per id. Il server controlla che siano sue, dell'oggetto giusto e non più di quelle chieste; il resto lo completano le copie comuni. Senza una scelta partono solo le comuni.
+- **La copia scelta passa per ciò che è**: valore, prezzo, costo e registro sono i suoi. Annullare la ridà, e lo scambio contrario la propone.
+- **In uno scambio al prezzo** l'opera si paga per il suo valore. Se il conguaglio si scosta da quello visto oltre `scambio_tolleranza`, risponde 409: chi compra non paga un prezzo che non ha visto. Per darla, chi la possiede fa una proposta con l'opera.
+- **Le opere che si possono scegliere le vede solo chi decide per chi dà.** Chi ha chiesto legge che cosa è passato, con nome e qualità, a offerta accettata.
+- **Un pagamento in oggetti** che non riesce resta una richiesta (D624): il Master indica le copie accettandola, come conferma il resto che manca (D616).
+- **Al banco** le copie scelte si mandano quando si apre il lavoro, si comincia un pezzo o si usa la ricetta; ogni copia esce con il costo del suo oggetto.
+- *Da confermare.* **Un'opera più cara in uno scambio già proposto non passa**: chi la possiede fa una proposta sua. Alternativa: chi compra conferma il prezzo nuovo
+  sulla stessa offerta. Costo: una tabella e un passo in più a schermo.
+- *Da confermare.* **In un pagamento a scadenza l'opera la sceglie il Master**, anche se paga un personaggio di un giocatore. Alternativa: la sceglie il giocatore.
+  Costo: una richiesta a lui prima di quella al Master.
+- *Test.* `tests/test_al_posto.py`, `frontend/tests/alPosto.test.ts`.
 
 ---
 

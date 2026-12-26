@@ -153,6 +153,11 @@ export function cosaBozza(b: BozzaModificatore, voc: VocabolarioMod | null): str
   return nome ? `Potenza di «${nome}»` : "Potenza dei miracoli";
 }
 
+/** La derivata che dice quanto contano i requisiti degli oggetti (D649): la sua etichetta è dell'oggetto da indossare. */
+export const QUOTA_REQUISITI = "requisiti";
+export const sugliOggetti = (b: Pick<BozzaModificatore, "bersaglio_tipo" | "derivata">): boolean =>
+  b.bersaglio_tipo === "derivata" && b.derivata === QUOTA_REQUISITI;
+
 /** «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Costo dell'azione (MP) −10»: la riga che si sta scrivendo,
  *  da leggere. È lo stesso testo che il server dà alle righe salvate. */
 export function testoBozza(b: BozzaModificatore, voc: VocabolarioMod | null): string {
@@ -166,7 +171,7 @@ export function testoBozza(b: BozzaModificatore, voc: VocabolarioMod | null): st
     : b.tipo === "somma" ? `${segno}${quanto}` : `${segno}${quanto}%`;
   // D477: «contro «Non-morto»», come il testo del server
   const contro = b.contro_etichetta_id != null
-    ? ` contro «${voc?.etichette?.find((e) => e.id === b.contro_etichetta_id)?.nome ?? `etichetta ${b.contro_etichetta_id}`}»` : "";
+    ? ` ${sugliOggetti(b) ? "per gli oggetti" : "contro"} «${voc?.etichette?.find((e) => e.id === b.contro_etichetta_id)?.nome ?? `etichetta ${b.contro_etichetta_id}`}»` : "";
   return `${cosaBozza(b, voc)} ${effetto}${contro}`;
 }
 

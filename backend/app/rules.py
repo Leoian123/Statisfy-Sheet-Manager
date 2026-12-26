@@ -514,6 +514,7 @@ def _da_riga(r: dict) -> dict:
 
 MALUS_STANCHEZZA = "malus_stanchezza"  # D646: quanto toglie al tiro ogni punto di fatica oltre la giornata
 RISCHIO_DIFETTO = "rischio_difetto"  # D647: la possibilità del difetto, per chi lavora
+QUOTA_REQUISITI = calcolo.QUOTA_REQUISITI  # D649: quanto conta un requisito degli oggetti, in percentuale
 ATTACCHI = "attacchi"  # la derivata «Attacchi per turno» (D679)
 # D681: i parametri di una formula che sono una regola del Master: {derivata: {parametro: regola}}. Vale la regola, non
 # il numero scritto nel catalogo
@@ -611,6 +612,18 @@ def derivata_esito(d: dict, c: dict, t: dict | None = None) -> dict:
             esiti_p = [*esiti_p, tetto["esito"]]
     return {"base": base, "grezza": grezza, "bonus": bonus, "valore": _cap(limite, esito["valore"]), "parametri": p,
             "esito": esito, "esiti_parametri": esiti_p, "contributi": k.termini, "tetto": tetto}
+
+
+def quota_requisiti(c: dict) -> tuple[float, list[str]]:
+    """**Quanto contano i requisiti di un oggetto** per la scheda `c`, in percentuale (D649): la derivata
+    `QUOTA_REQUISITI` con i suoi modificatori, mai sotto zero, e chi la cambia, da leggere («Dono del fabbro −20»). Un
+    effetto che il giocatore non vede resta senza nome (D53). Se il catalogo non ha la derivata, contano per intero."""
+    d = next((d for d in derived_defs() if d.get("key") == QUOTA_REQUISITI), None)
+    if d is None:
+        return 100.0, []
+    e = derivata_esito(d, c)
+    sp = calcolo.spiegazione_per(calcolo.spiega(*e["esiti_parametri"], e["esito"]), False) or {"applicati": []}
+    return max(0.0, num(e["valore"])), [f"{x['nome']} {x['effetto']}" for x in sp["applicati"]]
 
 
 def tetto_esito(d: dict, c: dict) -> dict | None:

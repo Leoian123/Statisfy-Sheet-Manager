@@ -74,7 +74,7 @@ from .portatore import e_portatore, Portatore
 from . import anello_commercio, calcolo, derivate, memo, rules
 from . import statistiche_fonte as SF
 from .models import (Abilita, Modificatore, PgAbilita, Risorsa,
-                     Statistica, Status, StatusIstanza, Voce)
+                     Statistica, Status, StatusIstanza, Voce, VoceFlag)
 
 
 TIPI = calcolo.TIPI
@@ -505,7 +505,7 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     contro = ""
     if r.get("contro_etichetta_id") is not None:  # D477
         nome = (nomi.get("etichetta") or {}).get(r.get("contro_etichetta_id")) or r.get("contro") or "un'etichetta"
-        contro = f" contro «{nome}»"
+        contro = f" per gli oggetti «{nome}»" if r.get("derivata") == rules.QUOTA_REQUISITI else f" contro «{nome}»"
     return f"{cosa} {effetto}{contro}"
 
 
@@ -689,7 +689,6 @@ def _statistica_modificata(db: Session, p: Portatore) -> list[dict]:
     nulla (D121: al posto della scelta provvisoria 2413)."""
     if not e_portatore(p):
         return []
-    from .models import VoceFlag  # import locale: solo qui
     usata = aliased(Voce)
     righe = db.execute(select(PgAbilita, Voce.nome, Abilita.vale_usando_id, usata.nome)
                        .join(Abilita, Abilita.voce_id == PgAbilita.abilita_id)
@@ -807,14 +806,98 @@ def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = N
 
 
 def _del_portatore(db: Session, p: Portatore, in_uso: frozenset[int] | None) -> list[dict]:
-    from . import statistiche_fonte  # import locale: D113 §3, le statistiche che le fonti danno (effetti permanenti)
+    # D113 §3: anche le statistiche che le fonti danno (effetti permanenti)
     mods = calcolo.nel_contesto([*_da_abilita(db, p), *_statistica_modificata(db, p),
-                                 *statistiche_fonte.del_portatore(db, p), *_da_status(db, p)], in_uso)
+                                 *SF.del_portatore(db, p), *_da_status(db, p)], in_uso)
     for m in mods:  # D112: una riga senza valore e senza un'intensità da chi concede l'abilità non dà nulla, mai
         if m.pop("senza_intensita", False):
             m["tace"] = SENZA_INTENSITA
     anello_commercio.zittisci(db, mods)  # D611: Commercio non legge mai il guadagno
+    _solo_dei_loro_oggetti(db, p, mods)
     return mods
+
+
+# ---------------------------------------------------------------- quanto contano i requisiti degli oggetti (D649)
+
+SOLO_SUO = "vale solo per i requisiti dell'oggetto che la concede"
+
+
+def sulla_quota(mods: Iterable[Mapping]) -> list:
+    """I modificatori della quota dei requisiti, del valore finale o di un parametro della sua formula."""
+    return [m for m in mods if m.get("bersaglio_tipo") == "derivata" and m.get("derivata") == rules.QUOTA_REQUISITI]
+
+
+def _solo_dei_loro_oggetti(db: Session, p: Portatore, mods: list[dict]) -> None:
+    """**Ciò che un oggetto dà sulla quota dei requisiti non tocca gli altri oggetti** (D177, D649): la riga tace e porta
+    `solo_suo`. Per i requisiti dell'oggetto che la dà la legge `quota_requisiti_di`. Una riga che il portatore ha
+    anche da un'altra fonte vale per tutti; ciò che un oggetto ha consegnato per sempre è del personaggio (D186)."""
+    righe = [m for m in sulla_quota(mods) if (m.get("origine") or {}).get("vincolata")
+             and m["origine"].get("fonte_id") is not None]
+    if not righe:
+        return
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    altrove = concessioni.vincolate_senza(db, p, "oggetto")
+    for m in righe:
+        if m["origine"].get("id") not in altrove:
+            m["tace"], m["solo_suo"] = SOLO_SUO, True
+
+
+def quota_requisiti_di(db: Session, oggetti: Iterable[Voce]) -> dict[int, list[dict]]:
+    """**Ciò che ogni oggetto fa ai propri requisiti** (D649): {id: [modificatori della quota]}, dalle passive e dagli
+    status che concede in modo vincolato, comunque li conceda (`concessioni.date_da`): si leggono dalla definizione,
+    perché prima di indossarlo il portatore non li ha ancora."""
+    from . import concessioni, dati_comportamento as DC, regole  # import locali: concessioni usa questo modulo
+
+    def leggi() -> frozenset[int]:
+        # le voci che toccano la quota, con una riga loro o con «Statistica modificata»: quasi sempre nessuna, e si
+        # legge una volta per sessione, prima di guardare ogni oggetto
+        did = derivate.id_di(db, rules.QUOTA_REQUISITI)
+        return frozenset() if did is None else frozenset(
+            [*db.scalars(select(Modificatore.voce_id).where(Modificatore.derivata_id == did)),
+             *DC.abilita_su(db, rules.QUOTA_REQUISITI)])
+    toccano = memo.di_sessione(db, ("modificatori.requisiti",), leggi, copia=False)
+    if not toccano:
+        return {}
+    out: dict[int, list[dict]] = {}
+    for v in oggetti:
+        date = concessioni.date_da(db, v)
+        mods: list[dict] = []
+        abilita = {t["oggetto_id"]: t for t in reversed(date["abilita"])}
+        if toccano & set(abilita):
+            forza = concessioni.intensita_di(db, {t["concessione_id"] for t in abilita.values()})
+            partenza = regole.valore(db, regole.INTENSITA_PARTENZA)
+            info = {a.voce_id: a for a in db.scalars(select(Abilita).where(Abilita.voce_id.in_(abilita)))
+                    if a.sottotipo == ABILITA_CON_MODIFICATORI}
+            con_flag = set(db.scalars(select(VoceFlag.voce_id).where(VoceFlag.voce_id.in_(info), VoceFlag.flag == FLAG_MODIFICA)))
+            dati = DC.di(db, con_flag) if con_flag else {}
+            righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id.in_(info)).order_by(Modificatore.id)))
+            etichette = _nomi_etichette(db, righe)
+            def porta(aid: int, r: dict) -> dict:
+                usando = info[aid].vale_usando_id
+                return {**r, "effetto": calcolo.PERMANENTE, "ordine": ["", r.get("id") or 0],
+                        "origine": {"tipo": "abilita", "id": aid, "nome": info[aid].voce.nome},
+                        "condizione": {"abilita_id": usando, "nome": db.get(Voce, usando).nome} if usando is not None else None}
+            for m in righe:
+                r = _riga_calcolo(m, etichette)
+                if m.valore is None:
+                    r["valore"] = calcolo.per_intensita(r, forza.get(abilita[m.voce_id]["concessione_id"], partenza))
+                mods.append(porta(m.voce_id, r))
+            for aid in sorted(con_flag):
+                for e in (dati.get(aid) or {}).get(FLAG_MODIFICA) or []:
+                    mods += [porta(aid, m) for m in calcolo.da_modifica(
+                        nome=info[aid].voce.nome, status_id=None, derivata=e.get("derivata"), statistica_id=e.get("statistica_id"),
+                        valore=forza.get(abilita[aid]["concessione_id"], partenza))]
+        status = {t["oggetto_id"]: t for t in reversed(date["status"])}
+        if status:
+            nomi = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(status))).all())
+            for sid, righe_s in per_status(db, status).items():
+                par = status[sid]["parametri"]
+                mods += calcolo.da_status(righe_s, nome=nomi.get(sid, ""), status_id=sid, stack=par.get("stack") or 1,
+                                          valore=par.get("valore") or 0)
+        mods = sulla_quota(mods)
+        if mods:
+            out[v.id] = mods
+    return out
 
 
 DERIVATA_EXP = "bonusExp"  # la derivata del Bonus EXP (app/ricompense.py)

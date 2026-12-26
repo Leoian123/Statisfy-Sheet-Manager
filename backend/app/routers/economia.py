@@ -21,6 +21,8 @@ dalle offerte al prezzo (`/api/offerte`, D619); qui sta ciò che si legge e l'an
   `DELETE /api/economia/scadenze/{id}` (la chiude: ciò che ha pagato resta nel registro),
   `POST /api/economia/scadenze/{id}/registra` → {scadenza, scatti, pagamento}: passa ciò che si deve per gli scatti
   che aspettano; ciò che non passa diventa una richiesta (D624).
+- `GET /api/economia/arretrati/{ticket_id}/opere` → solo il Master: le opere che chi paga può dare al posto dell'oggetto
+  dovuto, da indicare accettando la richiesta con modifiche (D683).
 """
 from __future__ import annotations
 
@@ -43,7 +45,7 @@ from ..accesso import e_suo, ids_suoi, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..errors import inviati
-from ..models import Character, Npc, Possedimento, Scambio, User
+from ..models import Character, Npc, Possedimento, Scambio, Ticket, User
 from .offerte import _errore, _png_visibili
 
 router = APIRouter(prefix="/api/economia", tags=["economia"])
@@ -283,3 +285,11 @@ def registra_scadenza(iid: int, _: User = Depends(require_master), db: Session =
     db.commit()
     return {"scadenza": SC.scadenza_out(db, IN.innesco(db, iid)), "scatti": out["scatti"],
             "pagamento": out["pagamento"]}
+
+
+@router.get("/arretrati/{tid}/opere", responses=RISP.forma(list[RISP.OperaAlPosto]))
+def opere_per_l_arretrato(tid: int, _: User = Depends(require_master), db: Session = Depends(get_db)):
+    t = db.get(Ticket, tid)
+    if t is None or t.decisione_tipo != SC.TIPO_DECISIONE:
+        raise HTTPException(404, "Richiesta non trovata.")
+    return SC.opere_per(db, t)

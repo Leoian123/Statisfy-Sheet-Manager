@@ -39,6 +39,13 @@ export function requisitiMancantiTesto(x: IstanzaOggetto): string {
   return (x.requisiti_mancanti ?? []).map((r) => `${r.codice} ${nf(r.attuale)} / ${nf(r.richiesto)}`).join(" · ");
 }
 
+/** D649: quanto contano i requisiti per chi porta la copia e perché, «Esente dai requisiti: Dono = 0»; "" se contano per intero. */
+export function quotaRequisitiTesto(x: IstanzaOggetto): string {
+  const q = x.requisiti_quota;
+  if (!q) return "";
+  return `${q.valore === 0 ? "Esente dai requisiti" : `Quota dei requisiti ${nf(q.valore)}%`}${q.perche.length ? `: ${q.perche.join(", ")}` : ""}`;
+}
+
 /** Il dettaglio di una copia, da leggere passandoci sopra (pacchetti B e C). */
 export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): string {
   const req = requisitiMancantiTesto(x);
@@ -48,6 +55,7 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
     x.slot?.length ? `Si indossa: ${slotTesto(x.slot, slot)}` : "",
     x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "",
     req ? `Non si può equipaggiare: ${req}` : "",
+    quotaRequisitiTesto(x),
     ...(x.concede ?? []).map((t) => `Dà: ${t}`),
     x.uso ? `Uso: ${x.uso.nome}${x.uso.grado != null ? ` · grado ${x.uso.grado}` : ""}${x.uso.consuma ? " · consuma 1" : ""} · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}` : "",
     x.peso != null ? `Peso ${nf(x.peso)} kg` : "",

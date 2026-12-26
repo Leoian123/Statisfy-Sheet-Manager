@@ -15,6 +15,8 @@ moneta di conto, o un oggetto), quanto per volta (`quantita`), ogni quanto (`ogn
 - **Chi non può pagare** (D624): si pagano le rate intere che riesce a pagare; per il resto nulla si muove e nasce una
   **richiesta** al Master (tipo `pagamento`, D13) con quanto manca e perché. **La richiesta aperta è l'arretrato**:
   accettata paga adesso, accettata modificata paga un altro importo, rifiutata è condonata. Nessun interesse.
+- **Un'opera al posto della sua base** (D683): se si paga in oggetti, passano solo le copie comuni; accettando
+  l'arretrato il Master può indicare le copie scelte da chi paga (`copie`, app/al_posto.py).
 - **Il resto che manca** (D615, D616): alla registrazione nessuno lo conferma. Il pagamento non avviene e va nella
   richiesta; il Master la accetta dicendo che il resto mancante va bene (`resto_mancante_accettato`).
 - **Il residuo** (D625): ogni pagamento lo abbassa di ciò che è passato; a zero la scadenza è finita e le sue
@@ -36,7 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, decisioni, dopo_scambio, oggetti, presenti, prezzi, registro, tempo, valute
+from . import al_posto, catalogo, decisioni, dopo_scambio, oggetti, presenti, prezzi, registro, tempo, valute
 from . import inneschi as IN
 from . import portatore as PT
 from .models import Character, Innesco, Possedimento, Scambio, Seggio, Ticket, User
@@ -162,9 +164,11 @@ def _puo(db: Session, da: Lato, oggetto_id: int | None) -> Fraction | None:
 
 
 def _esegui(db: Session, importo: Fraction, da: Lato, a: Lato, oggetto_id: int | None, *, testo: str,
-            innesco_id: int | None = None, ticket_id: int | None = None, resto_ok: bool = False) -> Scambio:
+            innesco_id: int | None = None, ticket_id: int | None = None, resto_ok: bool = False,
+            copie: list[al_posto.CopiaIn] = (), aiuta: bool = False) -> Scambio:
     """**Il pagamento**: `importo` passa da chi paga a chi incassa, tutto o niente, in uno scambio. `NonPagato` con il
-    motivo se non può avvenire, e allora nulla si è mosso."""
+    motivo se non può avvenire, e allora nulla si è mosso. `copie` = quelle scelte per chi paga (D683); con `aiuta` il
+    motivo dice se ha opere da scegliere (lo legge solo il Master: nella richiesta lo leggerebbe anche chi incassa)."""
     for x in (da, a):
         if x.senza_cassa:
             raise NonPagato(f"{x.luogo.nome} non ha un tesoriere: non ha una cassa (D612).")
@@ -172,13 +176,16 @@ def _esegui(db: Session, importo: Fraction, da: Lato, a: Lato, oggetto_id: int |
         raise NonPagato("Un pagamento ha almeno una parte: chi paga o chi incassa.")
     if da.chi is not None and a.chi is not None and PT.corpo(da.chi).portatore_id == PT.corpo(a.chi).portatore_id:
         raise NonPagato(f"Chi paga e chi incassa sono la stessa borsa ({da.chi.name}).")
+    if copie and (oggetto_id is None or da.chi is None):
+        raise NonPagato("Le copie si scelgono solo quando un personaggio paga con un oggetto.")
     if oggetto_id is not None:
         if importo.denominator != 1:
             raise NonPagato("Le copie di un oggetto si contano con numeri interi.")
         ha = _puo(db, da, oggetto_id)
-        if ha is not None and ha < importo:
+        if ha is not None and ha < importo and not copie:
             raise NonPagato(f"{da.chi.name} non ha abbastanza: ha {valute.testo(ha)} × «{_cosa(db, oggetto_id)}», "
-                            f"ne servono {valute.testo(importo)}.")
+                            f"ne servono {valute.testo(importo)}."
+                            + (al_posto.suggerimento(db, da.chi, oggetto_id) if aiuta else ""))
     else:
         try:
             piano = valute.anteprima(db, da.chi, a.chi, importo)
@@ -195,7 +202,8 @@ def _esegui(db: Session, importo: Fraction, da: Lato, a: Lato, oggetto_id: int |
     try:
         # D610: una copia vale quanto sul mercato del luogo; le monete quanto le conta il pagamento, la definizione
         valuta = {o.voce_id for o in oggetti.oggetti_valuta(db)}
-        merce = [oggetto_id] if oggetto_id is not None and oggetto_id not in valuta else []
+        passa = {i.oggetto_id for i, _ in al_posto.scelte(db, da.chi, oggetto_id, int(importo), copie)} if copie else set()
+        merce = sorted(({oggetto_id} - {None} | passa) - valuta)
         with db.begin_nested(), registro.all_ora(db, _ora(db, da, a)), \
                 registro.al_mercato(db, prezzi.valori_nel(db, luogo, merce)):
             s = registro.apri_scambio(
@@ -210,9 +218,9 @@ def _esegui(db: Session, importo: Fraction, da: Lato, a: Lato, oggetto_id: int |
             elif da.chi is None:
                 oggetti.dai(db, PT.corpo(a.chi), oggetto_id, int(importo), causa=causa)
             elif a.chi is None:
-                oggetti.togli_quantita(db, da.chi, oggetto_id, int(importo), causa=causa)
+                al_posto.togli(db, da.chi, oggetto_id, int(importo), copie, causa=causa)
             else:
-                oggetti.sposta_quantita(db, da.chi, a.chi, oggetto_id, int(importo), causa=causa)
+                al_posto.sposta(db, da.chi, a.chi, oggetto_id, int(importo), copie, causa=causa)
             dopo_scambio.concludi(db, s)  # D610, D611
     except (valute.PagamentoNonValido, oggetti.OggettoNonValido) as e:
         raise NonPagato(str(e)) from None
@@ -234,7 +242,7 @@ class ParteIn(BaseModel):
 class ContenutoPagamento(BaseModel):
     """Un pagamento che non è avvenuto (D624): chi paga e chi incassa (vuoto = il mondo), che cosa (`oggetto_id`
     vuoto = monete), quanto manca, la scadenza da cui viene e perché non è avvenuto. Chi decide può confermare il
-    resto che manca (D616)."""
+    resto che manca (D616) e, se si paga in oggetti, indicare le copie scelte da chi paga, anche opere (D683)."""
     model_config = ConfigDict(extra="forbid")
     innesco_id: int | None = None
     da: ParteIn | None = None
@@ -242,6 +250,7 @@ class ContenutoPagamento(BaseModel):
     oggetto_id: int | None = None
     importo: float = Field(gt=0, le=IN.VALORE_MAX)
     resto_mancante_accettato: bool = False
+    copie: list[al_posto.CopiaIn] = Field(default_factory=list, max_length=al_posto.SCELTE_MAX)
     testo: str = Field("", max_length=IN.TESTO_MAX)
     motivo: str = Field("", max_length=600)
 
@@ -325,12 +334,25 @@ def _esegui_richiesta(db: Session, tk: Ticket, c: ContenutoPagamento) -> dict:
         s = _esegui(db, importo, da, a, c.oggetto_id, testo=f"{c.testo or 'Pagamento'} (arretrato): {da.nome} paga "
                                                              f"a {a.nome}",
                     innesco_id=i.id if i is not None else None, ticket_id=tk.id,
-                    resto_ok=c.resto_mancante_accettato)
+                    resto_ok=c.resto_mancante_accettato, copie=c.copie, aiuta=True)
     except NonPagato as e:
         raise decisioni.DecisioneNonValida(f"Il pagamento non può avvenire: {e}") from None
     if i is not None:
         _abbassa(db, i, importo, salvo=tk)
     return {"pagato": float(importo), "scambio_id": s.id}
+
+
+def opere_per(db: Session, tk: Ticket) -> list[dict]:
+    """Le opere che chi paga può dare al posto dell'oggetto dovuto (D683), per il Master che decide la richiesta; vuoto
+    se si paga in monete o dal mondo."""
+    c = ContenutoPagamento.model_validate(tk.contenuto or {})
+    if c.oggetto_id is None or c.da is None:
+        return []
+    try:
+        chi = _lato(db, c.da.tipo, c.da.id).chi
+    except NonPagato:
+        return []
+    return al_posto.proponibili(db, chi, c.oggetto_id) if chi is not None else []
 
 
 decisioni.registra(TIPO_DECISIONE, ContenutoPagamento, _esegui_richiesta)

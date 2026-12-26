@@ -1,6 +1,6 @@
 # Spec: come si salva il crafting (26/12)
 
-Stato: **tabelle approvate dall'autore il 26/12**. Costruiti due blocchi: opere, qualità e requisiti che vietano (D682-T); pezzi, progetti e lavoro (D686-T). Restano la conoscenza, il bottone e la richiesta di approvazione. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
+Stato: **tabelle approvate dall'autore il 26/12**. Costruiti tre blocchi: opere, qualità e requisiti che vietano (D682-T); pezzi, progetti e lavoro (D686-T); conoscenza e bottone (D688-T). Resta la richiesta di approvazione. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
 stanno i dati. Dove una colonna viene da una regola, la decisione è citata; il resto è proposta.
 
 ## In breve
@@ -160,4 +160,4 @@ un'abilità (D645).
 3. ~~L'elenco del §3 basta?~~ **Sì** (D684).
 4. **Anche il bottino modificato, dopo l'MVP, è un oggetto nuovo?** *Ipotesi: sì: così il pezzo si costruisce una volta sola.* Non ferma il nucleo.
 
-Le due regole ancora aperte del flusso (§11: fino a dove vale un pezzo pronto, come nasce un'abilità che non si ha) non cambiano queste tabelle.
+Le due regole che il flusso lasciava aperte (fino a dove vale un pezzo pronto, come nasce un'abilità che non si ha) sono chiuse da D688 e non cambiano queste tabelle.

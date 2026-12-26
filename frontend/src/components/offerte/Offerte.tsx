@@ -11,9 +11,11 @@
 import { useCallback, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import { missioniApi } from "../../api/missioni";
-import { offerteApi, type DestinatariOfferta, type EsitoOfferta, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
+import { offerteApi, type DestinatariOfferta, type AccettaCorpo, type EsitoOfferta, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
 import { aggiungiDono, doniTesto, opzioniDoni, togliDono, type DonoScelto, type VoceDono } from "../../lib/offerteDoni";
+import { conQualita, copieScelte, testoAlPosto, type SceltaOpere } from "../../lib/alPosto";
 import { SceltaRicerca } from "../SceltaRicerca";
+import { AlPosto } from "./AlPosto";
 import { oggettiApi } from "../../api/oggetti";
 import type { Character } from "../../api/types";
 import { usePolling } from "../../lib/usePolling";
@@ -30,14 +32,15 @@ const daChiave = (k: string): Parte | null => {
 
 /** «2 × Corona» … con il valore in corone, se l'oggetto lo dice */
 function vociTesto(vv: VoceOfferta[]): string {
-  return vv.map((v) => `${v.quantita} × ${v.nome}${v.dal_catalogo ? " (dal catalogo)" : ""}`).join(", ");
+  return vv.map((v) => [`${v.quantita} × ${conQualita(v)}${v.dal_catalogo ? " (dal catalogo)" : ""}`, testoAlPosto(v.date_al_posto)].filter(Boolean).join(" → ")).join(", ");
 }
 function valoreDi(vv: VoceOfferta[]): number | null {
   if (!vv.length || vv.some((v) => v.valore == null)) return null;
   return vv.reduce((s, v) => s + (v.valore ?? 0) * v.quantita, 0);
 }
 
-function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: EsitoOfferta) => void }) {
+function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: EsitoOfferta, altro?: AccettaCorpo) => void }) {
+  const [scelte, setScelte] = useState<Record<number, SceltaOpere>>({});  // D683: le opere date al posto di ciò che è chiesto
   const dai = o.voci.filter((v) => v.lato === "dai"), chiedi = o.voci.filter((v) => v.lato === "chiedi");
   const vd = valoreDi(dai), vc = valoreDi(chiedi);
   return (
@@ -50,11 +53,15 @@ function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: Es
       {o.doni.length > 0 && <div className="small">Dà anche: {doniTesto(o.doni)}</div>}
       {o.missione && <div className="small">Missione: <b>{o.missione.titolo}</b></div>}
       {chiedi.length > 0 && <div className="small">Chiede: {vociTesto(chiedi)}{vc != null && <span className="xs muted"> · vale {nf(vc)}</span>}</div>}
+      {/* al prezzo si sceglie in Economia, dove si legge quanto costa */}
+      {o.puoi.decidere && !o.al_prezzo && chiedi.map((v) => v.id != null && (
+        <AlPosto key={v.id} nome={v.nome ?? ""} servono={v.quantita} comuni={v.comuni} opere={v.opere ?? []} scelta={scelte[v.id] ?? {}}
+          onScelta={(s) => setScelte((x) => ({ ...x, [v.id as number]: s }))} />))}
       {o.nota && <div className="xs muted">«{o.nota}»</div>}
       {(o.puoi.decidere || o.puoi.ritirare) && (
         <div className="row off-azioni">
           {o.puoi.decidere && <>
-            <button type="button" className="btn primary tv-mini" onClick={() => onDecidi(o, "accetta")}>Accetta</button>
+            <button type="button" className="btn primary tv-mini" onClick={() => onDecidi(o, "accetta", { copie: copieScelte(chiedi, scelte) })}>Accetta</button>
             <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "rifiuta")}>Rifiuta</button>
             <button type="button" className="btn ghost tv-mini" title="Ci pensi: l'offerta resta aperta" onClick={() => onDecidi(o, "rimanda")}>Rimanda</button></>}
           {o.puoi.ritirare && <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "ritira")}>Ritira</button>}
@@ -136,7 +143,7 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
     const m = new Map<number, Scelta>();
     for (const o of pg?.oggetti ?? []) {
       const s = m.get(o.oggetto_id);
-      m.set(o.oggetto_id, { id: o.oggetto_id, nome: o.nome, max: (s?.max ?? 0) + o.quantita });
+      m.set(o.oggetto_id, { id: o.oggetto_id, nome: conQualita({ nome: o.nome, qualita: o.opera?.qualita?.nome }), max: (s?.max ?? 0) + o.quantita });
     }
     return [...m.values()].sort((x, y) => x.nome.localeCompare(y.nome));
   }, [pg?.oggetti]);
@@ -162,10 +169,10 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
     } catch (er) { setErr(errorText(er)); }
   }
 
-  async function decidi(o: Offerta, esito: EsitoOfferta) {
+  async function decidi(o: Offerta, esito: EsitoOfferta, altro?: AccettaCorpo) {
     setErr(null);
     try {
-      const r = await offerteApi.decidi(o.id, esito);
+      const r = await offerteApi.decidi(o.id, esito, altro);
       toast("OFFERTA", [esito === "rimanda" ? `${o.da.nome} → ${o.a.nome}: rimandata.` : `${o.da.nome} → ${o.a.nome}: ${r.stato}.`, ...r.note.slice(0, 4)], { gold: esito === "accetta" });
       leggi();
       if (esito === "accetta") onCambio?.();

@@ -17,7 +17,8 @@ e ciò che un oggetto fa (pacchetto B).
   definizione e le occupa tutte; ciò che occupava uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
   caso «due mani»: un'arma a due mani è un'alternativa con due slot.
 - **I requisiti** (D649) vietano di indossare: `indossa` si ferma se ne manca uno (`requisiti_mancanti`). Ciò che è già
-  indossato resta addosso anche se poi un requisito viene meno.
+  indossato resta addosso anche se poi un requisito viene meno. Quanto contano lo dice la derivata «Quota dei
+  requisiti»: una passiva o uno status la abbassa fino a 0, cioè esente (`requisiti_per`).
 - **Le opere** (D682) sono oggetti con la loro riga in `opera` (app/opere.py): qui si copia la definizione di partenza
   (`copia_per_opera`) e si porta una copia su un'opera nuova (`trasforma`). L'elenco del catalogo non le comprende.
 - **L'oggetto è una fonte** (D113, D164, D135, D136), con lo stesso meccanismo di titoli, classi e dei: ciò che
@@ -51,7 +52,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
-from . import catalogo, concessioni, memo, registro, rules
+from . import calcolo, catalogo, concessioni, etichette, memo, registro, rules
 from . import lettura_opere as LO
 from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
                      Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot, Opera,
@@ -799,19 +800,21 @@ def quante(db: Session, p: Portatore, oggetto_id: int) -> int:
     return sum(i.quantita for i in copie_di(db, p, oggetto_id))
 
 
-def _giro(db: Session, p: Portatore, oggetto_id: int, n: int) -> list[tuple[OggettoIstanza, int | None]]:
+def _giro(db: Session, p: Portatore, oggetto_id: int, n: int,
+          gia: dict[int, int] | None = None) -> list[tuple[OggettoIstanza, int | None]]:
     """Da quali istanze escono `n` copie, e quante da ciascuna (vuoto = tutta l'istanza). Se non bastano, errore: non
-    si è ancora mosso nulla."""
+    si è ancora mosso nulla. `gia` = quante ne sono già impegnate, per id (chi dà le ha scelte: app/al_posto.py)."""
     n = _quantita(n)
-    copie = copie_di(db, p, oggetto_id)
-    ha = sum(i.quantita for i in copie)
+    gia = gia or {}
+    copie = [i for i in copie_di(db, p, oggetto_id) if i.quantita > gia.get(i.id, 0)]
+    ha = sum(i.quantita - gia.get(i.id, 0) for i in copie)
     if ha < n:
         raise OggettoNonValido(f"{p.name} non ha {n} × «{catalogo.nome(db, oggetto_id)}»: ne ha {ha}.")
     out, resta = [], n
     for ist in copie:
         if resta <= 0:
             break
-        q = min(resta, ist.quantita)
+        q = min(resta, ist.quantita - gia.get(ist.id, 0))
         out.append((ist, q if q < ist.quantita else None))
         resta -= q
     return out
@@ -860,7 +863,8 @@ def di(db: Session, p: Portatore) -> list[dict]:
     durabilita_max, alternativa, indossata: [slot] (vuota = nella borsa), slot: le alternative della definizione,
     impilabile, peso, valore, opera (com'è riuscita, D665; vuoto se non è un'opera), categorie: [id], categorie_nomi: [{id, nome}] (per la scheda dell'oggetto),
     rarita, rarita_id, rarita_nome, archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
-    richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; vietano di indossarla, D649), concede
+    richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; vietano di indossarla, D649), requisiti_quota ({valore, perche}: quanto
+    contano i requisiti per lui, se non contano per intero), concede
     (i testi di ciò che dà, D113), uso ({abilita_id, nome, consuma, vale_se, usabile: lo stato lo permette adesso}
     oppure vuoto)}]. Nome e dati si leggono adesso dalla definizione (D1): l'istanza non ne copia nulla."""
     righe = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
@@ -868,7 +872,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     ids = {r.oggetto_id for r in righe}
     alt = alternative_di(db, ids)
     cat = _per_definizione(db, OggettoCategoria, "categoria_id", sorted(ids))
-    mancanti = requisiti_mancanti(db, p, ids)
+    requisiti = requisiti_per(db, p, ids)
     from . import concessioni, statistiche_fonte as SF  # import locale: concessioni registra questo modulo come fonte
     conc, stat = concessioni.di_fonti(db, ids), SF.di_fonti(db, ids)
     nate = LO.di(db, ids, master=False)
@@ -893,7 +897,8 @@ def di(db: Session, p: Portatore) -> list[dict]:
                     "categorie_nomi": [{"id": c, "nome": nomi_cat.get(c, "?")} for c in sorted(cat.get(o.voce_id, []))],
                     "rarita": o.rarita, "rarita_id": o.rarita_id, "rarita_nome": rules.rarita_nome(o.rarita) if o.rarita else "",
                     "archiviato": o.voce.stato == "archiviata",
-                    "requisiti_mancanti": mancanti.get(o.voce_id, []),
+                    "requisiti_mancanti": (requisiti.get(o.voce_id) or {}).get("mancanti", []),
+                    "requisiti_quota": _quota_out(requisiti.get(o.voce_id)),
                     "concede": [*(s["testo"] for s in stat.get(o.voce_id, [])),
                                 *(c["testo"] for c in conc.get(o.voce_id, []))],
                     "uso": uso, "opera": nate.get(o.voce_id)})
@@ -1167,7 +1172,7 @@ def indossa(db: Session, istanza_id: int, alternativa: int | None = None, *,
     prima che ha tutti gli slot liberi, altrimenti la prima). L'istanza occupa **tutti** gli slot dell'alternativa;
     ogni altra istanza del portatore che occupa uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
     caso «due mani» (D6): un'arma a due mani è un'alternativa con due slot. **Chi non ha i requisiti non
-    la indossa** (D649), nemmeno se lo chiede il Master: abbassa i requisiti dell'oggetto. Le concessioni seguono (D164). Ritorna le istanze tolte di dosso."""
+    la indossa** (D649), nemmeno se lo chiede il Master: abbassa i requisiti dell'oggetto, o ne rende esente lui (`requisiti_per`). Le concessioni seguono (D164). Ritorna le istanze tolte di dosso."""
     ist = istanza_esistente(db, istanza_id)
     p = portatore_di(db, ist)
     nome = ist.oggetto.voce.nome
@@ -1255,6 +1260,11 @@ def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.C
 
 # ---------------------------------------------------------------- i requisiti (D649)
 
+def _quota_out(r: dict | None) -> dict | None:
+    """Quanto contano i requisiti per chi porta la copia, da mostrare: vuoto se contano per intero o non ce ne sono."""
+    return {"valore": r["quota"], "perche": r["perche"]} if r and r["quota"] != 100 else None
+
+
 def _manca(db: Session, p: Portatore, oggetto_id: int) -> str:
     """I requisiti che mancano, da leggere («STR 15 su 35 · Livello 3 su 5»); vuoto se li ha tutti."""
     return " · ".join(f"{r['codice']} {r['attuale']} su {r['richiesto']}"
@@ -1263,50 +1273,70 @@ def _manca(db: Session, p: Portatore, oggetto_id: int) -> str:
 
 def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list[dict]]:
     """**I requisiti che il portatore non raggiunge**, per definizione: {id: [{statistica_id, codice, richiesto,
-    attuale}]}. Il totale è quello della scheda (la funzione unica, con ogni modificatore che il portatore ha) **senza
-    ciò che dà l'oggetto stesso** (D177: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25); il
-    livello è una riga con `statistica_id` vuoto e codice «Livello». Chi ne ha anche uno solo non indossa l'oggetto
-    (D649, `indossa`). Una statistica che il portatore non ha vale 0."""
+    attuale}]} (`requisiti_per`). Chi ne ha anche uno solo non indossa l'oggetto (D649, `indossa`)."""
+    return {oid: r["mancanti"] for oid, r in requisiti_per(db, p, oggetto_ids).items() if r["mancanti"]}
+
+
+def requisiti_per(db: Session, p: Portatore, oggetto_ids) -> dict[int, dict]:
+    """**I requisiti di ogni oggetto per quel portatore**: {id: {mancanti: [{statistica_id, codice, richiesto,
+    attuale}], quota, perche}}, solo per gli oggetti che ne hanno. Il totale è quello della scheda (la funzione unica,
+    con ogni modificatore che il portatore ha) **senza ciò che dà l'oggetto stesso** (D177: un guanto +5 STR che chiede
+    STR 30 non è raggiunto con STR 25); il livello è una riga con `statistica_id` vuoto e codice «Livello». Una
+    statistica che il portatore non ha vale 0.
+    **La quota** (D649) dice quanto contano i requisiti, livello compreso, in percentuale: 100, meno (o più) ciò che la
+    cambia; a 0 il portatore è esente. `perche` = chi la cambia, da leggere."""
     ids = sorted({i for i in oggetto_ids if i is not None})
     if not ids:
         return {}
     req = _per_definizione(db, OggettoRequisito, None, ids)
-    livelli = {o.voce_id: o.livello_richiesto for o in db.scalars(select(Oggetto).where(Oggetto.voce_id.in_(ids)))
-               if o.livello_richiesto is not None}
-    if not req and not livelli:
+    chiedono = {o.voce_id: o for o in db.scalars(select(Oggetto).where(Oggetto.voce_id.in_(ids)))
+                if o.livello_richiesto is not None or o.voce_id in req}
+    if not chiedono:
         return {}
     totali: dict[int, dict[int, float]] = {}  # {oggetto: {statistica: totale senza ciò che quell'oggetto dà}}
-    if req and e_portatore(p):
-        from . import modificatori as MOD, rules, statistiche  # import locale: il calcolo della scheda
+    quote: dict[int, tuple[float, list[str]]] = {}
+    if e_portatore(p):
+        from . import modificatori as MOD, statistiche  # import locale: il calcolo della scheda
         righe_stat, mods = statistiche.del_portatore(db, p), MOD.del_portatore(db, p)
+        della_quota = MOD.sulla_quota(mods)
+        mods = [m for m in mods if m not in della_quota] if della_quota else mods
+        di_tutti = [m for m in della_quota if not m.get("solo_suo") and m.get("tace") != MOD.SENZA_INTENSITA]
+        suoi = MOD.quota_requisiti_di(db, [o.voce for o in chiedono.values()])
+        portate = etichette.portate(db, list(chiedono)) if di_tutti or suoi else {}
+        dell_oggetto = {(m.get("origine") or {}).get("fonte_id") for m in mods if (m.get("origine") or {}).get("vincolata")}
 
-        def senza(oid: int | None) -> dict[int, float]:
+        def calcola(oid: int | None, quota: list[dict]) -> tuple[dict, tuple[float, list[str]]]:
             # D177: il confronto si fa senza i contributi dell'oggetto di cui si guardano i requisiti: le righe che
             # valgono perché il portatore ha quell'oggetto (vincolate, con l'oggetto come fonte). Ciò che l'oggetto
-            # ha già consegnato (non vincolato) è del personaggio (D80) e conta
+            # ha già consegnato (non vincolato) è del personaggio (D80) e conta. La quota è a parte: ciò che un
+            # oggetto dice dei requisiti vale per i suoi, e solo per i suoi (D649)
             tenuti = [m for m in mods if not ((m.get("origine") or {}).get("fonte_id") == oid
                                               and (m.get("origine") or {}).get("vincolata"))] if oid else mods
-            scheda = rules.con_modificatori({"stats": righe_stat}, tenuti)
-            return {r["stat_id"]: rules.num(rules.stat_total(r)) for r in scheda["stats"] if r.get("stat_id") is not None}
-        dell_oggetto = {(m.get("origine") or {}).get("fonte_id") for m in mods if (m.get("origine") or {}).get("vincolata")}
-        tutti = senza(None)
-        totali = {oid: senza(oid) if oid in dell_oggetto else tutti for oid in req}
+            scheda = rules.con_modificatori({"stats": righe_stat}, [*tenuti, *quota])
+            return ({r["stat_id"]: rules.num(rules.stat_total(r)) for r in scheda["stats"] if r.get("stat_id") is not None},
+                    rules.quota_requisiti(scheda))
+        tutti = calcola(None, [])
+        for oid in chiedono:
+            # D477: una riga «contro un'etichetta» vale per gli oggetti che la portano
+            quota = calcolo.nel_contesto([*di_tutti, *suoi.get(oid, [])], None, portate.get(oid, []))
+            totali[oid], quote[oid] = calcola(oid, quota) if quota or oid in dell_oggetto else tutti
     codici = {s.voce_id: s.codice for s in db.scalars(select(Statistica).where(
         Statistica.voce_id.in_({r.statistica_id for rr in req.values() for r in rr})))} if req else {}
     livello = getattr(p, "level", None)
-    livello = getattr(p, "livello", 0) if livello is None else livello
-    out: dict[int, list[dict]] = {}
-    for oid in ids:
+    livello = (getattr(p, "livello", 0) if livello is None else livello) or 0
+    out: dict[int, dict] = {}
+    for oid in sorted(chiedono):
+        quota, perche = quote.get(oid, (100.0, []))
         righe = []
-        if oid in livelli and (livello or 0) < livelli[oid]:
-            righe.append({"statistica_id": None, "codice": "Livello", "richiesto": livelli[oid], "attuale": livello or 0})
-        for r in sorted(req.get(oid, []), key=lambda r: r.statistica_id):
-            attuale = totali.get(oid, {}).get(r.statistica_id, 0)
-            if attuale < r.valore:
+        voluto = chiedono[oid].livello_richiesto
+        if voluto is not None and livello < (serve := math.ceil(round(voluto * quota / 100, 6))):
+            righe.append({"statistica_id": None, "codice": "Livello", "richiesto": serve, "attuale": livello})
+        for r in sorted(req.get(oid, []), key=lambda r: r.statistica_id) if quota else ():
+            attuale, serve = totali.get(oid, {}).get(r.statistica_id, 0), round(r.valore * quota / 100, 6)
+            if attuale < serve:
                 righe.append({"statistica_id": r.statistica_id, "codice": codici.get(r.statistica_id, ""),
-                              "richiesto": _pulito(r.valore), "attuale": _pulito(float(attuale))})
-        if righe:
-            out[oid] = righe
+                              "richiesto": _pulito(serve), "attuale": _pulito(float(attuale))})
+        out[oid] = {"mancanti": righe, "quota": _pulito(quota), "perche": perche}
     return out
 
 
@@ -1336,7 +1366,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     if not righe:
         return []
     from . import abilita as AB, mech as MECH, tipi_danno as TD, uso as USO  # import locale: il motore e le abilità
-    from . import calcolo, modificatori as MOD, pg_abilita as PA
+    from . import modificatori as MOD, pg_abilita as PA
     tab = AB.tabella(db)
     # D86, D182: i modificatori del portatore, letti una volta: quelli che lo scontro non ricalcola da solo (`fissi`)
     # danno gli usi per ricarica dell'uso e la potenza di un miracolo; la Fede si legge solo se c'è un miracolo

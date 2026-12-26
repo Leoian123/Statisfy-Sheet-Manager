@@ -1,7 +1,7 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0160). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5983.
-I test sono in `backend/tests/test_lavoro.py`.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0162). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989.
+I test sono in `backend/tests/test_lavoro.py` e `test_ricette.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
 
@@ -22,7 +22,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Un passaggio costa **tempo e fatica**, solo a chi lo fa. Oltre ciò che si regge in un giorno ci si ferma, si dorme e si riprende, o si insiste con un malus (D646, D668). — test: `test_lavoro.py::test_tired_you_stop_push_on_or_sleep`
 - Il malus di stanchezza e la possibilità di un difetto li cambiano un talento o una statistica (D412, D647, D668). — test: `test_lavoro.py::test_a_talent_softens_tiredness_and_flaws`
 - Un pezzo lo può fare un altro artigiano, con la sua bravura e la sua fatica (D656, D669). — test: `test_lavoro.py::test_another_craftsman_makes_a_piece_with_his_own_hands`
-- I materiali della base escono quando il lavoro si apre, quelli di un pezzo quando lo si comincia. Prima del primo passaggio si può annullare, e tornano (D656). — test: `test_lavoro.py::test_cancelling_before_the_first_pass_gives_everything_back`
+- I materiali della base escono quando il lavoro si apre, quelli di un pezzo quando lo si comincia. Prima del primo passaggio si può annullare, e tornano (D656). Un'opera vale come la sua base solo se chi lavora la sceglie (D683). — test: `test_lavoro.py::test_cancelling_before_the_first_pass_gives_everything_back`
 - Il giocatore lavora solo con i suoi personaggi, e non vede la proposta né i tiri del difetto (D663). — test: `test_lavoro.py::test_the_player_works_only_on_their_own`
 
 ## Che cosa ne esce
@@ -36,15 +36,26 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Rielaborare** è un lavoro su una copia: le promesse che aveva restano e occupano il loro posto nel limite (D651, D667). — test: `test_lavoro.py::test_reworking_adds_to_one_copy_and_to_its_cost`
 - Mentre si rielabora, un pezzo che si rompe porta via l'oggetto per sempre: per un passaggio disastroso, per i punti o per il difetto (D651, D687). — test: `test_lavoro.py::test_below_the_lowest_step_what_you_rework_breaks`
 
+## Ricette e ciò che si sa fare
+
+- Un personaggio conosce dei **progetti**, come preset o come ricetta, e dei **pezzi**. Il giocatore vede solo quelli; il Master glieli insegna o li toglie (D644, D666). — test: `test_ricette.py::test_knowledge_is_one_row_and_only_the_master_gives_it`
+- Con la **ricetta** si preme un bottone: escono i materiali, passa il tempo che ci si metterebbe a mano, e l'oggetto nasce a qualità base, sempre (D644, D668). — test: `test_ricette.py::test_the_button_always_works_and_every_copy_is_the_same_object`
+- Riesce sempre solo per chi è **del mestiere**, cioè ha l'abilità di ogni pezzo sopra il grado III. Gli altri con la ricetta lavorano a mano, e possono fallire (D663, D688). — test: `test_ricette.py::test_who_is_not_of_the_trade_works_by_hand`
+- Una ricetta o un preset possono chiedere un **grado** e una **classe**: chi non li ha li possiede e non li usa ancora. Il Master può fare un'eccezione (D644, D666). — test: `test_ricette.py::test_grade_and_class_can_be_asked_and_a_preset_has_no_button`
+- Col **preset** si lavora solo a mano (D666). — test: `test_ricette.py::test_grade_and_class_can_be_asked_and_a_preset_has_no_button`
+- Chi riesce in un pezzo ne ha la ricetta, e lo rimette in **ogni** altra opera senza tirare, con i suoi materiali, tempo e posto (D670, D688). — test: `test_ricette.py::test_a_solved_piece_goes_anywhere_without_rolling`
+- Chi ne ha solo ricevuto la ricetta lo mette senza tirare se è del mestiere (D688). — test: `test_ricette.py::test_a_taught_piece_is_ready_only_for_who_is_of_the_trade`
+- Chi riesce in un pezzo con un'abilità che non ha **la impara** al grado I, quando il Master conferma. Se va male non impara niente (D688). — test: `test_ricette.py::test_an_ability_is_learned_only_by_succeeding`
+- Anche col bottone le promesse stanno nel limite dell'ambizione: se lo superano scendono tutte insieme (D667). — test: `test_ricette.py::test_the_button_never_goes_over_the_room_of_the_work`
+
 ## Non deciso
 
-- **Fino a dove vale un pezzo già pronto** in un'opera nuova (proposta in A28). Oggi ogni pezzo si lavora ogni volta.
-- **Come nasce un'abilità che non si ha.** Oggi chi non ha l'abilità lavora come un grado I (regola `lavoro_grado_minimo`) e non la impara.
+- **Chi fissa i numeri di una ricetta scritta dal Master.** Oggi il primo che preme il bottone; poi ogni copia è uguale (D688-T).
 
 ## Da fare nel programma
 
-- **Chi conosce che cosa**: ricette e preset, il bottone che riesce sempre, comprare e vendere una ricetta (D644, D671).
-- **La richiesta del giocatore**: proporre un progetto e farselo approvare (D645). Oggi pezzi e progetti li scrive il Master, che apre anche il lavoro.
+- **Comprare, vendere e insegnare una ricetta fra personaggi** (D644): oggi la dà il Master. **Le versioni** di una ricetta (D671) e lo scomporre (D665).
+- **La richiesta del giocatore**: proporre un progetto e farselo approvare (D645). Oggi pezzi e progetti li scrive il Master; il giocatore apre da sé solo ciò che il suo personaggio conosce.
 - **Mezzi migliori**: bottega, tecniche e materiali che scontano la difficoltà o alzano la potenza (D659, A7, A21); le passive dei materiali (D672–D678).
 - **Quanto insegna un lavoro** (D670, A17), i **doni** e gli **influssi** (D648, D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).

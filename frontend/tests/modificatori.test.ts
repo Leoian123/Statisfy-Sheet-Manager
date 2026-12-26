@@ -202,6 +202,7 @@ test("D476, D477: la rigenerazione chiede la risorsa, e una riga può valere con
   assert.deepEqual(righeDa([{ ...regen, valore: "3" }])[0], { bersaglio_tipo: "rigenerazione", risorsa_id: 21, tipo: "somma", valore: 3 });
   const contro = bozza({ bersaglio_tipo: "derivata", statistica_id: null, derivata: "carico", tipo: "aumenta", valore: "10", contro_etichetta_id: 295 });
   assert.equal(testoBozza(contro, voc), "Carico massimo +10% contro «Non-morto»");
+  assert.match(testoBozza({ ...contro, derivata: "requisiti", tipo: "imposta", valore: "0" }, voc), / = 0 per gli oggetti «Non-morto»$/);  // D649
   assert.equal(righeDa([contro])[0].contro_etichetta_id, 295);
   assert.equal(bozzaDa(riga({ contro_etichetta_id: 295 })).contro_etichetta_id, 295);
   // la stessa riga, contro chiunque e contro i non-morti, non è un doppione

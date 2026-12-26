@@ -2324,6 +2324,12 @@ export interface components {
             scala?: components["schemas"]["ScalaSpecie"];
             taglia: string | null;
         };
+        DataAlPosto: {
+            oggetto_id: number;
+            nome: string;
+            qualita: string | null;
+            quantita: number;
+        };
         DataCalendario: {
             calendario_id: number;
             anno: number;
@@ -4022,6 +4028,8 @@ export interface components {
             slot?: components["schemas"]["SlotKey"][][];
             /** @description D649: i requisiti che il portatore non raggiunge; finché ne manca uno non la indossa */
             requisiti_mancanti?: components["schemas"]["RequisitoMancante"][];
+            /** @description D649: quanto contano i requisiti per lui; null = per intero */
+            requisiti_quota?: components["schemas"]["QuotaRequisiti"] | null;
             /** @description i testi di ciò che l'oggetto dà (D113, D164) */
             concede?: string[];
             /** @description D682: com'è riuscita, se è un'opera */
@@ -4089,6 +4097,8 @@ export interface components {
             nome: string;
             chi: components["schemas"]["ChiLavora"];
             rielabora: boolean;
+            /** @description fatto con la ricetta, senza passaggi */
+            bottone: boolean;
             inizio_ora: number | null;
             fine_ora: number | null;
         };
@@ -4110,6 +4120,8 @@ export interface components {
             nome: string;
             chi: components["schemas"]["ChiLavora"];
             rielabora: boolean;
+            /** @description fatto con la ricetta, senza passaggi */
+            bottone: boolean;
             inizio_ora: number | null;
             fine_ora: number | null;
             progetto_id: number;
@@ -4332,8 +4344,10 @@ export interface components {
             oggetto_id: number;
             nome: string;
             quantita: number;
-            /** @description quante copie ne ha chi lavora */
+            /** @description quante copie comuni ne ha chi lavora */
             ha: number;
+            /** @description D683: le opere che può dare al suo posto, se le sceglie */
+            opere: components["schemas"]["OperaAlPosto"][];
         };
         MaterialeLavoro: {
             oggetto_id: number;
@@ -4672,6 +4686,8 @@ export interface components {
         MerceVoce: {
             oggetto_id: number;
             nome: string;
+            /** @description il nome della qualità, se è un'opera */
+            qualita: string | null;
             quantita: number;
             moneta: boolean;
         };
@@ -5380,6 +5396,17 @@ export interface components {
             da: components["schemas"]["IstanzeDi"];
             note: string[];
         };
+        /** @description D683: un'opera che chi dà può scegliere al posto dell'oggetto chiesto, da cui è nata. */
+        OperaAlPosto: {
+            istanza_id: number;
+            oggetto_id: number;
+            nome: string;
+            /** @description il nome della sua qualità; vuoto = senza promesse */
+            qualita: string | null;
+            quantita: number;
+            indossata: boolean;
+            valore: number | null;
+        };
         OperaChi: {
             tipo: string;
             id: number;
@@ -5942,6 +5969,8 @@ export interface components {
             stop: number | null;
             /** @description quella che i punti raggiungono adesso; vuota = nessun passaggio ancora */
             qualita: string | null;
+            /** @description chi lavora lo sa già fare e lo mette senza tirare; se è cominciato, lo ha messo così */
+            pronto: boolean;
             prova: components["schemas"]["ProvaPassaggio"] | null;
             passaggi: components["schemas"]["PassaggioFatto"][];
         };
@@ -5990,6 +6019,20 @@ export interface components {
             potenza: number | null;
             difetto: boolean;
             difetto_id: number | null;
+        };
+        PezzoSaputo: {
+            conoscenza_id: number;
+            id: number;
+            nome: string;
+            descrizione: string;
+            /** @description chi gliel'ha insegnato */
+            da: string | null;
+            dal_lavoro_id: number | null;
+            abilita: string;
+            effetti: string[];
+            /** @description l'ambizione dell'opera in cui l'ha fatto con le sue mani */
+            risolto: string | null;
+            pronto: boolean;
         };
         PgRegni: {
             pg: components["schemas"]["Breve"];
@@ -6233,8 +6276,46 @@ export interface components {
             pezzi: components["schemas"]["VoceBreve"][];
             requisiti: components["schemas"]["RequisitoProgetto"][];
             materiali: components["schemas"]["MaterialeLavoro"][];
+            /** @description la qualità di ciò che esce dalla ricetta; vuota = quella di base */
+            qualita_id: number | null;
+            qualita_nome: string | null;
+            /** @description l'opera che esce dalla ricetta; vuota = nasce la prima volta */
+            opera_id: number | null;
+            /** @description quelle nate da questo progetto */
+            opere: components["schemas"]["VoceBreve"][];
+            /** @description l'abilità del primo pezzo: su questa si guarda il grado richiesto */
+            mestiere_id: number | null;
+            mestiere_nome: string | null;
+            grado_richiesto: number | null;
+            grado_suggerito: number | null;
+            classe_id: number | null;
+            classe_nome: string | null;
             usato: boolean;
             archiviato: boolean;
+        };
+        ProgettoSaputo: {
+            conoscenza_id: number;
+            id: number;
+            nome: string;
+            descrizione: string;
+            /** @description chi gliel'ha insegnato */
+            da: string | null;
+            dal_lavoro_id: number | null;
+            /** @enum {string} */
+            come: "preset" | "ricetta";
+            base: string | null;
+            rielabora: boolean;
+            ambizione: string;
+            quanti: number;
+            pezzi: string[];
+            /** @description quelli della base e di ogni pezzo, insieme */
+            materiali: components["schemas"]["MaterialeDaAvere"][];
+            /** @description perché non lo può ancora usare; vuoto = può */
+            manca: string | null;
+            /** @description perché con la ricetta deve lavorare a mano; vuoto = può usarla */
+            senza_bottone: string | null;
+            /** @description quanto dura con la ricetta, notti comprese; vuoto = non ha la ricetta */
+            secondi: number | null;
         };
         /** @description Una promessa di un'opera e com'è riuscita (D648, D665). */
         PromessaOpera: {
@@ -6344,6 +6425,13 @@ export interface components {
             chiave: string;
             nome: string;
             valore: number;
+        };
+        /** @description D649: quanto contano i requisiti di un oggetto per chi lo porta, se non contano per intero. */
+        QuotaRequisiti: {
+            /** @description in percentuale; 0 = esente */
+            valore: number;
+            /** @description chi la cambia, da leggere: «Dono del fabbro −20» */
+            perche: string[];
         };
         /** @description D409: il racconto di una sessione. «qualcuno» = chi il PG che guarda non sa che esiste. */
         RaccontoSessione: {
@@ -6897,6 +6985,7 @@ export interface components {
         RequisitoMancante: {
             statistica_id: number | null;
             codice: string;
+            /** @description ciò che serve a questo portatore: il requisito dell'oggetto per la sua quota */
             richiesto: number;
             attuale: number;
         };
@@ -7395,6 +7484,10 @@ export interface components {
             label: string;
             help: string;
         };
+        SaFare: {
+            progetti: components["schemas"]["ProgettoSaputo"][];
+            pezzi: components["schemas"]["PezzoSaputo"][];
+        };
         /** @description Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi. */
         Scadenza: {
             id: number;
@@ -7549,6 +7642,8 @@ export interface components {
             statistiche: components["schemas"]["VoceBreve"][];
             oggetti: components["schemas"]["VoceBreve"][];
             rarita: components["schemas"]["VoceBreve"][];
+            classi: components["schemas"]["VoceBreve"][];
+            qualita: components["schemas"]["VoceBreve"][];
         };
         ScelteOsservatori: {
             tipo: components["schemas"]["TipoOss"];
@@ -9114,6 +9209,7 @@ export interface components {
             effetti: components["schemas"]["Opzione"][];
             legami: components["schemas"]["Opzione"][];
             stati: components["schemas"]["Opzione"][];
+            come: components["schemas"]["Opzione"][];
             modi: components["schemas"]["Opzione"][];
         };
         VocabolariOrganizzazioni: {
@@ -9437,6 +9533,14 @@ export interface components {
             quantita: number;
             dal_catalogo?: boolean;
             valore?: number | null;
+            /** @description il nome della qualità, se è un'opera */
+            qualita?: string | null;
+            /** @description D683: solo per chi decide se accettare: le opere che può dare al posto di ciò che gli è chiesto */
+            opere?: components["schemas"]["OperaAlPosto"][];
+            /** @description quante copie comuni ha chi accetta; vuoto = chi legge non decide per lui */
+            comuni?: number | null;
+            /** @description a offerta accettata: le opere passate al posto di ciò che era chiesto */
+            date_al_posto?: components["schemas"]["DataAlPosto"][];
         };
         VocePng: {
             voce: string;
@@ -9448,6 +9552,8 @@ export interface components {
             lato: components["schemas"]["Lato"];
             oggetto_id: number;
             nome: string;
+            /** @description il nome della qualità, se è un'opera (D683) */
+            qualita: string | null;
             quantita: number;
             dal_catalogo: boolean;
             /** @description è una moneta: vale il cambio del regno del luogo, altrimenti la sua definizione (D605) */

@@ -3,7 +3,7 @@ solo modulo che scrive `pezzo*`, `progetto*`, `materiale_richiesto` e `abilita_c
 
 Un pezzo dice che cosa promette, con quale abilità e statistica si fa, che cosa consuma e che cosa cambia nell'oggetto.
 Un progetto mette insieme dei pezzi su un oggetto di base e sceglie l'ambizione. **Dal primo lavoro non cambiano più**
-(nome e descrizione a parte): per cambiarli se ne fa un altro che dice da quale deriva. Nessuna funzione fa `commit`.
+(nome, descrizione e ciò che riguarda la ricetta a parte): per cambiarli se ne fa un altro che dice da quale deriva. Nessuna funzione fa `commit`.
 """
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ from typing import Any
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, oggetti, rules
-from .models import (_EFFETTI_PEZZO, _LEGAMI_ABILITA, Abilita, AbilitaCompatibilita, Lavoro, LavoroPezzo, MaterialeRichiesto,
+from . import catalogo, conti_lavoro as C, oggetti, qualita as QU, rules
+from .models import (_EFFETTI_PEZZO, _LEGAMI_ABILITA, Abilita, AbilitaCompatibilita, Classe, Lavoro, LavoroPezzo, MaterialeRichiesto,
                      Oggetto, OggettoRequisito, Opera, Pezzo, PezzoAusiliaria, PezzoEffetto, Progetto, ProgettoPezzo,
-                     ProgettoRequisito, Rarita, Statistica, Voce)
+                     ProgettoRequisito, Qualita, Rarita, Statistica, Voce)
 
 EFFETTI: tuple[str, ...] = _EFFETTI_PEZZO
 LEGAMI: tuple[str, ...] = _LEGAMI_ABILITA
@@ -26,7 +26,7 @@ NOMI_EFFETTI = {"danno": "Danno base", "durabilita": "Durabilità", "statistica"
 NOMI_LEGAMI = {"gemelle": "Gemelle", "compatibili": "Compatibili", "diverse": "Diverse"}
 CALCOLATI = ("danno", "durabilita", "statistica")  # senza un valore scritto li dice la potenza
 AUSILIARIE_MAX, EFFETTI_MAX, PEZZI_MAX, MATERIALI_MAX = 3, 10, 20, 20
-NUMERO_MAX, COPIE_MAX = 1_000_000_000, 100
+NUMERO_MAX, COPIE_MAX, GRADO_MAX = 1_000_000_000, 100, 100
 _MANCA = object()
 
 
@@ -109,7 +109,17 @@ def progetti(db: Session, ids=None) -> list[dict]:
     mat = _per(db.scalars(select(MaterialeRichiesto).where(MaterialeRichiesto.progetto_id.in_(ids))
                           .order_by(MaterialeRichiesto.id)), "progetto_id")
     usati = set(db.scalars(select(Lavoro.progetto_id).distinct()))
-    nomi = _nomi(db, [x for r in righe for x in (r.oggetto_id, r.rarita_id, r.deriva_da_id)]
+    fatte: dict[int, list[int]] = {}
+    for pid, oid in db.execute(select(Opera.progetto_id, Opera.oggetto_id).where(Opera.progetto_id.in_(ids))
+                               .order_by(Opera.oggetto_id)):
+        fatte.setdefault(pid, []).append(oid)
+    con = dict(db.execute(select(Pezzo.voce_id, Pezzo.abilita_id)
+                          .where(Pezzo.voce_id.in_({v[0].pezzo_id for v in pz.values()}))).all())
+    mestiere = {pid: con[v[0].pezzo_id] for pid, v in pz.items()}  # il primo pezzo è la base (D669)
+    valori = dict(db.execute(select(Oggetto.voce_id, Oggetto.valore)
+                             .where(Oggetto.voce_id.in_({r.oggetto_id for r in righe if r.oggetto_id}))).all())
+    nomi = _nomi(db, [x for r in righe for x in (r.oggetto_id, r.rarita_id, r.deriva_da_id, r.qualita_id, r.classe_id)]
+                 + [x for v in fatte.values() for x in v] + list(mestiere.values())
                  + [x.pezzo_id for v in pz.values() for x in v] + [x.statistica_id for v in req.values() for x in v]
                  + [x.oggetto_id for v in mat.values() for x in v])
     out = [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
@@ -120,8 +130,23 @@ def progetti(db: Session, ids=None) -> list[dict]:
             "requisiti": [{"statistica_id": x.statistica_id, "nome": nomi[x.statistica_id], "valore": x.valore}
                           for x in req.get(r.voce_id, [])],
             "materiali": _materiali(mat.get(r.voce_id, []), nomi),
+            "qualita_id": r.qualita_id, "qualita_nome": nomi.get(r.qualita_id),
+            "opera_id": r.opera_id, "opere": [{"id": x, "nome": nomi[x]} for x in fatte.get(r.voce_id, [])],
+            "mestiere_id": mestiere.get(r.voce_id), "mestiere_nome": nomi.get(mestiere.get(r.voce_id)),
+            "grado_richiesto": r.grado_richiesto, "grado_suggerito": grado_suggerito(db, r.rarita_id, valori.get(r.oggetto_id)),
+            "classe_id": r.classe_id, "classe_nome": nomi.get(r.classe_id),
             "usato": r.voce_id in usati, "archiviato": r.voce.stato == "archiviata"} for r in righe]
     return sorted(out, key=lambda x: x["nome"].lower())
+
+
+def grado_suggerito(db: Session, rarita_id: int, valore: float | None) -> int | None:
+    """A16: guarda alla più alta fra l'ambizione e la rarità del valore in corone, che hanno le stesse soglie."""
+    scala = QU.definizioni(db)
+    base = QU.di_base(scala)
+    if base is None:
+        return None
+    g = max(C.gradino(rarita_id), C.gradino(C.rarita_di(valore or 0)))
+    return C.grado_suggerito(g, base["punti_minimi"] or 1, QU.fondo(scala))
 
 
 def compatibilita(db: Session) -> list[dict]:
@@ -247,6 +272,7 @@ def _testi(db: Session, v: Voce, campi: dict) -> None:
 
 
 _TESTI = {"nome", "descrizione", "archiviato"}
+RICETTA = {"qualita_id", "opera_id", "grado_richiesto", "classe_id"}  # si scrivono anche dopo il primo lavoro
 
 
 def _nuova(db: Session, tipo: str, nome: str, descrizione, creata_da) -> Voce:
@@ -306,8 +332,8 @@ def crea_pezzo(db: Session, nome: str, *, descrizione: str | None = None, creata
     return r
 
 
-def _solo_testi(campi: dict, usato: bool, che: str) -> None:
-    if usato and set(campi) - _TESTI:
+def _solo_testi(campi: dict, usato: bool, che: str, anche: set[str] = frozenset()) -> None:
+    if usato and set(campi) - _TESTI - anche:
         raise PezzoNonValido(f"{che} è già servito a un lavoro: resta com'è (D263). Per cambiarlo fanne un altro che deriva "
                              "da questo.")
 
@@ -349,6 +375,22 @@ def _campi_progetto(db: Session, r: Progetto, c: dict) -> None:
         raise PezzoNonValido("Chi rielabora un oggetto lavora una copia sola.")
     if "deriva_da_id" in c:
         r.deriva_da_id = _deriva(db, Progetto, c["deriva_da_id"], r.voce_id)
+    if "grado_richiesto" in c:
+        v = c["grado_richiesto"]
+        if v is not None and (not _intero(v) or not 1 <= v <= GRADO_MAX):
+            raise PezzoNonValido(f"Grado richiesto: da 1 a {GRADO_MAX}, oppure vuoto.")
+        r.grado_richiesto = v
+    if "classe_id" in c:
+        r.classe_id = None if c["classe_id"] is None else _voce_di(db, Classe, c["classe_id"], "Classe richiesta").voce_id
+    if "qualita_id" in c:
+        v = None if c["qualita_id"] is None else _voce_di(db, Qualita, c["qualita_id"], "Qualità della ricetta").voce_id
+        if v != r.qualita_id:  # le copie già fatte restano; le prossime sono un'altra opera (D263)
+            r.qualita_id, r.opera_id = v, None
+    if "opera_id" in c:
+        o = None if c["opera_id"] is None else _voce_di(db, Opera, c["opera_id"], "Che cosa esce dalla ricetta")
+        if o is not None and (o.progetto_id is None or o.progetto_id != r.voce_id or r.oggetto_id is None):
+            raise PezzoNonValido("Che cosa esce dalla ricetta: un'opera nata da questo progetto.")
+        r.opera_id = None if o is None else o.oggetto_id
 
 
 def _righe_progetto(db: Session, r: Progetto, c: dict) -> None:
@@ -391,7 +433,7 @@ def modifica_progetto(db: Session, progetto_id: int, **campi) -> Progetto:
     if r is None:
         raise PezzoNonValido("Progetto non trovato.")
     _solo_testi(campi, db.scalar(select(Lavoro.id).where(Lavoro.progetto_id == progetto_id).limit(1)) is not None,
-                "Questo progetto")
+                "Questo progetto", RICETTA)
     _testi(db, r.voce, campi)
     _campi_progetto(db, r, campi)
     _righe_progetto(db, r, campi)

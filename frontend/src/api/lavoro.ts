@@ -11,7 +11,9 @@ export type CompatibilitaAbilita = Risposte["CompatibilitaAbilita"];
 export type SezLavori = Risposte["SezLavori"];
 export type LavoroIntero = Risposte["LavoroIntero"];
 export type PezzoAlBanco = Risposte["PezzoAlBanco"];
+export type SaFare = Risposte["SaFare"];
 export type LavoroEsito = Risposte["LavoroEsito"];
+export type CopiaScelta = { istanza_id: number; quantita: number };
 export type Legame = { abilita_id: number; altra_id: number; legame: CompatibilitaAbilita["legame"] };
 
 const post = (id: number, che: string, b?: unknown) => request<LavoroEsito>("POST", `/lavori/${id}/${che}`, b);
@@ -25,9 +27,12 @@ export const lavoroApi = {
   compatibilita: (righe: Legame[]) => request<SezPezzi>("PUT", "/catalogo/compatibilita", { righe }),
 
   lavori: (chi?: RifPortatore) => request<SezLavori>("GET", `/lavori${chi ? `?tipo=${chi.tipo}&id=${chi.id}` : ""}`),
-  apri: (b: { portatore: RifPortatore; progetto_id: number; istanza_id?: number | null }) => request<LavoroEsito>("POST", "/lavori", b),
+  apri: (b: { portatore: RifPortatore; progetto_id: number; istanza_id?: number | null; bottone?: boolean; copie?: CopiaScelta[] }) => request<LavoroEsito>("POST", "/lavori", b),
+  saFare: (chi: RifPortatore) => request<SaFare>("GET", `/lavori/conoscenza?tipo=${chi.tipo}&id=${chi.id}`),
+  insegna: (b: { portatore: RifPortatore; progetto_id?: number; come?: string; pezzo_id?: number }) => request<SaFare>("POST", "/lavori/conoscenza", b),
+  dimentica: (id: number) => request<void>("DELETE", `/lavori/conoscenza/${id}`),
   leggi: (id: number) => request<LavoroIntero>("GET", `/lavori/${id}`),
-  comincia: (id: number, pezzo: number, altro: RifPortatore | null) => post(id, `pezzi/${pezzo}/comincia`, { altro }),
+  comincia: (id: number, pezzo: number, altro: RifPortatore | null, senza_tirare = false, copie: CopiaScelta[] = []) => post(id, `pezzi/${pezzo}/comincia`, { altro, senza_tirare, copie }),
   passa: (id: number, pezzo: number, b: { stop?: number | null; modo?: string }) => post(id, `pezzi/${pezzo}/passa`, b),
   finisci: (id: number) => post(id, "finisci"),
   annulla: (id: number) => post(id, "annulla"),
