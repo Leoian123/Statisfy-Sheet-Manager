@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  5960: il prossimo comincia da 5961), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  5961: il prossimo comincia da 5962), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -129,6 +129,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 5956 | 1 | L'elenco degli eventi più veloce (22/12) (5956) | [5956_l_elenco_degli_eventi_piu_veloce.md](5956_l_elenco_degli_eventi_piu_veloce.md) |
 | 5957 | 1 | La stima con critici e blocchi (25/12) (5957) | [5957_la_stima_con_critici_e_blocchi.md](5957_la_stima_con_critici_e_blocchi.md) |
 | 5958–5960 | 3 | Gli attacchi per turno (25/12) (5958–5960) | [5958_gli_attacchi_per_turno.md](5958_gli_attacchi_per_turno.md) |
+| 5961 | 1 | Il bersaglio che cade a metà di un'abilità (26/12) (5961) | [5961_il_bersaglio_che_cade_a_meta.md](5961_il_bersaglio_che_cade_a_meta.md) |
 
 ## I blocchi scritti solo nei file di passo
 

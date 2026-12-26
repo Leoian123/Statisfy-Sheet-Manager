@@ -159,6 +159,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - **Gli «Attacchi per turno» danno colpi d'arma in più** (D679). La parte che avanza si somma al turno dopo, senza tirare; il di più è solo un colpo d'arma, e
   non consuma l'azione principale (D680). Non c'è un massimo: quanta Destrezza vale un attacco in più è la regola `scontro_attacchi_destrezza`, 500 nel seme (D681). Chi non ha statistiche (una creatura) colpisce una
   volta. — test: `test_d679.py`
+- Se il bersaglio cade a metà di un'abilità, i colpi che restano su di lui si perdono: non passano a un altro, e gli effetti su chi la usa arrivano lo stesso. Vale anche per ciò che arriva dopo, come una bomba (scelta 5961). Chi è già a terra non si sceglie. — test: `test_colpi_dopo_la_caduta.py`
 
 ## Costi, usi e ricariche
 

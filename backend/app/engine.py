@@ -182,6 +182,8 @@ class Ctx:
         self.fired: set = set()
         self.depth = 0
         self.hit: dict[str, bool] = {}
+        # 5961: chi era già a terra quando l'azione è cominciata: sceglierlo si rifiuta. Chi cade dopo no
+        self.gia_a_terra: set[str] = set()
         self.last_damage = 0.0
         self.overkill = 0.0
         self.consumati = 0
@@ -2258,6 +2260,10 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
     if has(src, "confuso") and pool and b.forma == "singolo":
         i = int(ctx.value(f"confuso:{path}", f"Bersaglio casuale di {src['nome']} (confuso)", 1, len(pool))) - 1
         picked = [pool[max(0, min(len(pool) - 1, i))]]
+    if not picked and b.forma in ("singolo", "area", "catena") and any(
+            x in s["combattenti"] and not s["combattenti"][x].get("vivo", True) and x not in ctx.gia_a_terra
+            for x in chosen):
+        return []  # 5961: il bersaglio è caduto nel frattempo: ciò che resta si perde, e non passa a un altro
     if b.forma == "singolo":
         if not picked:
             hidden = [s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]
@@ -2334,12 +2340,15 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
             continue
         p = f"{path}.{i}"
         if eff.ritardo:
+            dove = [t["id"] for t in pick_targets(ctx, src, eff, chosen, p)]
+            if chosen and not dove:  # 5961: caduto prima ancora che la bomba si posasse
+                continue
             ctx.s.setdefault("in_attesa", []).append({
                 "id": new_id(ctx.s, "b"), "tipo": "bomba", "fonte": src["id"], "turni": eff.ritardo,
                 "abilita": kid(ab) if ab else "", "nome": ab["nome"] if ab else "",
                 "origine": origine_di(ab) if ab else None, "uso": uso_di(ab) if ab else None,
                 "effetto": eff.model_dump(mode="json"),
-                "bersagli": [t["id"] for t in pick_targets(ctx, src, eff, chosen, p)]})
+                "bersagli": dove})
             ctx.log(f"{ab['nome'] if ab else 'Effetto'}: scatterà tra {eff.ritardo} turni.", "azione")
             continue
         targets = [ev_target] if ev_target is not None and eff.bersaglio.lato not in ("se", "pet") \
@@ -2997,6 +3006,7 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         ctx.log(f"{actor['nome']} canalizza {ab['nome']} ({m.durata.turni} turni).", "azione")
         reveal(ctx, actor, hidden)
         return
+    ctx.gia_a_terra = {k for k, c in s["combattenti"].items() if not c.get("vivo", True)}
     effs = m.effetti
     trap_effs = [e for e in effs if e.trigger.evento == "azione_nemica"]
     for e in trap_effs:
