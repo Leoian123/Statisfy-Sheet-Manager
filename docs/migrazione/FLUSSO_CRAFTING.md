@@ -540,6 +540,8 @@ Che cosa resta debole:
 
 ## 10. Che cosa serve al programma
 
+Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/12), da approvare: lì un'opera è un oggetto nuovo, e la tensione 5 del §8 cambierebbe.
+
 - **C'è già:** le skill con i loro gradi, le richieste (D13), il tiro con soglia e margine (D499), il tempo e il riposo
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
 - **Si può già fare a mano:** un oggetto unico come la lancia del §5, creato dal Master come voce del catalogo.
