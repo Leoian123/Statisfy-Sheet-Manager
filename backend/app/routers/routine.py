@@ -12,6 +12,7 @@
   («questa» o «altre») non dice quale vale; `DELETE /api/routine/{id}/quando`: non si fa più.
 - `GET /api/routine/agenda?pg_id=&da=&a=`: i blocchi del PG nella finestra (senza `da`: dal suo
   presente, D472), con quelli superati.
+- `GET /api/routine/abilita?pg_id=`: le abilità che un passo può usare (D541, D693).
 - `GET /api/routine/contesti`: i contesti fra cui il giocatore sceglie quello della routine (prova «Crescita», B3: la
   lettura dei contesti del tempo è del Master), con ciò che vi si rigenera.
 Una routine di un PG non suo è 404.
@@ -25,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from .. import accesso, decisioni, presenti
 from .. import inneschi as IN
+from .. import recupero as RC
 from .. import risposte as RISP
 from .. import routine as RT
 from ..auth import current_user
@@ -91,6 +93,11 @@ def contesti(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rigenerazioni: [{risorsa, ogni_secondi, formula}]}]}. Solo dati del catalogo: nessun portatore, nessun gruppo."""
     from .tempo import contesti_con_regole
     return {"contesti": contesti_con_regole(db)}
+
+
+@router.get("/abilita", responses=RISP.forma(RISP.RoutineAbilitaEsito))
+def abilita(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"abilita": RC.abilita_usabili(db, user, _pg(db, user, pg_id))}
 
 
 @router.get("/agenda", responses=RISP.forma(RISP.AgendaRoutine))

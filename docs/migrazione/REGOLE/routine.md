@@ -1,6 +1,6 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0137, passi R-1, R-2 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829 e 6013–6018 in [DECISIONI.md](../DECISIONI.md).
+Le regole delle routine così come valgono oggi (revisione 0137, passi R-1, R-2 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829 e 6013–6020 in [DECISIONI.md](../DECISIONI.md).
 I test sono in `backend/tests/test_routine_modello.py` e `backend/tests/test_d541_recupero.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
 
 Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4), l'esito (R-3), il rendimento che cala sulla fonte e la fonte con un tetto (R-5).
@@ -33,7 +33,4 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - Un passo con una preda salta, con un avviso, finché non c'è il combattimento delle routine (R-4) (D541). — test: `test_d541_recupero.py::test_d541_la_preda_aspetta_r4_e_lo_stop_ferma_la_routine`
 - Una condizione di stop ferma la routine: il resto del blocco è riposo (D381). — test: `test_d541_recupero.py::test_d541_la_preda_aspetta_r4_e_lo_stop_ferma_la_routine`
 - Gli usi diventano una richiesta di progresso per il Master: elenca le volte di ogni abilità, il Master scrive quanto progresso danno e accetta tutto insieme (D541, D89). — test: `test_d541_recupero.py::test_d541_nel_salto_si_vivono_le_routine_e_il_master_scrive_il_progresso`
-
-## Da fare nel programma
-
-- **Un'abilità senza meccanica non si conta**: un passo che usa, per esempio, «Conoscenza di Vis» fa passare il tempo, ma l'uso non si registra e il progresso non si propone. D381 vuole gli usi contati, e studiare un manuale è l'esempio da cui nascono le routine.
+- **Un'abilità senza meccanica si conta**: l'uso si registra senza costi né effetti, e il progresso si propone come per le altre. Una passiva non si usa (D693). — test: `test_d541_recupero.py::test_d693_un_abilita_senza_meccanica_si_conta`

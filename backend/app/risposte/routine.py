@@ -43,6 +43,16 @@ class Routine(Forma):
     richiesta_id: int | None = campo("l'ultima richiesta di approvazione; null = l'ha scritta il Master")
 
 
+class AbilitaDiRoutine(Forma):
+    id: int
+    nome: str
+    descrizione: str
+
+
+class RoutineAbilitaEsito(Forma):
+    abilita: list[AbilitaDiRoutine] = campo("ciò che un passo può usare: senza un nemico, anche senza meccanica (D693)")
+
+
 class RoutineContestiEsito(Forma):
     contesti: list[Contesto]
 

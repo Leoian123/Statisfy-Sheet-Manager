@@ -1,9 +1,8 @@
 /* Il modulo di una routine (D381, D390): il nome, che cosa fa il PG in quel tempo, i passi, quando si ferma. Lo usano
-   la pagina Routine e la decisione del Master. Le scelte sono del PG: le abilità che può usare senza un nemico, gli
-   oggetti che porta, le sue risorse. Un passo con una preda si legge e si toglie, non si scrive: oggi salta (D541). */
+   la pagina Routine e la decisione del Master. Le scelte sono del PG: le abilità che il server dice usabili in
+   una routine, gli oggetti che porta, le sue risorse. Un passo con una preda si legge e si toglie, non si scrive: oggi salta (D541). */
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../../api/client";
-import { gestoApi } from "../../api/gesto";
 import { routineApi, type ContestoRoutine } from "../../api/routine";
 import { passoNuovo, stopNuovo, type BozzaPasso, type BozzaRoutine, type ContenutoRoutine } from "../../lib/routine";
 import { durataBreve } from "../../lib/missioni";
@@ -21,13 +20,11 @@ export function useScelteRoutine(pgId: number | null): { scelte: ScelteRoutine |
     if (pgId == null) return;
     let vivo = true;
     setScelte(null); setErrore(null);
-    Promise.all([routineApi.contesti(), gestoApi.abilita("pg", pgId), api.character(pgId)]).then(([c, a, pg]) => {
+    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId)]).then(([c, a, pg]) => {
       if (!vivo) return;
-      const ab = new Map<number, Opzione>(), og = new Map<number, Opzione>();
-      // D541: ciò che va su un nemico senza una preda non si usa; più istanze della stessa abilità sono una scelta sola
-      for (const x of a.abilita) if (x.abilita_id != null && !x.oggetto && x.bersaglio?.lato !== "nemico") ab.set(x.abilita_id, { value: String(x.abilita_id), nome: x.nome, dettaglio: x.descrizione || undefined });
+      const og = new Map<number, Opzione>();
       for (const x of pg.oggetti) og.set(x.oggetto_id, { value: String(x.oggetto_id), nome: x.nome, dettaglio: x.descrizione || undefined });
-      setScelte({ contesti: c.contesti, abilita: [...ab.values()], oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })) });
+      setScelte({ contesti: c.contesti, abilita: a.abilita.map((x) => ({ value: String(x.id), nome: x.nome, dettaglio: x.descrizione || undefined })), oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })) });
     }).catch((e) => { if (vivo) setErrore(errorText(e)); });
     return () => { vivo = false; };
   }, [pgId]);
@@ -69,7 +66,7 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
           </select></div>
       </div>
       <fieldset className="rt-gruppo" disabled={disabled}>
-        <legend className="label" title="Si ripetono in quest'ordine finché il blocco ha tempo. Fra le abilità ci sono quelle con una meccanica che si usano senza un nemico: le altre per ora non si contano">Passi</legend>
+        <legend className="label" title="Si ripetono in quest'ordine finché il blocco ha tempo. Fra le abilità ci sono quelle che si usano senza un nemico">Passi</legend>
         {b.passi.map((p, i) => (
           <div key={p.k} className="rt-passo">
             <span className="xs muted mono rt-n">{i + 1}</span>

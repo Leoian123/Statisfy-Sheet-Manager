@@ -192,6 +192,11 @@ export interface components {
             codice: string | null;
             grado_richiesto: number | null;
         };
+        AbilitaDiRoutine: {
+            id: number;
+            nome: string;
+            descrizione: string;
+        };
         /**
          * @description D344–D350 (revisione 0074): un pet è un esemplare di una specie del bestiario, legato al PG dallo status «Legame
          *     permanente». Statistiche e risorse vengono dalla specie al suo livello (D345); le abilità sono quelle della
@@ -7510,6 +7515,10 @@ export interface components {
             quando: components["schemas"]["Innesco"] | null;
             /** @description l'ultima richiesta di approvazione; null = l'ha scritta il Master */
             richiesta_id: number | null;
+        };
+        RoutineAbilitaEsito: {
+            /** @description ciò che un passo può usare: senza un nemico, anche senza meccanica (D693) */
+            abilita: components["schemas"]["AbilitaDiRoutine"][];
         };
         RoutineContestiEsito: {
             contesti: components["schemas"]["Contesto"][];

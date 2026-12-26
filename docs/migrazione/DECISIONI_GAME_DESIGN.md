@@ -3666,6 +3666,8 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 
 ## D381 — Le routine: abitudini che occupano il tempo e lo fanno contare
 
+> **Precisata da D693.** Conta anche l'uso di un'abilità senza meccanica.
+
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
 - Una **routine** è un ciclo di gesti (D224) in un contesto, con una durata, che occupa l'agenda del PG sul calendario (D379): una tantum (una macro) o ricorrente. Il giocatore la imposta nei tempi morti; si risolve quando l'orologio passa sopra di lei o quando il PG si legge di nuovo.
@@ -5232,6 +5234,8 @@ domanda 18; estende D472):
 ---
 
 ## D541 — Il recupero di chi è indietro
+
+> **Precisata da D693.** Conta anche l'uso di un'abilità senza meccanica.
 
 L'autore (12/12), domanda 9 dello studio del tempo asincrono (precisa il §2.7 dello studio):
 
@@ -7266,5 +7270,16 @@ domanda se un mestiere nuovo nasce quando il Master approva il progetto che lo u
 - **A quali mestieri somiglia lo dice il Master**, se vuole, nello stesso momento. Se non lo dice non passa nessun vantaggio (D664).
 - **Vale anche per ciò che serve al progetto**: un materiale, un oggetto di base, un'abilità che il pezzo dà all'oggetto.
 - **I contenuti di partenza sono esempi** per provare: il resto del catalogo lo riempie il tavolo.
+
+---
+
+## D693 — In una routine conta anche un'abilità senza meccanica
+
+L'autore (27/12), alla domanda se far contare nelle routine anche le abilità senza meccanica: «Sì, falle contare». Precisa D381 e D541.
+
+- **Studiare un manuale conta.** Un'abilità che il personaggio ha e che è solo descritta, per esempio Conoscenza di Vis, in una routine si usa come le altre.
+- **Non costa e non fa niente da sé**: passa il tempo del passo e l'uso si conta.
+- **Il progresso resta una proposta**: quanto vale lo scrive il Master (D66).
+- **Una passiva no**: non si usa, agisce da sola.
 
 ---

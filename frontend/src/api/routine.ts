@@ -10,6 +10,8 @@ export type ContestoRoutine = Risposte["RoutineContestiEsito"]["contesti"][numbe
 
 export const routineApi = {
   elenco: (pgId: number) => request<Routine[]>("GET", `/routine?pg_id=${pgId}`),
+  /** Le abilità che un passo può usare: senza un nemico, anche senza meccanica (D693). */
+  abilita: (pgId: number) => request<Risposte["RoutineAbilitaEsito"]>("GET", `/routine/abilita?pg_id=${pgId}`),
   contesti: () => request<Risposte["RoutineContestiEsito"]>("GET", "/routine/contesti"),
   /** I prossimi sette giorni dal presente del PG. */
   agenda: (pgId: number) => request<AgendaRoutine>("GET", `/routine/agenda?pg_id=${pgId}`),

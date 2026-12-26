@@ -704,3 +704,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D690 | Come si sceglie un'opera al posto della sua base | D690-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D691 | Una ricetta si vende e si insegna con un'offerta | [game design](DECISIONI_GAME_DESIGN.md) + D691-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D692 | I mestieri nascono giocando | [game design](DECISIONI_GAME_DESIGN.md) + D692-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D693 | In una routine conta anche un'abilità senza meccanica | [game design](DECISIONI_GAME_DESIGN.md) |

@@ -7931,6 +7931,22 @@
     }
    }
   },
+  "/api/routine/abilita": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoutineAbilitaEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/routine/agenda": {
    "get": {
     "responses": {
@@ -10503,6 +10519,25 @@
      "id",
      "codice",
      "grado_richiesto"
+    ]
+   },
+   "AbilitaDiRoutine": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione"
     ]
    },
    "AbilitaEsemplare": {
@@ -43993,6 +44028,21 @@
      "stop",
      "quando",
      "richiesta_id"
+    ]
+   },
+   "RoutineAbilitaEsito": {
+    "properties": {
+     "abilita": {
+      "items": {
+       "$ref": "#/components/schemas/AbilitaDiRoutine"
+      },
+      "type": "array",
+      "description": "ciò che un passo può usare: senza un nemico, anche senza meccanica (D693)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita"
     ]
    },
    "RoutineContestiEsito": {

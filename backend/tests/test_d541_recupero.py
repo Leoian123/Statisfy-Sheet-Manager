@@ -112,6 +112,31 @@ def test_d541_nel_salto_si_vivono_le_routine_e_il_master_scrive_il_progresso(cli
         assert float(db.get(PgAbilita, riga["istanza_id"]).pct) > pct
 
 
+def test_d693_un_abilita_senza_meccanica_si_conta(client, master):
+    """Studiare un manuale: l'abilità è solo testo, ma l'uso si registra e il progresso si propone. Una passiva no."""
+    vis = dai_abilita(client, master, KELVIN, "Studio di prova")
+    passiva = dai_abilita(client, master, KELVIN, "Passiva di prova", tipo="passiva")
+    attacco = dai_abilita(client, master, KELVIN, "Colpo di prova", M(EFF("danno", F("fissa", min=1)), tipo="attacco"))
+    medita = _medita(client, master)
+    p1 = login(client, "giocatore1")
+    offerte = {x["id"] for x in _ok(client.get(f"{R}/abilita?pg_id={KELVIN}", headers=p1))["abilita"]}
+    assert {vis["abilita_id"], medita["abilita_id"]} <= offerte
+    assert not {passiva["abilita_id"], attacco["abilita_id"]} & offerte
+    _ok(client.get(f"{R}/abilita?pg_id={ERIC}", headers=p1), 404)
+    p0 = _presente()
+    _routine(client, master, [{"abilita_id": vis["abilita_id"], "durata_s": ORA},
+                              {"abilita_id": passiva["abilita_id"], "durata_s": ORA}], durata_s=4 * ORA)
+    prima = _usi()
+    e = _ok(client.post(f"/api/presenti/{KELVIN}/recupero", json={"fino_a": p0 + GIORNO}, headers=master))["esito"]
+    (b,) = e["routine"]
+    assert b["usi"] == [{"istanza_id": vis["istanza_id"], "volte": 2}] and _usi() == prima + 2
+    assert len(e["avvisi"]) == 1 and "Passiva di prova" in e["avvisi"][0]
+    with SessionLocal() as db:
+        assert db.get(PgAbilita, vis["istanza_id"]).usi == 2
+        (riga,) = db.get(Ticket, e["richiesta_progresso_id"]).contenuto["righe"]
+        assert riga["istanza_id"] == vis["istanza_id"] and riga["usi"] == 2
+
+
 def test_d541_il_tempo_giocato_non_vive_le_routine(client, master):
     ab = _medita(client, master)
     _routine(client, master, [{"abilita_id": ab["abilita_id"], "durata_s": ORA}])

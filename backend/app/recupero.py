@@ -141,21 +141,49 @@ def _sotto(db: Session, pg: Character, stop: list[dict]) -> str | None:
     return None
 
 
+def _senza_meccanica(db: Session, pg: Character) -> dict[int, dict]:
+    """**Le abilità del PG che non hanno una meccanica** (D693), per id: il motore non le riceve, ma usarle conta. Mai
+    una passiva, che non si usa (D112)."""
+    out: dict[int, dict] = {}
+    for x in PA.di(db, pg):
+        if x["tipo"] != "passiva" and not x["mech"]:
+            out.setdefault(x["abilita_id"], x)
+    return out
+
+
+def abilita_usabili(db: Session, user: User, pg: Character) -> list[dict]:
+    """Le abilità che un passo di una routine può usare, per nome: quelle con una meccanica che non vanno su un nemico
+    (senza una preda non si usano, D541) e quelle senza meccanica (D693). [{id, nome, descrizione}]."""
+    out: dict[int, dict] = {}
+    for a in G.abilita_di(db, user, {"tipo": "pg", "id": pg.id}):
+        aid = USO.abilita_di_chiave(a["uso"])
+        if aid is not None and not a.get("oggetto") and (a.get("bersaglio") or {}).get("lato") != "nemico":
+            out.setdefault(aid, {"id": aid, "nome": a["nome"], "descrizione": a.get("descrizione") or ""})
+    for aid, x in _senza_meccanica(db, pg).items():
+        out.setdefault(aid, {"id": aid, "nome": x["nome"], "descrizione": x["descrizione"] or ""})
+    return sorted(out.values(), key=lambda x: x["nome"].casefold())
+
+
 def _usa(db: Session, user: User, pg: Character, abilita_id: int) -> tuple[int | None, str | None]:
     """Un passo usa la sua abilità con il gesto unico (D224), su di sé: (l'istanza personale che conta l'uso, None)
-    oppure (None, il perché non l'ha usata). Un'abilità che si usa su un nemico, senza una preda, non si usa."""
+    oppure (None, il perché non l'ha usata). Un'abilità che si usa su un nemico, senza una preda, non si usa.
+    Una senza meccanica non passa dal motore: l'uso si registra e basta, senza costi né effetti (D693)."""
     nome = catalogo.nome(db, abilita_id) or "l'abilità"
     chi = {"tipo": "pg", "id": pg.id}
     try:
         chiave = next((a["id"] for a in G.abilita_di(db, user, chi) if USO.abilita_di_chiave(a["uso"]) == abilita_id),
                       None)
         if chiave is None:
-            return None, f"{pg.name} non ha «{nome}»"
+            x = _senza_meccanica(db, pg).get(abilita_id)
+            if x is None:
+                return None, f"{pg.name} non ha «{nome}»"
+            r = PA.istanza(db, x["id"])
+            return USO.registra(db, r, USO.paradigma(db, pg, r), usata_da=user.id).istanza_id, None
         g = G.prepara(db, user, chi, chiave, [])
         if G._lato_abilita(g.ab) == "nemico":
             return None, f"«{nome}» si usa su un nemico: senza una preda non si usa"
         G.applica(db, user, g)
-    except G.GestoNonValido as ex:
+    except (G.GestoNonValido, USO.UsoNonValido) as ex:
         return None, f"«{nome}» non usata: {ex}"
     ist = PA.personale_di(db, PA.nodo_di(db, g.istanza), crea=True) if g.istanza is not None else None
     return (ist.id if ist is not None else None), None
