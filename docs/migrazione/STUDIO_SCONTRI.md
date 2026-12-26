@@ -215,6 +215,44 @@ secondo quanta Destrezza vale un attacco in più. Il forte resta a 7,7 (5,1).
 - **Il misto resta avanti ai livelli alti anche senza attacchi in più** (1,25 volte al 200): viene da Forza, precisione e critico che si moltiplicano, non dagli attacchi.
 - **[I]** Una formula che rallenta da sola (per esempio con la radice della Destrezza) terrebbe insieme i due estremi; il programma oggi non la sa scrivere.
 
+### Con più mosse fra cui scegliere (26/12)
+
+Stessi personaggi di livello 10, forte e agile, con la taratura di D681. Script `mosse.py` (§9). **Cinque mosse uguali per tutti**, tre o quattro turni di ricarica; quattro sono
+**inventate solo per la prova** e non stanno nel seme: Attacco Possente (del seme, danno × 1,5); **Veleno** (15 danni a turno per 3 turni, ignora la difesa); **Affondo** (un colpo, doppio
+su chi è avvelenato); **Stordire** (il nemico salta un turno, nessun danno); **Scudo** (assorbe 80).
+
+**Il metodo cambia**: veleno, stordimento e scudo non si pesano con una formula alla media. Qui il motore tira davvero, ogni caso si rifà 200 volte e si fa la media. I turni sono interi
+(circa mezzo in più rispetto alle tabelle sopra). «Sceglie» = l'ordine di preferenza che vince prima, fra i 326 possibili, cercato su certi tiri e misurato su altri. Precisione: circa
+3 punti sulle vittorie, qualche decimo sui turni.
+
+Turni per vincere; fra parentesi quante volte vince, se non è sempre:
+
+| Situazione | Chi | Ripete, arma tipica | **Sceglie**, arma tipica | Ripete, **arma in prova** | Sceglie, arma in prova |
+|---|---|---|---|---|---|
+| Uno contro uno | forte | 10,3 | 7,9 | 7,2 | 5,8 |
+| | agile | 12,6 (99%) | 8,4 | 8,1 | 6,9 |
+| Corazzato (difesa 10) | forte | 13,1 (96%) | 8,9 | 8,5 | 6,4 |
+| | agile | 17,8 (70%) | 10,1 | 11,0 | 7,7 |
+| Tre deboli (un terzo di vita e danno) | forte | 13,1 | 10,4 | 8,7 | 6,9 |
+| | agile | 14,0 | 10,6 | 10,6 | 8,2 |
+| Pericoloso (danno doppio) | forte | 8,9 (54%) | 7,9 (80%) | 6,7 (85%) | 6,0 (94%) |
+| | agile | 11,2 (34%) | 8,2 (82%) | 7,7 (83%) | 6,7 (96%) |
+| **Corto e duro** (due terzi di vita, danno doppio) | forte | 6,7 (85%) | **5,5 (94%)** | 4,2 (98%) | 4,1 (99%) |
+| | agile | 7,7 (83%) | **6,0 (98%)** | 6,0 (96%) | 5,0 (100%) |
+
+- **Scegliere ora pesa quasi quanto l'arma, ma non di più.** Per l'agile la pareggia, e contro il corazzato la supera; per il forte resta un po' sotto. L'arma in prova fa il 50% di danno
+  in più: è un salto grande.
+- **Le mosse nuove servono soprattutto all'agile** (da 10,6 a 8,4 turni rispetto ad avere solo l'Attacco Possente; il forte da 8,4 a 7,9): il veleno non dipende dalla Forza.
+- **Scegliere male costa**: con mosse a caso si va più piano che ripetendo il colpo (forte 12,0 contro 10,3), anche se si resta un po' più sani.
+- **Stordire e Scudo allungano lo scontro**: contro il nemico normale tolgono 2–4 turni di velocità per pochi punti di vita. Servono quando si rischia davvero.
+- **La durata e il rischio dipendono dal nemico più che dalle mosse.** Il nemico tipico del livello 10 ha troppa vita e picchia poco. «Corto e duro» è la sola situazione in cui, con l'arma
+  tipica, chi sceglie finisce in 4–6 turni e rischia (vince il 94–98% e gli resta metà della vita).
+- **[I]** Per l'ipotesi del §2 conviene quindi muovere prima la scala dei nemici (`creatura_vita_…`, `creatura_danno_…`), poi le armi. Non è stata toccata.
+
+**Limiti**: un livello solo; le mosse e i loro numeri li ho scritti io, e un veleno più forte sposta tutto; chi sceglie segue un ordine fisso, non ragiona; nessun compagno né sorpresa.
+
+**Trovato durante la prova, e corretto**: se il primo colpo di un'abilità abbatteva il bersaglio, il motore rifiutava tutta l'abilità (scelta 5961).
+
 ### Solo sull'arma (25/12)
 
 Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATERIALI.md](STUDIO_MATERIALI.md), ricerca in
@@ -234,12 +272,13 @@ Formule in [ALGORITMI.md](ALGORITMI.md) (A20, A21, A32), modello in [STUDIO_MATE
    delle regole e i tiri dati a mano.
 4. ~~Gli «Attacchi per turno» devono contare in combattimento?~~ Sì (D679). La parte che avanza si somma al turno dopo, il di più
    è solo un colpo d'arma (D680); senza massimo, si tara la Destrezza (D681).
-5. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
+5. **I nemici tipici devono avere meno vita e picchiare di più?** *Ipotesi: sì, circa due terzi della vita e il doppio del danno al livello 10 (§6).*
+6. **Il gradino del livello 25 è voluto?** *Ipotesi: un nemico Non comune è per un gruppo, non per uno solo; da provare con più persone.*
 
 ## 8. Da dove riprendere
 
-1. Fatto: gli attacchi per turno sono nel motore (D680, D681). 2. La stessa prova con più scelta: abilità scritte apposta per la prova, con i modelli del programma
-(`mech_templates`), e gli scenari che mancano (gruppo di deboli, corazzato, sorpresa). 3. Un gruppo contro un nemico di livello 25. 4. Solo dopo, tarare
+1. Fatto: gli attacchi per turno sono nel motore (D680, D681). 2. Fatto: la prova con cinque mosse e cinque situazioni (§6); manca
+la sorpresa. 3. La vita e il danno dei nemici ai vari livelli. 4. Un gruppo contro un nemico di livello 25. 5. Solo dopo, tarare
 A20, A21 e A32: sono ancora **proposte**.
 
 ## 9. Gli script delle prove
@@ -523,4 +562,90 @@ for chi in KIT:
     for arma in(20,30):
         st=prof(chi,10); s=stato(st,arma,KIT[chi],10); s0=s['combattenti']['pg']; s0['stat']['attacchi']=1+st['DES']/OGNI
         E.start(s,random.Random(1),tiri={'ini:pg':50,'ini:n':1}); v,t,h=lotta(s); print(chi,arma,v,round(t,1),f'{h:.0%}')
+```
+
+`status_prova.py`, poi `mosse.py`: la prova con cinque mosse, circa cinque minuti (`mosse.py 10 200`, e volendo i nomi delle situazioni). Il primo legge gli status di partenza con il
+database temporaneo dei test e li salva accanto.
+
+```python
+"""Una volta sola, da backend/: legge gli status di partenza come i test (DB temporaneo) e li salva accanto, per mosse.py."""
+import os,pickle,sys
+sys.path[:0]=[os.getcwd(),os.path.join(os.getcwd(),'tests')]
+from conftest import status_seed
+pickle.dump(status_seed(),open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'status.pkl'),'wb'))
+```
+
+```python
+"""La prova di scontro con più abilità, scritte solo per la prova. Il motore vero, con il dado, ogni scontro rifatto molte volte e poi la media.
+Accanto a scontro.py e attacchi.py, dopo status_prova.py; si lancia da backend/. Le abilità e i numeri sono inventati per la prova: non stanno nel seme."""
+import copy,itertools,os,pickle,random,sys
+from concurrent.futures import ProcessPoolExecutor
+QUI=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,QUI)
+from scontro import E,MECH,R,abil,derivate
+from attacchi import prof
+from app.mech_templates import E as Ef,F,M
+STATUS=pickle.load(open(os.path.join(QUI,'status.pkl'),'rb')); ARMA="Colpo d'arma"; OGNI=500
+def ab(nome,m):
+    x,err=MECH.parse(m); assert not err,(nome,err); return {'nome':nome,'grado':1,'efficacia':1,'mech':MECH.dump(x)}
+cd=lambda n:{'valore':n,'unita':'turni'}
+def mosse():
+    return [abil('Attacco Possente'),
+     ab('Veleno',M(Ef('status_applica',F('fissa',min=15,tipo='Veleno'),status='Veleno',stack=1,turni=3),tipo='skill',mp=10,cooldown=cd(3),tiro_colpire=True)),
+     ab('Affondo',M(Ef('danno',F('arma',tipo='fisico'),scaling=[{'da':'stack','status':'Veleno','passo':100,'max':100}]),tipo='skill',mp=15,cooldown=cd(3),tiro_colpire=True)),
+     ab('Stordire',M(Ef('status_applica',status='Stordito',turni=1),tipo='skill',mp=15,cooldown=cd(4),tiro_colpire=True)),
+     ab('Scudo',M(Ef('scudo',F('fissa',min=80),lato='se',turni=3),tipo='skill',mp=15,cooldown=cd(4),tiro_colpire=False))]
+NOMI=[a['nome'] for a in mosse()]
+SCEN={'normale':(1,1,1,0),'corazzato':(1,1,1,10),'tre deboli':(3,1/3,1/3,0),'pericoloso':(1,1,2,0),'corto e duro':(1,2/3,2,0)}  # quanti, vita, danno, difesa
+def stato(chi,arma,sc,L=10):
+    st=prof(chi,L); d=derivate(st,0); d['stat']['attacchi']=1+st['DES']/OGNI; n,v,dan,dif=SCEN[sc]; k=R.scala_del_livello(L)
+    pg=E.combatant('pg','PG','alleati',d['hp'],mp=d['mp'],sp=d['sp'],arma=[arma,arma],stat_vals=d['stat'],abilita=[abil(ARMA),*mosse()],attacco_base=False)
+    nem=[E.combatant(f'n{i}',f'Nemico {i}','nemici',k['hp']*v,arma=[x*dan for x in k['arma']],stat_vals={**k['stat_vals'],'difesa':dif}) for i in range(n)]
+    s=E.new_state([pg,*nem],status=STATUS); E.start(s,random.Random(1),tiri={'ini:pg':50,**{f'ini:n{i}':1 for i in range(n)}}); assert E.current(s)['id']=='pg'; return s
+def ha(c,nome): return any(x['nome']==nome for x in c['status'])
+def utile(nome,c,t):
+    """Non si rimette ciò che c'è già; l'affondo si tiene per chi è avvelenato."""
+    return {'Veleno':not ha(t,'Veleno'),'Scudo':not ha(c,'Scudo'),'Affondo':ha(t,'Veleno'),'Stordire':not ha(t,'Stordito')}.get(nome,True)
+def scontro(s0,ordine,seme,limite=60,conta=None):
+    """ordine = le mosse in ordine di preferenza (poi il colpo d'arma); 'caso' = una qualsiasi fra quelle pagabili."""
+    s=copy.deepcopy(s0); rnd=random.Random(seme); P=s['combattenti']['pg']; ABI={a['nome']:a for a in P['abilita']}
+    while s['round']<=limite:
+        s['registro'].clear(); c=E.current(s)
+        for _ in range(12):
+            vivi=[x for x in s['combattenti'].values() if x['lato']=='nemici' and x['vivo']]
+            if not vivi or not P['vivo']: break
+            if c['id']!='pg':
+                if _: break
+                E.act(s,{'attore':c['id'],'abilita':E.kid(c['abilita'][0]),'bersagli':['pg']},rnd,reactions=False); continue
+            t=vivi[0]; lista=[ARMA]+NOMI if ordine=='caso' else [*ordine,ARMA]
+            ok=[n for n in lista if (ordine=='caso' or utile(n,c,t)) and not E.can_use(s,c,ABI[n],E.mech_of(ABI[n]),False,False)]
+            if not ok: break
+            n=rnd.choice(ok) if ordine=='caso' else ok[0]
+            if conta is not None: conta[n]=conta.get(n,0)+1
+            E.act(s,{'attore':'pg','abilita':E.kid(ABI[n]),'bersagli':['pg' if n=='Scudo' else t['id']]},rnd,reactions=False)
+        if not P['vivo'] or not any(x['vivo'] for x in s['combattenti'].values() if x['lato']=='nemici'): break
+        E.next_turn(s,rnd)
+        if not P['vivo'] or not any(x['vivo'] for x in s['combattenti'].values() if x['lato']=='nemici'): break
+    return P['vivo'] and s['round']<=limite,s['round'],max(0,P['hp'])/P['hp_max']
+def media(s,ordine,semi):
+    """vittorie, turni (chi perde conta come una sconfitta: turni solo di chi vince), vita rimasta (0 a chi perde)"""
+    r=[scontro(s,ordine,i) for i in semi]; w=[x for x in r if x[0]]
+    return len(w)/len(r),sum(x[1] for x in w)/max(1,len(w)),sum(x[2] for x in w)/len(r)
+ORDINI=[o for n in range(6) for o in itertools.permutations(NOMI,n)]
+def caso(a):
+    chi,arma,sc,semi1,semi2=a; s=stato(chi,arma,sc); prove=range(10**6,10**6+semi1); fine=range(semi2)
+    # si sceglie l'ordine su certi dadi e lo si misura su altri: così non vince il più fortunato
+    v=[(o,media(s,o,prove)) for o in ORDINI]
+    def meglio(k): return max([o for o,_ in sorted(v,key=lambda x:k(x[1]),reverse=True)[:12]]+[('Attacco Possente',)],key=lambda o:k(media(s,o,range(2*10**6,2*10**6+semi1*5))))
+    out={'ripete':((),media(s,(),fine)),'solo Possente':(('Attacco Possente',),media(s,('Attacco Possente',),fine)),'a caso':('caso',media(s,'caso',fine))}
+    for et,k in(('sceglie: presto',lambda m:(round(m[0],1),-m[1])),('sceglie: illeso',lambda m:m[2])):
+        o=meglio(k); out[et]=(o,media(s,o,fine))
+    return chi,arma,sc,out
+if __name__=='__main__':
+    import time; t=time.time(); s1,s2=(int(x) for x in(sys.argv[1:3] or(12,300)))
+    casi=[(c,a,sc,s1,s2) for sc in(sys.argv[3:] or SCEN) for c in('forte','agile') for a in(20,30)]
+    with ProcessPoolExecutor(max(1,min(8,(os.cpu_count() or 4)-2))) as ex:
+        for chi,arma,sc,out in ex.map(caso,casi):
+            print(f'\n{sc} | {chi} | arma {arma}')
+            for k,(o,m) in out.items(): print(f'  {k:16} vince {m[0]:4.0%}  turni {m[1]:4.1f}  vita {m[2]:4.0%}  {"" if o in((),"caso") else " > ".join(o)}')
+    print(round(time.time()-t),'s')
 ```
