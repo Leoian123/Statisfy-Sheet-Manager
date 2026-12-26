@@ -84,7 +84,7 @@ function leggiPezzo(m: BozzaPezzo): PezzoParziale | string {
   if (d != null && !(d >= 0)) return "La difficoltà è un numero da 0 in su, oppure vuota.";
   for (const e of m.effetti) {
     const v = numero(e.valore);
-    if (e.cosa !== "danno" && e.cosa !== "durabilita" && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
+    if ((conStatistica(e.cosa) || e.cosa === "abilita") && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
     if (e.cosa !== "abilita" && v != null && !(v > 0)) return "Il valore è un numero maggiore di 0, oppure vuoto.";
     if (e.cosa === "requisito" && v == null) return "Scrivi il valore del requisito.";
   }

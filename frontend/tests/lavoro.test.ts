@@ -27,6 +27,8 @@ test("un pezzo dice che cosa manca", () => {
   assert.match(corpoPezzo({ ...m, effetti: [{ cosa: "requisito", rif: "2", valore: "" }] }) as string, /requisito/);
   assert.match(corpoPezzo({ ...m, materiali: [{ oggetto_id: "5", quantita: "0" }] }) as string, /quantità/);
   assert.equal(typeof corpoPezzo({ ...m, effetti: [{ cosa: "danno", rif: "", valore: "" }] }), "object");
+  const uso = corpoPezzo({ ...m, effetti: [{ cosa: "uso", rif: "", valore: "" }] }); // D694: quanto fa quando lo si usa, senza indicare altro
+  assert.deepEqual(typeof uso === "object" && uso.effetti, [{ cosa: "uso", statistica_id: null, abilita_id: null, valore: null }]);
 });
 
 test("un progetto senza oggetto di base rielabora una copia sola", () => {

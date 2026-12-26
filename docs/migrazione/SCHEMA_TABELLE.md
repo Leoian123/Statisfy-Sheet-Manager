@@ -1804,7 +1804,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `valore` | FLOAT | sì |  |  |
 
 - CHECK `ck_pezzo_effetto_abilita`: `(cosa = 'abilita') = (abilita_id IS NOT NULL)`
-- CHECK `ck_pezzo_effetto_cosa`: `cosa IN ('danno', 'durabilita', 'statistica', 'abilita', 'requisito')`
+- CHECK `ck_pezzo_effetto_cosa`: `cosa IN ('danno', 'durabilita', 'statistica', 'abilita', 'requisito', 'uso')`
 - CHECK `ck_pezzo_effetto_requisito`: `cosa <> 'requisito' OR valore IS NOT NULL`
 - CHECK `ck_pezzo_effetto_statistica`: `(cosa IN ('statistica', 'requisito')) = (statistica_id IS NOT NULL)`
 - CHECK `ck_pezzo_effetto_valore`: `valore IS NULL OR valore > 0`

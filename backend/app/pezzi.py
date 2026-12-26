@@ -22,9 +22,9 @@ EFFETTI: tuple[str, ...] = _EFFETTI_PEZZO
 LEGAMI: tuple[str, ...] = _LEGAMI_ABILITA
 # i nomi che il client mostra (app/vocabolari.py)
 NOMI_EFFETTI = {"danno": "Danno base", "durabilita": "Durabilità", "statistica": "Statistica", "abilita": "Abilità",
-                "requisito": "Requisito"}
+                "requisito": "Requisito", "uso": "Quanto fa quando lo si usa"}
 NOMI_LEGAMI = {"gemelle": "Gemelle", "compatibili": "Compatibili", "diverse": "Diverse"}
-CALCOLATI = ("danno", "durabilita", "statistica")  # senza un valore scritto li dice la potenza
+CALCOLATI = ("danno", "durabilita", "statistica", "uso")  # senza un valore scritto li dice la potenza
 AUSILIARIE_MAX, EFFETTI_MAX, PEZZI_MAX, MATERIALI_MAX = 3, 10, 20, 20
 NUMERO_MAX, COPIE_MAX, GRADO_MAX = 1_000_000_000, 100, 100
 _MANCA = object()
@@ -55,7 +55,8 @@ def n(v: float) -> str:
 def testo_effetto(e: dict) -> str:
     v = "secondo la potenza" if e["valore"] is None else n(e["valore"])
     return {"danno": f"Danno: {v}", "durabilita": f"Durabilità: {v}", "statistica": f"{e['nome']}: {v}",
-            "abilita": f"Dà «{e['nome']}»", "requisito": f"Chiede {e['nome']} {v}"}[e["cosa"]]
+            "abilita": f"Dà «{e['nome']}»", "requisito": f"Chiede {e['nome']} {v}",
+            "uso": f"Quando lo si usa: {v}"}[e["cosa"]]
 
 
 def _materiali(righe, nomi) -> list[dict]:

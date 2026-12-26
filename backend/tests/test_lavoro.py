@@ -554,3 +554,97 @@ def test_the_menu_tells_the_master_how_many_jobs_wait_for_him(client, master, p1
     assert (conta(master), conta(p1)) == (prima + 1, 0)
     banco.azione(lav, "riprendi")
     assert conta(master) == prima
+
+
+# ---------------------------------------------------------------- D694: quanto fa l'oggetto quando lo si usa
+
+def _vita(client, h, pid, scrivi=None) -> float:
+    if scrivi is not None:
+        from app import risorse
+        from app.models import Character
+        with SessionLocal() as db:
+            risorse.assegna(db, db.get(Character, pid), risorse.per_codice(db, "HP")["id"], attuale=scrivi)
+            db.commit()
+    return client.get(f"/api/characters/{pid}", headers=h).json()["resources"]["hp"]
+
+
+def test_a_better_cook_makes_a_stew_that_does_more(client, master, banco, caso):
+    from test_gesto import gesto
+    from test_oggetti_b import BERE, comportamenti
+    stufato = nuovo(client, master, nome="Stufato", impilabile=True)["id"]
+    cotto = banco.pezzo("Cotto piano", difficolta=40, effetti=[{"cosa": "uso"}])
+    g = banco.progetto(cotto, nome="Stufato di bosco", oggetto_id=stufato)
+    lav = finito(banco, caso, g, cotto)
+    # la base non si usa ancora: il Master scrive che cosa succede a mangiarla, e il lavoro resta lì ad aspettarlo
+    assert "non si usa ancora" in banco.azione(lav["id"], "concludi", 422)["detail"]
+    mangiare = nuova(client, master, "attiva", "Mangiare", mech=BERE)
+    comportamenti(client, master, stufato, uso={"abilita_id": mangiare, "consuma": True, "valore": 5})
+    pot = lav["proposta"]["pezzi"][0]["potenza"]
+    oid = banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"]
+    fatto = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == oid)
+    assert pot == C.potenza(6, 100, 1) and fatto["uso"]["valore"] == round(C.uso(pot))
+    assert fatto["uso"]["abilita_id"] == mangiare and fatto["uso"]["consuma"] is True
+    # e chi lo mangia guarisce di quel numero
+    _vita(client, master, banco.pid, 1)
+    ist = next(i["id"] for i in istanze(client, master, "pg", banco.pid) if i["oggetto_id"] == oid)
+    gesto(client, master, chi={"tipo": "pg", "id": banco.pid}, abilita=f"ogg:{ist}", bersagli=[], modo="applica")
+    assert _vita(client, master, banco.pid) == pytest.approx(1 + round(C.uso(pot)), abs=1) and banco.ha(oid) == 0
+
+
+def test_a_written_use_number_weighs_what_it_is_worth_and_never_lowers_the_base(client, master, banco, caso):
+    from test_oggetti_b import BERE, comportamenti
+    assert C.potenza_di("uso", C.uso(600)) == pytest.approx(600)
+    tonico = nuovo(client, master, nome="Tonico", impilabile=True)["id"]
+    comportamenti(client, master, tonico, uso={"abilita_id": nuova(client, master, "attiva", "Bere", mech=BERE),
+                                               "consuma": True, "valore": 90})
+    p = banco.pezzo("Allungato", difficolta=40, effetti=[{"cosa": "uso", "valore": 60}])
+    lav = finito(banco, caso, banco.progetto(p, nome="Tonico allungato", oggetto_id=tonico), p)
+    assert lav["proposta"]["pezzi"][0]["potenza"] == pytest.approx(C.potenza_di("uso", 60), abs=0.1)
+    oid = banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"]
+    fatto = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == oid)
+    assert fatto["uso"]["valore"] == 90
+
+
+def test_revision_0164_forward_and_back(tmp_path):
+    from alembic import command
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.exc import IntegrityError
+    from migrations import runner
+    url = f"sqlite:///{(tmp_path / 'r.db').as_posix()}"
+    runner.prepara(url)
+    eng = create_engine(url)
+
+    def sposta(verso, rev):
+        with eng.connect() as c:
+            getattr(command, verso)(runner._config(c), rev)
+            c.commit()
+
+    def riempi(c, tabella, **campi):
+        """Una riga con un valore qualunque dove la colonna è obbligatoria."""
+        for x in inspect(c).get_columns(tabella):
+            if not x["nullable"] and x["default"] is None and x["name"] not in campi:
+                campi[x["name"]] = 1 if x["type"].python_type in (int, float, bool) else "attiva"
+        c.execute(text(f"INSERT INTO {tabella} ({', '.join(campi)}) VALUES ({', '.join(':' + k for k in campi)})"), campi)
+
+    def scrivi(cosa):
+        with eng.begin() as c:
+            c.execute(text("INSERT INTO pezzo_effetto (pezzo_id, cosa) VALUES (9001, :c)"), {"c": cosa})
+    sposta("downgrade", "0163")
+    with eng.begin() as c:
+        for i, tipo, sotto in ((9001, "pezzo", ""), (9002, "abilita", "attiva"), (9003, "statistica", "")):
+            c.execute(text("INSERT INTO voce (id, tipo, sottotipo, nome, nome_norm) VALUES (:i, :t, :s, :t, :t)"),
+                      {"i": i, "t": tipo, "s": sotto})
+        riempi(c, "abilita", voce_id=9002)
+        riempi(c, "statistica", voce_id=9003)
+        riempi(c, "pezzo", voce_id=9001, abilita_id=9002, statistica_id=9003)
+    with pytest.raises(IntegrityError):
+        scrivi("uso")
+    for _ in range(2):
+        sposta("upgrade", "0164")
+        scrivi("uso")
+        scrivi("danno")
+        sposta("downgrade", "0163")
+        with eng.begin() as c:
+            assert c.execute(text("SELECT cosa FROM pezzo_effetto")).scalars().all() == ["danno"]
+            c.execute(text("DELETE FROM pezzo_effetto"))
+    eng.dispose()

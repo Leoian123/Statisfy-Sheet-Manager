@@ -3949,6 +3949,21 @@ Realizza **D692**; usa D6, D13 e D691-T. Nessuna revisione: cambia solo il conte
 
 ---
 
+## D694-T — Quanto fa un oggetto quando lo si usa
+
+Realizza **D694**; precisa D684 e usa D506. Revisione `0164`: un valore in più, `uso`, nell'elenco chiuso di ciò che un pezzo cambia.
+
+- **Scrive il numero fisso dell'uso** (`oggetto.uso_valore`, D506), che c'era già: nessun campo nuovo. Prende il posto delle formule dell'abilità dell'uso.
+- **Il numero lo dice la potenza**, come per il danno: `lavoro_uso_base` (30, provvisorio, D26) che raddoppia a ogni rarità (A33). Se è scritto nel pezzo vale quello,
+  e la potenza si ricava al contrario.
+- **Se la base ha già un numero resta il più alto dei due**, come per danno e durabilità.
+- **Se la base non si usa ancora il Master non può confermare**: il lavoro resta ad aspettare che nel catalogo si scriva che cosa succede a usarla. Così un oggetto
+  nato con il solo nome (D692) non perde il numero.
+- *Limite.* Il numero è uno per tutto l'uso: se l'abilità ha due effetti (cura e scudo) valgono lo stesso. È così da D506.
+- *Test.* `tests/test_lavoro.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

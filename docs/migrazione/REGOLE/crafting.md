@@ -1,6 +1,6 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0163). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004 e 6010–6012.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0164). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012 e 6021–6022.
 I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py` e `test_richieste_lavoro.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
@@ -8,7 +8,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 ## Pezzi e progetti
 
 - Una regola sola vale per ogni mestiere: cambia soltanto l'abilità con cui si fa (D643). — test: `test_lavoro.py::test_a_pass_rolls_against_the_ambition_and_takes_time_and_effort`
-- Un **pezzo** è una promessa: con quale abilità e statistica si fa, che cosa consuma, che cosa cambia nell'oggetto. Può cambiare danno, durabilità, una statistica, un'abilità, un requisito (D645, D684). — test: `test_lavoro.py::test_what_a_piece_cannot_be_is_refused`
+- Un **pezzo** è una promessa: con quale abilità e statistica si fa, che cosa consuma, che cosa cambia nell'oggetto. Può cambiare danno, durabilità, una statistica, un'abilità, un requisito, quanto fa l'oggetto quando lo si usa (D645, D684, D694). — test: `test_lavoro.py::test_what_a_piece_cannot_be_is_refused`
 - Un **progetto** mette insieme dei pezzi su un oggetto e sceglie l'**ambizione**, cioè la rarità a cui punta: decide la difficoltà e quanto possono pesare insieme le promesse (D645, D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
 - Dal primo lavoro un pezzo e un progetto non cambiano più, nome e descrizione a parte: per cambiarli se ne fa uno che deriva da quello (D263, D671). — test: `test_lavoro.py::test_a_piece_and_a_project_are_written_once_and_then_stay`
 - Due abilità possono essere **gemelle**, **compatibili** o **diverse**: chi è bravo in una parte avvantaggiato nell'altra, ma solo sulla parte fissa del tiro. Una coppia non scritta non aiuta (D643, D664). — test: `test_lavoro.py::test_a_close_craft_helps_only_the_fixed_part`
@@ -39,6 +39,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 ## Che cosa ne esce
 
 - Il programma propone com'è riuscita ogni promessa e il **Master conferma**, cambiando ciò che vuole: solo allora l'opera nasce (D13, D664). — test: `test_lavoro.py::test_the_master_confirms_and_the_work_is_born_with_its_cost`
+- Più è bravo chi lo fa, più un cibo o una pozione **fa quando lo si usa** (D694). Che cosa fa lo dice l'oggetto di base: se non si usa ancora, il Master lo scrive prima di confermare. — test: `test_lavoro.py::test_a_better_cook_makes_a_stew_that_does_more`, `test_lavoro.py::test_a_written_use_number_weighs_what_it_is_worth_and_never_lowers_the_base`
 - Il menu dice al Master quanti lavori finiti lo aspettano (scelta 6005). — test: `test_lavoro.py::test_the_menu_tells_the_master_how_many_jobs_wait_for_him`
 - Le promesse insieme hanno un limite, quello dell'ambizione. Se lo superano, chi crea dice a quali togliere (D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
 - Un pezzo sceso sotto zero può lasciare un **difetto**: si tira a fine lavoro e lo sceglie il Master da un elenco (D647). — test: `test_lavoro.py::test_going_below_zero_can_leave_a_flaw_the_master_picks`

@@ -1,9 +1,9 @@
 // Oggetti, le risposte alle domande (D172, D174): funzioni pure dell'editor di ciò che un oggetto fa.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dettaglioIstanza, gradoUso, GRADO_USO_MAX } from "../src/lib/oggetti.ts";
+import { comportamentiDi, dettaglioIstanza, gradoUso, GRADO_USO_MAX } from "../src/lib/oggetti.ts";
 import { bozzaConcVuota, vincolataDopoScelta } from "../src/lib/titoli.ts";
-import type { IstanzaOggetto } from "../src/api/types.ts";
+import type { DefinizioneOggetto, IstanzaOggetto } from "../src/api/types.ts";
 
 test("D172: per un oggetto una concessione nuova parte vincolata; un oggetto concesso mai; le altre fonti come prima", () => {
   assert.equal(bozzaConcVuota(["indossato", "posseduto"], true).vincolata, true);
@@ -30,4 +30,7 @@ test("D174: il grado dell'uso si scrive vuoto (1) o da 1 al massimo, e il dettag
     uso: { abilita_id: 3, nome: "Fiamma", consuma: true, vale_se: "posseduto", grado: 4, usabile: true },
   };
   assert.match(dettaglioIstanza(x), /Uso: Fiamma · grado 4 · consuma 1/);
+  assert.match(dettaglioIstanza({ ...x, uso: { ...x.uso!, valore: 175 } }), /Uso: Fiamma · grado 4 · fa 175 · consuma 1/); // D694
+  const copia = comportamentiDi({ uso: { ...x.uso!, valore: 175, costo: true } } as unknown as DefinizioneOggetto).uso;
+  assert.ok(copia?.valore === 175 && copia.costo === true); // «Duplica» tiene il numero dell'uso
 });

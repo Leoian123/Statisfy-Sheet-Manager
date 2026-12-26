@@ -580,6 +580,11 @@ def _derivati_out(o: Oggetto) -> dict:
             "dalla_regola": d["dalla_regola"]}
 
 
+def uso_di(o: Oggetto) -> dict | None:
+    """L'uso com'è scritto, nella forma che `comportamenti` riceve; vuoto se l'oggetto non si usa."""
+    return _uso_out(o)
+
+
 def _uso_out(o: Oggetto, nomi: dict[int, Voce] | None = None) -> dict | None:
     if o.uso_id is None:
         return None

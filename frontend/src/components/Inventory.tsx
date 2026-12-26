@@ -13,7 +13,7 @@ import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { testoRicchezza } from "../lib/economia";
 import { testoPunto } from "../lib/guadagno";
-import { alternativaLibera, dettaglioIstanza, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
+import { alternativaLibera, dettaglioIstanza, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, slotTesto, testoUso, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { SchedaOggetto } from "./oggetti/SchedaOggetto";
 import { useToast } from "./Toast";
@@ -120,7 +120,7 @@ export function Inventory({ c, onChange, master, onReload }: {
           <button type="button" className="btn tv-mini" disabled={!pronto || !x.uso.usabile || x.uso.cariche_istanza?.disponibili === 0} onClick={() => setUso(x)}
                   title={!x.uso.usabile ? "Si usa mentre è indossato: indossalo prima"
                     : x.uso.cariche_istanza?.disponibili === 0 ? `Cariche finite${x.uso.cariche_istanza.ricarica_s ? `: tornano fra ${Math.ceil(x.uso.cariche_istanza.ricarica_s / 60)} min di gioco` : ": non tornano con il tempo"}`
-                    : `${x.uso.nome}${x.uso.consuma ? " · consuma 1" : ""}`}>
+                    : testoUso(x.uso)}>
             Usa{x.uso.consuma ? " (−1)" : ""}{x.uso.cariche_istanza ? ` · ${x.uso.cariche_istanza.disponibili}/${x.uso.cariche_istanza.max}` : ""}
           </button>
         )}

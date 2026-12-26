@@ -7207,6 +7207,8 @@ L'autore (26/12), alla domanda se un'opera può valere come la sua base, se il g
 
 ## D684 — Che cosa può cambiare un pezzo
 
+> **Precisata da D694.** Le cose sono sei: c'è anche quanto fa l'oggetto quando lo si usa.
+
 L'autore (26/12), alla domanda se i cinque cambiamenti proposti bastano: «Sì, bastano». Precisa D645 e D669.
 
 - **Un pezzo può cambiare cinque cose dell'oggetto**: il danno, la durabilità, una statistica, un'abilità passiva o attiva, un requisito.
@@ -7281,5 +7283,15 @@ L'autore (27/12), alla domanda se far contare nelle routine anche le abilità se
 - **Non costa e non fa niente da sé**: passa il tempo del passo e l'uso si conta.
 - **Il progresso resta una proposta**: quanto vale lo scrive il Master (D66).
 - **Una passiva no**: non si usa, agisce da sola.
+
+---
+
+## D694 — La bravura conta anche quando l'oggetto si usa
+
+L'autore (27/12), alla domanda se la bravura di chi cucina deve contare quando si mangia o si beve: «Sì, deve contare». Precisa D684.
+
+- **Un pezzo può cambiare una sesta cosa**: quanto fa l'oggetto quando lo si usa. Lo stufato di chi è più bravo cura di più.
+- **Vale per ogni oggetto che si usa**, non solo per cibo e pozioni: niente regole per tipo (D112).
+- **Che cosa succede a usarlo lo dice l'oggetto**, non il pezzo: il pezzo cambia solo quanto.
 
 ---

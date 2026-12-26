@@ -141,6 +141,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6010–6012 | 3 | Le voci nuove nella proposta di un artigiano (D692) (6010–6012) | [6010_voci_nuove_nella_proposta.md](6010_voci_nuove_nella_proposta.md) |
 | 6013–6018 | 6 | Le schermate delle routine (6013–6018) | [6013_le_schermate_delle_routine.md](6013_le_schermate_delle_routine.md) |
 | 6019–6020 | 2 | Le abilità senza meccanica nelle routine (D693) (6019–6020) | [6019_abilita_senza_meccanica_nelle_routine.md](6019_abilita_senza_meccanica_nelle_routine.md) |
+| 6021–6022 | 2 | Quanto fa un oggetto quando lo si usa (D694) (6021–6022) | [6021_quanto_fa_quando_si_usa.md](6021_quanto_fa_quando_si_usa.md) |
 
 ## I blocchi scritti solo nei file di passo
 

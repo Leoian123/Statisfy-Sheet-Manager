@@ -532,6 +532,10 @@
    {
     "v": "requisito",
     "nome": "Requisito"
+   },
+   {
+    "v": "uso",
+    "nome": "Quanto fa quando lo si usa"
    }
   ],
   "legami": [

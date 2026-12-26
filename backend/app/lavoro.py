@@ -754,12 +754,14 @@ def proposta(db: Session, lavoro: Lavoro, q: _Quadro | None = None) -> dict:
             "costo": costo(db, lavoro)}
 
 
-def _numeri(db: Session, q: _Quadro, righe: list[dict]) -> tuple[dict, dict[int, float], list[int]]:
-    """(campi dell'oggetto, punti alle statistiche, abilità) dei pezzi riusciti (D684, A8, A10, A22)."""
+def _numeri(db: Session, q: _Quadro, righe: list[dict]) -> tuple[dict, dict[int, float], list[int], float | None]:
+    """(campi dell'oggetto, punti alle statistiche, abilità, quanto fa quando lo si usa) dei pezzi riusciti (D684, D694, A8,
+    A10, A22, A33)."""
     campi: dict[str, Any] = {}
     stat: dict[int, float] = {}
     abil: list[int] = []
     base = q.base
+    uso: float | None = None
     req = dict(q.requisiti)
     for p in q.pezzi:  # un requisito cambiato da un pezzo che non è riuscito torna quello di prima
         r = next((x for x in righe if x["pezzo_id"] == p["id"]), None)
@@ -784,12 +786,17 @@ def _numeri(db: Session, q: _Quadro, righe: list[dict]) -> tuple[dict, dict[int,
             elif e["cosa"] == "statistica":
                 s = e["statistica_id"]
                 stat[s] = stat.get(s, 0) + (round(C.punti_statistica(pot), 1) if v is None else v)
+            elif e["cosa"] == "uso":
+                if base.uso_id is None:
+                    raise LavoroNonValido(f"«{base.voce.nome}» non si usa ancora, e «{p['nome']}» dice quanto fa quando lo si usa: "
+                                          "scrivi prima che cosa succede a usarlo, nel catalogo, poi conferma (D694).")
+                uso = max(base.uso_valore or 0 if uso is None else uso, float(round(C.uso(pot))) if v is None else v)
             else:
                 abil.append(e["abilita_id"])
     campi["requisiti"] = [{"statistica_id": s, "valore": v} for s, v in sorted(req.items())]
     if q.progetto["livello_richiesto"] is not None:
         campi["livello_richiesto"] = q.progetto["livello_richiesto"]
-    return campi, stat, abil
+    return campi, stat, abil, uso
 
 
 def _scelte(prop: dict, scelte: list[dict] | None, scala: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -875,7 +882,7 @@ def _nasce(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], prima: li
            nome: str | None = None, descrizione: str | None = None, utente: int | None, note: list[str]) -> int:
     """L'opera con i numeri dei pezzi riusciti, o la copia rielaborata; il lavoro è concluso. Ritorna l'id dell'oggetto."""
     p, chi = PT.corpo(di_chi(db, lavoro)), di_chi(db, lavoro)
-    campi, stat, abil = _numeri(db, q, righe)
+    campi, stat, abil, uso = _numeri(db, q, righe)
     campi["rarita"] = rarita_id
     if valore is not _MANCA:
         campi["valore"] = valore
@@ -890,7 +897,7 @@ def _nasce(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], prima: li
     with registro.all_ora(db, _ora(db, chi)):
         if not lavoro.rielabora:
             o = opere.crea(db, q.base.voce_id, nome or q.progetto["nome"], promesse=promesse, **arg)
-            _aggiungi(db, o, stat, abil, utente, note)
+            _aggiungi(db, o, stat, abil, uso, utente, note)
             uno = None if totale is None else Fraction(totale) / q.progetto["quanti"]
             oggetti.dai(db, p, o.voce_id, q.progetto["quanti"], note=note, causa=_causa(lavoro, utente, uno))
             oid = o.voce_id
@@ -901,7 +908,7 @@ def _nasce(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], prima: li
             ist = opere.rielabora(db, ist.id, nome=nome, promesse=[{k: x[k] for k in _PROMESSA} for x in prima] + promesse,
                                   causa=_causa(lavoro, utente, era),
                                   entra=_causa(lavoro, utente, uno),
-                                  prima=lambda o: _aggiungi(db, o, stat, abil, utente, note), **arg)
+                                  prima=lambda o: _aggiungi(db, o, stat, abil, uso, utente, note), **arg)
             lavoro.istanza_id, oid = ist.id, ist.oggetto_id
     lavoro.stato = CONCLUSO
     db.flush()
@@ -925,10 +932,11 @@ def _gia_promesse(db: Session, lavoro: Lavoro, togli=None) -> list[dict]:
     return out
 
 
-def _aggiungi(db: Session, o: Oggetto, stat: dict[int, float], abil: list[int], utente: int | None, note: list[str]) -> None:
-    """Le statistiche e le abilità dei pezzi, oltre a quelle dell'oggetto di partenza (D684)."""
+def _aggiungi(db: Session, o: Oggetto, stat: dict[int, float], abil: list[int], uso: float | None, utente: int | None,
+              note: list[str]) -> None:
+    """Le statistiche e le abilità dei pezzi, oltre a quelle dell'oggetto di partenza (D684), e quanto fa il suo uso (D694)."""
     vale = oggetti.INDOSSATO if oggetti.alternative_di(db, [o.voce_id]).get(o.voce_id) else oggetti.POSSEDUTO
-    extra: dict[str, list] = {}
+    extra: dict[str, Any] = {}
     if stat:
         righe = [{k: r[k] for k in ("statistica_id", "valore", "vincolata", "vale_se")} for r in SF.di_fonte(db, o.voce_id)]
         for s, v in stat.items():
@@ -945,6 +953,8 @@ def _aggiungi(db: Session, o: Oggetto, stat: dict[int, float], abil: list[int], 
         righe += [{"oggetto_id": a, "vincolata": True, "parametri": None, "limite_consegne": None, "vale_se": vale}
                   for a in dict.fromkeys(abil) if a not in ci_sono]
         extra["concessioni_"] = righe
+    if uso is not None:
+        extra["uso"] = {**oggetti.uso_di(o), "valore": uso}
     if extra:
         note += oggetti.comportamenti(db, o.voce_id, creata_da=utente, **extra)
 

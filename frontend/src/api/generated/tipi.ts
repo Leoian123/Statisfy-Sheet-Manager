@@ -2762,7 +2762,7 @@ export interface components {
         EffettoMod: "permanente" | "in_corso";
         EffettoPezzo: {
             /** @enum {string} */
-            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito";
+            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito" | "uso";
             statistica_id: number | null;
             abilita_id: number | null;
             /** @description vuoto = lo dice la potenza */

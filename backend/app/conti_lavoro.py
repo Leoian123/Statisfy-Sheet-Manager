@@ -243,6 +243,11 @@ def durabilita(p: float) -> float:
     return _r("lavoro_durabilita_base") * _cresce(p)
 
 
+def uso(p: float) -> float:
+    """A33: quanto fa l'oggetto quando lo si usa (D694)."""
+    return _r("lavoro_uso_base") * _cresce(p)
+
+
 def punti_statistica(p: float) -> float:
     return danno(p) / _r("lavoro_danno_per_punto")
 
@@ -255,6 +260,8 @@ def potenza_di(cosa: str, valore: float) -> float:
     """A11: quanta potenza vale un numero già scritto."""
     if cosa == "durabilita":
         return _al_contrario(_volte(valore, _r("lavoro_durabilita_base")))
+    if cosa == "uso":
+        return _al_contrario(_volte(valore, _r("lavoro_uso_base")))
     if cosa == "statistica":
         valore *= _r("lavoro_danno_per_punto")
     return _al_contrario(_volte(valore, _r("lavoro_danno_base")))

@@ -7,8 +7,8 @@ Stato: **bozza da leggere e correggere**. Niente di ciò che segue è deciso e n
 
 - **5 mestieri** (uno c'è già), **12 materiali**, **3 oggetti di base** nuovi, **20 pezzi**, **9 progetti**, **11 difetti**.
 - I progetti Comuni li fa anche chi comincia, quelli Non comuni chiedono circa il grado III, i Rari il grado V.
-- **Cibo e pozioni non funzionano ancora del tutto**: si fanno con le stesse regole, ma nessun pezzo può cambiare che cosa succede quando
-  si mangia o si beve (domanda 1).
+- **Cibo e pozioni**: dal 27/12 un pezzo può dire quanto fanno quando si mangiano o si bevono (D694). Le tabelle qui sotto sono di prima e vanno
+  rifatte.
 - Un numero fra parentesi quadre, come [429], è l'id di una voce che nel catalogo c'è già. Senza numero è da creare.
 
 ## 1. I mestieri
@@ -221,7 +221,8 @@ Un difetto toglie già un gradino di qualità e uno di rarità (D687). In più d
 
 ## 7. Domande per l'autore
 
-1. **Un pezzo può cambiare che cosa succede quando si mangia o si beve?** Oggi no: un pezzo può dare solo le cinque cose di D684. Se a uno stufato si dà Vitalità, la
+1. ~~Un pezzo può cambiare che cosa succede quando si mangia o si beve?~~ **Risposta (27/12)**: sì, la bravura conta (D694), e il programma lo fa. I pezzi 15 e 17 vanno
+   rifatti con «quanto fa quando lo si usa». Com'era la domanda: un pezzo può dare solo le cinque cose di D684. Se a uno stufato si dà Vitalità, la
    dà a chi lo **tiene nello zaino**, non a chi lo mangia. Servirebbe una sesta voce, «quanto fa quando lo si usa», e questo cambia D684.
    *Ipotesi: per ora l'effetto lo dice la base, uguale per tutti, e i pezzi di cucina e alchimia sono sapore e conservazione.*
 2. **Quanto pesa un pezzo che dà un'abilità?** Oggi pesa quanto è bravo chi lo fa, ma l'abilità resta la stessa: un grado V può ridurlo quasi a zero, tenersi il

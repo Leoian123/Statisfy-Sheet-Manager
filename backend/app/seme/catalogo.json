@@ -112,6 +112,7 @@
   "lavoro_tentativo_tetto": 10.0,
   "lavoro_tiro_base": 20.0,
   "lavoro_tiro_maestria": 35.0,
+  "lavoro_uso_base": 30.0,
   "legame_danno_diviso": 50.0,
   "legame_partenza": 50.0,
   "legame_soglia": 80.0,

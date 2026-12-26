@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import type { IstanzaOggetto, SlotDef } from "../../api/types";
 import { rarityKey } from "../../lib/format";
 import { NOMI_MODO, type ParteLetta } from "../../api/oggettoParti";
-import { quotaRequisitiTesto, requisitiMancantiTesto, slotTesto } from "../../lib/oggetti";
+import { quotaRequisitiTesto, requisitiMancantiTesto, slotTesto, testoUso } from "../../lib/oggetti";
 import { testoPromessa } from "../../lib/opere";
 import { RivelaA } from "../visione/RivelaA";
 import "../../styles/scheda-oggetto.css";
@@ -60,8 +60,7 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
   const dove = x.indossata.length ? `Indossato: ${slotTesto([x.indossata], slot)}` : "Nella borsa";
   const effetti = [
     ...(x.concede ?? []),
-    ...(x.uso ? [`Uso: ${x.uso.nome}${x.uso.grado != null ? ` · grado ${x.uso.grado}` : ""}${x.uso.consuma ? " · consuma 1" : ""}`
-      + ` · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}`
+    ...(x.uso ? [`Uso: ${testoUso(x.uso)}`
       + (x.uso.cariche_istanza ? ` · cariche ${x.uso.cariche_istanza.disponibili}/${x.uso.cariche_istanza.max}` : "")] : []),
   ];
   return createPortal(

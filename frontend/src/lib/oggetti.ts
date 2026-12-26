@@ -47,6 +47,12 @@ export function quotaRequisitiTesto(x: IstanzaOggetto): string {
 }
 
 /** Il dettaglio di una copia, da leggere passandoci sopra (pacchetti B e C). */
+/** «Mangiare · fa 175 · consuma 1 · anche dalla borsa»: `fa` è il numero fisso dell'uso (D506), che la bravura di chi lo ha fatto cambia (D694). */
+export function testoUso(u: { nome: string; grado?: number | null; valore?: number | null; consuma: boolean; vale_se: string | null }): string {
+  return [u.nome, u.grado != null ? `grado ${u.grado}` : "", u.valore != null ? `fa ${nf(u.valore)}` : "", u.consuma ? "consuma 1" : "",
+    u.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"].filter(Boolean).join(" · ");
+}
+
 export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): string {
   const req = requisitiMancantiTesto(x);
   return [
@@ -57,7 +63,7 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
     req ? `Non si può equipaggiare: ${req}` : "",
     quotaRequisitiTesto(x),
     ...(x.concede ?? []).map((t) => `Dà: ${t}`),
-    x.uso ? `Uso: ${x.uso.nome}${x.uso.grado != null ? ` · grado ${x.uso.grado}` : ""}${x.uso.consuma ? " · consuma 1" : ""} · ${x.uso.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"}` : "",
+    x.uso ? `Uso: ${testoUso(x.uso)}` : "",
     x.peso != null ? `Peso ${nf(x.peso)} kg` : "",
     x.valore != null ? `Valore ${nf(x.valore)} corone` : "",
     x.durabilita != null ? `Durabilità ${x.durabilita}${x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}` : "",
@@ -127,6 +133,7 @@ export function dettaglioOggetto(o: DefinizioneOggetto, categorie: CategoriaOgge
     req ? `Requisiti: ${req}` : "",
     [o.valore != null ? `Valore ${nf(o.valore)} corone` : "", o.peso != null ? `${nf(o.peso)} kg` : "",
       o.durabilita_max != null ? `Durabilità ${o.durabilita_max}` : "", o.impilabile ? "si impila" : ""].filter(Boolean).join(" · "),
+    o.uso ? `Uso: ${testoUso(o.uso)}` : "",
     `${o.copie} ${o.copie === 1 ? "copia" : "copie"}`,
   ].filter(Boolean).join("\n");
 }
@@ -240,7 +247,8 @@ export function comportamentiDi(o: DefinizioneOggetto): ComportamentiCorpo {
   return {
     statistiche: (o.statistiche ?? []).map((r) => ({ statistica_id: r.statistica_id, valore: r.valore, vincolata: r.vincolata, ...(r.vale_se ? { vale_se: r.vale_se } : {}) })),
     concessioni: righeConcDa((o.concessioni ?? []).map(bozzaConcDa).map(senzaId)),
-    uso: u ? { abilita_id: u.abilita_id, grado: u.grado ?? null, consuma: u.consuma, vale_se: u.vale_se, cariche: u.cariche ?? null, ricarica_s: u.ricarica_s ?? null } : null,
+    uso: u ? { abilita_id: u.abilita_id, grado: u.grado ?? null, consuma: u.consuma, vale_se: u.vale_se, cariche: u.cariche ?? null, ricarica_s: u.ricarica_s ?? null,
+      valore: u.valore ?? null, costo: !!u.costo } : null,
   };
 }
 

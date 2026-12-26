@@ -9,7 +9,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 - **[A]** l'ha detto l'autore (D643–D678); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
-- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27 e A28: stanno in
+- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27, A28 e A33: stanno in
   `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
   rarità. Oggi il materiale vale sempre 1 in A7, e gli sconti di A21 non ci sono. Le altre voci non sono nel programma.
 - Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
@@ -535,6 +535,14 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 - Se passa: cadono A30 e il materiale di A7.
 
+### A33. Quanto fa quando lo si usa
+
+`effetto = 30 × 2^(gradino − 1)`, con il gradino di A9: Comune 30, Non comune 60, Raro 120, Epico 240, Unico 480. Al contrario: `P = 10 × 5^log₂(effetto ÷ 30)`
+
+- Che la bravura conti quando si mangia o si beve è **[A]** (D694); la curva è quella di A8, e il 30, cioè il doppio del danno, **[I]**.
+- Esempio: M 6, statistica 100, base → P 600 → 175.
+- Se cambia: quanto vale una pozione rispetto a un colpo della stessa rarità.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -555,6 +563,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A33 | nuova: quanto fa un oggetto quando lo si usa (D694) |
 | 26/12/2026 | A4, A6, A11 | sei qualità, da −2 punti; sotto scadente si rompe; un difetto toglie un gradino di rarità invece di dimezzare la potenza (D687) |
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |
 | 24/12/2026 | A14, A15 | nuove: influssi ed evolutivi |
