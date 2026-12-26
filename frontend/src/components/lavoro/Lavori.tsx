@@ -1,0 +1,204 @@
+/* Il banco (D643–D670): i lavori aperti e chiusi, e quello che si sta facendo. Lo usano la pagina «Lavori» del Master
+   (tutti) e la scheda del PG (i suoi). Il giocatore fa i passaggi; aprire e confermare tocca al Master (D664). Ciò che il
+   giocatore non deve sapere (i tiri del difetto, la proposta) il server non lo manda. */
+import { useCallback, useEffect, useState } from "react";
+import { errorText } from "../../api/client";
+import { lavoroApi, type LavoroEsito, type LavoroIntero, type PezzoAlBanco, type SezLavori } from "../../api/lavoro";
+import { testoBreve } from "../../lib/calendario";
+import { n } from "../../lib/format";
+import { durataLavoro, mancano, nomeStato, testoPerche } from "../../lib/lavoro";
+import { altriPortatori, chiavePortatore, daChiave } from "../../lib/oggetti";
+import type { RifPortatore } from "../../lib/portatori";
+import { conferma } from "../../lib/conferma";
+import { voc } from "../../lib/vocabolari";
+import { altezza } from "../catalogo/Comuni";
+import { ScegliPortatore, usePortatori } from "../oggetti/GestioneOggetti";
+import { InlineError, Loading } from "../Status";
+import { useToast } from "../Toast";
+import { Win } from "../Win";
+import { ApriLavoro } from "./ApriLavoro";
+import { ConcludiLavoro } from "./ConcludiLavoro";
+import "../../styles/abilita.css";
+import "../../styles/lavoro.css";
+
+export function Lavori({ chi, master, onCambio }: { chi?: RifPortatore; master: boolean; onCambio?: () => void }) {
+  const [sez, setSez] = useState<SezLavori | null>(null);
+  const [scelto, setScelto] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [apre, setApre] = useState(false);
+  const chiave = chi ? chiavePortatore(chi) : "";
+  const leggi = useCallback(() => lavoroApi.lavori(daChiave(chiave) ?? undefined).then((r) => { setSez(r); return r; }).catch((e) => { setErr(errorText(e)); return null; }), [chiave]);
+  useEffect(() => {
+    let vivo = true;
+    void leggi().then((r) => { if (vivo) setScelto(r?.lavori.find((l) => l.stato === "in_corso" || l.stato === "da_confermare")?.id ?? null); });
+    return () => { vivo = false; };
+  }, [leggi]);
+  if (!sez) return err ? <InlineError message={err} /> : <Loading />;
+  const cambiato = () => { void leggi(); onCambio?.(); };
+  const elenco = (
+    <>
+      {sez.lavori.length === 0 ? <p className="small muted">Nessun lavoro{master ? ": aprine uno con un progetto del catalogo." : ": quando il Master ne apre uno, lo trovi qui."}</p> : (
+        <div className="scroll-y" style={altezza(chi ? "220px" : "min(64vh, 620px)")}>
+          {sez.lavori.map((l) => (
+            <button key={l.id} type="button" className={`ab-riga${l.id === scelto ? " attiva" : ""}`} aria-pressed={l.id === scelto}
+                    title={l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : undefined} onClick={() => setScelto(l.id)}>
+              <span className="ab-nome">{l.nome}</span>
+              <span className="small muted">{[chi ? "" : l.chi.nome, l.rielabora ? "rielabora" : ""].filter(Boolean).join(" · ")}</span>
+              <span className={`chip ${l.stato === "da_confermare" ? "gold" : l.stato === "in_corso" ? "violet" : "muted"}`}>{nomeStato(l.stato)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {master && <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn primary" onClick={() => setApre(true)}>Apri un lavoro</button></div>}
+      {apre && <ApriLavoro chi={chi} progetti={sez.progetti} chiudi={() => setApre(false)} onAperto={(id) => { setScelto(id); cambiato(); }} />}
+      <InlineError message={err} />
+    </>
+  );
+  const banco = scelto != null && <Banco key={scelto} id={scelto} master={master} onCambio={cambiato} />;
+  return chi ? <div className="stack">{elenco}{banco}</div> : (
+    <div className="ab-pagina lv-pagina">
+      <Win title="Lavori">{elenco}</Win>
+      <div className="ab-lato">{banco ? <Win title="Al banco">{banco}</Win> : <Win title="Al banco"><p className="small muted">Scegli un lavoro dall'elenco.</p></Win>}</div>
+    </div>
+  );
+}
+
+function Banco({ id, master, onCambio }: { id: number; master: boolean; onCambio: () => void }) {
+  const toast = useToast();
+  const [l, setL] = useState<LavoroIntero | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [detto, setDetto] = useState<{ pezzo: number; testo: string; male: boolean } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    lavoroApi.leggi(id).then((r) => { if (vivo) setL(r); }).catch((e) => { if (vivo) setErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [id]);
+  const fai = async (fn: () => Promise<LavoroEsito>, pezzo?: number) => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await fn();
+      setL(r.lavoro);
+      const p = r.lavoro.pezzi.find((x) => x.pezzo_id === pezzo);
+      setDetto(p && r.perche ? { pezzo: p.pezzo_id, testo: testoPerche(r.perche, p), male: ["avviso", "perso", "rotto"].includes(r.perche) } : null);
+      if (r.note.length) toast("LAVORO", r.note);
+      onCambio();
+      return r;
+    } catch (e) { setErr(errorText(e)); return undefined; } finally { setBusy(false); }
+  };
+  if (!l) return err ? <InlineError message={err} /> : <Loading />;
+  const aperto = l.stato === "in_corso";
+  const toccato = l.pezzi.some((p) => p.passaggi.length > 0);
+  const pronti = l.pezzi.filter((p) => p.cominciato).length;
+  const finisci = async () => {
+    const senza = l.pezzi.filter((p) => !p.qualita).map((p) => p.nome);
+    const s = senza.length ? `Non sono ancora riusciti: ${senza.join(", ")}. L'oggetto uscirà senza.` : "Poi il Master guarda il lavoro e lo conferma.";
+    if (await conferma(`Finire il lavoro? ${s}`)) await fai(() => lavoroApi.finisci(l.id));
+  };
+  return (
+    <div className="stack">
+      <div className="lv-testa">
+        <b>{l.nome}</b>
+        <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.ambizione, l.quanti > 1 ? `ne escono ${l.quanti}` : ""].filter(Boolean).join(" · ")}</span>
+        <span className="chip muted">{nomeStato(l.stato)}</span>
+      </div>
+      {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
+      {l.giornata && <Giornata g={l.giornata} />}
+      {l.stato === "perso" && <p className="small bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
+      {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}
+      {l.opera_nome && l.stato === "concluso" && <p className="small">Ne è uscito «{l.opera_nome}».</p>}
+      <div className="lv-pezzi">
+        {l.pezzi.map((p) => <Pezzo key={p.pezzo_id} l={l} p={p} aperto={aperto} master={master} busy={busy} fai={fai}
+                                   detto={detto?.pezzo === p.pezzo_id ? detto : null} />)}
+      </div>
+      <InlineError message={err} />
+      {aperto && (
+        <div className="row">
+          {!toccato && <button type="button" className="btn" disabled={busy} title="Prima del primo passaggio: i materiali tornano a chi lavora" onClick={() => fai(() => lavoroApi.annulla(l.id))}>Annulla il lavoro</button>}
+          <span className="spacer" />
+          <button type="button" className="btn primary" disabled={busy || !pronti} onClick={finisci}>Ho finito</button>
+        </div>
+      )}
+      {master && l.stato === "da_confermare" && (
+        <ConcludiLavoro key={`c-${l.id}`} l={l} busy={busy} concludi={(b) => fai(() => lavoroApi.concludi(l.id, b))} riprendi={() => fai(() => lavoroApi.riprendi(l.id))} />
+      )}
+      {master && l.stato === "concluso" && l.costo != null && <p className="small muted">È costato {n(l.costo)} corone{l.pagato ? `, di cui ${n(l.pagato)} di lavoro pagato` : ""}.</p>}
+    </div>
+  );
+}
+
+function Giornata({ g }: { g: NonNullable<LavoroIntero["giornata"]> }) {
+  const pieno = Math.min(100, (100 * g.fatica) / Math.max(g.regge, 0.01));
+  return (
+    <div className="bar" title={`Oltre ${n(g.regge)}, ogni punto di fatica toglie ${n(g.malus)} al tiro. Passa dormendo.`}>
+      <div className="bar-top"><span>Fatica di oggi</span><span className="num">{n(g.fatica)} / {n(g.regge)}</span></div>
+      <div className="bar-track"><div className="bar-fill" style={{ width: `${pieno}%`, ...(g.fatica >= g.regge ? { background: "var(--warn)" } : {}) }} /></div>
+    </div>
+  );
+}
+
+function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
+  l: LavoroIntero; p: PezzoAlBanco; aperto: boolean; master: boolean; busy: boolean; detto: { testo: string; male: boolean } | null;
+  fai: (fn: () => Promise<LavoroEsito>, pezzo?: number) => Promise<LavoroEsito | undefined>;
+}) {
+  const [stop, setStop] = useState("");
+  const [modo, setModo] = useState("fermati");
+  const [altro, setAltro] = useState("");
+  const manca = mancano(p);
+  const s = stop.trim() ? Number(stop) : null;
+  const stopGuasto = s != null && (!Number.isInteger(s) || s < 1);
+  const pr = p.prova;
+  const passa = (serie: boolean) => fai(() => lavoroApi.passa(l.id, p.pezzo_id, { ...(serie ? { stop: s } : {}), modo }), p.pezzo_id);
+  return (
+    <div className={`lv-pezzo${p.punti < 0 ? " sotto" : ""}`}>
+      <div className="lv-testa">
+        <b title={p.descrizione || undefined}>{p.nome}</b>
+        <span className="small muted" title={p.ausiliarie.length ? `Aiutano: ${p.ausiliarie.join(", ")}` : undefined}>{p.abilita} · {p.statistica}{p.chi.id !== l.chi.id || p.chi.tipo !== l.chi.tipo ? ` · lo fa ${p.chi.nome}` : ""}</span>
+        <span className="spacer" />
+        {p.cominciato && <span className="lv-punti num" title="Punti fatti finora">{p.punti}</span>}
+        {p.qualita && <span className="chip good">{p.qualita}</span>}
+        {p.sotto_zero && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto">a rischio</span>}
+        {p.persi > 0 && <span className="chip muted" title="Da ogni tentativo perso si impara qualcosa">{p.persi} {p.persi === 1 ? "perso" : "persi"}</span>}
+      </div>
+      {p.effetti.length > 0 && <span className="small">{p.effetti.join(" · ")}</span>}
+      {p.passaggi.length > 0 && (
+        <div className="lv-passaggi scroll-y" style={altezza("84px")}>
+          {p.passaggi.map((x) => <span key={x.id} className={`chip ${x.punti > 0 ? "good" : "bad"}`}
+            title={[`Risultato ${n(x.risultato)} contro ${n(x.difficolta)}`, x.malus ? `stanchezza −${n(x.malus)}` : "", durataLavoro(x.secondi), x.critico ? "andata malissimo" : ""].filter(Boolean).join(" · ")}>
+            {x.punti > 0 ? `+${x.punti}` : x.punti}</span>)}
+        </div>
+      )}
+      {detto && <p className={`small ${detto.male ? "bad" : ""}`} role="status">{detto.testo}</p>}
+      {aperto && !p.cominciato && (
+        <div className="lv-comandi">
+          <span className="small muted">{p.materiali.length ? `Servono ${p.materiali.map((m) => `${m.quantita} ${m.nome}`).join(", ")}` : "Non chiede materiali"}</span>
+          {master && <Aiutante id={`lv-${l.id}-${p.pezzo_id}`} value={altro} onChange={setAltro} />}
+          <span className="spacer" />
+          <button type="button" className="btn" disabled={busy || manca.length > 0} title={manca.length ? `Mancano materiali: ${manca.join(", ")}` : undefined}
+                  onClick={() => fai(() => lavoroApi.comincia(l.id, p.pezzo_id, daChiave(altro)))}>{p.persi ? "Ricomincia" : "Comincia"}</button>
+        </div>
+      )}
+      {aperto && !p.cominciato && manca.length > 0 && <span className="small bad">Mancano: {manca.join(", ")}</span>}
+      {aperto && p.cominciato && pr && (
+        <>
+          <span className="small muted" title={`Esce fra ${n(pr.da)} e ${n(pr.a)}, serve ${n(pr.difficolta)}. Fatica ${n(pr.fatica)}`}>
+            Riesce {pr.stanco ? pr.riesce_insistendo : pr.riesce} volte su 100 · {durataLavoro(pr.secondi)}{pr.stanco ? ` · chi lavora è stanco, −${n(pr.malus)}` : ""}</span>
+          <div className="lv-comandi">
+            <label className="field"><span className="label" title="Si continua da soli fino a questi punti; sotto zero ci si ferma sempre">Fermati a</span>
+              <input className="input num" inputMode="numeric" value={stop} placeholder="punti" onChange={(e) => setStop(e.target.value)} /></label>
+            <label className="field"><span className="label">Se si stanca</span>
+              <select className="input" value={modo} onChange={(e) => setModo(e.target.value)}>{voc().lavoro.modi.map((x) => <option key={x.v} value={x.v}>{x.nome}</option>)}</select></label>
+            <span className="spacer" />
+            <button type="button" className="btn" disabled={busy} onClick={() => passa(false)}>{p.punti < 0 ? "Insisti" : "Un passaggio"}</button>
+            <button type="button" className="btn primary" disabled={busy || s == null || stopGuasto} onClick={() => passa(true)}>Vai</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Aiutante({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const { tutti } = usePortatori();
+  return <ScegliPortatore id={id} value={value} onChange={onChange} scelte={tutti ? altriPortatori(tutti) : []} vuoto="lo fa chi ha aperto il lavoro" />;
+}

@@ -35,7 +35,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D610, D632 (revisione 0154): una voce del guadagno, la lettura del registro con la formula come dato
               "voce_guadagno",
               # D647, D682 (revisione 0158): un gradino della scala delle qualità di ciò che si crea
-              "qualita")
+              "qualita",
+              # D669, D645 (revisione 0159): che cosa si sa fare, e quali pezzi compongono ciò che si crea
+              "pezzo", "progetto")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -1502,6 +1504,8 @@ class Opera(Base):
     - `base_id`: l'oggetto del catalogo da cui è nata, mai un'altra opera (D683: vale come la sua base se chi la dà la
       sceglie); vuota = non viene da un oggetto del catalogo (D644).
     - `fatta_da_id`: il portatore che l'ha fatta; vuoto = non detto, o non c'è più.
+    - `progetto_id`, `lavoro_id` (revisione 0159): da quale progetto e da quale lavoro è uscita; vuoti = scritta dal
+      Master.
     Un oggetto con la sua riga qui non è del catalogo del Master: non si elenca con gli altri, non si esporta e non esce
     dal tesoro. Solo app/opere.py la scrive."""
     __tablename__ = "opera"
@@ -1510,6 +1514,10 @@ class Opera(Base):
     base_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None, index=True)
     fatta_da_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
                                                     default=None, index=True)
+    progetto_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id"), nullable=True, default=None,
+                                                    index=True)
+    lavoro_id: Mapped[int | None] = mapped_column(ForeignKey("lavoro.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
     created_at: Mapped[str] = istante()
 
 
@@ -1532,6 +1540,205 @@ class OperaPezzo(Base):
     qualita_id: Mapped[int] = mapped_column(ForeignKey("qualita.voce_id"), index=True)
     potenza: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     difetto_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+
+
+# ---------- Il lavoro dell'artigiano (D643–D671, revisione 0159; docs/migrazione/SPEC_CRAFTING_DATI.md) ----------
+
+# Che cosa può cambiare un pezzo (D684): grammatica, il motore ha un conto per ognuna (app/conti_lavoro.py)
+_EFFETTI_PEZZO = ("danno", "durabilita", "statistica", "abilita", "requisito")
+# Quanto passa da un'abilità all'altra (D643, D664): i numeri sono regole
+_LEGAMI_ABILITA = ("gemelle", "compatibili", "diverse")
+_STATI_LAVORO = ("in_corso", "da_confermare", "concluso", "perso", "annullato")
+_STATI_LAVORO_PEZZO = ("in_corso", "perso")
+
+
+class AbilitaCompatibilita(Base):
+    """**Quanto un'abilità aiuta un'altra** (D643, D664): gemelle, compatibili, diverse. Vale nei due sensi e si scrive una
+    volta sola. Senza una riga non passa niente. Solo app/pezzi.py la scrive."""
+    __tablename__ = "abilita_compatibilita"
+    __table_args__ = (CheckConstraint(_in("legame", _LEGAMI_ABILITA), name="legame"),
+                      CheckConstraint("abilita_id <> altra_id", name="due_abilita"))
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True)
+    altra_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    legame: Mapped[str] = mapped_column(String(12), nullable=False)
+
+
+class Pezzo(Base):
+    """**Un pezzo**: che cosa si sa fare, letto una volta dal Master (D669). Il nome è della voce ed è ciò che promette,
+    scritto come si parla in bottega (D685).
+    - `abilita_id`, `statistica_id`: con che cosa si fa (D664).
+    - `difficolta`: vuota = viene dall'ambizione del progetto; scritta = vale questa al suo posto.
+    - `difetto_id`: la passiva proposta se il pezzo esce con un difetto (D647).
+    - `deriva_da_id`: il pezzo di cui è una versione (D671).
+    Dal primo lavoro non cambia più: ciò che è già stato fatto resta com'è (D263). Solo app/pezzi.py la scrive."""
+    __tablename__ = "pezzo"
+    __table_args__ = (CheckConstraint("difficolta IS NULL OR difficolta >= 0", name="difficolta"),
+                      CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"))
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    difficolta: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    difetto_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("pezzo.voce_id"), nullable=True, default=None, index=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class PezzoAusiliaria(Base):
+    """Un'abilità che aiuta quella principale di un pezzo (D664), nell'ordine in cui pesa."""
+    __tablename__ = "pezzo_ausiliaria"
+    __table_args__ = (CheckConstraint("ordine >= 0", name="ordine"),)
+    pezzo_id: Mapped[int] = mapped_column(ForeignKey("pezzo.voce_id", ondelete="CASCADE"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class PezzoEffetto(Base):
+    """**Che cosa un pezzo cambia nell'oggetto** (D684). `valore` vuoto = lo dice la potenza; scritto = vale quello.
+    `statistica_id` per una statistica o un requisito, `abilita_id` per un'abilità passiva o attiva. Un pezzo senza
+    effetti non promette niente: non ha potenza e non prende posto."""
+    __tablename__ = "pezzo_effetto"
+    __table_args__ = (
+        CheckConstraint(_in("cosa", _EFFETTI_PEZZO), name="cosa"),
+        CheckConstraint("(cosa IN ('statistica', 'requisito')) = (statistica_id IS NOT NULL)", name="statistica"),
+        CheckConstraint("(cosa = 'abilita') = (abilita_id IS NOT NULL)", name="abilita"),
+        CheckConstraint("valore IS NULL OR valore > 0", name="valore"),
+        CheckConstraint("cosa <> 'requisito' OR valore IS NOT NULL", name="requisito"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pezzo_id: Mapped[int] = mapped_column(ForeignKey("pezzo.voce_id", ondelete="CASCADE"), index=True)
+    cosa: Mapped[str] = mapped_column(String(12), nullable=False)
+    statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None,
+                                                      index=True)
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+class Progetto(Base):
+    """**Un progetto**: quali pezzi, su quale base, per chi (D645, D658, D669).
+    - `oggetto_id`: l'oggetto di base; vuoto = si rielabora la copia che si porta (D651).
+    - `rarita_id`: l'ambizione, cioè quanto posto c'è per le promesse e quanto è difficile (D667).
+    - `livello_richiesto` e le righe di `progetto_requisito`: l'obiettivo per chi userà l'oggetto; vuoti = quelli della
+      base.
+    - `quanti`: quante copie ne escono.
+    Dal primo lavoro non cambia più, come un pezzo. Solo app/pezzi.py la scrive."""
+    __tablename__ = "progetto"
+    __table_args__ = (CheckConstraint("livello_richiesto IS NULL OR livello_richiesto >= 1", name="livello_richiesto"),
+                      CheckConstraint("quanti >= 1", name="quanti"),
+                      CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"))
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None, index=True)
+    rarita_id: Mapped[int] = mapped_column(ForeignKey("rarita.voce_id"), index=True)
+    livello_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    quanti: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id"), nullable=True, default=None,
+                                                     index=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class ProgettoPezzo(Base):
+    """Un pezzo di un progetto, nel suo ordine (D669)."""
+    __tablename__ = "progetto_pezzo"
+    __table_args__ = (CheckConstraint("ordine >= 0", name="ordine"),)
+    progetto_id: Mapped[int] = mapped_column(ForeignKey("progetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    pezzo_id: Mapped[int] = mapped_column(ForeignKey("pezzo.voce_id"), primary_key=True, index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class ProgettoRequisito(Base):
+    """Un requisito dell'oggetto che il progetto vuole ottenere (D658)."""
+    __tablename__ = "progetto_requisito"
+    __table_args__ = (CheckConstraint("valore > 0", name="valore"),)
+    progetto_id: Mapped[int] = mapped_column(ForeignKey("progetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), primary_key=True, index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class MaterialeRichiesto(Base):
+    """Quante copie di un oggetto consuma un pezzo, oppure la base di un progetto (D668, D669): una delle due."""
+    __tablename__ = "materiale_richiesto"
+    __table_args__ = (
+        CheckConstraint("(pezzo_id IS NULL) <> (progetto_id IS NULL)", name="di_chi"),
+        CheckConstraint("quantita >= 1", name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pezzo_id: Mapped[int | None] = mapped_column(ForeignKey("pezzo.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    progetto_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+
+
+class Lavoro(Base):
+    """**Una volta che qualcuno ci prova** (D646, D663): chi lavora, a quale progetto, quando.
+    - `istanza_id`: la copia che si rielabora (D651); vuota = si crea.
+    - `stato`: in corso; da confermare (chi lavora ha finito, i difetti sono tirati, il Master dà l'ultima parola: D664);
+      concluso; perso (si è rotta la copia che si rielaborava); annullato (prima di cominciare).
+    - `inizio_ora`, `fine_ora`: l'ora di gioco; `pagato`: quanto si è dato ad altri per farlo (D656).
+    Solo app/lavoro.py la scrive."""
+    __tablename__ = "lavoro"
+    __table_args__ = (CheckConstraint(_in("stato", _STATI_LAVORO), name="stato"),
+                      CheckConstraint("pagato >= 0", name="pagato"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    progetto_id: Mapped[int] = mapped_column(ForeignKey("progetto.voce_id"), index=True)
+    istanza_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    rielabora: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    stato: Mapped[str] = mapped_column(String(14), nullable=False, default="in_corso", server_default="in_corso")
+    inizio_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    fine_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pagato: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    created_at: Mapped[str] = istante()
+
+
+class LavoroPezzo(Base):
+    """**Un tentativo su un pezzo** di un lavoro (D669, D670). `portatore_id` = chi lo fa, se non è chi lavora; `punti` = la
+    somma dei suoi passaggi; `sotto_zero` = ci è sceso almeno una volta, quindi a fine lavoro rischia un difetto; `stop` =
+    a quanti punti chi lavora si ferma. Un pezzo perso resta, e il tentativo dopo è una riga nuova: quanti se ne sono
+    persi si conta da qui. `rischio_difetto` e `tiro_difetto`: il tiro di fine lavoro (D647); c'è il difetto se il tiro è
+    sotto il rischio."""
+    __tablename__ = "lavoro_pezzo"
+    __table_args__ = (UniqueConstraint("lavoro_id", "pezzo_id", "tentativo"),
+                      CheckConstraint("tentativo >= 1", name="tentativo"),
+                      CheckConstraint(_in("stato", _STATI_LAVORO_PEZZO), name="stato"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lavoro_id: Mapped[int] = mapped_column(ForeignKey("lavoro.id", ondelete="CASCADE"), index=True)
+    pezzo_id: Mapped[int] = mapped_column(ForeignKey("pezzo.voce_id"), index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
+    tentativo: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    punti: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    sotto_zero: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    stop: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="in_corso", server_default="in_corso")
+    rischio_difetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    tiro_difetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+class Passaggio(Base):
+    """**Un tiro su un pezzo** (D646): `maestria` e `dado` fanno il `risultato`, già tolto il `malus` di stanchezza; contro la
+    `difficolta` dà o toglie `punti`. `secondi` = quanto è durato, notti comprese; `ora_gioco` = quando è finito, per chi
+    lo ha fatto. Solo aggiunte: è la storia del lavoro (D263)."""
+    __tablename__ = "passaggio"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lavoro_pezzo_id: Mapped[int] = mapped_column(ForeignKey("lavoro_pezzo.id", ondelete="CASCADE"), index=True)
+    maestria: Mapped[float] = mapped_column(Float, nullable=False)
+    dado: Mapped[float] = mapped_column(Float, nullable=False)
+    malus: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    risultato: Mapped[float] = mapped_column(Float, nullable=False)
+    difficolta: Mapped[float] = mapped_column(Float, nullable=False)
+    punti: Mapped[int] = mapped_column(Integer, nullable=False)
+    critico: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    secondi: Mapped[int] = mapped_column(Integer, nullable=False)
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class OggettoIstanza(Base):
@@ -4328,7 +4535,7 @@ class OffertaDono(Base):
 # ognuna). Forma scelta dall'autore il 21/12/2026: un tipo da un elenco chiuso più gli id di ciò che l'ha causato,
 # come l'azione di un `Innesco`.
 _CAUSE_MOVIMENTO = ("master", "giocatore", "offerta", "ricompensa", "missione", "concessione", "uso", "richiesta",
-                    "forgia", "scambio", "rettifica")
+                    "forgia", "scambio", "rettifica", "lavoro")
 
 
 class Scambio(Quando, Base):
@@ -4449,6 +4656,7 @@ class Movimento(Quando, Base):
                         name="altro"),
         CheckConstraint("valore IS NULL OR valore >= 0", name="valore"),
         CheckConstraint("valore_mercato IS NULL OR valore_mercato >= 0", name="valore_mercato"),
+        CheckConstraint("costo IS NULL OR costo >= 0", name="costo"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -4477,6 +4685,11 @@ class Movimento(Quando, Base):
                                                 default=None, index=True)
     autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
+    # D656 (revisione 0159): il lavoro che ha consumato o prodotto le copie, e quanto è costata una copia: i materiali che
+    # escono con il loro costo, l'opera che entra con ciò che ci è entrato. Vuoto = non definito (D6)
+    lavoro_id: Mapped[int | None] = mapped_column(ForeignKey("lavoro.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    costo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class CostoMedio(Base):

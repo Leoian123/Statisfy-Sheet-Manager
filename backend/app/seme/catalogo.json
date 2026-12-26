@@ -73,6 +73,43 @@
   "iniziativa_dado": 20.0,
   "insight_punti": 100.0,
   "intensita_partenza": 1.0,
+  "lavoro_ausiliaria_1": 0.2,
+  "lavoro_ausiliaria_2": 0.1,
+  "lavoro_ausiliaria_3": 0.05,
+  "lavoro_caso_sopra": 20.0,
+  "lavoro_caso_sopra_extra": 20.0,
+  "lavoro_caso_sopra_grado": 2.0,
+  "lavoro_caso_sotto": 40.0,
+  "lavoro_caso_sotto_grado": 4.0,
+  "lavoro_critico": 40.0,
+  "lavoro_danno_base": 15.0,
+  "lavoro_danno_per_punto": 6.0,
+  "lavoro_difficolta_base": 30.0,
+  "lavoro_difficolta_fascia": 20.0,
+  "lavoro_difficolta_gradino": 20.0,
+  "lavoro_durabilita_base": 60.0,
+  "lavoro_fatica_passo": 2.0,
+  "lavoro_giornata_fatica": 4.0,
+  "lavoro_giornata_ore": 8.0,
+  "lavoro_giornata_raddoppio": 2.0,
+  "lavoro_giornata_vitalita": 10.0,
+  "lavoro_grado_minimo": 1.0,
+  "lavoro_legame_compatibili": 60.0,
+  "lavoro_legame_diverse": 30.0,
+  "lavoro_legame_gemelle": 80.0,
+  "lavoro_malus_stanchezza": 10.0,
+  "lavoro_numero_passo": 2.0,
+  "lavoro_perso_a": 3.0,
+  "lavoro_potenza_passo": 5.0,
+  "lavoro_potenza_soglia": 10.0,
+  "lavoro_punti_massimi": 3.0,
+  "lavoro_punto_ogni": 20.0,
+  "lavoro_requisito_quota": 40.0,
+  "lavoro_rischio_difetto": 100.0,
+  "lavoro_tentativo_sconto": 5.0,
+  "lavoro_tentativo_tetto": 10.0,
+  "lavoro_tiro_base": 20.0,
+  "lavoro_tiro_maestria": 35.0,
   "legame_danno_diviso": 50.0,
   "legame_partenza": 50.0,
   "legame_soglia": 80.0,
@@ -804,6 +841,46 @@
    "coda_formula": "",
    "coda_spiegazione": "",
    "nota": "Quanto si nasconde: chi lo percepisce con una lettura più bassa vede un grado in meno (D371)."
+  },
+  {
+   "chiave": "malus_stanchezza",
+   "nome": "Malus di stanchezza",
+   "formato": "int",
+   "fonte": "Regole (D646, D647)",
+   "ordine": 21,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "base": 10
+   },
+   "tetto": null,
+   "formula": {
+    "parametro": "base"
+   },
+   "testo": null,
+   "coda_formula": "",
+   "coda_spiegazione": "",
+   "nota": "Quanto toglie al tiro di un lavoro ogni punto di fatica oltre la giornata (D646)."
+  },
+  {
+   "chiave": "rischio_difetto",
+   "nome": "Rischio di difetto",
+   "formato": "int",
+   "fonte": "Regole (D646, D647)",
+   "ordine": 22,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "base": 100
+   },
+   "tetto": null,
+   "formula": {
+    "parametro": "base"
+   },
+   "testo": null,
+   "coda_formula": "%",
+   "coda_spiegazione": "%",
+   "nota": "La possibilità di un difetto per un pezzo sceso sotto zero mentre si lavora (D647)."
   }
  ],
  "tabelle": [
@@ -1324,6 +1401,33 @@
      {
       "contesto_id": {
        "tipo": "contesto",
+       "nome": "Lavoro",
+       "id": 883
+      },
+      "formula_id": {
+       "base": 0.0,
+       "fonte": "Come «Fuori combattimento» (D510)",
+       "termini": [
+        {
+         "statistica_id": {
+          "tipo": "statistica",
+          "nome": "Vitalità",
+          "id": 3
+         },
+         "risorsa_max_id": null,
+         "moltiplicatore": 1.0,
+         "divisore": 15.0
+        }
+       ]
+      },
+      "ogni_secondi": 60,
+      "chiave": null,
+      "etichetta": null,
+      "unita": "al minuto"
+     },
+     {
+      "contesto_id": {
+       "tipo": "contesto",
        "nome": "Riposo",
        "id": 71
       },
@@ -1697,6 +1801,33 @@
      {
       "contesto_id": {
        "tipo": "contesto",
+       "nome": "Lavoro",
+       "id": 883
+      },
+      "formula_id": {
+       "base": 0.0,
+       "fonte": "Come «Fuori combattimento» (D510)",
+       "termini": [
+        {
+         "statistica_id": {
+          "tipo": "statistica",
+          "nome": "Vitalità",
+          "id": 3
+         },
+         "risorsa_max_id": null,
+         "moltiplicatore": 1.0,
+         "divisore": 10.0
+        }
+       ]
+      },
+      "ogni_secondi": 60,
+      "chiave": null,
+      "etichetta": null,
+      "unita": "HP/min"
+     },
+     {
+      "contesto_id": {
+       "tipo": "contesto",
        "nome": "Riposo",
        "id": 71
       },
@@ -1811,6 +1942,23 @@
    "alias": [
     "fuori"
    ]
+  },
+  {
+   "tipo": "contesto",
+   "nome": "Lavoro",
+   "id": 883,
+   "descrizione": "Al banco, a un'opera. Di partenza rigenera come «Veglia»: le regole le cambia il Master.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "lavoro",
+      "valore": null
+     }
+    ]
+   }
   },
   {
    "tipo": "contesto",
@@ -6612,6 +6760,42 @@
     "voce_flag": [
      {
       "flag": "riflesso",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Stanchezza",
+   "id": 884,
+   "descrizione": "La fatica di una giornata di lavoro. Oltre ciò che si regge, ogni passaggio ha un malus. Un riposo la toglie.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": null,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": 86400,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "rimosso_dal_riposo",
+      "valore": null
+     },
+     {
+      "flag": "stanchezza",
       "valore": null
      }
     ]

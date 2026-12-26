@@ -14,7 +14,7 @@ from . import portatore as PT
 from . import abilita, catalogo, dati_comportamento as DC, forge, mech, organizzazioni as OR, quadro, regole
 from . import richieste_abilita as RA, rules
 from . import tipi_danno as TD
-from . import luoghi as LU
+from . import lavoro as LV, luoghi as LU, pezzi as PZ
 from . import visione as V
 from .engine import SI_CONSUMANO
 from .models import _GRADI_VISIONE
@@ -39,7 +39,7 @@ REGOLE_PER_IL_CLIENT = (
     "tiro_sopra_critico", "tiro_sopra_supercritico", "tiro_sotto_critico", "tiro_sotto_supercritico",
     "iniziativa_dado", "resurrezione_vita", "legame_danno_diviso", "doma_vita_massima", "danno_cura_quota",
     "skill_arma_precisione", "skill_arma_danno", "png_affinita_scala", regole.ESPONENTE_RARITA,
-    *(k for k in regole.REGOLE if k.startswith(("exp_", "difficolta_", "creatura_", "taglia_", "bottino_"))),
+    *(k for k in regole.REGOLE if k.startswith(("lavoro_legame_", "exp_", "difficolta_", "creatura_", "taglia_", "bottino_"))),
 )
 
 
@@ -81,6 +81,12 @@ def statici() -> dict:
         },
         "fonti_punti": [s["key"] for s in rules.SOURCES],
         "diario": dict(LIMITI_DIARIO),
+        "lavoro": {  # il lavoro dell'artigiano (app/pezzi.py, app/lavoro.py)
+            "effetti": [{"v": k, "nome": n} for k, n in PZ.NOMI_EFFETTI.items()],
+            "legami": [{"v": k, "nome": n} for k, n in PZ.NOMI_LEGAMI.items()],
+            "stati": [{"v": k, "nome": n} for k, n in LV.NOMI_STATI.items()],
+            "modi": [{"v": k, "nome": n} for k, n in LV.NOMI_MODI.items()],
+        },
     }
 
 

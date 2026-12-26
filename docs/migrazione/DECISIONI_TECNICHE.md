@@ -3821,6 +3821,26 @@ qui c'è solo il primo blocco. Revisione `0158`.
 
 ---
 
+## D686-T — Come sono salvati i pezzi, i progetti e il lavoro dell'artigiano
+
+Realizza **D643**, **D645**–**D647**, **D651**, **D656**, **D658**, **D663**, **D664**, **D667**–**D670** e **D684**. È il secondo blocco delle tabelle
+approvate in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md). Revisione `0159`.
+
+- **`pezzo` e `progetto`** sono voci del catalogo, con le loro righe: abilità d'aiuto, effetti, materiali, pezzi, requisiti. Li scrive solo `app/pezzi.py`. Dal
+  primo lavoro cambiano solo nome e descrizione; `deriva_da` dice la versione di prima. Restano fuori dall'export del catalogo, come le opere.
+- **`lavoro`, `lavoro_pezzo` e `passaggio`** li scrive solo `app/lavoro.py`: una riga per tentativo e una per tiro, che restano come storia (D263).
+- **Le formule** A1–A5, A7–A11, A13, A20–A22, A26 e A27 stanno in `app/conti_lavoro.py`, senza dati dentro: i 37 numeri sono regole `lavoro_*` che il Master cambia (D26).
+- **La stanchezza è uno status** («Stanchezza», flag `stanchezza`) e passa nel tempo; il contesto «Lavoro» dice come si rigenera chi lavora. Il malus e la possibilità
+  di un difetto sono statistiche derivate (D412): un talento le cambia con un modificatore, senza codice.
+- **Il registro ha la causa `lavoro`**, e il movimento porta il suo costo (D656).
+- **Il Master apre e conferma, il giocatore fa i passaggi.** La proposta, il costo e i tiri del difetto non arrivano al giocatore (D663).
+- *Da confermare.* Rielaborando, **solo un passaggio disastroso rompe l'oggetto**; se il pezzo nuovo va perso scendendo a −3, l'oggetto resta. D651 dice «un esito
+  davvero pessimo». *Alternativa*: si rompe anche a −3. *Costo del cambio*: una riga in `lavoro.passa` e il suo test.
+- *Da fare.* Conoscenza, ricette, bottone, richiesta di approvazione; mezzi e materiali migliori (oggi il materiale vale 1).
+- *Test.* `tests/test_lavoro.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

@@ -35,6 +35,7 @@ import { Economia } from "./pages/Economia";
 import { RegniMaster } from "./pages/RegniMaster";
 import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
 import { Visione } from "./pages/Visione";
+import { Lavori } from "./pages/Lavori";
 import { Calendario } from "./pages/Calendario";
 
 export function App() {
@@ -96,6 +97,7 @@ function Gate() {
           <Route path="/master/missioni" element={<MasterOnly><Missioni /></MasterOnly>} />
           <Route path="/master/regni" element={<MasterOnly><RegniMaster /></MasterOnly>} />
           <Route path="/master/organizzazioni" element={<MasterOnly><OrganizzazioniMaster /></MasterOnly>} />
+          <Route path="/master/lavori" element={<MasterOnly><Lavori /></MasterOnly>} />
           <Route path="/master/visione" element={<MasterOnly><Visione /></MasterOnly>} />
           <Route path="/master/calendario" element={<MasterOnly><Calendario /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />

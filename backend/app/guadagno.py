@@ -37,6 +37,9 @@ from .models import CostoMedio, Movimento, Portatore, Scambio
 from .valute import frazione
 from .voci_guadagno import COSTO_VENDUTO, GRANDEZZE, INCASSATO, PAGATO, RICEVUTO, SPESO
 
+LAVORO = "lavoro"
+
+
 @dataclass
 class Costo:
     """Il costo delle copie di un oggetto che un portatore ha: `copie` dal costo noto, che insieme sono costate
@@ -160,6 +163,14 @@ def _leggi(f: Fatto, pid: int, monete: set[int], costi: dict[int, Costo]) -> Non
         _entrano_al_valore(costi, presa)
         for m in data:
             costi.setdefault(m.oggetto_id, Costo()).esce(m.quantita)
+        return
+    if f.scambio_id is None and f.movimenti[0].causa == LAVORO:
+        # D656: i materiali lasciano il loro costo nell'opera, e l'opera entra con il costo che il lavoro ha scritto. Non è
+        # una vendita né un dono: non conta come guadagno
+        for m in data:
+            costi.setdefault(m.oggetto_id, Costo()).esce(m.quantita)
+        for m in presa:
+            costi.setdefault(m.oggetto_id, Costo()).entra(m.quantita, None if m.costo is None else frazione(m.costo))
         return
     # ciò che ha avuto in cambio della merce data, e ciò che ha dato in cambio di quella presa
     valore_presa, valore_data = _valgono(presa), _valgono(data)

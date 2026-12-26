@@ -83,6 +83,15 @@ class VocabolariPortatori(Forma):
     plurale: str
 
 
+class VocabolariLavoro(Forma):
+    """Il lavoro dell'artigiano: che cosa cambia un pezzo, quanto due abilità si aiutano, lo stato di un lavoro, che cosa
+    fa chi è stanco."""
+    effetti: list[Opzione]
+    legami: list[Opzione]
+    stati: list[Opzione]
+    modi: list[Opzione]
+
+
 class Vocabolari(Forma):
     romani: list[str]
     posizioni: list[str]
@@ -105,4 +114,5 @@ class Vocabolari(Forma):
     fonti_punti: list[str] = campo("le origini dei punti di una statistica, in ordine (i nomi in "
                                    "`RulesConfig.sources`)")
     diario: VocabolariDiario
+    lavoro: VocabolariLavoro
     rarita_del_grado: list[str] = campo("per ogni grado di maestria da 0 a 10, la chiave della rarità del suo colore")

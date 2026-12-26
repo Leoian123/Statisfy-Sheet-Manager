@@ -37,7 +37,8 @@ NOMI_TIPI_VOCE = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": 
                   "dotazione": "Dotazione", "rarita": "Rarità", "slot": "Slot",
                   "ambiente": "Ambiente", "categoria_bottino": "Categoria di bottino",
                   "modo_acquisizione": "Modo di acquisizione", "rapporto_razze": "Rapporto fra razze",
-                  "voce_guadagno": "Voce del guadagno", "qualita": "Qualità"}
+                  "voce_guadagno": "Voce del guadagno", "qualita": "Qualità", "pezzo": "Pezzo",
+                  "progetto": "Progetto"}
 SEGNO_OPERA = "\x1f"  # D682: divide il nome di un'opera dal suo id nella forma di confronto (`_norm_di_opera`)
 SOTTOTIPI = {"abilita": _TIPI_ABILITA}
 STATI = _STATI_VOCE
@@ -124,6 +125,9 @@ FLAGS = {
     # Passo 6c-3: letti da app/risorse.py (`contesto_riposo`) e da app/status_istanze.py (`dopo_riposo`)
     "riposo": "Contesto usato dal «Riposo del gruppo»; il valore è la durata proposta, in secondi (D56)",
     "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",
+    # D646, D668 (revisione 0159): letti da app/lavoro.py
+    "lavoro": "Contesto di chi lavora a un'opera: il tempo dei suoi passaggi passa così (D668)",
+    "stanchezza": "È la stanchezza di chi lavora: l'intensità è la fatica di oggi (D646)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
     "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
     # D341, D342 (revisione 0073): li porta lo status «Maledizione», e ogni maledizione li eredita. Li leggono

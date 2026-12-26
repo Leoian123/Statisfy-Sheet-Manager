@@ -1,0 +1,64 @@
+/* Aprire un lavoro (solo Master): chi, quale progetto, e se rielabora quale delle sue copie. */
+import { useEffect, useState } from "react";
+import { errorText } from "../../api/client";
+import { lavoroApi, type SezLavori } from "../../api/lavoro";
+import { oggettiApi, type IstanzeDi } from "../../api/oggetti";
+import { altriPortatori, chiavePortatore, daChiave } from "../../lib/oggetti";
+import type { RifPortatore } from "../../lib/portatori";
+import { Finestra, ScegliPortatore, usePortatori } from "../oggetti/GestioneOggetti";
+import { SceltaRicerca } from "../SceltaRicerca";
+import { InlineError } from "../Status";
+import { useToast } from "../Toast";
+
+export function ApriLavoro({ chi, progetti, chiudi, onAperto }: { chi?: RifPortatore; progetti: SezLavori["progetti"]; chiudi: () => void; onAperto: (id: number) => void }) {
+  const toast = useToast();
+  const { tutti } = usePortatori();
+  const [k, setK] = useState(chi ? chiavePortatore(chi) : "");
+  const [pr, setPr] = useState("");
+  const [copia, setCopia] = useState("");
+  const [borsa, setBorsa] = useState<IstanzeDi | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const progetto = progetti.find((p) => String(p.id) === pr);
+  const rielabora = !!progetto?.rielabora;
+  useEffect(() => {
+    const p = daChiave(k);
+    setCopia(""); setBorsa(null);
+    if (!p || !rielabora) return;
+    let vivo = true;
+    oggettiApi.istanze(p.tipo, p.id).then((r) => { if (vivo) setBorsa(r); }).catch((e) => { if (vivo) setErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [k, rielabora]);
+  const guasto = !k ? "Scegli chi lavora." : !progetto ? "Scegli il progetto." : rielabora && !copia ? "Scegli l'oggetto da rielaborare." : "";
+  async function apri() {
+    const p = daChiave(k);
+    if (guasto || !p) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await lavoroApi.apri({ portatore: p, progetto_id: Number(pr), istanza_id: rielabora ? Number(copia) : null });
+      toast("LAVORO", [`«${r.lavoro.nome}» è sul banco di ${r.lavoro.chi.nome}.`, ...r.note]);
+      onAperto(r.lavoro.id);
+      chiudi();
+    } catch (e) { setErr(errorText(e)); setBusy(false); }
+  }
+  return (
+    <Finestra titolo="Apri un lavoro" chiudi={chiudi} piede={<>
+      <span className="hint bad" role="alert">{guasto}</span>
+      <button type="button" className="btn" onClick={chiudi}>Annulla</button>
+      <button type="button" className="btn primary" disabled={busy || !!guasto} onClick={apri}>Apri</button>
+    </>}>
+      {!chi && <div className="field"><label className="label" htmlFor="lv-chi">Chi lavora</label>
+        <ScegliPortatore id="lv-chi" value={k} onChange={setK} scelte={tutti ? altriPortatori(tutti) : []} vuoto="— scegli chi lavora —" /></div>}
+      <div className="field"><span className="label">Progetto</span>
+        <SceltaRicerca label="Progetto" opzioni={progetti.map((p) => ({ value: String(p.id), nome: p.nome }))} value={pr} placeholder="Scegli il progetto…" onChange={setPr} /></div>
+      {progetti.length === 0 && <p className="small muted">Nessun progetto: si scrivono in Catalogo → Progetti.</p>}
+      {rielabora && <div className="field"><label className="label" htmlFor="lv-copia">Quale oggetto</label>
+        <select className="input" id="lv-copia" value={copia} onChange={(e) => setCopia(e.target.value)}>
+          <option value="">— scegli —</option>
+          {(borsa?.istanze ?? []).map((i) => <option key={i.id} value={i.id}>{i.nome}{i.quantita > 1 ? ` × ${i.quantita}` : ""}</option>)}
+        </select></div>}
+      {progetto && !rielabora && <p className="small muted">I materiali della base escono subito dalla borsa di chi lavora.</p>}
+      <InlineError message={err} />
+    </Finestra>
+  );
+}

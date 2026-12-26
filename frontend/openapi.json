@@ -1157,6 +1157,22 @@
     }
    }
   },
+  "/api/catalogo/compatibilita": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezPezzi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalogo/contesti": {
    "post": {
     "responses": {
@@ -1902,6 +1918,84 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SezOpere"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/pezzi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezPezzi"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezPezzi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/pezzi/{pezzo_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezPezzi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/progetti": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezPezzi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/progetti/{progetto_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezPezzi"
         }
        }
       }
@@ -4349,6 +4443,148 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/JournalEntry"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezLavori"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroIntero"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/annulla": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/concludi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/finisci": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/pezzi/{pezzo_id}/comincia": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/pezzi/{pezzo_id}/passa": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/riprendi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
         }
        }
       }
@@ -15035,7 +15271,8 @@
      "richiesta",
      "forgia",
      "scambio",
-     "rettifica"
+     "rettifica",
+     "lavoro"
     ]
    },
    "Character": {
@@ -15758,6 +15995,25 @@
     "required": [
      "character",
      "note"
+    ]
+   },
+   "ChiLavora": {
+    "properties": {
+     "tipo": {
+      "$ref": "#/components/schemas/TipoPortatore"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipo",
+     "id",
+     "nome"
     ]
    },
    "ChiPubblico": {
@@ -17234,6 +17490,38 @@
      "razza_id",
      "spunti",
      "abilita"
+    ]
+   },
+   "CompatibilitaAbilita": {
+    "properties": {
+     "abilita_id": {
+      "type": "integer"
+     },
+     "abilita_nome": {
+      "type": "string"
+     },
+     "altra_id": {
+      "type": "integer"
+     },
+     "altra_nome": {
+      "type": "string"
+     },
+     "legame": {
+      "type": "string",
+      "enum": [
+       "gemelle",
+       "compatibili",
+       "diverse"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita_id",
+     "abilita_nome",
+     "altra_id",
+     "altra_nome",
+     "legame"
     ]
    },
    "Composizione": {
@@ -21093,6 +21381,66 @@
     "enum": [
      "permanente",
      "in_corso"
+    ]
+   },
+   "EffettoPezzo": {
+    "properties": {
+     "cosa": {
+      "type": "string",
+      "enum": [
+       "danno",
+       "durabilita",
+       "statistica",
+       "abilita",
+       "requisito"
+      ]
+     },
+     "statistica_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "valore": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = lo dice la potenza"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "testo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cosa",
+     "statistica_id",
+     "abilita_id",
+     "valore",
+     "nome",
+     "testo"
     ]
    },
    "ElementoDato": {
@@ -25169,6 +25517,26 @@
      "ticket_id"
     ]
    },
+   "GiornataLavoro": {
+    "properties": {
+     "fatica": {
+      "type": "number"
+     },
+     "regge": {
+      "type": "number"
+     },
+     "malus": {
+      "type": "number",
+      "description": "quanto toglie al tiro ogni punto di fatica oltre ciò che si regge"
+     }
+    },
+    "type": "object",
+    "required": [
+     "fatica",
+     "regge",
+     "malus"
+    ]
+   },
    "Giudizio": {
     "type": "string",
     "enum": [
@@ -27011,6 +27379,292 @@
      "mech_testo"
     ]
    },
+   "LavoroBreve": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "stato": {
+      "type": "string",
+      "enum": [
+       "in_corso",
+       "da_confermare",
+       "concluso",
+       "perso",
+       "annullato"
+      ]
+     },
+     "nome": {
+      "type": "string"
+     },
+     "chi": {
+      "$ref": "#/components/schemas/ChiLavora"
+     },
+     "rielabora": {
+      "type": "boolean"
+     },
+     "inizio_ora": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fine_ora": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "stato",
+     "nome",
+     "chi",
+     "rielabora",
+     "inizio_ora",
+     "fine_ora"
+    ]
+   },
+   "LavoroEsito": {
+    "properties": {
+     "lavoro": {
+      "$ref": "#/components/schemas/LavoroIntero"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "passaggi": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "description": "i passaggi appena fatti"
+     },
+     "perche": {
+      "type": "string",
+      "enum": [
+       "uno",
+       "stop",
+       "avviso",
+       "perso",
+       "rotto",
+       "stanco",
+       "troppi"
+      ],
+      "description": "perché ci si è fermati"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lavoro",
+     "note"
+    ]
+   },
+   "LavoroIntero": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "stato": {
+      "type": "string",
+      "enum": [
+       "in_corso",
+       "da_confermare",
+       "concluso",
+       "perso",
+       "annullato"
+      ]
+     },
+     "nome": {
+      "type": "string"
+     },
+     "chi": {
+      "$ref": "#/components/schemas/ChiLavora"
+     },
+     "rielabora": {
+      "type": "boolean"
+     },
+     "inizio_ora": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fine_ora": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "progetto_id": {
+      "type": "integer"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "istanza_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "base": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ambizione_id": {
+      "type": "integer"
+     },
+     "ambizione": {
+      "type": "string"
+     },
+     "limite": {
+      "type": "number"
+     },
+     "quanti": {
+      "type": "integer"
+     },
+     "giornata": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GiornataLavoro"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeLavoro"
+      },
+      "type": "array"
+     },
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/PezzoAlBanco"
+      },
+      "type": "array"
+     },
+     "opera_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "opera_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "proposta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PropostaLavoro"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo al Master"
+     },
+     "difetti_di_prima": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "pagato": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo al Master"
+     },
+     "costo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo al Master; vuoto anche se di un materiale non si sa il costo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "stato",
+     "nome",
+     "chi",
+     "rielabora",
+     "inizio_ora",
+     "fine_ora",
+     "progetto_id",
+     "descrizione",
+     "istanza_id",
+     "base",
+     "ambizione_id",
+     "ambizione",
+     "limite",
+     "quanti",
+     "giornata",
+     "materiali",
+     "pezzi",
+     "opera_id",
+     "opera_nome",
+     "proposta",
+     "difetti_di_prima",
+     "pagato",
+     "costo"
+    ]
+   },
    "Legame": {
     "properties": {
      "id": {
@@ -27877,6 +28531,49 @@
     "required": [
      "tono",
      "nome"
+    ]
+   },
+   "MaterialeDaAvere": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     },
+     "ha": {
+      "type": "integer",
+      "description": "quante copie ne ha chi lavora"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "ha"
+    ]
+   },
+   "MaterialeLavoro": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita"
     ]
    },
    "Mech": {
@@ -34817,6 +35514,45 @@
     ],
     "description": "Una particolarità di un'istanza. Una **variante** aggiunge qualcosa alla meccanica di base (`mech`). Una\n**specializzazione** (D112) non ha effetti né modificatori suoi: nasce alla chiusura di un ciclo e concede\nun'abilità del catalogo, passiva o attiva (`abilita_id`); il personaggio ne ha l'istanza finché la\nspecializzazione c'è (`AbilitaConosciuta.particolarita_id`)."
    },
+   "PassaggioFatto": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "tentativo": {
+      "type": "integer"
+     },
+     "risultato": {
+      "type": "number"
+     },
+     "difficolta": {
+      "type": "number"
+     },
+     "malus": {
+      "type": "number"
+     },
+     "punti": {
+      "type": "integer"
+     },
+     "critico": {
+      "type": "boolean"
+     },
+     "secondi": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "tentativo",
+     "risultato",
+     "difficolta",
+     "malus",
+     "punti",
+     "critico",
+     "secondi"
+    ]
+   },
    "PassoPrezzo": {
     "type": "string",
     "enum": [
@@ -35146,6 +35882,236 @@
      "modificatori"
     ]
    },
+   "PezzoAlBanco": {
+    "properties": {
+     "pezzo_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "abilita": {
+      "type": "string"
+     },
+     "statistica": {
+      "type": "string"
+     },
+     "ausiliarie": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "effetti": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeDaAvere"
+      },
+      "type": "array"
+     },
+     "chi": {
+      "$ref": "#/components/schemas/ChiLavora"
+     },
+     "persi": {
+      "type": "integer"
+     },
+     "cominciato": {
+      "type": "boolean"
+     },
+     "punti": {
+      "type": "integer"
+     },
+     "sotto_zero": {
+      "type": "boolean"
+     },
+     "stop": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "qualita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quella che i punti raggiungono adesso; vuota = la promessa non c'è ancora"
+     },
+     "prova": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProvaPassaggio"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "passaggi": {
+      "items": {
+       "$ref": "#/components/schemas/PassaggioFatto"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pezzo_id",
+     "nome",
+     "descrizione",
+     "abilita",
+     "statistica",
+     "ausiliarie",
+     "effetti",
+     "materiali",
+     "chi",
+     "persi",
+     "cominciato",
+     "punti",
+     "sotto_zero",
+     "stop",
+     "qualita",
+     "prova",
+     "passaggi"
+    ]
+   },
+   "PezzoDef": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "abilita_id": {
+      "type": "integer"
+     },
+     "abilita_nome": {
+      "type": "string"
+     },
+     "statistica_id": {
+      "type": "integer"
+     },
+     "statistica_nome": {
+      "type": "string"
+     },
+     "ausiliarie": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "difficolta": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuota = la dice l'ambizione del progetto"
+     },
+     "difetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "difetto_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deriva_da_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deriva_da_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "effetti": {
+      "items": {
+       "$ref": "#/components/schemas/EffettoPezzo"
+      },
+      "type": "array"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeLavoro"
+      },
+      "type": "array"
+     },
+     "usato": {
+      "type": "boolean",
+      "description": "è servito a un lavoro: non cambia più"
+     },
+     "archiviato": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "abilita_id",
+     "abilita_nome",
+     "statistica_id",
+     "statistica_nome",
+     "ausiliarie",
+     "difficolta",
+     "difetto_id",
+     "difetto_nome",
+     "deriva_da_id",
+     "deriva_da_nome",
+     "effetti",
+     "materiali",
+     "usato",
+     "archiviato"
+    ]
+   },
    "PezzoPreset": {
     "properties": {
      "voce_id": {
@@ -35269,6 +36235,62 @@
      "grado_max",
      "quantita_min",
      "quantita_max"
+    ]
+   },
+   "PezzoProposto": {
+    "properties": {
+     "pezzo_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "riuscito": {
+      "type": "boolean"
+     },
+     "qualita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "potenza": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "difetto": {
+      "type": "boolean"
+     },
+     "difetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "pezzo_id",
+     "nome",
+     "riuscito",
+     "qualita_id",
+     "potenza",
+     "difetto",
+     "difetto_id"
     ]
    },
    "PgRegni": {
@@ -36394,6 +37416,141 @@
     ],
     "description": "Profilo descrittivo (solo testo, nessun effetto sulle regole)."
    },
+   "ProgettoBreve": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "rielabora": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "rielabora"
+    ]
+   },
+   "ProgettoDef": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'oggetto di base; vuoto = rielabora una copia"
+     },
+     "oggetto_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rarita_id": {
+      "type": "integer"
+     },
+     "rarita_nome": {
+      "type": "string"
+     },
+     "livello_richiesto": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "quanti": {
+      "type": "integer"
+     },
+     "deriva_da_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deriva_da_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "requisiti": {
+      "items": {
+       "$ref": "#/components/schemas/RequisitoProgetto"
+      },
+      "type": "array"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeLavoro"
+      },
+      "type": "array"
+     },
+     "usato": {
+      "type": "boolean"
+     },
+     "archiviato": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "oggetto_id",
+     "oggetto_nome",
+     "rarita_id",
+     "rarita_nome",
+     "livello_richiesto",
+     "quanti",
+     "deriva_da_id",
+     "deriva_da_nome",
+     "pezzi",
+     "requisiti",
+     "materiali",
+     "usato",
+     "archiviato"
+    ]
+   },
    "PromessaOpera": {
     "properties": {
      "id": {
@@ -36441,6 +37598,54 @@
      "difetto"
     ],
     "description": "Una promessa di un'opera e com'è riuscita (D648, D665)."
+   },
+   "PropostaLavoro": {
+    "properties": {
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/PezzoProposto"
+      },
+      "type": "array"
+     },
+     "somma": {
+      "type": "number"
+     },
+     "limite": {
+      "type": "number"
+     },
+     "forza": {
+      "type": "number"
+     },
+     "rarita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "costo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "pezzi",
+     "somma",
+     "limite",
+     "forza",
+     "rarita_id",
+     "costo"
+    ]
    },
    "PropostaViaggio": {
     "properties": {
@@ -36534,6 +37739,51 @@
      "ok",
      "dettagli",
      "note"
+    ]
+   },
+   "ProvaPassaggio": {
+    "properties": {
+     "difficolta": {
+      "type": "number"
+     },
+     "da": {
+      "type": "number"
+     },
+     "a": {
+      "type": "number"
+     },
+     "riesce": {
+      "type": "integer",
+      "description": "quante volte su cento il passaggio riesce, da riposati"
+     },
+     "fatica": {
+      "type": "number"
+     },
+     "secondi": {
+      "type": "integer"
+     },
+     "stanco": {
+      "type": "boolean",
+      "description": "il prossimo passaggio va oltre ciò che si regge oggi"
+     },
+     "malus": {
+      "type": "number"
+     },
+     "riesce_insistendo": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "difficolta",
+     "da",
+     "a",
+     "riesce",
+     "fatica",
+     "secondi",
+     "stanco",
+     "malus",
+     "riesce_insistendo"
     ]
    },
    "PuntoGuadagno": {
@@ -39700,6 +40950,25 @@
      "valore"
     ]
    },
+   "RequisitoProgetto": {
+    "properties": {
+     "statistica_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "valore": {
+      "type": "number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "statistica_id",
+     "nome",
+     "valore"
+    ]
+   },
    "RequisitoVoce": {
     "properties": {
      "id": {
@@ -42586,6 +43855,48 @@
      "nome"
     ]
    },
+   "ScelteLavoro": {
+    "properties": {
+     "abilita": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "passive": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "statistiche": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "oggetti": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
+     "rarita": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita",
+     "passive",
+     "statistiche",
+     "oggetti",
+     "rarita"
+    ]
+   },
    "ScelteOsservatori": {
     "properties": {
      "tipo": {
@@ -43884,6 +45195,28 @@
      "etichette"
     ]
    },
+   "SezLavori": {
+    "properties": {
+     "lavori": {
+      "items": {
+       "$ref": "#/components/schemas/LavoroBreve"
+      },
+      "type": "array"
+     },
+     "progetti": {
+      "items": {
+       "$ref": "#/components/schemas/ProgettoBreve"
+      },
+      "type": "array",
+      "description": "quelli che il Master può aprire; al giocatore non arrivano"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lavori",
+     "progetti"
+    ]
+   },
    "SezMagia": {
     "properties": {
      "id": {
@@ -44139,6 +45472,42 @@
      "qualita"
     ],
     "description": "Le opere (D682): oggetti creati da qualcuno, fuori dall'elenco del catalogo."
+   },
+   "SezPezzi": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "ciò che si è appena scritto"
+     },
+     "pezzi": {
+      "items": {
+       "$ref": "#/components/schemas/PezzoDef"
+      },
+      "type": "array"
+     },
+     "progetti": {
+      "items": {
+       "$ref": "#/components/schemas/ProgettoDef"
+      },
+      "type": "array"
+     },
+     "compatibilita": {
+      "items": {
+       "$ref": "#/components/schemas/CompatibilitaAbilita"
+      },
+      "type": "array"
+     },
+     "scelte": {
+      "$ref": "#/components/schemas/ScelteLavoro"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pezzi",
+     "progetti",
+     "compatibilita",
+     "scelte"
+    ]
    },
    "SezPreset": {
     "properties": {
@@ -49655,6 +51024,9 @@
      "diario": {
       "$ref": "#/components/schemas/VocabolariDiario"
      },
+     "lavoro": {
+      "$ref": "#/components/schemas/VocabolariLavoro"
+     },
      "rarita_del_grado": {
       "items": {
        "type": "string"
@@ -49682,6 +51054,7 @@
      "comportamenti",
      "fonti_punti",
      "diario",
+     "lavoro",
      "rarita_del_grado"
     ]
    },
@@ -49796,6 +51169,42 @@
      "tag",
      "attachments"
     ]
+   },
+   "VocabolariLavoro": {
+    "properties": {
+     "effetti": {
+      "items": {
+       "$ref": "#/components/schemas/Opzione"
+      },
+      "type": "array"
+     },
+     "legami": {
+      "items": {
+       "$ref": "#/components/schemas/Opzione"
+      },
+      "type": "array"
+     },
+     "stati": {
+      "items": {
+       "$ref": "#/components/schemas/Opzione"
+      },
+      "type": "array"
+     },
+     "modi": {
+      "items": {
+       "$ref": "#/components/schemas/Opzione"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "effetti",
+     "legami",
+     "stati",
+     "modi"
+    ],
+    "description": "Il lavoro dell'artigiano: che cosa cambia un pezzo, quanto due abilità si aiutano, lo stato di un lavoro, che cosa\nfa chi è stanco."
    },
    "VocabolariOrganizzazioni": {
     "properties": {
@@ -50747,6 +52156,21 @@
      "testo"
     ],
     "description": "Una voce dell'archivio di un'organizzazione: il testo c'è dopo averla letta (per il Master sempre)."
+   },
+   "VoceBreve": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome"
+    ]
    },
    "VoceCalendario": {
     "properties": {

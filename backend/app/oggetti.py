@@ -1219,13 +1219,13 @@ def _se_uguali(db: Session, ist: OggettoIstanza, nuovo_id: int) -> int | None:
     return next((n for n, a in enumerate(alts.get(nuovo_id, []), 1) if miei and set(a) == miei), None)
 
 
-def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.Causa,
+def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.Causa, entra: registro.Causa | None = None,
               note: list[str] | None = None) -> OggettoIstanza:
     """**Una copia diventa un'altra definizione** (D682, D651): quella copia sola, il resto della pila resta com'è. Tiene
     il suo posto e, se era indossata, resta addosso se gli slot sono gli stessi e chi la porta ha i nuovi requisiti;
     altrimenti torna nella borsa. La durabilità attuale non supera la nuova massima; chi l'aveva piena la ha piena. Il
     registro scrive che quella di prima
-    esce e la nuova entra. La usa solo app/opere.py. Ritorna la copia nuova."""
+    esce e la nuova entra (`entra` = la sua causa, se è un'altra). La usa solo app/opere.py. Ritorna la copia nuova."""
     ist = istanza_esistente(db, istanza_id)
     p, vecchio = portatore_di(db, ist), ist.oggetto
     prima = _stati(db, p, vecchio.voce_id)
@@ -1241,7 +1241,7 @@ def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.C
         ist.cariche_spese, ist.ricarica_s = 0, None
     db.flush()
     registro.scrivi(db, vecchio.voce_id, 1, p.portatore_id, None, causa)
-    registro.scrivi(db, nuovo.voce_id, 1, None, p.portatore_id, causa)
+    registro.scrivi(db, nuovo.voce_id, 1, None, p.portatore_id, entra or causa)
     _annota(note, _cambio(db, p, vecchio.voce_id, prima))
     _annota(note, _cambio(db, p, nuovo.voce_id, set()))
     if dove is not None:

@@ -16,6 +16,7 @@ import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
 import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { DevozioniPersonaggio } from "../components/Devozioni";
 import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
+import { Lavori } from "../components/lavoro/Lavori";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
 import { OrganizzazioniCompatte } from "../components/organizzazioniGiocatore/Organizzazioni";
 import { ReputazionePersonaggio } from "../components/organizzazioniGiocatore/Reputazione";
@@ -30,8 +31,8 @@ import { n } from "../lib/format";
 import { useCharacter } from "../lib/useCharacter";
 import { MagiaImprovvisata } from "../components/MagiaImprovvisata";
 
-type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "missioni" | "pet" | "maledizioni" | "reputazione";
-const TAB_KEYS: readonly TabKey[] = ["profilo", "classi", "titoli", "devozione", "abilita", "talenti", "inventario", "missioni", "pet", "maledizioni", "reputazione"];
+type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "missioni" | "pet" | "maledizioni" | "reputazione" | "lavori";
+const TAB_KEYS: readonly TabKey[] = ["profilo", "classi", "titoli", "devozione", "abilita", "talenti", "inventario", "missioni", "pet", "maledizioni", "reputazione", "lavori"];
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -199,7 +200,7 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
 /* D341 (revisione 0073): le maledizioni sono status del ramo «Maledizione»: si danno e si tolgono dalla loro tab */
 /* D344 (revisione 0074): i pet sono esemplari legati, con i loro comandi nella tab */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni" | "maledizioni" | "pet">, ListKey> = {
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni" | "maledizioni" | "pet" | "lavori">, ListKey> = {
   reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
@@ -224,6 +225,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "abilita", label: "Abilità", count: c.abilita.length },
     { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.oggetti.length },
+    { key: "lavori", label: "Lavori" },
     { key: "missioni", label: "Missioni", count: inCorso, badge: offerte, badgeTitle: `${offerte} ${offerte === 1 ? "offerta" : "offerte"} di condivisione da decidere` },
     { key: "pet", label: "Pet", count: c.famigli?.esemplari.length ?? 0 },  // anche gli affidati a una stalla (D376)
     { key: "maledizioni", label: "Maledizioni", count: c.maledizioni?.length ?? 0 },
@@ -235,6 +237,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   // tab (components/oggetti), non con l'editor delle liste
   const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
     && tab !== "inventario" && tab !== "missioni" && tab !== "reputazione"  // D333: la reputazione si rettifica per id (/api/reputazione)
+    && tab !== "lavori"  // i lavori d'artigiano hanno i loro comandi
     && tab !== "maledizioni"  // D341: le maledizioni sono status, con i loro comandi nella tab
     && tab !== "pet";  // D344: i pet sono esemplari legati, con i loro comandi nella tab
   if (edit && modificabile) {
@@ -260,6 +263,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
+        {tab === "lavori" && <Lavori key={c.id} chi={{ tipo: "pg", id: c.id }} master={master} onCambio={() => onReload()} />}
         {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
         {tab === "pet" && <FamigliPersonaggio c={c} master={master} onReload={onReload} />}
         {tab === "maledizioni" && <MaledizioniPersonaggio c={c} master={master} onReload={onReload} />}

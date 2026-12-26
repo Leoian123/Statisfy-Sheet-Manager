@@ -1,7 +1,7 @@
 # Flusso del crafting: che cosa è sopravvissuto alla discussione (23/12)
 
 Stato: **ciò che l'autore ha detto è registrato in D643–D678** (24/12): se questo documento dice altro, valgono quelle.
-Nessun codice è scritto. Ciò che è ancora aperto sta nel §11.
+Nel programma ci sono le opere e il lavoro al banco: come valgono oggi sta in [REGOLE/crafting.md](REGOLE/crafting.md). Ciò che è ancora aperto sta nel §11.
 
 | Argomento | Decisione | Argomento | Decisione |
 |---|---|---|---|

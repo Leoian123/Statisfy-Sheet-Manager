@@ -47,6 +47,7 @@ NOMI_CAUSE: dict[str, str] = {
     "forgia": "Creato nella Forgia",
     "scambio": "Uno scambio",
     "rettifica": "Rettifica",
+    "lavoro": "Un lavoro d'artigiano",
 }
 assert set(NOMI_CAUSE) == set(CAUSE)
 RETTIFICA_TIPO = "rettifica"
@@ -69,6 +70,8 @@ class Causa:
     missione_id: int | None = None
     voce_id: int | None = None  # la voce che concede, o l'abilità usata
     scambio_id: int | None = None
+    lavoro_id: int | None = None  # D656
+    costo: float | None = None  # quanto è costata ogni copia, quando a dirlo è un lavoro
 
     def __post_init__(self) -> None:
         if self.tipo not in CAUSE:

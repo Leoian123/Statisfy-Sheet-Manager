@@ -9,7 +9,9 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 - **[A]** l'ha detto l'autore (D643–D678); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
-- Nessuna di queste formule è nel programma. Quando una ci entra, la sua voce dice dove sta nel codice.
+- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A20–A22 (la durabilità, non l'usura), A26 e A27: stanno in
+  `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
+  rarità. Oggi il materiale vale sempre 1 in A7, e gli sconti di A21 non ci sono. Le altre voci non sono nel programma.
 - Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
 
 ## Come si legano

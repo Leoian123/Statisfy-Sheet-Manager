@@ -321,7 +321,9 @@
   "modo_acquisizione": "Modo di acquisizione",
   "rapporto_razze": "Rapporto fra razze",
   "voce_guadagno": "Voce del guadagno",
-  "qualita": "Qualità"
+  "qualita": "Qualità",
+  "pezzo": "Pezzo",
+  "progetto": "Progetto"
  },
  "tipi_abilita": [
   {
@@ -509,20 +511,81 @@
   "tag": 24,
   "attachments": 12
  },
+ "lavoro": {
+  "effetti": [
+   {
+    "v": "danno",
+    "nome": "Danno base"
+   },
+   {
+    "v": "durabilita",
+    "nome": "Durabilità"
+   },
+   {
+    "v": "statistica",
+    "nome": "Statistica"
+   },
+   {
+    "v": "abilita",
+    "nome": "Abilità"
+   },
+   {
+    "v": "requisito",
+    "nome": "Requisito"
+   }
+  ],
+  "legami": [
+   {
+    "v": "gemelle",
+    "nome": "Gemelle"
+   },
+   {
+    "v": "compatibili",
+    "nome": "Compatibili"
+   },
+   {
+    "v": "diverse",
+    "nome": "Diverse"
+   }
+  ],
+  "stati": [
+   {
+    "v": "in_corso",
+    "nome": "Al banco"
+   },
+   {
+    "v": "da_confermare",
+    "nome": "Da confermare"
+   },
+   {
+    "v": "concluso",
+    "nome": "Concluso"
+   },
+   {
+    "v": "perso",
+    "nome": "Oggetto rotto"
+   },
+   {
+    "v": "annullato",
+    "nome": "Annullato"
+   }
+  ],
+  "modi": [
+   {
+    "v": "fermati",
+    "nome": "Fermati"
+   },
+   {
+    "v": "riposa",
+    "nome": "Riposa e riprendi domani"
+   },
+   {
+    "v": "insisti",
+    "nome": "Insisti"
+   }
+  ]
+ },
  "turno_secondi": 6,
- "rarita_del_grado": [
-  "comune",
-  "comune",
-  "comune",
-  "noncomune",
-  "noncomune",
-  "raro",
-  "raro",
-  "epico",
-  "epico",
-  "leggendario",
-  "mitico"
- ],
  "regole": {
   "abilita_x_predefinito": 10.0,
   "magia_costo_coefficiente": 10.0,
@@ -586,6 +649,22 @@
   "bottino_corone_max": 1.5,
   "bottino_scellini_max": 19.0,
   "bottino_materiali_min": 0.5,
-  "bottino_materiali_max": 2.0
- }
+  "bottino_materiali_max": 2.0,
+  "lavoro_legame_gemelle": 80.0,
+  "lavoro_legame_compatibili": 60.0,
+  "lavoro_legame_diverse": 30.0
+ },
+ "rarita_del_grado": [
+  "comune",
+  "comune",
+  "comune",
+  "noncomune",
+  "noncomune",
+  "raro",
+  "raro",
+  "epico",
+  "epico",
+  "unico",
+  "leggendario"
+ ]
 }

@@ -31,6 +31,7 @@ from .legami import *
 from .luoghi import *
 from .mech import *
 from .missioni import *
+from .lavoro import *
 from .modificatori import *
 from .novita import *
 from .offerte import *

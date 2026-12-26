@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
+Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
 
 ## `abilita`
 
@@ -44,6 +44,18 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_abilita_dio_id`: `dio_id`
 - INDEX `ix_abilita_vale_usando_id`: `vale_usando_id`
 - INDEX `ix_abilita_variante_di_id`: `variante_di_id`
+
+## `abilita_compatibilita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `abilita_id` | INTEGER | no |  | PK → `abilita.voce_id` |
+| `altra_id` | INTEGER | no |  | PK → `abilita.voce_id` |
+| `legame` | VARCHAR(12) | no |  |  |
+
+- CHECK `ck_abilita_compatibilita_due_abilita`: `abilita_id <> altra_id`
+- CHECK `ck_abilita_compatibilita_legame`: `legame IN ('gemelle', 'compatibili', 'diverse')`
+- INDEX `ix_abilita_compatibilita_altra_id`: `altra_id`
 
 ## `abilita_dato`
 
@@ -877,6 +889,51 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_journal_entries_char_id`: `char_id`
 - INDEX `ix_journal_entries_sessione_id`: `sessione_id`
 
+## `lavoro`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
+| `progetto_id` | INTEGER | no |  | → `progetto.voce_id` |
+| `istanza_id` | INTEGER | sì |  | → `oggetto_istanza.id` ON DELETE SET NULL |
+| `rielabora` | BOOLEAN | no | 0 |  |
+| `stato` | VARCHAR(14) | no | in_corso |  |
+| `inizio_ora` | INTEGER | sì |  |  |
+| `fine_ora` | INTEGER | sì |  |  |
+| `pagato` | FLOAT | no | 0 |  |
+| `creato_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
+| `created_at` | DATETIME | sì | '' |  |
+
+- CHECK `ck_lavoro_pagato`: `pagato >= 0`
+- CHECK `ck_lavoro_stato`: `stato IN ('in_corso', 'da_confermare', 'concluso', 'perso', 'annullato')`
+- INDEX `ix_lavoro_istanza_id`: `istanza_id`
+- INDEX `ix_lavoro_portatore_id`: `portatore_id`
+- INDEX `ix_lavoro_progetto_id`: `progetto_id`
+
+## `lavoro_pezzo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `lavoro_id` | INTEGER | no |  | → `lavoro.id` ON DELETE CASCADE |
+| `pezzo_id` | INTEGER | no |  | → `pezzo.voce_id` |
+| `portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
+| `tentativo` | INTEGER | no | 1 |  |
+| `punti` | INTEGER | no | 0 |  |
+| `sotto_zero` | BOOLEAN | no | 0 |  |
+| `stop` | INTEGER | sì |  |  |
+| `stato` | VARCHAR(10) | no | in_corso |  |
+| `rischio_difetto` | FLOAT | sì |  |  |
+| `tiro_difetto` | FLOAT | sì |  |  |
+
+- CHECK `ck_lavoro_pezzo_stato`: `stato IN ('in_corso', 'perso')`
+- CHECK `ck_lavoro_pezzo_tentativo`: `tentativo >= 1`
+- UNIQUE `uq_lavoro_pezzo_lavoro_id_pezzo_id_tentativo`: `lavoro_id`, `pezzo_id`, `tentativo`
+- INDEX `ix_lavoro_pezzo_lavoro_id`: `lavoro_id`
+- INDEX `ix_lavoro_pezzo_pezzo_id`: `pezzo_id`
+- INDEX `ix_lavoro_pezzo_portatore_id`: `portatore_id`
+
 ## `legami`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -958,6 +1015,22 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_mappa_posizione_portatore_id`: `portatore_id`
 - INDEX `ix_mappa_posizione_possedimento_id`: `possedimento_id`
 - INDEX `ix_mappa_posizione_regno_id`: `regno_id`
+
+## `materiale_richiesto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pezzo_id` | INTEGER | sì |  | → `pezzo.voce_id` ON DELETE CASCADE |
+| `progetto_id` | INTEGER | sì |  | → `progetto.voce_id` ON DELETE CASCADE |
+| `oggetto_id` | INTEGER | no |  | → `oggetto.voce_id` |
+| `quantita` | INTEGER | no | 1 |  |
+
+- CHECK `ck_materiale_richiesto_di_chi`: `(pezzo_id IS NULL) <> (progetto_id IS NULL)`
+- CHECK `ck_materiale_richiesto_quantita`: `quantita >= 1`
+- INDEX `ix_materiale_richiesto_oggetto_id`: `oggetto_id`
+- INDEX `ix_materiale_richiesto_pezzo_id`: `pezzo_id`
+- INDEX `ix_materiale_richiesto_progetto_id`: `progetto_id`
 
 ## `mezzo_viaggio`
 
@@ -1291,18 +1364,22 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE SET NULL |
 | `voce_id` | INTEGER | sì |  | → `voce.id` ON DELETE SET NULL |
 | `autore_id` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
+| `lavoro_id` | INTEGER | sì |  | → `lavoro.id` ON DELETE SET NULL |
+| `costo` | FLOAT | sì |  |  |
 | `ora_gioco` | INTEGER | sì |  |  |
 | `at` | DATETIME | sì | '' |  |
 | `sessione_id` | INTEGER | sì |  | → `sessione_tavolo.id` ON DELETE SET NULL |
 
 - CHECK `ck_movimento_altro`: `da_portatore_id IS NULL OR a_portatore_id IS NULL OR da_portatore_id <> a_portatore_id`
-- CHECK `ck_movimento_causa`: `causa IN ('master', 'giocatore', 'offerta', 'ricompensa', 'missione', 'concessione', 'uso', 'richiesta', 'forgia', 'scambio', 'rettifica')`
+- CHECK `ck_movimento_causa`: `causa IN ('master', 'giocatore', 'offerta', 'ricompensa', 'missione', 'concessione', 'uso', 'richiesta', 'forgia', 'scambio', 'rettifica', 'lavoro')`
+- CHECK `ck_movimento_costo`: `costo IS NULL OR costo >= 0`
 - CHECK `ck_movimento_quantita`: `quantita >= 1`
 - CHECK `ck_movimento_valore`: `valore IS NULL OR valore >= 0`
 - CHECK `ck_movimento_valore_mercato`: `valore_mercato IS NULL OR valore_mercato >= 0`
 - INDEX `ix_movimento_a_portatore_id`: `a_portatore_id`
 - INDEX `ix_movimento_da_portatore_id`: `da_portatore_id`
 - INDEX `ix_movimento_incontro_id`: `incontro_id`
+- INDEX `ix_movimento_lavoro_id`: `lavoro_id`
 - INDEX `ix_movimento_missione_id`: `missione_id`
 - INDEX `ix_movimento_offerta_id`: `offerta_id`
 - INDEX `ix_movimento_oggetto_id`: `oggetto_id`
@@ -1572,11 +1649,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `oggetto_id` | INTEGER | no |  | PK → `oggetto.voce_id` |
 | `base_id` | INTEGER | sì |  | → `oggetto.voce_id` |
 | `fatta_da_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
+| `progetto_id` | INTEGER | sì |  | → `progetto.voce_id` |
+| `lavoro_id` | INTEGER | sì |  | → `lavoro.id` ON DELETE SET NULL |
 | `created_at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_opera_base`: `base_id IS NULL OR base_id <> oggetto_id`
 - INDEX `ix_opera_base_id`: `base_id`
 - INDEX `ix_opera_fatta_da_id`: `fatta_da_id`
+- INDEX `ix_opera_lavoro_id`: `lavoro_id`
+- INDEX `ix_opera_progetto_id`: `progetto_id`
 
 ## `opera_pezzo`
 
@@ -1622,6 +1703,24 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_particolarita_concessa_da`: `concessa_da`
 - INDEX `ix_particolarita_istanza_id`: `istanza_id`
 
+## `passaggio`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `lavoro_pezzo_id` | INTEGER | no |  | → `lavoro_pezzo.id` ON DELETE CASCADE |
+| `maestria` | FLOAT | no |  |  |
+| `dado` | FLOAT | no |  |  |
+| `malus` | FLOAT | no | 0 |  |
+| `risultato` | FLOAT | no |  |  |
+| `difficolta` | FLOAT | no |  |  |
+| `punti` | INTEGER | no |  |  |
+| `critico` | BOOLEAN | no | 0 |  |
+| `secondi` | INTEGER | no |  |  |
+| `ora_gioco` | INTEGER | sì |  |  |
+
+- INDEX `ix_passaggio_lavoro_pezzo_id`: `lavoro_pezzo_id`
+
 ## `passiva_spesa`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -1635,6 +1734,55 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - UNIQUE `uq_passiva_spesa_portatore_id_abilita_id`: `portatore_id`, `abilita_id`
 - INDEX `ix_passiva_spesa_abilita_id`: `abilita_id`
 - INDEX `ix_passiva_spesa_portatore_id`: `portatore_id`
+
+## `pezzo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
+| `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
+| `difficolta` | FLOAT | sì |  |  |
+| `difetto_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `deriva_da_id` | INTEGER | sì |  | → `pezzo.voce_id` |
+
+- CHECK `ck_pezzo_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
+- CHECK `ck_pezzo_difficolta`: `difficolta IS NULL OR difficolta >= 0`
+- INDEX `ix_pezzo_abilita_id`: `abilita_id`
+- INDEX `ix_pezzo_deriva_da_id`: `deriva_da_id`
+- INDEX `ix_pezzo_difetto_id`: `difetto_id`
+- INDEX `ix_pezzo_statistica_id`: `statistica_id`
+
+## `pezzo_ausiliaria`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `pezzo_id` | INTEGER | no |  | PK → `pezzo.voce_id` ON DELETE CASCADE |
+| `abilita_id` | INTEGER | no |  | PK → `abilita.voce_id` |
+| `ordine` | INTEGER | no | 0 |  |
+
+- CHECK `ck_pezzo_ausiliaria_ordine`: `ordine >= 0`
+- INDEX `ix_pezzo_ausiliaria_abilita_id`: `abilita_id`
+
+## `pezzo_effetto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pezzo_id` | INTEGER | no |  | → `pezzo.voce_id` ON DELETE CASCADE |
+| `cosa` | VARCHAR(12) | no |  |  |
+| `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
+| `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `valore` | FLOAT | sì |  |  |
+
+- CHECK `ck_pezzo_effetto_abilita`: `(cosa = 'abilita') = (abilita_id IS NOT NULL)`
+- CHECK `ck_pezzo_effetto_cosa`: `cosa IN ('danno', 'durabilita', 'statistica', 'abilita', 'requisito')`
+- CHECK `ck_pezzo_effetto_requisito`: `cosa <> 'requisito' OR valore IS NOT NULL`
+- CHECK `ck_pezzo_effetto_statistica`: `(cosa IN ('statistica', 'requisito')) = (statistica_id IS NOT NULL)`
+- CHECK `ck_pezzo_effetto_valore`: `valore IS NULL OR valore > 0`
+- INDEX `ix_pezzo_effetto_abilita_id`: `abilita_id`
+- INDEX `ix_pezzo_effetto_pezzo_id`: `pezzo_id`
+- INDEX `ix_pezzo_effetto_statistica_id`: `statistica_id`
 
 ## `pg_abilita`
 
@@ -1947,6 +2095,46 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_pressione_ritocco_categoria_id`: `categoria_id`
 - INDEX `ix_pressione_ritocco_possedimento_id`: `possedimento_id`
 - INDEX `ix_pressione_ritocco_sessione_id`: `sessione_id`
+
+## `progetto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
+| `rarita_id` | INTEGER | no |  | → `rarita.voce_id` |
+| `livello_richiesto` | INTEGER | sì |  |  |
+| `quanti` | INTEGER | no | 1 |  |
+| `deriva_da_id` | INTEGER | sì |  | → `progetto.voce_id` |
+
+- CHECK `ck_progetto_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
+- CHECK `ck_progetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
+- CHECK `ck_progetto_quanti`: `quanti >= 1`
+- INDEX `ix_progetto_deriva_da_id`: `deriva_da_id`
+- INDEX `ix_progetto_oggetto_id`: `oggetto_id`
+- INDEX `ix_progetto_rarita_id`: `rarita_id`
+
+## `progetto_pezzo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `progetto_id` | INTEGER | no |  | PK → `progetto.voce_id` ON DELETE CASCADE |
+| `pezzo_id` | INTEGER | no |  | PK → `pezzo.voce_id` |
+| `ordine` | INTEGER | no | 0 |  |
+
+- CHECK `ck_progetto_pezzo_ordine`: `ordine >= 0`
+- INDEX `ix_progetto_pezzo_pezzo_id`: `pezzo_id`
+
+## `progetto_requisito`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `progetto_id` | INTEGER | no |  | PK → `progetto.voce_id` ON DELETE CASCADE |
+| `statistica_id` | INTEGER | no |  | PK → `statistica.voce_id` |
+| `valore` | FLOAT | no |  |  |
+
+- CHECK `ck_progetto_requisito_valore`: `valore > 0`
+- INDEX `ix_progetto_requisito_statistica_id`: `statistica_id`
 
 ## `qualita`
 
@@ -3262,7 +3450,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto', 'tipo_legame', 'dotazione', 'rarita', 'slot', 'ambiente', 'categoria_bottino', 'modo_acquisizione', 'rapporto_razze', 'voce_guadagno', 'qualita')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto', 'tipo_legame', 'dotazione', 'rarita', 'slot', 'ambiente', 'categoria_bottino', 'modo_acquisizione', 'rapporto_razze', 'voce_guadagno', 'qualita', 'pezzo', 'progetto')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 

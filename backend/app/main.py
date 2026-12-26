@@ -37,6 +37,7 @@ from .routers import elenchi as rotte_elenchi
 from .routers import voci_guadagno as rotte_voci_guadagno
 from .routers import qualita as rotte_qualita
 from .routers import opere as rotte_opere
+from .routers import lavoro as rotte_lavoro
 from .routers import fonti as rotte_fonti
 from .routers import preset as rotte_preset
 from .routers import titoli as rotte_titoli
@@ -131,6 +132,8 @@ app.include_router(rotte_elenchi.router)  # D535: gli elenchi del mondo
 app.include_router(rotte_voci_guadagno.router)  # D610, D632: le voci del guadagno
 app.include_router(rotte_qualita.router)  # D647: la scala delle qualità
 app.include_router(rotte_opere.router)  # D682: le opere
+app.include_router(rotte_lavoro.catalogo)  # D669: i pezzi e i progetti
+app.include_router(rotte_lavoro.router)  # D646: il lavoro dell'artigiano
 app.include_router(rotte_voci.router)  # D426: una sola via per creare una voce del catalogo, con i nomi alla soglia
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
 app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e gli insight

@@ -1,6 +1,6 @@
 # Spec: come si salva il crafting (26/12)
 
-Stato: **tabelle approvate dall'autore il 26/12**. Costruito il primo blocco: opere, qualità e requisiti che vietano (D682-T). Il resto non ha ancora codice. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
+Stato: **tabelle approvate dall'autore il 26/12**. Costruiti due blocchi: opere, qualità e requisiti che vietano (D682-T); pezzi, progetti e lavoro (D686-T). Restano la conoscenza, il bottone e la richiesta di approvazione. Le regole sono in D643–D678 e nel [flusso](FLUSSO_CRAFTING.md); qui c'è solo dove
 stanno i dati. Dove una colonna viene da una regola, la decisione è citata; il resto è proposta.
 
 ## In breve

@@ -317,8 +317,8 @@ def test_rest_is_time_passing_in_the_rest_context(client, master):
 
 def test_rest_lets_statuses_run_and_removes_only_the_flagged_ones(client, master, p1):
     with SessionLocal() as db:
-        # nessuno status di partenza è «tolto dal riposo»: il flag c'è, lo usa chi crea lo status
-        assert [d["nome"] for d in status.definizioni(db) if "rimosso_dal_riposo" in d["flags"]] == []
+        # di partenza il riposo toglie solo la stanchezza del lavoro; gli altri li segna chi crea lo status
+        assert [d["nome"] for d in status.definizioni(db) if "rimosso_dal_riposo" in d["flags"]] == ["Stanchezza"]
         f = status.crea(db, "Fatica", polarita="cattivo", flags=["rimosso_dal_riposo"], unibile=True)  # D122: convivono
         status.crea(db, "Sfinimento", polarita="cattivo", parent_id=f.voce_id)  # il flag si eredita per derivazione
         db.commit()

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni, consegne, oggetti, oggetto_parti, registro
 from . import lettura_opere as LO, qualita as QU, statistiche_fonte as SF
-from .models import Abilita, Oggetto, OggettoIstanza, Opera, OperaPezzo, Voce
+from .models import Abilita, Lavoro, Oggetto, OggettoIstanza, Opera, OperaPezzo, Voce
 from .portatore import Portatore
 
 PROMESSE_MAX = 20
@@ -107,7 +107,7 @@ def _da_promesse(db: Session, oggetto_id: int) -> list[dict]:
 
 
 def _nuova(db: Session, da: Oggetto, nome: str | None, *, descrizione, campi: dict | None, promesse, fatta_da_id,
-           creata_da: int | None, note: list[str] | None) -> Oggetto:
+           creata_da: int | None, note: list[str] | None, lavoro: Lavoro | None = None) -> Oggetto:
     """L'oggetto nuovo copiato da `da`, con la sua riga di opera, le promesse e i numeri cambiati."""
     genitore = db.get(Opera, da.voce_id)
     # prima di copiare: un valore sbagliato non deve lasciare una riga a metà
@@ -118,7 +118,8 @@ def _nuova(db: Session, da: Oggetto, nome: str | None, *, descrizione, campi: di
                             for r in SF.di_fonte(db, da.voce_id)])
     oggetto_parti.copia(db, da.voce_id, o.voce_id)
     db.add(Opera(oggetto_id=o.voce_id, base_id=da.voce_id if genitore is None else genitore.base_id,
-                 fatta_da_id=fatta_da_id, created_at=catalogo._ora()))
+                 fatta_da_id=fatta_da_id, lavoro_id=None if lavoro is None else lavoro.id,
+                 progetto_id=None if lavoro is None else lavoro.progetto_id, created_at=catalogo._ora()))
     db.flush()
     if campi:
         oggetti.modifica(db, o.voce_id, **campi)
@@ -132,11 +133,12 @@ def _nuova(db: Session, da: Oggetto, nome: str | None, *, descrizione, campi: di
 
 def crea(db: Session, base_id: int, nome: str | None = None, *, descrizione: str | None = None,
          campi: dict | None = None, promesse: Any = (), fatta_da: Portatore | None = None,
-         creata_da: int | None = None, note: list[str] | None = None) -> Oggetto:
+         creata_da: int | None = None, note: list[str] | None = None, lavoro: Lavoro | None = None) -> Oggetto:
     """**Un'opera nuova** da un oggetto del catalogo (o da un'altra opera: la base resta quella del catalogo). `campi` =
-    ciò che cambia nei suoi numeri, come `oggetti.modifica`. Nessuna copia nasce qui: la dà `oggetti.dai`."""
+    ciò che cambia nei suoi numeri, come `oggetti.modifica`. `lavoro` = quello da cui esce. Nessuna copia nasce qui: la dà `oggetti.dai`."""
     return _nuova(db, oggetti._oggetto(db, base_id), nome, descrizione=descrizione, campi=campi, promesse=promesse,
-                  fatta_da_id=None if fatta_da is None else fatta_da.portatore_id, creata_da=creata_da, note=note)
+                  fatta_da_id=None if fatta_da is None else fatta_da.portatore_id, creata_da=creata_da, note=note,
+                  lavoro=lavoro)
 
 
 def modifica(db: Session, oggetto_id: int, *, promesse=_MANCA, fatta_da=_MANCA) -> list[str]:
@@ -153,16 +155,21 @@ def modifica(db: Session, oggetto_id: int, *, promesse=_MANCA, fatta_da=_MANCA) 
 
 def rielabora(db: Session, istanza_id: int, *, nome: str | None = None, descrizione: str | None = None,
               campi: dict | None = None, promesse: Any = _MANCA, fatta_da=_MANCA, creata_da: int | None = None,
-              note: list[str] | None = None) -> OggettoIstanza:
+              note: list[str] | None = None, lavoro: Lavoro | None = None, causa: registro.Causa | None = None,
+              entra: registro.Causa | None = None, prima=None) -> OggettoIstanza:
     """**Rielaborare una copia** (D651): nasce un'opera nuova, copiata da ciò che la copia è adesso, con i cambiamenti
     indicati, e quella copia sola passa a lei. Senza `promesse` restano quelle di prima; lo stesso chi l'ha fatta.
-    Finché non c'è il lavoro (D656) il registro la segna come una rettifica: non è un guadagno né una spesa."""
+    `causa` = perché la copia di prima esce, `entra` = perché entra la nuova (vuota = la stessa); senza, è una rettifica
+    del Master: non è un guadagno né una spesa. `prima(oggetto)`: che cosa cambiare ancora nell'opera nuova prima che la
+    copia passi a lei."""
     ist = oggetti.istanza_esistente(db, istanza_id)
     era = db.get(Opera, ist.oggetto_id)
     chi = (era.fatta_da_id if era is not None else None) if fatta_da is _MANCA \
         else None if fatta_da is None else fatta_da.portatore_id
     o = _nuova(db, ist.oggetto, nome, descrizione=descrizione, campi=campi, promesse=promesse, fatta_da_id=chi,
-               creata_da=creata_da, note=note)
+               creata_da=creata_da, note=note, lavoro=lavoro)
+    if prima is not None:
+        prima(o)
     # ciò che la copia ha già consegnato non si consegna di nuovo: il conto passa prima che l'opera arrivi (D173)
     p, vecchio = oggetti.portatore_di(db, ist), ist.oggetto_id
     righe = concessioni.di_fonti(db, [vecchio, o.voce_id])
@@ -170,5 +177,5 @@ def rielabora(db: Session, istanza_id: int, *, nome: str | None = None, descrizi
     consegne.eredita(db, p, {r["id"]: per[k] for r in righe.get(vecchio, [])
                              if (k := (r["oggetto_id"], r["vale_se"])) in per})
     SF.eredita_doni(db, p, vecchio, o.voce_id)
-    return oggetti.trasforma(db, istanza_id, o, note=note,
-                             causa=registro.Causa(registro.RETTIFICA_TIPO, autore_id=creata_da))
+    return oggetti.trasforma(db, istanza_id, o, note=note, entra=entra,
+                             causa=causa or registro.Causa(registro.RETTIFICA_TIPO, autore_id=creata_da))

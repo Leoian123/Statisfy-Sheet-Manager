@@ -1,0 +1,164 @@
+// Il lavoro dell'artigiano (D643–D670): i moduli dei pezzi, dei progetti e della conferma, e le frasi del banco. Funzioni
+// pure: che cosa sia valido lo decide il server, qui si leggono i campi scritti a mano. Ogni riferimento è un id.
+import type { LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef } from "../api/lavoro.ts";
+import { numero, testoNumero } from "./catalogo.ts";
+import { voc } from "./vocabolari.ts";
+
+export type CosaPezzo = PezzoDef["effetti"][number]["cosa"];
+export interface RigaMateriale { oggetto_id: string; quantita: string }
+export interface RigaEffetto { cosa: CosaPezzo; rif: string; valore: string }
+export interface BozzaPezzo {
+  nome: string; descrizione: string; abilita: string; statistica: string; ausiliarie: string[]; difficolta: string; difetto: string;
+  deriva: string; effetti: RigaEffetto[]; materiali: RigaMateriale[];
+}
+export interface BozzaProgetto {
+  nome: string; descrizione: string; rielabora: boolean; oggetto: string; rarita: string; livello: string; quanti: string; deriva: string;
+  pezzi: string[]; requisiti: { statistica_id: string; valore: string }[]; materiali: RigaMateriale[];
+}
+
+interface Materiale { oggetto_id: number; quantita: number }
+export interface CorpoPezzo {
+  nome: string; descrizione: string | null; abilita_id: number; statistica_id: number; ausiliarie: number[]; difficolta: number | null;
+  difetto_id: number | null; deriva_da_id: number | null;
+  effetti: { cosa: CosaPezzo; statistica_id: number | null; abilita_id: number | null; valore: number | null }[]; materiali: Materiale[];
+}
+export interface CorpoProgetto {
+  nome: string; descrizione: string | null; oggetto_id: number | null; rarita_id: number; livello_richiesto: number | null; quanti: number;
+  deriva_da_id: number | null; pezzi: number[]; requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[];
+}
+
+const idDi = (v: string) => (v ? Number(v) : null);
+const testoId = (v: number | null | undefined) => (v == null ? "" : String(v));
+const righeMateriali = (m: { oggetto_id: number; quantita: number }[]) => m.map((x) => ({ oggetto_id: String(x.oggetto_id), quantita: testoNumero(x.quantita) }));
+export const conStatistica = (c: CosaPezzo) => c === "statistica" || c === "requisito";
+
+export const bozzaPezzo = (p: PezzoDef | null): BozzaPezzo => ({
+  nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", abilita: testoId(p?.abilita_id), statistica: testoId(p?.statistica_id),
+  ausiliarie: (p?.ausiliarie ?? []).map((a) => String(a.id)), difficolta: testoNumero(p?.difficolta), difetto: testoId(p?.difetto_id),
+  deriva: testoId(p?.deriva_da_id), effetti: (p?.effetti ?? []).map((e) => ({ cosa: e.cosa, rif: testoId(e.statistica_id ?? e.abilita_id), valore: testoNumero(e.valore) })),
+  materiali: righeMateriali(p?.materiali ?? []),
+});
+
+export const bozzaProgetto = (p: ProgettoDef | null): BozzaProgetto => ({
+  nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", rielabora: !!p && p.oggetto_id == null, oggetto: testoId(p?.oggetto_id),
+  rarita: testoId(p?.rarita_id), livello: testoNumero(p?.livello_richiesto), quanti: testoNumero(p?.quanti ?? 1), deriva: testoId(p?.deriva_da_id),
+  pezzi: (p?.pezzi ?? []).map((x) => String(x.id)),
+  requisiti: (p?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNumero(r.valore) })),
+  materiali: righeMateriali(p?.materiali ?? []),
+});
+
+const intero = (v: string) => { const n = numero(v); return n != null && Number.isInteger(n) && n >= 1 ? n : null; };
+
+/** I materiali scritti a mano; un testo = che cosa non va. */
+function materiali(righe: RigaMateriale[]): Materiale[] | string {
+  if (righe.some((r) => !r.oggetto_id || intero(r.quantita) == null)) return "Ogni materiale ha un oggetto e una quantità, da 1 in su.";
+  if (new Set(righe.map((r) => r.oggetto_id)).size !== righe.length) return "Lo stesso materiale c'è due volte.";
+  return righe.map((r) => ({ oggetto_id: Number(r.oggetto_id), quantita: intero(r.quantita) ?? 1 }));
+}
+
+export function corpoPezzo(m: BozzaPezzo): CorpoPezzo | string {
+  if (!m.nome.trim()) return "Scrivi che cosa promette il pezzo.";
+  if (!m.abilita) return "Scegli l'abilità con cui si fa.";
+  if (!m.statistica) return "Scegli la statistica con cui si fa.";
+  if (m.ausiliarie.some((a) => !a) || new Set([m.abilita, ...m.ausiliarie]).size !== m.ausiliarie.length + 1) return "Le abilità che aiutano sono tutte diverse, e diverse da quella principale.";
+  const d = numero(m.difficolta);
+  if (d != null && !(d >= 0)) return "La difficoltà è un numero da 0 in su, oppure vuota.";
+  for (const e of m.effetti) {
+    const v = numero(e.valore);
+    if (e.cosa !== "danno" && e.cosa !== "durabilita" && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
+    if (e.cosa !== "abilita" && v != null && !(v > 0)) return "Il valore è un numero maggiore di 0, oppure vuoto.";
+    if (e.cosa === "requisito" && v == null) return "Scrivi il valore del requisito.";
+  }
+  const mat = materiali(m.materiali);
+  if (typeof mat === "string") return mat;
+  return {
+    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, abilita_id: Number(m.abilita), statistica_id: Number(m.statistica),
+    ausiliarie: m.ausiliarie.map(Number), difficolta: d, difetto_id: idDi(m.difetto), deriva_da_id: idDi(m.deriva),
+    effetti: m.effetti.map((e) => ({ cosa: e.cosa, statistica_id: conStatistica(e.cosa) ? idDi(e.rif) : null,
+      abilita_id: e.cosa === "abilita" ? idDi(e.rif) : null, valore: e.cosa === "abilita" ? null : numero(e.valore) })),
+    materiali: mat,
+  };
+}
+
+export function corpoProgetto(m: BozzaProgetto): CorpoProgetto | string {
+  if (!m.nome.trim()) return "Dai un nome al progetto.";
+  if (!m.rielabora && !m.oggetto) return "Scegli l'oggetto di base.";
+  if (!m.rarita) return "Scegli l'ambizione.";
+  if (!m.pezzi.length || m.pezzi.some((p) => !p)) return "Un progetto ha almeno un pezzo.";
+  if (new Set(m.pezzi).size !== m.pezzi.length) return "Lo stesso pezzo c'è due volte.";
+  const livello = m.livello.trim() ? intero(m.livello) : null;
+  if (m.livello.trim() && livello == null) return "Il livello richiesto è un intero da 1 in su, oppure vuoto.";
+  const quanti = m.rielabora ? 1 : intero(m.quanti);
+  if (quanti == null) return "Quanti ne escono: un intero da 1 in su.";
+  if (m.requisiti.some((r) => !r.statistica_id || !((numero(r.valore) ?? 0) > 0))) return "Ogni requisito ha una statistica e un valore maggiore di 0.";
+  if (new Set(m.requisiti.map((r) => r.statistica_id)).size !== m.requisiti.length) return "Una statistica compare due volte fra i requisiti.";
+  const mat = materiali(m.materiali);
+  if (typeof mat === "string") return mat;
+  return {
+    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : Number(m.oggetto), rarita_id: Number(m.rarita),
+    livello_richiesto: livello, quanti, deriva_da_id: idDi(m.deriva), pezzi: m.pezzi.map(Number),
+    requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })), materiali: mat,
+  };
+}
+
+/* ---------------------------------------------------------------- al banco */
+
+export const nomeStato = (s: string) => voc().lavoro.stati.find((x) => x.v === s)?.nome ?? s;
+
+/** Perché ci si è fermati, detto a chi lavora. Sotto zero avvisa del rischio, non dice di quale difetto (D663). */
+export function testoPerche(perche: LavoroEsito["perche"], p: Pick<PezzoAlBanco, "nome" | "punti">): string {
+  switch (perche) {
+    case "avviso": return `«${p.nome}» è sotto zero: può restarci un difetto. Vuoi insistere?`;
+    case "perso": return `«${p.nome}» è da buttare: il materiale è perso. Gli altri pezzi restano.`;
+    case "rotto": return "L'oggetto si è rotto.";
+    case "stanco": return "Per oggi è abbastanza: da qui in poi si lavora da stanchi.";
+    case "stop": return `«${p.nome}» è a ${p.punti} punti, come volevi.`;
+    case "troppi": return `Tanti passaggi, e «${p.nome}» è fermo a ${p.punti} punti.`;
+    default: return `«${p.nome}» è a ${p.punti} punti.`;
+  }
+}
+
+/** Quanto dura un passaggio: «1 ora e 17 min», «40 min» (al minuto). */
+export function durataLavoro(secondi: number): string {
+  const min = Math.max(1, Math.round(secondi / 60)), h = Math.floor(min / 60), m = min % 60;
+  return [h ? `${h} ${h === 1 ? "ora" : "ore"}` : "", m ? `${m} min` : ""].filter(Boolean).join(" e ");
+}
+
+/** Il pezzo si può cominciare: non c'è già e i materiali bastano. */
+export const mancano = (p: Pick<PezzoAlBanco, "materiali">) => p.materiali.filter((m) => m.ha < m.quantita).map((m) => `${m.nome} ${m.ha}/${m.quantita}`);
+
+export interface RigaConferma { pezzo_id: number; nome: string; riuscito: boolean; qualita: string; potenza: string; difetto: boolean; difettoId: string }
+export interface BozzaConcludi { nome: string; descrizione: string; rarita: string; valore: string; pagato: string; righe: RigaConferma[]; togli: number[] }
+export interface CorpoConcludi {
+  nome?: string; descrizione?: string; rarita_id: number | null; valore?: number; pagato: number; togli_difetti: number[];
+  pezzi: { pezzo_id: number; riuscito: boolean; qualita_id: number | null; potenza: number | null; difetto_id: number | null }[];
+}
+
+export const bozzaConcludi = (l: LavoroIntero): BozzaConcludi => ({
+  nome: "", descrizione: "", rarita: testoId(l.proposta?.rarita_id), valore: "", pagato: testoNumero(l.pagato ?? 0), togli: [],
+  righe: (l.proposta?.pezzi ?? []).map((p) => ({ pezzo_id: p.pezzo_id, nome: p.nome, riuscito: p.riuscito, qualita: testoId(p.qualita_id),
+    potenza: testoNumero(p.potenza), difetto: p.difetto, difettoId: testoId(p.difetto_id) })),
+});
+
+export function corpoConcludi(m: BozzaConcludi): CorpoConcludi | string {
+  const [valore, pagato] = [m.valore, m.pagato].map(numero);
+  if ((valore != null && !(valore >= 0)) || (pagato != null && !(pagato >= 0))) return "Valore e lavoro pagato sono numeri da 0 in su.";
+  for (const r of m.righe) {
+    if (r.riuscito && !r.qualita) return `«${r.nome}»: scegli la qualità.`;
+    if (r.riuscito && !((numero(r.potenza) ?? 0) >= 0)) return `«${r.nome}»: la potenza è un numero da 0 in su, oppure vuota.`;
+    if (r.difetto && !r.difettoId) return `«${r.nome}» è uscito con un difetto: scegli quale.`;
+  }
+  return {
+    ...(m.nome.trim() ? { nome: m.nome.trim() } : {}), ...(m.descrizione.trim() ? { descrizione: m.descrizione.trim() } : {}),
+    rarita_id: idDi(m.rarita), ...(valore != null ? { valore } : {}), pagato: pagato ?? 0, togli_difetti: m.togli,
+    pezzi: m.righe.map((r) => ({ pezzo_id: r.pezzo_id, riuscito: r.riuscito, qualita_id: r.riuscito ? idDi(r.qualita) : null,
+      potenza: r.riuscito ? numero(r.potenza) : null, difetto_id: r.difetto ? idDi(r.difettoId) : null })),
+  };
+}
+
+/** Quanto pesano insieme le promesse che si stanno confermando (D667); `prima` = quelle che l'oggetto aveva già. */
+export const sommaPotenze = (m: BozzaConcludi, prima: number) =>
+  prima + m.righe.reduce((s, r) => s + (r.riuscito ? numero(r.potenza) ?? 0 : 0), 0);
+/** Le promesse già presenti sull'oggetto occupano la differenza fra la somma proposta e i pezzi nuovi. */
+export const potenzaDiPrima = (l: LavoroIntero) =>
+  Math.max(0, (l.proposta?.somma ?? 0) - (l.proposta?.pezzi ?? []).reduce((s, p) => s + (p.riuscito ? p.potenza ?? 0 : 0), 0));

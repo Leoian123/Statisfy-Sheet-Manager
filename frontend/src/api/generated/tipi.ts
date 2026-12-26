@@ -1335,7 +1335,7 @@ export interface components {
             skill: number;
         };
         /** @enum {string} */
-        CausaMovimento: "master" | "giocatore" | "offerta" | "ricompensa" | "missione" | "concessione" | "uso" | "richiesta" | "forgia" | "scambio" | "rettifica";
+        CausaMovimento: "master" | "giocatore" | "offerta" | "ricompensa" | "missione" | "concessione" | "uso" | "richiesta" | "forgia" | "scambio" | "rettifica" | "lavoro";
         Character: {
             id: number;
             owner_id: number;
@@ -1491,6 +1491,11 @@ export interface components {
         CharactersOggettiTogliNuovoEsito: {
             character: components["schemas"]["Character"];
             note: string[];
+        };
+        ChiLavora: {
+            tipo: components["schemas"]["TipoPortatore"];
+            id: number;
+            nome: string;
         };
         /** @description Chi siede, chi tiene, chi amministra: di un PNG solo il nome (il server non manda l'id). */
         ChiPubblico: {
@@ -1847,6 +1852,14 @@ export interface components {
             razza_id: number;
             spunti: (string | number)[][];
             abilita: unknown[];
+        };
+        CompatibilitaAbilita: {
+            abilita_id: number;
+            abilita_nome: string;
+            altra_id: number;
+            altra_nome: string;
+            /** @enum {string} */
+            legame: "gemelle" | "compatibili" | "diverse";
         };
         Composizione: {
             strati: {
@@ -2712,6 +2725,16 @@ export interface components {
         };
         /** @enum {string} */
         EffettoMod: "permanente" | "in_corso";
+        EffettoPezzo: {
+            /** @enum {string} */
+            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito";
+            statistica_id: number | null;
+            abilita_id: number | null;
+            /** @description vuoto = lo dice la potenza */
+            valore: number | null;
+            nome: string;
+            testo: string;
+        };
         /**
          * @description D121: un elemento del dato di un comportamento. Un tipo di danno per riferimento (`"*"` = ogni tipo di danno,
          *     solo per la resistenza), oppure una statistica del catalogo per id, oppure un valore derivato per chiave. `nome`
@@ -3649,6 +3672,12 @@ export interface components {
             /** @description D543: la richiesta `improvvisato` aperta per il Master. */
             ticket_id: number;
         };
+        GiornataLavoro: {
+            fatica: number;
+            regge: number;
+            /** @description quanto toglie al tiro ogni punto di fatica oltre ciò che si regge */
+            malus: number;
+        };
         /** @enum {string} */
         Giudizio: "S" | "N" | "W" | "D";
         /** @description `domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»). */
@@ -4053,6 +4082,57 @@ export interface components {
             livello_lancio: number | null;
             mech_testo: string;
         };
+        LavoroBreve: {
+            id: number;
+            /** @enum {string} */
+            stato: "in_corso" | "da_confermare" | "concluso" | "perso" | "annullato";
+            nome: string;
+            chi: components["schemas"]["ChiLavora"];
+            rielabora: boolean;
+            inizio_ora: number | null;
+            fine_ora: number | null;
+        };
+        LavoroEsito: {
+            lavoro: components["schemas"]["LavoroIntero"];
+            note: string[];
+            /** @description i passaggi appena fatti */
+            passaggi?: number[];
+            /**
+             * @description perché ci si è fermati
+             * @enum {string}
+             */
+            perche?: "uno" | "stop" | "avviso" | "perso" | "rotto" | "stanco" | "troppi";
+        };
+        LavoroIntero: {
+            id: number;
+            /** @enum {string} */
+            stato: "in_corso" | "da_confermare" | "concluso" | "perso" | "annullato";
+            nome: string;
+            chi: components["schemas"]["ChiLavora"];
+            rielabora: boolean;
+            inizio_ora: number | null;
+            fine_ora: number | null;
+            progetto_id: number;
+            descrizione: string;
+            istanza_id: number | null;
+            base: string | null;
+            ambizione_id: number;
+            ambizione: string;
+            limite: number;
+            quanti: number;
+            giornata: components["schemas"]["GiornataLavoro"] | null;
+            materiali: components["schemas"]["MaterialeLavoro"][];
+            pezzi: components["schemas"]["PezzoAlBanco"][];
+            opera_id: number | null;
+            opera_nome: string | null;
+            /** @description solo al Master */
+            proposta: components["schemas"]["PropostaLavoro"] | null;
+            difetti_di_prima: components["schemas"]["VoceBreve"][];
+            /** @description solo al Master */
+            pagato: number | null;
+            /** @description solo al Master; vuoto anche se di un materiale non si sa il costo */
+            costo: number | null;
+        };
         Legame: {
             id: number;
             da: string;
@@ -4247,6 +4327,18 @@ export interface components {
         MappaToni: {
             tono: components["schemas"]["Tono"];
             nome: string;
+        };
+        MaterialeDaAvere: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
+            /** @description quante copie ne ha chi lavora */
+            ha: number;
+        };
+        MaterialeLavoro: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
         };
         Mech: {
             /** @constant */
@@ -5738,6 +5830,16 @@ export interface components {
             tiene_istanza: boolean;
             modificatori: components["schemas"]["Modificatore"][];
         };
+        PassaggioFatto: {
+            id: number;
+            tentativo: number;
+            risultato: number;
+            difficolta: number;
+            malus: number;
+            punti: number;
+            critico: boolean;
+            secondi: number;
+        };
         /** @enum {string} */
         PassoPrezzo: "valore" | "mercato" | "scarto" | "pagamento";
         /**
@@ -5823,6 +5925,47 @@ export interface components {
             /** @description solo la legge di successione (D300) */
             flag?: string[];
         };
+        PezzoAlBanco: {
+            pezzo_id: number;
+            nome: string;
+            descrizione: string;
+            abilita: string;
+            statistica: string;
+            ausiliarie: string[];
+            effetti: string[];
+            materiali: components["schemas"]["MaterialeDaAvere"][];
+            chi: components["schemas"]["ChiLavora"];
+            persi: number;
+            cominciato: boolean;
+            punti: number;
+            sotto_zero: boolean;
+            stop: number | null;
+            /** @description quella che i punti raggiungono adesso; vuota = la promessa non c'è ancora */
+            qualita: string | null;
+            prova: components["schemas"]["ProvaPassaggio"] | null;
+            passaggi: components["schemas"]["PassaggioFatto"][];
+        };
+        PezzoDef: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            abilita_id: number;
+            abilita_nome: string;
+            statistica_id: number;
+            statistica_nome: string;
+            ausiliarie: components["schemas"]["VoceBreve"][];
+            /** @description vuota = la dice l'ambizione del progetto */
+            difficolta: number | null;
+            difetto_id: number | null;
+            difetto_nome: string | null;
+            deriva_da_id: number | null;
+            deriva_da_nome: string | null;
+            effetti: components["schemas"]["EffettoPezzo"][];
+            materiali: components["schemas"]["MaterialeLavoro"][];
+            /** @description è servito a un lavoro: non cambia più */
+            usato: boolean;
+            archiviato: boolean;
+        };
         PezzoPreset: {
             voce_id: number;
             tipo: string | null;
@@ -5836,6 +5979,15 @@ export interface components {
             grado_max: number | null;
             quantita_min: number | null;
             quantita_max: number | null;
+        };
+        PezzoProposto: {
+            pezzo_id: number;
+            nome: string;
+            riuscito: boolean;
+            qualita_id: number | null;
+            potenza: number | null;
+            difetto: boolean;
+            difetto_id: number | null;
         };
         PgRegni: {
             pg: components["schemas"]["Breve"];
@@ -6058,6 +6210,30 @@ export interface components {
             segni: string;
             statura: string;
         };
+        ProgettoBreve: {
+            id: number;
+            nome: string;
+            rielabora: boolean;
+        };
+        ProgettoDef: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            /** @description l'oggetto di base; vuoto = rielabora una copia */
+            oggetto_id: number | null;
+            oggetto_nome: string | null;
+            rarita_id: number;
+            rarita_nome: string;
+            livello_richiesto: number | null;
+            quanti: number;
+            deriva_da_id: number | null;
+            deriva_da_nome: string | null;
+            pezzi: components["schemas"]["VoceBreve"][];
+            requisiti: components["schemas"]["RequisitoProgetto"][];
+            materiali: components["schemas"]["MaterialeLavoro"][];
+            usato: boolean;
+            archiviato: boolean;
+        };
         /** @description Una promessa di un'opera e com'è riuscita (D648, D665). */
         PromessaOpera: {
             id: number;
@@ -6068,6 +6244,14 @@ export interface components {
             potenza: number | null;
             /** @description la passiva che la indebolisce */
             difetto: components["schemas"]["Breve"] | null;
+        };
+        PropostaLavoro: {
+            pezzi: components["schemas"]["PezzoProposto"][];
+            somma: number;
+            limite: number;
+            forza: number;
+            rarita_id: number | null;
+            costo: number | null;
         };
         PropostaViaggio: {
             da: components["schemas"]["Breve"];
@@ -6086,6 +6270,19 @@ export interface components {
             ok: boolean;
             dettagli: string[];
             note: string[];
+        };
+        ProvaPassaggio: {
+            difficolta: number;
+            da: number;
+            a: number;
+            /** @description quante volte su cento il passaggio riesce, da riposati */
+            riesce: number;
+            fatica: number;
+            secondi: number;
+            /** @description il prossimo passaggio va oltre ciò che si regge oggi */
+            stanco: boolean;
+            malus: number;
+            riesce_insistendo: number;
         };
         /** @description La forza che una voce del guadagno dà adesso per un'abilità passiva, e quanto manca al prossimo punto (D634). */
         PuntoGuadagno: {
@@ -6705,6 +6902,11 @@ export interface components {
         RequisitoOggetto: {
             statistica_id: number;
             codice: string;
+            valore: number;
+        };
+        RequisitoProgetto: {
+            statistica_id: number;
+            nome: string;
             valore: number;
         };
         RequisitoVoce: {
@@ -7340,6 +7542,13 @@ export interface components {
             id: number;
             nome: string;
         };
+        ScelteLavoro: {
+            abilita: components["schemas"]["VoceBreve"][];
+            passive: components["schemas"]["VoceBreve"][];
+            statistiche: components["schemas"]["VoceBreve"][];
+            oggetti: components["schemas"]["VoceBreve"][];
+            rarita: components["schemas"]["VoceBreve"][];
+        };
         ScelteOsservatori: {
             tipo: components["schemas"]["TipoOss"];
             id: number;
@@ -7608,6 +7817,11 @@ export interface components {
             id?: number;
             etichette: components["schemas"]["EtichettaDef"][];
         };
+        SezLavori: {
+            lavori: components["schemas"]["LavoroBreve"][];
+            /** @description quelli che il Master può aprire; al giocatore non arrivano */
+            progetti: components["schemas"]["ProgettoBreve"][];
+        };
         SezMagia: {
             id?: number;
             /** @description ciò che una modifica di un dio ha fatto ai suoi devoti (ciò che è stato consegnato) */
@@ -7665,6 +7879,14 @@ export interface components {
             opere: components["schemas"]["DefinizioneOggetto"][];
             qualita: components["schemas"]["QualitaDef"][];
             note?: string[];
+        };
+        SezPezzi: {
+            /** @description ciò che si è appena scritto */
+            id?: number;
+            pezzi: components["schemas"]["PezzoDef"][];
+            progetti: components["schemas"]["ProgettoDef"][];
+            compatibilita: components["schemas"]["CompatibilitaAbilita"][];
+            scelte: components["schemas"]["ScelteLavoro"];
         };
         SezPreset: {
             id?: number;
@@ -8855,6 +9077,7 @@ export interface components {
             /** @description le origini dei punti di una statistica, in ordine (i nomi in `RulesConfig.sources`) */
             fonti_punti: string[];
             diario: components["schemas"]["VocabolariDiario"];
+            lavoro: components["schemas"]["VocabolariLavoro"];
             /** @description per ogni grado di maestria da 0 a 10, la chiave della rarità del suo colore */
             rarita_del_grado: string[];
         };
@@ -8881,6 +9104,16 @@ export interface components {
             tags: number;
             tag: number;
             attachments: number;
+        };
+        /**
+         * @description Il lavoro dell'artigiano: che cosa cambia un pezzo, quanto due abilità si aiutano, lo stato di un lavoro, che cosa
+         *     fa chi è stanco.
+         */
+        VocabolariLavoro: {
+            effetti: components["schemas"]["Opzione"][];
+            legami: components["schemas"]["Opzione"][];
+            stati: components["schemas"]["Opzione"][];
+            modi: components["schemas"]["Opzione"][];
         };
         VocabolariOrganizzazioni: {
             flag: components["schemas"]["VocabolariOrganizzazioniFlag"][];
@@ -9096,6 +9329,10 @@ export interface components {
             testo: string | null;
             /** @description solo per il Master */
             catena?: components["schemas"]["RicordoCatena"][];
+        };
+        VoceBreve: {
+            id: number;
+            nome: string;
         };
         VoceCalendario: {
             chiave: string;

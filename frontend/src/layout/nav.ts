@@ -65,9 +65,9 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       },
       {
         key: "mondo", label: "Mondo", icon: "world", to: "/master/forgia",
-        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/master/abilita") || p.startsWith("/master/catalogo") || p.startsWith("/legami") || p.startsWith("/master/visione"),
+        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/master/abilita") || p.startsWith("/master/catalogo") || p.startsWith("/legami") || p.startsWith("/master/visione") || p.startsWith("/master/lavori"),
         tabs: [
-          { label: "Forgia", to: "/master/forgia" }, { label: "Abilità", to: "/master/abilita" }, { label: "Catalogo", to: "/master/catalogo" }, { label: "PNG", to: "/master/png" },
+          { label: "Forgia", to: "/master/forgia" }, { label: "Abilità", to: "/master/abilita" }, { label: "Catalogo", to: "/master/catalogo" }, { label: "PNG", to: "/master/png" }, { label: "Lavori", to: "/master/lavori" },
           { label: "Legami", to: "/legami" }, { label: "Visione", to: "/master/visione" }, { label: "Simulatore", to: "/master/simulatore" },
         ],
       },

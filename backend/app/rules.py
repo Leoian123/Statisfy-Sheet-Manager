@@ -512,10 +512,14 @@ def _da_riga(r: dict) -> dict:
     return d
 
 
+MALUS_STANCHEZZA = "malus_stanchezza"  # D646: quanto toglie al tiro ogni punto di fatica oltre la giornata
+RISCHIO_DIFETTO = "rischio_difetto"  # D647: la possibilità del difetto, per chi lavora
 ATTACCHI = "attacchi"  # la derivata «Attacchi per turno» (D679)
 # D681: i parametri di una formula che sono una regola del Master: {derivata: {parametro: regola}}. Vale la regola, non
 # il numero scritto nel catalogo
-PARAMETRI_DA_REGOLA = {ATTACCHI: {"divisore": "scontro_attacchi_destrezza"}}
+PARAMETRI_DA_REGOLA = {ATTACCHI: {"divisore": "scontro_attacchi_destrezza"},
+                       MALUS_STANCHEZZA: {"base": "lavoro_malus_stanchezza"},
+                       RISCHIO_DIFETTO: {"base": "lavoro_rischio_difetto"}}
 _DERIVATE_FATTE: tuple = (None, None, [])
 
 

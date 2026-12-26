@@ -65,7 +65,8 @@ VOCI_MAX = 20000
 
 # Le voci di questi tipi sono istanze, non catalogo: le organizzazioni (D329) con membri, ranghi e seggi. Si possono
 # indicare (un requisito «cittadinanza di …»), ma non si esportano né nascono come abbozzi.
-TIPI_FUORI = ("regno",)
+TIPI_FUORI = ("regno",
+              "pezzo", "progetto")  # D645, D669 (revisione 0159): nascono al tavolo, come le opere
 
 # La tabella propria di ogni tipo che ne ha una (chiave primaria `voce_id`). Le altre voci (contesto escluso, che ha
 # la sua tabella vuota) sono solo `voce`: forma di governo, tipo di relazione, legge di successione, misura, piano,
@@ -101,6 +102,7 @@ SATELLITI = {
     "concessione": "fonte_id",
     "fonte_statistica": "fonte_id",
     "misura_modificatore": "fonte_id",
+    "abilita_compatibilita": "abilita_id",  # D643 (revisione 0159): quanto un'abilità aiuta un'altra
     "fascia_reputazione": "scala_id",
     "requisito_ingresso": "tipo_id",
     "calendario_mese": "calendario_id",
@@ -158,6 +160,9 @@ FUORI = frozenset((
     "costo_medio",  # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
     "innesco_mercato", "innesco_misura",  # D641 (revisione 0156): ciò che un evento concede ai luoghi, come l'innesco
     "opera", "opera_pezzo",  # D682 (revisione 0158): ciò che si crea al tavolo; le loro voci non si esportano
+    # D643–D671 (revisione 0159): i pezzi e i progetti del tavolo, e i lavori
+    "pezzo", "pezzo_ausiliaria", "pezzo_effetto", "progetto", "progetto_pezzo", "progetto_requisito",
+    "materiale_richiesto", "lavoro", "lavoro_pezzo", "passaggio",
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 

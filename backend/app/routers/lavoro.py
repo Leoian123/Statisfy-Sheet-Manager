@@ -1,0 +1,300 @@
+"""Il lavoro dell'artigiano (D643–D670; app/pezzi.py, app/lavoro.py).
+
+Il Master scrive ciò che si sa fare:
+- `GET /api/catalogo/pezzi`: {pezzi, progetti, compatibilita, scelte};
+- `POST /api/catalogo/pezzi`, `PATCH /api/catalogo/pezzi/{id}`; `POST /api/catalogo/progetti`,
+  `PATCH /api/catalogo/progetti/{id}`; `PUT /api/catalogo/compatibilita` {righe}: l'elenco intero.
+Al banco:
+- `GET /api/lavori` (`?tipo=&id=` = quelli di un portatore): il giocatore vede quelli del suo PG;
+- `POST /api/lavori` {portatore, progetto_id, istanza_id}: solo Master; `GET /api/lavori/{id}`;
+- `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro} e `…/passa` {stop, modo}: chi lavora, o il Master;
+- `POST /api/lavori/{id}/finisci` e `…/annulla`: chi lavora, o il Master;
+- `POST /api/lavori/{id}/riprendi` e `…/concludi`: solo Master (D664).
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import accesso, conti_lavoro, lavoro as LV, oggetti, opere, pezzi as PZ, portatore as PT
+from .. import risposte as RISP
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..models import Abilita, Oggetto, Opera, Statistica, User, Voce
+from .oggetti import Corpo, Numero, PortatoreIn, RequisitoIn, Testo, Tipo, _fai, _portatore
+
+catalogo = APIRouter(prefix="/api/catalogo", tags=["lavoro"], dependencies=[Depends(require_master)])
+router = APIRouter(prefix="/api/lavori", tags=["lavoro"])
+
+Nome = Field(None, min_length=1, max_length=120)
+
+
+class MaterialeIn(Corpo):
+    oggetto_id: int
+    quantita: int = Field(1, ge=1, le=oggetti.QUANTITA_MAX)
+
+
+class EffettoIn(Corpo):
+    cosa: Literal[PZ.EFFETTI]
+    statistica_id: int | None = None
+    abilita_id: int | None = None
+    valore: float | None = Field(None, gt=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
+
+
+class PezzoModifica(Corpo):
+    nome: str | None = Nome
+    descrizione: str | None = Testo
+    abilita_id: int | None = None
+    statistica_id: int | None = None
+    ausiliarie: list[int] = Field([], max_length=PZ.AUSILIARIE_MAX)
+    difficolta: float | None = Field(None, ge=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
+    difetto_id: int | None = None
+    deriva_da_id: int | None = None
+    effetti: list[EffettoIn] = Field([], max_length=PZ.EFFETTI_MAX)
+    materiali: list[MaterialeIn] = Field([], max_length=PZ.MATERIALI_MAX)
+    archiviato: bool | None = None
+
+
+class PezzoIn(PezzoModifica):
+    nome: str = Field(min_length=1, max_length=120)
+    abilita_id: int
+    statistica_id: int
+
+
+class ProgettoModifica(Corpo):
+    nome: str | None = Nome
+    descrizione: str | None = Testo
+    oggetto_id: int | None = None
+    rarita_id: int | None = None
+    livello_richiesto: int | None = Field(None, ge=1, le=9999)
+    quanti: int = Field(1, ge=1, le=PZ.COPIE_MAX)
+    deriva_da_id: int | None = None
+    pezzi: list[int] = Field([], max_length=PZ.PEZZI_MAX)
+    requisiti: list[RequisitoIn] = Field([], max_length=50)
+    materiali: list[MaterialeIn] = Field([], max_length=PZ.MATERIALI_MAX)
+    archiviato: bool | None = None
+
+
+class ProgettoIn(ProgettoModifica):
+    nome: str = Field(min_length=1, max_length=120)
+    rarita_id: int
+
+
+class LegameIn(Corpo):
+    abilita_id: int
+    altra_id: int
+    legame: Literal[PZ.LEGAMI]
+
+
+class LegamiIn(Corpo):
+    righe: list[LegameIn] = Field(max_length=2000)
+
+
+class ApriIn(Corpo):
+    portatore: PortatoreIn
+    progetto_id: int
+    istanza_id: int | None = None
+
+
+class CominciaIn(Corpo):
+    altro: PortatoreIn | None = None
+
+
+class PassaIn(Corpo):
+    stop: int | None = Field(None, ge=1, le=LV.STOP_MAX)
+    modo: Literal[LV.MODI] = "fermati"
+
+
+class ConfermaPezzo(Corpo):
+    """Ciò che il Master cambia di un pezzo; un campo non indicato resta com'è nella proposta."""
+    pezzo_id: int
+    riuscito: bool | None = None
+    qualita_id: int | None = None
+    potenza: float | None = Field(None, ge=0, le=opere.POTENZA_MAX, allow_inf_nan=False)
+    difetto_id: int | None = None
+
+
+class ConcludiIn(Corpo):
+    nome: str | None = Nome
+    descrizione: str | None = Testo
+    rarita_id: int | None = None
+    valore: float | None = Numero
+    pagato: float | None = Numero
+    pezzi: list[ConfermaPezzo] = Field([], max_length=PZ.PEZZI_MAX)
+    togli_difetti: list[int] = Field([], max_length=opere.PROMESSE_MAX)
+
+
+# ---------------------------------------------------------------- ciò che si sa fare
+
+def _voci(db: Session, modello, *dove) -> list[dict]:
+    return [{"id": i, "nome": n} for i, n in db.execute(
+        select(Voce.id, Voce.nome).join(modello, modello.voce_id == Voce.id)
+        .where(Voce.stato != "archiviata", *dove).order_by(Voce.nome))]
+
+
+def _sezione(db: Session, **extra) -> dict:
+    monete = {o.voce_id for o in oggetti.oggetti_valuta(db)}
+    return {**extra, "pezzi": PZ.pezzi(db), "progetti": PZ.progetti(db), "compatibilita": PZ.compatibilita(db),
+            "scelte": {"abilita": _voci(db, Abilita), "passive": _voci(db, Abilita, Abilita.sottotipo == "passiva"),
+                       "statistiche": _voci(db, Statistica),
+                       "oggetti": _voci(db, Oggetto, Voce.id.not_in(monete), Voce.id.not_in(select(Opera.oggetto_id))),
+                       "rarita": [{"id": r["id"], "nome": r["nome"]} for r in conti_lavoro.scala()]}}
+
+
+def _campi(data: Corpo) -> dict:
+    return {k: v for k, v in data.model_dump().items() if k in data.model_fields_set}
+
+
+@catalogo.get("/pezzi", responses=RISP.forma(RISP.SezPezzi))
+def elenco_pezzi(db: Session = Depends(get_db)):
+    return _sezione(db)
+
+
+@catalogo.post("/pezzi", status_code=201, responses=RISP.forma(RISP.SezPezzi, 201))
+def crea_pezzo(data: PezzoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(PZ.crea_pezzo, db, creata_da=user.id, **{k: v for k, v in _campi(data).items() if k != "archiviato"})
+    db.commit()
+    return _sezione(db, id=r.voce_id)
+
+
+@catalogo.patch("/pezzi/{pezzo_id}", responses=RISP.forma(RISP.SezPezzi))
+def modifica_pezzo(pezzo_id: int, data: PezzoModifica, db: Session = Depends(get_db)):
+    _fai(PZ.modifica_pezzo, db, pezzo_id, **_campi(data))
+    db.commit()
+    return _sezione(db, id=pezzo_id)
+
+
+@catalogo.post("/progetti", status_code=201, responses=RISP.forma(RISP.SezPezzi, 201))
+def crea_progetto(data: ProgettoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(PZ.crea_progetto, db, creata_da=user.id, **{k: v for k, v in _campi(data).items() if k != "archiviato"})
+    db.commit()
+    return _sezione(db, id=r.voce_id)
+
+
+@catalogo.patch("/progetti/{progetto_id}", responses=RISP.forma(RISP.SezPezzi))
+def modifica_progetto(progetto_id: int, data: ProgettoModifica, db: Session = Depends(get_db)):
+    _fai(PZ.modifica_progetto, db, progetto_id, **_campi(data))
+    db.commit()
+    return _sezione(db, id=progetto_id)
+
+
+@catalogo.put("/compatibilita", responses=RISP.forma(RISP.SezPezzi))
+def compatibilita(data: LegamiIn, db: Session = Depends(get_db)):
+    _fai(PZ.imposta_compatibilita, db, [r.model_dump() for r in data.righe])
+    db.commit()
+    return _sezione(db)
+
+
+# ---------------------------------------------------------------- al banco
+
+def _master(user: User) -> bool:
+    return user.role == "master"
+
+
+def _suo(db: Session, user: User, lavoro_id: int, pezzo_id: int | None = None):
+    """Il lavoro, se chi chiama è il Master o vede chi ci lavora; con `pezzo_id`, anche chi fa quel pezzo."""
+    r = _fai(LV.esistente, db, lavoro_id)
+    if _master(user):
+        return r
+    chi = [LV.di_chi(db, r)]
+    tent = LV._tentativi(db, r)
+    chi += [LV.chi_fa(db, r, t) for pid, tt in tent.items() if pezzo_id in (None, pid) for t in tt[-1:]]
+    if not any(accesso.vede(user, p) for p in chi):
+        raise HTTPException(404, "Lavoro non trovato.")
+    return r
+
+
+def _padrone(db: Session, user: User, r) -> None:
+    if not _master(user) and not accesso.vede(user, LV.di_chi(db, r)):
+        raise HTTPException(403, "Lo decide chi ha aperto il lavoro.")
+
+
+def _esito(db: Session, user: User, r, note: list[str], **extra) -> dict:
+    db.commit()
+    return {**extra, "lavoro": LV.leggi(db, r, master=_master(user)), "note": note}
+
+
+@router.get("", responses=RISP.forma(RISP.SezLavori))
+def elenco(tipo: Tipo | None = Query(None), id: int | None = Query(None), user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    if tipo is not None and id is not None:
+        chi = _portatore(db, PortatoreIn(tipo=tipo, id=id))
+        if not accesso.vede(user, chi):
+            raise HTTPException(404, "Portatore non trovato.")
+        di = {chi.portatore_id}
+    else:
+        di = None if _master(user) else {c.portatore_id for c in accesso.pg_visibili(db, user)}
+    return {"lavori": [LV.breve(db, r) for r in LV.elenco(db, di)],
+            "progetti": [{"id": p["id"], "nome": p["nome"], "rielabora": p["oggetto_id"] is None}
+                         for p in PZ.progetti(db) if not p["archiviato"]] if _master(user) else []}
+
+
+@router.post("", status_code=201, responses=RISP.forma(RISP.LavoroEsito, 201), dependencies=[Depends(require_master)])
+def apri(data: ApriIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    note: list[str] = []
+    r = _fai(LV.apri, db, _portatore(db, data.portatore), data.progetto_id, istanza_id=data.istanza_id, utente=user.id,
+             note=note)
+    return _esito(db, user, r, note)
+
+
+@router.get("/{lavoro_id}", responses=RISP.forma(RISP.LavoroIntero))
+def leggi(lavoro_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return LV.leggi(db, _suo(db, user, lavoro_id), master=_master(user))
+
+
+@router.post("/{lavoro_id}/pezzi/{pezzo_id}/comincia", responses=RISP.forma(RISP.LavoroEsito))
+def comincia(lavoro_id: int, pezzo_id: int, data: CominciaIn, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    r = _suo(db, user, lavoro_id)
+    _padrone(db, user, r)
+    altro = _portatore(db, data.altro) if data.altro is not None else None
+    if altro is not None and not _master(user) and not accesso.vede(user, altro):
+        raise HTTPException(403, "Chi altro ci lavora lo dice il Master.")
+    note: list[str] = []
+    _fai(LV.comincia, db, r, pezzo_id, altro=altro, utente=user.id, note=note)
+    return _esito(db, user, r, note)
+
+
+@router.post("/{lavoro_id}/pezzi/{pezzo_id}/passa", responses=RISP.forma(RISP.LavoroEsito))
+def passa(lavoro_id: int, pezzo_id: int, data: PassaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _suo(db, user, lavoro_id, pezzo_id)
+    esito = _fai(LV.passa, db, r, pezzo_id, stop=data.stop, modo=data.modo, utente=user.id)
+    return _esito(db, user, r, [], **esito)
+
+
+@router.post("/{lavoro_id}/finisci", responses=RISP.forma(RISP.LavoroEsito))
+def finisci(lavoro_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _suo(db, user, lavoro_id)
+    _padrone(db, user, r)
+    _fai(LV.finisci, db, r)
+    return _esito(db, user, r, [])
+
+
+@router.post("/{lavoro_id}/annulla", responses=RISP.forma(RISP.LavoroEsito))
+def annulla(lavoro_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _suo(db, user, lavoro_id)
+    _padrone(db, user, r)
+    note: list[str] = []
+    _fai(LV.annulla, db, r, utente=user.id, note=note)
+    return _esito(db, user, r, note)
+
+
+@router.post("/{lavoro_id}/riprendi", responses=RISP.forma(RISP.LavoroEsito), dependencies=[Depends(require_master)])
+def riprendi(lavoro_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(LV.esistente, db, lavoro_id)
+    _fai(LV.riprendi, db, r)
+    return _esito(db, user, r, [])
+
+
+@router.post("/{lavoro_id}/concludi", responses=RISP.forma(RISP.LavoroEsito), dependencies=[Depends(require_master)])
+def concludi(lavoro_id: int, data: ConcludiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(LV.esistente, db, lavoro_id)
+    note: list[str] = []
+    campi = _campi(data)
+    campi["pezzi"] = [{k: v for k, v in p.model_dump().items() if k in p.model_fields_set} for p in data.pezzi]
+    _fai(LV.concludi, db, r, utente=user.id, note=note, **campi)
+    return _esito(db, user, r, note)

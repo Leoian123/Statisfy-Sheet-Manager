@@ -697,3 +697,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D683 | Un'opera vale come la sua base, se chi la dà la sceglie | [game design](DECISIONI_GAME_DESIGN.md) |
 | D684 | Che cosa può cambiare un pezzo | [game design](DECISIONI_GAME_DESIGN.md) |
 | D685 | Una promessa si scrive come si parla in bottega | [game design](DECISIONI_GAME_DESIGN.md) |
+| D686 | Come sono salvati i pezzi, i progetti e il lavoro dell'artigiano | D686-T ([tecniche](DECISIONI_TECNICHE.md)) |

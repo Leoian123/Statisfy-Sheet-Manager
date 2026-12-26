@@ -1,0 +1,28 @@
+/* Il lavoro dell'artigiano: moduli dei pezzi e dei progetti, e il banco. */
+.lv-campi { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; align-items: start; }
+.lv-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: start; }
+.lv-riga > .input.num { width: 90px; }
+.lv-effetto { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.lv-effetto > :nth-child(n+3) { grid-column: 1 / -1; min-width: 0; }
+.lv-legami { display: flex; flex-direction: column; }
+.lv-legame { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 130px) auto; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: start; }
+@media (min-width: 981px) { .ab-pagina.lv-pagina { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } }
+.lv-pezzi { display: flex; flex-direction: column; gap: 10px; }
+.lv-pezzo { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lv-pezzo.sotto { border-color: var(--bad); }
+.lv-testa { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; min-width: 0; }
+.lv-testa > b { overflow-wrap: anywhere; }
+.lv-punti { font-size: 1.35em; font-weight: 700; }
+.lv-comandi { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.lv-comandi .input.num { width: 76px; }
+.lv-comandi .field { flex-direction: row; align-items: center; gap: 6px; }
+.lv-comandi select.input { width: auto; max-width: 100%; }
+.lv-passaggi { display: flex; flex-wrap: wrap; gap: 4px; }
+.lv-conferma { border-bottom: 1px solid var(--line); padding: 8px 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); align-items: start; }
+.lv-conferma > .lv-testa { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  .lv-legame { grid-template-columns: minmax(0, 1fr) auto; }
+  .lv-legame > :nth-child(1) { grid-column: 1; }
+  .lv-legame > :nth-child(2), .lv-legame > :nth-child(3) { grid-column: 1; }
+  .lv-legame > :nth-child(4) { grid-column: 2; grid-row: 1; }
+}
