@@ -4065,6 +4065,8 @@ Realizza **D701**; usa A8, A11, A22 e A33.
 
 ## D702-T — La Comprensione e i punti proposti
 
+> **Confermato dall'autore il 27/12**: anche con una Comprensione molto bassa si capisce una parte. Non c'è una soglia.
+
 Realizza **D702**; usa D66, D412, D699-T e A35. Revisione `0169`: `oggetto_insegna.difficolta` e la derivata `comprensione`.
 
 - **La Comprensione è una derivata del catalogo** (Intelligenza ÷ 10): passive, talenti, status ed equipaggiamento la cambiano come ogni altra, senza codice. Il
@@ -4336,6 +4338,8 @@ Realizza **D716**, con D660 e D661; usa D119, D299, D381, D541, D644, D682, D714
 
 ## D717-T — Scoprire le routine, e lo status che mostra
 
+> **Confermato dall'autore il 27/12**: «intero» vale anche per gli esiti di prima che lo status arrivasse.
+
 Realizza **D717**; usa D354, D372, D587-T, D595, D596, D695-T. Revisione `0179`.
 
 - **`routine` è un campo della visione di un portatore**, come la vita o il livello: percepire, celare, rivelare e ricordare passano dal codice di tutti gli altri campi. Parte
@@ -4434,6 +4438,8 @@ Realizza **D721**, con D653, D714. Un valore nuovo in `catalogo.FLAGS`; nessuna 
 ---
 
 ## D722-T — Il flag `non_si_cede`
+
+> **Confermato dall'autore il 27/12**: «cedere» comprende buttarlo, smontarlo e usarlo come materiale.
 
 Realizza **D722**, con D653, D714, D721; usa D354 e D703. Un valore nuovo in `catalogo.FLAGS`; nessuna revisione.
 

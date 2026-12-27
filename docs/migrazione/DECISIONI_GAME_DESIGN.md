@@ -7776,6 +7776,8 @@ L'autore (27/12), alla domanda se aggiungere al motore il pezzo «non si può ve
 
 ## D722 — Un oggetto può legare chi lo ha, che non può cederlo
 
+> **Precisata dall'autore il 27/12** («Confermo»): chi è legato non può nemmeno buttare l'oggetto, smontarlo o usarlo come materiale.
+
 L'autore (27/12), alla domanda se dare via il libro libera chi è trattenuto (D719): «Sì, lascia così ma metti anche la possibilità che un oggetto leghi il suo portatore e che
 questo non possa cederlo». Conferma D719; è il vincolo di D721 più stretto.
 
