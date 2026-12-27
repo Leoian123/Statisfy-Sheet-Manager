@@ -8,7 +8,8 @@ from .offerte import OperaAlPosto
 from .tempo import TipoPortatore
 
 CosaMateriale = Literal["danno", "durabilita", "requisito", "statistica", "valore", "valore_percento"]
-CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce", "toglie"]
+CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce", "toglie", "smonta"]
+VoceVersione = Literal["tempo", "materiali", "grado", "requisiti", "qualita"]
 LegameAbilita = Literal["gemelle", "compatibili", "diverse"]
 StatoLavoro = Literal["in_corso", "da_confermare", "concluso", "perso", "annullato"]
 
@@ -94,6 +95,9 @@ class ProgettoDef(Forma):
     quanti: int
     deriva_da_id: int | None
     deriva_da_nome: str | None
+    versione: dict[VoceVersione, int] = campo("D671: di quanti passi si sposta dalla ricetta originale; vuota = non è una versione")
+    origine_id: int | None = campo("la ricetta originale di cui è una versione")
+    origine_nome: str | None
     pezzi: list[VoceBreve]
     requisiti: list[RequisitoProgetto]
     materiali: list[MaterialeLavoro]
@@ -278,6 +282,10 @@ class PropostaLavoro(Forma):
 class LavoroIntero(LavoroBreve):
     ripara: bool = campo("D716: toglie soltanto, l'oggetto resta lo stesso: nessuna opera nuova")
     raccoglie: bool = campo("D716: non entra niente, e ciò che esce lo si trova")
+    smonta: bool = campo("D718: disfa l'oggetto: tornano dei materiali, e chi lavora ne impara la base")
+    tornano: list[MaterialeLavoro] = campo("i materiali tornati smontando, o che tornerebbero adesso")
+    versione: str | None = campo("D671: che cosa cambia dalla ricetta originale")
+    qualita_versione: str | None = campo("se è una versione da trovare, la qualità a cui ogni pezzo deve arrivare")
     rotta: bool = campo("D716: la copia che si rielabora è rotta, e ogni pezzo si tira")
     progetto_id: int
     descrizione: str
@@ -322,6 +330,8 @@ class ProgettoSaputo(SaFareComune):
     categoria: str | None
     copie: list[int] = campo("D716: se rielabora, le sue copie su cui si può usare")
     raccoglie: bool = campo("D716: non ci entra niente: si trova, dove c'è")
+    smonta: bool = campo("D718: disfa l'oggetto")
+    versione: str | None = campo("D671: che cosa cambia dalla ricetta originale; vuota = non è una versione")
     stima: StimaLavoro
     quanti: int
     pezzi: list[str]
@@ -350,7 +360,32 @@ class MaterialeSaputo(Forma):
     righe: list[str]
 
 
+class BaseSaputa(Forma):
+    """D665: la base di un oggetto smontato, da cui far partire un progetto."""
+    conoscenza_id: int
+    id: int
+    nome: str
+    rarita: str | None
+    numeri: list[str]
+    manca: str | None = campo("perché non la può ancora usare; vuoto = può")
+
+
+class SceltaVersione(Forma):
+    voce: VoceVersione
+    nome: str
+    passi: int = campo("di quanto si è già spostata dalla ricetta originale: in più = meglio")
+    migliora: str | None = campo("che cosa cambia migliorandola; vuoto = non si può")
+    non_migliora: str | None
+    peggiora: str | None = campo("che cosa cambia peggiorandola; vuoto = non si può")
+    non_peggiora: str | None
+
+
+class SezVersioni(Forma):
+    voci: list[SceltaVersione]
+
+
 class SaFare(Forma):
+    basi: list[BaseSaputa] = campo("D718: quelle imparate smontando, di ogni oggetto la più pregevole")
     progetti: list[ProgettoSaputo]
     pezzi: list[PezzoSaputo]
     materiali: list[MaterialeSaputo] = campo("D705: quelli con cui è riuscito, e che cosa portano")

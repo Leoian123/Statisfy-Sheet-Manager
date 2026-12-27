@@ -31,7 +31,10 @@
   {"nome": "Piastra ribattuta", "descrizione": "Le ammaccature tornano piane, i buchi si chiudono con una toppa.", "abilita": "Forgia", "statistica": "Forza", "ausiliarie": [], "difetto": "Troppo pesante in mano", "effetti": [{"cosa": "toglie", "status": "Usura"}, {"cosa": "toglie", "status": "Rotta"}], "materiali": {"Barra di ferro": 1}},
   {"nome": "Strappi ricuciti", "descrizione": "Filo nuovo nei buchi vecchi, e una pezza dove non basta.", "abilita": "Cuoio e cucito", "statistica": "Destrezza", "ausiliarie": [], "difetto": "Cuciture che tirano", "effetti": [{"cosa": "toglie", "status": "Usura"}, {"cosa": "toglie", "status": "Rotta"}], "materiali": {"Filo cerato": 1, "Cuoio conciato": 1}},
   {"nome": "Vena seguita", "descrizione": "Picconare dove il minerale continua, non dove la roccia cede prima.", "abilita": "Estrazione", "statistica": "Forza", "ausiliarie": [], "difetto": null, "effetti": [], "materiali": {}},
-  {"nome": "Scoria battuta via", "descrizione": "Il ferro torna sul fuoco finché la terra non è uscita tutta.", "abilita": "Forgia", "statistica": "Forza", "ausiliarie": ["Estrazione"], "difetto": null, "effetti": [], "materiali": {}}
+  {"nome": "Scoria battuta via", "descrizione": "Il ferro torna sul fuoco finché la terra non è uscita tutta.", "abilita": "Forgia", "statistica": "Forza", "ausiliarie": ["Estrazione"], "difetto": null, "effetti": [], "materiali": {}},
+  {"nome": "Rivetti fatti saltare", "descrizione": "Via i rivetti, poi si guarda com'era messa insieme.", "abilita": "Forgia", "statistica": "Destrezza", "ausiliarie": [], "difetto": null, "effetti": [{"cosa": "smonta"}], "materiali": {}},
+  {"nome": "Tavole schiodate", "descrizione": "Un chiodo alla volta, se le tavole devono restare intere.", "abilita": "Intaglio", "statistica": "Destrezza", "ausiliarie": ["Forgia"], "difetto": null, "effetti": [{"cosa": "smonta"}], "materiali": {}},
+  {"nome": "Cuciture disfatte", "descrizione": "Si taglia il filo, non il cuoio.", "abilita": "Cuoio e cucito", "statistica": "Destrezza", "ausiliarie": [], "difetto": null, "effetti": [{"cosa": "smonta"}], "materiali": {}}
  ],
  "progetti": [
   {"nome": "Spada da bottega", "descrizione": "La prima spada che si impara a fare.", "oggetto": "Spada di Ferro", "pezzi": ["Lama ben battuta"], "requisiti": {}, "quanti": 1, "materiali": {"Barra di ferro": 1, "Tavola di legno": 1}},
@@ -47,6 +50,9 @@
   {"nome": "Raddrizzare uno scudo", "descrizione": "Uno scudo ammaccato torna a reggere.", "oggetto": null, "categoria": "Scudi", "pezzi": ["Piastra ribattuta"], "requisiti": {}, "quanti": 1, "materiali": {}},
   {"nome": "Rammendare un'armatura", "descrizione": "Strappi e cuciture saltate, prima che cedano.", "oggetto": null, "categoria": "Armature", "pezzi": ["Strappi ricuciti"], "requisiti": {}, "quanti": 1, "materiali": {}},
   {"nome": "Cavare ferro", "descrizione": "Una giornata di piccone dove il ferro c'è.", "oggetto": "Ferro grezzo", "pezzi": ["Vena seguita"], "requisiti": {}, "quanti": 2, "materiali": {}},
-  {"nome": "Barra di ferro", "descrizione": "Dal minerale alla barra pronta da lavorare.", "oggetto": "Barra di ferro", "pezzi": ["Scoria battuta via"], "requisiti": {}, "quanti": 1, "materiali": {"Ferro grezzo": 2}}
+  {"nome": "Barra di ferro", "descrizione": "Dal minerale alla barra pronta da lavorare.", "oggetto": "Barra di ferro", "pezzi": ["Scoria battuta via"], "requisiti": {}, "quanti": 1, "materiali": {"Ferro grezzo": 2}},
+  {"nome": "Smontare un'arma", "descrizione": "Si perde l'arma e si capisce com'è fatta. Del metallo si recupera quello che si riesce.", "oggetto": null, "categoria": "Armi", "pezzi": ["Rivetti fatti saltare"], "requisiti": {}, "quanti": 1, "materiali": {}},
+  {"nome": "Smontare uno scudo", "descrizione": "Tavole da una parte, ferro dall'altra.", "oggetto": null, "categoria": "Scudi", "pezzi": ["Tavole schiodate"], "requisiti": {}, "quanti": 1, "materiali": {}},
+  {"nome": "Smontare un'armatura", "descrizione": "Pezza per pezza, fino a vedere il taglio.", "oggetto": null, "categoria": "Armature", "pezzi": ["Cuciture disfatte"], "requisiti": {}, "quanti": 1, "materiali": {}}
  ]
 }

@@ -814,6 +814,16 @@ export interface components {
             v: number;
             tolto?: boolean;
         };
+        /** @description D665: la base di un oggetto smontato, da cui far partire un progetto. */
+        BaseSaputa: {
+            conoscenza_id: number;
+            id: number;
+            nome: string;
+            rarita: string | null;
+            numeri: string[];
+            /** @description perché non la può ancora usare; vuoto = può */
+            manca: string | null;
+        };
         Battle: {
             id: number;
             name: string;
@@ -2817,7 +2827,7 @@ export interface components {
         EffettoMod: "permanente" | "in_corso";
         EffettoPezzo: {
             /** @enum {string} */
-            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito" | "uso" | "alleggerisce" | "toglie";
+            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito" | "uso" | "alleggerisce" | "toglie" | "smonta";
             statistica_id: number | null;
             abilita_id: number | null;
             /** @description D716: quale status toglie dall'oggetto */
@@ -4347,6 +4357,14 @@ export interface components {
             ripara: boolean;
             /** @description D716: non entra niente, e ciò che esce lo si trova */
             raccoglie: boolean;
+            /** @description D718: disfa l'oggetto: tornano dei materiali, e chi lavora ne impara la base */
+            smonta: boolean;
+            /** @description i materiali tornati smontando, o che tornerebbero adesso */
+            tornano: components["schemas"]["MaterialeLavoro"][];
+            /** @description D671: che cosa cambia dalla ricetta originale */
+            versione: string | null;
+            /** @description se è una versione da trovare, la qualità a cui ogni pezzo deve arrivare */
+            qualita_versione: string | null;
             /** @description D716: la copia che si rielabora è rotta, e ogni pezzo si tira */
             rotta: boolean;
             progetto_id: number;
@@ -6589,6 +6607,13 @@ export interface components {
             quanti: number;
             deriva_da_id: number | null;
             deriva_da_nome: string | null;
+            /** @description D671: di quanti passi si sposta dalla ricetta originale; vuota = non è una versione */
+            versione: {
+                [key: string]: number;
+            };
+            /** @description la ricetta originale di cui è una versione */
+            origine_id: number | null;
+            origine_nome: string | null;
             pezzi: components["schemas"]["VoceBreve"][];
             requisiti: components["schemas"]["RequisitoProgetto"][];
             materiali: components["schemas"]["MaterialeLavoro"][];
@@ -6640,6 +6665,10 @@ export interface components {
             copie: number[];
             /** @description D716: non ci entra niente: si trova, dove c'è */
             raccoglie: boolean;
+            /** @description D718: disfa l'oggetto */
+            smonta: boolean;
+            /** @description D671: che cosa cambia dalla ricetta originale; vuota = non è una versione */
+            versione: string | null;
             stima: components["schemas"]["StimaLavoro"];
             quanti: number;
             pezzi: string[];
@@ -7913,6 +7942,8 @@ export interface components {
             help: string;
         };
         SaFare: {
+            /** @description D718: quelle imparate smontando, di ogni oggetto la più pregevole */
+            basi: components["schemas"]["BaseSaputa"][];
             progetti: components["schemas"]["ProgettoSaputo"][];
             pezzi: components["schemas"]["PezzoSaputo"][];
             /** @description D705: quelli con cui è riuscito, e che cosa portano */
@@ -8056,6 +8087,19 @@ export interface components {
             tipo: components["schemas"]["TipoNodo"];
             nome: string;
             sotto: string;
+        };
+        SceltaVersione: {
+            /** @enum {string} */
+            voce: "tempo" | "materiali" | "grado" | "requisiti" | "qualita";
+            nome: string;
+            /** @description di quanto si è già spostata dalla ricetta originale: in più = meglio */
+            passi: number;
+            /** @description che cosa cambia migliorandola; vuoto = non si può */
+            migliora: string | null;
+            non_migliora: string | null;
+            /** @description che cosa cambia peggiorandola; vuoto = non si può */
+            peggiora: string | null;
+            non_peggiora: string | null;
         };
         Scelte: {
             osservatori: components["schemas"]["ScelteOsservatori"][];
@@ -8571,6 +8615,9 @@ export interface components {
             rarita: components["schemas"]["RaritaDef"][];
             concedibili: components["schemas"]["Concedibili"];
             statistiche_catalogo: components["schemas"]["StatisticaScelta"][];
+        };
+        SezVersioni: {
+            voci: components["schemas"]["SceltaVersione"][];
         };
         SferaDef: {
             id: number;

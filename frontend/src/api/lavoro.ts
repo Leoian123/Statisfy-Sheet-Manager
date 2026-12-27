@@ -13,6 +13,8 @@ export type SezLavori = Risposte["SezLavori"];
 export type LavoroIntero = Risposte["LavoroIntero"];
 export type PezzoAlBanco = Risposte["PezzoAlBanco"];
 export type SaFare = Risposte["SaFare"];
+export type SezVersioni = Risposte["SezVersioni"];
+export type Versione = { migliora: string; peggiora: string };
 export type LavoroEsito = Risposte["LavoroEsito"];
 export type ScelteProposta = Risposte["ScelteProposta"];
 export type StimaLavoro = Risposte["StimaLavoro"];
@@ -31,8 +33,9 @@ export const lavoroApi = {
   compatibilita: (righe: Legame[]) => request<SezPezzi>("PUT", "/catalogo/compatibilita", { righe }),
 
   lavori: (chi?: RifPortatore) => request<SezLavori>("GET", `/lavori${chi ? `?tipo=${chi.tipo}&id=${chi.id}` : ""}`),
-  apri: (b: { portatore: RifPortatore; progetto_id: number; istanza_id?: number | null; possedimento_id?: number | null; bottone?: boolean; copie?: CopiaScelta[] }) => request<LavoroEsito>("POST", "/lavori", b),
+  apri: (b: { portatore: RifPortatore; progetto_id: number; istanza_id?: number | null; possedimento_id?: number | null; bottone?: boolean; versione?: Versione | null; copie?: CopiaScelta[] }) => request<LavoroEsito>("POST", "/lavori", b),
   saFare: (chi: RifPortatore, luogo?: number | null) => request<SaFare>("GET", `/lavori/conoscenza?tipo=${chi.tipo}&id=${chi.id}${luogo != null ? `&luogo=${luogo}` : ""}`),
+  versioni: (chi: RifPortatore, progetto: number) => request<SezVersioni>("GET", `/lavori/versioni?tipo=${chi.tipo}&id=${chi.id}&progetto=${progetto}`),
   luogo: (id: number, possedimento_id: number | null) => request<LavoroEsito>("PUT", `/lavori/${id}/luogo`, { possedimento_id }),
   insegna: (b: { portatore: RifPortatore; progetto_id?: number; come?: string; pezzo_id?: number; materiale_id?: number }) => request<SaFare>("POST", "/lavori/conoscenza", b),
   dimentica: (id: number) => request<void>("DELETE", `/lavori/conoscenza/${id}`),

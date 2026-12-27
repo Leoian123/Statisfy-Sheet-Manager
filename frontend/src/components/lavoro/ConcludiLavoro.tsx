@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroIntero, type SezPezzi } from "../../api/lavoro";
 import { oggettiApi, type SezOggetti, type SezOpere } from "../../api/oggetti";
-import { RARITA_PROPOSTA, bozzaConcludi, corpoConcludi, potenzaDiPrima, sommaPotenze, type EsitoPezzo, type BozzaConcludi, type CorpoConcludi, type RigaConferma } from "../../lib/lavoro";
+import { RARITA_PROPOSTA, bozzaConcludi, corpoConcludi, potenzaDiPrima, sommaPotenze, testoTornano, type EsitoPezzo, type BozzaConcludi, type CorpoConcludi, type RigaConferma } from "../../lib/lavoro";
 import { n } from "../../lib/format";
 import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError, Loading } from "../Status";
@@ -26,9 +26,9 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
   const passive = (dati.sez.concedibili?.abilita ?? []).filter((a) => a.tipo === "passiva" && !a.archiviata).map((a) => ({ value: String(a.id), nome: a.nome }));
   const somma = sommaPotenze(m, potenzaDiPrima(l));
   const corpo = corpoConcludi(m, dati.opere.qualita);
-  const siRompe = l.rielabora && m.righe.some((r) => r.esito === "rotto");
+  const siRompe = l.rielabora && !l.smonta && m.righe.some((r) => r.esito === "rotto");
   const guasto = typeof corpo === "string" ? corpo : "";
-  const semplice = l.raccoglie || l.ripara;  // D716: non nasce niente di nuovo
+  const semplice = l.raccoglie || l.ripara || l.smonta;  // D716: non nasce niente di nuovo
   const nessuno = m.righe.every((r) => r.esito !== "riuscito");
   const toccate = JSON.stringify([m.righe, m.togli]) !== JSON.stringify([bozzaConcludi(l).righe, []]);
   const rarita = toccate ? "Calcolata alla conferma" : `Proposta: ${dati.rarita.find((r) => r.id === l.proposta?.rarita_id)?.nome ?? "nessuna"}`;
@@ -59,11 +59,12 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
         ))}
       </div>
       {l.raccoglie ? <p className="hint" title="Lo dicono i punti di ogni pezzo riuscito">Ha trovato {n(l.proposta?.trovati ?? 0)} × «{l.base}»{toccate ? ": si rifà il conto con i pezzi che lasci riusciti" : ""}.</p>
+        : l.smonta ? <p className="hint" title="Lo dicono i punti di ogni pezzo riuscito. La base la impara comunque">«{l.base}» si perde. {testoTornano(l.tornano)}{toccate ? ": si rifà il conto alla conferma" : ""}.</p>
         : !l.ripara && <p className="hint" title="Da questa viene la rarità">Potenza delle promesse: {n(somma)}.</p>}
       {(l.proposta?.materiali ?? []).length > 0 && <p className="hint" title="Si sommano ai numeri dell'oggetto, una volta per ogni unità in ogni copia. Se cambi quali pezzi riescono, si rifà il conto alla conferma. Chi ha lavorato li leggerà da adesso.">
         I materiali portano: {l.proposta?.materiali.map((x) => `${n(x.quantita)} ${x.nome} (${x.righe.join(", ")})`).join("; ")}.</p>}
       {siRompe && <p className="hint bad">Un pezzo si rompe, e con lui {l.base ? `«${l.base}»` : "l'oggetto"}: confermando va perso.</p>}
-      {nessuno && !siRompe && <p className="hint warn">Nessuna promessa è riuscita: {l.raccoglie ? "non ha trovato niente" : l.ripara ? "l'oggetto resta com'era" : `esce ${l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}`}.</p>}
+      {nessuno && !siRompe && !l.smonta && <p className="hint warn">Nessuna promessa è riuscita: {l.raccoglie ? "non ha trovato niente" : l.ripara ? "l'oggetto resta com'era" : `esce ${l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}`}.</p>}
       {l.difetti_di_prima.map((d) => (
         <label key={d.id} className="row small"><input type="checkbox" checked={m.togli.includes(d.id)}
           onChange={(e) => set({ togli: e.target.checked ? [...m.togli, d.id] : m.togli.filter((x) => x !== d.id) })} /> Questo lavoro ha tolto «{d.nome}»</label>

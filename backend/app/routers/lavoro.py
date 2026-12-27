@@ -10,6 +10,8 @@ Al banco:
   pezzo_id o materiale_id, da} e `DELETE /api/lavori/conoscenza/{id}`: solo Master;
 - `POST /api/lavori` {portatore, progetto_id, istanza_id, bottone, possedimento_id}: il giocatore solo con un progetto che il suo PG conosce e
   può usare, `bottone` = con la ricetta (D644); il Master sempre. `GET /api/lavori/{id}`;
+- `GET /api/lavori/versioni?tipo=&id=&progetto=`: che cosa si può migliorare e peggiorare di una ricetta che sa (D671); `POST /api/lavori`
+  con `versione` {migliora, peggiora}: comincia a cercarla, a mano;
 - `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro, senza_tirare} e `…/passa` {stop, modo}: chi lavora, o il Master;
 - `POST /api/lavori/{id}/finisci` e `…/annulla`: chi lavora, o il Master;
 - `PUT /api/lavori/{id}/pezzi/{pezzo_id}/forza` {forza}: chi lavora, o il Master, prima del primo pezzo (D708);
@@ -114,11 +116,17 @@ class LegamiIn(Corpo):
     righe: list[LegameIn] = Field(max_length=2000)
 
 
+class VersioneIn(Corpo):
+    migliora: Literal[PZ.VOCI_VERSIONE]
+    peggiora: Literal[PZ.VOCI_VERSIONE]
+
+
 class ApriIn(Corpo):
     portatore: PortatoreIn
     progetto_id: int
     istanza_id: int | None = None
     bottone: bool = False
+    versione: VersioneIn | None = None  # D671: si cerca una versione di quella ricetta
     possedimento_id: int | None = None  # D704: dove si lavora
     copie: list[al_posto.CopiaIn] = Field([], max_length=al_posto.SCELTE_MAX)  # D683: le opere date al posto dei materiali
 
@@ -184,7 +192,7 @@ def _sezione(db: Session, **extra) -> dict:
     return {**extra, "pezzi": PZ.pezzi(db), "progetti": PZ.progetti(db), "compatibilita": PZ.compatibilita(db),
             "scelte": {"abilita": _voci(db, Abilita), "passive": _voci(db, Abilita, Abilita.sottotipo == "passiva"),
                        "statistiche": _voci(db, Statistica),
-                       "oggetti": _voci(db, Oggetto, Voce.id.not_in(monete), Voce.id.not_in(select(Opera.oggetto_id))),
+                       "oggetti": _voci(db, Oggetto, Voce.id.not_in(monete), Voce.id.not_in(select(Opera.oggetto_id)) | Voce.id.in_(PZ.basi(db))),
                        "stati": _voci(db, Status), "categorie": _voci(db, CategoriaOggetto),
                        "rarita": [{"id": r["id"], "nome": r["nome"]} for r in conti_lavoro.scala()],
                        "classi": _voci(db, Classe), "qualita": [{"id": q["id"], "nome": q["nome"]} for q in QU.definizioni(db) if not q["archiviata"]]}}
@@ -318,6 +326,11 @@ def _sa_fare(db: Session, user: User, chi, luogo: int | None = None) -> dict:
     return LV.sa_fare(db, chi, lambda x: noti(x) if isinstance(x, Npc) else x.name, luogo) | dove
 
 
+@router.get("/versioni", responses=RISP.forma(RISP.SezVersioni))
+def versioni(tipo: Tipo = Query(), id: int = Query(), progetto: int = Query(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"voci": _fai(LV.versioni, db, _visto(db, user, PortatoreIn(tipo=tipo, id=id)), progetto)}
+
+
 @router.post("/conoscenza", status_code=201, responses=RISP.forma(RISP.SaFare, 201), dependencies=[Depends(require_master)])
 def insegna(data: InsegnaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if sum(x is not None for x in (data.progetto_id, data.pezzo_id, data.materiale_id)) != 1:
@@ -344,7 +357,11 @@ def apri(data: ApriIn, user: User = Depends(current_user), db: Session = Depends
     note: list[str] = []
     chi = _visto(db, user, data.portatore)
     _luogo_noto(db, user, chi, data.possedimento_id)
-    r = _fai(LV.usa_ricetta if data.bottone else LV.apri, db, chi, data.progetto_id, luogo_id=data.possedimento_id,
+    if data.versione is not None and data.bottone:
+        raise HTTPException(422, "Una versione nuova si fa a mano, non con la ricetta.")
+    fa, cambia = (LV.prova_versione, (data.versione.migliora, data.versione.peggiora)) if data.versione is not None \
+        else (LV.usa_ricetta if data.bottone else LV.apri, ())
+    r = _fai(fa, db, chi, data.progetto_id, *cambia, luogo_id=data.possedimento_id,
              istanza_id=data.istanza_id, utente=user.id, eccezione=_master(user), note=note, copie=data.copie)
     return _esito(db, user, r, note)
 
@@ -379,8 +396,9 @@ def forza(lavoro_id: int, pezzo_id: int, data: ForzaIn, user: User = Depends(cur
 @router.post("/{lavoro_id}/pezzi/{pezzo_id}/passa", responses=RISP.forma(RISP.LavoroEsito))
 def passa(lavoro_id: int, pezzo_id: int, data: PassaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _suo(db, user, lavoro_id, pezzo_id)
-    esito = _fai(LV.passa, db, r, pezzo_id, stop=data.stop, modo=data.modo, utente=user.id)
-    return _esito(db, user, r, [], **esito)
+    note: list[str] = []
+    esito = _fai(LV.passa, db, r, pezzo_id, stop=data.stop, modo=data.modo, utente=user.id, note=note)
+    return _esito(db, user, r, note, **esito)
 
 
 @router.post("/{lavoro_id}/finisci", responses=RISP.forma(RISP.LavoroEsito))

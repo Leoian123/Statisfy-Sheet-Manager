@@ -120,6 +120,22 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Si raccoglie solo dove c'è**: nei luoghi di un regno che produce quell'oggetto o la sua categoria (D299, D716). — test: `test_d716_raccolta.py::test_si_raccoglie_solo_dove_c_e`
 - **Nei tempi morti è un passo di una routine**, con la ricetta e il luogo: si raccoglie finché si regge la giornata (D716). — test: `test_d716_raccolta.py::test_la_routine_raccoglie_finche_regge`, `::test_chi_gioca_mette_solo_cio_che_sa_e_conosce`
 
+## Smontare
+
+- **Smontare è un progetto con un pezzo che «smonta»**, per una categoria di oggetti, e non fa altro (D660, D718). — test: `test_d718_smontare.py::test_a_piece_that_dismantles_does_only_that`
+- **L'oggetto si perde sempre e la base si impara sempre**, anche se il tiro va male. I punti dicono solo quanti materiali tornano: niente se va male, al massimo metà (A23). Con la ricetta non si tira (D718). — test: `test_d718_smontare.py::test_by_hand_the_roll_decides_the_materials_and_the_base_is_learned_anyway`, `::test_with_the_recipe_half_the_materials_come_back_and_the_object_is_gone`
+- Se nessuno sa di che cosa è fatto un oggetto, non torna niente (D6). — test: `test_d718_smontare.py::test_the_base_is_one_rarity_below_without_the_merits`
+- **La base è quella di una rarità sotto, senza abilità né statistiche** (D665, A25). Un oggetto Comune e semplice è già la sua base. — test: `test_d718_smontare.py::test_the_base_is_one_rarity_below_without_the_merits`, `::test_a_learned_base_starts_a_project_once_the_grade_is_there`
+- Da una base si fa partire un progetto quando si ha il grado che chiede; prima la si possiede e basta (D666). — test: `test_d718_smontare.py::test_the_base_is_one_rarity_below_without_the_merits`, `::test_a_learned_base_starts_a_project_once_the_grade_is_there`
+- Solo una **base nuova, o più pregevole** di quella che si sa, insegna tanto; altrimenti quanto un passaggio (D666, D718, A17). — test: `test_d718_smontare.py::test_only_a_new_base_teaches_a_lot`
+
+## Le versioni di una ricetta
+
+- Chi ha una ricetta ne cerca una **versione**: sceglie una voce da migliorare e un'altra da peggiorare fra tempo, materiali, grado, requisiti e qualità (D671, A29). — test: `test_d718_smontare.py::test_what_can_move_and_why_not`, `::test_only_who_has_the_recipe_looks_for_a_version`
+- **La si fa a mano, tirando ogni pezzo.** Se ognuno esce almeno alla qualità che la versione darà, la ricetta nuova è sua, senza chiedere al Master, e tiene anche quella di prima (D671, D718). — test: `test_d718_smontare.py::test_a_version_that_works_is_a_recipe_without_asking_the_master`, `::test_nobody_skips_the_roll_while_looking_for_a_version`
+- Se va male perde i materiali, e la ricetta di prima resta (D718). — test: `test_d718_smontare.py::test_a_version_that_fails_costs_the_materials_and_leaves_the_recipe`
+- Una voce si sposta **al massimo di due passi** dall'originale. Gli stessi passi danno la stessa versione a chiunque (D718). — test: `test_d718_smontare.py::test_same_steps_same_version_and_two_steps_at_most`
+
 ## Che cosa insegna un lavoro
 
 - Si impara secondo la **fatica** che ci si mette: quasi tutto va alla promessa, un poco al mestiere (D712, A17). — test: `test_crescita_lavoro.py::test_a_promise_gives_most_to_itself_and_less_and_less`
@@ -142,12 +158,13 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Se il dono conta nella rarità dell'oggetto.** Oggi no (D698-T).
 - **Se ciò che portano i materiali conta nella rarità finale.** Oggi no; nella difficoltà mai, perché svelerebbe quelli che non si conoscono (D705-T, D708).
 - **Se il freno su una promessa si scrive nel progetto** invece che nel lavoro. Oggi nel lavoro (D708-T).
+- **Se durante la prova di una versione si può dare meno forza a una promessa**, che la rende più facile. Oggi sì (D718-T).
+- **Se una base nuova deve insegnare tutto al mestiere.** Oggi il 10%, come ogni lavoro (D718-T).
 - **Se ciò che si trova si scrive luogo per luogo.** Oggi vale il regno intero (D716-T).
 - **Se il materiale si divide fra le copie** di uno stesso lavoro. Oggi sì (D705-T).
 
 ## Da fare nel programma
 
-- **Le versioni** di una ricetta (D671) e lo scomporre (D665).
 - **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
 - Gli **influssi** (D650), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).

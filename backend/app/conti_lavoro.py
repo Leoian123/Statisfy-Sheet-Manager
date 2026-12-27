@@ -211,6 +211,18 @@ def insegna(fatica_: float, nuovo: float, prima_volta: bool) -> tuple[float, flo
     return tutto * (1 - quota), tutto * quota * (1 + (_r("lavoro_impara_nuovo") / 100 if prima_volta else 0))
 
 
+def insegna_smontato(gradino_: int, nuovo: float) -> tuple[float, float]:
+    """A17: come `insegna`, per una base mai saputa presa da un oggetto di quel gradino. Il mestiere impara sempre per intero, anche da
+    chi smonta da una vita: è l'oggetto a essere nuovo (D666)."""
+    f = _r("lavoro_smonta_fatica") * _r("lavoro_smonta_passo") ** (gradino_ - 1)
+    return insegna(f, nuovo, False)[0], insegna(f, 1.0, True)[1]
+
+
+def versione(regola: str, passi: int) -> float:
+    """A29: per quanto si moltiplica una voce spostata di quei passi: più = meno tempo, meno materiali, requisiti più bassi."""
+    return (1 - _r(regola) / 100) ** passi
+
+
 def secondi(fatica_: float, regge_: float) -> int:
     """Quanto dura quella fatica: chi regge di più, nella stessa giornata fa di più."""
     return max(1, round(fatica_ / regge_ * _r("lavoro_giornata_ore") * 3600))

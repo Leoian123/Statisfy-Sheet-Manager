@@ -562,6 +562,20 @@ LAVORO: dict[str, tuple] = {
     "lavoro_impara_nuovo": (50.0, 0.0, 1e4, "Lavoro: premio per una promessa nuova",
                             "Quanto impara in più il mestiere, in percentuale, dal lavoro in cui riesce una promessa mai riuscita "
                             "prima con le proprie mani (A17)"),
+    "lavoro_smonta_resa": (50.0, 0.0, 100.0, "Lavoro: quanto si recupera smontando",
+                           "Che parte dei materiali torna, in percentuale, a chi smonta bene un oggetto (A23)"),
+    "lavoro_smonta_fatica": (10.0, 0.0, 1e6, "Lavoro: quanto insegna un oggetto smontato",
+                             "Quanto insegna una base nuova presa da un oggetto della prima rarità, in punti di fatica: è come averci lavorato "
+                             "altrettanto (A17)"),
+    "lavoro_smonta_passo": (2.0, 1.0, 1000.0, "Lavoro: quanto insegna in più una rarità",
+                            "Quante volte cresce ciò che insegna un oggetto smontato, da una rarità alla successiva (A17)"),
+    "lavoro_versione_passo": (25.0, 1.0, 90.0, "Lavoro: versione, tempo e materiali",
+                              "Quanto tempo o materiale risparmia, in percentuale, una versione migliore di un passo. Peggiorare di un passo è "
+                              "il contrario esatto (A29)"),
+    "lavoro_versione_requisiti": (20.0, 1.0, 90.0, "Lavoro: versione, requisiti",
+                                  "Quanto scendono i requisiti dell'oggetto, in percentuale, con una versione migliore di un passo (A29)"),
+    "lavoro_versione_massimo": (2.0, 1.0, 20.0, "Lavoro: versione, passi al massimo",
+                                "Di quanti passi una voce si può spostare dalla ricetta originale (A29)"),
 }
 
 # D702 (A35): quanto si impara studiando. (seme, minimo, massimo, nome, descrizione)

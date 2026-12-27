@@ -4605,6 +4605,22 @@
     }
    }
   },
+  "/api/lavori/versioni": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SezVersioni"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/lavori/{lavoro_id}": {
    "get": {
     "responses": {
@@ -13598,6 +13614,56 @@
      "v"
     ]
    },
+   "BaseSaputa": {
+    "properties": {
+     "conoscenza_id": {
+      "type": "integer"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "rarita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "numeri": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "manca": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "perché non la può ancora usare; vuoto = può"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conoscenza_id",
+     "id",
+     "nome",
+     "rarita",
+     "numeri",
+     "manca"
+    ],
+    "description": "D665: la base di un oggetto smontato, da cui far partire un progetto."
+   },
    "Battle": {
     "properties": {
      "id": {
@@ -22354,7 +22420,8 @@
        "requisito",
        "uso",
        "alleggerisce",
-       "toglie"
+       "toglie",
+       "smonta"
       ]
      },
      "statistica_id": {
@@ -29100,6 +29167,39 @@
       "type": "boolean",
       "description": "D716: non entra niente, e ciò che esce lo si trova"
      },
+     "smonta": {
+      "type": "boolean",
+      "description": "D718: disfa l'oggetto: tornano dei materiali, e chi lavora ne impara la base"
+     },
+     "tornano": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeLavoro"
+      },
+      "type": "array",
+      "description": "i materiali tornati smontando, o che tornerebbero adesso"
+     },
+     "versione": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D671: che cosa cambia dalla ricetta originale"
+     },
+     "qualita_versione": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "se è una versione da trovare, la qualità a cui ogni pezzo deve arrivare"
+     },
      "rotta": {
       "type": "boolean",
       "description": "D716: la copia che si rielabora è rotta, e ogni pezzo si tira"
@@ -29249,6 +29349,10 @@
      "fine_ora",
      "ripara",
      "raccoglie",
+     "smonta",
+     "tornano",
+     "versione",
+     "qualita_versione",
      "rotta",
      "progetto_id",
      "descrizione",
@@ -39745,6 +39849,43 @@
        }
       ]
      },
+     "versione": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "propertyNames": {
+       "enum": [
+        "tempo",
+        "materiali",
+        "grado",
+        "requisiti",
+        "qualita"
+       ]
+      },
+      "type": "object",
+      "description": "D671: di quanti passi si sposta dalla ricetta originale; vuota = non è una versione"
+     },
+     "origine_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la ricetta originale di cui è una versione"
+     },
+     "origine_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "pezzi": {
       "items": {
        "$ref": "#/components/schemas/VoceBreve"
@@ -39883,6 +40024,9 @@
      "quanti",
      "deriva_da_id",
      "deriva_da_nome",
+     "versione",
+     "origine_id",
+     "origine_nome",
      "pezzi",
      "requisiti",
      "materiali",
@@ -40070,6 +40214,21 @@
       "type": "boolean",
       "description": "D716: non ci entra niente: si trova, dove c'è"
      },
+     "smonta": {
+      "type": "boolean",
+      "description": "D718: disfa l'oggetto"
+     },
+     "versione": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D671: che cosa cambia dalla ricetta originale; vuota = non è una versione"
+     },
      "stima": {
       "$ref": "#/components/schemas/StimaLavoro"
      },
@@ -40139,6 +40298,8 @@
      "categoria",
      "copie",
      "raccoglie",
+     "smonta",
+     "versione",
      "stima",
      "quanti",
      "pezzi",
@@ -46170,6 +46331,13 @@
    },
    "SaFare": {
     "properties": {
+     "basi": {
+      "items": {
+       "$ref": "#/components/schemas/BaseSaputa"
+      },
+      "type": "array",
+      "description": "D718: quelle imparate smontando, di ogni oggetto la più pregevole"
+     },
      "progetti": {
       "items": {
        "$ref": "#/components/schemas/ProgettoSaputo"
@@ -46199,6 +46367,7 @@
     },
     "type": "object",
     "required": [
+     "basi",
      "progetti",
      "pezzi",
      "materiali",
@@ -46888,6 +47057,79 @@
      "tipo",
      "nome",
      "sotto"
+    ]
+   },
+   "SceltaVersione": {
+    "properties": {
+     "voce": {
+      "type": "string",
+      "enum": [
+       "tempo",
+       "materiali",
+       "grado",
+       "requisiti",
+       "qualita"
+      ]
+     },
+     "nome": {
+      "type": "string"
+     },
+     "passi": {
+      "type": "integer",
+      "description": "di quanto si è già spostata dalla ricetta originale: in più = meglio"
+     },
+     "migliora": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "che cosa cambia migliorandola; vuoto = non si può"
+     },
+     "non_migliora": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "peggiora": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "che cosa cambia peggiorandola; vuoto = non si può"
+     },
+     "non_peggiora": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "voce",
+     "nome",
+     "passi",
+     "migliora",
+     "non_migliora",
+     "peggiora",
+     "non_peggiora"
     ]
    },
    "Scelte": {
@@ -49275,6 +49517,20 @@
      "rarita",
      "concedibili",
      "statistiche_catalogo"
+    ]
+   },
+   "SezVersioni": {
+    "properties": {
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/SceltaVersione"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "voci"
     ]
    },
    "SferaDef": {

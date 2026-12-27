@@ -158,6 +158,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6079–6085 | 7 | La copia porta status (D715) (6079–6085) | [6079_la_copia_porta_status.md](6079_la_copia_porta_status.md) |
 | 6086–6096 | 11 | Usura, riparazione e raccolta (D716) (6086–6096) | [6086_usura_riparazione_e_raccolta.md](6086_usura_riparazione_e_raccolta.md) |
 | 6097–6102 | 6 | Scoprire le routine (D717) (6097–6102) | [6097_scoprire_le_routine.md](6097_scoprire_le_routine.md) |
+| 6103–6111 | 9 | Smontare e le versioni di una ricetta (D718) (6103–6111) | [6103_smontare_e_versioni.md](6103_smontare_e_versioni.md) |
 
 ## I blocchi scritti solo nei file di passo
 

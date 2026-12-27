@@ -1,7 +1,7 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli dei pezzi, dei progetti e della conferma, e le frasi del banco. Funzioni
 // pure: che cosa sia valido lo decide il server, qui si leggono i campi scritti a mano. Ogni riferimento è un id.
 import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
-import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../api/lavoro.ts";
+import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta, SezVersioni, StimaLavoro } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
 import { n as nn } from "./format.ts";
 import { regola, romano, voc } from "./vocabolari.ts";
@@ -41,8 +41,10 @@ const idDi = (v: string) => (v ? Number(v) : null);
 const testoId = (v: number | null | undefined) => (v == null ? "" : String(v));
 const righeMateriali = (m: { oggetto_id: number; quantita: number }[]) => m.map((x) => ({ oggetto_id: String(x.oggetto_id), quantita: testoNumero(x.quantita) }));
 export const conStatistica = (c: CosaPezzo) => c === "statistica" || c === "requisito" || c === "alleggerisce";
-/** Un pezzo che dà un'abilità o toglie uno status non ha un numero (D716). */
-export const senzaValore = (c: CosaPezzo) => c === "abilita" || c === "toglie";
+/** Un pezzo che dà un'abilità, toglie uno status o smonta l'oggetto non ha un numero (D716, D718). */
+export const senzaValore = (c: CosaPezzo) => c === "abilita" || c === "toglie" || c === "smonta";
+/** Chi smonta non dice altro: né che cosa cambia, né quanto. */
+const conRif = (c: CosaPezzo) => conStatistica(c) || c === "abilita" || c === "toglie";
 
 export const bozzaPezzo = (p: PezzoDef | null): BozzaPezzo => ({
   nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", abilita: testoId(p?.abilita_id), statistica: testoId(p?.statistica_id),
@@ -92,7 +94,7 @@ function leggiPezzo(m: BozzaPezzo): PezzoParziale | string {
   if (d != null && !(d >= 0)) return "La difficoltà è un numero da 0 in su, oppure vuota.";
   for (const e of m.effetti) {
     const v = numero(e.valore);
-    if ((conStatistica(e.cosa) || senzaValore(e.cosa)) && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
+    if (conRif(e.cosa) && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
     if (!senzaValore(e.cosa) && v != null && !(v > 0)) return "Il valore è un numero maggiore di 0, oppure vuoto.";
     if (e.cosa === "requisito" && v == null) return "Scrivi il valore del requisito.";
     if (e.cosa === "alleggerisce" && !(v != null && v < 100)) return "Scrivi di quanto scende il requisito, da 1 a 99 su cento.";
@@ -273,12 +275,25 @@ export function testoAccettata(tipo: string | null, risultato: unknown): string 
 export const nomeCome = (v: string) => voc().lavoro.come.find((x) => x.v === v)?.nome ?? v;
 export const nomeStato = (s: string) => voc().lavoro.stati.find((x) => x.v === s)?.nome ?? s;
 
+type SceltaVersione = SezVersioni["voci"][number];
+/** Che cosa si può mettere in quel verso (D671): prima ciò che si può, poi il resto con il perché. */
+export const vociVersione = (voci: SceltaVersione[], verso: "migliora" | "peggiora", altra: string) =>
+  voci.map((v) => {
+    const cambia = verso === "migliora" ? v.migliora : v.peggiora, perche = verso === "migliora" ? v.non_migliora : v.non_peggiora;
+    return { voce: v.voce, ferma: cambia == null || v.voce === altra, testo: `${v.nome}: ${cambia ?? perche ?? "non si può"}` };
+  });
+/** Che cosa manca per cominciare; vuoto = si può. */
+export const mancaVersione = (migliora: string, peggiora: string) => (!migliora ? "Scegli che cosa migliorare." : !peggiora ? "Scegli che cosa peggiorare." : "");
+/** «Tornano 4 Barra di ferro», o niente. */
+export const testoTornano = (m: { nome: string; quantita: number }[]) => (m.length ? `Tornano ${m.map((x) => `${x.quantita} ${x.nome}`).join(", ")}` : "Non torna nessun materiale");
+
 /** Perché ci si è fermati, detto a chi lavora. Sotto zero avvisa del rischio, non dice di quale difetto (D663). */
-export function testoPerche(perche: LavoroEsito["perche"], p: Pick<PezzoAlBanco, "nome" | "punti">, rielabora = false): string {
+export function testoPerche(perche: LavoroEsito["perche"], p: Pick<PezzoAlBanco, "nome" | "punti">, rielabora = false, smonta = false): string {
   switch (perche) {
-    case "avviso": return `«${p.nome}» è sotto zero: se ti fermi qui ${rielabora ? "l'oggetto" : "il pezzo"} può rompersi, e se lo recuperi può restarci un difetto. Vuoi insistere?`;
+    case "avviso": if (smonta) return `«${p.nome}» è sotto zero: se ti fermi qui dei materiali non torna niente. Vuoi insistere?`;
+      return `«${p.nome}» è sotto zero: se ti fermi qui ${rielabora ? "l'oggetto" : "il pezzo"} può rompersi, e se lo recuperi può restarci un difetto. Vuoi insistere?`;
     case "perso": return `«${p.nome}» si è rotto: il materiale è perso. Gli altri pezzi restano.`;
-    case "rotto": return "L'oggetto si è rotto.";
+    case "rotto": return smonta ? "L'oggetto è andato in pezzi: dei materiali non resta niente." : "L'oggetto si è rotto.";
     case "stanco": return "Per oggi è abbastanza: da qui in poi si lavora da stanchi.";
     case "stop": return `«${p.nome}» è a ${p.punti} punti, come volevi.`;
     case "troppi": return `Tanti passaggi, e «${p.nome}» è fermo a ${p.punti} punti.`;

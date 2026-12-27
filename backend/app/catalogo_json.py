@@ -166,7 +166,7 @@ FUORI = frozenset((
     "innesco_mercato", "innesco_misura",  # D641 (revisione 0156): ciò che un evento concede ai luoghi, come l'innesco
     "opera", "opera_pezzo",  # D682 (revisione 0158): ciò che si crea al tavolo; le loro voci non si esportano
     # D643–D671 (revisione 0159): i pezzi e i progetti del tavolo, e i lavori
-    "pezzo", "pezzo_ausiliaria", "pezzo_effetto", "progetto", "progetto_pezzo", "progetto_requisito",
+    "pezzo", "pezzo_ausiliaria", "pezzo_effetto", "progetto", "progetto_pezzo", "progetto_requisito", "progetto_versione",
     "materiale_richiesto", "lavoro", "lavoro_pezzo", "lavoro_forza", "passaggio", "conoscenza",
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))

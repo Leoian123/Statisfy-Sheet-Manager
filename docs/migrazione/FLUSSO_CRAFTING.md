@@ -338,7 +338,7 @@ Deciso in D660, a patto che siano **regole e non grammatica [A]**: contenuti che
 |---|---|---|
 | Raccogliere | un lavoro senza materiali in entrata; che cosa si trova lo dice ciò che il luogo «produce» (D299) | niente oltre al lavoro (§10) |
 | Il materiale speciale | il bottino di una creatura (D553), un luogo, uno scambio | niente: è contenuto |
-| Smontare | un lavoro in cui entra l'oggetto ed escono materiali e preset | niente oltre al lavoro; quanta parte torna è una regola |
+| Smontare | un lavoro in cui entra l'oggetto ed escono materiali e preset | niente: è nel programma (D718) |
 | Consumarsi a ogni scontro | gli status «In uso» e «Usura» (sotto) | niente: è nel programma (D716) |
 | Riparare prima di zero | una ricetta che toglie «Usura»: riesce sempre (D644) | niente: è nel programma (D716) |
 | A zero non si usa | un requisito dell'oggetto (D649): «non ha lo status Rotta» | i requisiti che vietano (§10), capaci di leggere questa condizione |
@@ -457,7 +457,7 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
    cresciuto cresce due volte. I passi vanno provati sulle opere più grandi.
 9. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni pezzo nuovo: va cronometrato. I pezzi già risolti non
    chiedono nulla (D669).
-10. **Materiali e usura: decisi e nel programma** (D660, D716), tranne lo scomporre. I numeri non sono provati al tavolo.
+10. **Materiali e usura: decisi e nel programma** (D660, D716, D718). I numeri non sono provati al tavolo.
 
 ## 8. A lungo termine: le tensioni con ciò che esiste
 
@@ -540,11 +540,11 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   (D15, D56), la scala delle rarità con valore e danno (D456), il motore economico.
 - **Si può già fare a mano:** un oggetto unico come la lancia del §5, creato dal Master come voce del catalogo.
 - **Il preset di un progetto**: la conoscenza di un oggetto del catalogo, legata per id a chi la possiede, e lo scomporre
-  che la dà.
+  che la dà: **c'è** (D718).
 - **La lista dei difetti** e **le compatibilità fra abilità** (ALGORITMI, A18).
 - **Manca, in ordine:**
   1. **l'opera e i suoi pezzi**: il lavoro in corso, con abilità, promessa, passaggi, punti e tentativi persi di ogni pezzo; **la
-     ricetta di un pezzo**, di chi l'ha risolto, e le sue **versioni**;
+     ricetta di un pezzo**, di chi l'ha risolto, e le sue ~~versioni~~ (**ci sono**, D718);
   2. **il calcolo della potenza**, che legge il grado di un'abilità, **i passi degli effetti**, e **la scheda proposta** già compilata, che il Master
      corregge e conferma;
   3. **la qualità** sull'oggetto;

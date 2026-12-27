@@ -170,6 +170,18 @@ def crea(db: Session, base_id: int, nome: str | None = None, *, descrizione: str
                   lavoro=lavoro)
 
 
+def base(db: Session, da: Oggetto, nome: str, *, campi: dict, uso: float | None, spoglia: bool, creata_da: int | None = None) -> Oggetto:
+    """**La base imparata smontando un oggetto** (D665, D718): `da` con quei numeri e senza promesse, da cui far partire un progetto.
+    `spoglia` = senza le abilità e le statistiche di `da`, che sono i suoi pregi. Nessuno ne ha una copia."""
+    o = _nuova(db, da, nome, descrizione=None, campi=campi, promesse=(), fatta_da_id=None, creata_da=creata_da, note=None)
+    extra = {"concessioni_": [], "statistiche": []} if spoglia else {}
+    if uso is not None and o.uso_id is not None:
+        extra["uso"] = {**oggetti.uso_di(o), "valore": uso}
+    if extra:
+        oggetti.comportamenti(db, o.voce_id, creata_da=creata_da, **extra)
+    return o
+
+
 def modifica(db: Session, oggetto_id: int, *, promesse=_MANCA, fatta_da=_MANCA) -> list[str]:
     """Le promesse di un'opera (l'elenco intero) e chi l'ha fatta. I suoi numeri si cambiano come quelli di ogni oggetto
     (`oggetti.modifica`, `oggetti.comportamenti`): valgono per ogni copia di questa opera. Ritorna le note."""

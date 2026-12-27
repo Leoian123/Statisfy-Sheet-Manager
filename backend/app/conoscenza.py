@@ -1,4 +1,4 @@
-"""**Che cosa un portatore sa fare** (D644, D645, D666, D670): i progetti che conosce, come preset o come ricetta, i pezzi, e i materiali di cui legge che cosa portano (D705).
+"""**Che cosa un portatore sa fare** (D644, D645, D666, D670): i progetti che conosce, come preset o come ricetta, i pezzi, i materiali di cui legge che cosa portano (D705), e le basi imparate smontando un oggetto (D665, D718).
 È il solo modulo che scrive `conoscenza`; che cosa se ne può fare al banco lo dice app/lavoro.py.
 
 Una conoscenza nasce da un lavoro riuscito (chi mantiene una promessa ha la ricetta di quel pezzo, D670), da chi la insegna o la
@@ -90,6 +90,17 @@ def impara_materiale(db: Session, p: Portatore, oggetto_id: int, *, lavoro: Lavo
         return False
     k = Conoscenza(portatore_id=p.portatore_id, materiale_id=oggetto_id)
     _da_dove(k, lavoro, da)
+    db.add(k)
+    db.flush()
+    return True
+
+
+def impara_base(db: Session, p: Portatore, oggetto_id: int, *, lavoro: Lavoro | None = None) -> bool:
+    """D665: la base di un oggetto che ha smontato. Vero se non la sapeva."""
+    if db.scalar(select(Conoscenza.id).where(Conoscenza.portatore_id == p.portatore_id, Conoscenza.base_id == oggetto_id)) is not None:
+        return False
+    k = Conoscenza(portatore_id=p.portatore_id, base_id=oggetto_id)
+    _da_dove(k, lavoro, None)
     db.add(k)
     db.flush()
     return True

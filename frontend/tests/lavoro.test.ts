@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../src/api/lavoro.ts";
 import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoMaestria, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoMaestria, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche, testoTornano, mancaVersione, vociVersione } from "../src/lib/lavoro.ts";
 import { activeSection, sections } from "../src/layout/nav.ts";
 
 const pezzo = {
@@ -36,6 +36,25 @@ test("un pezzo dice che cosa manca", () => {
   assert.match(corpoPezzo({ ...m, effetti: [{ cosa: "toglie", rif: "", valore: "" }] }) as string, /ogni riga/);
   const via = corpoPezzo({ ...m, effetti: [{ cosa: "toglie", rif: "7", valore: "3" }] });
   assert.deepEqual(typeof via === "object" && via.effetti, [{ cosa: "toglie", statistica_id: null, abilita_id: null, status_id: 7, valore: null }]);
+});
+
+test("D718: chi smonta non dice altro, e se va male si perdono i materiali, non ciò che si impara", () => {
+  const via = corpoPezzo({ ...bozzaPezzo(pezzo), effetti: [{ cosa: "smonta", rif: "", valore: "" }] });
+  assert.deepEqual(typeof via === "object" && via.effetti, [{ cosa: "smonta", statistica_id: null, abilita_id: null, status_id: null, valore: null }]);
+  assert.equal(testoTornano([{ nome: "Ferro", quantita: 4 }]), "Tornano 4 Ferro");
+  assert.match(testoTornano([]), /nessun/);
+  assert.match(testoPerche("rotto", { nome: "Rivetti", punti: 0 }, true, true), /materiali/);
+  assert.equal(testoPerche("rotto", { nome: "Rivetti", punti: 0 }, true), "L'oggetto si è rotto.");
+});
+
+test("D718: di una ricetta si legge che cosa si può spostare, e la stessa voce non sta nei due versi", () => {
+  const voci = [{ voce: "tempo", nome: "Tempo", passi: 0, migliora: "−25%", non_migliora: null, peggiora: "+33%", non_peggiora: null },
+    { voce: "requisiti", nome: "Requisiti", passi: 0, migliora: null, non_migliora: "non chiede niente", peggiora: null, non_peggiora: "non chiede niente" }] as Parameters<typeof vociVersione>[0];
+  assert.deepEqual(vociVersione(voci, "migliora", ""), [{ voce: "tempo", ferma: false, testo: "Tempo: −25%" }, { voce: "requisiti", ferma: true, testo: "Requisiti: non chiede niente" }]);
+  assert.equal(vociVersione(voci, "peggiora", "tempo")[0].ferma, true);
+  assert.match(mancaVersione("", ""), /migliorare/);
+  assert.match(mancaVersione("tempo", ""), /peggiorare/);
+  assert.equal(mancaVersione("tempo", "materiali"), "");
 });
 
 test("un progetto senza oggetto di base rielabora una copia sola", () => {

@@ -6695,6 +6695,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D645 — Un progetto è un preset più delle promesse
 
+> **Precisata da D718.** La base imparata smontando è quella di una rarità sotto, senza i pregi.
+>
 > **Precisata da D708.** L'ambizione non si sceglie: è una stima di dove arriverebbero le promesse, e nessun limite le ferma.
 > **Precisata da D692.** Nella proposta si può nominare ciò che il catalogo non ha ancora.
 >
@@ -6907,6 +6909,8 @@ separazioni proposte ha risposto: «Sì, registra tutte e tre».
 
 ## D660 — Materiali e usura
 
+> **Precisata da D718.** Smontare è una ricetta, e il tiro decide quanti materiali tornano.
+>
 > **Precisata da D661.** L'usura è uno status addosso all'oggetto.
 > **Precisata da D716.** Che cosa si consuma, chi ripara e dove si raccoglie.
 
@@ -6994,6 +6998,8 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D643, D645 e D646.
 
 ## D665 — Com'è fatto l'oggetto finito
 
+> **Precisata da D718.** La base è di una rarità sotto, senza i pregi.
+>
 > **Precisata da D687.** La scala ha sei gradini, e sotto l'ultimo si rompe.
 
 L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
@@ -7011,6 +7017,8 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
 
 ## D666 — Che cosa resta dopo un lavoro
 
+> **Precisata da D718.** Il balzo arriva solo con una base nuova o più pregevole.
+>
 > **Precisata da D670.** Un pezzo risolto ha già la sua ricetta.
 >
 > **Precisata da D712.** Ripetere insegna meno perché la promessa si esaurisce: non c'è un conto delle ripetizioni.
@@ -7096,6 +7104,8 @@ qualcosa». Precisa D644, D646 e D666.
 ---
 
 ## D671 — Una ricetta si migliora per versioni
+
+> **Precisata da D718.** La versione è di chi la trova lavorando a mano, senza chiedere al Master.
 
 L'autore (24/12), sulle due regole proposte: «Vanno bene tutte e due». Precisa D644.
 
@@ -7688,3 +7698,19 @@ D588 e D695.
 - **Uno status può arrivare nascosto**: chi è pedinato non sa di esserlo, e nemmeno che qualcuno gli ha fatto qualcosa. Lo vedono il Master e chi l'ha messo.
 - **Finito lo status resta il ricordo**, con la sua data.
 - **Analisi non mostra le routine**, e nemmeno conoscere una persona.
+
+---
+
+## D718 — Smontare un oggetto, e le versioni di una ricetta
+
+L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D645, D660, D665, D666 e D671.
+
+- **Smontare è una ricetta scritta dal Master**, per una categoria di oggetti, come riparare. L'oggetto si perde sempre e la base si impara sempre. Il tiro decide solo
+  quanti materiali tornano: niente se va male, al massimo la metà.
+- **Si impara la base di una rarità sotto, senza i pregi**: da una lancia Leggendaria, una lancia con il danno di un'Unica e non le sue abilità. Ci si parte per i propri
+  progetti quando si ha il grado che chiede; prima la si possiede e si aspetta.
+- **Il balzo arriva solo con una base nuova, o più pregevole di quella che si sa già.** Altrimenti smontare insegna quanto un passaggio solo. Più l'oggetto è raro, più
+  il balzo è grande.
+- **Una versione nasce lavorando.** Chi ha la ricetta sceglie che cosa migliorare e che cosa peggiorare, poi fa l'oggetto a mano. Se riesce la versione è sua, senza
+  chiedere al Master, e può usarla, insegnarla e venderla come l'altra; se va male perde i materiali, e la ricetta di prima resta.
+- **Una voce si sposta al massimo di due passi dall'originale.** Per migliorare senza peggiorare niente serve una scoperta: un progetto nuovo, da proporre al Master.

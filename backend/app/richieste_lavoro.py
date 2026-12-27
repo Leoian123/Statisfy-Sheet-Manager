@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita as AB, al_posto, catalogo, conoscenza as CO, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
+from . import abilita as AB, al_posto, basi as BA, catalogo, conoscenza as CO, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
 from . import status_copia as SC
 from .models import Abilita, CategoriaOggetto, Character, Lavoro, Movimento, OggettoIstanza, Opera, Progetto, Ticket, User, Voce
 
@@ -183,6 +183,7 @@ def scelte(db: Session, user: User, pg_id: int) -> dict:
     borsa = {i["oggetto_id"] for i in oggetti.di(db, pg)}
     cose = (borsa | materiali | {p["oggetto_id"] for p in prog if p["oggetto_id"] is not None}) - monete
     cose -= set(db.scalars(select(Opera.oggetto_id).where(Opera.oggetto_id.in_(cose))))
+    cose |= {b["id"] for b in BA.di(db, pg) if b["manca"] is None}  # D666: una base che chiede un grado in più si ha e non si usa
     return {"abilita": _voci(db, [*(a["abilita_id"] for a in PA.di(db, pg)), *(p["abilita_id"] for p in pz),
                                   *(a["id"] for p in pz for a in p["ausiliarie"])]),
             "statistiche": _voci(db, [int(s) for s in PA.statistiche_di(db, pg)] + [p["statistica_id"] for p in pz]
@@ -304,6 +305,10 @@ def _fatto_a_mano(db: Session, pg: Character, progetto_id: int) -> list[int]:
         fatti = sorted(set(db.scalars(select(Movimento.oggetto_id).join(Lavoro, Lavoro.id == Movimento.lavoro_id).where(
             Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.stato == "concluso",
             Lavoro.bottone.is_(False), Lavoro.rielabora.is_(False), Movimento.a_portatore_id.is_not(None)))))
+    if not fatti:  # smontando la copia non c'è più (D718): resta ciò che è uscito
+        fatti = sorted(set(db.scalars(select(Movimento.oggetto_id).join(Lavoro, Lavoro.id == Movimento.lavoro_id).where(
+            Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.stato == "concluso", Lavoro.bottone.is_(False),
+            Lavoro.rielabora.is_(True), Lavoro.istanza_id.is_(None), Movimento.a_portatore_id.is_(None)))))
     return fatti or sorted(set(db.scalars(
         select(OggettoIstanza.oggetto_id).join(Lavoro, Lavoro.istanza_id == OggettoIstanza.id)
         .where(Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.rielabora.is_(True),
@@ -411,7 +416,8 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
     base = "rielabora un oggetto che ha già" + (f", di «{nomi.get(c.categoria_id, '?')}»" if c.categoria_id is not None else "") if c.rielabora else "un oggetto da scegliere" if c.oggetto_id is None else nomi.get(c.oggetto_id, "un oggetto che non c'è più")
     if pg is not None and c.oggetto_id is not None and c.oggetto_id > 0:
         suoi = [k.progetto_id for k in CO.di(db, pg) if k.progetto_id is not None]
-        if db.scalar(select(Progetto.voce_id).where(Progetto.voce_id.in_(suoi), Progetto.oggetto_id == c.oggetto_id).limit(1)) is None:
+        if db.scalar(select(Progetto.voce_id).where(Progetto.voce_id.in_(suoi), Progetto.oggetto_id == c.oggetto_id).limit(1)) is None \
+                and all(k.base_id != c.oggetto_id for k in CO.di(db, pg)):
             base += f" ({pg.name} non ne ha il preset)"
     righe = [("Per", pg.name if pg else "un personaggio che non c'è più"), ("Progetto", c.nome)]
     if c.descrizione.strip():

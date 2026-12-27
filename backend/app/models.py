@@ -1630,7 +1630,10 @@ class OperaPezzo(Base):
 
 # Che cosa può cambiare un pezzo (D684): grammatica, il motore ha un conto per ognuna (app/conti_lavoro.py)
 _EFFETTI_PEZZO = ("danno", "durabilita", "statistica", "abilita", "requisito", "uso",  # «uso»: D694, revisione 0164
-                  "alleggerisce", "toglie")  # D700, revisione 0168; D716, revisione 0178
+                  "alleggerisce", "toglie",  # D700, revisione 0168; D716, revisione 0178
+                  "smonta")  # D718, revisione 0180
+# Le voci di una ricetta che una versione migliora o peggiora (D671): grammatica, ognuna ha il suo conto (app/versioni.py)
+_VOCI_VERSIONE = ("tempo", "materiali", "grado", "requisiti", "qualita")
 # Quanto passa da un'abilità all'altra (D643, D664): i numeri sono regole
 _LEGAMI_ABILITA = ("gemelle", "compatibili", "diverse")
 _STATI_LAVORO = ("in_corso", "da_confermare", "concluso", "perso", "annullato")
@@ -1686,7 +1689,7 @@ class PezzoEffetto(Base):
     `statistica_id` per una statistica o un requisito; `alleggerisce` = quanti punti su cento il pezzo toglie al requisito
     che l'oggetto avrebbe (D700); `abilita_id` per un'abilità passiva o attiva; `uso` = quanto fa
     l'oggetto quando lo si usa (`oggetto.uso_valore`, D506); `toglie` = quale status (con ciò che ne deriva) leva dalla copia
-    che si rielabora (D716). Un pezzo senza
+    che si rielabora (D716); `smonta` = la disfa: si perde, e ne tornano una parte dei materiali e la sua base (D718). Un pezzo senza
     effetti non promette niente: non ha potenza e non prende posto."""
     __tablename__ = "pezzo_effetto"
     __table_args__ = (
@@ -1740,6 +1743,18 @@ class Progetto(Base):
     grado_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     classe_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class ProgettoVersione(Base):
+    """**Di quanto una versione si sposta dalla ricetta originale** (D671, D718; revisione 0180): una riga per voce, `passi` in più =
+    meglio, in meno = peggio. Un progetto senza righe non è una versione; l'originale è il primo, risalendo `deriva_da_id`, che
+    non ne ha. Solo app/pezzi.py la scrive, quando la versione nasce."""
+    __tablename__ = "progetto_versione"
+    __table_args__ = (CheckConstraint(_in("voce", _VOCI_VERSIONE), name="voce"),
+                      CheckConstraint("passi <> 0", name="passi"))
+    progetto_id: Mapped[int] = mapped_column(ForeignKey("progetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    voce: Mapped[str] = mapped_column(String(10), primary_key=True)
+    passi: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class ProgettoPezzo(Base):
@@ -1810,17 +1825,18 @@ class Lavoro(Base):
 
 
 class Conoscenza(Base):
-    """**Che cosa un portatore sa fare** (D644, D666, D670): un progetto, un pezzo, oppure un materiale.
+    """**Che cosa un portatore sa fare** (D644, D666, D670): un progetto, un pezzo, un materiale, oppure una base.
     - `come`: di un progetto si ha il preset (si lavora a mano) o la ricetta (anche col bottone); vuoto per un pezzo.
     - `rarita_id`: di un pezzo, la rarità a cui puntava l'opera in cui chi lo sa l'ha risolto con le sue mani; vuota se gliel'ha insegnato
       qualcuno.
     - `materiale_id` (D705, revisione 0171): un materiale con cui è riuscito, e di cui legge che cosa porta.
+    - `base_id` (D665, D718, revisione 0180): la base che ha imparato smontando un oggetto, da cui può far partire un progetto.
     - `lavoro_id`, `da_id`: il lavoro, o chi, da cui viene; vuoti = l'ha dato il Master.
     Solo app/conoscenza.py la scrive."""
     __tablename__ = "conoscenza"
     __table_args__ = (UniqueConstraint("portatore_id", "progetto_id"), UniqueConstraint("portatore_id", "pezzo_id"),
-                      UniqueConstraint("portatore_id", "materiale_id"),
-                      CheckConstraint("(progetto_id IS NOT NULL) + (pezzo_id IS NOT NULL) + (materiale_id IS NOT NULL) = 1",
+                      UniqueConstraint("portatore_id", "materiale_id"), UniqueConstraint("portatore_id", "base_id"),
+                      CheckConstraint("(progetto_id IS NOT NULL) + (pezzo_id IS NOT NULL) + (materiale_id IS NOT NULL) + (base_id IS NOT NULL) = 1",
                                       name="di_che"),
                       CheckConstraint("(progetto_id IS NULL) = (come IS NULL)", name="come_del_progetto"),
                       CheckConstraint(_in("come", _COME_SI_CONOSCE), name="come"),
@@ -1832,6 +1848,7 @@ class Conoscenza(Base):
     pezzo_id: Mapped[int | None] = mapped_column(ForeignKey("pezzo.voce_id"), nullable=True, default=None, index=True)
     materiale_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), nullable=True,
                                                      default=None, index=True)
+    base_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None, index=True)
     come: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None, index=True)
     lavoro_id: Mapped[int | None] = mapped_column(ForeignKey("lavoro.id", ondelete="SET NULL"), nullable=True, default=None,

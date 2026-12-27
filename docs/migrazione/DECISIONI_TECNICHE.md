@@ -4357,3 +4357,26 @@ Realizza **D717**; usa D354, D372, D587-T, D595, D596, D695-T. Revisione `0179`.
   valore uguale non fa una riga nuova. Chi è indietro nel tempo non ricorda un esito che per lui non c'è ancora (D472).
 - **Chi rivela una persona non ne rivela le routine**: la riga del Master sul PG in sé non vale per questo campo.
 - *Test.* `tests/test_d717_scoprire_le_routine.py`, `frontend/tests/d717_mostra.test.ts`.
+
+---
+
+## D718-T — Smontare e le versioni di una ricetta
+
+Realizza **D718**, con D660, D665, D666 e D671; usa D6, D119, D644, D682, D688, D712, D716-T. Revisione `0180`. Numeri: ALGORITMI, A17, A23, A25 e A29.
+
+- **`smonta` è un effetto nuovo dei pezzi**, senza valore. Un progetto che smonta fa solo quello, e non ha un oggetto di base. Il lavoro finisce concluso anche quando il pezzo si rompe:
+  l'oggetto era da perdere comunque. Se il tiro va male non torna niente, ma la base si impara.
+- **Di che cosa era fatto un oggetto** lo dice il progetto da cui è uscito e, se è stato rielaborato, anche quello di prima; per un oggetto del catalogo, il primo progetto che parte da lui. Se
+  nessuno lo dice non torna niente (D6).
+- **La base imparata è un oggetto** con una riga in `opera`: non sta nel catalogo del Master, non si esporta e non esce dai tesori. Chi la sa ha una riga in `conoscenza.base_id`, e può farci partire un
+  progetto. Un oggetto Comune che nessuno ha lavorato è già la sua base.
+- **Il grado che la base chiede** è quello di A16 sulla sua rarità, nell'abilità con cui la si è smontata.
+- **Quanto insegna una base nuova** si divide come ogni lavoro (A17): il 10% al mestiere, con il premio di una promessa nuova. Un Leggendario vale al mestiere circa 43 punti. **Da confermare**:
+  l'alternativa è dare tutto al mestiere, cioè quasi tre gradi per un Leggendario e più di undici per un Divino, contro l'anno e mezzo di D712. Costo del cambio: una riga in `conti_lavoro.py`.
+- **Una versione è un progetto che deriva da un altro**, con quanti passi ogni voce si è spostata dall'originale (`progetto_versione`). Gli stessi passi dalla stessa ricetta sono lo stesso
+  progetto, chiunque li faccia. Tornare all'originale si rifiuta, e così un passo che non cambierebbe niente.
+- **La versione riesce se ogni pezzo esce almeno alla qualità che lei darà col bottone** (D671). Durante la prova nessun pezzo si mette senza tirare, o non ci sarebbe rischio.
+- **Durante la prova si può dare meno forza a una promessa** (D708), come in ogni lavoro a mano: è più facile, e la versione col bottone avrà comunque tutta la forza. **Da confermare**: l'alternativa è
+  vietarlo nella prova, che per chi non è maestro diventerebbe quasi sempre impossibile. Costo del cambio: un controllo in `app/lavoro.py`.
+- **Il Master conferma l'opera della prova come ogni lavoro a mano** (D664); la versione non è una richiesta a parte.
+- *Test.* `tests/test_d718_smontare.py`, `frontend/tests/lavoro.test.ts`.

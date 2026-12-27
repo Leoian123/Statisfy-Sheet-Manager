@@ -7,7 +7,7 @@ import { lavoroApi, type LavoroEsito, type LavoroIntero, type PezzoAlBanco, type
 import { useAppData } from "../../auth/AppData";
 import { testoBreve } from "../../lib/calendario";
 import { n } from "../../lib/format";
-import { copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, primaGliAperti, testoMaestria, testoPerche, type SceltaMateriali } from "../../lib/lavoro";
+import { copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, primaGliAperti, testoMaestria, testoPerche, testoTornano, type SceltaMateriali } from "../../lib/lavoro";
 import { altriPortatori, chiavePortatore, daChiave } from "../../lib/oggetti";
 import type { RifPortatore } from "../../lib/portatori";
 import { conferma } from "../../lib/conferma";
@@ -96,7 +96,7 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
       if (r.lavoro.stato !== l?.stato) avvisaRichieste();
       setL(r.lavoro);
       const p = r.lavoro.pezzi.find((x) => x.pezzo_id === pezzo);
-      setDetto(p && r.perche ? { pezzo: p.pezzo_id, testo: testoPerche(r.perche, p, r.lavoro.rielabora), male: ["avviso", "perso", "rotto"].includes(r.perche) } : null);
+      setDetto(p && r.perche ? { pezzo: p.pezzo_id, testo: testoPerche(r.perche, p, r.lavoro.rielabora, r.lavoro.smonta), male: ["avviso", "perso", "rotto"].includes(r.perche) } : null);
       if (r.note.length) toast("LAVORO", r.note);
       onCambio();
       return r;
@@ -108,15 +108,15 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
   const pronti = l.pezzi.filter((p) => p.cominciato).length;
   const finisci = async () => {
     const senza = l.pezzi.filter((p) => !p.qualita).map((p) => p.nome);
-    const s = senza.length ? `Non sono ancora stati lavorati: ${senza.join(", ")}. L'oggetto uscirà senza.` : "Poi il Master guarda il lavoro e lo conferma.";
+    const s = senza.length ? `Non sono ancora stati lavorati: ${senza.join(", ")}. ${l.smonta ? "Torneranno meno materiali" : "L'oggetto uscirà senza"}.` : "Poi il Master guarda il lavoro e lo conferma.";
     const sotto = l.pezzi.filter((p) => p.cominciato && p.punti < 0).map((p) => p.nome);
-    if (await conferma(`Finire il lavoro? ${sotto.length ? `Sotto zero, possono rompersi: ${sotto.join(", ")}. ` : ""}${s}`)) await fai(() => lavoroApi.finisci(l.id));
+    if (await conferma(`Finire il lavoro? ${sotto.length ? `${l.smonta ? "Sotto zero, non rendono niente" : "Sotto zero, possono rompersi"}: ${sotto.join(", ")}. ` : ""}${s}`)) await fai(() => lavoroApi.finisci(l.id));
   };
   return (
     <div className="stack">
       <div className="lv-testa">
         <b>{l.nome}</b>
-        <span className="small muted">{[l.chi.nome, l.base ? `${l.ripara ? "aggiusta" : l.raccoglie ? "raccoglie" : l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.rotta ? "era rotto" : "", l.quanti > 1 && !l.raccoglie ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
+        <span className="small muted">{[l.chi.nome, l.base ? `${l.smonta ? "smonta" : l.ripara ? "aggiusta" : l.raccoglie ? "raccoglie" : l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.rotta ? "era rotto" : "", l.quanti > 1 && !l.raccoglie ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
         <span className="chip muted" title={[l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : "", l.fine_ora != null ? `Finito il ${testoBreve(l.fine_ora)}` : ""].filter(Boolean).join("\n") || undefined}>{nomeStato(l.stato)}</span>
       </div>
       {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
@@ -124,9 +124,11 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
       {master && aperto && <LuogoDelLavoro l={l} busy={busy} cambia={(x) => fai(() => lavoroApi.luogo(l.id, x))} />}
       {l.stima && <Stima s={l.stima} busy={busy} frena={(pezzo, forza) => fai(() => lavoroApi.forza(l.id, pezzo, forza))} />}
       {l.giornata && <Giornata g={l.giornata} />}
+      {l.versione && <p className="small">Versione: {l.versione}.{l.qualita_versione ? ` Per farne una ricetta, ogni pezzo deve uscire almeno ${l.qualita_versione}.` : ""}</p>}
       {l.stato === "perso" && <p className="hint bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
       {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}
       {l.opera_nome && l.stato === "concluso" && <Uscita l={l} oggetti={oggetti} master={master} />}
+      {l.smonta && l.stato === "concluso" && <p className="small">Ha smontato «{l.base}». {testoTornano(l.tornano)}.</p>}
       {l.raccoglie && l.stato === "concluso" && !l.quanti && <p className="small muted">Non ha trovato niente.</p>}
       {l.bottone ? <p className="small muted">Fatto con la ricetta: {l.pezzi.map((p) => p.nome).join(", ")}.</p> : <div className="lv-pezzi">
         {l.pezzi.map((p) => <Pezzo key={p.pezzo_id} l={l} p={p} aperto={aperto} master={master} busy={busy} fai={fai}
@@ -214,9 +216,9 @@ function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
         {p.maestria > 1 && <span className="chip muted" title={testoMaestria(p)}>{romano(p.maestria)}</span>}
         <span className="spacer" />
         {p.cominciato && <span className="lv-punti num" title="Punti fatti finora">{p.punti}</span>}
-        {p.qualita && !l.raccoglie && !l.ripara && <span className={`chip ${p.punti < 0 ? "bad" : "good"}`}>{p.qualita}</span>}
+        {p.qualita && !l.raccoglie && !l.ripara && !l.smonta && <span className={`chip ${p.punti < 0 ? "bad" : "good"}`}>{p.qualita}</span>}
         {p.pronto && p.cominciato && <span className="chip muted" title="Chi lavora lo sapeva già fare">già pronto</span>}
-        {p.sotto_zero && !l.raccoglie && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto, che toglie un gradino">a rischio</span>}
+        {p.sotto_zero && !l.raccoglie && !l.smonta && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto, che toglie un gradino">a rischio</span>}
         {p.persi > 0 && <span className="chip muted" title="Da ogni tentativo perso si impara qualcosa">{p.persi} {p.persi === 1 ? "perso" : "persi"}</span>}
       </div>
       {p.effetti.length > 0 && <span className="small">{p.effetti.join(" · ")}</span>}

@@ -553,6 +553,10 @@
    {
     "v": "toglie",
     "nome": "Toglie uno status dall'oggetto"
+   },
+   {
+    "v": "smonta",
+    "nome": "Smonta l'oggetto"
    }
   ],
   "righe_materiale": [
