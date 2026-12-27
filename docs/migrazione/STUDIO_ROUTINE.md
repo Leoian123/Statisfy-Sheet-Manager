@@ -252,3 +252,23 @@ L'autore ha approvato le tre proposte, con una correzione: il terreno di caccia 
 3. **La preda migliore.** *Proposta:* stessa specie e stesso livello, una rarità in più, quindi statistiche ed EXP più alte. La probabilità cresce a ogni preda
    vinta di quella specie in quel terreno, e riparte da zero quando compare. Il salto si ferma e lo scontro si gioca al tavolo. *Alternativa:* la
    routine la combatte da sola come le altre. *Pezzo:* la rarità scritta sull'esemplare, oggi solo sulla specie.
+
+## 10. I branchi e chi caccia insieme (27/12) — aperte
+
+Già deciso, e non si richiede: il terreno dice che cosa nasce e a che livello (D707); ogni preda ha le sue mosse e la sua soglia di fuga (D706); i pet in campo
+sono quanti ne ammette la scheda, di partenza uno, e chiamarne uno costa l'azione bonus (D375); un pet a zero punti vita muore e resta legato (D375); chi non è un PG non ha
+una frontiera (D470); ogni PG ha il suo presente (D468). I numeri sono valori di partenza che il Master cambia (D26).
+
+1. **Quante prede insieme?** *Proposta:* lo dice il terreno, per ogni specie: da quante a quante («lupi, da 2 a 5»); vuoto = una. Ognuna ha il suo livello, le sue
+   mosse, la sua fuga, la sua EXP e il suo bottino. *Alternativa:* anche branchi misti, come «quattro goblin e uno sciamano». *Pezzo:* due numeri sulla riga
+   del terreno; per i misti serve un'entità nuova, il branco, con la sua composizione.
+2. **Come combatte un pet nella routine?** *Proposta:* il giocatore lo sceglie nel passo di caccia; il PG lo chiama al primo turno con l'azione bonus, e il pet usa le mosse
+   con le priorità della sua specie. *Pezzo:* i pet scelti sul passo.
+3. **Che cosa succede se un pet o un compagno cade?** *Proposta:* chi resta finisce lo scontro, poi la routine si ferma e il Master riceve un avviso. Il pet è morto (D375).
+   *Alternativa:* la caccia continua senza di lui.
+4. **Chi può essere un compagno?** Un PNG del gruppo non ha problemi di tempo. Un altro PG ha il suo presente e il suo giocatore. *Proposta:* tutti e due. Per un altro PG
+   serve il sì del suo giocatore; la caccia insieme si vive solo se i due sono alla stessa ora, e fa passare il tempo a tutti e due; altrimenti
+   quel blocco il PG lo caccia da solo. *Alternativa:* per ora solo i PNG. *Pezzo:* i partecipanti di una routine, con la risposta di ciascuno.
+5. **Come si divide ciò che si vince?** Al tavolo il Master sceglie fra EXP intera a ciascuno ed EXP divisa (D408); i pet non ne prendono da soli (D347). *Proposta:* in
+   una routine l'EXP si divide fra i PG che combattono, se no cacciare in tanti rende sempre di più; il pet conta come il suo padrone; il bottino va a chi ha la routine.
+   *Alternativa:* EXP intera a ciascuno. *Pezzo:* una regola del Master, «intera» o «divisa».

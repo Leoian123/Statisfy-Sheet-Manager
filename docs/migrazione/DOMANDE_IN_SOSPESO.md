@@ -48,7 +48,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |
 | [Visione](STUDIO_VISIONE.md) §8 (D354), §9 | — | Chiuse: §8 D371, §9 («l'ho incontrato», domanda 16) D586 |
 | [Calendario](STUDIO_CALENDARIO.md) §7 | — | Chiuse: D380 |
-| [Routine](STUDIO_ROUTINE.md) §5, §8, §9 | — | Chiuse: D381, D706, D707 |
+| [Routine](STUDIO_ROUTINE.md) §5, §8, §9, §10 | 5 | §5, §8, §9 chiuse: D381, D706, D707. §10 **aperte** (27/12): i branchi e chi caccia insieme |
 | [Preset dei PNG](STUDIO_PRESET_PNG.md) §7 | — | Chiuse: risposte nella sua §8, poi D515 |
 | [Inserimento dei dati](STUDIO_INSERIMENTO.md) | — | Chiuse: D355, D356, D357 |
 | [Nucleo del motore](NUCLEO_MOTORE.md) §5 | — | Chiuse: D224–D229 |
