@@ -1,7 +1,7 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0164). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012 e 6021–6022.
-I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py` e `test_richieste_lavoro.py`.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0166). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012, 6021–6022 e 6026–6029.
+I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py` e `test_maestria.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
 
@@ -30,11 +30,18 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Più l'oggetto finito chiede poco a chi lo userà, rispetto alla sua ambizione, più il lavoro è difficile (D658). — test: `test_lavoro.py::test_a_requirement_raises_the_level_of_who_will_use_it`
 - Chi lavora fa un passaggio, oppure una serie fino ai punti che dice. Sotto zero ci si ferma **sempre**: c'è l'avviso che può restare un difetto, senza dire quale, e chi lavora sceglie se insistere (D646, D663). — test: `test_lavoro.py::test_a_run_stops_at_its_stop_and_always_below_zero`
 - Sotto la qualità più bassa (da −3 punti), o con un passaggio disastroso, il pezzo **si rompe** con i suoi materiali; gli altri pezzi restano. Il tentativo dopo è un po' più facile (D669, D670, D687). — test: `test_lavoro.py::test_a_lost_piece_costs_its_materials_and_teaches_a_little`
-- Un passaggio costa **tempo e fatica**, solo a chi lo fa. Oltre ciò che si regge in un giorno ci si ferma, si dorme e si riprende, o si insiste con un malus (D646, D668). — test: `test_lavoro.py::test_tired_you_stop_push_on_or_sleep`
+- Un passaggio costa **tempo e fatica**, solo a chi lo fa, secondo la forza di ciò che mette e mai più di quanto chiede l'ambizione (D697). Oltre ciò che si regge in un giorno ci si ferma, si dorme e si riprende, o si insiste con un malus (D646, D668). — test: `test_lavoro.py::test_tired_you_stop_push_on_or_sleep`
 - Il malus di stanchezza e la possibilità di un difetto li cambiano un talento o una statistica (D412, D647, D668). — test: `test_lavoro.py::test_a_talent_softens_tiredness_and_flaws`
 - Un pezzo lo può fare un altro artigiano, con la sua bravura e la sua fatica (D656, D669). — test: `test_lavoro.py::test_another_craftsman_makes_a_piece_with_his_own_hands`
 - I materiali della base escono quando il lavoro si apre, quelli di un pezzo quando lo si comincia. Prima del primo passaggio si può annullare, e tornano (D656). Un'opera vale come la sua base solo se chi lavora la sceglie (D683). — test: `test_lavoro.py::test_cancelling_before_the_first_pass_gives_everything_back`
 - Il giocatore lavora solo con i suoi personaggi, e non vede la proposta né i tiri del difetto (D663). — test: `test_lavoro.py::test_the_player_works_only_on_their_own`
+
+## Tempo, fatica e maestria
+
+- **Ogni promessa ha il suo grado**, personaggio per personaggio: è una skill come le altre, si riceve al I riuscendo nel pezzo e la alza il Master (D66, D696). — test: `test_maestria.py::test_every_promise_has_its_own_grade`
+- **Il grado divide tempo e fatica**: al X un decimo. Non rende il lavoro più facile né l'oggetto più forte (D659, D696). — test: `test_maestria.py::test_grade_x_takes_a_tenth_of_the_time`
+- Li scontano anche abilità, talenti, status ed equipaggiamento, con **Velocità nel lavoro** e **Tenuta nel lavoro**; la statistica del pezzo dà velocità (D696). — test: `test_maestria.py::test_tools_save_time_and_tiredness_apart`
+- Chi è più veloce che resistente finisce prima la giornata, e il mattino arriva lo stesso (D696). — test: `test_maestria.py::test_a_fast_worker_still_waits_for_the_morning`
 
 ## Che cosa ne esce
 
@@ -42,6 +49,10 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Più è bravo chi lo fa, più un cibo o una pozione **fa quando lo si usa** (D694). Che cosa fa lo dice l'oggetto di base: se non si usa ancora, il Master lo scrive prima di confermare. — test: `test_lavoro.py::test_a_better_cook_makes_a_stew_that_does_more`, `test_lavoro.py::test_a_written_use_number_weighs_what_it_is_worth_and_never_lowers_the_base`
 - Il menu dice al Master quanti lavori finiti lo aspettano (scelta 6005). — test: `test_lavoro.py::test_the_menu_tells_the_master_how_many_jobs_wait_for_him`
 - Le promesse insieme hanno un limite, quello dell'ambizione. Se lo superano, chi crea dice a quali togliere (D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
+- **Un'abilità prende sempre lo stesso posto**: quello della rarità a cui vale, che dice il Master. Se non l'ha detto pesa quanto chi la mette (D697). — test: `test_maestria.py::test_an_ability_weighs_the_same_whoever_makes_it`
+- In un pezzo che dà un numero e un'abilità, l'abilità non alza il numero (D697). — test: `test_maestria.py::test_the_weight_of_an_ability_does_not_raise_the_damage`
+- **Una passiva può dare un'abilità agli oggetti che crea chi la possiede**: a tutti, o solo a quelli in cui usa un certo mestiere o una certa maestria. Non occupa posto (D648, D698). — test: `test_maestria.py::test_a_gift_without_a_condition_is_on_everything`
+- **La firma**: al X di una maestria il giocatore propone un'abilità, il Master la approva, e da lì la hanno gli oggetti in cui mette quella promessa. Quelli già fatti no (D448, D698). — test: `test_maestria.py::test_at_x_only_my_objects_have_it`
 - Un pezzo sceso sotto zero può lasciare un **difetto**: si tira a fine lavoro e lo sceglie il Master da un elenco (D647). — test: `test_lavoro.py::test_going_below_zero_can_leave_a_flaw_the_master_picks`
 - Un difetto toglie un gradino di qualità alla sua promessa e uno di rarità all'oggetto (D687). — test: `test_lavoro.py::test_a_flaw_takes_a_step_of_rarity`
 - Chi si ferma sotto zero ha un pezzo Scadente: se prende il difetto si rompe, se non lo prende resta (D687). Un pezzo mai lavorato non dà niente. — test: `test_lavoro.py::test_below_the_lowest_step_the_piece_breaks`
@@ -53,6 +64,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 - Un personaggio conosce dei **progetti**, come preset o come ricetta, e dei **pezzi**. Il giocatore vede solo quelli; il Master glieli insegna o li toglie (D644, D666). — test: `test_ricette.py::test_knowledge_is_one_row_and_only_the_master_gives_it`
 - Con la **ricetta** si preme un bottone: escono i materiali, passa il tempo che ci si metterebbe a mano, e l'oggetto nasce a qualità base, sempre (D644, D668). — test: `test_ricette.py::test_the_button_always_works_and_every_copy_is_the_same_object`
+- La firma non passa con la ricetta: le copie sono uguali per tutti, tranne quelle di chi ha un dono, che lo hanno in più (D698). — test: `test_maestria.py::test_a_recipe_carries_the_gift_only_for_its_maker`
 - Riesce sempre solo per chi è **del mestiere**, cioè ha l'abilità di ogni pezzo sopra il grado III. Gli altri con la ricetta lavorano a mano, e possono fallire (D663, D688). — test: `test_ricette.py::test_who_is_not_of_the_trade_works_by_hand`
 - Una ricetta o un preset possono chiedere un **grado** e una **classe**: chi non li ha li possiede e non li usa ancora. Il Master può fare un'eccezione (D644, D666). — test: `test_ricette.py::test_grade_and_class_can_be_asked_and_a_preset_has_no_button`
 - Col **preset** si lavora solo a mano (D666). — test: `test_ricette.py::test_grade_and_class_can_be_asked_and_a_preset_has_no_button`
@@ -68,12 +80,13 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 - **Se si può insegnare un pezzo solo**, senza la ricetta intera. Oggi con un'offerta passa solo la ricetta di un progetto (D691-T).
 - **Chi fissa i numeri di una ricetta scritta dal Master.** Oggi il primo che preme il bottone; poi ogni copia è uguale (D688-T).
+- **Se il dono conta nella rarità dell'oggetto.** Oggi no (D698-T).
 
 ## Da fare nel programma
 
 - **Le versioni** di una ricetta (D671) e lo scomporre (D665).
 - **Mezzi migliori**: bottega, tecniche e materiali che scontano la difficoltà o alzano la potenza (D659, A7, A21); le passive dei materiali (D672–D678).
-- **Quanto insegna un lavoro** (D670, A17), i **doni** e gli **influssi** (D648, D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
+- **Quanto insegna un lavoro** (D670, A17), gli **influssi** (D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).
 
 ## Regole senza test

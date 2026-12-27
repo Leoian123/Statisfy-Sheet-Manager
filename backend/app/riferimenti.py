@@ -33,7 +33,7 @@ CAMPI: dict[str, tuple[str, ...] | None] = {
     "statistica_id": ("statistica",),
     "risorsa_id": ("risorsa",), "risorsa_max_id": ("risorsa",),
     "abilita_id": ("abilita",), "deriva_da_id": ("abilita",), "vale_usando_id": ("abilita",),
-    "variante_di_id": ("abilita",),
+    "variante_di_id": ("abilita",), "dona_id": ("abilita",), "maestria_id": ("abilita",),
     "status_id": ("status",), "aggiunge_status_id": ("status",),
     "sfera_id": ("sfera",), "sfere": ("sfera",),
     "dio_id": ("dio",),

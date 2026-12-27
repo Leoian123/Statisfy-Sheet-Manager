@@ -31,6 +31,10 @@ export interface AbilitaCorpo {
   flags?: string[];
   /** solo per una passiva (D112): la condizione d'uso, per id; `null` la toglie (vale sempre) */
   vale_usando_id?: number | null;
+  /** D697: a quale rarità vale quando un pezzo la dà a un'opera; vuota = non detto */
+  rarita_id?: number | null;
+  /** solo per una passiva (D698): l'abilità che dà agli oggetti che si creano */
+  dona_id?: number | null;
   /** solo per una passiva: il dato dei comportamenti (D121), gli effetti aggiunti (D120), le eccezioni (D122) */
   dati?: Dati; aggiunte?: AggiuntaRiga[]; eccezioni?: EccezioneRiga[];
 }

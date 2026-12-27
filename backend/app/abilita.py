@@ -57,7 +57,7 @@ from . import passive_status as PS
 from . import tipi_danno as TD
 from . import voci_guadagno
 from .forge import CATALOGO_TIPO
-from .models import _TIPI_ABILITA, Abilita, AbilitaGenitore, CategoriaSkill, IncantesimoSfera, Voce
+from .models import _TIPI_ABILITA, Abilita, AbilitaGenitore, CategoriaSkill, IncantesimoSfera, Pezzo, Rarita, Voce
 
 TIPI = _TIPI_ABILITA
 # D524: i nomi dei tipi di abilità, una fonte per server e client (prima anche in 4 file del frontend). Una passiva o
@@ -748,6 +748,19 @@ def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | Non
 
 # ---------------------------------------------------------------- i rami: chi deriva da chi (D20, D64)
 
+def nome_libero(db: Session, tipo: str, nome: str) -> str:
+    """`nome`, con un numero in coda se un'abilità di quel tipo si chiama già così."""
+    nome, n = nome[:110], 1
+    while catalogo.trova(db, "abilita", nome if n == 1 else f"{nome} ({n})", tipo) is not None:
+        n += 1
+    return nome if n == 1 else f"{nome} ({n})"
+
+
+def promessa_di(db: Session, abilita_id: int) -> Pezzo | None:
+    """Il pezzo di cui quella skill è la maestria; vuoto se è un'altra abilità."""
+    return db.scalar(select(Pezzo).where(Pezzo.maestria_id == abilita_id))
+
+
 def genitori(db: Session) -> dict[int, list[int]]:
     """{id dell'abilità: i suoi genitori} per tutto il catalogo: prima `deriva_da_id` (il primo genitore), poi gli
     altri (`abilita_genitore`, D99), per id. Chi non deriva da nulla ha un elenco vuoto. È l'unico punto che mette
@@ -954,6 +967,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
      deriva_da_id, deriva_da (nome), rami (quante skill ne derivano), categoria_id, categoria (nome),
      livello_lancio (incantesimi; None = non stimato), efficacia (None = vale il grado usato),
      vale_usando_id, vale_usando ({id, nome} oppure None: la condizione d'uso di un'abilità passiva, D112),
+     rarita_id (quanto vale in un'opera, D697), dona_id, dona ({id, nome}: che cosa dà agli oggetti che si creano, D698),
+     maestria_di (il nome della promessa di cui questa skill è la maestria, D696),
      flags (i flag di comportamento di una passiva, D83: chi la possiede è ciò che il flag dice),
      dati (D121: il dato dei comportamenti che lo chiedono, {comportamento: [elemento con `nome`]}),
      senza_dato (D121: i comportamenti che chiedono un dato e non ce l'hanno: non agiscono),
@@ -966,6 +981,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
     nomi_stat = {s["id"]: s["nome"] for s in statistiche.definizioni(db)} if dati else {}
     codici = {s["id"]: s["key"] for s in sfere.definizioni(db)}
     divinita = {g["id"]: g for g in dei.definizioni(db)}
+    maestrie = dict(db.execute(select(Pezzo.maestria_id, Voce.nome).join(Voce, Voce.id == Pezzo.voce_id)
+                               .where(Pezzo.maestria_id.is_not(None))).all())
     nomi_cat = {c.voce_id: c.voce.nome for c in db.scalars(select(CategoriaSkill))}
     rami: dict[int, int] = {}
     madri = genitori(db)  # D99: il primo genitore e gli altri
@@ -1019,6 +1036,9 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "costo_dalla_regola": bool(a.costo_dalla_regola), "ricarica_dalla_regola": bool(a.ricarica_dalla_regola),
             # D427: i valori delle regole della magia per il suo livello, da mostrare accanto a quelli scritti
             "regola": _regola_out(a),
+            "maestria_di": maestrie.get(a.voce_id),
+            "rarita_id": a.rarita_id, "dona_id": a.dona_id,  # D697, D698
+            "dona": ({"id": a.dona_id, "nome": per_id[a.dona_id].voce.nome} if a.dona_id in per_id else None),
             "vale_usando_id": a.vale_usando_id,
             "vale_usando": ({"id": a.vale_usando_id, "nome": per_id[a.vale_usando_id].voce.nome}
                             if a.vale_usando_id in per_id else None),
@@ -1188,6 +1208,14 @@ def _controlla(db: Session, a: Abilita, sfere_ids: list[int] | None) -> None:
     for sid in sfere_ids or []:
         if sfere.per_id(db, sid) is None:
             raise AbilitaNonValida("Una delle sfere indicate non è nel catalogo.")
+    if a.rarita_id is not None and db.get(Rarita, a.rarita_id) is None:
+        raise AbilitaNonValida("Quanto vale in un'opera: scegli una rarità del catalogo.")
+    if a.dona_id is not None:  # D698
+        if a.sottotipo != "passiva":
+            raise AbilitaNonValida("Solo un'abilità passiva dà qualcosa agli oggetti che si creano.")
+        dono = db.get(Abilita, a.dona_id)
+        if dono is None or dono.voce_id == a.voce_id or dono.sottotipo not in ("passiva", "attiva"):
+            raise AbilitaNonValida("Agli oggetti che crea: indica un'altra abilità, passiva o attiva, del catalogo.")
     if a.vale_usando_id is not None:  # D112: la condizione d'uso
         if a.vale_usando_id == a.voce_id:
             raise AbilitaNonValida("«Vale usando»: un'abilità non può indicare sé stessa.")
@@ -1242,7 +1270,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
          livello_lancio: int | None = None, efficacia: int | None = None, flags: Iterable[str] | None = None,
          vale_usando_id: int | None = None, creata_da: int | None = None, dati: Mapping | None = None,
          aggiunte: list | None = None, eccezioni: list | None = None, abbozzo: bool = False,
-         variante_di_id: int | None = None) -> Abilita:
+         variante_di_id: int | None = None, rarita_id: int | None = None, dona_id: int | None = None) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
     incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83).
@@ -1251,7 +1279,8 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     `aggiunte` = gli effetti che aggiunge agli status che applica chi la possiede (D120); `eccezioni` = gli status
     che applica e che si uniscono comunque (D122). Tutti e tre solo su una passiva. `abbozzo` (D6): nata da un nome
     scritto al volo (una concessione, la Forgia), resta da completare finché il Master non la cura (`modifica`).
-    `variante_di_id` (D405) = l'incantesimo di cui questo è una variante collegata (solo un incantesimo)."""
+    `variante_di_id` (D405) = l'incantesimo di cui questo è una variante collegata (solo un incantesimo). `rarita_id` (D697) =
+    a quale rarità vale in un'opera; `dona_id` (D698) = che cosa una passiva dà agli oggetti di chi la possiede."""
     if tipo not in TIPI:
         raise AbilitaNonValida(f"Tipo di abilità sconosciuto: {tipo}. Valgono: {', '.join(TIPI)}.")
     sfere_ids = _lista_sfere(sfere)
@@ -1272,7 +1301,8 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
                 potenza_c=_numero(potenza_c, "Potenza per grado"), mech=salvata, mech_versione=MECH_VERSIONE, sfera_id=_id(sfera_id, "Sfera"),
                 deriva_da_id=_id(deriva_da_id, "Skill da cui deriva"), categoria_id=_id(categoria_id, "Categoria"),
                 livello_lancio=_livello(livello_lancio), efficacia=_efficacia(efficacia),
-                vale_usando_id=_id(vale_usando_id, "Vale usando"), voce=voce)
+                vale_usando_id=_id(vale_usando_id, "Vale usando"), rarita_id=_id(rarita_id, "Quanto vale in un'opera"),
+                dona_id=_id(dona_id, "Agli oggetti che crea"), voce=voce)
     if variante_di_id is not None:  # D405
         orig = db.get(Abilita, _id(variante_di_id, "Variante di"))
         if tipo != "incantesimo" or orig is None or orig.sottotipo != "incantesimo":
@@ -1315,7 +1345,7 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
              potenza_a=_MANCA, potenza_b=_MANCA, potenza_c=_MANCA, sfere=_MANCA, sfera_id=_MANCA, deriva_da_id=_MANCA,
              categoria_id=_MANCA, x_ciclo=_MANCA, alias=_MANCA, livello_lancio=_MANCA,
              efficacia=_MANCA, flags=_MANCA, vale_usando_id=_MANCA, dati=_MANCA, aggiunte=_MANCA,
-             eccezioni=_MANCA) -> Abilita:
+             eccezioni=_MANCA, rarita_id=_MANCA, dona_id=_MANCA) -> Abilita:
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1). Cambiano solo i campi indicati; il
     tipo non cambia mai. L'id resta: nessun riferimento si rompe. Cambiando i comportamenti (`flags`) o il loro dato
     (`dati`), il dato si controlla di nuovo (D121): un comportamento che lo chiede non resta senza; un comportamento
@@ -1375,6 +1405,10 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         a.categoria_id = _id(categoria_id, "Categoria")
     if vale_usando_id is not _MANCA:  # D112: vuoto = nessuna condizione d'uso
         a.vale_usando_id = _id(vale_usando_id, "Vale usando")
+    if rarita_id is not _MANCA:
+        a.rarita_id = _id(rarita_id, "Quanto vale in un'opera")
+    if dona_id is not _MANCA:
+        a.dona_id = _id(dona_id, "Agli oggetti che crea")
     sfere_ids = _lista_sfere(sfere) if sfere is not _MANCA else None
     _controlla(db, a, sfere_ids)
     if a.sottotipo == "miracolo" and (mech is not _MANCA or dio_id is not _MANCA):

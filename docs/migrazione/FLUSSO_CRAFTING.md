@@ -556,8 +556,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   2. **il calcolo della potenza**, che legge il grado di un'abilità, **i passi degli effetti**, e **la scheda proposta** già compilata, che il Master
      corregge e conferma;
   3. **la qualità** sull'oggetto;
-  4. **il dono**: un talento che agisce su ciò che si crea, e che può anche cambiare le regole del lavoro, per esempio
-     la possibilità del difetto: serve un bersaglio nuovo per i modificatori;
+  4. ~~il dono~~: **c'è** (D698-T); la possibilità del difetto la cambiano già i modificatori (D412);
   5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
   6. **il vincolo di cessione**: si dona, non si vende;
   7. ~~la richiesta «fanne una ricetta per altri»~~: **c'è** (D691-T);

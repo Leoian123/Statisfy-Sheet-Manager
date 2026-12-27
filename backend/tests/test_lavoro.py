@@ -88,6 +88,9 @@ def regge(client, h, b) -> float:
     return C.regge(next(s["total"] for s in scheda(client, h, b.pid)["stats"] if s["code"] == "VIT"))
 
 
+PASSO = 1 / 1.05  # A34: la Forza 100 di Kelvin vale il 5% di velocità
+
+
 # ---------------------------------------------------------------- i conti
 
 def test_the_formulas_match_the_examples_of_the_document():
@@ -153,7 +156,7 @@ def test_a_pass_rolls_against_the_ambition_and_takes_time_and_effort(client, mas
     d = C.difficolta(3, 1)  # Raro, per chi è di livello 1: la base non chiede niente
     assert x["difficolta"] == d and x["risultato"] == pytest.approx(C.fisso(6) + dado, abs=0.1)
     assert x["punti"] == C.punti(C.fisso(6) + dado - d)[0] and r["perche"] == ("avviso" if x["punti"] < 0 else "uno")
-    assert x["secondi"] == C.secondi(4, regge(client, master, banco)) and r["lavoro"]["giornata"]["fatica"] == 4
+    assert x["secondi"] == C.secondi(4 * PASSO, regge(client, master, banco)) and r["lavoro"]["giornata"]["fatica"] == 4
     st = next(s for s in scheda(client, master, banco.pid)["status"] if s["nome"] == "Stanchezza")
     assert st["valore"] == 4 and prima["id"] == banco.pid
     assert banco.ha(banco.ferro) == 38
@@ -236,13 +239,13 @@ def test_tired_you_stop_push_on_or_sleep(client, master, banco, caso):
 
 
 def test_a_huge_pass_spreads_over_the_days(client, master, banco):
-    p = banco.pezzo(difficolta=1)
+    p = banco.pezzo(difficolta=1, effetti=[])  # senza una forza sua costa quanto l'ambizione (D697)
     lav = banco.apri(banco.progetto(p, ambizione="Unico"))["id"]
     banco.comincia(lav, p)
     x = banco.passa(lav, p)["lavoro"]
     giorni = math.ceil(16 / regge(client, master, banco)) - 1
     fatto = x["pezzi"][0]["passaggi"][0]
-    assert fatto["secondi"] == pytest.approx(giorni * C.notte() + C.secondi(16, regge(client, master, banco)), abs=3) and fatto["malus"] == 0
+    assert fatto["secondi"] == pytest.approx(giorni * C.notte(PASSO) + C.secondi(16 * PASSO, regge(client, master, banco)), abs=3) and fatto["malus"] == 0
 
 
 def test_a_talent_softens_tiredness_and_flaws(client, master, banco, caso):

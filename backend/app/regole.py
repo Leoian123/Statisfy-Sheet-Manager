@@ -531,6 +531,8 @@ LAVORO: dict[str, tuple] = {
                                  "La Vitalità con cui si regge la fatica di una giornata (A13)"),
     "lavoro_fatica_passo": (2.0, 1.0, 1000.0, "Lavoro: fatica fra una rarità e l'altra",
                             "Quante volte più fatica costa un passaggio a ogni rarità dell'ambizione (A26)"),
+    "lavoro_velocita_statistica": (20.0, 0.01, 1e9, "Lavoro: statistica e velocità",
+                                   "Quanti punti della statistica con cui si fa un pezzo valgono l'1% di velocità in più (A34)"),
     "lavoro_malus_stanchezza": (10.0, 0.0, 1e4, "Lavoro: malus di stanchezza",
                                 "Quanto toglie al tiro ogni punto di fatica oltre la giornata, prima di passive e attive (A13)"),
     "lavoro_potenza_soglia": (10.0, 0.01, 1e9, "Lavoro: potenza della prima rarità",

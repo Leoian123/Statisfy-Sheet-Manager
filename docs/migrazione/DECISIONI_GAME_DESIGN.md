@@ -6735,6 +6735,8 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 > **Precisata da D687.** I difetti abbassano la rarità di un gradino l'uno.
 >
 > **Precisata da D667.** Le promesse si dividono il posto dell'opera.
+>
+> **Precisata da D698.** Il dono viene da un'abilità passiva: di un talento, o della maestria in una promessa.
 
 - **Ogni promessa ha la sua potenza**: una promessa debole non abbassa le altre. Le statistiche di chi crea contano senza
   tetto. Danno ed effetti seguono la potenza, e il programma ne propone i numeri.
@@ -6998,6 +7000,8 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D6
 
 ## D667 — Le promesse si dividono il posto dell'opera
 
+> **Precisata da D697.** Un'abilità occupa sempre lo stesso posto, chiunque la metta.
+
 L'autore (24/12): «Sì, confermo». Precisa D645 e D648.
 
 - **Il limite scelto con l'ambizione vale per l'opera intera**, non per ogni promessa. Una promessa sola lo prende tutto, tre se
@@ -7010,6 +7014,8 @@ L'autore (24/12): «Sì, confermo». Precisa D645 e D648.
 ---
 
 ## D668 — Il tempo e i materiali di un lavoro
+
+> **Precisata da D696 e D697.** Un passaggio dura secondo la forza del pezzo, e meno per chi è maestro di quella promessa.
 
 L'autore (24/12), sulle quattro proposte: «Sì, tutte». Precisa D644 e D646.
 
@@ -7043,6 +7049,8 @@ passaggi». Sulla proposta che ne è venuta: «Sì, registra tutto». Precisa D6
 ## D670 — Provare sblocca la promessa, la promessa sblocca la ricetta
 
 > **Precisata da D688.** Un pezzo pronto vale in ogni opera.
+>
+> **Precisata da D696 e D698.** Rifacendo una promessa se ne diventa maestri, e la firma di un maestro non passa con la ricetta.
 
 L'autore (24/12): «provare sblocca la promessa, una promessa sblocca la ricetta una ricetta si può riprovare all'infinito. Di
 conseguenza il gioco del crafter diventa scoprire queste promesse, ottimizzarle e sviluppare il modo migliore per fare
@@ -7310,5 +7318,43 @@ simmetrica la nozione e noi vogliamo che sapere il ritmo di progressione di un a
 - **Sapere di una routine ha tre gradi**: che ce n'è una; quale e quando; anche com'è andata ogni volta.
 - **Il ritmo di un altro PG è un'informazione da conquistare**: di partenza non si sa niente, e sapere quale routine fa non dice com'è andata.
 - **Il giocatore del PG e il Master sanno tutto.**
+
+---
+
+## D696 — Di una singola promessa si diventa maestri
+
+L'autore (27/12): «Immagina la promesse al pari di un'abilità». Alla domanda se vale per la famiglia o per la promessa sola: «Il singolo
+passaggio. […] se qualcuno vuole giocarsi il fabbro leggendario di katane che forgia solo quello, dobbiamo permettergli di distinguersi senza
+generalizzare. […] Ciò che al livello I lo fai in tot tempo(t) al livello X lo fai in 1/10*t». Precisa D66, D668 e D670.
+
+- **Ogni promessa ha il suo grado, personaggio per personaggio.** Si comincia dal grado I la prima volta che riesce, e cresce come ogni abilità.
+- **Il grado divide il tempo**: al X ci si mette un decimo. Il resto del piano è stato proposto e l'autore ha detto «Sì, comincia»: in mezzo si divide
+  per il grado, e la fatica scende allo stesso modo.
+- **Non rende il lavoro più facile né l'oggetto più forte** (D659): fa fare di più nello stesso tempo.
+- **Tempo e fatica li scontano cinque cose**: abilità attive e passive, talenti, statistiche, promesse padroneggiate, equipaggiamento. Un principiante
+  non le ha, e per questo investire conviene.
+
+---
+
+## D697 — Un'abilità occupa il posto che vale, chiunque la metta
+
+L'autore (27/12): «Dipende dall'abilità, ci sta che un maestro od un'abilità più potente richiedano più tempo». Precisa D667 e D668.
+
+- **Il Master dice a quale rarità vale un'abilità**, e quello è il posto che prende in un'opera: lo stesso per un principiante e per un maestro.
+- **Un passaggio costa secondo la forza di ciò che si mette**: un'abilità Epica chiede più tempo e fatica di una Comune, anche nella stessa opera. Mai
+  più di quanto chiede l'ambizione dell'opera.
+
+---
+
+## D698 — Al X la promessa ha la firma del suo maestro
+
+L'autore (27/12): «se portata al 10 la tua maestria nei manici o nelle lama conferirà loro una passiva esclusiva che solo tu e nessun altro hai».
+Precisa D448, D648 e D670.
+
+- **Al grado X il giocatore propone un'abilità e il Master la approva**, come per ogni specializzazione (D448). Da lì la hanno gli oggetti in cui mette
+  quella promessa.
+- **L'effetto è di chi porta l'oggetto; saperlo mettere è solo del maestro.** Non passa con la ricetta né insegnandola.
+- **È il dono di D648, e non è solo del X**: anche la passiva di un talento o di una classe può dare qualcosa agli oggetti che si creano (D112). Si
+  aggiunge dopo il limite dell'opera.
 
 ---

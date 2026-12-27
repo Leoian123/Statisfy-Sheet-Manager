@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import abilita, dei, forge, rules, sfere, statistiche, status
+from .. import abilita, conti_lavoro, dei, forge, rules, sfere, statistiche, status
 from .. import catalogo as catalogo_voci
 from .. import dati_comportamento as DC
 from .. import modificatori as MOD
@@ -71,6 +71,8 @@ class AbilitaIn(BaseModel):
     flags: list[str] | None = Field(None, max_length=10)
     # solo una passiva (D112): la condizione d'uso, «vale usando quell'abilità o un suo discendente»; vuoto = nessuna
     vale_usando_id: int | None = None
+    rarita_id: int | None = None  # D697: a quale rarità vale quando un pezzo la dà a un'opera
+    dona_id: int | None = None  # solo una passiva (D698): l'abilità che dà agli oggetti che si creano
     # solo una passiva: il dato dei comportamenti (D121), gli effetti aggiunti (D120), le eccezioni (D122)
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
@@ -102,6 +104,8 @@ class AbilitaModifica(BaseModel):
     flags: list[str] | None = Field(None, max_length=10)
     # solo una passiva (D112): la condizione d'uso, «vale usando quell'abilità o un suo discendente»; vuoto = nessuna
     vale_usando_id: int | None = None
+    rarita_id: int | None = None  # D697: a quale rarità vale quando un pezzo la dà a un'opera
+    dona_id: int | None = None  # solo una passiva (D698): l'abilità che dà agli oggetti che si creano
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
     eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
@@ -142,6 +146,7 @@ def _catalogo(db: Session, **extra) -> dict:
                   for s in sfere.definizioni(db)],
         "dei": [{"id": g["id"], "nome": g["name"], "dominio": g["domain"], "archiviata": g["archiviata"]}
                 for g in dei.definizioni(db)],
+        "rarita": [{"id": r["id"], "nome": r["nome"]} for r in conti_lavoro.scala()],  # D697: quanto vale in un'opera
         "x_predefinito": abilita.x_predefinito(),
         # i flag che un editor può mettere su una passiva (D83); quelli di un altro tipo (D398: il nucleo magico) no
         "flag": [{"v": f, "nome": catalogo_voci.FLAGS[f]} for f in abilita.FLAG if f not in abilita.FLAG_DI_TIPO],

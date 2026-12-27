@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, conti_lavoro as C, oggetti, qualita as QU, rules
+from . import catalogo, conti_lavoro as C, maestria, oggetti, qualita as QU, rules
 from .models import (_EFFETTI_PEZZO, _LEGAMI_ABILITA, Abilita, AbilitaCompatibilita, Classe, Lavoro, LavoroPezzo, MaterialeRichiesto,
                      Oggetto, OggettoRequisito, Opera, Pezzo, PezzoAusiliaria, PezzoEffetto, Progetto, ProgettoPezzo,
                      ProgettoRequisito, Qualita, Rarita, Statistica, Voce)
@@ -54,8 +54,9 @@ def n(v: float) -> str:
 
 def testo_effetto(e: dict) -> str:
     v = "secondo la potenza" if e["valore"] is None else n(e["valore"])
+    vale = f" ({e['rarita_nome']})" if e.get("rarita_nome") else ""
     return {"danno": f"Danno: {v}", "durabilita": f"Durabilità: {v}", "statistica": f"{e['nome']}: {v}",
-            "abilita": f"Dà «{e['nome']}»", "requisito": f"Chiede {e['nome']} {v}",
+            "abilita": f"Dà «{e['nome']}»{vale}", "requisito": f"Chiede {e['nome']} {v}",
             "uso": f"Quando lo si usa: {v}"}[e["cosa"]]
 
 
@@ -76,14 +77,18 @@ def pezzi(db: Session, ids=None) -> list[dict]:
     mat = _per(db.scalars(select(MaterialeRichiesto).where(MaterialeRichiesto.pezzo_id.in_(ids))
                           .order_by(MaterialeRichiesto.id)), "pezzo_id")
     usati = set(db.scalars(select(LavoroPezzo.pezzo_id).distinct()))
-    nomi = _nomi(db, [x for r in righe for x in (r.abilita_id, r.statistica_id, r.difetto_id, r.deriva_da_id)]
+    vale = dict(db.execute(select(Abilita.voce_id, Abilita.rarita_id).where(  # D697
+        Abilita.voce_id.in_({e.abilita_id for v in eff.values() for e in v if e.abilita_id is not None}))).all())
+    nomi = _nomi(db, [x for r in righe for x in (r.abilita_id, r.statistica_id, r.difetto_id, r.deriva_da_id, r.maestria_id)]
+                 + list(vale.values())
                  + [x.abilita_id for v in aus.values() for x in v]
                  + [x for v in eff.values() for e in v for x in (e.statistica_id, e.abilita_id)]
                  + [x.oggetto_id for v in mat.values() for x in v])
     out = []
     for r in righe:
         effetti = [{"cosa": e.cosa, "statistica_id": e.statistica_id, "abilita_id": e.abilita_id, "valore": e.valore,
-                    "nome": nomi.get(e.statistica_id or e.abilita_id, "")} for e in eff.get(r.voce_id, [])]
+                    "nome": nomi.get(e.statistica_id or e.abilita_id, ""), "rarita_id": vale.get(e.abilita_id),
+                    "rarita_nome": nomi.get(vale.get(e.abilita_id))} for e in eff.get(r.voce_id, [])]
         out.append({
             "id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
             "abilita_id": r.abilita_id, "abilita_nome": nomi[r.abilita_id],
@@ -91,6 +96,7 @@ def pezzi(db: Session, ids=None) -> list[dict]:
             "ausiliarie": [{"id": a.abilita_id, "nome": nomi[a.abilita_id]} for a in aus.get(r.voce_id, [])],
             "difficolta": r.difficolta, "difetto_id": r.difetto_id, "difetto_nome": nomi.get(r.difetto_id),
             "deriva_da_id": r.deriva_da_id, "deriva_da_nome": nomi.get(r.deriva_da_id),
+            "maestria_id": r.maestria_id, "maestria_nome": nomi.get(r.maestria_id),
             "effetti": [{**e, "testo": testo_effetto(e)} for e in effetti],
             "materiali": _materiali(mat.get(r.voce_id, []), nomi),
             "usato": r.voce_id in usati, "archiviato": r.voce.stato == "archiviata"})
@@ -367,7 +373,10 @@ def modifica_pezzo(db: Session, pezzo_id: int, **campi) -> Pezzo:
     _solo_testi(campi, db.scalar(select(LavoroPezzo.id).where(LavoroPezzo.pezzo_id == pezzo_id).limit(1)) is not None
                 or db.scalar(select(Lavoro.id).join(ProgettoPezzo, ProgettoPezzo.progetto_id == Lavoro.progetto_id)
                              .where(ProgettoPezzo.pezzo_id == pezzo_id).limit(1)) is not None, "Questo pezzo")
+    prima = r.voce.nome
     _testi(db, r.voce, campi)
+    if r.maestria_id is not None:
+        maestria.segue_il_nome(db, r, prima)
     _campi_pezzo(db, r, campi)
     _righe_pezzo(db, r, campi)
     return r

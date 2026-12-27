@@ -4,7 +4,7 @@ import pytest
 from app import conti_lavoro as C, lavoro as LV
 from app.db import SessionLocal
 from app.models import Conoscenza, Lavoro, LavoroPezzo, Opera, Passaggio
-from test_lavoro import CAT, LAV, banco, caso, fa, finito, rarita, regge  # noqa: F401
+from test_lavoro import CAT, LAV, PASSO, banco, caso, fa, finito, rarita, regge  # noqa: F401
 from test_oggetti_a import dai as dai_oggetto, istanze, nuovo
 from test_opere import opera
 from test_passo7b import conosciute, dai, imposta, nuova
@@ -61,7 +61,7 @@ def test_the_button_always_works_and_every_copy_is_the_same_object(client, maste
     a = banco.apri(g, h=mio, bottone=True)
     assert (a["stato"], a["bottone"], a["opera_nome"], banco.ha(banco.ferro)) == ("concluso", True, "Spada buona", 35)
     m = C.a_mano(6, 6, C.difficolta(3, 1), 3, -2)[1] * C.fatica(3)
-    assert a["fine_ora"] - a["inizio_ora"] == pytest.approx(C.durata(m, regge(client, master, banco)), abs=5)
+    assert a["fine_ora"] - a["inizio_ora"] == pytest.approx(C.durata(m, regge(client, master, banco), PASSO), abs=5)
     assert s["secondi"] == pytest.approx(a["fine_ora"] - a["inizio_ora"], abs=5)
     b = banco.apri(g, h=mio, bottone=True)
     assert b["opera_id"] == a["opera_id"] and banco.ha(a["opera_id"]) == 4

@@ -61,7 +61,7 @@ test("la potenza di un miracolo è a + b × Fede: senza Fede vale a, nessun tett
 test("il modulo manda al server solo i campi che hanno senso per il tipo", () => {
   const m = moduloDi(CURA);
   assert.equal(m.potenza_b, "0,1");
-  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], efficacia: null, dio_id: 7, potenza_a: 50, potenza_b: 0.1, potenza_c: 1 });  // c vuoto con la potenza definita: ciò che l'editor propone (D67)
+  assert.deepEqual(corpo(m), { nome: "Cura", descrizione: null, mech: null, x_ciclo: null, alias: [], efficacia: null, rarita_id: null, dio_id: 7, potenza_a: 50, potenza_b: 0.1, potenza_c: 1 });  // c vuoto con la potenza definita: ciò che l'editor propone (D67)
   assert.equal(corpo({ ...m, potenza_c: "0" }).potenza_c, 0);
   assert.equal(corpo({ ...m, potenza_a: "", potenza_b: "" }).potenza_c, null);
   assert.match(problema({ ...m, potenza_c: "-1" }), /da 0 in su/);

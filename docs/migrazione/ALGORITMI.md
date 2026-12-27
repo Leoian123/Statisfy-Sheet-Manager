@@ -9,7 +9,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 - **[A]** l'ha detto l'autore (D643–D678); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
-- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27, A28 e A33: stanno in
+- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27, A28, A33 e A34: stanno in
   `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
   rarità. Oggi il materiale vale sempre 1 in A7, e gli sconti di A21 non ci sono. Le altre voci non sono nel programma.
 - Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
@@ -188,6 +188,7 @@ flowchart LR
 
 - Vale per ciò che si crea; il bottino ha un calcolo a sé **[A]** (A24).
 - Un braccio di ferro fra pregi e difetti **[A]**; la formula **[I]**, presa così per ora dall'autore (24/12).
+- Un'abilità vale la soglia della rarità che ha detto il Master, chiunque la metta **[A]** (D697): Rara = 250.
 - Danno ed effetti si riportano a potenza con le formule al contrario di A8 e A9. Per un'abilità senza numeri, chi approva
   dice a quale rarità vale. I requisiti non contano: chiedere poco è l'obiettivo, non un pregio **[A]** (D658). Il Master conferma (D10).
 - Esempio: «La Promessa di Thanatos», 11.300 + 3 × 6.250 = circa 30.000 → Unico; con un difetto → Epico.
@@ -403,6 +404,9 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 `fatica di un passaggio = 2^(gradino dell'ambizione − 1)`: Comune 1, Non comune 2, Raro 4, Epico 8, Unico 16, Leggendario 32,
 Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si regge in un giorno.
 
+**Il gradino è quello della forza del pezzo a qualità base**, mai sopra l'ambizione **[A]** (D697); se il pezzo non ha una forza, quello dell'ambizione **[I]**.
+Chi lavora poi lo divide con A34.
+
 `tempo del bottone = passaggi medi a mano per arrivare a 3 punti, con il grado di chi lavora × fatica`, per ogni promessa
 
 | Opera, una promessa | Grado (A16) | Passaggi | Fatica in tutto | Giorni, a 8 al giorno |
@@ -543,6 +547,18 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 - Esempio: M 6, statistica 100, base → P 600 → 175.
 - Se cambia: quanto vale una pozione rispetto a un colpo della stessa rarità.
 
+### A34. Quanto si risparmia di tempo e fatica
+
+`fatica = A26 ÷ grado nella promessa ÷ (tenuta ÷ 100)`; `tempo = A26 ÷ grado nella promessa ÷ (velocità ÷ 100)`
+
+`velocità = «Velocità nel lavoro» + statistica del pezzo ÷ 20`; `tenuta = «Tenuta nel lavoro»`; tutte e due partono da 100
+
+- Al X un decimo del tempo è **[A]** (D696); la divisione per il grado in mezzo, e che valga anche per la fatica, proposte e approvate **[A]**. Il 20 **[I]**.
+- Gli aumenti si **sommano** fra loro e poi dividono: +100 dimezza, +300 lascia un quarto. Il tempo non arriva mai a zero.
+- Esempio: grado X, statistica 1.000 (+50), attrezzi e talento +50 → tempo ÷ 20.
+- Conseguenza da tenere d'occhio: un maestro fa in un giorno dieci volte tanto, quindi anche dieci volte il guadagno (A19).
+- Se cambia: A13, A26 e quanto rende un mestiere.
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -563,6 +579,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A34, A26, A11 | nuova: gli sconti di tempo e fatica (D696); un passaggio costa secondo la forza del pezzo, e un'abilità ha un posto fisso (D697) |
 | 27/12/2026 | A33 | nuova: quanto fa un oggetto quando lo si usa (D694) |
 | 26/12/2026 | A4, A6, A11 | sei qualità, da −2 punti; sotto scadente si rompe; un difetto toglie un gradino di rarità invece di dimezzare la potenza (D687) |
 | 24/12/2026 | A1–A13 | raccolte qui dal flusso del crafting |

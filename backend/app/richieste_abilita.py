@@ -142,6 +142,8 @@ class NuovaAbilita(BaseModel):
     flags: list[str] | None = Field(None, max_length=10)
     alias: list[str] | None = Field(None, max_length=20)
     efficacia: int | None = Field(None, ge=1, le=999)
+    rarita_id: int | None = None
+    dona_id: int | None = None
     # D121: il dato dei comportamenti che lo chiedono; D120, D122: effetti aggiunti ed eccezioni (solo una passiva)
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
@@ -513,7 +515,12 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
     return r, p, a
 
 
-def _testo_chiusura(p: Portatore, a: Abilita, r: PgAbilita) -> str:
+def _testo_chiusura(db: Session, p: Portatore, a: Abilita, r: PgAbilita) -> str:
+    if (pezzo := AB.promessa_di(db, a.voce_id)) is not None:  # D698
+        return (f"{_chi(p)} ha portato la maestria in «{pezzo.voce.nome}» al grado {r.grado}: il ciclo {r.cicli_chiusi + 1} si "
+                "può chiudere.\nDefinisci ciò che solo i suoi oggetti hanno: scegli dal catalogo, o crea adesso, l'abilità che "
+                f"passa a ogni oggetto in cui mette «{pezzo.voce.nome}». Il personaggio riceve la sua firma, che la dà.\n"
+                "Il giocatore può scrivere qui, nei messaggi, che cosa vorrebbe.")
     return (f"{_chi(p)} ha portato «{a.voce.nome}» al grado {r.grado}: il ciclo {r.cicli_chiusi + 1} si può chiudere.\n"
             "Definisci la specializzazione di questo ciclo in base a come l'abilità è stata usata: è l'abilità, "
             "passiva o attiva, che il personaggio riceve. Accetta la richiesta «con modifiche» scegliendola dal "
@@ -541,7 +548,7 @@ def proponi_specializzazione(db: Session, user: User, contenuto: dict, motivazio
         return _proposta_del_giocatore(db, user, c, r, p, a, motivazione)
     if _aperta(db, SPECIALIZZAZIONE, r.id) is not None:
         raise RichiestaNonValida(f"C'è già una specializzazione in attesa per «{a.voce.nome}» di {_chi(p)}.")
-    testo = _testo_chiusura(p, a, r) + (f"\n\nNota: {motivazione.strip()}" if motivazione.strip() else "")
+    testo = _testo_chiusura(db, p, a, r) + (f"\n\nNota: {motivazione.strip()}" if motivazione.strip() else "")
     return _proponi(db, SPECIALIZZAZIONE, c, user=user, autore="sistema" if sistema else "master", p=p, testo=testo,
                     titolo=f"Specializzazione: {a.voce.nome}, ciclo {r.cicli_chiusi + 1} ({_chi(p)})",
                     destinatario=p.owner_id if isinstance(p, Character) else None)

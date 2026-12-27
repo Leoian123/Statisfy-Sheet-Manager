@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type CatalogoAbilita, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
-import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
+import { AvvisiCondizione, CampoDono, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
 import { DatiComportamento, EffettiSuStatus } from "../components/DatiComportamento";
 import { datiRichiesti, unSolo, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
 import { MechField } from "../components/mech/MechField";
@@ -305,6 +305,14 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
 
         {vede("condizione") && <CampoValeUsando value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita}
                            propria={abilita?.id ?? null} disabled={busy} />}
+        <div className="field">
+          <label className="label" htmlFor="ab-rarita" title="Quanto posto prende quando un pezzo la dà a un'opera, e quanto tempo e fatica chiede metterla: lo stesso per chiunque. Vuoto: conta la bravura di chi la mette">In un'opera vale</label>
+          <select className="input" id="ab-rarita" value={m.rarita_id ?? ""} disabled={busy} onChange={(e) => set({ rarita_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">— non detto —</option>
+            {cat.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+          </select>
+        </div>
+        {m.tipo === "passiva" && <CampoDono value={m.dona_id} onChange={(dona_id) => set({ dona_id })} abilita={cat.abilita} propria={abilita?.id ?? null} disabled={busy} />}
         {m.tipo === "passiva" && <>
           <AvvisiCondizione mech={m.mech} valeUsando={usando} flags={flags} />
           <fieldset className="ab-largo ab-gruppo" title="Ciò che l'abilità cambia ai numeri di chi la possiede: statistiche, valori derivati (anche un parametro della formula, come il divisore del Bonus Fortuna), massimi, potenza dei miracoli, usi per ricarica, costo dell'azione, intensità di uno status applicato. Quando vale lo dice «Vale usando»">

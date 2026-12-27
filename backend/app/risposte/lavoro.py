@@ -34,6 +34,8 @@ class EffettoPezzo(Forma):
     abilita_id: int | None
     valore: float | None = campo("vuoto = lo dice la potenza")
     nome: str
+    rarita_id: int | None = campo("D697: di un'abilità, a quale rarità vale; vuota = pesa quanto chi la fa")
+    rarita_nome: str | None
     testo: str
 
 
@@ -51,6 +53,8 @@ class PezzoDef(Forma):
     difetto_nome: str | None
     deriva_da_id: int | None
     deriva_da_nome: str | None
+    maestria_id: int | None = campo("D696: la skill di chi sa fare questa promessa; vuota finché nessuno l'ha fatta")
+    maestria_nome: str | None
     effetti: list[EffettoPezzo]
     materiali: list[MaterialeLavoro]
     usato: bool = campo("è servito a un lavoro: non cambia più")
@@ -186,6 +190,7 @@ class PezzoAlBanco(Forma):
     materiali: list[MaterialeDaAvere]
     chi: ChiLavora
     persi: int
+    maestria: int = campo("D696: il grado di chi lavora in questa promessa: divide tempo e fatica")
     cominciato: bool
     punti: int
     sotto_zero: bool
@@ -269,6 +274,9 @@ class PezzoSaputo(SaFareComune):
     effetti: list[str]
     risolto: str | None = campo("l'ambizione dell'opera in cui l'ha fatto con le sue mani")
     pronto: bool
+    maestria: int = campo("D696: il grado in questa promessa")
+    istanza_id: int | None = campo("la sua maestria fra le abilità; vuota = non l'ha ancora")
+    opere: int = campo("quanti lavori conclusi l'hanno fatta")
 
 
 class SaFare(Forma):

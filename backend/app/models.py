@@ -1572,6 +1572,8 @@ class Pezzo(Base):
     - `difficolta`: vuota = viene dall'ambizione del progetto; scritta = vale questa al suo posto.
     - `difetto_id`: la passiva proposta se il pezzo esce con un difetto (D647).
     - `deriva_da_id`: il pezzo di cui è una versione (D671).
+    - `maestria_id`: la skill di chi sa fare questa promessa (D696): il suo grado divide tempo e fatica. Vuota finché
+      nessuno l'ha fatta; nasce da sola (app/maestria.py) e da lì è un'abilità come le altre.
     Dal primo lavoro non cambia più: ciò che è già stato fatto resta com'è (D263). Solo app/pezzi.py la scrive."""
     __tablename__ = "pezzo"
     __table_args__ = (CheckConstraint("difficolta IS NULL OR difficolta >= 0", name="difficolta"),
@@ -1582,6 +1584,7 @@ class Pezzo(Base):
     difficolta: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     difetto_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("pezzo.voce_id"), nullable=True, default=None, index=True)
+    maestria_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, unique=True)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1875,6 +1878,8 @@ class Abilita(Base):
     status sono riferimenti (`fisico`, `voce:<id>`), mai nomi (D41). `sfera_id` è valorizzato solo sull'abilità
     «conoscenza della sfera», una per sfera (D3). `deriva_da_id`: la skill nasce come ramo di un'altra («Spada:
     Iaido» deriva da «Spada»), una sola definizione per ramo (D20).
+    `rarita_id` (D697) = a quale rarità vale quando un pezzo la dà a un'opera: dice quanto posto prende. `dona_id` (D698) =
+    l'abilità che chi possiede questa passiva dà agli oggetti che crea; con `vale_usando_id`, solo a quelli in cui l'ha usata.
     `vale_usando_id` (D112) è la **condizione d'uso** di un'abilità passiva: «usando quell'abilità o un suo
     discendente». Vuota = nessuna condizione d'uso. Vale per tutta l'abilità: ogni suo effetto e ogni sua riga di
     modificatore. Mai verso sé stessa (CHECK). Solo app/abilita.py la legge e la scrive."""
@@ -1894,6 +1899,7 @@ class Abilita(Base):
         CheckConstraint("efficacia IS NULL OR efficacia >= 1", name="efficacia"),
         # D112: la condizione d'uso non indica mai l'abilità stessa
         CheckConstraint("vale_usando_id IS NULL OR vale_usando_id <> voce_id", name="vale_usando"),
+        CheckConstraint("dona_id IS NULL OR (sottotipo = 'passiva' AND dona_id <> voce_id)", name="dona"),
         # D405 (revisione 0099): una variante collegata è solo di un incantesimo, e non indica mai sé stessa
         CheckConstraint("variante_di_id IS NULL OR (sottotipo = 'incantesimo' AND variante_di_id <> voce_id)",
                         name="variante_di"),
@@ -1920,6 +1926,8 @@ class Abilita(Base):
     # un'altra meccanica: l'imitazione di un incantesimo visto); vuoto = nessuna
     variante_di_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
                                                        index=True)
+    rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None, index=True)
+    dona_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
     # D418 (revisione 0102): il costo in Mana e la ricarica di un incantesimo seguono le regole della magia
     # (`spell_cost`, `spell_cd` del suo livello) finché il Master non scrive un valore suo: vero = il valore nella
     # meccanica è quello della regola e si ricalcola alla lettura; falso = è il valore del Master e resta suo

@@ -514,6 +514,8 @@ def _da_riga(r: dict) -> dict:
 
 MALUS_STANCHEZZA = "malus_stanchezza"  # D646: quanto toglie al tiro ogni punto di fatica oltre la giornata
 RISCHIO_DIFETTO = "rischio_difetto"  # D647: la possibilità del difetto, per chi lavora
+VELOCITA_LAVORO = "velocita_lavoro"  # D696: in quanto tempo si lavora, in percentuale (200 = la metà)
+TENUTA_LAVORO = "tenuta_lavoro"  # D696: con quanta fatica si lavora, in percentuale (200 = la metà)
 QUOTA_REQUISITI = calcolo.QUOTA_REQUISITI  # D649: quanto conta un requisito degli oggetti, in percentuale
 ATTACCHI = "attacchi"  # la derivata «Attacchi per turno» (D679)
 # D681: i parametri di una formula che sono una regola del Master: {derivata: {parametro: regola}}. Vale la regola, non

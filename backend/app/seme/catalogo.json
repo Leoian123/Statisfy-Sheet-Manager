@@ -113,6 +113,7 @@
   "lavoro_tiro_base": 20.0,
   "lavoro_tiro_maestria": 35.0,
   "lavoro_uso_base": 30.0,
+  "lavoro_velocita_statistica": 20.0,
   "legame_danno_diviso": 50.0,
   "legame_partenza": 50.0,
   "legame_soglia": 80.0,
@@ -545,7 +546,7 @@
    "prima_delle_rigenerazioni": false,
    "solo_flag": null,
    "parametri": {},
-   "tetto": 75,
+   "tetto": 75.0,
    "formula": {
     "somma": [
      5,
@@ -572,7 +573,7 @@
    "parametri": {
     "scudo": 0
    },
-   "tetto": 75,
+   "tetto": 75.0,
    "formula": {
     "se": {
      "parametro": "scudo"
@@ -904,6 +905,46 @@
    "coda_formula": "%",
    "coda_spiegazione": "%",
    "nota": "Quanto contano i requisiti degli oggetti, livello compreso: 100% = per intero, 0% = esente (D649)."
+  },
+  {
+   "chiave": "velocita_lavoro",
+   "nome": "Velocità nel lavoro",
+   "formato": "int",
+   "fonte": "Regole (D696)",
+   "ordine": 24,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "base": 100
+   },
+   "tetto": null,
+   "formula": {
+    "parametro": "base"
+   },
+   "testo": null,
+   "coda_formula": "%",
+   "coda_spiegazione": "%",
+   "nota": "In quanto tempo si fa un passaggio: 200% = la metà. La statistica del pezzo aggiunge il resto (D696)."
+  },
+  {
+   "chiave": "tenuta_lavoro",
+   "nome": "Tenuta nel lavoro",
+   "formato": "int",
+   "fonte": "Regole (D696)",
+   "ordine": 25,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "base": 100
+   },
+   "tetto": null,
+   "formula": {
+    "parametro": "base"
+   },
+   "testo": null,
+   "coda_formula": "%",
+   "coda_spiegazione": "%",
+   "nota": "Quanta fatica costa un passaggio: 200% = la metà (D696)."
   }
  ],
  "tabelle": [
@@ -2766,6 +2807,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -2868,6 +2911,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -2970,6 +3015,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -3110,6 +3157,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": true,
     "ricarica_dalla_regola": true
    },
@@ -3228,6 +3277,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -3348,6 +3399,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -3375,6 +3428,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3419,6 +3474,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3463,6 +3520,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3511,6 +3570,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3555,6 +3616,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3590,6 +3653,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3638,6 +3703,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3682,6 +3749,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3730,6 +3799,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3774,6 +3845,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3818,6 +3891,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3879,6 +3954,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -3931,6 +4008,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -3966,6 +4045,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4095,6 +4176,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4298,6 +4381,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4329,6 +4414,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4364,6 +4451,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4399,6 +4488,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4430,6 +4521,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    },
@@ -4475,6 +4568,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4510,6 +4605,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4545,6 +4642,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4580,6 +4679,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4615,6 +4716,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }
@@ -4650,6 +4753,8 @@
     "efficacia": null,
     "vale_usando_id": null,
     "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
    }

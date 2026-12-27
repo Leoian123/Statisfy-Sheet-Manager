@@ -15,6 +15,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 ### Vocabolario
 
 - **Abilità passiva**: voce del catalogo, posseduta dal personaggio, sempre attiva secondo la sua condizione e i suoi inneschi. Può portare bonus a statistiche, massimi e difese, effetti, modifiche a numeri, costo e usi (D112, D113). — test: `test_d112_b.py::test_a_specialization_granting_plus_20_max_hp_is_accepted_and_the_max_rises`
+- Una passiva può anche **dare un'abilità agli oggetti che crea** chi la possiede; quando, lo dice la sua condizione d'uso (D698). Vedi [crafting](crafting.md). — test: `test_maestria.py::test_a_gift_without_a_condition_is_on_everything`
 - **Abilità attiva**: voce del catalogo che il personaggio sceglie di usare, con costo e ricarica propri; può applicare uno status (D112, D113). — test: `test_d112_b.py::test_a_specialization_granting_an_active_ability_that_is_used_with_its_cooldown`
 - **Specializzazione**: particolarità di un'istanza, nata alla chiusura di un ciclo (D32, D112). Vedi «Specializzazioni».
 - Un'abilità passiva non ha nomi diversi secondo da dove viene o quando vale: è sempre e solo «abilità passiva» (D112). — test: `test_d112_parole.py`, `frontend/tests/d112.test.ts`

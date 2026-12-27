@@ -143,6 +143,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6019–6020 | 2 | Le abilità senza meccanica nelle routine (D693) (6019–6020) | [6019_abilita_senza_meccanica_nelle_routine.md](6019_abilita_senza_meccanica_nelle_routine.md) |
 | 6021–6022 | 2 | Quanto fa un oggetto quando lo si usa (D694) (6021–6022) | [6021_quanto_fa_quando_si_usa.md](6021_quanto_fa_quando_si_usa.md) |
 | 6023–6025 | 3 | L'esito delle routine nel calendario (D695) (6023–6025) | [6023_esito_delle_routine.md](6023_esito_delle_routine.md) |
+| 6026–6029 | 4 | La maestria in una promessa (6026–6029) | [6026_la_maestria_in_una_promessa.md](6026_la_maestria_in_una_promessa.md) |
 
 ## I blocchi scritti solo nei file di passo
 

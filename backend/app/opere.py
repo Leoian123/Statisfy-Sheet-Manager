@@ -126,7 +126,8 @@ def _imposta_promesse(db: Session, o: Oggetto, righe: list[dict]) -> list[str]:
     return oggetti.allinea_difetti(db, o, prima)
 
 
-def _da_promesse(db: Session, oggetto_id: int) -> list[dict]:
+def promesse_di(db: Session, oggetto_id: int) -> list[dict]:
+    """Le promesse scritte di un'opera, come le vuole `crea`; vuoto per un oggetto del catalogo."""
     return [{"promessa": x.promessa, "qualita_id": x.qualita_id, "potenza": x.potenza, "difetto_id": x.difetto_id}
             for x in db.scalars(select(OperaPezzo).where(OperaPezzo.opera_id == oggetto_id)
                                 .order_by(OperaPezzo.ordine, OperaPezzo.id))]
@@ -137,7 +138,7 @@ def _nuova(db: Session, da: Oggetto, nome: str | None, *, descrizione, campi: di
     """L'oggetto nuovo copiato da `da`, con la sua riga di opera, le promesse e i numeri cambiati."""
     genitore = db.get(Opera, da.voce_id)
     # prima di copiare: un valore sbagliato non deve lasciare una riga a metà
-    righe = _promesse(db, promesse) if promesse is not _MANCA else _da_promesse(db, da.voce_id)
+    righe = _promesse(db, promesse) if promesse is not _MANCA else promesse_di(db, da.voce_id)
     vecchi = LO.difetti(db, da.voce_id)
     o = oggetti.copia_per_opera(db, da, nome or da.voce.nome, descrizione=descrizione, creata_da=creata_da)
     SF.imposta(db, o.voce, [{k: r[k] for k in ("statistica_id", "valore", "vincolata", "vale_se")}
@@ -150,7 +151,7 @@ def _nuova(db: Session, da: Oggetto, nome: str | None, *, descrizione, campi: di
     if campi:
         oggetti.modifica(db, o.voce_id, **campi)
     if vecchi:  # la copia ha portato con sé i difetti dell'opera di prima: da qui in poi li dicono le promesse
-        for i, r in enumerate(_da_promesse(db, da.voce_id)):
+        for i, r in enumerate(promesse_di(db, da.voce_id)):
             db.add(OperaPezzo(opera_id=o.voce_id, ordine=i, **r))
         db.flush()
     if "rarita" not in (campi or {}):

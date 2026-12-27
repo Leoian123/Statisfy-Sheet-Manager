@@ -25,11 +25,14 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `efficacia` | INTEGER | sì |  |  |
 | `vale_usando_id` | INTEGER | sì |  | → `abilita.voce_id` |
 | `variante_di_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
+| `dona_id` | INTEGER | sì |  | → `abilita.voce_id` |
 | `costo_dalla_regola` | BOOLEAN | no | 0 |  |
 | `ricarica_dalla_regola` | BOOLEAN | no | 0 |  |
 
 - CHECK `ck_abilita_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
 - CHECK `ck_abilita_dio`: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`
+- CHECK `ck_abilita_dona`: `dona_id IS NULL OR (sottotipo = 'passiva' AND dona_id <> voce_id)`
 - CHECK `ck_abilita_efficacia`: `efficacia IS NULL OR efficacia >= 1`
 - CHECK `ck_abilita_livello_lancio`: `livello_lancio IS NULL OR livello_lancio >= 1`
 - CHECK `ck_abilita_mech_versione`: `mech_versione >= 1`
@@ -42,6 +45,8 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_abilita_categoria_id`: `categoria_id`
 - INDEX `ix_abilita_deriva_da_id`: `deriva_da_id`
 - INDEX `ix_abilita_dio_id`: `dio_id`
+- INDEX `ix_abilita_dona_id`: `dona_id`
+- INDEX `ix_abilita_rarita_id`: `rarita_id`
 - INDEX `ix_abilita_vale_usando_id`: `vale_usando_id`
 - INDEX `ix_abilita_variante_di_id`: `variante_di_id`
 
@@ -1773,9 +1778,11 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `difficolta` | FLOAT | sì |  |  |
 | `difetto_id` | INTEGER | sì |  | → `abilita.voce_id` |
 | `deriva_da_id` | INTEGER | sì |  | → `pezzo.voce_id` |
+| `maestria_id` | INTEGER | sì |  | → `abilita.voce_id` |
 
 - CHECK `ck_pezzo_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
 - CHECK `ck_pezzo_difficolta`: `difficolta IS NULL OR difficolta >= 0`
+- UNIQUE `uq_pezzo_maestria_id`: `maestria_id`
 - INDEX `ix_pezzo_abilita_id`: `abilita_id`
 - INDEX `ix_pezzo_deriva_da_id`: `deriva_da_id`
 - INDEX `ix_pezzo_difetto_id`: `difetto_id`

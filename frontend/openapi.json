@@ -10366,6 +10366,49 @@
        }
       ]
      },
+     "rarita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D697: a quale rarità vale quando un pezzo la dà a un'opera; vuota = non detto"
+     },
+     "dona_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Solo una passiva (D698): l'abilità che chi la possiede dà agli oggetti che crea"
+     },
+     "dona": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Breve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "maestria_di": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D696: la promessa di cui questa skill è la maestria"
+     },
      "dati": {
       "$ref": "#/components/schemas/Dati",
       "description": "D121: il dato dei comportamenti che lo chiedono; `senza_dato` = quelli che lo chiedono e non ce l'hanno (non agiscono). D120, D122: effetti aggiunti ed eccezioni sugli status che applica chi la possiede."
@@ -10465,6 +10508,10 @@
      "categoria",
      "livello_lancio",
      "efficacia",
+     "rarita_id",
+     "dona_id",
+     "dona",
+     "maestria_di",
      "variante_di_id",
      "variante_di",
      "dominio_id",
@@ -14853,6 +14900,13 @@
       },
       "type": "array"
      },
+     "rarita": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "D697: le rarità fra cui dire quanto vale un'abilità in un'opera"
+     },
      "x_predefinito": {
       "type": "integer"
      },
@@ -14950,6 +15004,7 @@
      "tipi",
      "sfere",
      "dei",
+     "rarita",
      "x_predefinito",
      "ogni_tipo"
     ]
@@ -21816,6 +21871,27 @@
      "nome": {
       "type": "string"
      },
+     "rarita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D697: di un'abilità, a quale rarità vale; vuota = pesa quanto chi la fa"
+     },
+     "rarita_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "testo": {
       "type": "string"
      }
@@ -21827,6 +21903,8 @@
      "abilita_id",
      "valore",
      "nome",
+     "rarita_id",
+     "rarita_nome",
      "testo"
     ]
    },
@@ -36662,6 +36740,10 @@
      "persi": {
       "type": "integer"
      },
+     "maestria": {
+      "type": "integer",
+      "description": "D696: il grado di chi lavora in questa promessa: divide tempo e fatica"
+     },
      "cominciato": {
       "type": "boolean"
      },
@@ -36725,6 +36807,7 @@
      "materiali",
      "chi",
      "persi",
+     "maestria",
      "cominciato",
      "punti",
      "sotto_zero",
@@ -36815,6 +36898,27 @@
        }
       ]
      },
+     "maestria_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D696: la skill di chi sa fare questa promessa; vuota finché nessuno l'ha fatta"
+     },
+     "maestria_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "effetti": {
       "items": {
        "$ref": "#/components/schemas/EffettoPezzo"
@@ -36850,6 +36954,8 @@
      "difetto_nome",
      "deriva_da_id",
      "deriva_da_nome",
+     "maestria_id",
+     "maestria_nome",
      "effetti",
      "materiali",
      "usato",
@@ -37121,6 +37227,25 @@
      },
      "pronto": {
       "type": "boolean"
+     },
+     "maestria": {
+      "type": "integer",
+      "description": "D696: il grado in questa promessa"
+     },
+     "istanza_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la sua maestria fra le abilità; vuota = non l'ha ancora"
+     },
+     "opere": {
+      "type": "integer",
+      "description": "quanti lavori conclusi l'hanno fatta"
      }
     },
     "type": "object",
@@ -37134,7 +37259,10 @@
      "abilita",
      "effetti",
      "risolto",
-     "pronto"
+     "pronto",
+     "maestria",
+     "istanza_id",
+     "opere"
     ]
    },
    "PgRegni": {

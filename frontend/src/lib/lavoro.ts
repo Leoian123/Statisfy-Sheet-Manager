@@ -3,7 +3,11 @@
 import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
 import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
-import { voc } from "./vocabolari.ts";
+import { romano, voc } from "./vocabolari.ts";
+
+/** D696: a che punto è chi lavora in una promessa. Il grado lo alza il Master: quante opere l'hanno fatta glielo dice qui. */
+export const testoMaestria = (p: { maestria: number; opere?: number }) =>
+  [`Maestria ${romano(p.maestria)}`, p.maestria > 1 ? `tempo e fatica divisi per ${p.maestria}` : "", p.opere ? `${p.opere} ${p.opere === 1 ? "opera fatta" : "opere fatte"}` : ""].filter(Boolean).join(" · ");
 
 export type CosaPezzo = PezzoDef["effetti"][number]["cosa"];
 export interface RigaMateriale { oggetto_id: string; quantita: string }

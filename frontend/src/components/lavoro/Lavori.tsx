@@ -7,11 +7,11 @@ import { lavoroApi, type LavoroEsito, type LavoroIntero, type PezzoAlBanco, type
 import { useAppData } from "../../auth/AppData";
 import { testoBreve } from "../../lib/calendario";
 import { n } from "../../lib/format";
-import { copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, primaGliAperti, testoPerche, type SceltaMateriali } from "../../lib/lavoro";
+import { copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, primaGliAperti, testoMaestria, testoPerche, type SceltaMateriali } from "../../lib/lavoro";
 import { altriPortatori, chiavePortatore, daChiave } from "../../lib/oggetti";
 import type { RifPortatore } from "../../lib/portatori";
 import { conferma } from "../../lib/conferma";
-import { voc } from "../../lib/vocabolari";
+import { romano, voc } from "../../lib/vocabolari";
 import type { IstanzaOggetto } from "../../api/types";
 import { oggettiApi } from "../../api/oggetti";
 import { avvisaRichieste } from "../../api/tickets";
@@ -194,6 +194,7 @@ function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
       <div className="lv-testa">
         <b title={p.descrizione || undefined}>{p.nome}</b>
         <span className="small muted" title={p.ausiliarie.length ? `Aiutano: ${p.ausiliarie.join(", ")}` : undefined}>{p.abilita} · {p.statistica}{p.chi.id !== l.chi.id || p.chi.tipo !== l.chi.tipo ? ` · lo fa ${p.chi.nome}` : ""}</span>
+        {p.maestria > 1 && <span className="chip muted" title={testoMaestria(p)}>{romano(p.maestria)}</span>}
         <span className="spacer" />
         {p.cominciato && <span className="lv-punti num" title="Punti fatti finora">{p.punti}</span>}
         {p.qualita && <span className={`chip ${p.punti < 0 ? "bad" : "good"}`}>{p.qualita}</span>}

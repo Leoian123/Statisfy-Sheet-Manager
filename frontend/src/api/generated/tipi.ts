@@ -171,6 +171,13 @@ export interface components {
             /** @description Solo una passiva (D112): la condizione d'uso. L'abilità vale solo mentre chi la possiede agisce usando quella abilità o un suo discendente; vuota = vale sempre. Vale per tutta l'abilità: effetti e modificatori. */
             vale_usando_id?: number | null;
             vale_usando?: components["schemas"]["Breve"] | null;
+            /** @description D697: a quale rarità vale quando un pezzo la dà a un'opera; vuota = non detto */
+            rarita_id: number | null;
+            /** @description Solo una passiva (D698): l'abilità che chi la possiede dà agli oggetti che crea */
+            dona_id: number | null;
+            dona: components["schemas"]["Breve"] | null;
+            /** @description D696: la promessa di cui questa skill è la maestria */
+            maestria_di: string | null;
             /** @description D121: il dato dei comportamenti che lo chiedono; `senza_dato` = quelli che lo chiedono e non ce l'hanno (non agiscono). D120, D122: effetti aggiunti ed eccezioni sugli status che applica chi la possiede. */
             dati?: components["schemas"]["Dati"];
             senza_dato?: string[];
@@ -1190,6 +1197,8 @@ export interface components {
             tipi: components["schemas"]["CatalogoAbilitaTipi"][];
             sfere: components["schemas"]["CatalogoAbilitaSfere"][];
             dei: components["schemas"]["CatalogoAbilitaDei"][];
+            /** @description D697: le rarità fra cui dire quanto vale un'abilità in un'opera */
+            rarita: components["schemas"]["Breve"][];
             x_predefinito: number;
             /** @description D83: i flag di comportamento che una passiva può portare. */
             flag?: components["schemas"]["CatalogoAbilitaFlag"][];
@@ -2768,6 +2777,9 @@ export interface components {
             /** @description vuoto = lo dice la potenza */
             valore: number | null;
             nome: string;
+            /** @description D697: di un'abilità, a quale rarità vale; vuota = pesa quanto chi la fa */
+            rarita_id: number | null;
+            rarita_nome: string | null;
             testo: string;
         };
         /**
@@ -6045,6 +6057,8 @@ export interface components {
             materiali: components["schemas"]["MaterialeDaAvere"][];
             chi: components["schemas"]["ChiLavora"];
             persi: number;
+            /** @description D696: il grado di chi lavora in questa promessa: divide tempo e fatica */
+            maestria: number;
             cominciato: boolean;
             punti: number;
             sotto_zero: boolean;
@@ -6071,6 +6085,9 @@ export interface components {
             difetto_nome: string | null;
             deriva_da_id: number | null;
             deriva_da_nome: string | null;
+            /** @description D696: la skill di chi sa fare questa promessa; vuota finché nessuno l'ha fatta */
+            maestria_id: number | null;
+            maestria_nome: string | null;
             effetti: components["schemas"]["EffettoPezzo"][];
             materiali: components["schemas"]["MaterialeLavoro"][];
             /** @description è servito a un lavoro: non cambia più */
@@ -6120,6 +6137,12 @@ export interface components {
             /** @description l'ambizione dell'opera in cui l'ha fatto con le sue mani */
             risolto: string | null;
             pronto: boolean;
+            /** @description D696: il grado in questa promessa */
+            maestria: number;
+            /** @description la sua maestria fra le abilità; vuota = non l'ha ancora */
+            istanza_id: number | null;
+            /** @description quanti lavori conclusi l'hanno fatta */
+            opere: number;
         };
         PgRegni: {
             pg: components["schemas"]["Breve"];

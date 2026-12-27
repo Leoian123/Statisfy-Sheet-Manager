@@ -1940,6 +1940,13 @@ def _togli_particolarita(db: Session, part: Particolarita) -> bool:
     return bool(tenute)
 
 
+def _firma(db: Session, p: Portatore, maestria: Abilita, dono: Abilita, *, creata_da: int | None) -> Abilita:
+    """D698: la passiva che mette `dono` in ogni oggetto in cui `p` usa quella maestria."""
+    return AB.crea(db, "passiva", AB.nome_libero(db, "passiva", f"Firma di {p.name}: {dono.voce.nome}"),
+                   descrizione=f"Gli oggetti in cui {p.name} usa «{maestria.voce.nome}» hanno «{dono.voce.nome}».",
+                   vale_usando_id=maestria.voce_id, dona_id=dono.voce_id, creata_da=creata_da)
+
+
 def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User, contesto_dio: str | None = None,
                 ticket_id: int | None = None) -> Particolarita:
     """Nuova **specializzazione** (D2, D32, D112): alla chiusura di un ciclo il personaggio riceve **un'abilità del
@@ -1948,6 +1955,8 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     indicato, D11). **Nascendo chiude il ciclo**: i cicli chiusi crescono di uno e **l'istanza resta al grado X**,
     padroneggiata per sempre (D62). Un'istanza chiude un ciclo solo: per la specializzazione successiva si torna ai
     fondamentali (`riapprendi`). Registra il grado a cui è nata e il ciclo che ha chiuso.
+    **La maestria in una promessa (D698)**: ciò che si sceglie passa agli oggetti: al personaggio va la sua firma
+    (`_firma`), la passiva che lo mette in ogni opera con quella promessa.
     Il personaggio riceve l'istanza dell'abilità concessa (`allinea_specializzazioni`). **Se la ha già non nasce una
     seconda volta**, come per ogni altra fonte: la specializzazione nasce lo stesso e il ciclo si chiude.
     **Un nodo dell'albero (D396)**: se l'abilità concessa è una skill che deriva da quella del ciclo (la teoria magica
@@ -1960,6 +1969,8 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     p = portatore_di(db, r)
     data = concedibile(db, abilita_id, ramo_di=a)
     nodo = matura_progresso(data)  # D396: un nodo dell'albero, con i suoi gradi
+    if not nodo and data.dona_id is None and AB.promessa_di(db, a.voce_id) is not None:
+        data = _firma(db, p, a, data, creata_da=chi.id)  # D698: è dell'opera, non di chi la fa
     gia = data.voce_id in {x.abilita_id for x in specializzazioni_di(db, p)}  # D527: un altro ciclo l'ha già data
     if nodo and not gia and rami_liberi(r, x_di(a), len(_figli(db, r))) <= 0:
         raise IstanzaNonValida(f"Questa istanza di «{a.voce.nome}» ha già aperto il suo ramo in questo ciclo: un ramo "
@@ -1987,7 +1998,8 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
 
 
 # oltre a tipo, nome, mech, modificatori. D121: `dati` (il dato dei comportamenti); D120, D122: `aggiunte`, `eccezioni`
-CAMPI_NUOVA = ("descrizione", "alias", "flags", "efficacia", "vale_usando_id", "dati", "aggiunte", "eccezioni")
+CAMPI_NUOVA = ("descrizione", "alias", "flags", "efficacia", "vale_usando_id", "dati", "aggiunte", "eccezioni", "rarita_id",
+               "dona_id")
 
 
 def nuova_valida(db: Session, nuova: Any, *, ramo_di: Abilita | None = None) -> dict:
@@ -2062,6 +2074,9 @@ def specializza_con_nuova(db: Session, r: PgAbilita, nuova: Mapping, *, concessa
     la concede (`specializza`), nella stessa transazione. Se il ciclo non si può chiudere non nasce nulla."""
     madre = _puo_chiudere(db, r)
     chi = _concedente(concessa_da)
+    if nuova.get("vale_usando_id") == madre.voce_id and nuova.get("dona_id") is None \
+            and AB.promessa_di(db, madre.voce_id) is not None:
+        nuova = {**nuova, "vale_usando_id": None}  # D698: vale per chi porta l'oggetto, che quella maestria non la usa
     a = nuova_abilita(db, nuova, creata_da=chi.id, ramo_di=madre)
     return specializza(db, r, a.voce_id, concessa_da=concessa_da, contesto_dio=contesto_dio, ticket_id=ticket_id)
 

@@ -41,6 +41,11 @@ def rarita_di(forza: float) -> int | None:
     return rarita_del_gradino(gradino_potenza(forza) + 1e-9)["id"]
 
 
+def soglia(g: int) -> float:
+    """A11: da che potenza comincia una rarità; è anche il posto di un'abilità che vale quella rarità (D697)."""
+    return _r("lavoro_potenza_soglia") * _r("lavoro_potenza_passo") ** (g - 1)
+
+
 def limite(g: int) -> float:
     """Quanta potenza accoglie un'opera di quell'ambizione: meno della soglia della rarità dopo (A3, D667)."""
     return _r("lavoro_potenza_soglia") * _r("lavoro_potenza_passo") ** g
@@ -209,14 +214,27 @@ def secondi(fatica_: float, regge_: float) -> int:
     return max(1, round(fatica_ / regge_ * _r("lavoro_giornata_ore") * 3600))
 
 
-def durata(fatica_: float, regge_: float) -> int:
-    """Quanto passa in tutto per quella fatica, notti comprese, cominciando riposati."""
+def durata(fatica_: float, regge_: float, passo: float = 1.0) -> int:
+    """Quanto passa in tutto per quella fatica, notti comprese, cominciando riposati. `passo` = quanto tempo chiede ogni punto
+    di fatica: 1 di solito, meno per chi è più veloce che resistente (A34)."""
     giorni = max(0, math.ceil(fatica_ / regge_ - 1e-9) - 1)
-    return giorni * GIORNO + secondi(fatica_ - giorni * regge_, regge_)
+    pieno = secondi(regge_ * passo, regge_) + notte(passo) if giorni else 0
+    return giorni * pieno + secondi((fatica_ - giorni * regge_) * passo, regge_)
 
 
-def notte() -> int:
-    return max(0, round(GIORNO - _r("lavoro_giornata_ore") * 3600))
+def notte(passo: float = 1.0) -> int:
+    """Quanto resta della giornata a chi l'ha finita: chi lavora più in fretta di quanto si stanchi aspetta di più."""
+    return max(0, round(GIORNO - _r("lavoro_giornata_ore") * 3600 * passo))
+
+
+def sconto(percento: float) -> float:
+    """A34: per quanto si divide un costo. Un malus non lo porta mai a zero."""
+    return max(1.0, percento) / 100
+
+
+def velocita(percento: float, statistica: float) -> float:
+    """A34: la velocità di chi lavora, con la statistica del pezzo."""
+    return percento + max(0.0, statistica) / _r("lavoro_velocita_statistica")
 
 
 # ---------------------------------------------------------------- ciò che ne esce (A7–A11, A22)

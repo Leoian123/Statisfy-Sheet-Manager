@@ -102,6 +102,10 @@ class AbilitaDef(Forma):
                                        "chi la possiede agisce usando quella abilità o un suo discendente; vuota = "
                                        "vale sempre. Vale per tutta l'abilità: effetti e modificatori.")
     vale_usando: Breve | None = forse()
+    rarita_id: int | None = campo("D697: a quale rarità vale quando un pezzo la dà a un'opera; vuota = non detto")
+    dona_id: int | None = campo("Solo una passiva (D698): l'abilità che chi la possiede dà agli oggetti che crea")
+    dona: Breve | None
+    maestria_di: str | None = campo("D696: la promessa di cui questa skill è la maestria")
     dati: Dati = forse("D121: il dato dei comportamenti che lo chiedono; `senza_dato` = quelli che lo chiedono e "
                        "non ce l'hanno (non agiscono). D120, D122: effetti aggiunti ed eccezioni sugli status che "
                        "applica chi la possiede.")
@@ -208,6 +212,7 @@ class CatalogoAbilita(Forma):
     tipi: list[CatalogoAbilitaTipi]
     sfere: list[CatalogoAbilitaSfere]
     dei: list[CatalogoAbilitaDei]
+    rarita: list[Breve] = campo("D697: le rarità fra cui dire quanto vale un'abilità in un'opera")
     x_predefinito: int
     flag: list[CatalogoAbilitaFlag] = forse("D83: i flag di comportamento che una passiva può portare.")
     potenza_c_predefinita: int = forse("D67: ciò che l'editor propone per `c`, e per quali gradi e Fedi il server "

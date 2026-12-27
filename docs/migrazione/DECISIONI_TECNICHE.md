@@ -3982,6 +3982,49 @@ Realizza **D695**; precisa D541-T e usa D382, D472 e D592. Revisione `0165`: tre
 
 ---
 
+## D696-T — La maestria in una promessa è una skill
+
+Realizza **D696**; usa D66, D139 e D412. Revisione `0166`: `pezzo.maestria_id` e due derivate.
+
+- **È una skill del catalogo come le altre**, indicata dal pezzo: istanza, grado, percentuale, richiesta al X e specializzazione c'erano già
+  (`app/maestria.py`). Nasce da sola, con il nome del pezzo e la categoria del suo mestiere, la prima volta che qualcuno ci riesce.
+- **La riceve chi riesce nel pezzo**, a mano o con la ricetta, al grado I. Da lì la alza il Master (D66): accanto al grado si legge in quante opere l'ha fatta.
+- **Tempo e fatica hanno due sconti separati** (A34): «Velocità nel lavoro» e «Tenuta nel lavoro», derivate del catalogo a cui aggiungono abilità, talenti,
+  status ed equipaggiamento con i modificatori di sempre. La statistica del pezzo dà velocità; la Vitalità c'era già in quanto si regge in un giorno.
+- **Chi è più veloce che resistente finisce prima la giornata e aspetta di più**: la notte comincia quando non ce la fa più.
+- *Test.* `tests/test_maestria.py`.
+
+---
+
+## D697-T — Quanto vale un'abilità in un'opera
+
+Realizza **D697**; mette nel programma ciò che A11 diceva già. Revisione `0166`: `abilita.rarita_id`.
+
+- **Il posto è la potenza a cui comincia quella rarità** (A11), qualità esclusa. Non scende quando il bottone riduce le promesse per farle stare.
+- **Se il pezzo dà anche un numero**, il numero segue solo il resto della potenza: mettere un'abilità non alza il danno.
+- **Un'abilità senza rarità pesa ancora quanto chi la mette**: niente si blocca, e il Master la completa quando vuole.
+- *Da confermare.* Un pezzo che non dà niente, o solo un requisito, costa quanto l'ambizione dell'opera, come prima. L'alternativa è il costo più basso: si cambia
+  in una riga (`lavoro._sforzo`).
+- *Test.* `tests/test_maestria.py`.
+
+---
+
+## D698-T — Il dono agli oggetti
+
+Realizza **D698**; usa D112, D113 e D448. Revisione `0166`: `abilita.dona_id`, solo per una passiva.
+
+- **Un pezzo nuovo della grammatica, uno solo**: che cosa una passiva dà agli oggetti che crea chi la possiede. Quando, lo dice la condizione d'uso che c'era già:
+  vuota = ogni opera; con la maestria o con un mestiere = solo i pezzi fatti così.
+- **La firma si scrive da sé**: chiuso il ciclo di una maestria, il personaggio riceve una passiva che dà agli oggetti l'abilità scelta. Se il Master sceglie già una
+  passiva con un dono, vale quella.
+- **Con la ricetta le copie sono uguali per tutti, tranne quelle di chi ha un dono**: la sua è un'opera a parte, con il suo nome, e le successive sono la stessa.
+- *Da confermare.* Il dono non conta nel limite (D648) e nemmeno nella rarità dell'oggetto: il Master la può alzare quando conferma. L'alternativa è contarlo nella
+  rarità; si cambia in un punto (`lavoro._rarita`).
+- *Limite.* Gli oggetti già fatti non cambiano (D263).
+- *Test.* `tests/test_maestria.py`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

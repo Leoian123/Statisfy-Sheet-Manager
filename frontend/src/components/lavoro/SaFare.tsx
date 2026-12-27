@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroEsito, type SaFare as Sapere, type SezPezzi } from "../../api/lavoro";
 import { conferma } from "../../lib/conferma";
-import { mancano, nomeCome, tempoRicetta } from "../../lib/lavoro";
+import { mancano, nomeCome, tempoRicetta, testoMaestria } from "../../lib/lavoro";
 import type { RifPortatore } from "../../lib/portatori";
+import { romano } from "../../lib/vocabolari";
 import { altezza } from "../catalogo/Comuni";
 import { Finestra } from "../oggetti/GestioneOggetti";
 import { SceltaRicerca } from "../SceltaRicerca";
@@ -82,8 +83,8 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
         <div className="lv-passaggi scroll-y" style={altezza("120px")}>
           {s.pezzi.map((p) => (
             <span key={p.conoscenza_id} className={`chip ${p.pronto ? "good" : "muted"}`}
-                  title={[p.abilita, ...p.effetti, p.pronto ? "Lo mette in ogni opera senza tirare" : "Lo conosce, ma non è ancora del mestiere: lo lavora a mano", p.da ? `Insegnato da ${p.da}` : "", p.risolto ? `Riuscito a mano in un'opera ${p.risolto}` : ""].filter(Boolean).join("\n")}>
-              {p.nome}{master && <button type="button" className="lv-togli" aria-label={`Togli ${p.nome}`} onClick={() => togli(p.conoscenza_id, p.nome)}>✕</button>}
+                  title={[p.abilita, ...p.effetti, testoMaestria(p), p.pronto ? "Lo mette in ogni opera senza tirare" : "Lo conosce, ma non è ancora del mestiere: lo lavora a mano", p.da ? `Insegnato da ${p.da}` : "", p.risolto ? `Riuscito a mano in un'opera ${p.risolto}` : ""].filter(Boolean).join("\n")}>
+              {p.nome} {romano(p.maestria)}{master && <button type="button" className="lv-togli" aria-label={`Togli ${p.nome}`} onClick={() => togli(p.conoscenza_id, p.nome)}>✕</button>}
             </span>
           ))}
         </div>

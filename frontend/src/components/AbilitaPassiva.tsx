@@ -1,9 +1,9 @@
 /* I pezzi dell'editor di un'abilità che servono in più posti (D112): il campo «Vale usando» di un'abilità passiva e il
    modulo compatto con cui si crea un'abilità passiva o attiva senza passare da Mondo → Abilità (chiudendo un ciclo:
    nasce nel catalogo e la specializzazione la concede, in un solo gesto). Nessuna regola qui: decide il server. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AbilitaDef, CatalogoAbilita, TipoAbilita } from "../api/abilita";
-import { tipoBreve, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicarica, dettaglio, norm, possibiliCondizioni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
+import { tipoBreve, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicarica, dettaglio, norm, possibiliCondizioni, possibiliDoni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
 import type { BozzaModificatore } from "../lib/modificatori";
 import { concedibiliDaSpecializzazione } from "../lib/pgAbilita";
 import { Scelte } from "./catalogo/Comuni";
@@ -34,6 +34,22 @@ export function CampoValeUsando({ value, onChange, abilita, propria, disabled, i
   );
 }
 
+/** D698: ciò che una passiva dà agli oggetti che crea chi la possiede. Quando, lo dice «Vale usando». */
+export function CampoDono({ value, onChange, abilita, propria, disabled, id = "ab-dono" }: {
+  value: number | null; onChange: (id: number | null) => void; abilita: AbilitaDef[]; propria?: number | null; disabled?: boolean; id?: string;
+}) {
+  return (
+    <div className="field ab-largo">
+      <label className="label" htmlFor={id}
+             title="Ogni opera di chi possiede questa abilità ha anche quella scelta qui, senza occupare posto. Con «Vale usando»: solo le opere in cui ha usato quell'abilità, un mestiere o la maestria in una promessa">Agli oggetti che crea</label>
+      <select className="input" id={id} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+        <option value="">— niente —</option>
+        {possibiliDoni(abilita, propria ?? null, value).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+      </select>
+    </div>
+  );
+}
+
 /** Gli avvisi (non errori: si salva lo stesso) di un'abilità passiva: un effetto «quando vieni colpito» con una
  *  condizione d'uso (D112); un effetto «al lancio» senza condizione, che si aggiunge a ogni azione (D115); uno scudo o
  *  un salvavita senza ricarica, che torna intero subito dopo ogni uso (D119, §13.1). Quelli sui modificatori li
@@ -58,8 +74,13 @@ export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m
   const t = norm(cerca);
   const visibili = tutte.filter((a) => !t || [a.nome, ...a.alias, a.descrizione].some((x) => norm(x).includes(t)));
   const scelta = cat.abilita.find((a) => a.id === abilitaId) ?? null;
+  // D698: chiudendo la maestria in una promessa ciò che si sceglie va agli oggetti: a usarlo è chi li porta
+  const promessa = cat.abilita.find((a) => a.id === ramoDi)?.maestria_di ?? null;
+  const daTogliere = promessa != null && m.vale_usando_id === ramoDi;
+  useEffect(() => { if (daTogliere) set({ vale_usando_id: null }); }, [daTogliere]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack">
+      {promessa != null && <p className="hint" role="note">È la maestria in «{promessa}»: l'abilità che scegli passa a ogni oggetto in cui la mette, e solo ai suoi. Il personaggio riceve la firma che la dà.</p>}
       <div className="seg" role="group" aria-label="Quale abilità concede">
         <button type="button" aria-pressed={via === "ramo"} disabled={disabled} onClick={() => onVia("ramo")}>Un'abilità del catalogo</button>
         <button type="button" aria-pressed={via === "nuova"} disabled={disabled} onClick={() => onVia("nuova")}>Un'abilità nuova</button>
@@ -119,6 +140,7 @@ export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disa
       {m.tipo === "passiva" && (
         <CampoValeUsando id={`${id}-usando`} value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita} disabled={disabled} />
       )}
+      {m.tipo === "passiva" && <CampoDono id={`${id}-dono`} value={m.dona_id} onChange={(dona_id) => set({ dona_id })} abilita={cat.abilita} disabled={disabled} />}
       <div className="field ab-largo">
         <span className="label">Effetti</span>
         <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint={m.tipo === "attiva" || m.tipo === "skill" ? "skill" : "passiva"} />
