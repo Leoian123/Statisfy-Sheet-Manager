@@ -9,7 +9,7 @@ import { gestoApi, type AbilitaGesto, type Applicato, type ListaEntita, type Sti
 import type { Risposte } from "../../api/generated/tipi";
 import type { Character } from "../../api/types";
 import { durataCirca } from "../../lib/format";
-import { alterna, chiaveEntita, copieDaScegliere, latoProposto, serveBersaglio, testoFascia, testoStima, type BersaglioGesto, type LatoAbilita } from "../../lib/gesto";
+import { alterna, chiaveEntita, copieDaScegliere, latoProposto, nomeCopia, serveBersaglio, testoFascia, testoStima, type BersaglioGesto, type LatoAbilita } from "../../lib/gesto";
 import { fermaPerRicarica, quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import type { Definizione } from "../../api/improvvisati";
 import { ComponiImprovvisato } from "./ComponiImprovvisato";
@@ -229,7 +229,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
             <div className="ua-row"><span className="label">Su quale oggetto</span>
               <select className="input" aria-label="Su quale oggetto" value={copia} onChange={(e) => setCopia(e.target.value)}>
                 <option value="">{copieDaScegliere(copie, ab.id).length ? "Scegli…" : "Non ha altri oggetti con sé"}</option>
-                {copieDaScegliere(copie, ab.id).map((c) => <option key={c.id} value={c.id}>{c.nome}{c.quantita > 1 ? ` ×${c.quantita} (ne prende una)` : ""} · n. {c.id}</option>)}
+                {copieDaScegliere(copie, ab.id).map((c) => <option key={c.id} value={c.id}>{nomeCopia(c)}</option>)}
               </select>
             </div>
           )}

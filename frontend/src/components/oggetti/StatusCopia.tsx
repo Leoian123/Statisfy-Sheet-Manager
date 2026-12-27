@@ -1,6 +1,6 @@
-/* Gli status messi su una copia sola (D714), solo Master: una trappola fra le pagine di quel libro, la maledizione di quella
-   spada. Lo status non fa nulla all'oggetto: ciò che concede va a chi quella copia la ha, la indossa o la studia, e lo si
-   scrive in Catalogo → Status. Qui si dice quanto è nascosto e quanto dura. */
+/* Gli status messi su una copia sola (D714, D715), solo Master: una trappola fra le pagine di quel libro, la maledizione di
+   quella spada. Valgono le regole di ogni status (accumuli, soglia, combinazioni). Ciò che concedono va a chi quella copia la
+   ha, la indossa o la studia, e lo si scrive in Catalogo → Status. Qui si dice anche quanto sono nascosti. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import { oggettiApi } from "../../api/oggetti";
@@ -11,6 +11,7 @@ import { durataBreve } from "../../lib/missioni";
 import { occultaDa, testoOcculta } from "../../lib/oggetti";
 import { DurataCampo } from "../missioni/Pezzi";
 import { SceltaRicerca } from "../SceltaRicerca";
+import { RivelaA } from "../visione/RivelaA";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
 import { Finestra, type DopoGesto } from "./GestioneOggetti";
@@ -41,6 +42,8 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
   const [durata, setDurata] = useState<number | null | undefined>(null);
   const [modo, setModo] = useState<Modo>("nessuno");
   const [n, setN] = useState("");
+  const [stack, setStack] = useState("1");
+  const [valore, setValore] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -49,13 +52,18 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
     return () => { vivo = false; };
   }, []);
   // prima quelli che da una copia fanno qualcosa
-  const daCopia = (s: Def) => [...s.concessioni, ...s.concessioni_ereditate].some((c) => c.vale_se);
+  const daCopia = (s: Def) => [...s.concessioni, ...s.concessioni_ereditate].some((c) => c.vale_se) || !!s.soglia || !!s.alla_scadenza;
   const opzioni = useMemo(() => (defs ?? []).map((s) => ({ value: String(s.id), nome: s.nome, dettaglio: s.descrizione || undefined, gruppo: daCopia(s) ? "Fanno qualcosa da un oggetto" : "Gli altri" }))
     .sort((a, b) => a.gruppo.localeCompare(b.gruppo) || a.nome.localeCompare(b.nome, "it")), [defs]);
   const def = defs?.find((s) => String(s.id) === status);
   const occulta = occultaDa(modo, n);
-  const guasto = !def ? "" : durata === undefined ? "La durata non è scritta bene." : occulta === undefined ? "La Lettura che serve è un intero da 1 in su." : "";
+  const nStack = Number(stack), nValore = valore.trim() === "" ? 0 : Number(valore.replace(",", "."));
+  const guasto = !def ? "" : !Number.isInteger(nStack) || nStack < 1 ? "Gli accumuli sono un intero da 1 in su." : !Number.isFinite(nValore) ? "L'intensità è un numero." : durata === undefined ? "La durata non è scritta bene." : occulta === undefined ? "La Lettura che serve è un intero da 1 in su." : "";
 
+  function scegli(v: string) {
+    setStatus(v);
+    setDurata(defs?.find((s) => String(s.id) === v)?.durata_suggerita_s ?? null);
+  }
   async function fai(gesto: () => Promise<Risposte["OggettiStatusEsito"]>, testo: string) {
     setBusy(true); setErr(null);
     try {
@@ -69,8 +77,8 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
   }
   async function metti() {
     if (!def || guasto || durata === undefined || occulta === undefined) return;
-    if (await fai(() => oggettiApi.mettiStatus(copia, { status_id: def.id, ...(durata ? { durata_s: durata } : {}), occulta }), `«${def.nome}» è su «${istanza.nome}».`)) {
-      setStatus(""); setDurata(null);
+    if (await fai(() => oggettiApi.mettiStatus(copia, { status_id: def.id, ...(durata ? { durata_s: durata } : {}), stack: nStack, valore: nValore, occulta }), `«${def.nome}» è su «${istanza.nome}».`)) {
+      setStatus(""); setDurata(null); setStack("1"); setValore("");
     }
   }
   return (
@@ -79,15 +87,16 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
       <button type="button" className="btn" onClick={chiudi}>Chiudi</button>
       <button type="button" className="btn primary" disabled={busy || !def || !!guasto} onClick={metti}>Metti</button>
     </>}>
-      <p className="small muted ogg-testo">Vale solo per questa copia{copia === istanza.id && istanza.quantita > 1 ? `: ne prende una delle ${istanza.quantita} della pila` : ""}. All'oggetto non fa niente: ciò che concede va a chi lo ha, lo indossa o lo studia.</p>
+      <p className="small muted ogg-testo">Vale solo per questa copia{copia === istanza.id && istanza.quantita > 1 ? `: ne prende una delle ${istanza.quantita} della pila` : ""}. Ciò che lo status concede va a chi ha, indossa o studia l'oggetto.</p>
       {righe.length > 0 && (
         <ul className="md-righe scroll-y" style={{ maxHeight: 200 }}>
           {righe.map((r) => (
             <li key={r.id} className="md-riga">
-              <b className="small" title={r.descrizione || undefined}>{r.nome}</b>
-              <span className="xs muted">{r.durata_s != null ? `ancora ${durataBreve(r.durata_s)}` : "finché non lo togli"}{r.messo_da ? ` · messo da ${r.messo_da}` : ""} · {testoOcculta(r)}</span>
-              {r.occulta !== 0 && <button type="button" className="btn ghost tv-mini" disabled={busy} title="Da adesso lo vede chiunque abbia questa copia" onClick={() => fai(() => oggettiApi.cambiaStatus(r.id, { occulta: 0 }), `«${r.nome}»: ora si vede.`)}>Rivela</button>}
+              <b className="small" title={r.descrizione || undefined}>{r.nome}{r.stack > 1 ? ` ×${r.stack}` : ""}{r.valore ? ` (${r.valore.toLocaleString("it-IT")})` : ""}</b>
+              <span className="xs muted">{r.finche_origine ? "finché chi l'ha messo lo mantiene" : r.durata_s != null ? `ancora ${durataBreve(r.durata_s)}` : "finché non lo togli"}{r.messo_da ? ` · messo da ${r.messo_da}` : ""} · {testoOcculta(r)}</span>
+              {r.occulta !== 0 && <button type="button" className="btn ghost tv-mini" disabled={busy} title="Da adesso lo vede chiunque abbia questa copia" onClick={() => fai(() => oggettiApi.cambiaStatus(r.id, { occulta: 0 }), `«${r.nome}»: ora si vede.`)}>Mostra a tutti</button>}
               {r.occulta !== null && <button type="button" className="btn ghost tv-mini" disabled={busy} title="Da adesso non se ne accorge nessuno" onClick={() => fai(() => oggettiApi.cambiaStatus(r.id, { occulta: null }), `«${r.nome}»: ora è nascosto.`)}>Nascondi</button>}
+              {r.occulta !== 0 && <RivelaA dato={{ tipo: "status", id: r.id, nome: r.nome }} />}
               <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${r.nome}`} title="Togli" onClick={() => fai(() => oggettiApi.togliStatus(r.id), `«${r.nome}» tolto.`)}>✕</button>
             </li>
           ))}
@@ -96,11 +105,19 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
       <div className="ogg-campi">
         <div className="field">
           <label className="label">Status</label>
-          <SceltaRicerca label="Quale status" placeholder={defs ? "Cerca uno status…" : "Carico…"} value={status} opzioni={opzioni} onChange={setStatus} />
+          <SceltaRicerca label="Quale status" placeholder={defs ? "Cerca uno status…" : "Carico…"} value={status} opzioni={opzioni} onChange={scegli} />
         </div>
         <div className="field">
           <label className="label" htmlFor="sc-durata" title="Passa con il tempo di chi ha la copia">Quanto dura</label>
-          <DurataCampo id="sc-durata" valore={durata ?? null} placeholder="sempre" onChange={setDurata} />
+          <DurataCampo key={status} id="sc-durata" valore={durata ?? null} placeholder="sempre" onChange={setDurata} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="sc-stack" title="Se ce l'ha già, si sommano">Accumuli</label>
+          <input className="input num md-val" id="sc-stack" inputMode="numeric" value={stack} onChange={(e) => setStack(e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="sc-valore">Intensità</label>
+          <input className="input num md-val" id="sc-valore" inputMode="decimal" placeholder="0" value={valore} onChange={(e) => setValore(e.target.value)} />
         </div>
         <div className="field">
           <label className="label" htmlFor="sc-occ" title="Chi ha la copia lo vede prima di aprirla, indossarla o studiarla">Chi se ne accorge</label>

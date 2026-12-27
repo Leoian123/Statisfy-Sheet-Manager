@@ -483,7 +483,7 @@ def test_combination_request_when_the_master_applies_outside_a_fight(client, mas
     assert t["id"] == out["richieste"][0] and t["autore_tipo"] == "sistema" and "Kelvin" in t["title"]
     regola_id = t["contenuto"]["alternative"][0]["regola_id"]
     assert t["contenuto"] == {
-        "pg_id": 1, "npc_id": None, "creatura_id": None, "scontro_id": None, "combattente_id": None, "in_arrivo_id": gelo,
+        "pg_id": 1, "npc_id": None, "creatura_id": None, "copia_id": None, "scontro_id": None, "combattente_id": None, "in_arrivo_id": gelo,
         "alternative": [{"regola_id": regola_id, "presente_id": bruciatura, "risultato_id": stordito}],
         "presente_id": bruciatura, "risultato_id": stordito, "regola_id": None, "durata_s": None, "valore": 0.0}
     assert dai(client, master, "Gelo", durata_s=6)["richieste"] == []  # la stessa richiesta, ancora aperta, non si ripete

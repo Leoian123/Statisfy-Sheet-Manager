@@ -21,6 +21,8 @@ from sqlalchemy.sql import operators
 MODELLI: dict[str, type] = {}  # tipo → classe («pg» → Character); lo riempie `registra`, dai modelli
 TIPO: dict[type, str] = {}
 _PORTATORE: list[Table] = []  # la tabella `portatore`
+_COPIE: list[type] = []  # la classe delle copie degli oggetti, che portano i loro status (D661, D715)
+COPIA = "copia"
 
 _INFO = "statisfy_portatori"  # nella `info` della sessione: {portatore_id: (tipo, id)}
 
@@ -28,14 +30,16 @@ _INFO = "statisfy_portatori"  # nella `info` della sessione: {portatore_id: (tip
 # ---------------------------------------------------------------- da portatore_id all'id e ritorno
 
 def _carica(session: Session) -> dict[int, tuple[str, int]]:
-    righe = union_all(*(select(m.__table__.c.portatore_id, literal(t), m.__table__.c.id) for t, m in MODELLI.items()))
+    righe = union_all(*(select(m.__table__.c.portatore_id, literal(t), m.__table__.c.id) for t, m in MODELLI.items()),
+                      *(select(m.__table__.c.suo_portatore_id, literal(COPIA), m.__table__.c.id)
+                        .where(m.__table__.c.suo_portatore_id.is_not(None)) for m in _COPIE))
     mappa = {pid: (tipo, i) for pid, tipo, i in session.connection().execute(righe)}
     session.info[_INFO] = mappa
     return mappa
 
 
 def chi_e(session: Session, portatore_id: int | None) -> tuple[str, int] | None:
-    """(tipo, id) di un portatore; None se non c'è."""
+    """(tipo, id) di un portatore; None se non c'è. Il tipo di una copia è `COPIA`: porta status e nient'altro."""
     if portatore_id is None:
         return None
     mappa = session.info.get(_INFO)
@@ -152,6 +156,29 @@ def registra(portatore: Table, **modelli: type) -> None:
         event.listen(cls, "after_delete", _eliminato)
 
 
+def registra_copie(cls: type) -> None:
+    """La classe delle copie degli oggetti (dai modelli, una volta): tolta una copia se ne va la sua riga, con gli status."""
+    _COPIE[:] = [cls]
+    event.listen(cls, "after_delete", _copia_eliminata)
+
+
+def di_una_copia(session: Session, copia) -> int:
+    """La riga `portatore` di una copia, che nasce con il suo primo status (D661, D715)."""
+    if copia.suo_portatore_id is None:
+        copia.suo_portatore_id = session.connection().execute(
+            insert(_PORTATORE[0]).values(tipo=COPIA)).inserted_primary_key[0]
+        session.flush()
+        if _INFO in session.info:
+            session.info[_INFO][copia.suo_portatore_id] = (COPIA, copia.id)
+    return copia.suo_portatore_id
+
+
+def _copia_eliminata(_mapper, conn, o) -> None:
+    if o.suo_portatore_id is not None:
+        t = _PORTATORE[0]
+        conn.execute(t.delete().where(t.c.id == o.suo_portatore_id))
+
+
 @event.listens_for(Session, "before_flush")
 def _prima_del_flush(session: Session, _ctx, _istanze) -> None:
     nuovi = list(session.new)
@@ -183,6 +210,8 @@ def _eliminato(_mapper, conn, o) -> None:
     t = _PORTATORE[0]
     for fn in PRIMA_DI_ELIMINARE:
         fn(conn, o.portatore_id)
+    for c in (m.__table__.c for m in _COPIE):  # le sue copie se ne vanno con lui: anche ciò che portano
+        conn.execute(t.delete().where(t.c.id.in_(select(c.suo_portatore_id).where(c.portatore_id == o.portatore_id))))
     conn.execute(t.delete().where(t.c.id == o.portatore_id))
 
 

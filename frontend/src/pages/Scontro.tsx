@@ -183,7 +183,7 @@ export function Scontro() {
 
       <div className="b1-layout">
         <BattleB1 battle={b} busy={busy} actor={actor} sel={sel} setSel={setSel} canEnd={canEnd}
-          onAct={(ab, tg, tiri, forza, nodi, grado, stordire) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
+          onAct={(ab, tg, tiri, forza, nodi, grado, stordire, oggetto) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire, oggetto)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onImprovvisa={(d, tg, tiri, forza) => actor ? run(() => battleApi.actImp(b.id, b.version, actor.id, d, tg, tiri, forza)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onChiediImp={(d, tg) => actor ? run(() => battleApi.chiediImp(b.id, actor.id, d, tg)).then((r) => {
@@ -198,7 +198,7 @@ export function Scontro() {
           focus={focused ? focused.id : null}
           onFocus={(id) => { setFocus((f) => (f === id && tabOn === "det" ? null : id)); setTab("det"); }}
           reazioni={windows.length ? windows.map((w) => (
-            <ReactionPrompt key={w.id} battle={b} w={w} busy={busy} onReact={(f, a, ab) => run(() => battleApi.react(b.id, b.version, f, a, ab))} />
+            <ReactionPrompt key={w.id} battle={b} w={w} busy={busy} onReact={(f, a, ab, oggetto) => run(() => battleApi.react(b.id, b.version, f, a, ab, [], oggetto))} />
           )) : undefined}
           ultimo={ultimoNode} />
 

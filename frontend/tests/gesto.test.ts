@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alterna, chiaveEntita, copieDaScegliere, latoProposto, serveBersaglio, testoFascia, testoStima } from "../src/lib/gesto.ts";
+import { alterna, chiaveEntita, copieDaScegliere, nomeCopia, latoProposto, serveBersaglio, testoFascia, testoStima } from "../src/lib/gesto.ts";
 
 test("D224: il lato proposto segue l'abilità; per «qualsiasi» un PG sta con chi agisce", () => {
   assert.equal(latoProposto("creatura", "nemico"), "nemico");
@@ -46,4 +46,9 @@ test("D714: un'abilità su un oggetto non chiede un bersaglio, e l'oggetto che s
   assert.equal(serveBersaglio("oggetto"), false);
   assert.deepEqual(copieDaScegliere([{ id: 3 }, { id: 4 }], "ogg:3"), [{ id: 4 }]);
   assert.equal(copieDaScegliere([{ id: 3 }, { id: 4 }], "ist:3").length, 2);
+});
+
+test("D715: due copie uguali si distinguono, e di una pila si dice che se ne prende una", () => {
+  assert.equal(nomeCopia({ id: 7, nome: "Corona", quantita: 1 }), "Corona · n. 7");
+  assert.equal(nomeCopia({ id: 8, nome: "Corona", quantita: 3 }), "Corona ×3 (ne prende una) · n. 8");
 });

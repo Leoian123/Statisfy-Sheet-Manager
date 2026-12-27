@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `conoscenza`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `esemplare_mossa`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_forza`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `materiale_riga`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_insegna`, `oggetto_istanza`, `oggetto_istanza_status`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_compagno`, `routine_esito`, `routine_esito_bottino`, `routine_esito_preda`, `routine_esito_risorsa`, `routine_esito_uso`, `routine_passo`, `routine_passo_pet`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_mossa`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `terreno_branco`, `terreno_caccia`, `terreno_specie`, `terreno_vinte`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
+Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `conoscenza`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `esemplare_mossa`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_forza`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `materiale_riga`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_insegna`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_compagno`, `routine_esito`, `routine_esito_bottino`, `routine_esito_preda`, `routine_esito_risorsa`, `routine_esito_uso`, `routine_passo`, `routine_passo_pet`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_mossa`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `terreno_branco`, `terreno_caccia`, `terreno_specie`, `terreno_vinte`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
 
 ## `abilita`
 
@@ -1692,34 +1692,16 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `cariche_spese` | INTEGER | no | 0 |  |
 | `ricarica_s` | FLOAT | sì |  |  |
 | `created_at` | DATETIME | sì | '' |  |
+| `suo_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
 
 - CHECK `ck_oggetto_istanza_alternativa`: `alternativa IS NULL OR alternativa >= 1`
 - CHECK `ck_oggetto_istanza_cariche_spese`: `cariche_spese >= 0`
 - CHECK `ck_oggetto_istanza_durabilita`: `durabilita IS NULL OR durabilita >= 0`
 - CHECK `ck_oggetto_istanza_quantita`: `quantita >= 1`
 - CHECK `ck_oggetto_istanza_ricarica_s`: `ricarica_s IS NULL OR ricarica_s > 0`
+- UNIQUE `uq_oggetto_istanza_suo_portatore_id`: `suo_portatore_id`
 - INDEX `ix_oggetto_istanza_oggetto_id`: `oggetto_id`
 - INDEX `ix_oggetto_istanza_portatore_id`: `portatore_id`
-
-## `oggetto_istanza_status`
-
-| Colonna | Tipo | Vuota | Predefinito | Chiave |
-|---|---|---|---|---|
-| `id` | INTEGER | no |  | PK |
-| `copia_id` | INTEGER | no |  | → `oggetto_istanza.id` ON DELETE CASCADE |
-| `status_id` | INTEGER | no |  | → `status.voce_id` |
-| `durata_s` | INTEGER | sì |  |  |
-| `occulta` | INTEGER | sì |  |  |
-| `messo_da_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
-| `origine_abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
-| `applicata_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
-| `applicata_at` | DATETIME | sì | '' |  |
-
-- CHECK `ck_oggetto_istanza_status_durata`: `durata_s IS NULL OR durata_s >= 1`
-- CHECK `ck_oggetto_istanza_status_occulta`: `occulta IS NULL OR occulta >= 0`
-- INDEX `ix_oggetto_istanza_status_copia_id`: `copia_id`
-- INDEX `ix_oggetto_istanza_status_messo_da_id`: `messo_da_id`
-- INDEX `ix_oggetto_istanza_status_status_id`: `status_id`
 
 ## `oggetto_parte`
 
@@ -2055,7 +2037,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `id` | INTEGER | no |  | PK |
 | `tipo` | VARCHAR(10) | no |  |  |
 
-- CHECK `ck_portatore_tipo`: `tipo IN ('pg', 'npc', 'creatura')`
+- CHECK `ck_portatore_tipo`: `tipo IN ('pg', 'npc', 'creatura', 'copia')`
 
 ## `porzione`
 
@@ -3373,6 +3355,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `polarita` | VARCHAR(8) | sì |  |  |
 | `tipo_danno_voce_id` | INTEGER | sì |  | → `voce.id` |
 | `visibile_al_giocatore` | BOOLEAN | no | 1 |  |
+| `occulta` | INTEGER | sì |  |  |
 | `scatto_s` | INTEGER | no | 0 |  |
 | `veicolo` | VARCHAR(8) | sì |  |  |
 | `usata_da_portatore_id` | INTEGER | sì |  | → `portatore.id` ON DELETE SET NULL |
@@ -3389,6 +3372,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - CHECK `ck_status_istanza_blocco_rami`: `blocco_rami IS NULL OR (blocco_abilita_id IS NOT NULL AND blocco_rami >= 0 AND blocco_rami <= 1)`
 - CHECK `ck_status_istanza_durata`: `durata_s IS NULL OR durata_s >= 1`
 - CHECK `ck_status_istanza_finche_origine`: `finche_origine = 0 OR durata_s IS NULL`
+- CHECK `ck_status_istanza_occulta`: `occulta IS NULL OR occulta >= 1`
 - CHECK `ck_status_istanza_polarita`: `polarita IS NULL OR polarita IN ('buono', 'cattivo', 'neutro')`
 - CHECK `ck_status_istanza_stack`: `stack >= 1`
 - CHECK `ck_status_istanza_veicolo`: `veicolo IS NULL OR veicolo IN ('mano', 'abilita', 'sistema')`

@@ -217,7 +217,7 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
 - **R-4, seconda parte (27/12, revisione 0174): i branchi, i pet e i compagni** (D710, D711). Scelte 6066–6072. Restano l'ecosistema fra i terreni e il viaggio, con
   la mappa (D709, D710), e le trappole su una copia sola (D661).
 - **Fatto (27/12, revisione 0176): le trappole su una copia sola** (D714, D714-T). Uno status sulla copia, un'abilità che agisce su un oggetto, chi se ne accorge, la copia
-  nel passo. Scelte 6073–6078. Restano le due cose che aspettano la mappa.
+  nel passo. Scelte 6073–6078. Precisate da D715 (revisione 0177): su un oggetto uno status segue le regole di ogni status, anche in uno scontro. Restano le due cose che aspettano la mappa.
 
 ## 8. Le prede (R-4): domande per l'autore (27/12) — risposte in D706 e D707
 

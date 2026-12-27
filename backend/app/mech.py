@@ -52,11 +52,11 @@ REACTIVE_EVENTS = {"quando_colpito", "quando_colpisce", "uccide", "muore", "mort
 EVENTI_FUORI = ("scambio_concluso",)
 # D378: «pet» = i propri pet (gli esemplari legati a chi usa l'abilità e con lui; con il comportamento «comanda le
 # evocazioni» anche le sue evocazioni): le abilità di comando (D351)
-# D714: «oggetto» = una copia che chi usa l'abilità ha con sé: le si mette o le si toglie uno status, fuori dagli scontri
+# D714: «oggetto» = una copia che chi usa l'abilità ha con sé: si toccano i suoi status, dentro e fuori dagli scontri (D715)
 SIDES = {"se": "Sé stesso", "alleato": "Alleato", "nemico": "Nemico", "qualsiasi": "Chiunque", "pet": "I propri pet",
          "oggetto": "Un oggetto"}
 SU_OGGETTO = "oggetto"
-OP_SU_OGGETTO = ("status_applica", "status_rimuovi")  # ciò che si fa a una copia
+OP_SU_OGGETTO = ("status_applica", "status_rimuovi", "status_consuma", "dispel")  # ciò che si fa a una copia: porta status e basta
 SHAPES = {"singolo": "Singolo", "area": "Area", "catena": "Catena", "casuale": "Casuali", "tutti": "Tutti"}
 REACH = {"mischia": "Mischia", "distanza": "Distanza", "a_vista": "A vista (nessun limite di portata)"}
 OPS = {
@@ -525,19 +525,17 @@ def agisce_su_oggetto(mech: dict | None) -> bool:
 
 
 def _errori_su_oggetto(m: Mech, e: Effetto) -> list[str]:
-    """Un effetto su un oggetto (D714) mette o toglie uno status, appena si usa l'abilità, su una copia sola: ciò che poi
-    succede lo dice lo status."""
+    """Un effetto su un oggetto (D714, D715) tocca i suoi status, quando si usa l'abilità, su una copia sola: accumuli,
+    intensità, durata e condizioni sono quelli di ogni status."""
     out = []
     if e.azione.op not in OP_SU_OGGETTO:
-        out.append("su un oggetto si applica o si rimuove uno status, e basta.")
+        out.append("su un oggetto si applica, si rimuove, si consuma o si dissolve uno status, e basta.")
     if m.tipo == "passiva" or e.trigger.evento != "al_lancio":
         out.append("su un oggetto si agisce quando si usa l'abilità.")
     if e.bersaglio.forma != "singolo":
         out.append("si sceglie un oggetto solo.")
-    if e.ritardo or e.condizioni or e.scaling or e.formula is not None or e.figli:
-        out.append("un effetto su un oggetto non ha ritardo, condizioni, formula, crescita né sotto-effetti.")
-    if e.azione.applicazione is not None and e.azione.applicazione.finche_origine:
-        out.append("uno status su un oggetto dura un tempo oppure finché non viene tolto.")
+    if e.ritardo or e.figli:
+        out.append("un effetto su un oggetto non ha ritardo né sotto-effetti.")
     return out
 
 

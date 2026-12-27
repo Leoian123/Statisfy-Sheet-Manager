@@ -435,7 +435,7 @@ def test_matching_rule_opens_a_request_without_blocking_the_fight(client, master
     with SessionLocal() as db:
         regola_id = status.regole(db)[0]["id"]
     assert t["contenuto"] == {  # soli id: il portatore (l'esemplare della creatura), scontro, status, alternative
-        "pg_id": None, "npc_id": None, "creatura_id": lupo["creatura_id"],
+        "pg_id": None, "npc_id": None, "creatura_id": lupo["creatura_id"], "copia_id": None,
         "scontro_id": sc["id"], "combattente_id": "n1", "in_arrivo_id": gelo,
         "alternative": [{"regola_id": regola_id, "presente_id": bruciatura, "risultato_id": stordito}],
         "presente_id": bruciatura, "risultato_id": stordito, "regola_id": None, "durata_s": None, "valore": 0.0}

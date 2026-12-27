@@ -48,6 +48,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Una concessione è un riferimento: cambiare i numeri dell'abilità concessa vale subito per tutti, vincolata o no (D1, D6). — test: `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
 - Il tetto di critico e blocco non guarda la fonte (D116). Vedi modificatori. — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`
 
+- **Un'abilità attiva concessa da un oggetto, o da uno status messo su un oggetto, si usa anche in uno scontro** come ogni altra (D121, D715). — test: `test_d715_la_copia_porta_status.py::test_una_spada_che_concede_terremoto_lo_da_in_combattimento`
 - **Ciò che uno status concede può andare a chi ha, indossa o studia l'oggetto su cui lo status è messo**, invece che a chi lo ha addosso (D714). Vedi [oggetti](oggetti.md). — test: `test_d714_status_su_una_copia.py::test_lo_stesso_status_addosso_e_su_una_copia_sono_due_cose`, `::test_una_catena_da_una_copia_arriva_fino_in_fondo`
 
 ### Il grado di chi riceve

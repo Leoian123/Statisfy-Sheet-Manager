@@ -4,7 +4,7 @@ from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Foreig
 from sqlalchemy.orm import Mapped, column_property, declared_attr, mapped_column, object_session, relationship, synonym
 
 from . import estremi
-from .attori import attore, registra
+from .attori import attore, registra, registra_copie
 from .db import Base
 from .quando import ConSessione, Istante, Quando, istante, istante_o_nulla
 
@@ -106,14 +106,16 @@ _GRADO_VISIONE_MAX = len(_GRADI_VISIONE) - 1
 # I tipi di portatore (D522): chi può avere abilità, status, oggetti, classi… Un PG, un PNG e un esemplare lo sono allo
 # stesso modo. Vocabolario del motore: ogni tipo ha la sua tabella. Le mappe fra tipi e classi: app/portatore.py
 _TIPI_PORTATORE = ("pg", "npc", "creatura")
+_COPIA = "copia"  # D661, D715: la copia di un oggetto porta degli status come loro, e nient'altro
 
 
 class Portatore(Base):
     """**Un portatore** (D522, D523, revisione 0132): come `voce` per il catalogo, la riga comune di un PG, un PNG o
     un esemplare. Le tabelle di stato puntano qui (`portatore_id`): tolta la riga, se ne vanno con lei. La scrive
-    solo app/attori.py, quando nasce o si elimina l'entità. Gli id non si riusano."""
+    solo app/attori.py, quando nasce o si elimina l'entità. Gli id non si riusano.
+    `copia` (D661, D715, revisione 0177) = la copia di un oggetto, dal primo status che le si mette addosso."""
     __tablename__ = "portatore"
-    __table_args__ = (CheckConstraint(_in("tipo", _TIPI_PORTATORE), name="tipo"), {"sqlite_autoincrement": True})
+    __table_args__ = (CheckConstraint(_in("tipo", (*_TIPI_PORTATORE, _COPIA)), name="tipo"), {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tipo: Mapped[str] = mapped_column(String(10))
 
@@ -1229,6 +1231,7 @@ class StatusIstanza(Base):
                         name="blocco_rami"),
         # D124: «finché l'origine lo mantiene» è un terzo tipo di durata, accanto ai secondi e al perenne
         CheckConstraint("finche_origine = 0 OR durata_s IS NULL", name="finche_origine"),
+        CheckConstraint("occulta IS NULL OR occulta >= 1", name="occulta"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1250,6 +1253,8 @@ class StatusIstanza(Base):
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     # D53: lo decide il Master quando applica; uno status nascosto agisce ma il giocatore non lo riceve da nessuna API
     visibile_al_giocatore: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    # D714: di uno status nascosto su una copia, la Lettura che basta per accorgersene (vuoto = nessuna)
+    occulta: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     # D48: secondi passati dall'ultimo scatto di un danno o di una cura a turno **perenne** (uno a tempo li conta
     # dalla durata che gli resta). Serve perché il risultato non dipenda da come il tempo viene diviso
     scatto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
@@ -1902,31 +1907,11 @@ class OggettoIstanza(Base):
     cariche_spese: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     ricarica_s: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     created_at: Mapped[str] = istante()
+    # D661, D715 (revisione 0177): la copia come portatore dei suoi status (`status_istanza.portatore_id`), da non confondere
+    # con `portatore_id`, che è chi ce l'ha. Vuoto = nessuno status le è mai stato messo
+    suo_portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True,
+                                                         default=None, unique=True)
     oggetto: Mapped[Oggetto] = relationship(lazy="joined")
-
-
-class OggettoIstanzaStatus(Base):
-    """**Uno status messo su una copia** (D714, revisione 0176): il veleno su quel libro. Non fa nulla all'oggetto: agisce su
-    chi ha la copia, con ciò che lo status concede (`concessione.vale_se`; app/status_copia.py).
-    `durata_s` = secondi che restano (vuoto = perenne): passano con il tempo di chi ha la copia. `occulta` = quanto è
-    nascosto: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno. `messo_da_id` = chi ce l'ha messo
-    (vuoto = il Master) e `origine_abilita_id` = con quale abilità. Se ne va con la copia. Solo app/oggetti.py la scrive."""
-    __tablename__ = "oggetto_istanza_status"
-    __table_args__ = (
-        CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata"),
-        CheckConstraint("occulta IS NULL OR occulta >= 0", name="occulta"),
-        {"sqlite_autoincrement": True},
-    )
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    copia_id: Mapped[int] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"), index=True)
-    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
-    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    occulta: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    messo_da_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True, default=None,
-                                                    index=True)
-    origine_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
-    applicata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
-    applicata_at: Mapped[str] = istante()
 
 
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
@@ -5225,6 +5210,7 @@ class NpcSpunto(Base):
 
 
 registra(Portatore.__table__, pg=Character, npc=Npc, creatura=CreaturaIstanza)
+registra_copie(OggettoIstanza)
 
 
 # D590: le righe di un portatore che, in un PNG con più personalità, sono del corpo (in comune); ogni altra riga con un

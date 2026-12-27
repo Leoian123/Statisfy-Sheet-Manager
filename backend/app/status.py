@@ -1075,6 +1075,7 @@ class ContenutoCombinazione(BaseModel):
     pg_id: int | None = None
     npc_id: int | None = None
     creatura_id: int | None = None
+    copia_id: int | None = None  # D715: gli status sono su un oggetto
     scontro_id: int | None = None
     combattente_id: str | None = Field(None, min_length=1, max_length=40)
     in_arrivo_id: int
@@ -1087,11 +1088,11 @@ class ContenutoCombinazione(BaseModel):
 
     @model_validator(mode="after")
     def _un_portatore(self):
-        quanti = sum(x is not None for x in (self.pg_id, self.npc_id, self.creatura_id))
+        quanti = sum(x is not None for x in (self.pg_id, self.npc_id, self.creatura_id, self.copia_id))
         if quanti > 1:
-            raise ValueError("Il portatore è uno solo fra pg_id, npc_id e creatura_id.")
+            raise ValueError("Il portatore è uno solo fra pg_id, npc_id, creatura_id e copia_id.")
         if quanti == 0 and (self.scontro_id is None or self.combattente_id is None):
-            raise ValueError("Serve un portatore (pg_id, npc_id o creatura_id) oppure il combattente di uno scontro.")
+            raise ValueError("Serve un portatore (pg_id, npc_id, creatura_id o copia_id) oppure il combattente di uno scontro.")
         return self
 
     def scelta(self) -> tuple[int, int | None] | None:
@@ -1106,7 +1107,8 @@ class ContenutoCombinazione(BaseModel):
         return None
 
     def portatore(self) -> dict:
-        return {k: v for k, v in (("pg_id", self.pg_id), ("npc_id", self.npc_id), ("creatura_id", self.creatura_id))
+        return {k: v for k, v in (("pg_id", self.pg_id), ("npc_id", self.npc_id), ("creatura_id", self.creatura_id),
+                              ("copia_id", self.copia_id))
                 if v is not None}
 
 
@@ -1127,14 +1129,14 @@ def proponi_combinazioni(db: Session, scontro_id: int | None, stato: dict) -> li
     nome = lambda sid: "nulla" if sid is None else definizione(tab, sid).get("nome") or f"status {sid}"  # noqa: E731
 
     def chiave(c: dict):
-        chi = tuple(c.get(k) for k in ("pg_id", "npc_id", "creatura_id"))
+        chi = tuple(c.get(k) for k in ("pg_id", "npc_id", "creatura_id", "copia_id"))
         return (chi if any(x is not None for x in chi) else (c.get("scontro_id"), c.get("combattente_id")),
                 c.get("in_arrivo_id"), c.get("alternative"))
     fatte = []
     for p in pendenti:
         alt = [{"regola_id": a["regola_id"], "presente_id": a["presente_id"], "risultato_id": a["risultato_id"]}
                for a in p["alternative"]]
-        cb = (stato.get("combattenti") or {}).get(p["combattente"]) or {}
+        cb = (stato.get("combattenti") or {}).get(p["combattente"]) or (stato.get("oggetti") or {}).get(p["combattente"]) or {}
         dove = {"scontro_id": scontro_id, "combattente_id": p["combattente"]} if scontro_id is not None else {}
         contenuto = {**portatore_di(cb), **dove, "in_arrivo_id": p["in_arrivo"],
                      "alternative": alt, "presente_id": alt[0]["presente_id"] if len(alt) == 1 else None,

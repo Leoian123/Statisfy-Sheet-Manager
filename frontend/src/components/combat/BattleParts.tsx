@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type PngScontro, type Waiting } from "../../api/scontri";
+import { copieDaScegliere, nomeCopia } from "../../lib/gesto";
 import { titoloAttesa } from "../../lib/lancio";
 import { durataStatus } from "../../api/status";
 import { conNome, propostaTesto, specieDiProprio, type SpecieProposta } from "../../lib/bestiario";
@@ -74,7 +75,7 @@ interface ReactProps {
   battle: Battle;
   w: Waiting;
   busy: boolean;
-  onReact: (finestra: string, attore: string | null, abilita: string | null) => void;
+  onReact: (finestra: string, attore: string | null, abilita: string | null, oggetto?: number | null) => void;
 }
 
 export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
@@ -82,6 +83,8 @@ export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
   const actor = st.combattenti[w.attore ?? ""];
   const targets = (w.bersagli ?? []).map((id) => st.combattenti[id]?.nome).filter(Boolean).join(", ");
   const mineCand = (w.candidati ?? []).filter((c) => battle.master || battle.mine.includes(c.id));
+  const [copia, setCopia] = useState<Record<string, string>>({});  // D714: per una reazione che si usa su un oggetto
+  const suOggetto = (c: { id: string; abilita: string }) => !!st.combattenti[c.id]?.abilita.find((a) => a.id === c.abilita)?.su_oggetto;
   const canSkip = battle.master || battle.mine.includes(w.attore ?? "") || mineCand.length > 0;
   return (
     <div className="sysmsg gold cb-react" role="alert">
@@ -89,10 +92,22 @@ export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
       <span><b>{actor?.nome ?? "?"}</b> sta per usare <b>{w.nome ?? w.abilita}</b>{targets ? <> su {targets}</> : null}.</span>
       {mineCand.length > 0 ? (
         <div className="row">
-          {mineCand.map((c) => (
-            <button key={`${c.id}-${c.abilita}`} type="button" className="btn primary" disabled={busy}
-              onClick={() => onReact(w.id, c.id, c.abilita)}>{c.nome}: {c.nome_abilita ?? c.abilita}</button>
-          ))}
+          {mineCand.map((c) => {
+            const k = `${c.id}-${c.abilita}`;
+            const ogg = suOggetto(c);
+            return (
+              <span key={k} className="row" style={{ gap: 6 }}>
+                {ogg && (
+                  <select className="input" aria-label={`Su quale oggetto: ${c.nome_abilita ?? c.abilita}`} value={copia[k] ?? ""} onChange={(e) => setCopia({ ...copia, [k]: e.target.value })}>
+                    <option value="">Su quale oggetto…</option>
+                    {copieDaScegliere(battle.oggetti?.[c.id] ?? [], c.abilita).map((o) => <option key={o.id} value={o.id}>{nomeCopia(o)}</option>)}
+                  </select>
+                )}
+                <button type="button" className="btn primary" disabled={busy || (ogg && !copia[k])}
+                  onClick={() => onReact(w.id, c.id, c.abilita, ogg ? Number(copia[k]) : null)}>{c.nome}: {c.nome_abilita ?? c.abilita}</button>
+              </span>
+            );
+          })}
           {canSkip && <button type="button" className="btn" disabled={busy} onClick={() => onReact(w.id, null, null)}>Nessuna reazione</button>}
         </div>
       ) : canSkip ? (

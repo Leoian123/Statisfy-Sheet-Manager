@@ -34,6 +34,12 @@ quali righe di registro sono solo per il Master.
 
 Le etichette senza meccanica (un nome che non è nel catalogo, D4) non sono istanze: restano nello stato dello scontro.
 
+**Anche la copia di un oggetto porta degli status (D661, D714, D715)**: `portatore.Copia`. Sono istanze come le altre e
+passano dalle stesse funzioni: accumuli, soglia, regola di ramo, combinazioni, «alla scadenza applica». Due cose cambiano
+perché una copia non è qualcuno: ciò che lo status concede va a chi ha, indossa o studia la copia (`_fonti_prima`,
+`_fonti_cambiate`: lo stesso confronto di ogni fonte), e di uno status nascosto `occulta` dice quale Lettura basta per
+accorgersene. Su una copia un danno a turno non ha una vita su cui agire.
+
 **Status posseduti come tratto (passo 9, D6, D9).** Uno status che un titolo concede in modo `tratto` non ha una riga
 qui: il personaggio lo ha finché possiede il titolo, e lo si legge ogni volta dalle concessioni
 (`concessioni.status_di_tratto`). `di` lo mostra in coda, con `tratto` = da dove viene e senza id (non si modifica e
@@ -89,7 +95,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
-from . import avvisi, creature, memo, rules
+from . import attori, avvisi, creature, memo, rules
 from .applicazione import MAX_SECONDI, STACK_MAX  # i limiti di un'istanza (D4: la forma dell'applicazione)
 from . import engine as E
 from . import pg_abilita as PA
@@ -103,6 +109,7 @@ log = logging.getLogger("statisfy.status")
 
 VEICOLI = _VEICOLI_STATUS  # come uno status arriva addosso a qualcuno (D55): mano, abilita, sistema
 _STESSO = object()  # «non cambiare questo campo»
+OCCULTA_MAX = 1_000_000  # D714
 _SOLO = "x"  # id del portatore nello stato di lavoro usato fuori dagli scontri
 
 
@@ -139,9 +146,9 @@ def nome_suo(p: Portatore) -> str:
 def _righe(db: Session, p: Portatore) -> list[StatusIstanza]:
     """Le istanze addosso al portatore, per id: lette una volta per sessione finché nessuno scrive (app/memo.py,
     scelta 4453; la scheda le chiede quattro volte). Gli oggetti sono quelli della sessione, l'elenco è una copia."""
-    if p.id is None:
+    if p.id is None or p.portatore_id is None:
         return []
-    if not isinstance(p, Character):  # D388: il tempo pigro, prima di leggere ciò che ha addosso
+    if not isinstance(p, (Character, PT.Copia)):  # D388: il tempo pigro, prima di leggere ciò che ha addosso
         from . import tempo  # import locale: tempo usa questo modulo
         tempo.vivi(db, p)
     return list(memo.di_sessione(db, ("status_istanze.righe", type(p).__name__, p.id), lambda: list(db.scalars(
@@ -165,6 +172,12 @@ def _stack(stack) -> int:
     return stack
 
 
+def _occulta(v) -> int | None:
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= OCCULTA_MAX):
+        raise IstanzaNonValida("Quanto è nascosto è un numero intero da 1 in su, oppure vuoto: non se ne accorge nessuno.")
+    return v
+
+
 def _valore(valore) -> float:
     v = rules.num(valore)
     if not -1e9 <= v <= 1e9:
@@ -180,9 +193,9 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
             blocco_abilita_id: int | None = None, blocco_grado: int | None = None,
             blocco_rami: float | None = None, eccezione_priorita: int | None = None,
             aggiunte: list[dict] | None = None, finche_origine: bool = False, usata_da_npc_id: int | None = None,
-            usata_da_creatura_id: int | None = None) -> StatusIstanza:
+            usata_da_creatura_id: int | None = None, occulta: int | None = None) -> StatusIstanza:
     """**Applica**: mette addosso al portatore una nuova istanza dello status. `durata_s` vuoto = perenne.
-    `visibile` falso = il giocatore non lo vede (D53).
+    `visibile` falso = il giocatore non lo vede (D53); `occulta` (D714) = su una copia, la Lettura che basta a vederlo.
     L'origine (D55): `veicolo` dice come è arrivato (`mano`, `abilita`, `sistema`; vuoto = non registrato);
     `origine_pg_abilita_id` e `usata_da_pg_id` sono l'istanza dell'abilità usata e il PG che l'ha usata;
     `applicata_da` è l'utente che ha fatto la richiesta; `origine_voce_id` la voce del catalogo che l'ha causato, se
@@ -205,7 +218,8 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
     if finche_origine:
         durata_s = None
     prima = _fonti_prima(db, p)
-    r = StatusIstanza(**chiave_di(p), status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
+    chi = {"portatore_id": attori.di_una_copia(db, p.ist)} if isinstance(p, PT.Copia) else chiave_di(p)
+    r = StatusIstanza(**chi, occulta=_occulta(occulta) if not visibile else None, status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
                       tipo_danno_voce_id=tipo_danno_voce_id, statistica_id=statistica_id,
@@ -268,10 +282,10 @@ def regola_di_ramo(db: Session, p: Portatore, status_id: int, tab: dict | None =
     return [x["nome"] for x in via]
 
 
-def rimuovi(db: Session, r: StatusIstanza) -> None:
+def rimuovi(db: Session, r: StatusIstanza, p: "Portatore | PT.Copia | None" = None) -> None:
     """**Rimuovi**: toglie l'istanza dal portatore. Se era l'ultima di quello status, ciò che lo status concedeva in
-    modo vincolato smette di valere (D81)."""
-    p = portatore_di(db, r)
+    modo vincolato smette di valere (D81). `p` = chi la porta, se chi chiama ce l'ha già."""
+    p = p if p is not None else portatore_di(db, r)
     prima = _fonti_prima(db, p)
     db.delete(r)
     db.flush()
@@ -391,22 +405,33 @@ def fonti_nascoste(db: Session, p) -> set[int]:
     return (_fonti_ids(db, p) | status_copia.nascoste(db, p)) - _fonti_ids(db, p, solo_visibili=True)
 
 
-def _fonti_prima(db: Session, p) -> set[int] | None:
+def _concessioni():
+    from . import concessioni  # import locale: concessioni usa questo modulo
+    return concessioni
+
+
+def _fonti_prima(db: Session, p) -> set[int] | dict | None:
     """Gli status-fonte che il portatore ha prima di una scrittura; None se non c'è nulla da seguire (non è un PG o
-    un PNG, oppure nessuno status del catalogo concede qualcosa: il caso di sempre, che costa una lettura)."""
+    un PNG, oppure nessuno status del catalogo concede qualcosa: il caso di sempre, che costa una lettura). Di una copia: ciò che detiene chi ce l'ha (D714)."""
+    if isinstance(p, PT.Copia):
+        chi = p.di_chi()
+        return _concessioni().istantanea(db, chi) if chi is not None else None
     if not e_portatore(p):
         return None
     from . import concessioni  # import locale: concessioni usa questo modulo
     return _fonti_ids(db, p) if concessioni.ci_sono_fonti(db, "status") else None
 
 
-def _fonti_cambiate(db: Session, p, prima: set[int] | None, applicata_da: int | None) -> None:
+def _fonti_cambiate(db: Session, p, prima: set[int] | dict | None, applicata_da: int | None) -> None:
     """Dopo `applica` o `rimuovi`: se il portatore ha uno status che prima non aveva, riceve ciò che quello status
     concede (le non vincolate consegnate una volta, le vincolate finché lo ha); se ne ha perso uno, le sue
     concessioni vincolate smettono di valere (D81)."""
     if prima is None:
         return
-    from . import concessioni
+    concessioni = _concessioni()
+    if isinstance(p, PT.Copia):
+        p.note += concessioni.dopo_il_cambio(db, p.di_chi(), prima, applicata_da=applicata_da)
+        return
     dopo = _fonti_ids(db, p)
     note: list[str] = []
     for sid in sorted(dopo - prima):
@@ -418,7 +443,7 @@ def _fonti_cambiate(db: Session, p, prima: set[int] | None, applicata_da: int | 
 
 
 def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, valore=_STESSO, visibile=_STESSO,
-             scatto_s=_STESSO, finche_origine=_STESSO) -> StatusIstanza:
+             scatto_s=_STESSO, finche_origine=_STESSO, occulta=_STESSO) -> StatusIstanza:
     """**Modifica**: allunga, accorcia o rende perenne (`durata_s` vuoto) un'istanza, ne cambia gli stack o
     l'intensità, la mostra o la nasconde al giocatore (D53). Non tocca la definizione né le altre istanze (D4).
     `scatto_s` è il conto dei secondi dall'ultimo scatto di un danno a turno perenne (D48): lo scrive solo il tempo.
@@ -426,6 +451,9 @@ def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, 
     `finche_origine` = vero la rimette (serve che l'istanza abbia un'origine: chi l'ha causata)."""
     if visibile is not _STESSO:
         r.visibile_al_giocatore = bool(visibile)
+        r.occulta = None
+    if occulta is not _STESSO and not r.visibile_al_giocatore:
+        r.occulta = _occulta(occulta)
     if scatto_s is not _STESSO:
         r.scatto_s = max(0, int(scatto_s)) % rules.turno_secondi()
     if finche_origine is not _STESSO and finche_origine:
@@ -478,8 +506,8 @@ def _mantenute_da(db: Session, p: Portatore) -> list[StatusIstanza]:
                            .order_by(StatusIstanza.id)))
 
 
-def portatore_di(db: Session, r: StatusIstanza) -> Portatore | None:
-    return PT.entita(db, r.portatore_id)
+def portatore_di(db: Session, r: StatusIstanza) -> "Portatore | PT.Copia | None":
+    return PT.con_status(db, r.portatore_id)
 
 
 # ---------------------------------------------------------------- lettura
@@ -567,6 +595,8 @@ def _origine_out(db: Session, r: StatusIstanza) -> dict | None:
 def _tratti(db: Session, p: Portatore) -> list[dict]:
     """Gli status che il portatore ha per una concessione **vincolata** che vale adesso (app/concessioni.py, D80):
     nessuna riga. Nelle risposte e nello stato di uno scontro restano sotto la chiave `tratto`."""
+    if isinstance(p, PT.Copia):
+        return []
     from . import concessioni  # import locale: concessioni usa questo modulo
     return concessioni.status_vincolati(db, p)
 
@@ -630,6 +660,8 @@ def _per_motore(tab: dict, r: StatusIstanza) -> dict:
     st.update(_origine_motore(r))
     if not r.visibile_al_giocatore:
         st["nascosto"] = True
+        if r.occulta is not None:
+            st["occulta"] = r.occulta
     if r.scatto_s:
         st["scatto_s"] = r.scatto_s
     if r.blocco_abilita_id is not None:  # D89: il blocco viaggia con l'istanza: se un «Annulla» la ricrea, resta
@@ -808,7 +840,7 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
                 campi["finche_origine"] = False
                 st["finche_origine"]["solo_scontro"] = True
             r = applica(db, p, st["status_id"], **campi, applicata_da=applicata_da,
-                        visibile=not st.get("nascosto"), **origine,
+                        visibile=not st.get("nascosto"), occulta=st.get("occulta"), **origine,
                         aggiunte=[{"status_id": s, "valore": v} for s, v in _aggiunte_di(st)])
             st["istanza"] = r.id
         else:
@@ -821,7 +853,7 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
         visti.add(r.id)
     for i, r in righe.items():
         if i not in visti and not _tolta(r):
-            rimuovi(db, r)
+            rimuovi(db, r, p)
 
 
 def _tolta(r: StatusIstanza) -> bool:
@@ -1023,7 +1055,7 @@ def _esito(db: Session, p: Portatore, state: dict, caricato, applicata_da: int |
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
                        valore: float = 0, chiave: str = "", applicata_da: int | None = None,
                        visibile: bool = True, veicolo: str = "mano", origine: Portatore | None = None,
-                       origine_voce_id: int | None = None) -> dict:
+                       origine_voce_id: int | None = None, occulta: int | None = None) -> dict:
     """Il Master dà uno status a un portatore, in qualunque momento (D4). `rif` = id o nome dello status: va scelto dal
     catalogo, un nome che non c'è viene rifiutato. `durata_s` vuoto = perenne.
     È l'operazione «a mano», che le rotte riservano al Master (D55): l'origine scritta è `mano`. Il programma la usa
@@ -1044,8 +1076,10 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
         raise IstanzaNonValida(f"«{rif}» non è uno status del catalogo.")
     if db.get(Status, sid).voce.stato == "archiviata":
         raise IstanzaNonValida("Questo status è archiviato: non si applica più.")
-    _durata(durata_s), _stack(stack), _valore(valore)
+    _durata(durata_s), _stack(stack), _valore(valore), _occulta(occulta)
     state, cb, caricato = _stato_di(db, p, tab)
+    if isinstance(p, PT.Copia):
+        cb["occulta"] = 0 if visibile else occulta
     src = cb
     if origine is not None:
         from . import gruppi  # import locale: gruppi usa questo modulo
@@ -1070,12 +1104,20 @@ def combina(db: Session, p: Portatore, presente_id: int, in_arrivo_id: int, risu
     (`durata_s` 0 = perenne; risultato vuoto = i due si tolgono e basta, D122). Se il portatore non li ha più
     entrambi solleva `IstanzaNonValida` e non cambia nulla."""
     tab = ST.per_scontro(db)
-    state, _, caricato = _stato_di(db, p, tab)
+    state, cb, caricato = _stato_di(db, p, tab)
+    if isinstance(p, PT.Copia):
+        cb["occulta"] = _la_piu_occulta([r for r in _righe(db, p) if r.status_id in (presente_id, in_arrivo_id)])
     try:
         E.combina(state, _SOLO, presente_id, in_arrivo_id, risultato_id, durata_s=durata_s, valore=rules.clean(valore))
     except E.EngineError as ex:
         raise IstanzaNonValida(str(ex)) from None
     return _esito(db, p, state, caricato, applicata_da, "sistema")  # una regola del gioco accettata dal Master (D12)
+
+
+def _la_piu_occulta(righe: list[StatusIstanza]) -> int | None:
+    """Quanto è nascosto ciò che nasce da quegli status su una copia: quanto il più nascosto (0 = lo vedono tutti)."""
+    valori = [0 if r.visibile_al_giocatore else r.occulta for r in righe]
+    return None if None in valori else max(valori, default=0)
 
 
 def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
@@ -1086,7 +1128,8 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
     ciò che hanno fatto gli inneschi, `righe_inneschi`). Ogni scadenza va nel registro del server, e uno status con il
     flag `avvisa_scadenza` avvisa il Master (`_avvisa`)."""
     righe = _righe(db, p)
-    lista = [{"durata_s": r.durata_s, "riga": r, "status_id": r.status_id, "nascosto": not r.visibile_al_giocatore}
+    lista = [{"durata_s": r.durata_s, "riga": r, "status_id": r.status_id, "nascosto": not r.visibile_al_giocatore,
+              "occulta": _la_piu_occulta([r])}
              for r in righe]
     rimaste, scadute = ST.passa(lista, secondi)
     for st in rimaste:
@@ -1104,7 +1147,9 @@ def passa_tempo(db: Session, p: Portatore, secondi: int) -> dict:
                  ", ".join(f"{x['nome']} (status {x['status_id']})" for x in out))
         _avvisa(db, p, out)
     inneschi: list[dict] = []
-    applicati = _alla_scadenza(db, p, scadute, rimaste, inneschi=inneschi) if scadute else []
+    # di una copia uno per volta: ciò che nasce è nascosto quanto lo status da cui viene (D714)
+    gruppi_ = [[x] for x in scadute] if isinstance(p, PT.Copia) else [scadute] if scadute else []
+    applicati = [y for g in gruppi_ for y in _alla_scadenza(db, p, g, rimaste, inneschi=inneschi)]
     return {"scaduti": out, "rimasti": len(_righe(db, p)) if applicati else len(rimaste), "scatti": [], "a_terra": False,
             **({"applicati": applicati} if applicati else {}), **(righe_inneschi(inneschi) if inneschi else {})}
 
@@ -1122,6 +1167,8 @@ def _alla_scadenza(db: Session, p: Portatore, scadute: list[dict], rimaste: list
     if not any(ST.definizione(tab, x.get("status_id")).get("alla_scadenza") for x in scadute):
         return []  # nulla da applicare: nessuno stato di lavoro
     state, cb, caricato = _stato_di(db, p, tab)
+    if isinstance(p, PT.Copia):
+        cb["occulta"] = scadute[0].get("occulta")
     ctx = E.Ctx(state, None, None)
     out = E.alla_scadenza(ctx, cb, scadute)
     n = len(state["registro"])
@@ -1510,6 +1557,8 @@ def perche_finisce(db: Session, r: StatusIstanza, stato: dict | None) -> str | N
     l'abilità che lo mantiene, oppure non è più insieme al portatore (D126, `gruppi.insieme`)."""
     from . import gruppi  # import locale: gruppi usa questo modulo
     chi_porta = portatore_di(db, r)
+    if isinstance(chi_porta, PT.Copia):  # insieme a una copia è chi è insieme a chi ce l'ha
+        chi_porta = chi_porta.di_chi()
     if chi_porta is None:
         return None
     origine = origine_di(db, r)
@@ -1723,3 +1772,37 @@ def _prima_del_commit(session: Session) -> None:
             togli_per_immunita(session, p)
         _riapplica_aure(session)
         session.flush()
+
+
+# ---------------------------------------------------------------- «Annulla» e le copie degli oggetti (D228, D715)
+
+_DELLA_RIGA = [c.key for c in StatusIstanza.__table__.columns if c.key not in ("id", "portatore_id")]
+
+
+def fotografa(db: Session, p: "Portatore | PT.Copia") -> list[dict]:
+    """Le istanze che porta, com'è ogni colonna adesso: per rimetterle con `ripristina`."""
+    return [{"id": r.id, **{k: getattr(r, k) for k in _DELLA_RIGA},
+             "aggiunte": [{"status_id": a.status_id, "valore": a.valore} for a in r.aggiunte]} for r in _righe(db, p)]
+
+
+def ripristina(db: Session, p: PT.Copia, foto: list[dict]) -> None:
+    """Gli status di una copia tornano come nella foto. Le concessioni le riallinea chi chiama (`oggetti.ripristina`)."""
+    voluti = {x["id"]: x for x in foto}
+    ci_sono = {r.id: r for r in _righe(db, p)}
+    for i, r in ci_sono.items():
+        if i not in voluti:
+            db.delete(r)
+    for i, x in voluti.items():
+        campi = {k: x[k] for k in _DELLA_RIGA}
+        r = ci_sono.get(i)
+        if r is None:
+            r = StatusIstanza(portatore_id=attori.di_una_copia(db, p.ist))
+            if db.get(StatusIstanza, i) is None:
+                r.id = i
+            db.add(r)
+        for k, v in campi.items():
+            if getattr(r, k) != v:
+                setattr(r, k, v)
+        if [(a.status_id, a.valore) for a in r.aggiunte] != [(a["status_id"], a["valore"]) for a in x["aggiunte"]]:
+            r.aggiunte[:] = [StatusIstanzaAggiunta(**a) for a in x["aggiunte"]]
+    db.flush()

@@ -3,7 +3,7 @@ from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
 from . import portatore as PT
-from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_copia, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_copia, status_istanze, talenti, titoli, visione
 from .models import Character, Creatura, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -126,13 +126,14 @@ def _regni_di(c: Character) -> dict:
 
 
 def oggetti_di(db, p, *, master: bool) -> list[dict]:
-    """Le copie degli oggetti di un portatore, con il testo che legge (D507) e gli status messi sopra di cui si accorge
-    (D714: la sua Lettura)."""
-    def lettura() -> float:
-        ri = bearer_input(p)
-        d = next((d for d in rules.derived_for(ri) if d["key"] == "lettura"), None)
-        return float(rules.derivata_esito(d, ri)["valore"]) if d is not None else 0.0
-    return status_copia.leggi(db, p, oggetto_parti.leggi(db, p, oggetti.di(db, p), master=master), master=master, lettura=lettura)
+    """Le copie degli oggetti di un portatore, con il testo che legge (D507) e gli status che portano, se li vede (D714)."""
+    chi: list = []
+
+    def vede(r) -> bool:
+        if not chi:
+            chi.append(visione.Lettore(db, p))
+        return chi[0].grado(r) >= visione.ESATTO
+    return status_copia.leggi(db, oggetto_parti.leggi(db, p, oggetti.di(db, p), master=master), master=master, vede=vede)
 
 
 def character_out(c: Character, master: bool = False) -> dict:

@@ -5,13 +5,14 @@ portatore con `portatore_id` (app/attori.py dice come si legge e chi lo scrive).
 
 Chi cerca le righe di un portatore confronta `Modello.portatore_id == p.portatore_id`; chi ne crea una scrive
 `Modello(portatore_id=p.portatore_id)`. Nessuna colonna per tipo."""
+from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session, object_session
 
 from . import attori
-from .models import _DEL_CORPO, _TIPI_PORTATORE, Character, CreaturaIstanza, Npc, PgAbilita, StatusIstanza, UsoAbilita
+from .models import _DEL_CORPO, _TIPI_PORTATORE, Character, CreaturaIstanza, Npc, OggettoIstanza, PgAbilita, StatusIstanza, UsoAbilita
 
 Portatore = Character | Npc | CreaturaIstanza
 TIPI = _TIPI_PORTATORE
@@ -23,6 +24,46 @@ NOMI_PLURALE = {"pg": "PG", "npc": "PNG", "creatura": "Esemplari"}
 CAMPO = {t: f"{t}_id" for t in TIPI}  # come i JSON (contenuti, stato di uno scontro, risposte) chiamano il suo id
 TIPO_DI_CAMPO = {c: t for t, c in CAMPO.items()}
 NEGLI_ELENCHI = {"pg": "pg", "npc": "png", "creatura": "creatura"}  # `tipo` negli elenchi di chi possiede una fonte
+
+
+@dataclass(eq=False)
+class Copia:
+    """**La copia di un oggetto come portatore dei suoi status** (D661, D715). I suoi status sono istanze come quelle di
+    chiunque e passano dalle stesse regole (app/status_istanze.py). Non ha altro: né abilità, né vita, né statistiche; per
+    questo non è un `e_portatore`, e chi legge quelle cose non la incontra. `note` = ciò che un cambio dei suoi status ha
+    dato o tolto a chi ce l'ha."""
+    ist: OggettoIstanza
+    note: list[str] = field(default_factory=list)
+
+    @property
+    def id(self) -> int:
+        return self.ist.id
+
+    @property
+    def portatore_id(self) -> int | None:
+        return self.ist.suo_portatore_id
+
+    @property
+    def name(self) -> str:
+        return f"«{self.ist.oggetto.voce.nome}»"
+
+    def di_chi(self) -> "Portatore | None":
+        """Chi ce l'ha."""
+        return entita(object_session(self.ist), self.ist.portatore_id)
+
+
+CAMPO_COPIA = "copia_id"
+
+
+def copia(db: Session, copia_id: Any) -> Copia | None:
+    ist = db.get(OggettoIstanza, copia_id) if isinstance(copia_id, int) and not isinstance(copia_id, bool) else None
+    return Copia(ist) if ist is not None else None
+
+
+def con_status(db: Session, portatore_id: int | None) -> "Portatore | Copia | None":
+    """Chi porta un'istanza di status: un PG, un PNG, un esemplare, o la copia di un oggetto (D715)."""
+    chi = attori.chi_e(db, portatore_id)
+    return copia(db, chi[1]) if chi is not None and chi[0] == attori.COPIA else entita(db, portatore_id)
 
 
 def e_portatore(p) -> bool:
@@ -50,16 +91,18 @@ def prendi(db: Session, tipo: str | None, ident: Any) -> Portatore | None:
 def entita(db: Session, portatore_id: int | None) -> Portatore | None:
     """Il PG, il PNG o l'esemplare di un `portatore_id`; None se è vuoto o non c'è più."""
     chi = attori.chi_e(db, portatore_id)
-    return db.get(MODELLI[chi[0]], chi[1]) if chi is not None else None
+    return db.get(MODELLI[chi[0]], chi[1]) if chi is not None and chi[0] in MODELLI else None
 
 
-def campi(p: Portatore) -> dict[str, int]:
+def campi(p: "Portatore | Copia") -> dict[str, int]:
     """{"pg_id": 3}: il portatore come campo e id, la forma dei contenuti, dello stato e dei corpi delle rotte."""
-    return {CAMPO[TIPO[type(p)]]: p.id}
+    return {CAMPO_COPIA if isinstance(p, Copia) else CAMPO[TIPO[type(p)]]: p.id}
 
 
-def da_campi(db: Session, dati: dict | None) -> Portatore | None:
-    """Il portatore indicato da {"pg_id": 3} (o `npc_id`, `creatura_id`); None se non c'è."""
+def da_campi(db: Session, dati: dict | None) -> "Portatore | Copia | None":
+    """Il portatore indicato da {"pg_id": 3} (o `npc_id`, `creatura_id`, `copia_id`); None se non c'è."""
+    if (dati or {}).get(CAMPO_COPIA) is not None:
+        return copia(db, dati[CAMPO_COPIA])
     for campo, ident in (dati or {}).items():
         if campo in TIPO_DI_CAMPO and isinstance(ident, int) and not isinstance(ident, bool):
             return prendi(db, TIPO_DI_CAMPO[campo], ident)

@@ -7,7 +7,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 ## Che cos'è uno status
 
-> Uno status può stare anche sulla copia di un oggetto (D714): vedi [oggetti](oggetti.md). L'usura come status (D661) è decisa e non ancora nel programma.
+> Uno status può stare anche sulla copia di un oggetto, con le stesse regole di questa pagina (D714, D715): vedi [oggetti](oggetti.md). L'usura come status (D661) è decisa e non ancora nel programma.
 
 - Uno status è una voce del catalogo, con un id: niente status liberi. Lo crea il Master nel suo editor, con un atto deliberato (D4). — test: `test_editor_catalogo.py::test_status_editor_creates_derives_and_validates`
 - Gli altri editor (incantesimi, oggetti, meccaniche) scelgono uno status del catalogo: niente testo libero. Non esiste un «veleno» dentro un incantesimo che non sia lo status Veleno del catalogo (D4). — test: `test_status.py::test_no_free_status_can_be_created_from_an_ability`

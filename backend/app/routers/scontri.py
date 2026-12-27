@@ -133,6 +133,7 @@ class ActionIn(_ConAbilita):
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     forza: bool = False
     stordire: bool = False  # D506: l'attacco «per stordire» (armi e magie): chi arriva a 0 resta privo di sensi
+    oggetto: int | None = None  # D714: la copia di chi agisce, per un'abilità che agisce su un oggetto
 
 
 class PreviewIn(_ConAbilita):
@@ -144,6 +145,7 @@ class PreviewIn(_ConAbilita):
     grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     stordire: bool = False  # D506
+    oggetto: int | None = None  # D714
 
 
 class TargetsIn(BaseModel):
@@ -163,6 +165,7 @@ class ReactIn(BaseModel):
     grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
+    oggetto: int | None = None  # D714
 
 
 class VersionIn(BaseModel):
@@ -317,6 +320,9 @@ def pull(db: Session, state: dict) -> list[PM.Caricato]:
         if PM.volto_cambiato(c.portatore, state["combattenti"][c.cid]):  # D590: chi si aveva davanti resta nei ricordi
             ricordi.all_uscita(db, state, c.cid)
         PM.rileggi(db, state, c)
+    for c in PM.copie_di(db, state):  # D714: le copie che un'azione non ancora compiuta aspetta
+        PM.rileggi(db, state, c)
+        cs.append(c)
     state["_tabelle"] = PM.fotografa_tabelle(db, cs)
     return cs
 
@@ -443,6 +449,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
             "pet": pet_dei_pg(db, state, mine),
+            "oggetti": oggetti_da_scegliere(db, state, mine),
             "improvvisati": improvvisati_in_attesa(db, s, mine, user.role == "master"),
             **({"result": result} if result is not None else {})}
 
@@ -506,6 +513,32 @@ def pet_dei_pg(db: Session, state: dict, mine: list[str]) -> dict[str, dict]:
     return out
 
 
+def oggetti_da_scegliere(db: Session, state: dict, mine: list[str]) -> dict[str, list[dict]]:
+    """D714: le copie fra cui scegliere, per id del combattente, di chi ha un'abilità che si usa su un oggetto."""
+    out = {}
+    for k in mine:
+        cb = (state.get("combattenti") or {}).get(k) or {}
+        if any(G.su_oggetto(a) for a in cb.get("abilita") or []):
+            p = SI.portatore(db, status.portatore_di(cb))
+            if p is not None:
+                out[k] = [{"id": o["id"], "nome": o["nome"], "quantita": o["quantita"]} for o in oggetti.di(db, p)]
+    return out
+
+
+def _sull_oggetto(db: Session, state: dict, attore: str, abilita: str | None, oggetto: int | None,
+                  cs: list[PM.Caricato]) -> dict:
+    """La copia su cui si usa l'abilità, come nel gesto (`gesto.sull_oggetto`)."""
+    cb = state["combattenti"].get(attore) or {}
+    ab = E.ability(cb, abilita or "")
+    if oggetto is None or ab is None:  # un'abilità che non conosce la rifiuta il motore
+        return {}
+    try:
+        return G.sull_oggetto(db, state, SI.portatore(db, status.portatore_di(cb)), ab, oggetto,
+                              oggetti.istanza_di_chiave(abilita), cs)
+    except G.GestoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+
+
 def pet_in_campo_ora(db: Session, esemplare_id: int) -> bool:
     """Il pet è in campo nello scontro in corso (D376: non si affida)."""
     s = _active(db)
@@ -533,7 +566,8 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
         # D388: i combattenti hanno vissuto quei turni nello scontro: chi li legge dopo non li fa rivivere. D469: il
         # presente dei PG che combattono avanza dei round, e solo il loro
         mossi = tempo.ha_vissuto(db, [c.portatore for c in (caricati if caricati is not None
-                                                            else PM.caricati_di(db, state))], passati)
+                                                            else PM.caricati_di(db, state))
+                                      if PT.e_portatore(c.portatore)], passati)
     if before is not None:
         hist = list(s.history or [])
         voce = {"stato": before, "tabelle": tabelle} if tabelle is not None else {"stato": before}
@@ -680,6 +714,8 @@ def _cariche_a_fine_turno(db: Session, state: dict, chi: list[str]) -> None:
         p = SI.portatore(db, status.portatore_di(cb)) if cb is not None and status.portatore_di(cb) else None
         if p is not None:
             oggetti.passa_cariche(db, p, rules.turno_secondi())
+    for c in PM.copie_di(db, state):  # D714: il tempo è passato anche per gli status di quelle in attesa
+        PM.rileggi(db, state, c)
 
 
 def _bersagli(state: dict, ids: list[str]) -> list[dict]:
@@ -893,7 +929,8 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     abilita, _, par, _ = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
                                             data.grado_lancio)
     azione = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": user.role == "master",
-              "stordire": data.stordire, **({"uso": par["_uso"]} if par else {})}
+              "stordire": data.stordire, **_sull_oggetto(db, state, data.attore, abilita, data.oggetto, cs),
+              **({"uso": par["_uso"]} if par else {})}
     avviso = None
     try:
         p = E.preview(state, azione)
@@ -939,7 +976,8 @@ def _firma(data: ActionIn) -> str:
     """D552: che cosa rende «la stessa azione»: chi agisce, con che cosa, su chi e con quali scelte."""
     return json.dumps({"attore": data.attore, "abilita": data.abilita, "bersagli": list(data.bersagli),
                        "nodi": list(data.nodi or []), "grado": data.grado_lancio, "forza": data.forza,
-                       "stordire": data.stordire, "improvvisato": data.improvvisato}, sort_keys=True, default=str)
+                       "stordire": data.stordire, "improvvisato": data.improvvisato,
+                       "oggetto": data.oggetto}, sort_keys=True, default=str)
 
 
 def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
@@ -953,12 +991,13 @@ def _lancia(db: Session, s: Scontro, data: ActionIn, utente: int):
     abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
                                             data.grado_lancio)
     vite = _vite(state, data.bersagli)
+    su = _sull_oggetto(db, state, data.attore, abilita, data.oggetto, cs)
     # D552: «Annulla» conserva i tiri; la stessa azione ripetuta subito dopo riusa gli stessi dadi, un'altra tira
     firma = _firma(data)
     annullata = state.pop(TIRI_ANNULLATI, None) or {}
     riusa = annullata.get("tiri") if annullata.get("firma") == firma else None
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
-                                 "forza": data.forza, "stordire": data.stordire,  # D506
+                                 "forza": data.forza, "stordire": data.stordire, **su,  # D506, D714
                                  **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri, riusa=riusa)
     if res.get("esito") == "ok":  # nella storia, perché «Annulla» li riporti con lo stato di prima
         before.pop(TIRI_ANNULLATI, None)
@@ -1172,6 +1211,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     elif data.attore:
         r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi, data.grado_lancio)
     react = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
+             **_sull_oggetto(db, state, data.attore, abilita, data.oggetto, cs),
              **({"uso": par["_uso"]} if par else {})} if data.attore else None
     vite = _vite(state, data.bersagli or [w["attore"]])
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
@@ -1482,7 +1522,8 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     # Lo stato di prima torna anche sui portatori: status, risorse e posizione come erano, e via gli esemplari aggiunti
     # dopo; poi ricariche, scudo speso, copie e cariche degli oggetti come nella foto
     push(db, state, user.id, ripristino=tabelle is not None)
-    PM.ripristina_tabelle(db, tabelle or [])
+    staccate = set((s.state or {}).get("staccate") or []) - set(state.get("staccate") or [])
+    PM.ripristina_tabelle(db, tabelle or [], staccate)
     creature.togli_estranei(db, s.id, {c["creatura_id"] for c in state["combattenti"].values()
                                        if c.get("creatura_id") is not None})
     USO.annulla(db, s.id, state.get("usi_abilita") or [])  # gli usi registrati dopo non sono mai avvenuti

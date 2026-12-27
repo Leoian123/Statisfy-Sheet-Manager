@@ -37,8 +37,7 @@ from .models import Base, CreaturaIstanza, Istantanea, Npc, TempoVissuto
 # modulo (ricariche, status_istanze, oggetti), che nessun altro importa.
 TABELLE = ("pg_risorsa", "status_istanza", "ricarica", "passiva_spesa", "tratto_scatto", "oggetto_istanza")
 # le righe che dipendono da una riga di TABELLE: (tabella, colonna verso il padre, padre)
-FIGLIE = (("status_istanza_aggiunta", "status_istanza_id", "status_istanza"),
-          ("oggetto_istanza_status", "copia_id", "oggetto_istanza"))
+FIGLIE = (("status_istanza_aggiunta", "status_istanza_id", "status_istanza"),)
 # le colonne dell'entità stessa che cambiano col gioco
 COLONNE: dict[type, tuple[str, ...]] = {Npc: ("si_trova_id", "scheda"), CreaturaIstanza: ("viva", "exp_pct", "livello")}
 
@@ -47,6 +46,14 @@ IN_LETTURA = "istantanee.in_lettura"  # dentro `tempo.leggi_a`: niente semi (tut
 
 def _t(nome: str) -> Table:
     return Base.metadata.tables[nome]
+
+
+def _portano(db: Session, nome: str, pid: int) -> list[int]:
+    """Di chi sono le righe di quella tabella: del portatore e, gli status, anche delle copie che ha (D715)."""
+    if nome != "status_istanza":
+        return [pid]
+    c = _t("oggetto_istanza").c
+    return [pid, *db.scalars(select(c.suo_portatore_id).where(c.portatore_id == pid, c.suo_portatore_id.is_not(None)))]
 
 
 @cache
@@ -67,7 +74,7 @@ def fotografa(db: Session, p) -> dict:
     tab: dict[str, list[dict]] = {}
     for nome in TABELLE:
         m = _modello(nome)
-        tab[nome] = [_riga(o) for o in db.scalars(select(m).where(m.portatore_id == pid).order_by(m.id))]
+        tab[nome] = [_riga(o) for o in db.scalars(select(m).where(m.portatore_id.in_(_portano(db, nome, pid))).order_by(m.id))]
     for nome, col, padre in FIGLIE:
         m = _modello(nome)
         ids = [r["id"] for r in tab[padre]]
@@ -124,10 +131,15 @@ def rimetti(db: Session, p, copia: Istantanea) -> None:
     righe = copia.stato["tabelle"]
     db.flush()
     for nome, col, padre in FIGLIE:
-        db.execute(delete(_t(nome)).where(_t(nome).c[col].in_(select(_t(padre).c.id)
-                                                                .where(_t(padre).c.portatore_id == pid))))
+        db.execute(delete(_t(nome)).where(_t(nome).c[col].in_(
+            select(_t(padre).c.id).where(_t(padre).c.portatore_id.in_(_portano(db, padre, pid))))))
     for nome in TABELLE:
-        db.execute(delete(_t(nome)).where(_t(nome).c.portatore_id == pid))
+        db.execute(delete(_t(nome)).where(_t(nome).c.portatore_id.in_(_portano(db, nome, pid))))
+    # una copia che da allora è sparita ha portato via la sua riga `portatore`: torna con lei
+    sue = {r["suo_portatore_id"] for r in righe.get("oggetto_istanza") or [] if r.get("suo_portatore_id") is not None}
+    t = _t("portatore")
+    if manca := sue - set(db.scalars(select(t.c.id).where(t.c.id.in_(sue)))):
+        db.execute(insert(t), [{"id": i, "tipo": "copia"} for i in sorted(manca)])
     for nome in TABELLE + tuple(f for f, _, _ in FIGLIE):
         if righe.get(nome):
             db.execute(insert(_t(nome)), righe[nome])

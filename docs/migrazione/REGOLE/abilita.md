@@ -162,7 +162,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
   volta. — test: `test_d679.py`
 - Se il bersaglio cade a metà di un'abilità, i colpi che restano su di lui si perdono: non passano a un altro, e gli effetti su chi la usa arrivano lo stesso. Vale anche per ciò che arriva dopo, come una bomba (scelta 5961). Chi è già a terra non si sceglie. — test: `test_colpi_dopo_la_caduta.py`
 
-- **Un'abilità può agire su un oggetto** che chi la usa ha con sé: ci mette o ne toglie uno status, e basta. Fuori dagli scontri (D714). — test: `test_d714_status_su_una_copia.py::test_su_un_oggetto_si_mette_o_si_toglie_uno_status_e_basta`, `::test_un_personaggio_mette_uno_status_su_cio_che_ha_con_se`
+- **Un'abilità può agire su un oggetto** che chi la usa ha con sé: ci mette, toglie, consuma o dissolve gli status, e basta. Dentro e fuori dagli scontri (D714, D715). — test: `test_d715_la_copia_porta_status.py::test_un_abilita_pulisce_il_ramo_e_una_dissolve`, `test_d714_status_su_una_copia.py::test_su_un_oggetto_si_toccano_i_suoi_status_e_basta`, `::test_un_personaggio_mette_uno_status_su_cio_che_ha_con_se`
 
 ## Costi, usi e ricariche
 

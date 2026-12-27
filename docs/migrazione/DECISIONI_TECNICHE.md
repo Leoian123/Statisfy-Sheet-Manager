@@ -4273,6 +4273,8 @@ L'autore (27/12), alla proposta di un campo per segnarla: «Sì, aggiungilo». P
 
 ## D714-T — Gli status sulle copie, le abilità su un oggetto, la copia nel passo
 
+> **Superata in parte da D715-T**: la tabella a parte, il rifiuto in uno scontro e «alla scadenza non vale» non ci sono più. Il resto vale.
+
 Realizza **D714**; usa D81, D164, D224, D354, D390, D515-T, D703-T. Revisione `0176`.
 
 - **Una tabella a parte, `oggetto_istanza_status`**: copia, status, durata, quanto è nascosto, chi l'ha messo e con quale abilità. **Da confermare**: l'alternativa è fare della
@@ -4286,3 +4288,21 @@ Realizza **D714**; usa D81, D164, D224, D354, D390, D515-T, D703-T. Revisione `0
 - **Il passo ha `copia_id` e `sua_copia`**: tolta la copia, `sua_copia` resta e la routine sa di essere ferma. Cambiare copia rimette la routine in approvazione (D390).
 - **Il tempo dello status passa con chi ha la copia.** «Alla scadenza applica» non vale su una copia.
 - *Test.* `tests/test_d714_status_su_una_copia.py`, `frontend/tests/gesto.test.ts`, `frontend/tests/oggetti.test.ts`.
+
+---
+
+## D715-T — La copia di un oggetto è un portatore di status
+
+Realizza **D715**; usa D4, D12, D53, D131, D228, D354, D522-T, D561-T, D661. Revisione `0177`.
+
+- **La copia è un portatore** (`portatore.tipo` = «copia»), dal primo status che ha. La sua riga è `oggetto_istanza.suo_portatore_id`, distinta da `portatore_id`, che dice chi ce l'ha.
+  I suoi status stanno in `status_istanza` con tutti gli altri; la tabella `oggetto_istanza_status` non c'è più, e le sue righe sono state portate lì.
+- **Passa dallo stesso codice** di ogni status (`engine.add_status`, `status_istanze`): accumuli, soglia, ramo, combinazioni e scadenza non hanno una seconda versione. Nel codice la
+  copia è `portatore.Copia`: porta status e basta, quindi chi cerca vita, abilità o statistiche non la incontra.
+- **Resta diverso solo ciò che una copia ha di suo**: le concessioni vanno a chi la ha, la indossa o la studia (`vale_se`), e `status_istanza.occulta` dice quale Lettura basta ad
+  accorgersi di uno status nascosto. Su una persona `occulta` è sempre vuota (D372).
+- **Nel motore la copia sta fuori dal campo** (`state["oggetti"]`): non ha turno e non si colpisce. Ci resta solo finché un'azione non è compiuta, per una reazione o un lancio lungo.
+- **«Annulla» rimette gli status delle copie**, e riunisce alla pila la copia che se n'era staccata.
+- **Chi vede uno status su un oggetto lo decide la visione** (`app/visione.py`), come ogni altra cosa: visibile a tutti, messo da lui, Lettura che basta, o rivelato dal Master.
+- **Leggere il passato di un PNG** (D561-T) rimette anche gli status delle sue copie. Una istantanea presa prima della 0177 non li ha.
+- *Test.* `tests/test_d715_la_copia_porta_status.py`, `tests/test_d714_status_su_una_copia.py`.

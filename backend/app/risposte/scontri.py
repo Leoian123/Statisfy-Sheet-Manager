@@ -9,7 +9,7 @@ from .catalogo import SpecieProposta
 from .comuni import Breve, Polarita
 from .mech import MechActionSlot, MechCost, MechDuration, MechKind, MechTarget, MechTiming
 from .pg_abilita import ParadigmTree
-from .scheda import ResourceLook
+from .scheda import CopiaDi, ResourceLook
 
 # D506: come è finito un nemico nello scontro.
 type EsitoNemico = Literal[*ricompense.ESITI]
@@ -184,6 +184,7 @@ class ActiveStatus(Forma):
     durata: str = forse("D503: la durata che resta come la dice la plancia («60 min», «3 turni»)")
     dispellabile: bool
     negativo: bool
+    tratto: int = forse("D80: dura finché dura la fonte che lo concede; non è un'istanza salvata")
     veicolo: str = forse()
     origine: int = forse()
     abilita: ActiveStatusAbilita = forse()
@@ -247,6 +248,7 @@ class CombatAbility(Forma):
     descrizione: str
     base: bool
     testo: bool = forse("Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master")
+    su_oggetto: bool = forse("D714: si usa su un oggetto che chi agisce ha con sé")
     oggetto: bool = forse("D506: l'uso di un oggetto (si fa dal comando «Oggetti»: costa l'azione e la copia, non "
                           "il Mana).")
 
@@ -364,6 +366,7 @@ class WaitingUso(Forma):
 
 
 class Waiting(Forma):
+    oggetto: str = forse("D714: la copia su cui arriverà (la sua chiave nello stato, che non esce dal server)")
     id: str
     tipo: Literal["reazione", "canalizzazione", "bomba", "trappola"]
     fonte: str = forse()
@@ -459,6 +462,8 @@ class Battle(Forma):
                               "«Dadi del tavolo» è sì).")
     pet: dict[str, PetDelPg] = forse("D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: "
                                      "di tutti).")
+    oggetti: dict[str, list[CopiaDi]] = forse("D714: per id del combattente, le copie su cui può usare un'abilità che "
+                                              "agisce su un oggetto (solo chi ne ha una).")
     improvvisati: list[ImprovvisatoInAttesa] = forse("D543: le richieste di incantesimo improvvisato aperte in questo "
                                                      "scontro che chi legge vede (il Master tutte, un giocatore le "
                                                      "sue).")

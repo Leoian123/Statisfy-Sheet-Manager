@@ -311,7 +311,6 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
             oggetti.puo_usare(db, iid)  # D166: senza cariche non si usa finché non tornano
         except oggetti.OggettoNonValido as ex:
             raise GestoNonValido(str(ex)) from None
-    copia = _copia(db, p, ab, oggetto, iid)
     limite = quanti_bersagli(ab)
     if limite and len(bersagli or []) > limite:
         raise GestoNonValido(f"{ab['nome']} raggiunge un solo bersaglio." if limite == 1
@@ -352,14 +351,13 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         caricati.append(c)
     state = PM.stato(db, combattenti, tab)
     state["catalogo_status"] = tab
-    if copia is not None:
-        state["oggetto"] = {"istanza": copia.id, "nome": f"«{copia.oggetto.voce.nome}»"}
+    su = sull_oggetto(db, state, p, ab, oggetto, iid, caricati)
     _ipotesi(me, ab, ipotesi)
     uso = dict(par["_uso"]) if par else None
     if uso is not None and (ipotesi or {}).get("grado"):  # il grado ipotizzato vale anche per il paradigma scelto
         uso.update(grado=ipotesi["grado"], efficacia=ipotesi["grado"])
     azione = {"attore": ATTORE, "abilita": E.kid(ab), "bersagli": [x["cid"] for x in scelti] or [ATTORE],
-              "forza": True, **({"uso": uso} if uso is not None else {})}
+              "forza": True, **su, **({"uso": uso} if uso is not None else {})}
     return Gesto(state, p, caricati, azione, ab, r, par, scelti, volti, d_imp)
 
 
@@ -380,6 +378,19 @@ def _copia(db: Session, p, ab: dict, oggetto: int | None, usata: int | None) -> 
     if ist.id == usata:
         raise GestoNonValido("Un oggetto non si usa su sé stesso.")
     return ist
+
+
+def sull_oggetto(db: Session, state: dict, p, ab: dict, oggetto: int | None, usata: int | None,
+                 caricati: list[PM.Caricato]) -> dict:
+    """**La copia su cui si usa l'abilità entra nello stato** (D714), fuori e dentro uno scontro: ciò che le si mette è
+    nascosto quanto la Furtività di chi agisce adesso. Ritorna la parte dell'azione che la indica."""
+    ist = _copia(db, p, ab, oggetto, usata)
+    if ist is None:
+        return {}
+    cid, c = PM.metti_copia(db, state, PT.Copia(ist), max(0, int(visione.derivata(db, p, "furtivita"))))
+    if c is not None:
+        caricati.append(c)
+    return {"oggetto": cid}
 
 
 def _attore(db: Session, user: User, chi: dict, tab: dict) -> tuple[PM.Portatore | None, dict, PM.Caricato | None]:
@@ -607,22 +618,6 @@ def _righe_registro(res: dict, master: bool, g: Gesto, vista: E.Vista | None = N
     return E.testi(res.get("eventi") or [], master, vista)
 
 
-def _sull_oggetto(db: Session, user: User, g: Gesto, usata: int | None, furtivita: int, note: list[str]) -> None:
-    """Scrive sulla copia ciò che il motore ha deciso (D714): lo status che arriva è nascosto quanto la Furtività di chi l'ha
-    messo in quel momento."""
-    for x in g.state.pop("su_oggetto", []):
-        copia = g.state["oggetto"]["istanza"]
-        if x["op"] == "status_rimuovi":
-            oggetti.togli_status(db, oggetti.ramo_su(db, copia, x["status_id"]), note=note)
-            continue
-        con = g.istanza.abilita_id if g.istanza is not None else None
-        if usata is not None:
-            con = db.get(OggettoIstanza, usata).oggetto.uso_id
-        r = oggetti.metti_status(db, copia, x["status_id"], durata_s=x["durata_s"], occulta=furtivita, messo_da=g.attore,
-                                 origine_abilita_id=con, applicata_da=user.id, note=note)
-        g.state["oggetto"]["istanza"] = r.copia_id  # di una pila se ne prende una: un secondo effetto va sulla stessa
-
-
 def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict:
     """**Applica il gesto**: il motore esegue l'azione, il nucleo riscrive su ogni portatore ciò che è cambiato
     (status, risorse, ricariche dagli usi contati, scudo speso, posizione), l'oggetto usato si consuma (D166), l'uso
@@ -633,7 +628,6 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     for v in g.volti:
         personalita.metti_in_scena(db, v)
     prima = {x["cid"]: rules.num(g.state["combattenti"][x["cid"]]["hp"]) for x in g.bersagli}
-    furtivita = visione.derivata(db, g.attore, "furtivita") if "oggetto" in g.state else 0  # D714: quella di adesso
     try:
         res = E.act(g.state, g.azione, random.SystemRandom(), tiri or {}, reactions=False)
     except E.EngineError as ex:
@@ -645,9 +639,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
                     and rules.num(g.state["combattenti"][x["cid"]]["hp"]) < prima[x["cid"]]:
                 raise Vietato("Non puoi ferire il personaggio di un altro giocatore.")
     esito = PM.salva(db, g.state, g.caricati, utente=user.id)
-    note: list[str] = []
+    note = [n for c in g.caricati if isinstance(c.portatore, PT.Copia) for n in c.portatore.note]  # D714
     iid = oggetti.istanza_di_chiave(g.azione["abilita"])
-    _sull_oggetto(db, user, g, iid, max(0, int(furtivita)), note)
     # D473: un PG che agisce su entità condivise già vissute più avanti da un altro è un contatto: solo un avviso per
     # il Master, l'azione è già avvenuta (mai vietata)
     contatti = []

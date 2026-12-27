@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Iterable, Literal
 
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
@@ -296,6 +296,8 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     """**Il combattente nella forma del motore, con tutto ciò che il portatore porta adesso**, e il `Caricato` con la
     foto di ciò che si è letto. `tab` = il catalogo degli status (`status.per_scontro`), se chi chiama lo ha già.
     D590: di un PNG combatte il corpo, con il nome della personalità in scena (o di `volto`, se lo si indica)."""
+    if isinstance(p, PT.Copia):
+        return _carica_copia(db, p, cid, tab if tab is not None else status.per_scontro(db)), Caricato(p, cid, pezzi)
     p, volto = PT.corpo(p), volto or PT.volto(p)
     tab = tab if tab is not None else status.per_scontro(db)
     ri = serialize.bearer_input(p)
@@ -332,6 +334,58 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     c = Caricato(p, cid, pezzi)
     c.foto = _foto(db, p, cb, ri)
     return cb, c
+
+
+def _carica_copia(db: Session, p: PT.Copia, cid: str, tab: dict) -> dict:
+    """La copia di un oggetto nella forma del motore (D715): porta i suoi status e nient'altro."""
+    cb = E.combatant(cid, p.name, "alleati", 1, stat_vals={}, arma=[0, 0], abilita=[], attacco_base=False, rif="", tipo="copia")
+    cb.update(portatore=PT.campi(p), status=[])
+    SI.carica_su(db, p, cb, tab)
+    return cb
+
+
+def metti_copia(db: Session, state: dict, p: PT.Copia, occulta: int) -> tuple[str, Caricato | None]:
+    """**La copia su cui si usa un'abilità entra nello stato** (D714), fuori dal campo: `state["oggetti"]`. Ci resta
+    finché l'azione non è compiuta (una finestra di reazione, un lancio lungo). `occulta` = quanto sarà nascosto ciò che le
+    si mette. Ritorna (la sua chiave, il `Caricato`; None se c'era già)."""
+    ci_sono = state.setdefault("oggetti", {})
+    for k, x in ci_sono.items():
+        if x.get("portatore") == PT.campi(p):
+            x["occulta"] = occulta
+            return k, None
+    cid = f"o{p.id}"
+    while cid in ci_sono:  # la pila da cui un'altra azione ha già preso una copia
+        cid += "'"
+    cb, c = carica(db, p, cid=cid, tab=state.get("catalogo_status"))
+    cb["occulta"] = occulta
+    ci_sono[cid] = cb
+    return cid, c
+
+
+def copie_di(db: Session, state: dict) -> list[Caricato]:
+    """Le copie che aspettano la fine di un'azione. Una che non c'è più esce dallo stato."""
+    out = []
+    for cid, cb in list((state.get("oggetti") or {}).items()):
+        p = PT.da_campi(db, cb.get("portatore"))
+        if p is None:
+            del state["oggetti"][cid]
+        else:
+            out.append(Caricato(p, cid))
+    return out
+
+
+def _salva_copia(db: Session, state: dict, c: Caricato, tab: dict, utente: int | None, veicolo: str, fonti: dict) -> None:
+    """Gli status di una copia tornano sulle tabelle. Di una pila se ne stacca una, che da allora sta per conto suo."""
+    p, cb = c.portatore, _cb(state, c.cid)
+    if p.ist.quantita > 1 and cb["status"]:
+        p.ist = oggetti.stacca(db, p.ist)
+        cb["portatore"] = PT.campi(p)
+        state.setdefault("staccate", []).append(p.id)  # «Annulla» la rimette nella pila
+    SI.sincronizza(db, p, cb["status"], tab, utente, veicolo, fonti=fonti)
+
+
+def _cb(state: dict, cid: str) -> dict:
+    return (state.get("combattenti") or {}).get(cid) or state["oggetti"][cid]
 
 
 def stato(db: Session, combattenti: list[dict], tab: dict | None = None) -> dict:
@@ -401,8 +455,11 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
     fuori (il Master, il tempo, la plancia): abilità, statistiche, massimi, risorse, status, ricariche, scudo speso,
     posizione. Ciò che vive solo nello stato (azioni del turno, storico, ciò che mantiene, usi per scontro) resta.
     Aggiorna la foto."""
-    cb = state["combattenti"][c.cid]
+    cb = _cb(state, c.cid)
     p = c.portatore
+    if isinstance(p, PT.Copia):
+        SI.carica_su(db, p, cb, state.get("catalogo_status") or status.per_scontro(db))
+        return
     _volto_su(p, cb)
     tab = state.get("catalogo_status") or status.per_scontro(db)
     ri = serialize.bearer_input(p)
@@ -462,6 +519,8 @@ def foto_tabelle(db: Session, state: dict, c: Caricato, *, ricariche_dallo_stato
     """La foto di un portatore presa adesso dalle tabelle, senza toccare lo stato: per chi ha uno stato costruito o
     tornato indietro altrove (un test, «Annulla») e vuole riscriverne le differenze. `ricariche_dallo_stato`: ricariche,
     usi contati e scudo speso si prendono dallo stato, così `salva` non li riscrive (li rimette chi ripristina)."""
+    if isinstance(c.portatore, PT.Copia):
+        return
     _, fresco = carica(db, c.portatore, cid=c.cid, pezzi=c.pezzi, tab=state.get("catalogo_status"))
     c.foto = fresco.foto
     if ricariche_dallo_stato:
@@ -540,6 +599,8 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
     fonti = {cid: status.portatore_di(cb) for cid, cb in (state.get("combattenti") or {}).items()}
     fonti = {cid: chi for cid, chi in fonti.items() if chi}
     SI.da_controllare(db)  # D124, D126: chi è inerme o è uscito non mantiene più nulla
+    copie = [c for c in caricati if isinstance(c.portatore, PT.Copia)]
+    caricati = [c for c in caricati if not isinstance(c.portatore, PT.Copia)]
     for c in caricati:
         cb = state["combattenti"][c.cid]
         SI.sincronizza(db, c.portatore, cb.setdefault("status", []), tab, utente, veicolo, fonti=fonti)
@@ -571,8 +632,15 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
     for c in caricati:  # D203: dopo che tutti sono sulle tabelle
         if SI.togli_per_immunita(db, c.portatore):
             SI.carica_su(db, c.portatore, state["combattenti"][c.cid], tab)
+    for c in copie:  # dopo chi le ha: ciò che i loro status gli consegnano si scrive su di lui adesso
+        _salva_copia(db, state, c, tab, utente, veicolo, fonti)
     richieste = status.proponi_combinazioni(db, scontro_id, state)
     SI.avvisa_scadenze(db, state)
+    if "oggetti" in state:  # resta solo la copia che un'azione non ancora compiuta aspetta
+        attese = {w.get("oggetto") for w in state.get("in_attesa") or []}
+        state["oggetti"] = {k: v for k, v in state["oggetti"].items() if k in attese}
+        if not state["oggetti"]:
+            del state["oggetti"]
     for c in caricati:
         cb = state["combattenti"][c.cid]
         c.foto = _foto(db, c.portatore, cb, serialize.bearer_input(c.portatore))
@@ -588,13 +656,16 @@ def fotografa_tabelle(db: Session, caricati: list[Caricato]) -> list[dict]:
     cariche degli oggetti, per ogni portatore. «Annulla» lo rimette com'era (D228)."""
     out = []
     for c in caricati:
+        if isinstance(c.portatore, PT.Copia):  # le fotografa chi ce l'ha, con la sua borsa
+            continue
         out.append({"portatore": chiave_di(c.portatore),
                     "ricariche": ricariche.fotografa(db, c.portatore) if _ha_abilita(c.portatore) else None,
                     "oggetti": oggetti.fotografa(db, c.portatore)})
     return out
 
 
-def ripristina_tabelle(db: Session, foto: list[dict]) -> None:
+def ripristina_tabelle(db: Session, foto: list[dict], staccate: Iterable[int] = ()) -> None:
+    """`staccate` = le copie uscite da una pila con l'azione annullata (D714): ci tornano."""
     for f in foto or []:
         p = SI.portatore(db, f.get("portatore") or {})
         if p is None:
@@ -602,4 +673,4 @@ def ripristina_tabelle(db: Session, foto: list[dict]) -> None:
         if f.get("ricariche") is not None and _ha_abilita(p):
             ricariche.ripristina(db, p, f["ricariche"])
         if f.get("oggetti") is not None:
-            oggetti.ripristina(db, p, f["oggetti"])
+            oggetti.ripristina(db, p, f["oggetti"], staccate=staccate)

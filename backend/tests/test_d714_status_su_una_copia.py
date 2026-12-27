@@ -1,4 +1,4 @@
-"""D714, D714-T (revisione 0176): uno status messo su una copia sola.
+"""D714, D714-T, D715: uno status messo su una copia sola (gli accumuli, la soglia e lo scontro in test_d715_la_copia_porta_status).
 
 Non fa nulla all'oggetto: ciò che concede va a chi ha, indossa o studia quella copia. Ce lo mette il Master, o un personaggio
 con un'abilità che agisce su un oggetto; chi ha la copia se ne accorge se la sua Lettura arriva a quanto è nascosto."""
@@ -9,7 +9,7 @@ from conftest import dai_abilita, login
 
 from app import concessioni, oggetti, rules, visione
 from app.db import SessionLocal
-from app.models import Character, OggettoIstanza, OggettoIstanzaStatus, PgAbilita, StatusIstanza, Voce
+from app.models import Character, OggettoIstanza, PgAbilita, StatusIstanza, Voce
 from app.mech_templates import M
 from test_d127_d130 import crea_status
 from test_d541_recupero import ORA, _presente, _routine
@@ -42,6 +42,12 @@ def _dai(client, master, oid, pg=KELVIN, quantita=1) -> int:
 
 def _metti(client, master, copia, status, atteso=201, **kw) -> dict:
     return _ok(client.post(f"/api/oggetti/istanze/{copia}/status", json={"status_id": status, **kw}, headers=master), atteso)
+
+
+def _su(db, copia=None) -> list[StatusIstanza]:
+    """Gli status sulle copie (o su quella)."""
+    q = select(StatusIstanza).join(OggettoIstanza, OggettoIstanza.suo_portatore_id == StatusIstanza.portatore_id).order_by(StatusIstanza.id)
+    return list(db.scalars(q if copia is None else q.where(OggettoIstanza.id == copia)))
 
 
 def _addosso(pg=KELVIN) -> set[int]:
@@ -96,7 +102,7 @@ def test_una_spada_maledetta_vale_mentre_e_indossata_e_passa_con_la_copia(client
     _ok(client.post(f"/api/oggetti/istanze/{copia}/indossa", json={}, headers=master))
     assert _addosso(ERIC) == {morso}
     with SessionLocal() as db:
-        rid = db.scalar(select(OggettoIstanzaStatus.id).where(OggettoIstanzaStatus.copia_id == copia))
+        (rid,) = [r.id for r in _su(db, copia)]
     _ok(client.delete(f"/api/oggetti/status/{rid}", headers=master))
     assert not _addosso(ERIC)
 
@@ -188,25 +194,17 @@ def test_il_tempo_la_consuma(client, master):
     with SessionLocal() as db:
         pg = db.get(Character, KELVIN)
         oggetti.passa_cariche(db, pg, 40)
-        assert db.scalar(select(OggettoIstanzaStatus.durata_s)) == 60
+        assert [r.durata_s for r in _su(db)] == [60]
         oggetti.passa_cariche(db, pg, 60)
         db.commit()
-        assert db.scalar(select(OggettoIstanzaStatus)) is None
+        assert not _su(db)
     assert not _addosso()
-
-
-def test_lo_stesso_status_messo_due_volte_non_si_somma(client, master):
-    trappola, _ = _trappola(client, master)
-    copia = _dai(client, master, _oggetto(client, master, "Libro di prova"))
-    _metti(client, master, copia, trappola, occulta=20, durata_s=500)
-    (s,) = _metti(client, master, copia, trappola, occulta=0)["a"]["istanze"][-1]["status"]
-    assert (s["occulta"], s["durata_s"]) == (0, None)
 
 
 def test_senza_nulla_da_dare_lo_dice(client, master):
     sid = _morso(client, master)
     copia = _dai(client, master, _oggetto(client, master, "Libro di prova"))
-    assert "qui non fa niente" in _metti(client, master, copia, sid)["note"][-1]
+    assert "qui, non fa niente" in _metti(client, master, copia, sid)["note"][-1]
     _metti(client, master, copia, 999999, 422)
     _metti(client, master, 999999, sid, 404)
 
@@ -221,12 +219,12 @@ def test_annulla_rimette_la_copia_con_i_suoi_status(client, master):
         foto = oggetti.fotografa(db, pg)
         oggetti.togli(db, copia, causa=registro.Causa("master"))
         db.commit()
-        assert db.scalar(select(OggettoIstanzaStatus)) is None
+        assert not _su(db)
         db.expunge_all()
         oggetti.ripristina(db, db.get(Character, KELVIN), foto)
         db.commit()
-        r = db.scalar(select(OggettoIstanzaStatus))
-        assert (r.copia_id, r.status_id, r.occulta, r.durata_s) == (copia, trappola, 7, 500)
+        (r,) = _su(db, copia)
+        assert (copia, r.status_id, r.occulta, r.durata_s) == (copia, trappola, 7, 500)
     assert _addosso() == {morso}
 
 
@@ -257,16 +255,17 @@ def test_un_personaggio_mette_uno_status_su_cio_che_ha_con_se(client, master):
     assert "con sé" in _usa(client, p1, ab["chiave"], di_eric, atteso=422)["detail"]
     _usa(client, p1, ab["chiave"], copia, modo="stima")
     with SessionLocal() as db:
-        assert db.scalar(select(OggettoIstanzaStatus)) is None  # la stima non scrive
+        assert not _su(db)  # la stima non scrive
         furtivita = int(visione.derivata(db, db.get(Character, KELVIN), "furtivita"))
     r = _usa(client, p1, ab["chiave"], copia)
     assert any("Pagine avvelenate" in e and "Libro di prova" in e for e in r["eventi"])
     assert any("usa Avvelena su «Libro di prova»" in e for e in r["eventi"])
     with SessionLocal() as db:
-        x = db.scalar(select(OggettoIstanzaStatus))
-        assert (x.copia_id, x.status_id, x.occulta, x.origine_abilita_id) == (copia, trappola, furtivita, ab["abilita_id"])
-        assert x.messo_da_id == db.get(Character, KELVIN).portatore_id
-        x.occulta = None
+        (x,) = _su(db, copia)
+        assert (x.status_id, x.visibile_al_giocatore, x.occulta or 0) == (trappola, furtivita == 0, furtivita)
+        assert (x.origine_voce_id, x.origine_pg_abilita_id) == (ab["abilita_id"], ab["istanza_id"])
+        assert x.usata_da_portatore_id == db.get(Character, KELVIN).portatore_id
+        x.occulta, x.visibile_al_giocatore = None, False
         db.commit()
     assert _sulla_scheda(client, p1, copia)  # chi ce l'ha messo lo vede sempre
     assert _addosso() == {morso}
@@ -276,7 +275,7 @@ def test_un_personaggio_mette_uno_status_su_cio_che_ha_con_se(client, master):
     assert not _addosso() and not _sulla_scheda(client, master, copia)
 
 
-def test_su_un_oggetto_si_mette_o_si_toglie_uno_status_e_basta(client, master):
+def test_su_un_oggetto_si_toccano_i_suoi_status_e_basta(client, master):
     sid = _morso(client, master)
     base = {"trigger": {"evento": "al_lancio"}, "bersaglio": {"lato": "oggetto"}, "azione": {"op": "status_applica", "applicazione": {"status_id": sid}}}
     for cambio in ({"azione": {"op": "interrompi"}}, {"bersaglio": {"lato": "oggetto", "forma": "area"}}, {"ritardo": 2}):

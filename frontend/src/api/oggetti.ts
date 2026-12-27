@@ -96,9 +96,9 @@ export const oggettiApi = {
     request<Risposte["OggettiIstanzeSpostaNuovoEsito"]>("POST", `/oggetti/istanze/${istanza}/sposta`,
       { portatore: { tipo, id }, ...(quantita != null ? { quantita } : {}) }),
   /** D714: gli status messi su una copia sola. `occulta`: 0 = lo vedono tutti, n = chi ha quella Lettura, null = nessuno */
-  mettiStatus: (istanza: number, b: { status_id: number; durata_s?: number; occulta: number | null }) =>
+  mettiStatus: (istanza: number, b: { status_id: number; durata_s?: number; stack?: number; valore?: number; occulta: number | null }) =>
     request<Risposte["OggettiStatusEsito"]>("POST", `/oggetti/istanze/${istanza}/status`, b),
-  cambiaStatus: (riga: number, b: { durata_s?: number | null; occulta?: number | null }) =>
+  cambiaStatus: (riga: number, b: { durata_s?: number | null; stack?: number; valore?: number; occulta?: number | null }) =>
     request<Risposte["OggettiStatusEsito"]>("PATCH", `/oggetti/status/${riga}`, b),
   togliStatus: (riga: number) => request<Risposte["OggettiStatusEsito"]>("DELETE", `/oggetti/status/${riga}`),
   togli: (istanza: number, quantita?: number) =>

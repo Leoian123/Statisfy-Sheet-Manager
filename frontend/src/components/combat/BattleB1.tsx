@@ -14,6 +14,7 @@ import { ParadigmPicker } from "./ParadigmPicker";
 import { gradoScelto, puoFrazionare } from "../../lib/lancio";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
+import { copieDaScegliere, nomeCopia } from "../../lib/gesto";
 import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { durataChip, ni, shieldOf, statusTip } from "./CombatantCard";
 import "../../styles/battle-b1.css";
@@ -41,7 +42,7 @@ interface Props {
    *  lancio scelto da chi ha il frazionamento (D437), null = il proprio. `stordire` (D506): il colpo che porterebbe a
    *  0 lascia il bersaglio a 0, privo di sensi. */
   onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[], grado: number | null,
-          stordire: boolean) => Promise<unknown>;
+          stordire: boolean, oggetto: number | null) => Promise<unknown>;
   onStop: (abilita: string) => void;
   /** D401: lancia un incantesimo dato al momento (lo applica il Master). */
   onImprovvisa: (d: Definizione, bersagli: string[], tiri: Record<string, number>, forza: boolean) => Promise<unknown>;
@@ -73,6 +74,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const [table, setTable] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [stordire, setStordire] = useState(false);
+  const [copia, setCopia] = useState("");  // D714: su quale oggetto
   // D503: l'anteprima e il suo errore valgono per la scelta da cui sono nati (`per`): quelli di un'altra abilità
   // o di altri bersagli non si mostrano mai (l'overcast di Silenzio sotto la daga, «Scegli un bersaglio valido»
   // con il bersaglio già scelto)
@@ -102,6 +104,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     [battle, actor, ab, abImp, impPool, impPer]);
   const maxT = maxTargets(abT);
   const chosen = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
+  const oggetti = actor && ab?.su_oggetto ? copieDaScegliere(battle.oggetti?.[actor.id] ?? [], ab.id) : null;
+  const oggetto = oggetti?.some((o) => String(o.id) === copia) ? Number(copia) : null;
   const why = actor && ab ? blocked(actor, ab, myTurn, forza) : null;
   const grado = actor ? gradoScelto(actor, ab, gradoTxt) : null;
 
@@ -109,16 +113,16 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setGradoTxt(""); setVals({}); setPvTag({ per: "", pv: null, err: null }); setTable(false); setImp(null); setStordire(false); }, [actor?.id, st.round, st.turno]);
 
   // Anteprima dal server a ogni cambio di abilità, bersagli o stato
-  const scelta = `${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${stordire ? "s" : ""}:${abImp ? JSON.stringify(imp) : ""}`;
+  const scelta = `${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${stordire ? "s" : ""}:${oggetto ?? ""}:${abImp ? JSON.stringify(imp) : ""}`;
   const key = `${battle.version}:${scelta}`;
   const pv = pvTag.per === scelta ? pvTag.pv : null;
   const pvErr = pvTag.per === scelta ? pvTag.err : null;
   useEffect(() => {
-    if (!actor || (!ab && !abImp)) { setPvTag({ per: "", pv: null, err: null }); return; }
+    if (!actor || (!ab && !abImp) || (oggetti && oggetto == null)) { setPvTag({ per: "", pv: null, err: null }); return; }
     let alive = true;
     const per = scelta;
     const t = window.setTimeout(() => {
-      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado, stordire) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
+      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado, stordire, oggetto) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
         .then((p) => { if (alive) setPvTag({ per, pv: p, err: null }); })
         .catch((e) => { if (alive) setPvTag({ per, pv: null, err: errorText(e) }); });
     }, 200);
@@ -139,6 +143,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     setNodi([]);
     setGradoTxt("");
     setVals({});
+    setCopia("");
     const p = targetPool(battle, a.bersagli);
     const keep = sel.filter((id) => p.some((x) => x.id === id)).slice(0, maxTargets(a) || 20);
     setSel(!keep.length && p.length === 1 ? [p[0].id] : keep);
@@ -161,7 +166,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     if (!ab && !abImp) return;
     const tiri: Record<string, number> = {};
     if (table) for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi, grado, stordire);
+    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi, grado, stordire, oggetto);
     else if (imp && battle.master) await onImprovvisa(imp, chosen, tiri, forza);
     else if (imp) await onChiediImp(imp, chosen);  // D543: il giocatore lo chiede al Master
     setImp(null);
@@ -364,7 +369,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
             <>
               <div className="b1-line">
                 <span>
-                  <b>{actor.nome}</b> → {ab.bersaglio?.lato === "se" ? "sé" : maxT === 0 ? (ab.bersaglio?.forma === "tutti" ? "tutti" : "a caso")
+                  <b>{actor.nome}</b> → {ab.bersaglio?.lato === "se" ? "sé" : oggetti ? (oggetti.find((o) => o.id === oggetto)?.nome ?? <em className="muted">scegli su quale oggetto</em>) : maxT === 0 ? (ab.bersaglio?.forma === "tutti" ? "tutti" : "a caso")
                     : chosen.length ? chosen.map((id) => st.combattenti[id]?.nome).join(", ") : <em className="muted">tocca un bersaglio sul campo</em>}
                   {" · "}{ab.nome}
                   {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
@@ -374,6 +379,15 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                   {critMolti && <> · di critico: {critMolti}</>}
                 </span>
               </div>
+              {oggetti && (
+                <label className="row small" style={{ gap: 6 }}>
+                  <span className="label">Su quale oggetto</span>
+                  <select className="input" value={copia} disabled={!oggetti.length} onChange={(e) => setCopia(e.target.value)}>
+                    <option value="">{oggetti.length ? "Scegli…" : "Non ha niente con sé"}</option>
+                    {oggetti.map((o) => <option key={o.id} value={o.id}>{nomeCopia(o)}</option>)}
+                  </select>
+                </label>
+              )}
               <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
               {puoFrazionare(actor, ab) && (
                 <label className="row small" style={{ gap: 6 }} title="Frazionamento (D437): lancia a un grado più basso del tuo; vuoto = il tuo grado pieno">
@@ -394,7 +408,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                 </div>
               )}
               {/* «Per stordire» vale per un colpo: si offre quando l'anteprima dice un danno (non per una cura) */}
-              {ab.bersaglio?.lato !== "se" && !ab.oggetto && (!pv || Object.values(pv.stima).some((x) => "danno" in x)) && (
+              {ab.bersaglio?.lato !== "se" && !ab.oggetto && !oggetti && (!pv || Object.values(pv.stima).some((x) => "danno" in x)) && (
                 <label className="row small" style={{ gap: 6 }}
                   title="D506: il colpo che lo porterebbe a 0 Vita lo lascia a 0, «Privo di sensi» fino alla fine dello scontro (o finché il Master lo toglie); alla chiusura parte «catturato»">
                   <input type="checkbox" checked={stordire} onChange={(e) => setStordire(e.target.checked)} />
@@ -402,7 +416,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                 </label>
               )}
               {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
-              {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
+              {pvErr && (chosen.length > 0 || oggetto != null) && <p className="hint bad" role="alert">{pvErr}</p>}
               {why && <p className="hint warn">{why}</p>}
               {pv && pv.passi.length > 0 && (
                 <details className="cb-steps"><summary className="xs">Come è calcolato</summary>
@@ -420,7 +434,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
         <div className="b1-actions">
           {ab && actor && (
             <>
-              <button type="button" className="btn primary" disabled={busy || !!why || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Conferma</button>
+              <button type="button" className="btn primary" disabled={busy || !!why || (!!oggetti && oggetto == null) || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Conferma</button>
               <button type="button" className="btn ghost" aria-pressed={table} onClick={() => setTable((t) => !t)}>{table ? "Tira il server" : "Tiro io i dadi"}</button>
               <button type="button" className="btn ghost" onClick={() => { setAbName(null); setSel([]); }}>Indietro</button>
             </>

@@ -52,8 +52,9 @@ Senza nessuna fonte vale il **grado di partenza** (regole `visione_partenza_<cam
 (D372): un'abilità passiva del portatore con il comportamento «celare» abbassa la partenza di quel campo al suo grado
 per chiunque lo guardi, tranne chi lo percepisce con lettura pari o superiore alla sua furtività; le altre fonti (il
 Master, esserne parte, averlo analizzato) non le tocca. Di un'istanza di status il punto di
-partenza resta `visibile_al_giocatore` (D53, D372: esatto se visibile, nulla se nascosto; nessuna percezione scopre
-uno status nascosto: lo mostra solo il Master).
+partenza resta `visibile_al_giocatore` (D53, D372: esatto se visibile, nulla se nascosto). Uno nascosto lo vede chi l'ha
+messo; nessuna percezione lo scopre su una persona, mentre su un oggetto basta la Lettura che `occulta` dice (D714). Agli
+altri lo mostra il Master.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -415,6 +416,11 @@ class Lettore:
         elif isinstance(dat, StatusIstanza):
             g = ESATTO if dat.visibile_al_giocatore else NULLA
             out.append(_Fonte("partenza", g, "Uno status visibile." if g else "Uno status nascosto (D53)."))
+            if g == NULLA and not isinstance(oss, Regno):  # D714: chi l'ha messo, e chi se ne accorge
+                if dat.usata_da_portatore_id in {x.portatore_id for x in self._suoi()}:
+                    out.append(_Fonte("parte", ESATTO, "L'ha messo lui."))
+                elif dat.occulta is not None and self.lettura() >= dat.occulta:
+                    out.append(_Fonte("percepire", ESATTO, f"Se ne accorge: Lettura {_n(self.lettura())} contro {dat.occulta}."))
         elif campo in CAMPI_SOLO_PERCEPITI:
             out += self._calcolate(dat, campo, analisi=False)
         else:

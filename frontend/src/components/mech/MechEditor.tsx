@@ -394,17 +394,17 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           <Chips label="Lato" value={b.lato} opts={entries(vocab.sides)} onPick={(v) => up((e) => {
             e.bersaglio = { ...b, lato: v as typeof b.lato };
             if (v !== "oggetto") return;
-            // D714: una copia sola, quando si usa l'abilità, e soltanto mettere o togliere uno status
+            // D714, D715: una copia sola, quando si usa l'abilità, e soltanto i suoi status
             e.bersaglio = { lato: "oggetto", forma: "singolo" }; e.trigger = { evento: "al_lancio" };
             if (!vocab.object_ops.includes(e.azione.op)) e.azione = { op: vocab.object_ops[0] };
-            if (e.azione.applicazione) { delete e.azione.applicazione.finche_origine; delete e.azione.applicazione.stack; delete e.azione.applicazione.valore; }
-            delete e.formula; delete e.scaling; delete e.condizioni; delete e.ritardo; delete e.figli;
+            if (e.azione.op !== "status_applica") delete e.formula;
+            delete e.ritardo; delete e.figli;
           })} />
           {!suOggetto && <Chips label="Forma" value={b.forma} opts={entries(vocab.shapes)} onPick={(v) => up((e) => {
             e.bersaglio = { ...b, forma: v as typeof b.forma };
             if (v === "catena" && (e.bersaglio.n ?? 1) < 2) e.bersaglio.n = 3;
           })} />}
-          {suOggetto && <span className="small muted">Una copia che chi usa l'abilità ha con sé, fuori dagli scontri. Che cosa succede poi lo dice lo status: «Che cosa concede», in Catalogo → Status.</span>}
+          {suOggetto && <span className="small muted">Una copia che chi usa l'abilità ha con sé. Che cosa succede poi lo dice lo status: «Che cosa concede», in Catalogo → Status.</span>}
           {(b.forma === "catena" || b.forma === "casuale" || b.forma === "area") &&
             <Num label={b.forma === "catena" ? "Salti" : "Max bersagli"} int min={b.forma === "catena" ? 2 : 1} max={50} value={b.n} ph="1" onChange={(v) => setB("n", v)} />}
           {b.forma === "area" && <Num label="Raggio" unit="m" min={0} value={b.raggio} ph="0" onChange={(v) => setB("raggio", v)} />}
@@ -426,16 +426,16 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "status_applica" && <>
             <StatusSel value={ap.status_id === "" ? undefined : ap.status_id} k={k}
               onChange={(v) => up((e) => { e.azione.applicazione = { ...(e.azione.applicazione ?? { status_id: "" }), status_id: v }; delete e.azione.polarita; })} />
-            {!suOggetto && <Num label="Stack" int min={1} max={99} value={ap.stack} ph="1" onChange={(v) => setAp((x) => put(x, "stack", v))} />}
+            <Num label="Stack" int min={1} max={99} value={ap.stack} ph="1" onChange={(v) => setAp((x) => put(x, "stack", v))} />
             <Chips label="Durata" value={durata}
-              opts={[["suggerita", "Suggerita"], ["turni", "Turni"], ["perenne", "Perenne"], ...(suOggetto ? [] : [["origine", "Finché lo mantiene"] as [string, string]])]}
+              opts={[["suggerita", "Suggerita"], ["turni", "Turni"], ["perenne", "Perenne"], ["origine", "Finché lo mantiene"]]}
               onPick={(v) => setAp((x) => {
                 delete x.durata_s; delete x.perenne; delete x.finche_origine;
                 if (v === "turni") x.durata_s = 3 * turnoS(k.vocab); else if (v === "perenne") x.perenne = true; else if (v === "origine") x.finche_origine = true;
               })} />
             {durata === "turni" && <Num label="Turni" int min={1} max={99} value={ap.durata_s ? Math.ceil(ap.durata_s / turnoS(k.vocab)) : undefined} ph="3"
               onChange={(v) => setAp((x) => { if (v) x.durata_s = v * turnoS(k.vocab); else delete x.durata_s; })} />}
-            {!suOggetto && <Num label="Intensità" value={ap.valore} ph="0" title="Vuota = 0; con una formula vale la formula" onChange={(v) => setAp((x) => put(x, "valore", v))} />}
+            <Num label="Intensità" value={ap.valore} ph="0" title="Vuota = 0; con una formula vale la formula" onChange={(v) => setAp((x) => put(x, "valore", v))} />
             <Num label="Probabilità" unit="%" min={1} max={100} value={ap.probabilita} ph="100" onChange={(v) => setAp((x) => put(x, "probabilita", v))} />
           </>}
           {(op === "status_rimuovi" || op === "status_consuma") && <>
@@ -475,7 +475,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "narrativo" && <Txt label="Testo" wide max={600} value={a.testo} ph="Cosa succede" onChange={(v) => setA("testo", v)} />}
         </Axis>
 
-        {!suOggetto && <Axis label="Quanto" tip="Formula del valore">
+        {(!suOggetto || op === "status_applica") && <Axis label="Quanto" tip="Formula del valore">
           {!FORMULA_OPS.includes(op) &&
             <Check label="Usa una formula" checked={!!f} onChange={(v) => up((e) => { if (v) e.formula = defaultFormula(k.kind); else delete e.formula; })} />}
           {f && <>

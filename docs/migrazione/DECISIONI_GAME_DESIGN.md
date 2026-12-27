@@ -7617,6 +7617,8 @@ e D696.
 
 ## D714 — Uno status su una copia sola: trappole e maledizioni sugli oggetti
 
+> **Precisata da D715.** Uno status su un oggetto segue le regole di ogni status, e un'abilità su un oggetto si usa anche in uno scontro.
+
 L'autore (27/12), sulle quattro proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §11: «Vanno bene tutte». Precisa D372, D661 e D703.
 
 - **Uno status può stare su una copia sola di un oggetto.** All'oggetto non fa nulla: ciò che lo status **concede** va a chi quella copia la studia, la indossa o la
@@ -7628,3 +7630,20 @@ L'autore (27/12), sulle quattro proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.m
   studia lo stesso, senza le trappole messe da qualcuno.
 - **Quanto dura e se scatta una volta sola lo dice lo status.**
 - L'usura (D661) resta da fare.
+
+---
+
+## D715 — Uno status su un oggetto è uno status come gli altri
+
+L'autore (27/12), su come D714 era stata realizzata: «Un'abilità su un oggetto, dipende dall'abilità se si usa dentro o fuori uno scontro. Se ho una spada che mi concede
+terremoto, che mi serve fuori da uno scontro?»; «Un'abilità può togliere certo»; «Chi mette lo status ovvio che lo vede, l'ha messo lui. Se conosci l'innesco vedi
+l'effetto»; «Dipende dallo status, se la ricopro due volte di una tossina che può sommarsi allora si somma, se invece metto uno status che pulisce il vecchio effetto si
+pulisce»; «Rileggi come funzionano gli status, invece di creare regole a caso». Precisa D714; estende agli oggetti D4, D12 e D131.
+
+- **Nessuna regola apposta per gli oggetti.** Uno status su un oggetto si somma, dura, si trasforma alla soglia, si combina, si pulisce e scade come dice lui, allo stesso
+  modo di uno addosso a una persona.
+- **Un'abilità su un oggetto si usa dentro e fuori da uno scontro.** Quando serve lo dice l'abilità, non il fatto che agisca su un oggetto. Vale anche per le abilità che
+  un oggetto concede.
+- **Un'abilità può mettere, togliere, consumare o dissolvere** gli status di un oggetto.
+- **Chi l'ha messo lo vede sempre**, anche quando l'oggetto passa ad altri. Chi sa che c'è vede che cosa fa.
+- Ciò che lo status concede va sempre a chi ha, indossa o studia l'oggetto (D714).

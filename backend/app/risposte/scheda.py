@@ -247,6 +247,9 @@ class StatusCopia(Forma):
     nome: str
     descrizione: str
     durata_s: int | None = campo("vuoto = finché non viene tolto")
+    stack: int
+    valore: float
+    finche_origine: bool = campo("D124: dura finché chi l'ha messo lo mantiene")
     occulta: int | None = forse("solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno")
     vista: bool = forse("solo al Master: chi ha la copia se ne accorge")
     messo_da: str | None = forse("solo al Master: chi l'ha messo; vuoto = il Master")

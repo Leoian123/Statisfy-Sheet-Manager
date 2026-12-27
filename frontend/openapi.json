@@ -11106,6 +11106,10 @@
       "type": "boolean",
       "description": "Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master"
      },
+     "su_oggetto": {
+      "type": "boolean",
+      "description": "D714: si usa su un oggetto che chi agisce ha con sé"
+     },
      "oggetto": {
       "type": "boolean",
       "description": "D506: l'uso di un oggetto (si fa dal comando «Oggetti»: costa l'azione e la copia, non il Mana)."
@@ -11118,10 +11122,6 @@
      },
      "usi_fatti": {
       "type": "integer"
-     },
-     "su_oggetto": {
-      "type": "boolean",
-      "description": "D714: si usa su un oggetto che chi agisce ha con sé"
      },
      "max_bersagli": {
       "anyOf": [
@@ -11253,6 +11253,10 @@
      },
      "negativo": {
       "type": "boolean"
+     },
+     "tratto": {
+      "type": "integer",
+      "description": "D80: dura finché dura la fonte che lo concede; non è un'istanza salvata"
      },
      "veicolo": {
       "type": "string"
@@ -13649,6 +13653,16 @@
       },
       "type": "object",
       "description": "D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti)."
+     },
+     "oggetti": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/CopiaDi"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "description": "D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una)."
      },
      "improvvisati": {
       "items": {
@@ -17347,6 +17361,10 @@
      "testo": {
       "type": "boolean",
       "description": "Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master"
+     },
+     "su_oggetto": {
+      "type": "boolean",
+      "description": "D714: si usa su un oggetto che chi agisce ha con sé"
      },
      "oggetto": {
       "type": "boolean",
@@ -47440,6 +47458,16 @@
       "type": "object",
       "description": "D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti)."
      },
+     "oggetti": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/CopiaDi"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "description": "D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una)."
+     },
      "improvvisati": {
       "items": {
        "$ref": "#/components/schemas/ImprovvisatoInAttesa"
@@ -50619,6 +50647,16 @@
       ],
       "description": "vuoto = finché non viene tolto"
      },
+     "stack": {
+      "type": "integer"
+     },
+     "valore": {
+      "type": "number"
+     },
+     "finche_origine": {
+      "type": "boolean",
+      "description": "D124: dura finché chi l'ha messo lo mantiene"
+     },
      "occulta": {
       "anyOf": [
        {
@@ -50652,7 +50690,10 @@
      "status_id",
      "nome",
      "descrizione",
-     "durata_s"
+     "durata_s",
+     "stack",
+     "valore",
+     "finche_origine"
     ],
     "description": "Uno status messo su una copia (D714)."
    },
@@ -56217,6 +56258,10 @@
    },
    "Waiting": {
     "properties": {
+     "oggetto": {
+      "type": "string",
+      "description": "D714: la copia su cui arriverà (la sua chiave nello stato, che non esce dal server)"
+     },
      "id": {
       "type": "string"
      },

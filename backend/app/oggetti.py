@@ -44,6 +44,7 @@ Il valore lo leggono il registro (app/registro.py) e i pagamenti (app/valute.py,
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -53,15 +54,15 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
-from . import calcolo, catalogo, catena, concessioni, etichette, memo, registro, rules
+from . import calcolo, catalogo, catena, concessioni, etichette, memo, registro, rules, status
 from . import lettura_opere as LO
 from . import status_copia as SC
+from . import status_istanze as SI
 from .applicazione import MAX_SECONDI
 from .mech import agisce_su_oggetto
 from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character, MaterialeRiga,
                      Npc, Oggetto, OggettoCategoria, OggettoInsegna, OggettoIstanza, OggettoRequisito, OggettoSlot,
-                     OggettoIstanzaStatus, Opera,
-                     Slot, Statistica, Status, Voce, VoceEtichetta, VoceFlag)
+                     Opera, Slot, Statistica, Status, StatusIstanza, Voce, VoceEtichetta, VoceFlag)
 
 TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
 QUANTITA_MAX = 10 ** 9
@@ -676,106 +677,71 @@ def passa_cariche(db: Session, p: Portatore, secondi: float) -> list[str]:
 # ---------------------------------------------------------------- gli status messi su una copia (D714)
 
 def _passa_status(db: Session, p: Portatore, secondi: float) -> None:
-    """Il tempo passa per gli status sulle copie del portatore: a zero se ne vanno, e con loro ciò che concedevano."""
-    righe = list(db.scalars(select(OggettoIstanzaStatus)
-                            .join(OggettoIstanza, OggettoIstanza.id == OggettoIstanzaStatus.copia_id)
-                            .where(OggettoIstanza.portatore_id == p.portatore_id, OggettoIstanzaStatus.durata_s.is_not(None))
-                            .order_by(OggettoIstanzaStatus.id)))
-    if not righe:
-        return
-    finiti = [r for r in righe if r.durata_s <= secondi]
-    prima = concessioni.istantanea(db, p) if finiti else None
-    for r in righe:
-        if r in finiti:
-            db.delete(r)
-        else:
-            r.durata_s = int(r.durata_s - secondi)
-    db.flush()
-    if prima is not None:
-        concessioni.dopo_il_cambio(db, p, prima)
+    """Il tempo passa per gli status sulle copie del portatore, come per i suoi: a zero scadono, e con loro ciò che
+    concedevano; ciò che «alla scadenza» applicano arriva sulla stessa copia."""
+    ids = list(db.scalars(select(OggettoIstanza.id).where(
+        OggettoIstanza.portatore_id == p.portatore_id, OggettoIstanza.suo_portatore_id.in_(
+            select(StatusIstanza.portatore_id).where(StatusIstanza.durata_s.is_not(None)))).order_by(OggettoIstanza.id)))
+    for i in ids:
+        SI.passa_tempo(db, PT.copia(db, i), int(secondi))
 
 
-def _durata_status(v) -> int | None:
-    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= MAX_SECONDI):
-        raise OggettoNonValido("La durata è un numero intero di secondi da 1 in su (al massimo un anno), oppure vuota: finché "
-                               "non viene tolto.")
-    return v
+def stacca(db: Session, ist: OggettoIstanza) -> OggettoIstanza:
+    """Una copia sola esce dalla pila, perché da adesso porta degli status (D714). Una copia che è già sola resta quella."""
+    if ist.quantita <= 1:
+        return ist
+    ist.quantita -= 1
+    return _nuova(db, portatore_di(db, ist), ist.oggetto_id, 1, ist.durabilita)
 
 
-def _occulta(v) -> int | None:
-    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= NUMERO_MAX):
-        raise OggettoNonValido("Quanto è nascosto è un numero intero da 0 in su, oppure vuoto: non lo vede nessuno.")
-    return v
+def _su_una_copia(db: Session, fn, copia: PT.Copia, *args, note: list[str] | None = None, **kw):
+    """Un gesto del Master sugli status di una copia, con le regole di ogni status (app/status_istanze.py)."""
+    try:
+        out = fn(db, *args, **kw)
+    except SI.IstanzaNonValida as ex:
+        raise OggettoNonValido(str(ex)) from None
+    _annota(note, copia.note)
+    return out
 
 
 def metti_status(db: Session, istanza_id: int, status_id: int, *, durata_s: int | None = None, occulta: int | None = 0,
-                 messo_da: Portatore | None = None, origine_abilita_id: int | None = None, applicata_da: int | None = None,
-                 note: list[str] | None = None) -> OggettoIstanzaStatus:
-    """**Mette uno status su una copia** (D714): agisce su chi ha la copia, con ciò che lo status gli concede. Di una pila ne
-    prende una copia sola, che da allora sta per conto suo. `occulta` = quanto è nascosto (0 = lo vedono tutti, vuoto =
-    nessuno); `messo_da` = chi l'ha messo (vuoto = il Master). Lo stesso status messo di nuovo non si somma: vale l'ultimo.
-    Ritorna la riga."""
-    ist = istanza_esistente(db, istanza_id)
-    s = db.get(Status, status_id) if isinstance(status_id, int) and not isinstance(status_id, bool) else None
-    if s is None:
-        raise OggettoNonValido("Non è uno status del catalogo.")
-    if s.voce.stato == "archiviata":
-        raise OggettoNonValido("Questo status è archiviato: non si applica più.")
-    durata_s, occulta = _durata_status(durata_s), _occulta(occulta)
-    p = portatore_di(db, ist)
-    prima = concessioni.istantanea(db, p)
-    if ist.quantita > 1:
-        ist.quantita -= 1
-        ist = _nuova(db, p, ist.oggetto_id, 1, ist.durabilita)
-    r = db.scalar(select(OggettoIstanzaStatus).where(OggettoIstanzaStatus.copia_id == ist.id,
-                                                     OggettoIstanzaStatus.status_id == status_id))
-    if r is None:
-        r = OggettoIstanzaStatus(copia_id=ist.id, status_id=status_id)
-        db.add(r)
-    r.durata_s, r.occulta = durata_s, occulta
-    r.messo_da_id = messo_da.portatore_id if messo_da is not None else None
-    r.origine_abilita_id, r.applicata_da, r.applicata_at = origine_abilita_id, applicata_da, _ora()
-    db.flush()
-    _annota(note, concessioni.dopo_il_cambio(db, p, prima))
-    if not concessioni.da_una_copia(db, status_id):
-        _annota(note, [f"«{s.voce.nome}» non concede nulla a chi ha, indossa o studia una copia: qui non fa niente."])
-    return r
+                 stack: int = 1, valore: float = 0, applicata_da: int | None = None, note: list[str] | None = None) -> int:
+    """**Il Master mette uno status su una copia** (D714, D715), con le regole di ogni status: gli accumuli si sommano, resta
+    la durata più lunga, alla soglia si trasforma, una combinazione diventa una richiesta. Di una pila ne prende una copia
+    sola, che da allora sta per conto suo. `occulta` = quanto è nascosto (0 = lo vedono tutti, vuoto = nessuno). Ritorna l'id
+    della copia che lo porta."""
+    copia = PT.Copia(istanza_esistente(db, istanza_id))
+    r = _su_una_copia(db, SI.applica_con_regole, copia, copia, status_id, durata_s=durata_s, stack=stack, valore=valore,
+                      visibile=occulta == 0, occulta=occulta or None, applicata_da=applicata_da, note=note)
+    _annota(note, r["registro"])
+    d = status.definizione(status.per_scontro(db), status_id)
+    if not (concessioni.da_una_copia(db, status_id) or d.get("soglia") or d.get("alla_scadenza")):
+        _annota(note, [f"«{d['nome']}» non concede nulla a chi ha, indossa o studia una copia: da solo, qui, non fa niente."])
+    return copia.id
 
 
-def status_di_copia(db: Session, riga_id: int) -> OggettoIstanzaStatus:
-    r = db.get(OggettoIstanzaStatus, riga_id)
-    if r is None:
+def status_di_copia(db: Session, riga_id: int) -> tuple[PT.Copia, StatusIstanza]:
+    r = db.get(StatusIstanza, riga_id)
+    copia = SI.portatore_di(db, r) if r is not None else None
+    if not isinstance(copia, PT.Copia):
         raise OggettoNonValido("Status su una copia non trovato.")
-    return r
+    return copia, r
 
 
-def cambia_status(db: Session, riga_id: int, *, durata_s=_MANCA, occulta=_MANCA) -> OggettoIstanzaStatus:
-    """Quanto dura e quanto è nascosto uno status su una copia: solo i campi indicati."""
-    r = status_di_copia(db, riga_id)
-    if durata_s is not _MANCA:
-        r.durata_s = _durata_status(durata_s)
+def cambia_status(db: Session, riga_id: int, *, occulta=_MANCA, note: list[str] | None = None, **campi) -> int:
+    """Durata, accumuli, intensità e quanto è nascosto uno status su una copia: solo i campi indicati."""
+    copia, r = status_di_copia(db, riga_id)
     if occulta is not _MANCA:
-        r.occulta = _occulta(occulta)
-    db.flush()
-    return r
+        campi.update(visibile=occulta == 0, occulta=occulta or None)
+    _su_una_copia(db, SI.modifica, copia, r, note=note, **campi)
+    return copia.id
 
 
-def togli_status(db: Session, righe: list[OggettoIstanzaStatus], *, note: list[str] | None = None) -> None:
-    """Toglie quegli status da una copia: ciò che concedevano finché c'erano smette di valere."""
-    if not righe:
-        return
-    p = portatore_di(db, istanza_esistente(db, righe[0].copia_id))
-    prima = concessioni.istantanea(db, p)
-    for r in righe:
-        db.delete(r)
-    db.flush()
-    _annota(note, concessioni.dopo_il_cambio(db, p, prima))
-
-
-def ramo_su(db: Session, istanza_id: int, status_id: int) -> list[OggettoIstanzaStatus]:
-    """Gli status su una copia che sono quello indicato o ne derivano."""
-    gen = catena.genitori(db)
-    return [r for r in SC.di(db, [istanza_id]).get(istanza_id, []) if status_id in catena.catena_di(gen, r.status_id)]
+def togli_status(db: Session, riga_id: int, *, note: list[str] | None = None) -> int:
+    """Toglie uno status da una copia: ciò che concedeva finché c'era smette di valere."""
+    copia, r = status_di_copia(db, riga_id)
+    _su_una_copia(db, SI.rimuovi, copia, r, copia, note=note)
+    return copia.id
 
 
 # ---------------------------------------------------------------- portatori e istanze
@@ -1048,20 +1014,24 @@ def fotografa(db: Session, p: Portatore) -> list[dict]:
     di uno scontro (D228)."""
     righe = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
                             .order_by(OggettoIstanza.id)))
-    status = SC.di(db, [r.id for r in righe])
+    sopra = SC.di(db, [r.id for r in righe])
     return [{"id": r.id, **{k: getattr(r, k) for k in _CAMPI_COPIA},
-             **({"status": [SC.foto(s) for s in status[r.id]]} if r.id in status else {})} for r in righe]
+             **({"status": SI.fotografa(db, PT.Copia(r))} if r.id in sopra else {})} for r in righe]
 
 
-def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
+def ripristina(db: Session, p: Portatore, foto: list[dict], staccate: Iterable[int] = ()) -> list[str]:
     """Le copie del portatore tornano come nella foto (`fotografa`): «Annulla» restituisce gli oggetti consumati e le
-    cariche spese con l'azione annullata (D228). Una copia sparita torna con il suo id e gli status che aveva (D714). Una copia che la foto non
-    conosce resta: un'azione non crea oggetti, quindi è arrivata da fuori (il Master l'ha data dopo). Le concessioni
+    cariche spese con l'azione annullata (D228). Una copia sparita torna con il suo id, e ogni copia con gli status che
+    aveva (D714). Una copia che la foto non conosce resta: è arrivata da fuori (il Master l'ha data dopo). Solo `staccate`,
+    quelle uscite da una pila con l'azione annullata, ci tornano. Le concessioni
     seguono il cambio di stato (D164), come quando un oggetto si riceve o si perde. Ritorna le note."""
     adesso = {r.id: r for r in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id))}
     voluti = {x["id"]: x for x in foto or []}
     toccati = {x["oggetto_id"] for x in voluti.values()}
     prima = _stati(db, p, *toccati)
+    for i in set(staccate) & adesso.keys() - voluti.keys():
+        toccati.add(adesso[i].oggetto_id)
+        db.delete(adesso.pop(i))
     for i, x in voluti.items():
         r = adesso.get(i)
         if r is None:
@@ -1071,11 +1041,11 @@ def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
             _metti(r, p)
             db.add(r)
             db.flush()
-            db.add_all(OggettoIstanzaStatus(copia_id=i, **s) for s in x.get("status") or [])
         else:
             for k in _CAMPI_COPIA:
                 if getattr(r, k) != x[k]:
                     setattr(r, k, x[k])
+        SI.ripristina(db, PT.Copia(r), x.get("status") or [])
     db.flush()
     registro.rettifica(db, p.portatore_id)  # D609: l'annullamento non conosce una causa
     return _cambio(db, p, prima, *sorted(toccati))

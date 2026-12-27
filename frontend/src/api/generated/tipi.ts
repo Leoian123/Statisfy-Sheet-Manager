@@ -262,13 +262,13 @@ export interface components {
             base: boolean;
             /** @description Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master */
             testo?: boolean;
+            /** @description D714: si usa su un oggetto che chi agisce ha con sé */
+            su_oggetto?: boolean;
             /** @description D506: l'uso di un oggetto (si fa dal comando «Oggetti»: costa l'azione e la copia, non il Mana). */
             oggetto?: boolean;
             ricarica: number;
             ricarica_secondi?: number;
             usi_fatti?: number;
-            /** @description D714: si usa su un oggetto che chi agisce ha con sé */
-            su_oggetto?: boolean;
             /** @description Quanti bersagli scelti raggiunge: 1 per un'abilità a bersaglio singolo, null senza limite, 0 se solo su di sé. */
             max_bersagli?: number | null;
         };
@@ -304,6 +304,8 @@ export interface components {
             durata?: string;
             dispellabile: boolean;
             negativo: boolean;
+            /** @description D80: dura finché dura la fonte che lo concede; non è un'istanza salvata */
+            tratto?: number;
             veicolo?: string;
             origine?: number;
             abilita?: components["schemas"]["ActiveStatusAbilita"];
@@ -832,6 +834,10 @@ export interface components {
             /** @description D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti). */
             pet?: {
                 [key: string]: components["schemas"]["PetDelPg"];
+            };
+            /** @description D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una). */
+            oggetti?: {
+                [key: string]: components["schemas"]["CopiaDi"][];
             };
             /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
             improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
@@ -1665,6 +1671,8 @@ export interface components {
             base: boolean;
             /** @description Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master */
             testo?: boolean;
+            /** @description D714: si usa su un oggetto che chi agisce ha con sé */
+            su_oggetto?: boolean;
             /** @description D506: l'uso di un oggetto (si fa dal comando «Oggetti»: costa l'azione e la copia, non il Mana). */
             oggetto?: boolean;
         };
@@ -8177,6 +8185,10 @@ export interface components {
             pet?: {
                 [key: string]: components["schemas"]["PetDelPg"];
             };
+            /** @description D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una). */
+            oggetti?: {
+                [key: string]: components["schemas"]["CopiaDi"][];
+            };
             /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
             improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
             npc_id: number;
@@ -8856,6 +8868,10 @@ export interface components {
             descrizione: string;
             /** @description vuoto = finché non viene tolto */
             durata_s: number | null;
+            stack: number;
+            valore: number;
+            /** @description D124: dura finché chi l'ha messo lo mantiene */
+            finche_origine: boolean;
             /** @description solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno */
             occulta?: number | null;
             /** @description solo al Master: chi ha la copia se ne accorge */
@@ -10106,6 +10122,8 @@ export interface components {
             voci_guadagno: components["schemas"]["CatalogoVoci"];
         };
         Waiting: {
+            /** @description D714: la copia su cui arriverà (la sua chiave nello stato, che non esce dal server) */
+            oggetto?: string;
             id: string;
             /** @enum {string} */
             tipo: "reazione" | "canalizzazione" | "bomba" | "trappola";

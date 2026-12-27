@@ -37,6 +37,9 @@ export const testoFascia = ([da, a]: [number, number | null]): string => (a == n
 export const serveBersaglio = (lato: LatoAbilita): boolean => lato !== "se" && lato !== "oggetto";
 /** Le copie su cui si può usare un'abilità: tutte quelle che ha con sé, tranne l'oggetto che sta usando (`ogg:<id>`). */
 export const copieDaScegliere = <T extends { id: number }>(copie: T[], abilita: string): T[] => copie.filter((c) => abilita !== `ogg:${c.id}`);
+/** Il nome di una copia fra le scelte: il numero distingue due copie uguali, e di una pila se ne prende una. */
+export const nomeCopia = (c: { id: number; nome: string; quantita: number }): string =>
+  `${c.nome}${c.quantita > 1 ? ` ×${c.quantita} (ne prende una)` : ""} · n. ${c.id}`;
 
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 

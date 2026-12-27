@@ -73,7 +73,7 @@ export function targetPool(b: Battle, ids: readonly string[] | null | undefined)
 
 export function maxTargets(a: CombatAbility | null): number {
   const t = a?.bersaglio;
-  if (!t || t.lato === "se" || t.forma === "tutti" || t.forma === "casuale") return 0;
+  if (!t || t.lato === "se" || t.lato === "oggetto" || t.forma === "tutti" || t.forma === "casuale") return 0;
   if (t.forma === "singolo") return 1;
   return Math.max(1, Number(t.n) || 1);
 }

@@ -80,6 +80,7 @@ const enc = encodeURIComponent;
 /** D437: il grado di lancio va nel corpo solo se scelto (il server lo vuole solo da chi ha il frazionamento). */
 export const conGrado = (grado_lancio: number | null | undefined): { grado_lancio?: number } =>
   grado_lancio != null ? { grado_lancio } : {};
+const conOggetto = (oggetto: number | null | undefined): { oggetto?: number } => (oggetto != null ? { oggetto } : {});
 
 export type RigaExp = Risposte["RigaExp"];
 export type NemicoChiusura = Risposte["NemicoChiusura"];
@@ -114,14 +115,16 @@ export const battleApi = {
   /** `abilita` = la chiave (`CombatAbility.id`); `nodi` = il paradigma scelto (vuoto = predefinito). */
   /** `grado_lancio` (D437): il grado a cui lanciare, per chi ha il frazionamento; null = il proprio. */
   /** `stordire` (D506): il colpo che porterebbe a 0 lascia il bersaglio a 0, privo di sensi. */
+  /** `oggetto` (D714): la copia di chi agisce, per un'abilità che si usa su un oggetto. */
   preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = [], grado_lancio: number | null = null,
-            stordire = false) =>
+            stordire = false, oggetto: number | null = null) =>
     request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`,
-      { attore, abilita, bersagli, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}) }),
+      { attore, abilita, bersagli, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}), ...conOggetto(oggetto) }),
   act: (id: number, version: number, attore: string, abilita: string, bersagli: string[],
-        tiri: Record<string, number> = {}, forza = false, nodi: number[] = [], grado_lancio: number | null = null, stordire = false) =>
+        tiri: Record<string, number> = {}, forza = false, nodi: number[] = [], grado_lancio: number | null = null, stordire = false,
+        oggetto: number | null = null) =>
     request<Battle>("POST", `/scontri/${enc(id)}/azione`,
-      { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}) }),
+      { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}), ...conOggetto(oggetto) }),
   /** D401: un incantesimo dato al momento, al posto di `abilita`. L'anteprima è di tutti; l'azione la fa il Master. */
   /** D224, D401: chi l'improvvisato può scegliere come bersaglio adesso (lo dice il motore; le altre abilità lo
    *  portano in `CombatAbility.bersagli`). */
@@ -135,8 +138,8 @@ export const battleApi = {
   /** D543: il giocatore chiede al Master di lanciare l'improvvisato che ha composto (una richiesta, non un'azione). */
   chiediImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
     request<Battle>("POST", `/scontri/${enc(id)}/improvvisato/chiedi`, { attore, improvvisato, bersagli }),
-  react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = []) =>
-    request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
+  react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = [], oggetto: number | null = null) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli, ...conOggetto(oggetto) } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>
     request<Battle>("POST", `/scontri/${enc(id)}/mantenuto/stop`, { version, attore, abilita }),
   /** D124: il combattente smette volontariamente di mantenere gli status di una sua abilità (`abilita` = la chiave) */
