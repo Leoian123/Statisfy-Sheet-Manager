@@ -5869,6 +5869,22 @@
     }
    }
   },
+  "/api/oggetti/istanze/{istanza_id}/status": {
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OggettiStatusEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/oggetti/istanze/{istanza_id}/togli-di-dosso": {
    "post": {
     "responses": {
@@ -5878,6 +5894,36 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/OggettiIstanzeTogliDiDossoNuovoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/oggetti/status/{riga_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OggettiStatusEsito"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OggettiStatusEsito"
         }
        }
       }
@@ -11072,6 +11118,10 @@
      },
      "usi_fatti": {
       "type": "integer"
+     },
+     "su_oggetto": {
+      "type": "boolean",
+      "description": "D714: si usa su un oggetto che chi agisce ha con sé"
      },
      "max_bersagli": {
       "anyOf": [
@@ -19987,6 +20037,26 @@
      "prove_ok"
     ]
    },
+   "CopiaDi": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "quantita"
+    ],
+    "description": "Una copia di un oggetto, per sceglierla."
+   },
    "CosaMossa": {
     "properties": {
      "oggetto_id": {
@@ -26735,11 +26805,19 @@
        "$ref": "#/components/schemas/AbilitaGesto"
       },
       "type": "array"
+     },
+     "oggetti": {
+      "items": {
+       "$ref": "#/components/schemas/CopiaDi"
+      },
+      "type": "array",
+      "description": "D714: le copie che chi agisce ha con sé, per le abilità che agiscono su un oggetto"
      }
     },
     "type": "object",
     "required": [
-     "abilita"
+     "abilita",
+     "oggetti"
     ]
    },
    "GestoNuovoEsito": {
@@ -28506,6 +28584,13 @@
        }
       ],
       "description": "D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso"
+     },
+     "status": {
+      "items": {
+       "$ref": "#/components/schemas/StatusCopia"
+      },
+      "type": "array",
+      "description": "D714: gli status messi su questa copia; a chi gioca solo quelli di cui si accorge"
      },
      "parti": {
       "items": {
@@ -30698,7 +30783,8 @@
      "alleato",
      "nemico",
      "qualsiasi",
-     "pet"
+     "pet",
+     "oggetto"
     ]
    },
    "MechTarget": {
@@ -30866,6 +30952,13 @@
       },
       "type": "object"
      },
+     "object_ops": {
+      "items": {
+       "$ref": "#/components/schemas/MechOp"
+      },
+      "type": "array",
+      "description": "D714: ciò che si fa a un oggetto (lato «oggetto»)"
+     },
      "reach": {
       "additionalProperties": {
        "type": "string"
@@ -30974,6 +31067,7 @@
      "reactive",
      "sides",
      "shapes",
+     "object_ops",
      "reach",
      "ops",
      "bases",
@@ -34855,6 +34949,29 @@
      "note"
     ]
    },
+   "OggettiStatusEsito": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "la copia che ha (o aveva) lo status: di una pila, quella che se n'è staccata"
+     },
+     "a": {
+      "$ref": "#/components/schemas/IstanzeDi"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "a",
+     "note"
+    ]
+   },
    "OperaAlPosto": {
     "properties": {
      "istanza_id": {
@@ -37254,6 +37371,28 @@
        }
       ]
      },
+     "copia_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D714: quale copia del PG studia; vuota = una non sua, o quella che studiava non c'è più"
+     },
+     "copia_persa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D714: perché la copia scelta non c'è più; la routine si ferma"
+     },
      "durata_s": {
       "anyOf": [
        {
@@ -37309,6 +37448,8 @@
      "cerca_s",
      "oggetto_id",
      "oggetto",
+     "copia_id",
+     "copia_persa",
      "durata_s",
      "pet",
      "testo",
@@ -48561,6 +48702,13 @@
       "$ref": "#/components/schemas/Concedibili",
       "description": "le abilità e gli status fra cui scegliere che cosa lo status concede"
      },
+     "stati_concessione": {
+      "items": {
+       "$ref": "#/components/schemas/ValeSe"
+      },
+      "type": "array",
+      "description": "D714: quando vale ciò che concede dalla copia di un oggetto su cui è messo; una concessione senza `vale_se` vale per chi lo ha addosso"
+     },
      "status": {
       "items": {
        "$ref": "#/components/schemas/StatusCat"
@@ -48603,6 +48751,7 @@
     "type": "object",
     "required": [
      "concedibili",
+     "stati_concessione",
      "status",
      "combinazioni",
      "turno_secondi",
@@ -48628,6 +48777,13 @@
      "concedibili": {
       "$ref": "#/components/schemas/Concedibili",
       "description": "le abilità e gli status fra cui scegliere che cosa lo status concede"
+     },
+     "stati_concessione": {
+      "items": {
+       "$ref": "#/components/schemas/ValeSe"
+      },
+      "type": "array",
+      "description": "D714: quando vale ciò che concede dalla copia di un oggetto su cui è messo; una concessione senza `vale_se` vale per chi lo ha addosso"
      },
      "status": {
       "items": {
@@ -48672,6 +48828,7 @@
     "required": [
      "id",
      "concedibili",
+     "stati_concessione",
      "status",
      "combinazioni",
      "turno_secondi",
@@ -50436,6 +50593,68 @@
      "valore",
      "testo"
     ]
+   },
+   "StatusCopia": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "status_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "durata_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = finché non viene tolto"
+     },
+     "occulta": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno"
+     },
+     "vista": {
+      "type": "boolean",
+      "description": "solo al Master: chi ha la copia se ne accorge"
+     },
+     "messo_da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo al Master: chi l'ha messo; vuoto = il Master"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status_id",
+     "nome",
+     "descrizione",
+     "durata_s"
+    ],
+    "description": "Uno status messo su una copia (D714)."
    },
    "StatusMech": {
     "properties": {
@@ -53499,6 +53718,10 @@
      },
      "usabile": {
       "type": "boolean"
+     },
+     "su_oggetto": {
+      "type": "boolean",
+      "description": "D714: si usa su un altro oggetto che il portatore ha con sé"
      }
     },
     "type": "object",
@@ -53507,7 +53730,8 @@
      "nome",
      "consuma",
      "vale_se",
-     "usabile"
+     "usabile",
+     "su_oggetto"
     ]
    },
    "UsoOggetto": {

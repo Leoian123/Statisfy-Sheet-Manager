@@ -56,6 +56,7 @@ class ButtaIn(BaseModel):
 class UsaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     bersaglio: TargetIn = Field(default_factory=TargetIn)
+    oggetto: int | None = None  # D714: la copia su cui si usa questo oggetto, se il suo uso agisce su un oggetto
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
 
 
@@ -168,7 +169,7 @@ def _gesto(db: Session, user: User, c: Character, istanza_id: int, data: UsaIn) 
         raise HTTPException(422, f"«{o.voce.nome}» si usa mentre è indossato: indossalo prima.")
     _fai(oggetti.puo_usare, db, ist.id)  # D166: senza cariche non si usa finché non tornano
     try:
-        return prepara(db, user, c, f"{oggetti.PREFISSO_USO}{ist.id}", data.bersaglio)
+        return prepara(db, user, c, f"{oggetti.PREFISSO_USO}{ist.id}", data.bersaglio, oggetto=data.oggetto)
     except HTTPException as ex:
         if ex.status_code == 422 and "meccanica" in str(ex.detail):
             raise HTTPException(422, "L'abilità dell'uso non ha una meccanica: non c'è nulla da calcolare.") from None

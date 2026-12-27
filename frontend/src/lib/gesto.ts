@@ -17,7 +17,7 @@ export interface BersaglioGesto {
 }
 
 /** Il lato dell'abilità (dal suo primo effetto). */
-export type LatoAbilita = "se" | "alleato" | "nemico" | "qualsiasi" | "pet";
+export type LatoAbilita = "se" | "alleato" | "nemico" | "qualsiasi" | "pet" | "oggetto";
 
 /** La chiave di un'entità nella pagina («pg:1», «voce»). */
 export const chiaveEntita = (b: { tipo: TipoEntita; id?: number }): string => (b.tipo === "voce" ? "voce" : `${b.tipo}:${b.id}`);
@@ -33,8 +33,10 @@ export function latoProposto(tipo: TipoEntita, lato: LatoAbilita): "alleato" | "
 /** «Lv 60–119», «Lv 500+»: il livello plausibile di un avversario (D243). */
 export const testoFascia = ([da, a]: [number, number | null]): string => (a == null ? `Lv ${da}+` : `Lv ${da}–${a}`);
 
-/** Serve scegliere un bersaglio? Non per ciò che si fa su di sé. */
-export const serveBersaglio = (lato: LatoAbilita): boolean => lato !== "se";
+/** Serve scegliere un bersaglio? Non per ciò che si fa su di sé o su un oggetto (D714: quello si sceglie a parte). */
+export const serveBersaglio = (lato: LatoAbilita): boolean => lato !== "se" && lato !== "oggetto";
+/** Le copie su cui si può usare un'abilità: tutte quelle che ha con sé, tranne l'oggetto che sta usando (`ogg:<id>`). */
+export const copieDaScegliere = <T extends { id: number }>(copie: T[], abilita: string): T[] => copie.filter((c) => abilita !== `ogg:${c.id}`);
 
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 

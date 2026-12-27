@@ -154,6 +154,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6061–6063 | 3 | L'ambizione è una stima (D708) (6061–6063) | [6061_l_ambizione_e_una_stima.md](6061_l_ambizione_e_una_stima.md) |
 | 6064–6065 | 2 | La crescita lavorando (D712) (6064–6065) | [6064_la_crescita_lavorando.md](6064_la_crescita_lavorando.md) |
 | 6066–6072 | 7 | Branchi, pet e compagni a caccia (D710, D711) (6066–6072) | [6066_branchi_pet_e_compagni.md](6066_branchi_pet_e_compagni.md) |
+| 6073–6078 | 6 | Gli status su una copia (D714) (6073–6078) | [6073_status_su_una_copia.md](6073_status_su_una_copia.md) |
 
 ## I blocchi scritti solo nei file di passo
 

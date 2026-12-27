@@ -59,6 +59,7 @@ class AbilitaGesto(CombatAbility):
     ricarica: int
     ricarica_secondi: float = forse()
     usi_fatti: int = forse()
+    su_oggetto: bool = forse("D714: si usa su un oggetto che chi agisce ha con sé")
     max_bersagli: int | None = forse("Quanti bersagli scelti raggiunge: 1 per un'abilità a bersaglio singolo, null "
                                      "senza limite, 0 se solo su di sé.")
 

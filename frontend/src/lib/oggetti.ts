@@ -53,6 +53,16 @@ export function testoUso(u: { nome: string; grado?: number | null; valore?: numb
     u.vale_se === "indossato" ? "da indossato" : "anche dalla borsa"].filter(Boolean).join(" · ");
 }
 
+export function occultaDa(modo: "tutti" | "lettura" | "nessuno", n: string): number | null | undefined {
+  if (modo === "tutti") return 0;
+  if (modo === "nessuno") return null;
+  const v = Number(n.trim());
+  return n.trim() && Number.isInteger(v) && v >= 1 ? v : undefined;
+}
+/** D714: chi si accorge di uno status messo su una copia, come lo legge il Master. */
+export const testoOcculta = (s: { occulta?: number | null; vista?: boolean }): string =>
+  s.occulta === 0 ? "lo vedono tutti" : `${s.occulta == null ? "non lo vede nessuno" : `se ne accorge chi ha Lettura ${s.occulta}`}${s.vista ? " · chi ce l'ha lo vede" : " · chi ce l'ha non lo sa"}`;
+
 export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): string {
   const req = requisitiMancantiTesto(x);
   return [
@@ -63,6 +73,7 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
     req ? `Non si può equipaggiare: ${req}` : "",
     quotaRequisitiTesto(x),
     ...(x.concede ?? []).map((t) => `Dà: ${t}`),
+    ...(x.status ?? []).map((s) => `Ha sopra: ${s.nome}`),
     x.uso ? `Uso: ${testoUso(x.uso)}` : "",
     x.peso != null ? `Peso ${nf(x.peso)} kg` : "",
     x.valore != null ? `Valore ${nf(x.valore)} corone` : "",

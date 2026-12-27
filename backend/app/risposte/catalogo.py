@@ -7,7 +7,7 @@ from .. import elenchi, risorse, rules
 from .base import Forma, campo, forse
 from .comuni import Breve, Polarita, RaritaDef, TipoPossessore
 from .modificatori import Modificatore
-from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta
+from .titoli import Concedibili, Concessione, StatisticaFonte, StatisticaScelta, ValeSe
 
 
 type TipoElenco = Literal[*elenchi.TIPI]
@@ -384,6 +384,8 @@ class SezStatus(Forma):
     note: list[str] = forse("ciò che è successo a chi ha addosso lo status dopo aver cambiato le sue concessioni "
                             "(D81)")
     concedibili: Concedibili = campo("le abilità e gli status fra cui scegliere che cosa lo status concede")
+    stati_concessione: list[ValeSe] = campo("D714: quando vale ciò che concede dalla copia di un oggetto su cui è messo; "
+                                            "una concessione senza `vale_se` vale per chi lo ha addosso")
     status: list[StatusCat]
     combinazioni: list[Combinazione]
     turno_secondi: int

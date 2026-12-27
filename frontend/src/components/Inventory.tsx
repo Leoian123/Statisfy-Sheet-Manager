@@ -97,6 +97,7 @@ export function Inventory({ c, onChange, master, onReload }: {
     return (
       <span className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
         {req && <span className="chip warn" title={x.indossata.length ? `Non li raggiungi più: ${req}. Se lo togli, non puoi rimetterlo.` : `Non puoi ancora equipaggiarlo: ${req}`}>requisiti</span>}
+        {(x.status ?? []).length > 0 && <span className="chip warn" title={`Su questa copia: ${x.status!.map((s) => s.nome).join(", ")}`}>{x.status!.length === 1 ? x.status![0].nome : `${x.status!.length} status`}</span>}
         {x.quantita > 1 && <span className="small muted">×{x.quantita}</span>}
         {x.indossata.length > 0
           ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} aria-label={`Togli ${x.nome}`} title="Torna nella borsa">Togli</button>
@@ -145,7 +146,8 @@ export function Inventory({ c, onChange, master, onReload }: {
   // D504: il pannello «Usa» si apre sotto la riga dell'oggetto, non in fondo alla lista
   const pannelloUso = (x: IstanzaOggetto) => (
     <UsaOggetto c={c} x={x} chars={chars ?? []} busy={busy} chiudi={() => setUso(null)}
-                usa={(bersaglio) => fai(() => oggettiApi.usa(c.id, x.id, { bersaglio }), `${x.nome}: usato.`).then(() => setUso(null))} />
+                copie={oggetti.filter((o) => o.id !== x.id)}
+                usa={(bersaglio, oggetto) => fai(() => oggettiApi.usa(c.id, x.id, { bersaglio, oggetto }), `${x.nome}: usato.`).then(() => setUso(null))} />
   );
 
   return (
@@ -202,19 +204,22 @@ function avvisoTolte(x: IstanzaOggetto, alt: number, oggetti: IstanzaOggetto[], 
 }
 
 /** Su chi si usa (come «Usa abilità»): su di sé, su un PG, «a voce». Prima di usarlo si vede la stima del server. */
-function UsaOggetto({ c, x, chars, busy, chiudi, usa }: {
+function UsaOggetto({ c, x, chars, copie, busy, chiudi, usa }: {
   c: Character; x: IstanzaOggetto; chars: { id: number; name: string }[]; busy: boolean; chiudi: () => void;
-  usa: (b: BersaglioUso) => void;
+  /** D714: gli altri oggetti che ha con sé, se l'uso agisce su un oggetto */
+  copie: IstanzaOggetto[]; usa: (b: BersaglioUso, oggetto?: number) => void;
 }) {
   const [tipo, setTipo] = useState<"nessuno" | "pg" | "voce">("nessuno");
   const [pg, setPg] = useState("");
+  const [copia, setCopia] = useState("");
   const [nome, setNome] = useState("Bersaglio");
   const [stima, setStima] = useState<string | null>(null);
   const bersaglio: BersaglioUso = tipo === "pg" ? { tipo, id: Number(pg) } : tipo === "voce" ? { tipo, nome: nome || "Bersaglio" } : { tipo };
-  const pronto = !busy && (tipo !== "pg" || !!pg);
+  const pronto = !busy && (tipo !== "pg" || !!pg) && (!x.uso?.su_oggetto || !!copia);
+  const oggetto = x.uso?.su_oggetto && copia ? Number(copia) : undefined;
   async function anteprima() {
     try {
-      const p = await oggettiApi.anteprimaUso(c.id, x.id, { bersaglio });
+      const p = await oggettiApi.anteprimaUso(c.id, x.id, { bersaglio, oggetto });
       const righe = Object.entries(p.stima).flatMap(([chi, v]) => Object.entries(v).map(([k, [lo, hi]]) => `${chi} · ${k}: ${nf(lo)}–${nf(hi)}`));
       setStima([...righe, p.colpire != null ? `Per colpire: ${p.colpire}` : ""].filter(Boolean).join("\n") || "Nessun numero da stimare.");
     } catch (e) {
@@ -225,6 +230,12 @@ function UsaOggetto({ c, x, chars, busy, chiudi, usa }: {
     <fieldset className="ab-gruppo" title={`${x.uso?.nome ?? ""}: l'abilità dell'uso, con i suoi costi e la sua ricarica`}>
       <legend className="label">Usa · {x.nome}{x.uso?.consuma ? " (consuma 1)" : ""}</legend>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        {x.uso?.su_oggetto && (
+          <select className="input" value={copia} aria-label="Su quale oggetto" onChange={(e) => { setCopia(e.target.value); setStima(null); }}>
+            <option value="">{copie.length ? "Su quale oggetto…" : "Non ha altri oggetti"}</option>
+            {copie.map((o) => <option key={o.id} value={o.id}>{o.nome}{o.quantita > 1 ? ` ×${o.quantita} (ne prende una)` : ""} · n. {o.id}</option>)}
+          </select>
+        )}
         <select className="input" value={tipo} aria-label="Su chi" onChange={(e) => { setTipo(e.target.value as typeof tipo); setStima(null); }}>
           <option value="nessuno">Su di sé</option>
           <option value="pg">Su un PG</option>
@@ -238,7 +249,7 @@ function UsaOggetto({ c, x, chars, busy, chiudi, usa }: {
         )}
         {tipo === "voce" && <input className="input" value={nome} maxLength={60} aria-label="Nome del bersaglio" onChange={(e) => setNome(e.target.value)} />}
         <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={anteprima}>Stima</button>
-        <button type="button" className="btn tv-mini" disabled={!pronto} onClick={() => usa(bersaglio)}>Usa</button>
+        <button type="button" className="btn tv-mini" disabled={!pronto} onClick={() => usa(bersaglio, oggetto)}>Usa</button>
         <button type="button" className="btn ghost tv-mini" onClick={chiudi}>Annulla</button>
       </div>
       {stima && <pre className="xs muted scroll-y" style={{ maxHeight: 120, whiteSpace: "pre-wrap", margin: 0 }}>{stima}</pre>}

@@ -60,6 +60,15 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Le «Statistiche che dà» di un oggetto entrano nel totale della statistica e nella colonna «Oggetti» (D25, D113). — test: `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`
 - Ciò che si usa e si consuma (una pozione) non è una concessione: è l'uso dell'oggetto, scritto sulla definizione (D164, D166). — test: `test_oggetti_b.py::test_using_a_consumable_removes_a_copy_and_at_zero_the_instance`
 
+## Gli status su una copia
+
+- **Uno status può stare su una copia sola.** All'oggetto non fa nulla: ciò che concede va a chi quella copia la ha, la indossa o la studia (D714). — test: `test_d714_status_su_una_copia.py::test_una_spada_maledetta_vale_mentre_e_indossata_e_passa_con_la_copia`, `::test_la_trappola_su_una_copia_colpisce_solo_chi_studia_quella`
+- La concessione dice quando vale; senza dirlo vale per chi ha addosso lo status, e da una copia non fa niente (D714). — test: `test_d714_status_su_una_copia.py::test_lo_stesso_status_addosso_e_su_una_copia_sono_due_cose`, `::test_senza_nulla_da_dare_lo_dice`
+- La copia porta lo status con sé quando passa di mano. Di una pila se ne segna una, che da lì sta per conto suo (D714). — test: `test_d714_status_su_una_copia.py::test_di_una_pila_si_segna_una_copia_sola_e_sta_per_conto_suo`
+- **Lo mette o lo toglie il Master, o un personaggio con un'abilità** che agisce su un oggetto che ha con sé, fuori dagli scontri (D714). — test: `test_d714_status_su_una_copia.py::test_un_personaggio_mette_uno_status_su_cio_che_ha_con_se`
+- **Se ne accorge chi ha la copia, se la sua Lettura arriva alla Furtività di chi l'ha messo**, com'era in quel momento. Se lo mette il Master, scrive lui il numero, o niente per «non si vede». Chi l'ha messo lo vede sempre (D714). — test: `test_d714_status_su_una_copia.py::test_chi_se_ne_accorge`
+- Quanto dura lo dice lo status sulla copia, e il tempo passa con chi la ha. Per farlo scattare una volta sola per persona, la concessione è non vincolata con un limite di una consegna (D714). — test: `test_d714_status_su_una_copia.py::test_il_tempo_la_consuma`, `::test_una_consegna_scatta_una_volta_sola_per_persona`
+
 ## Armatura e scudo
 
 - Difesa, Difesa magica e Blocco hanno un parametro «dell'armatura» (difesa dell'armatura, difesa magica dell'armatura, blocco dello scudo), 0 se nessuna fonte lo dà. Le passive di un'armatura o di uno scudo fanno `somma` sul parametro, non sul valore finale (D171). — test: `test_oggetti_d.py::test_armour_defence_is_a_formula_parameter_that_scales_with_the_stat`, `test_oggetti_b.py::test_stat_rows_and_armour_defence_through_existing_pieces`

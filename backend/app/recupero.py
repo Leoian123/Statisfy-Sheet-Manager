@@ -339,8 +339,8 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
     (`tempo.avanza_tempo`: rigenerazione, status, ricariche). Un passo con una preda la cerca e ci combatte (`caccia.vivi_passo`).
     Le condizioni di stop si guardano dopo ogni passo e a ogni danno a turno (`_passa`, D703): se una scatta la routine si
     ferma lì. Chi arriva a zero punti vita cade, e il blocco finisce in quell'istante (`caduta`). Mentre un passo studia un
-    oggetto vale ciò che l'oggetto concede a chi lo studia (`oggetti.mentre_studia`). Se un passo studia un
-    oggetto che il PG ha già finito (D699), la routine non comincia: il progresso arriva dopo il salto, quindi dentro un
+    oggetto vale ciò che l'oggetto, e gli status messi sulla copia, concedono a chi lo studia (`oggetti.mentre_studia`). Se un passo studia un
+    oggetto che il PG ha già finito (D699), o una sua copia che non ha più (D714), la routine non comincia: il progresso arriva dopo il salto, quindi dentro un
     blocco un oggetto non finisce.
     Uno scontro che passa al tavolo (`scontro`) ferma la routine in quell'istante, come una caduta.
     `con` = chi va con lui (D711): vive lo stesso tempo e combatte; un pet o un compagno a terra può fermare la routine.
@@ -358,6 +358,9 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
     fonti: dict[int, Counter] = {}
     restano, giri = int(secondi), 0
     fermata = next(filter(None, (OI.finito(db, pg, p.oggetto_id, p.abilita_id) for p in utili)), None)
+    persa = next(filter(None, (R.copia_persa(db, pg, p) for p in utili)), None)
+    if persa is not None:
+        fermata = {"testo": persa}
     prima = valori = _risorse(db, pg)
     spese: Counter = Counter()
     caduta = None
@@ -398,7 +401,7 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
             if int(p.durata_s) > restano:
                 break
             ist = None
-            with oggetti.mentre_studia(db, pg, p.oggetto_id):
+            with oggetti.mentre_studia(db, pg, p.oggetto_id, p.copia_id):
                 if p.abilita_id is not None:
                     vivo = (_vita(valori) or 0) > 0
                     ist, perche = _usa(db, user, pg, p.abilita_id)
@@ -438,7 +441,7 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
                          "avvisi": [f"A caccia con {pg.name}"], "prede": c.prede, "bottino": {}, "scontro": scontro,
                          "risorse": _cambiate(prima_loro[p.id], _risorse(db, p), c.spese)}))
     return {"routine_id": r.id, "nome": r.nome, "giri": giri, "vissuto": int(secondi) - restano, "usi": dict(usi), "compagni": loro,
-            "fermata": fermata["testo"] if fermata else None, "avvisi": avvisi, "stop": fermata, "caduta": caduta, "fonti": fonti,
+            "fermata": fermata["testo"] if fermata else None, "avvisi": avvisi, "stop": None if persa else fermata, "caduta": caduta, "fonti": fonti,
             "prede": prede, "bottino": dict(bottino), "scontro": scontro,
             "risorse": _cambiate(prima, valori, spese)}
 

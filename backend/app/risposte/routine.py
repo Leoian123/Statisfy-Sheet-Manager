@@ -20,6 +20,8 @@ class PassoRoutine(Forma):
     cerca_s: int | None = campo("quanto ci vuole a trovarne una; vuoto se lì non nasce più")
     oggetto_id: int | None = campo("la fonte: un oggetto del catalogo, per esempio un manuale")
     oggetto: str | None
+    copia_id: int | None = campo("D714: quale copia del PG studia; vuota = una non sua, o quella che studiava non c'è più")
+    copia_persa: str | None = campo("D714: perché la copia scelta non c'è più; la routine si ferma")
     durata_s: int | None
     pet: list[Breve] = campo("D711: i pet che porta a caccia, nell'ordine in cui li chiama")
     testo: str

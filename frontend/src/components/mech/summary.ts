@@ -20,7 +20,7 @@ export const EVENT_SHORT: Record<MechEvent, string> = {
   scambio_concluso: "alla conclusione di uno scambio",
 };
 
-const SIDE_SHORT: Record<string, string> = { se: "sé", alleato: "alleato", nemico: "nemico", qualsiasi: "chiunque", pet: "propri pet" };
+const SIDE_SHORT: Record<string, string> = { se: "sé", alleato: "alleato", nemico: "nemico", qualsiasi: "chiunque", pet: "propri pet", oggetto: "un oggetto" };
 const SHAPE_SHORT: Record<string, string> = { singolo: "", area: "area", catena: "catena", casuale: "casuali", tutti: "tutti" };
 
 /** Una riga per effetto, es. «Danno · nemico · area (al lancio)». */

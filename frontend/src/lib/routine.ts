@@ -9,6 +9,8 @@ type Routine = Risposte["Routine"];
 
 export interface PassoCorpo {
   abilita_id: number | null; terreno_id: number | null; specie_id: number | null; oggetto_id: number | null; durata_s: number | null;
+  /** D714: quale delle sue copie studia; null = una non sua */
+  copia_id: number | null;
   /** D711: i pet che porta a caccia, nell'ordine in cui li chiama */
   pet: number[];
 }
@@ -30,12 +32,12 @@ export interface BozzaRoutine { nome: string; contesto_id: number | null; passi:
 
 let prossima = 1;
 export const passoNuovo = (p: Partial<PassoCorpo> = {}): BozzaPasso =>
-  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, durata_s: null, pet: [], ...p });
+  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, copia_id: null, durata_s: null, pet: [], ...p });
 export const stopNuovo = (s?: StopCorpo): BozzaStop =>
   ({ k: prossima++, risorsa_id: s?.risorsa_id ?? null, pct: s ? String(s.sotto_pct) : "" });
 
 const soloPasso = (p: PassoCorpo): PassoCorpo =>
-  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, durata_s: p.durata_s, pet: [...(p.pet ?? [])] });
+  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, copia_id: p.copia_id ?? null, durata_s: p.durata_s, pet: [...(p.pet ?? [])] });
 
 /** Ciò che una routine salvata è, come si manda. */
 export const corpoDi = (r: Routine): CorpoRoutine =>

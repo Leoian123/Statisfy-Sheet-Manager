@@ -72,9 +72,9 @@ export const oggettiApi = {
       alternativa != null ? { alternativa } : {}),
   toglidiDosso: (charId: number, istanza: number) =>
     request<Risposte["CharactersOggettiTogliNuovoEsito"]>("POST", `/characters/${charId}/oggetti/${istanza}/togli`),
-  usa: (charId: number, istanza: number, b: { bersaglio: BersaglioUso; tiri?: Record<string, number> }) =>
+  usa: (charId: number, istanza: number, b: { bersaglio: BersaglioUso; oggetto?: number; tiri?: Record<string, number> }) =>
     request<EsitoUso>("POST", `/characters/${charId}/oggetti/${istanza}/usa`, { tiri: {}, ...b }),
-  anteprimaUso: (charId: number, istanza: number, b: { bersaglio: BersaglioUso }) =>
+  anteprimaUso: (charId: number, istanza: number, b: { bersaglio: BersaglioUso; oggetto?: number }) =>
     request<AnteprimaUso>("POST", `/characters/${charId}/oggetti/${istanza}/usa/anteprima`, { tiri: {}, ...b }),
   // D180: il giocatore passa a un altro PG e butta gli oggetti del suo PG (anche una parte della pila)
   destinatari: (charId: number) => request<Risposte["CharactersOggettiDestinatariEsito"]>("GET", `/characters/${charId}/oggetti/destinatari`),
@@ -95,6 +95,12 @@ export const oggettiApi = {
   sposta: (istanza: number, tipo: TipoPortatore, id: number, quantita?: number) =>
     request<Risposte["OggettiIstanzeSpostaNuovoEsito"]>("POST", `/oggetti/istanze/${istanza}/sposta`,
       { portatore: { tipo, id }, ...(quantita != null ? { quantita } : {}) }),
+  /** D714: gli status messi su una copia sola. `occulta`: 0 = lo vedono tutti, n = chi ha quella Lettura, null = nessuno */
+  mettiStatus: (istanza: number, b: { status_id: number; durata_s?: number; occulta: number | null }) =>
+    request<Risposte["OggettiStatusEsito"]>("POST", `/oggetti/istanze/${istanza}/status`, b),
+  cambiaStatus: (riga: number, b: { durata_s?: number | null; occulta?: number | null }) =>
+    request<Risposte["OggettiStatusEsito"]>("PATCH", `/oggetti/status/${riga}`, b),
+  togliStatus: (riga: number) => request<Risposte["OggettiStatusEsito"]>("DELETE", `/oggetti/status/${riga}`),
   togli: (istanza: number, quantita?: number) =>
     request<Risposte["OggettiIstanzeToltoEsito"]>("DELETE", `/oggetti/istanze/${istanza}${quantita != null ? `?quantita=${quantita}` : ""}`),
 };

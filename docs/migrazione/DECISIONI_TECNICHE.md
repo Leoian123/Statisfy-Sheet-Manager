@@ -4268,3 +4268,21 @@ L'autore (27/12), alla proposta di un campo per segnarla: «Sì, aggiungilo». P
 - **I passaggi di prima restano vuoti** (D59): se il loro lavoro è ancora aperto, contano con i mezzi e il grado di quando finisce, come prima.
 - **Il bottone** non ha passaggi: conta la fatica di uno solo, di quel momento.
 - *Test.* `tests/test_crescita_lavoro.py`.
+
+---
+
+## D714-T — Gli status sulle copie, le abilità su un oggetto, la copia nel passo
+
+Realizza **D714**; usa D81, D164, D224, D354, D390, D515-T, D703-T. Revisione `0176`.
+
+- **Una tabella a parte, `oggetto_istanza_status`**: copia, status, durata, quanto è nascosto, chi l'ha messo e con quale abilità. **Da confermare**: l'alternativa è fare della
+  copia un portatore, come PG e PNG; tocca molte letture, e qui la copia non subisce niente. Se l'usura ne avrà bisogno, le righe si spostano.
+- **Una concessione di uno status può dire quando vale** (`vale_se`: indossato, posseduto, studiato), come quella di un oggetto. Vuota vuol dire «per chi lo ha addosso»: le concessioni
+  già scritte non cambiano. Da una copia valgono solo quelle con `vale_se`, addosso solo quelle senza.
+- **`occulta` è un numero solo**: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno. Chi l'ha messo lo vede sempre.
+- **«Un oggetto» è un lato nuovo dei bersagli** (`mech.SIDES`): ci si mette o ci si toglie uno status, quando si usa l'abilità. Il motore decide se riesce, il gesto scrive sulla copia.
+  In uno scontro l'oggetto non si sceglie, e l'abilità si rifiuta. **Da confermare.**
+- **Di una pila si segna una copia sola**, che se ne stacca e non ci si riunisce finché ha uno status.
+- **Il passo ha `copia_id` e `sua_copia`**: tolta la copia, `sua_copia` resta e la routine sa di essere ferma. Cambiare copia rimette la routine in approvazione (D390).
+- **Il tempo dello status passa con chi ha la copia.** «Alla scadenza applica» non vale su una copia.
+- *Test.* `tests/test_d714_status_su_una_copia.py`, `frontend/tests/gesto.test.ts`, `frontend/tests/oggetti.test.ts`.

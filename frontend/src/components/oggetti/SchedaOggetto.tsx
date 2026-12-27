@@ -12,7 +12,8 @@ import { createPortal } from "react-dom";
 import type { IstanzaOggetto, SlotDef } from "../../api/types";
 import { rarityKey } from "../../lib/format";
 import { NOMI_MODO, type ParteLetta } from "../../api/oggettoParti";
-import { quotaRequisitiTesto, requisitiMancantiTesto, slotTesto, testoUso } from "../../lib/oggetti";
+import { quotaRequisitiTesto, requisitiMancantiTesto, slotTesto, testoOcculta, testoUso } from "../../lib/oggetti";
+import { durataBreve } from "../../lib/missioni";
 import { testoPromessa } from "../../lib/opere";
 import { RivelaA } from "../visione/RivelaA";
 import "../../styles/scheda-oggetto.css";
@@ -95,6 +96,15 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
               <section>
                 <h4 className="so-sez">Effetti</h4>
                 <ul className="so-lista">{effetti.map((t, i) => <li key={i}>{t}</li>)}</ul>
+              </section>
+            )}
+            {x.status && x.status.length > 0 && (
+              <section>
+                <h4 className="so-sez" title="Gli status messi su questa copia sola: le altre copie non li hanno">Su questa copia</h4>
+                <ul className="so-lista">{x.status.map((s) => (
+                  <li key={s.id}>{s.nome}{s.durata_s != null ? ` · ancora ${durataBreve(s.durata_s)}` : ""}{s.occulta !== undefined && <span className="xs muted"> · {testoOcculta(s)}</span>}
+                    {s.descrizione && <p className="so-descr">{s.descrizione}</p>}</li>
+                ))}</ul>
               </section>
             )}
             {testo && (

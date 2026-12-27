@@ -37,7 +37,8 @@ from .models import Base, CreaturaIstanza, Istantanea, Npc, TempoVissuto
 # modulo (ricariche, status_istanze, oggetti), che nessun altro importa.
 TABELLE = ("pg_risorsa", "status_istanza", "ricarica", "passiva_spesa", "tratto_scatto", "oggetto_istanza")
 # le righe che dipendono da una riga di TABELLE: (tabella, colonna verso il padre, padre)
-FIGLIE = (("status_istanza_aggiunta", "status_istanza_id", "status_istanza"),)
+FIGLIE = (("status_istanza_aggiunta", "status_istanza_id", "status_istanza"),
+          ("oggetto_istanza_status", "copia_id", "oggetto_istanza"))
 # le colonne dell'entità stessa che cambiano col gioco
 COLONNE: dict[type, tuple[str, ...]] = {Npc: ("si_trova_id", "scheda"), CreaturaIstanza: ("viva", "exp_pct", "livello")}
 

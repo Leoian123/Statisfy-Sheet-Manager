@@ -8,6 +8,7 @@ import { TIPI_PORTATORE, nomePortatore, type Portatore, type TipoPortatore } fro
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RielaboraIstanza } from "./RielaboraIstanza";
+import { StatusCopia } from "./StatusCopia";
 import { SchedaOggetto } from "./SchedaOggetto";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
@@ -279,18 +280,22 @@ export function TogliIstanza({ istanza, da, chiudi, onFatto }: { istanza: Istanz
 
 /* ---------------------------------------------------------------- pezzi da montare */
 
-/** I comandi del Master su una copia (rielabora, sposta, togli), con le loro finestre: da montare su ogni riga di un inventario. */
+/** I comandi del Master su una copia (rielabora, status, sposta, togli), con le loro finestre: da montare su ogni riga di un inventario. */
 export function AzioniIstanza({ istanza, da, onFatto }: { istanza: IstanzaOggetto; da: PortatoreRif; onFatto?: DopoGesto }) {
-  const [aperta, setAperta] = useState<"rielabora" | "sposta" | "togli" | null>(null);
+  const [aperta, setAperta] = useState<"rielabora" | "status" | "sposta" | "togli" | null>(null);
   return (
     <>
       <button type="button" className="btn ghost icon" aria-label={`Rielabora ${istanza.nome}`} title="Rielabora: cambia i numeri di questa copia sola"
               onClick={() => setAperta("rielabora")}>⚒</button>
+      <button type="button" className="btn ghost icon" aria-label={`Status su ${istanza.nome}`}
+              title={(istanza.status ?? []).length ? `Su questa copia: ${istanza.status!.map((s) => s.nome).join(", ")}` : "Status: metti una trappola o una maledizione su questa copia sola"}
+              onClick={() => setAperta("status")}>{(istanza.status ?? []).length ? "◆" : "◇"}</button>
       <button type="button" className="btn ghost icon" aria-label={`Sposta ${istanza.nome}`} title="Sposta a un altro portatore (anche una parte della pila)"
               onClick={() => setAperta("sposta")}>⇄</button>
       <button type="button" className="btn ghost icon" aria-label={`Togli ${istanza.nome}`} title="Togli (anche una parte della pila)"
               onClick={() => setAperta("togli")}>✕</button>
       {aperta === "rielabora" && <RielaboraIstanza istanza={istanza} chiudi={() => setAperta(null)} onFatto={onFatto} />}
+      {aperta === "status" && <StatusCopia istanza={istanza} chiudi={() => setAperta(null)} onFatto={onFatto} />}
       {aperta === "sposta" && <SpostaIstanza istanza={istanza} da={da} chiudi={() => setAperta(null)} onFatto={onFatto} />}
       {aperta === "togli" && <TogliIstanza istanza={istanza} da={da} chiudi={() => setAperta(null)} onFatto={onFatto} />}
     </>

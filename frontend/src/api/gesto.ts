@@ -16,6 +16,8 @@ export interface Ipotesi { grado?: number; bonus_danni?: number; risorse_piene?:
 export interface CorpoGesto {
   chi: BersaglioGesto; abilita?: string; nodi?: number[]; bersagli: BersaglioGesto[]; tiri?: Record<string, number>;
   ipotesi?: Ipotesi;
+  /** D714: la copia di chi agisce su cui si usa un'abilità che agisce su un oggetto */
+  oggetto?: number;
   /** D401: un incantesimo dato al momento, al posto di `abilita` (la stima è di tutti, applicarlo è del Master; il giocatore lo chiede, D544). */
   improvvisato?: Definizione;
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   albero, altriPortatori, alternativeDa, antenati, chiavePortatore, daChiave, dettaglioIstanza, discendenti, genitoriPossibili,
   inCategoria, opzioniCategorie, percorso, quantita, requisitiTesto, slotTesto,
+  occultaDa, testoOcculta,
 } from "../src/lib/oggetti.ts";
 import type { CategoriaOggetto, DefinizioneOggetto } from "../src/api/oggetti.ts";
 import type { IstanzaOggetto } from "../src/api/types.ts";
@@ -101,4 +102,13 @@ test("il dettaglio di una copia dice quantità, dati e id", () => {
   assert.match(t, /Peso 0,1 kg/);
   assert.match(t, /Copia n\. 9/);
   assert.doesNotMatch(t, /Valore|Durabilità/);  // vuoto = non definito: non si mostra
+});
+
+test("D714: quanto è nascosto uno status su una copia", () => {
+  assert.equal(occultaDa("tutti", ""), 0);
+  assert.equal(occultaDa("nessuno", "20"), null);
+  assert.equal(occultaDa("lettura", " 20 "), 20);
+  for (const n of ["", "0", "1,5", "venti"]) assert.equal(occultaDa("lettura", n), undefined);
+  assert.match(testoOcculta({ occulta: 20, vista: false }), /Lettura 20 · chi ce l'ha non lo sa/);
+  assert.match(testoOcculta({ occulta: null, vista: true }), /nessuno · chi ce l'ha lo vede/);  // chi ce l'ha messo
 });

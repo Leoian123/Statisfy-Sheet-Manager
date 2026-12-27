@@ -148,6 +148,7 @@ def _catalogo(db: Session, **extra) -> dict:
                                               for r in conc.get(a, [])]}
                    for d in defs],
         "concedibili": CONC.per_editor(db),
+        "stati_concessione": list(CONC.stati_di("status")),
         "turno_secondi": rules.turno_secondi(),
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],

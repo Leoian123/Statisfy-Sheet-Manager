@@ -216,6 +216,8 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
   scontro che passa al tavolo com'era. Scelte 6053–6060. Restano i branchi e chi caccia insieme al PG.
 - **R-4, seconda parte (27/12, revisione 0174): i branchi, i pet e i compagni** (D710, D711). Scelte 6066–6072. Restano l'ecosistema fra i terreni e il viaggio, con
   la mappa (D709, D710), e le trappole su una copia sola (D661).
+- **Fatto (27/12, revisione 0176): le trappole su una copia sola** (D714, D714-T). Uno status sulla copia, un'abilità che agisce su un oggetto, chi se ne accorge, la copia
+  nel passo. Scelte 6073–6078. Restano le due cose che aspettano la mappa.
 
 ## 8. Le prede (R-4): domande per l'autore (27/12) — risposte in D706 e D707
 
@@ -275,7 +277,7 @@ una frontiera (D470); ogni PG ha il suo presente (D468). I numeri sono valori di
    una routine l'EXP si divide fra i PG che combattono, se no cacciare in tanti rende sempre di più; il pet conta come il suo padrone; il bottino va a chi ha la routine.
    *Alternativa:* EXP intera a ciascuno. *Pezzo:* una regola del Master, «intera» o «divisa».
 
-## 11. Le trappole su una copia sola (27/12) — aperte
+## 11. Le trappole su una copia sola (27/12) — chiuse da D714
 
 Già deciso, e non si richiede: la trappola messa da qualcuno è uno status su quella copia, e la segue se passa di mano (D661, D703); uno status può concedere (D81);
 una concessione può valere mentre si studia e guardare il grado di chi legge (D703); chi se ne accorge lo dice la visione (D354, D703); chi cade resta a terra e

@@ -100,7 +100,7 @@ from . import tipi_danno as TD
 from . import applicazione as AP
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE
 from .mech import STAT_COMBATTIMENTO, STAT_DIFESE
-from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, VOCE_GUADAGNO, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
+from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, SU_OGGETTO, VOCE_GUADAGNO, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .mech import ricarica_di, usi_al_giorno
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
@@ -2202,6 +2202,8 @@ def bersagli_possibili(s: dict, src: dict, eff) -> list[dict]:
     b = eff.bersaglio
     if b.lato == "se":
         return [src]
+    if b.lato == SU_OGGETTO:  # D714: non è uno di chi c'è
+        return []
     if b.lato == "pet":
         return propri_pet(s, src)
     hostile = ostile(src, eff)
@@ -2333,12 +2335,37 @@ def run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, p
         ctx.abilita, ctx.chiave_abilita = prima, prima_k
 
 
+def _su_oggetto(ctx: Ctx, src: dict, eff, path: str) -> None:
+    """**Un effetto su una copia che chi agisce ha con sé** (D714): quale lo dice chi usa l'abilità (`state["oggetto"]` =
+    {nome}). Qui si decide se riesce e si racconta; ciò che va scritto resta in `state["su_oggetto"]`, e lo scrive il gesto
+    (app/gesto.py `applica`), l'unico che conosce le copie. In uno scontro l'oggetto non si sceglie: l'abilità si rifiuta."""
+    s, a = ctx.s, eff.azione
+    ogg = s.get("oggetto")
+    if ogg is None:
+        raise EngineError("Scegli su quale oggetto: si fa fuori dagli scontri, su una cosa che hai con te.")
+    prob = probabilita_di(eff)
+    if prob < 100 and not ctx.check(f"proc:{path}:oggetto", f"Probabilità {fmt(prob)}%", prob):
+        ctx.step(f"{ogg['nome']}: l'effetto non scatta")
+        return
+    applica = a.op == "status_applica"
+    rif = a.applicazione.status_id if applica else a.status
+    sid = ST.risolvi(catalogo(s), rif)
+    durata = AP.durata(a.applicazione.model_dump(), ST.definizione(catalogo(s), sid).get("durata_suggerita_s"))[0] \
+        if applica else None
+    s.setdefault("su_oggetto", []).append({"op": a.op, "status_id": sid, "durata_s": durata})
+    ctx.log(f"{src['nome']} {'mette' if applica else 'toglie'} {nome_status(s, rif)} {'su' if applica else 'da'} "
+            f"{ogg['nome']}.", "azione")
+
+
 def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, path: str, roll_hit: bool,
                  only_event: str | None, ev_target: dict | None):
     for i, eff in enumerate(effs):
         if only_event and eff.trigger.evento != only_event:
             continue
         p = f"{path}.{i}"
+        if eff.bersaglio.lato == SU_OGGETTO:
+            _su_oggetto(ctx, src, eff, p)
+            continue
         if eff.ritardo:
             dove = [t["id"] for t in pick_targets(ctx, src, eff, chosen, p)]
             if chosen and not dove:  # 5961: caduto prima ancora che la bomba si posasse
@@ -2972,7 +2999,7 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
     if bonus_lv:
         ab["efficacia"] = num(ab.get("efficacia") or ab.get("grado") or 1) + bonus_lv
         ctx.step(f"Potenziamento: grado +{bonus_lv}")
-    ctx.log(f"{actor['nome']} usa {ab['nome']}" + (
+    ctx.log(f"{actor['nome']} usa {ab['nome']}" + (f" su {s['oggetto']['nome']}" if s.get("oggetto") else  # D714
         " su " + ", ".join(s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]) if chosen else "") + ".",
         "azione")
     for nota in (ab.get("_uso") or {}).get("note") or []:  # il paradigma scelto e l'overcast (D10, D30)

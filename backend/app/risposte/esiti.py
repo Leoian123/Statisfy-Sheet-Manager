@@ -27,7 +27,7 @@ from .png import Combattimento, Comparsa, Composizione, Nota, Scheda
 from .regni import MonetaDiConto, Possedimento, Seggio
 from .reputazione import RigaReputazione
 from .richieste import Ticket
-from .scheda import Character, Maledizione, Npc, Resources
+from .scheda import Character, CopiaDi, Maledizione, Npc, Resources
 from .scontri import Battle, RollRequestSpec
 from .talenti import TalentoPosseduto
 from .scheda import TalentoLivello
@@ -326,6 +326,7 @@ class NovitaLetteNuovoEsito(Forma):
 
 class GestoAbilitaEsito(Forma):
     abilita: list[AbilitaGesto]
+    oggetti: list[CopiaDi] = campo("D714: le copie che chi agisce ha con sé, per le abilità che agiscono su un oggetto")
 
 
 class GestoNuovoEsitoChi(Forma):

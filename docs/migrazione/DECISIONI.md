@@ -725,3 +725,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D711 | A caccia con i pet e con i compagni | [game design](DECISIONI_GAME_DESIGN.md) + D711-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D712 | Lavorando si impara: la promessa in profondità, il mestiere in larghezza | [game design](DECISIONI_GAME_DESIGN.md) + D712-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D713 | La fatica si scrive su ogni passaggio | [tecniche](DECISIONI_TECNICHE.md) |
+| D714 | Uno status su una copia sola: trappole e maledizioni sugli oggetti | [game design](DECISIONI_GAME_DESIGN.md) + D714-T ([tecniche](DECISIONI_TECNICHE.md)) |

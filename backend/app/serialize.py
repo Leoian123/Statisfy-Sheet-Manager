@@ -3,7 +3,7 @@ from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
 from . import portatore as PT
-from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_copia, status_istanze, talenti, titoli
 from .models import Character, Creatura, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -125,6 +125,16 @@ def _regni_di(c: Character) -> dict:
             "cittadinanza": regni.regno_breve(db, c.cittadinanza_id)}
 
 
+def oggetti_di(db, p, *, master: bool) -> list[dict]:
+    """Le copie degli oggetti di un portatore, con il testo che legge (D507) e gli status messi sopra di cui si accorge
+    (D714: la sua Lettura)."""
+    def lettura() -> float:
+        ri = bearer_input(p)
+        d = next((d for d in rules.derived_for(ri) if d["key"] == "lettura"), None)
+        return float(rules.derivata_esito(d, ri)["valore"]) if d is not None else 0.0
+    return status_copia.leggi(db, p, oggetto_parti.leggi(db, p, oggetti.di(db, p), master=master), master=master, lettura=lettura)
+
+
 def character_out(c: Character, master: bool = False) -> dict:
     """La scheda di un PG. `master` = chi la riceve è il Master: solo lui riceve gli status nascosti al giocatore
     (D53). Senza indicarlo vale la forma per i giocatori."""
@@ -170,7 +180,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         "reputation": reputazione.per_scheda(object_session(c), c),
         # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
         # D507: con il testo che il PG legge adesso; al Master anche le parti con le condizioni
-        "oggetti": oggetto_parti.leggi(object_session(c), c, oggetti.di(object_session(c), c), master=master),
+        "oggetti": oggetti_di(object_session(c), c, master=master),
         "combat": combat, "death": c.death,
         "ubiquita": pg_abilita.ha_flag(object_session(c), c, "ubiquita"),  # D532: agisce anche fuori dallo scontro
         "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),

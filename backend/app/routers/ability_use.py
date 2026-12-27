@@ -53,6 +53,7 @@ class UseIn(BaseModel):
     istanza_id: int  # l'abilità del catalogo che il PG conosce (`pg_abilita.id`)
     nodi: list[int] = Field(default_factory=list, max_length=USO.MAX_NODI)  # il paradigma (D10); vuoto = predefinito
     bersaglio: TargetIn = Field(default_factory=TargetIn)
+    oggetto: int | None = None  # D714: la copia del PG, per un'abilità che agisce su un oggetto
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
 
 
@@ -68,11 +69,12 @@ def bersagli_di(c: Character, t: TargetIn) -> list[dict]:
              "lato": "nemico"}]
 
 
-def prepara(db: Session, user: User, c: Character, chiave: str, t: TargetIn, nodi: list[int] | None = None) -> G.Gesto:
+def prepara(db: Session, user: User, c: Character, chiave: str, t: TargetIn, nodi: list[int] | None = None,
+            oggetto: int | None = None) -> G.Gesto:
     """Il gesto del PG con l'abilità di chiave `chiave` sul bersaglio della plancia. Un'abilità senza meccanica non
     arriva al motore: si dice così, non «non la conosce»."""
     try:
-        return G.prepara(db, user, {"tipo": "pg", "id": c.id}, chiave, bersagli_di(c, t), nodi)
+        return G.prepara(db, user, {"tipo": "pg", "id": c.id}, chiave, bersagli_di(c, t), nodi, oggetto=oggetto)
     except G.NonTrovato as ex:
         if str(ex).startswith(c.name):
             raise HTTPException(422, "Questa abilità non ha una meccanica: non c'è nulla da calcolare.") from None
@@ -162,14 +164,14 @@ def anteprima_di(db: Session, g: G.Gesto, user: User) -> dict:
 @router.post("/anteprima", responses=RISP.forma(RISP.CharactersAbilitaAnteprimaNuovoEsito))
 def preview(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
-    g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
+    g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi, data.oggetto)
     return {**anteprima_di(db, g, user), "paradigma": USO.per_anteprima(g.par) if g.par else None}
 
 
 @router.post("", responses=RISP.forma(RISP.EsitoUsoPlancia))
 def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
-    g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
+    g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi, data.oggetto)
     out = fai(G.applica, db, user, g, data.tiri)
     return {"character": save(db, c, user), "eventi": out["eventi"], "passi": out["passi"], "tiri": out["tiri"],
             "tiri_a_mano": out["tiri_a_mano"],

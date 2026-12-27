@@ -278,6 +278,7 @@ class MechVocabulary(Forma):
     reactive: list[MechEvent]
     sides: dict[str, str]
     shapes: dict[str, str]
+    object_ops: list[MechOp] = campo("D714: ciò che si fa a un oggetto (lato «oggetto»)")
     reach: dict[str, str]
     ops: dict[str, str]
     bases: dict[str, str]

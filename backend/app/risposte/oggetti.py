@@ -97,6 +97,12 @@ class OggettiIstanzeRielaboraEsito(Forma):
     note: list[str]
 
 
+class OggettiStatusEsito(Forma):
+    id: int = campo("la copia che ha (o aveva) lo status: di una pila, quella che se n'è staccata")
+    a: IstanzeDi
+    note: list[str]
+
+
 class SezOggettiStatistiche(Forma):
     id: int
     codice: str

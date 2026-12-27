@@ -94,6 +94,7 @@ from .applicazione import MAX_SECONDI, STACK_MAX  # i limiti di un'istanza (D4: 
 from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
+from . import status_copia
 from . import tipi_danno as TD
 from .models import (_VEICOLI_STATUS, Appartenenza, Character, CreaturaIstanza, Npc, PgAbilita, PgRisorsa, Regno,
                      Scontro, Status, StatusIstanza, StatusIstanzaAggiunta, TrattoScatto, Voce)
@@ -383,10 +384,11 @@ def portatori_con(db: Session, status_id: int) -> list:
 
 def fonti_nascoste(db: Session, p) -> set[int]:
     """Gli status che il portatore ha addosso **solo** con istanze nascoste al giocatore (D53), con ciò da cui
-    derivano: come fonti di una concessione il giocatore non ne legge il nome."""
+    derivano, e quelli su una sua copia che non tutti vedono (D714): come fonti di una concessione il giocatore non ne legge
+    il nome."""
     if not e_portatore(p):
         return set()
-    return _fonti_ids(db, p) - _fonti_ids(db, p, solo_visibili=True)
+    return (_fonti_ids(db, p) | status_copia.nascoste(db, p)) - _fonti_ids(db, p, solo_visibili=True)
 
 
 def _fonti_prima(db: Session, p) -> set[int] | None:

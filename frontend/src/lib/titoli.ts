@@ -27,6 +27,9 @@ export const condizioneVuota = (): BozzaCondizione => ({ abilita: "", verso: "so
 
 /** D164: come si dice in italiano quando vale ciò che un oggetto dà. */
 export const NOMI_STATO: Record<ValeSe, string> = { indossato: "mentre è indossato", posseduto: "mentre è posseduto", vive: "a chi ci vive", si_trova: "a chi ci si trova", studiato: "mentre lo si studia" };
+/** D714: la stessa cosa per uno status messo su una copia, e quando non vale da una copia. */
+export const DALLA_COPIA = "Su un oggetto: ";
+export const ADDOSSO = "a chi lo ha addosso";
 /** D164: «posseduto» vale anche dalla borsa: l'editor lo segnala. */
 export const AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo.";
 

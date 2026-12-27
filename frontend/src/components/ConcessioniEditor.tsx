@@ -18,7 +18,7 @@ import { oggettiApi } from "../api/oggetti";
 import { statusApi } from "../api/status";
 import type { Concedibili, ValeSe } from "../api/titoli";
 import { norm } from "../lib/catalogo";
-import { AVVISO_POSSEDUTO, avvisoSenzaLimite, bozzaConcVuota, condizioneVuota, NOMI_STATO, oggettoDi, vincolataDopoScelta, type BozzaConc } from "../lib/titoli";
+import { AVVISO_POSSEDUTO, avvisoSenzaLimite, ADDOSSO, bozzaConcVuota, condizioneVuota, DALLA_COPIA, NOMI_STATO, oggettoDi, vincolataDopoScelta, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
 import { SceltaRicerca, type Crea, type Opzione } from "./SceltaRicerca";
 import { regola } from "../lib/vocabolari";
@@ -36,10 +36,12 @@ const conVincolo = (vincolata: boolean): Partial<BozzaConc> => ({ vincolata, ...
 /** `fonte` = come si chiama chi concede, con l'articolo: «il titolo», «il talento». `riapplicabile` = la fonte può
  *  arrivare di nuovo sullo stesso personaggio (uno status riapplicato): una consegna senza limite viene segnalata
  *  (D90: ogni nuovo arrivo consegna di nuovo). */
-export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile, stati, vincolataProposta, creaTipi = ["passiva", "attiva", "skill", "status"] }: {
+export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapplicabile, stati, facoltativi, vincolataProposta, creaTipi = ["passiva", "attiva", "skill", "status"] }: {
   righe: BozzaConc[]; onChange: (r: BozzaConc[]) => void; cat: Concedibili; fonte: string; disabled?: boolean; riapplicabile?: boolean;
   /** D164: gli stati in cui la fonte si detiene (un oggetto); assenti per le altre fonti */
   stati?: ValeSe[];
+  /** D714: gli stati di uno status messo sulla copia di un oggetto; nessuno = vale per chi ha lo status addosso */
+  facoltativi?: ValeSe[];
   /** D172: come nasce una concessione nuova di abilità o status (vincolata per un oggetto; assente = non vincolata, D80) */
   vincolataProposta?: boolean;
   /** A: che cosa può nascere da un nome nuovo (un gruppo propone i suoi tipi), oltre a un oggetto, se l'editor ne
@@ -109,6 +111,14 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                           title={stati.includes("vive") ? "Quando vale: a chi ci vive, oppure a chi ci si trova adesso" : "Quando vale: mentre l'oggetto è indossato, mentre è posseduto (anche nella borsa), oppure mentre qualcuno lo studia in una routine"}
                           onChange={(e) => cambia(i, { vale_se: e.target.value as ValeSe })}>
                     {stati.map((s) => <option key={s} value={s}>{NOMI_STATO[s] ?? s}</option>)}
+                  </select>
+                )}
+                {facoltativi && facoltativi.length > 0 && (
+                  <select className="input md-quando" value={b.vale_se ?? ""} disabled={disabled} aria-label={`Concessione ${i + 1}: a chi va`}
+                          title="A chi ha addosso lo status; oppure, quando lo status è messo sulla copia di un oggetto, a chi quella copia la ha, la indossa o la studia"
+                          onChange={(e) => cambia(i, { vale_se: (e.target.value || undefined) as ValeSe | undefined })}>
+                    <option value="">{ADDOSSO}</option>
+                    {facoltativi.map((s) => <option key={s} value={s}>{DALLA_COPIA}{NOMI_STATO[s] ?? s}</option>)}
                   </select>
                 )}
                 {stati && b.vale_se === "posseduto" && <span className="chip warn" title={AVVISO_POSSEDUTO}>anche dalla borsa</span>}

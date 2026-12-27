@@ -108,6 +108,7 @@ from . import pg_abilita as PA
 from . import portatore as PT
 from . import rules
 from . import status as ST
+from . import status_copia as SC
 from . import status_istanze as SI
 from . import tipi_danno as TD
 from . import statistiche_fonte as SF
@@ -217,6 +218,7 @@ class _Fonte(NamedTuple):
     nome: Callable[[Session, int], str] | None = None  # D264: il nome di una fonte fuori dal catalogo
     solo_vincolate: bool = False                      # D264, D124: concede solo finché la fonte lo mantiene
     editor: bool = False                              # D515: le sue concessioni si scrivono dalla rotta di ogni fonte
+    stati_facoltativi: bool = False                   # D714: `vale_se` vuoto vuol dire qualcosa (uno status: addosso)
 
 
 # {tipo di fonte: _Fonte}. Ogni fonte è {voce_id, tipo, nome, acquisito_at}; una fonte con stati porta in più `stati`,
@@ -302,6 +304,12 @@ def fonti_nello_stato(db: Session, stato: str) -> frozenset[int]:
         select(Concessione.fonte_id).where(Concessione.vale_se == stato, Concessione.fonte_id.is_not(None)).distinct())))
 
 
+def da_una_copia(db: Session, status_id: int) -> bool:
+    """Quello status, o uno da cui deriva, concede qualcosa a chi ha, indossa o studia la copia su cui è messo (D714)?"""
+    return db.scalar(select(Concessione.id).where(Concessione.fonte_id.in_(ST.catena_di(ST.genitori(db), status_id)),
+                                                  Concessione.vale_se.is_not(None)).limit(1)) is not None
+
+
 def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
     """La fonte fuori dal catalogo di quel tipo e con quell'id (D264), per `imposta` e `aggiungi_bonus`."""
     f = _fonti_registrate().get(tipo)
@@ -345,7 +353,7 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
                    detentori_in: Callable[[Session, int, str], list] | None = None,
                    vincolata_proposta: bool = False, una_consegna: bool = False, colonna: str = "fonte_id",
                    nome: Callable[[Session, int], str] | None = None, solo_vincolate: bool = False,
-                   editor: bool = False) -> None:
+                   editor: bool = False, stati_facoltativi: bool = False) -> None:
     """`detenute` / `detentori`: chi **ha ricevuto** la fonte (a loro si consegnano le concessioni non vincolate).
     `vincolanti` / `vincolati`: per chi le concessioni **vincolate** valgono adesso. Sono la stessa cosa per titoli,
     talenti e razza; per le classi no (D80): si detengono tutte le classi acquisite, ma vincolano solo l'attuale e
@@ -354,6 +362,9 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
     `stati` (il primo è quello che un editor propone); ogni fonte detenuta porta allora `stati`, quelli in cui il
     portatore la detiene adesso, e ogni concessione e ogni riga di statistica di quella fonte dice in quale stato
     vale (`vale_se`). `detentori_in` = chi la detiene in quello stato. Il motore non chiede da dove viene.
+    **Uno stato facoltativo (D714)**: con `stati_facoltativi` un `vale_se` vuoto resta vuoto, e la concessione vale per chi
+    detiene la fonte in proprio: uno status concede a chi lo ha addosso, oppure a chi ha, indossa o studia la copia su cui è
+    messo. Una fonte così porta `addosso`, falso quando il portatore ne ha solo una copia.
     **La proposta (D172)**: `vincolata_proposta` = come nasce una concessione di abilità o di status che non dice se
     è vincolata (un oggetto: vincolata; le altre fonti: no, D80). Un oggetto concesso non è mai vincolato (D170).
     **Una consegna sola (D173)**: con `una_consegna` ogni concessione non vincolata (e ogni riga di statistica non
@@ -366,7 +377,7 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
     **La rotta di ogni fonte (D515)**: con `editor` le concessioni del tipo si leggono e si scrivono da
     `/api/fonti/{tipo}/{id}/concessioni` (`fonte_per`), senza un editor scritto per lui."""
     _FONTI[tipo] = _Fonte(detenute, detentori, vincolanti or detenute, vincolati or detentori, tuple(stati),
-                          detentori_in, vincolata_proposta, una_consegna, colonna, nome, solo_vincolate, editor)
+                          detentori_in, vincolata_proposta, una_consegna, colonna, nome, solo_vincolate, editor, stati_facoltativi)
 
 
 def _fonti_registrate() -> dict[str, _Fonte]:
@@ -378,6 +389,12 @@ def stati_di(tipo: str) -> tuple[str, ...]:
     """Gli stati in cui una fonte di quel tipo si detiene (D164); vuoto per le fonti che non ne hanno."""
     f = _fonti_registrate().get(tipo)
     return f.stati if f is not None else ()
+
+
+def stati_facoltativi(tipo: str) -> bool:
+    """Per quel tipo di fonte «quando vale» può restare vuoto, e vuol dire «per chi la ha in proprio» (D714)?"""
+    f = _fonti_registrate().get(tipo)
+    return f.stati_facoltativi if f is not None else False
 
 
 def vincolata_proposta(tipo: str) -> bool:
@@ -406,8 +423,9 @@ def limite_di(db: Session, c: Concessione) -> int | None:
 
 def vale_nello_stato(fonte: Mapping, vale_se: str | None) -> bool:
     """Una concessione (o una riga di statistica) con quel `vale_se` vale per la fonte detenuta `fonte`? Senza
-    `vale_se` sì; con, se il portatore detiene la fonte in quello stato (D164)."""
-    return vale_se is None or vale_se in (fonte.get("stati") or ())
+    `vale_se` sì, se la detiene in proprio (D714: non uno status che sta solo su una sua copia); con, se il portatore detiene
+    la fonte in quello stato (D164)."""
+    return fonte.get("addosso", True) if vale_se is None else vale_se in (fonte.get("stati") or ())
 
 
 def vale_per_grado(db: Session, p: Any, c: Concessione | Mapping) -> bool:
@@ -460,7 +478,7 @@ def detentori_nello_stato(db: Session, fonte: Voce, vale_se: str | None) -> list
 
 def vale_se_di(fonte: Voce, grezzo: Any, errore: type[Exception], *, fra: Iterable[str] | None = None) -> str | None:
     """Il `vale_se` di una riga della fonte, controllato (D164): per una fonte con stati uno di loro (vuoto = il
-    primo, «indossato», quello che l'editor propone); per le altre vuoto. `fra` = solo questi stati (una riga di
+    primo, «indossato», quello che l'editor propone; vuoto resta vuoto dove lo stato è facoltativo, D714); per le altre vuoto. `fra` = solo questi stati (una riga di
     statistica non vale «mentre lo si studia», D703)."""
     stati = tuple(s for s in stati_di(fonte.tipo) if fra is None or s in fra)
     if not stati:
@@ -468,7 +486,7 @@ def vale_se_di(fonte: Voce, grezzo: Any, errore: type[Exception], *, fra: Iterab
             raise errore(f"«Quando vale» si dice solo per una fonte che lo dichiara (un oggetto), non per «{fonte.tipo}».")
         return None
     if grezzo in (None, ""):
-        return stati[0]
+        return None if stati_facoltativi(fonte.tipo) else stati[0]
     if grezzo not in stati:
         raise errore(f"«Quando vale»: uno fra {', '.join(stati)}.")
     return grezzo
@@ -499,13 +517,13 @@ def _vincolanti(db: Session, p: Portatore, *, tranne: str | None = None) -> list
 
 def _con_catena(db: Session, fonti: list[dict], p: Any = None) -> list[dict]:
     """Quelle fonti e gli status che concedono in modo vincolato, a loro volta fonti (D81), dalla più vecchia."""
-    visti = {_chiave(f) for f in fonti}
+    visti = {_chiave(f): f for f in fonti}
     nuove = list(fonti)
     genitori: dict | None = None
     while nuove:
         da = {_chiave(f): f for f in nuove}
         righe = _righe_di(db, da, vincolata=True, tipo="status")
-        nuove = []
+        nuove, ancora = [], []
         for c in righe:
             fonte = da[_chiave_riga(c)]
             # D164: la fonte non è detenuta in quello stato; D703: il grado di chi riceve non è quello chiesto
@@ -514,15 +532,20 @@ def _con_catena(db: Session, fonti: list[dict], p: Any = None) -> list[dict]:
             if genitori is None:
                 genitori = ST.genitori(db)
             for a in ST.catena_di(genitori, c.oggetto_id):
-                if ("fonte_id", a) not in visti:
-                    visti.add(("fonte_id", a))
-                    nuove.append({"voce_id": a, "tipo": "status", "nome": "",
-                                  "acquisito_at": fonte.get("acquisito_at") or ""})
+                gia = visti.get(("fonte_id", a))
+                if gia is None:
+                    f = {"voce_id": a, "tipo": "status", "nome": "", "acquisito_at": fonte.get("acquisito_at") or ""}
+                    visti[("fonte_id", a)] = f
+                    nuove.append(f)
+                elif not gia.get("addosso", True):  # D714: stava solo su una sua copia, ora lo ha anche addosso
+                    gia["addosso"] = True
+                    ancora.append(gia)
         if nuove:
             nomi = _nomi(db, {f["voce_id"] for f in nuove})
             for f in nuove:
                 f["nome"] = nomi[f["voce_id"]].nome if f["voce_id"] in nomi else f"status {f['voce_id']}"
             fonti += nuove
+        nuove += ancora
     return _ordinate(fonti)
 
 
@@ -746,7 +769,7 @@ def _out(c: Concessione, voci: Mapping[int, Voce], mods: Mapping[int, list[dict]
          "avviso": AVVISO_SENZA_LIMITE if (fonte is not None and fonte.tipo == "status" and o is not None
                                            and o.tipo == "abilita" and not c.vincolata
                                            and c.limite_consegne is None)
-         else AVVISO_POSSEDUTO if c.vale_se == "posseduto" else None}
+         else AVVISO_POSSEDUTO if c.vale_se == "posseduto" and not (fonte is not None and fonte.tipo == "status") else None}
     return {**r, "testo": testo(r)}
 
 
@@ -1369,14 +1392,21 @@ def _consegne(db: Session, p: Portatore, fonte_id: int | FonteEsterna, *, applic
     return note
 
 
-def istantanea(db: Session, p: Portatore) -> dict[tuple[str, int], tuple[str, ...]]:
+def _stati(f: Mapping) -> tuple[str | None, ...]:
+    """Gli stati in cui una fonte detenuta consegna: i suoi, oppure None (in proprio) per una fonte che non ne ha e per uno
+    status addosso (D714)."""
+    stati = tuple(f.get("stati") or ())
+    return (*stati, None) if f.get("addosso", not stati) else stati
+
+
+def istantanea(db: Session, p: Portatore) -> dict[tuple[str, int], tuple[str | None, ...]]:
     """**Le fonti che il portatore detiene adesso** (D515), {(colonna, id): stati}, da confrontare dopo un cambio con
     `dopo_il_cambio`. Letta adesso, senza la memoria della sessione."""
-    return {_chiave(f): tuple(f.get("stati") or ()) for f in
+    return {_chiave(f): _stati(f) for f in
             (v for t in _fonti_registrate().values() for v in t.detenute(db, p))}
 
 
-def dopo_il_cambio(db: Session, p: Portatore, prima: Mapping[tuple[str, int], tuple[str, ...]], *,
+def dopo_il_cambio(db: Session, p: Portatore, prima: Mapping[tuple[str, int], tuple[str | None, ...]], *,
                    applicata_da: int | None = None) -> list[str]:
     """**Una via sola per ogni fonte** (D515, risposta 8): il portatore ha cambiato ciò che detiene (è entrato in
     un'organizzazione, ha un rango nuovo, vive o si trova altrove, comincia un'attività). Le fonti (e gli stati) che
@@ -1387,12 +1417,12 @@ def dopo_il_cambio(db: Session, p: Portatore, prima: Mapping[tuple[str, int], tu
     note: list[str] = []
     per_chiave = {_chiave(f): f for t in _fonti_registrate().values() for f in t.detenute(db, p)}
     for k, f in per_chiave.items():
-        vecchi = prima.get(k)
-        stati = tuple(f.get("stati") or ())
-        if vecchi is not None and not stati:
+        vecchi = prima.get(k) or ()
+        nuovi = [s for s in _stati(f) if s not in vecchi]
+        if not nuovi:
             continue
         fonte = f["voce_id"] if f.get("voce_id") is not None else fonte_esterna(db, f["tipo"], k[1])
-        for s in ([s for s in stati if s not in (vecchi or ())] if stati else [None]):
+        for s in nuovi:
             note += _consegne(db, p, fonte, applicata_da=applicata_da, stato=s)
     return note + allinea(db, p)
 
@@ -1405,7 +1435,18 @@ def persa(db: Session, p: Portatore) -> list[str]:
 
 # Gli status addosso sono fonti di concessioni (D81): chi li ha lo sa app/status_istanze.py, che questo modulo usa già
 # per applicare gli status concessi. Titoli, talenti, classi e razze si registrano dai loro moduli.
-registra_fonte("status", SI.fonti_addosso, SI.portatori_con)
+# D714: anche uno status messo su una copia è una fonte, per chi ha, indossa o studia quella copia
+def _status_di(db: Session, p: Any) -> list[dict]:
+    return SC.unite(SI.fonti_addosso(db, p), SC.fonti(db, p))
+
+
+def _con_lo_status(db: Session, status_id: int) -> list:
+    """Chi ha quello status addosso o su una sua copia: per lui le concessioni vincolate si riallineano."""
+    return [*SI.portatori_con(db, status_id), *SC.detentori_in(db, status_id)]
+
+
+registra_fonte("status", _status_di, SI.portatori_con, vincolati=_con_lo_status, stati=SC.STATI, detentori_in=SC.detentori_in,
+               stati_facoltativi=True)
 
 
 # ---------------------------------------------------------------- D703: il grado di chi riceve è cambiato

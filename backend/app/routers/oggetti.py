@@ -31,12 +31,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
-from .. import oggetti, oggetto_parti, registro, rules, statistiche
+from .. import oggetti, registro, rules, serialize, statistiche
 from .. import statistiche_fonte as SF
 from .. import risposte as RISP
 from .. import portatore as PT
 from ..auth import current_user, require_master
 from ..db import get_db
+from ..applicazione import MAX_SECONDI
 from ..models import User
 
 router = APIRouter(tags=["oggetti"], dependencies=[Depends(require_master)])
@@ -322,7 +323,7 @@ def _mano(user: User) -> registro.Causa:
 
 def _istanze(db: Session, chi) -> dict:
     return {"tipo": PT.tipo_di(chi), "id": chi.id,
-            "istanze": oggetto_parti.leggi(db, chi, oggetti.di(db, chi), master=True)}  # D507
+            "istanze": serialize.oggetti_di(db, chi, master=True)}  # D507, D714
 
 
 @router.get("/api/oggetti/{tipo}/{portatore_id}", responses=RISP.forma(RISP.IstanzeDi))
@@ -359,6 +360,50 @@ def togli(istanza_id: int, quantita: int | None = None, user: User = Depends(cur
     _fai(oggetti.togli, db, istanza_id, quantita, note=note, causa=_mano(user))
     db.commit()
     return {"da": _istanze(db, da), "note": note}
+
+
+class StatusSuCopiaIn(Corpo):
+    """D714: `durata_s` vuota = finché non viene tolto. `occulta`: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno."""
+    status_id: int
+    durata_s: int | None = Field(None, ge=1, le=MAX_SECONDI)
+    occulta: int | None = Field(None, ge=0, le=oggetti.NUMERO_MAX)
+
+
+class CambiaStatusIn(Corpo):
+    """Solo i campi indicati cambiano; `durata_s` vuota = finché non viene tolto."""
+    durata_s: int | None = Field(None, ge=1, le=MAX_SECONDI)
+    occulta: int | None = Field(None, ge=0, le=oggetti.NUMERO_MAX)
+
+
+@router.post("/api/oggetti/istanze/{istanza_id}/status", status_code=201,
+             responses=RISP.forma(RISP.OggettiStatusEsito, 201))
+def metti_status(istanza_id: int, data: StatusSuCopiaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Il Master mette uno status su una copia** (D714). Di una pila ne prende una: `id` è la copia che ce l'ha."""
+    note: list[str] = []
+    r = _fai(oggetti.metti_status, db, istanza_id, data.status_id, durata_s=data.durata_s, occulta=data.occulta,
+             applicata_da=user.id, note=note)
+    chi = oggetti.portatore_di(db, oggetti.istanza_esistente(db, r.copia_id))
+    db.commit()
+    return {"id": r.copia_id, "a": _istanze(db, chi), "note": note}
+
+
+@router.patch("/api/oggetti/status/{riga_id}", responses=RISP.forma(RISP.OggettiStatusEsito))
+def cambia_status(riga_id: int, data: CambiaStatusIn, db: Session = Depends(get_db)):
+    r = _fai(oggetti.cambia_status, db, riga_id, **_campi(data))
+    chi = oggetti.portatore_di(db, oggetti.istanza_esistente(db, r.copia_id))
+    db.commit()
+    return {"id": r.copia_id, "a": _istanze(db, chi), "note": []}
+
+
+@router.delete("/api/oggetti/status/{riga_id}", responses=RISP.forma(RISP.OggettiStatusEsito))
+def togli_status(riga_id: int, db: Session = Depends(get_db)):
+    r = _fai(oggetti.status_di_copia, db, riga_id)
+    copia = r.copia_id
+    chi = oggetti.portatore_di(db, oggetti.istanza_esistente(db, copia))
+    note: list[str] = []
+    _fai(oggetti.togli_status, db, [r], note=note)
+    db.commit()
+    return {"id": copia, "a": _istanze(db, chi), "note": note}
 
 
 class IndossaIn(Corpo):

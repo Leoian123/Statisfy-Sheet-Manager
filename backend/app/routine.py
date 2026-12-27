@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from . import accesso, catalogo, creature, decisioni
 from . import inneschi as IN
 from . import oggetto_insegna as OI
-from .models import (Abilita, Character, Contesto, CreaturaIstanza, Innesco, Npc, Oggetto, Routine, RoutineCompagno, RoutineEsito,
+from .models import (Abilita, Character, Contesto, CreaturaIstanza, Innesco, Npc, Oggetto, OggettoIstanza, Routine, RoutineCompagno, RoutineEsito,
                      RoutinePasso, RoutinePassoPet, TerrenoCaccia, Ticket, User)
 
 AZIONE = "routine"
@@ -85,6 +85,7 @@ class PassoIn(BaseModel):
     terreno_id: int | None = None
     specie_id: int | None = None
     oggetto_id: int | None = None
+    copia_id: int | None = None  # D714: quale delle sue copie studia; vuota = una non sua
     durata_s: int | None = Field(None, ge=1, le=BLOCCO_MAX)
     pet: list[int] = Field(default_factory=list, max_length=PET_MAX)
 
@@ -122,7 +123,7 @@ def _nome(nome) -> str:
     return n
 
 
-def _passi(db: Session, passi, puo: Scelte | None = None) -> list[PassoIn]:
+def _passi(db: Session, pg: Character, passi, puo: Scelte | None = None) -> list[PassoIn]:
     """I passi validati. `puo`: che cosa può mettere chi li scrive; None = il Master che approva, e basta che le cose ci siano."""
     terreni = puo.terreni if puo is not None else None
     try:
@@ -149,6 +150,10 @@ def _passi(db: Session, passi, puo: Scelte | None = None) -> list[PassoIn]:
                 raise RoutineNonValida(f"Passo {n}: quella specie non nasce in «{t.nome}».")
         if p.oggetto_id is not None and db.get(Oggetto, p.oggetto_id) is None:
             raise RoutineNonValida(f"Passo {n}: oggetto non trovato.")
+        if p.copia_id is not None:
+            c = db.get(OggettoIstanza, p.copia_id)
+            if c is None or c.portatore_id != pg.portatore_id or c.oggetto_id != p.oggetto_id:
+                raise RoutineNonValida(f"Passo {n}: {pg.name} non ha quella copia.")
         if p.pet and p.specie_id is None:
             raise RoutineNonValida(f"Passo {n}: i pet si portano a caccia, e qui non c'è una preda.")
         if len(set(p.pet)) != len(p.pet):
@@ -239,7 +244,7 @@ def _contesto(db: Session, cid) -> int:
 def _scrivi_passi(db: Session, r: Routine, passi: list[PassoIn]) -> None:
     r.passi.clear()
     db.flush()  # i passi di prima si tolgono prima dei nuovi (l'ordine è unico per routine)
-    r.passi.extend(RoutinePasso(ordine=n, **p.model_dump(exclude={"pet"}),
+    r.passi.extend(RoutinePasso(ordine=n, sua_copia=p.copia_id is not None, **p.model_dump(exclude={"pet"}),
                                 pet=[RoutinePassoPet(esemplare_id=e, ordine=k) for k, e in enumerate(p.pet)])
                    for n, p in enumerate(passi))
 
@@ -247,7 +252,7 @@ def _scrivi_passi(db: Session, r: Routine, passi: list[PassoIn]) -> None:
 def _contenuto(r: Routine) -> dict:
     return {"routine_id": r.id, "nome": r.nome, "contesto_id": r.contesto_id,
             "passi": [{"abilita_id": p.abilita_id, "terreno_id": p.terreno_id, "specie_id": p.specie_id,
-                       "oggetto_id": p.oggetto_id, "durata_s": p.durata_s, "pet": [x.esemplare_id for x in p.pet]}
+                       "oggetto_id": p.oggetto_id, "copia_id": p.copia_id, "durata_s": p.durata_s, "pet": [x.esemplare_id for x in p.pet]}
                       for p in r.passi],
             "stop": list(r.stop or []), "pet_giu": r.pet_giu, "pet_sotto_pct": r.pet_sotto_pct,
             "compagni": sorted(c.portatore_id for c in r.compagni)}
@@ -280,13 +285,24 @@ def _testo_passo(db: Session, p: RoutinePasso) -> str:
         t = db.get(TerrenoCaccia, p.terreno_id)
         parti.append(f"a caccia di {catalogo.nome(db, p.specie_id) or 'una specie'} in «{t.nome if t is not None else '?'}»")
     if p.oggetto_id is not None:
-        parti.append(f"con {catalogo.nome(db, p.oggetto_id) or 'un oggetto'}")
+        parti.append(f"con {catalogo.nome(db, p.oggetto_id) or 'un oggetto'}" + (" (la sua copia)" if p.sua_copia else ""))
     if p.pet:
         nomi = [creature.nome_di(e) for x in p.pet if (e := db.get(CreaturaIstanza, x.esemplare_id)) is not None]
         parti.append("con " + ", poi ".join(nomi))
     if p.durata_s is not None:
         parti.append(f"per {durata_testo(p.durata_s)}")
     return " ".join(parti) or "il tempo che passa"
+
+
+def copia_persa(db: Session, pg: Character, p: RoutinePasso) -> str | None:
+    """Perché il passo non si può più fare con la copia scelta (D714), o None: il PG non ce l'ha più, o è diventata un'altra
+    cosa."""
+    if not p.sua_copia:
+        return None
+    c = db.get(OggettoIstanza, p.copia_id) if p.copia_id is not None else None
+    if c is not None and c.portatore_id == pg.portatore_id and c.oggetto_id == p.oggetto_id:
+        return None
+    return f"{pg.name} non ha più la copia di «{catalogo.nome(db, p.oggetto_id)}» che studiava"
 
 
 def durata_testo(s: int) -> str:
@@ -303,7 +319,7 @@ def crea(db: Session, user: User, pg: Character, *, nome, contesto_id, passi, st
     r = Routine(pg_id=pg.id, nome=_nome(nome), contesto_id=_contesto(db, contesto_id), stop=_stop(db, stop) or None,
                 stato="approvata" if user.role == "master" else "proposta", priorita=0, creato_at=_ora_reale())
     r.pet_giu, r.pet_sotto_pct = _pet_stop(pet_giu, pet_sotto_pct)
-    ps = _passi(db, passi, puo)
+    ps = _passi(db, pg, passi, puo)
     db.add(r)
     db.flush()
     _scrivi_passi(db, r, ps)
@@ -342,7 +358,7 @@ def modifica(db: Session, user: User, rid, *, motivazione: str = "", puo: Scelte
     if "stop" in campi:
         r.stop = _stop(db, campi["stop"]) or None
     if "passi" in campi:
-        _scrivi_passi(db, r, _passi(db, campi["passi"], puo))
+        _scrivi_passi(db, r, _passi(db, db.get(Character, r.pg_id), campi["passi"], puo))
     if "pet_giu" in campi or "pet_sotto_pct" in campi:
         r.pet_giu, r.pet_sotto_pct = _pet_stop(campi.get("pet_giu", r.pet_giu), campi.get("pet_sotto_pct", r.pet_sotto_pct))
     if "compagni" in campi:
@@ -401,7 +417,7 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoRoutine) -> dict:
         r.contesto_id = _contesto(db, c.contesto_id)
         r.stop = _stop(db, c.stop) or None
         r.pet_giu, r.pet_sotto_pct = _pet_stop(c.pet_giu, c.pet_sotto_pct)
-        _scrivi_passi(db, r, _passi(db, c.passi))
+        _scrivi_passi(db, r, _passi(db, db.get(Character, r.pg_id), c.passi))
         _scrivi_compagni(db, r, c.compagni, None)
         _controlla(r)
         db.flush()
@@ -663,6 +679,7 @@ def api(db: Session, r: Routine) -> dict:
                    and (s := db.get(TerrenoCaccia, p.terreno_id).riga(p.specie_id)) is not None else None,
                    "oggetto_id": p.oggetto_id,
                    "oggetto": catalogo.nome(db, p.oggetto_id) if p.oggetto_id is not None else None,
+                   "copia_id": p.copia_id, "copia_persa": copia_persa(db, pg, p),
                    "durata_s": p.durata_s,
                    "pet": [{"id": x.esemplare_id, "nome": creature.nome_di(db.get(CreaturaIstanza, x.esemplare_id))} for x in p.pet],
                    "testo": _testo_passo(db, p),

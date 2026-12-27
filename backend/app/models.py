@@ -1905,6 +1905,30 @@ class OggettoIstanza(Base):
     oggetto: Mapped[Oggetto] = relationship(lazy="joined")
 
 
+class OggettoIstanzaStatus(Base):
+    """**Uno status messo su una copia** (D714, revisione 0176): il veleno su quel libro. Non fa nulla all'oggetto: agisce su
+    chi ha la copia, con ciò che lo status concede (`concessione.vale_se`; app/status_copia.py).
+    `durata_s` = secondi che restano (vuoto = perenne): passano con il tempo di chi ha la copia. `occulta` = quanto è
+    nascosto: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno. `messo_da_id` = chi ce l'ha messo
+    (vuoto = il Master) e `origine_abilita_id` = con quale abilità. Se ne va con la copia. Solo app/oggetti.py la scrive."""
+    __tablename__ = "oggetto_istanza_status"
+    __table_args__ = (
+        CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata"),
+        CheckConstraint("occulta IS NULL OR occulta >= 0", name="occulta"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    copia_id: Mapped[int] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"), index=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    occulta: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    messo_da_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True, default=None,
+                                                    index=True)
+    origine_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
+    applicata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+    applicata_at: Mapped[str] = istante()
+
+
 # ---------- Abilità: il catalogo (passo 7a, SCHEMA.md §3.4 e §3.5; D1, D3, D16, D20, D60) ----------
 
 class CategoriaSkill(Base):
@@ -4606,7 +4630,9 @@ class RoutinePasso(Base):
     che il PG usa (vuota: solo il tempo che passa nel contesto, es. meditare; con una preda, l'attacco base);
     `terreno_id` e `specie_id` = la preda: un esemplare vero di quella specie, cercato in quel terreno di caccia, che ne
     dice il livello e ogni quanto se ne trova (D707); `oggetto_id` = la fonte (un manuale); `durata_s` = quanto dura il
-    passo (senza preda è obbligatoria: con una preda è per quanto si caccia, e vuota vuol dire una preda sola)."""
+    passo (senza preda è obbligatoria: con una preda è per quanto si caccia, e vuota vuol dire una preda sola).
+    `sua_copia` (D714, revisione 0176) = il PG studia una copia sua, `copia_id`; se la copia non c'è più `copia_id` resta
+    vuoto e la routine si ferma. Falso = una copia non sua, com'è scritta nel catalogo."""
     __tablename__ = "routine_passo"
     __table_args__ = (
         UniqueConstraint("routine_id", "ordine"),
@@ -4614,6 +4640,7 @@ class RoutinePasso(Base):
         CheckConstraint("(specie_id IS NULL) = (terreno_id IS NULL)", name="preda"),
         CheckConstraint("durata_s IS NULL OR durata_s > 0", name="durata_s"),
         CheckConstraint("durata_s IS NOT NULL OR specie_id IS NOT NULL", name="quanto_dura"),
+        CheckConstraint("sua_copia OR copia_id IS NULL", name="sua_copia"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     routine_id: Mapped[int] = mapped_column(ForeignKey("routine.id", ondelete="CASCADE"), index=True)
@@ -4627,6 +4654,9 @@ class RoutinePasso(Base):
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                    index=True)
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    copia_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    sua_copia: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     pet: Mapped[list["RoutinePassoPet"]] = relationship(order_by="RoutinePassoPet.ordine", cascade="all, delete-orphan",
                                                         passive_deletes=True)
 

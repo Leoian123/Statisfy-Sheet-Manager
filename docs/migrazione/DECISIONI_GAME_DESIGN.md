@@ -3575,6 +3575,8 @@ L'autore (03/12), sullo studio di D354 ([STUDIO_VISIONE.md](STUDIO_VISIONE.md)):
 
 ## D372 — Percepire, celare, Analisi: le formule e i casi della visione
 
+> **Precisata da D714.** Uno status messo su un oggetto si scopre con la Lettura.
+
 L'autore (03/12), sul passo 3 di D354:
 
 - **Lettura = 10 + INT/10, furtività = 10 + DEX/10**: due derivate di ogni portatore, con i valori di partenza (10 e 10) che il Master cambia come quelli di ogni derivata.
@@ -6921,6 +6923,7 @@ L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole 
 ## D661 — Un oggetto può avere addosso uno status, e l'usura è uno status
 
 > **Precisata da D703.** Uno status su un libro può essere una trappola per chi lo studia.
+> **Precisata da D714.** Ciò che lo status concede va a chi ha, indossa o studia quella copia.
 
 L'autore (24/12), dopo aver chiesto «possiamo riutilizzare il sistema degli status?»: «Sì, approvo, registralo». Precisa D660
 ed estende D4 e D522.
@@ -7444,6 +7447,8 @@ un libro. Di contro un libro può essere ermetico, difficile da comprendere». A
 
 ## D703 — Le trappole nei libri, e chi cade durante una routine
 
+> **Precisata da D714.** La trappola messa da qualcuno sta su una copia sola.
+
 L'autore (27/12): un libro può avere «alla base delle trappole settate da qualcun altro. Che ne so una roba del tipo: "Se leggi questo libro e hai la sfera
 dell'Anima inferiore a V, allora subisci 1,5% di danno puro alla vita per secondo di lettura"». Sul fatto che uccide in poco più di un minuto: «E' una trappola mica una
 passeggiata di piacere». Su chi cade in una routine, con la proposta che resti a terra a quell'ora e che sulla morte decida il Master: «Sì, decido io». Precisa D381 e D661.
@@ -7607,3 +7612,19 @@ e D696.
 - **Riuscire in una promessa nuova premia il mestiere**, non la promessa.
 - **Un mestiere al X vuole almeno un anno e mezzo di gioco**, di lavoro tutti i giorni.
 - Il programma propone quanto, il Master lo dà (D66).
+
+---
+
+## D714 — Uno status su una copia sola: trappole e maledizioni sugli oggetti
+
+L'autore (27/12), sulle quattro proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §11: «Vanno bene tutte». Precisa D372, D661 e D703.
+
+- **Uno status può stare su una copia sola di un oggetto.** All'oggetto non fa nulla: ciò che lo status **concede** va a chi quella copia la studia, la indossa o la
+  ha. È una regola sola, per la trappola in un libro e per la spada maledetta. La copia lo porta con sé se passa di mano.
+- **Lo mette il Master a mano, oppure un personaggio con un'abilità** che agisce su un oggetto che ha con sé.
+- **Se ne accorge chi ha la copia, se la sua Lettura è pari o più alta della Furtività** che aveva chi l'ha messo in quel momento. Lo vede prima di aprirla. Se lo mette
+  il Master, scrive lui quanto è nascosto, o niente se non si deve vedere. Per gli status sulle persone resta D372.
+- **La routine dice quale copia si studia**, fra quelle che il personaggio ha. Se non ce l'ha più, la routine si ferma e dice perché. Un libro che non è suo si
+  studia lo stesso, senza le trappole messe da qualcuno.
+- **Quanto dura e se scatta una volta sola lo dice lo status.**
+- L'usura (D661) resta da fare.

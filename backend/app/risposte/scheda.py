@@ -205,6 +205,7 @@ class UsoOggetto(Forma):
 
 class UsoIstanza(UsoOggetto):
     usabile: bool
+    su_oggetto: bool = campo("D714: si usa su un altro oggetto che il portatore ha con sé")
 
 
 class PromessaOpera(Forma):
@@ -230,6 +231,25 @@ class OperaDi(Forma):
     qualita: Breve | None = campo("la più bassa fra le promesse (D665)")
     promesse: list[PromessaOpera]
     fatta_da: OperaChi | None = forse("solo nell'elenco del Master (D354)")
+
+
+class CopiaDi(Forma):
+    """Una copia di un oggetto, per sceglierla."""
+    id: int
+    nome: str
+    quantita: int
+
+
+class StatusCopia(Forma):
+    """Uno status messo su una copia (D714)."""
+    id: int
+    status_id: int
+    nome: str
+    descrizione: str
+    durata_s: int | None = campo("vuoto = finché non viene tolto")
+    occulta: int | None = forse("solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno")
+    vista: bool = forse("solo al Master: chi ha la copia se ne accorge")
+    messo_da: str | None = forse("solo al Master: chi l'ha messo; vuoto = il Master")
 
 
 class IstanzaOggetto(Forma):
@@ -259,6 +279,7 @@ class IstanzaOggetto(Forma):
     concede: list[str] = forse("i testi di ciò che l'oggetto dà (D113, D164)")
     opera: OperaDi | None = forse("D682: com'è riuscita, se è un'opera")
     uso: UsoIstanza | None = forse("D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso")
+    status: list[StatusCopia] = forse("D714: gli status messi su questa copia; a chi gioca solo quelli di cui si accorge")
     parti: list[ParteLetta] = forse("D507: solo al Master, le parti del testo con la condizione e se il portatore "
                                     "le legge (`descrizione` è il testo che il portatore legge adesso)")
 

@@ -18,6 +18,8 @@
 .rt-gruppo > legend { padding: 0; margin-bottom: 6px; }
 .rt-passo { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: start; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .rt-passo > .rt-durata { grid-column: 2 / 4; grid-row: 2; }
+.rt-passo > .rt-copia { grid-column: 2 / 4; grid-row: 2; }
+.rt-passo:has(> .rt-copia) > .rt-durata { grid-row: 3; }
 .rt-passo > .rt-via { grid-column: 4; grid-row: 1; }
 .rt-passo > .rt-pet { grid-column: 2 / 4; grid-row: 3; }
 .rt-pet { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
@@ -31,8 +33,9 @@
 .rt-pct { width: 4.5em; }
 @media (max-width: 560px) {
   .rt-passo { grid-template-columns: 1.4em minmax(0, 1fr) auto; }
-  .rt-passo > .sr, .rt-passo > .rt-preda, .rt-passo > .rt-durata, .rt-passo > .rt-pet { grid-column: 2; grid-row: auto; }
+  .rt-passo > .sr, .rt-passo > .rt-preda, .rt-passo > .rt-durata, .rt-passo > .rt-copia, .rt-passo > .rt-pet { grid-column: 2; grid-row: auto; }
   .rt-passo > .rt-via { grid-column: 3; }
+  .rt-passo:has(> .rt-copia) > .rt-durata { grid-row: auto; }
 }
 
 /* i terreni di caccia (components/regni/Terreni.tsx) */

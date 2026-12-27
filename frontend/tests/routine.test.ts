@@ -5,7 +5,7 @@ import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGi
 const CACCIA = { prede: [], bottino: [], scontro: null };
 const ORA = 3600, GIORNO = 86400;
 const studio: CorpoRoutine = { nome: "Studio", contesto_id: 4, stop: [{ risorsa_id: 2, sotto_pct: 40 }],
-  passi: [{ abilita_id: 7, terreno_id: null, specie_id: null, oggetto_id: 9, durata_s: ORA, pet: [] as number[] }], pet_giu: null, pet_sotto_pct: null, compagni: [] as number[] };
+  passi: [{ abilita_id: 7, terreno_id: null, specie_id: null, oggetto_id: 9, copia_id: 12 as number | null, durata_s: ORA, pet: [] as number[] }], pet_giu: null, pet_sotto_pct: null, compagni: [] as number[] };
 
 test("una routine letta e rimandata senza cambi è la stessa", () => {
   assert.deepEqual(corpoRoutine(bozzaRoutine(studio)), studio);
@@ -23,7 +23,7 @@ test("il modulo dice che cosa manca", () => {
 });
 
 test("un passo con una preda si conserva anche senza durata", () => {
-  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, durata_s: null, pet: [5, 4] }], pet_giu: 1, pet_sotto_pct: 20, compagni: [6, 8] };
+  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, copia_id: null, durata_s: null, pet: [5, 4] }], pet_giu: 1, pet_sotto_pct: 20, compagni: [6, 8] };
   assert.deepEqual(corpoRoutine(bozzaRoutine(caccia)), caccia);
   assert.match(quantiGiri(caccia.passi, ORA), /non nasce più/);
   assert.equal(quantiGiri([{ ...caccia.passi[0], cerca_s: 600 }], ORA), "6 giri da 10 min.");
@@ -102,7 +102,7 @@ test("D706: le prede, il bottino, lo scontro che passa al tavolo", () => {
 });
 
 test("D711: pet e compagni valgono solo a caccia", () => {
-  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, durata_s: null, pet: [5] }], compagni: [6] };
+  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, copia_id: null, durata_s: null, pet: [5] }], compagni: [6] };
   const b = { ...bozzaRoutine(caccia), petGiu: "2" };
   assert.equal((corpoRoutine(b) as CorpoRoutine).pet_giu, 2);
   assert.match(corpoRoutine({ ...b, petGiu: "zero" }) as string, /da 1 a 20/);

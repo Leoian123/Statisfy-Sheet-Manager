@@ -267,6 +267,8 @@ export interface components {
             ricarica: number;
             ricarica_secondi?: number;
             usi_fatti?: number;
+            /** @description D714: si usa su un oggetto che chi agisce ha con sé */
+            su_oggetto?: boolean;
             /** @description Quanti bersagli scelti raggiunge: 1 per un'abilità a bersaglio singolo, null senza limite, 0 se solo su di sé. */
             max_bersagli?: number | null;
         };
@@ -2291,6 +2293,12 @@ export interface components {
             prove: components["schemas"]["Prova"][];
             prove_ok: boolean;
         };
+        /** @description Una copia di un oggetto, per sceglierla. */
+        CopiaDi: {
+            id: number;
+            nome: string;
+            quantita: number;
+        };
         CosaMossa: {
             oggetto_id: number;
             nome: string;
@@ -3824,6 +3832,8 @@ export interface components {
         GenereVoce: "missione" | "scadenza" | "obiettivo" | "innesco" | "evento" | "mandato" | "vassallaggio" | "relazione" | "storia" | "reputazione" | "posizione" | "sessione" | "routine";
         GestoAbilitaEsito: {
             abilita: components["schemas"]["AbilitaGesto"][];
+            /** @description D714: le copie che chi agisce ha con sé, per le abilità che agiscono su un oggetto */
+            oggetti: components["schemas"]["CopiaDi"][];
         };
         GestoNuovoEsito: {
             chi: components["schemas"]["GestoNuovoEsitoChi"];
@@ -4225,6 +4235,8 @@ export interface components {
             opera?: components["schemas"]["OperaDi"] | null;
             /** @description D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso */
             uso?: components["schemas"]["UsoIstanza"] | null;
+            /** @description D714: gli status messi su questa copia; a chi gioca solo quelli di cui si accorge */
+            status?: components["schemas"]["StatusCopia"][];
             /** @description D507: solo al Master, le parti del testo con la condizione e se il portatore le legge (`descrizione` è il testo che il portatore legge adesso) */
             parti?: components["schemas"]["ParteLetta"][];
         };
@@ -4719,7 +4731,7 @@ export interface components {
         /** @enum {string} */
         MechShape: "singolo" | "area" | "catena" | "casuale" | "tutti";
         /** @enum {string} */
-        MechSide: "se" | "alleato" | "nemico" | "qualsiasi" | "pet";
+        MechSide: "se" | "alleato" | "nemico" | "qualsiasi" | "pet" | "oggetto";
         MechTarget: {
             lato: components["schemas"]["MechSide"];
             forma: components["schemas"]["MechShape"];
@@ -4772,6 +4784,8 @@ export interface components {
             shapes: {
                 [key: string]: string;
             };
+            /** @description D714: ciò che si fa a un oggetto (lato «oggetto») */
+            object_ops: components["schemas"]["MechOp"][];
             reach: {
                 [key: string]: string;
             };
@@ -5606,6 +5620,12 @@ export interface components {
             da: components["schemas"]["IstanzeDi"];
             note: string[];
         };
+        OggettiStatusEsito: {
+            /** @description la copia che ha (o aveva) lo status: di una pila, quella che se n'è staccata */
+            id: number;
+            a: components["schemas"]["IstanzeDi"];
+            note: string[];
+        };
         /** @description D683: un'opera che chi dà può scegliere al posto dell'oggetto chiesto, da cui è nata. */
         OperaAlPosto: {
             istanza_id: number;
@@ -6094,6 +6114,10 @@ export interface components {
             /** @description la fonte: un oggetto del catalogo, per esempio un manuale */
             oggetto_id: number | null;
             oggetto: string | null;
+            /** @description D714: quale copia del PG studia; vuota = una non sua, o quella che studiava non c'è più */
+            copia_id: number | null;
+            /** @description D714: perché la copia scelta non c'è più; la routine si ferma */
+            copia_persa: string | null;
             durata_s: number | null;
             /** @description D711: i pet che porta a caccia, nell'ordine in cui li chiama */
             pet: components["schemas"]["Breve"][];
@@ -8418,6 +8442,8 @@ export interface components {
             note?: string[];
             /** @description le abilità e gli status fra cui scegliere che cosa lo status concede */
             concedibili: components["schemas"]["Concedibili"];
+            /** @description D714: quando vale ciò che concede dalla copia di un oggetto su cui è messo; una concessione senza `vale_se` vale per chi lo ha addosso */
+            stati_concessione: components["schemas"]["ValeSe"][];
             status: components["schemas"]["StatusCat"][];
             combinazioni: components["schemas"]["Combinazione"][];
             turno_secondi: number;
@@ -8437,6 +8463,8 @@ export interface components {
             note?: string[];
             /** @description le abilità e gli status fra cui scegliere che cosa lo status concede */
             concedibili: components["schemas"]["Concedibili"];
+            /** @description D714: quando vale ciò che concede dalla copia di un oggetto su cui è messo; una concessione senza `vale_se` vale per chi lo ha addosso */
+            stati_concessione: components["schemas"]["ValeSe"][];
             status: components["schemas"]["StatusCat"][];
             combinazioni: components["schemas"]["Combinazione"][];
             turno_secondi: number;
@@ -8819,6 +8847,21 @@ export interface components {
             /** @description la riga da leggere: «STR −10%» */
             testo: string;
             da_id?: number;
+        };
+        /** @description Uno status messo su una copia (D714). */
+        StatusCopia: {
+            id: number;
+            status_id: number;
+            nome: string;
+            descrizione: string;
+            /** @description vuoto = finché non viene tolto */
+            durata_s: number | null;
+            /** @description solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno */
+            occulta?: number | null;
+            /** @description solo al Master: chi ha la copia se ne accorge */
+            vista?: boolean;
+            /** @description solo al Master: chi l'ha messo; vuoto = il Master */
+            messo_da?: string | null;
         };
         /**
          * @description Uno status che l'editor delle meccaniche può scegliere (`vocab.status.status`, chiave = l'id scritto come
@@ -9479,6 +9522,8 @@ export interface components {
             /** @description solo sulla copia di un portatore: le sue cariche (disponibili, spese, quanto manca) */
             cariche_istanza?: components["schemas"]["UsoOggettoCaricheIstanza"] | null;
             usabile: boolean;
+            /** @description D714: si usa su un altro oggetto che il portatore ha con sé */
+            su_oggetto: boolean;
         };
         UsoOggetto: {
             abilita_id: number;

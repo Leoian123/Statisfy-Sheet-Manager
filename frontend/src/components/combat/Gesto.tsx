@@ -6,9 +6,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { nomeTipoAbilita } from "../../lib/vocabolari";
 import { errorText } from "../../api/client";
 import { gestoApi, type AbilitaGesto, type Applicato, type ListaEntita, type Stima } from "../../api/gesto";
+import type { Risposte } from "../../api/generated/tipi";
 import type { Character } from "../../api/types";
 import { durataCirca } from "../../lib/format";
-import { alterna, chiaveEntita, latoProposto, serveBersaglio, testoFascia, testoStima, type BersaglioGesto, type LatoAbilita } from "../../lib/gesto";
+import { alterna, chiaveEntita, copieDaScegliere, latoProposto, serveBersaglio, testoFascia, testoStima, type BersaglioGesto, type LatoAbilita } from "../../lib/gesto";
 import { fermaPerRicarica, quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import type { Definizione } from "../../api/improvvisati";
 import { ComponiImprovvisato } from "./ComponiImprovvisato";
@@ -48,6 +49,8 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   const [lista, setLista] = useState<ListaEntita | null>(null);
   const [chiScelto, setChiScelto] = useState<string>("");
   const [abs, setAbs] = useState<AbilitaGesto[] | null>(null);
+  const [copie, setCopie] = useState<Risposte["GestoAbilitaEsito"]["oggetti"]>([]);
+  const [copia, setCopia] = useState("");  // D714: su quale oggetto
   const [err, setErr] = useState<string | null>(null);
   const [kid, setKid] = useState<string | null>(null);
   const [nodi, setNodi] = useState<number[]>([]);
@@ -83,16 +86,17 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
 
   const loadAbs = useCallback(() => {
     if (!chi || chi.id == null) return;
-    gestoApi.abilita(chi.tipo, chi.id).then((r) => { setAbs(r.abilita); setErr(null); }).catch((e) => setErr(errorText(e)));
+    gestoApi.abilita(chi.tipo, chi.id).then((r) => { setAbs(r.abilita); setCopie(r.oggetti); setErr(null); }).catch((e) => setErr(errorText(e)));
   }, [chi]);
   useEffect(() => { if (open) loadAbs(); }, [open, loadAbs, ver]);
 
   const ab = abs?.find((a) => a.id === kid) ?? null;
   const lato = ((ab ? ab.bersaglio?.lato : impMode ? imp?.mech.effetti[0]?.bersaglio?.lato : undefined) ?? "se") as LatoAbilita;
   const bersagli = useMemo(() => scelti.map((b) => (b.tipo === "voce" ? { ...voce, lato: b.lato } : b)), [scelti, voce]);
-  const ready = (!!ab || (impMode && !!imp)) && !!chi && (!serveBersaglio(lato) || bersagli.length > 0 || lato === "alleato" || lato === "pet");
-  const corpo = useMemo(() => (!chi ? null : ab ? { chi, abilita: ab.id, nodi, bersagli }
-    : impMode && imp ? { chi, improvvisato: imp, bersagli } : null), [chi, ab, nodi, bersagli, impMode, imp]);
+  const oggettoOk = !ab?.su_oggetto || !!copia;
+  const ready = (!!ab || (impMode && !!imp)) && !!chi && oggettoOk && (!serveBersaglio(lato) || bersagli.length > 0 || lato === "alleato" || lato === "pet");
+  const corpo = useMemo(() => (!chi ? null : ab ? { chi, abilita: ab.id, nodi, bersagli, ...(ab.su_oggetto && copia ? { oggetto: Number(copia) } : {}) }
+    : impMode && imp ? { chi, improvvisato: imp, bersagli } : null), [chi, ab, nodi, bersagli, copia, impMode, imp]);
 
   useEffect(() => {
     if (!corpo || !ready) { setPv(null); setPvErr(null); return; }
@@ -105,10 +109,10 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   }, [JSON.stringify(corpo), ready, ver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(a: AbilitaGesto) {
-    setKid(a.id); setNodi([]); setVals({});
+    setKid(a.id); setNodi([]); setVals({}); setCopia("");
     const s = (a.bersaglio?.lato ?? "se") as LatoAbilita;
     const max = a.max_bersagli;
-    setScelti((prev) => (s === "se" ? [] : prev.map((b) => ({ ...b, lato: latoProposto(b.tipo, s) }))
+    setScelti((prev) => (!serveBersaglio(s) ? [] : prev.map((b) => ({ ...b, lato: latoProposto(b.tipo, s) }))
       .slice(max && max > 0 ? -max : 0)));
   }
   function tocca(b: BersaglioGesto) {
@@ -221,6 +225,14 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
             </>
           )}
 
+          {ab?.su_oggetto && (
+            <div className="ua-row"><span className="label">Su quale oggetto</span>
+              <select className="input" aria-label="Su quale oggetto" value={copia} onChange={(e) => setCopia(e.target.value)}>
+                <option value="">{copieDaScegliere(copie, ab.id).length ? "Scegli…" : "Non ha altri oggetti con sé"}</option>
+                {copieDaScegliere(copie, ab.id).map((c) => <option key={c.id} value={c.id}>{c.nome}{c.quantita > 1 ? ` ×${c.quantita} (ne prende una)` : ""} · n. {c.id}</option>)}
+              </select>
+            </div>
+          )}
           {serveBersaglio(lato) && (
             <div className="ua-row ua-targets"><span className="label" title="Uno o più bersagli: clic per scegliere o togliere">Su chi</span>
               <div className="ua-chips scroll-y">
@@ -271,7 +283,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
                 <b>{pv.bersagli.map((b) => `${b.nome}: ${testoStima(b.stima) || "—"}`).join(" · ") || "Effetto senza numeri (status o controllo)"}</b>
                 {pv.colpire != null && <> · {pv.colpire}% di colpire</>}
               </span>
-            ) : pvErr ? <span className="hint bad">{pvErr}</span> : <span className="small muted">{ready ? "Calcolo…" : "Scegli su chi."}</span>}
+            ) : pvErr ? <span className="hint bad">{pvErr}</span> : <span className="small muted">{ready ? "Calcolo…" : oggettoOk ? "Scegli su chi." : "Scegli su quale oggetto."}</span>}
           </div>
           {pv?.avviso && <p className="hint warn" role="status">{pv.avviso}</p>}
           {pv?.backlash && pv.backlash.probabilita > 0 && (

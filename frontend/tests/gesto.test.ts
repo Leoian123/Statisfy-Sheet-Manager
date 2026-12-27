@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alterna, chiaveEntita, latoProposto, serveBersaglio, testoFascia, testoStima } from "../src/lib/gesto.ts";
+import { alterna, chiaveEntita, copieDaScegliere, latoProposto, serveBersaglio, testoFascia, testoStima } from "../src/lib/gesto.ts";
 
 test("D224: il lato proposto segue l'abilità; per «qualsiasi» un PG sta con chi agisce", () => {
   assert.equal(latoProposto("creatura", "nemico"), "nemico");
@@ -40,4 +40,10 @@ test("prova al tavolo: con un limite il bersaglio nuovo prende il posto del più
 test("D243: il livello plausibile si legge come fascia", () => {
   assert.equal(testoFascia([60, 119]), "Lv 60–119");
   assert.equal(testoFascia([500, null]), "Lv 500+");
+});
+
+test("D714: un'abilità su un oggetto non chiede un bersaglio, e l'oggetto che si usa non è fra le scelte", () => {
+  assert.equal(serveBersaglio("oggetto"), false);
+  assert.deepEqual(copieDaScegliere([{ id: 3 }, { id: 4 }], "ogg:3"), [{ id: 4 }]);
+  assert.equal(copieDaScegliere([{ id: 3 }, { id: 4 }], "ist:3").length, 2);
 });

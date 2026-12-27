@@ -293,7 +293,7 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
         </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Le abilità (e gli status) del catalogo che lo status dà a chi lo ha addosso, con le regole di ogni concessione. Vincolata: vale finché lo status dura, e chi ha maturato un progresso suo sull'abilità lo tiene. Non vincolata: la riceve quando lo status arriva, e resta sua">
           <legend className="label">Che cosa concede</legend>
-          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="lo status" riapplicabile disabled={busy} />
+          <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="lo status" riapplicabile facoltativi={dati.stati_concessione} disabled={busy} />
           {genitore && [...genitore.concessioni_ereditate, ...genitore.concessioni].length > 0 && (
             <p className="hint" title={[...genitore.concessioni_ereditate, ...genitore.concessioni].map((c) => c.testo).join("\n")}>
               Da {genitore.nome} eredita anche: {[...genitore.concessioni_ereditate, ...genitore.concessioni].map((c) => c.oggetto).join(", ")}.

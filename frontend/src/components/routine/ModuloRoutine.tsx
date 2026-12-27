@@ -15,10 +15,14 @@ import "../../styles/missioni.css";
 import "../../styles/routine.css";
 
 export interface ScelteRoutine { contesti: ContestoRoutine[]; /** senza una preda, e contro una preda (D706) */
-  abilita: Opzione[]; mosse: Opzione[]; prede: Opzione[]; oggetti: Opzione[]; risorse: { id: number; nome: string }[];
+  abilita: Opzione[]; mosse: Opzione[]; prede: Opzione[]; oggetti: Opzione[]; /** D714: le sue copie, per scegliere quale studia */ copie: Copia[]; risorse: { id: number; nome: string }[];
   /** D711: i suoi pet e chi è nel suo gruppo */
   con: ConChi }
 
+/** Una copia che ha con sé; `segni` = gli status di cui si accorge. */
+export interface Copia { id: number; oggetto_id: number; segni: string[] }
+/** «la sua copia», «la sua copia n. 12 · Pagine avvelenate»: il numero serve solo se ne ha più d'una. */
+const nomeCopia = (c: Copia, tutte: Copia[]) => [tutte.length > 1 ? `la sua copia n. ${c.id}` : "la sua copia", ...c.segni].join(" · ");
 /** Che cosa si caccia e dove, in una scelta sola. */
 export const chiavePreda = (p: { terreno_id: number | null; specie_id: number | null }): string => (p.terreno_id == null ? "" : `${p.terreno_id}:${p.specie_id}`);
 
@@ -36,7 +40,8 @@ export function useScelteRoutine(pgId: number | null): { scelte: ScelteRoutine |
       const og = new Map<number, Opzione>();
       for (const x of pg.oggetti) og.set(x.oggetto_id, { value: String(x.oggetto_id), nome: x.nome, dettaglio: x.descrizione || undefined });
       setScelte({ contesti: c.contesti, abilita: opz(a.abilita.filter((x) => !x.nemico)), mosse: opz(a.abilita.filter((x) => x.preda)),
-        prede: t.flatMap((y) => y.specie.map((s) => ({ value: `${y.id}:${s.specie_id}`, nome: `${s.nome} · ${y.nome}`, dettaglio: testoSpecie(s) }))), oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })), con });
+        prede: t.flatMap((y) => y.specie.map((s) => ({ value: `${y.id}:${s.specie_id}`, nome: `${s.nome} · ${y.nome}`, dettaglio: testoSpecie(s) }))), oggetti: [...og.values()],
+        copie: pg.oggetti.map((x) => ({ id: x.id, oggetto_id: x.oggetto_id, segni: (x.status ?? []).map((s) => s.nome) })), risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })), con });
     }).catch((e) => { if (vivo) setErrore(errorText(e)); });
     return () => { vivo = false; };
   }, [pgId, master]);
@@ -79,6 +84,21 @@ function PetDelPasso({ n, pet, con, nomi, set }: { n: number; pet: number[]; con
         </select>
       )}
     </div>
+  );
+}
+
+/** Quale copia studia (D714): una delle sue, o una non sua (una biblioteca). Ciò che è messo su una copia vale solo per chi
+ *  studia quella; se la sua non c'è più la routine si ferma. */
+function CopiaDelPasso({ n, p, copie, set }: { n: number; p: BozzaPasso; copie: Copia[]; set: (copia: number | null) => void }) {
+  const sue = copie.filter((c) => c.oggetto_id === p.oggetto_id);
+  if (p.oggetto_id == null || (!sue.length && p.copia_id == null)) return null;
+  return (
+    <select className="input rt-copia" aria-label={`Passo ${n}: quale copia`} title="Se la sua copia non c'è più, la routine si ferma" value={p.copia_id ?? ""}
+      onChange={(e) => set(e.target.value ? Number(e.target.value) : null)}>
+      {sue.map((c) => <option key={c.id} value={c.id}>{nomeCopia(c, sue)}</option>)}
+      {p.copia_id != null && !sue.some((c) => c.id === p.copia_id) && <option value={p.copia_id}>una copia che non ha più</option>}
+      <option value="">una copia non sua</option>
+    </select>
   );
 }
 
@@ -133,7 +153,8 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
                 onChange={(v) => passo(p.k, { abilita_id: v ? Number(v) : null })} />
               <SceltaRicerca label={`Passo ${i + 1}: con quale oggetto`} vuota="Senza oggetto" value={p.oggetto_id == null ? "" : String(p.oggetto_id)}
                 opzioni={conScelta(scelte.oggetti, p.oggetto_id, p.oggetto_id == null ? undefined : nomi?.oggetti.get(p.oggetto_id), "Non lo porta con sé")}
-                onChange={(v) => passo(p.k, { oggetto_id: v ? Number(v) : null })} />
+                onChange={(v) => passo(p.k, { oggetto_id: v ? Number(v) : null, copia_id: scelte.copie.find((c) => String(c.oggetto_id) === v)?.id ?? null })} />
+              <CopiaDelPasso n={i + 1} p={p} copie={scelte.copie} set={(copia_id) => passo(p.k, { copia_id })} />
               <span className="rt-durata"><label className="xs muted" htmlFor={`${id}-d${p.k}`}>per</label>
                 <DurataCampo id={`${id}-d${p.k}`} valore={p.durata_s ?? null} onChange={(s) => passo(p.k, { durata_s: s })} /></span>
             </>}
@@ -199,7 +220,7 @@ export function RigheRoutine({ c, scelte }: { c: ContenutoRoutine; scelte: Scelt
       <span key={i} className="small rq-pre"><span className="muted">Passo {i + 1}</span> {[
         nomeIn(p.terreno_id != null ? scelte.mosse : scelte.abilita, p.abilita_id, "un'abilità che non può usare in una routine"),
         p.terreno_id != null ? `a caccia di ${nomeIn(scelte.prede, chiavePreda(p), "una preda in un terreno che non conosce")}` : "",
-        p.oggetto_id != null ? `con ${nomeIn(scelte.oggetti, p.oggetto_id, "un oggetto che non porta con sé")}` : "",
+        p.oggetto_id != null ? `con ${nomeIn(scelte.oggetti, p.oggetto_id, "un oggetto che non porta con sé")}${p.copia_id != null ? (scelte.copie.some((x) => x.id === p.copia_id) ? " (la sua copia)" : " (una copia che non ha più)") : ""}` : "",
         p.pet?.length ? `con ${p.pet.map((x) => scelte.con.pet.find((y) => y.id === x)?.nome ?? "un pet che non ha più").join(", poi ")}` : "",
         p.durata_s != null ? `per ${durataBreve(p.durata_s)}` : ""].filter(Boolean).join(" ")}</span>
     ))}

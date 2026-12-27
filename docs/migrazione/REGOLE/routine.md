@@ -99,6 +99,9 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Una trappola può trattenere chi legge**, se chi la scrive lo dice: allora «Fermati se…» non vale (D703). — test: `test_d703_trappole.py::test_una_trappola_che_trattiene_non_lascia_chiudere_il_libro`
 - **Ciò che un oggetto fa a chi lo studia non è scritto sulla scheda** di chi lo possiede: si scopre studiandolo (D354, D703). — test: `test_d703_trappole.py::test_la_trappola_si_legge_nel_catalogo_ma_non_sulla_scheda`
 
+- **Una trappola può stare su una copia sola**: è uno status messo su quella copia (vedi [oggetti](oggetti.md)), e colpisce solo chi studia quella (D714). — test: `test_d714_status_su_una_copia.py::test_la_trappola_su_una_copia_colpisce_solo_chi_studia_quella`
+- **Il passo dice quale copia si studia**, fra quelle che il personaggio ha. Se non ce l'ha più la routine si ferma e dice perché. Un libro non suo si studia lo stesso, senza le trappole messe da qualcuno (D714). — test: `test_d714_status_su_una_copia.py::test_la_routine_si_ferma_se_la_copia_non_c_e_piu`, `::test_scegliere_un_altra_copia_rimette_la_routine_in_approvazione`
+
 ## Chi cade durante una routine
 
 - **Chi arriva a zero punti vita resta a terra a quell'ora**, qualunque cosa l'abbia fatto cadere: il salto si ferma lì, e i giorni dopo non si vivono (D703). — test: `test_d703_trappole.py::test_la_trappola_uccide_chi_non_ha_il_grado_e_il_salto_si_ferma_li`, `::test_cade_anche_per_un_veleno_e_uno_status_nascosto_lo_legge_solo_il_master`
@@ -113,6 +116,5 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 
 - **Il viaggio di andata e di ritorno verso il terreno** (D709): oggi non costa niente, perché il programma non sa dove si trova un personaggio. Il calcolo dalle distanze fra i luoghi c'è già e aspetta la mappa. — test: `test_d706_prede.py::test_il_viaggio_verso_il_terreno_viene_dalle_distanze_dei_luoghi`
 - **L'ecosistema dei terreni di caccia** (D710): i terreni che si influenzano fra loro e cambiano il territorio. Arriva con la mappa; fino ad allora chi compone un branco lo scrive il Master.
-- **Le trappole messe da qualcuno su una copia sola** (D703): aspettano gli status sugli oggetti (D661).
 - **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.
 - Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.
