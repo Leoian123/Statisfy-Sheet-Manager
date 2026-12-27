@@ -239,6 +239,15 @@ def valori_cb(state: dict, cb: dict) -> tuple[dict, dict]:
 FLAG_REAZIONE_IMPROVVISATA = "reazione_improvvisata"
 
 
+def _etichette_su(db: Session, p: Portatore, cb: dict) -> None:
+    """Le etichette della sua specie o della sua razza (D477): un bonus «contro i non-morti» le legge da qui."""
+    tag = etichette.del_portatore(db, p)
+    if tag:
+        cb["etichette"] = tag
+    else:
+        cb.pop("etichette", None)
+
+
 def _capacita_su(db: Session, p: Portatore, cb: dict) -> None:
     """Le capacità concesse, segnate sul combattente (il motore e lo schermo non leggono il catalogo): D439 improvvisare
     una reazione (flag `reazione_improvvisata`), D437 frazionare il grado di lancio (flag `frazionamento`)."""
@@ -321,9 +330,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     cb["portatore"] = chiave_di(p)
     if volto is not p:
         cb["volto"] = volto.id
-    tag = etichette.del_portatore(db, p)  # D477: le etichette della sua specie o della sua razza
-    if tag:
-        cb["etichette"] = tag
+    _etichette_su(db, p, cb)
     cb["arma_regola"] = {"scala": bool(ri.get("scala"))}  # D432: l'arma senza oggetti viene dalle regole
     if pezzi.vivo_a_zero:
         cb["vivo"] = True
@@ -509,6 +516,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
         cb["vivo"] = True  # rialzato fuori dallo scontro (anche chi è rinato dopo la morte, B1 del 05/12)
     _segna_morto(p, cb, ri)
     cb["posizione"] = posizione_di(p) if hasattr(p, "combat") else cb.get("posizione") or "Mischia"
+    _etichette_su(db, p, cb)
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)
     _capacita_su(db, p, cb)

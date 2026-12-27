@@ -93,7 +93,7 @@ Calcolato dal resoconto dello scontro, su 120 abbattuti per specie (tre giri da 
 - Scontri con PG che usano abilità, cure e oggetti.
 - I materiali nel crafting: hanno categoria e valore, nessuna proprietà.
 
-## Difetto del programma
+## Difetto del programma (corretto il 28/12, scelte 6131–6132)
 
 L'etichetta Non-morto non arriva allo scontro quando il mostro entra dal catalogo. `creature_da_righe` (`backend/app/portatore_motore.py:176-188`) costruisce il combattente senza `etichette`; le scrive solo `carica` (`:324-326`). Così la Mazza Benedetta non dà il suo +10% né contro l'Annegato (33,41 con o senza) né contro il Custode d'ossa del seme (44,55). Scrivendo l'etichetta a mano nello stato, il bonus c'è (36,75 e 49,00).
 

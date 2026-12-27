@@ -20,6 +20,11 @@ Fuori da questo file: le abilità e le loro meccaniche → abilità; gli status 
 - Il motore confronta le etichette per id: il rider e «dopo un'abilità con #etichetta» scattano per l'etichetta scelta, comunque si chiami. L'«Arma» dell'attacco base è l'etichetta del catalogo con quel nome, se c'è (D368). — test: `test_d368.py::test_il_motore_confronta_le_etichette_per_id`
 - Le meccaniche salvate prima di D368 le ha convertite la revisione 0078: ogni nome diventa l'id, un nome che non c'è nasce abbozzo (D368). — test: `test_d368.py::test_revisione_0078_converte_le_etichette_ed_e_idempotente`
 
+## Un bonus contro un'etichetta
+
+- Una riga di modificatore può valere solo contro un bersaglio che porta un'etichetta; senza, vale contro chiunque (D477). — test: `test_dopo_blocchi_3_4.py::test_d477_il_bonus_vale_solo_contro_chi_porta_l_etichetta`
+- Un bersaglio porta le etichette della sua specie o della sua razza e quelle degli status che ha addosso, da qualunque via sia entrato nello scontro (D477). — test: `test_dopo_blocchi_3_4.py::test_d477_il_mostro_porta_l_etichetta_della_specie_da_ogni_via`, `test_dopo_blocchi_3_4.py::test_d477_la_mazza_benedetta_fa_di_piu_al_custode_in_uno_scontro`
+
 ## Nell'editor delle meccaniche
 
 - Ogni voce (etichetta, tipo di danno, statistica, sfera, risorsa, abilità citata, specie evocata) si sceglie per id, con un campo di ricerca per nome e altri nomi; il riepilogo dice il nome (D368). — test: `d368.test.ts`

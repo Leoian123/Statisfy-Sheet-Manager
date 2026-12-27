@@ -23,12 +23,13 @@ from app import engine as E
 from app import risorse as RS
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, ContattoTempo, Dio, Modificatore, Possedimento, ToccoTempo, Voce, VoceEtichetta
+from app.models import Character, ContattoTempo, Dio, Modificatore, Possedimento, Scontro, ToccoTempo, Voce, VoceEtichetta
 from app.tempo import ORA_DI_PARTENZA as T0
 from conftest import id_gruppo, id_regno, login
 from test_blocco3_oggetti import _copia, _nuovo_pg
 from test_engine import ab as eab, base_state
 from test_missioni import KELVIN, apri, crea, dettaglio, finale, part
+from test_oggetti_a import dai
 from test_oggetti_b import indossa, togli
 from test_presenti import CORAX, ERIC, GIORNO, P, contano_solo, ora_di, passa, quadro
 
@@ -156,6 +157,51 @@ def test_d477_la_mazza_benedetta_contro_i_non_morti_nel_seme(client, master):
     # il vocabolario dell'editor ha le etichette
     voc = _ok(client.get(f"{C}/modificatori", headers=master))
     assert any(e["id"] == nm for e in voc["etichette"]) and "rigenerazione" in {b["v"] for b in voc["bersagli"]}
+
+
+def _non_morti(battaglia: dict) -> set[str]:
+    """I nomi dei nemici che portano l'etichetta «Non-morto», dallo stato salvato: al client non arriva."""
+    assert not any("etichette" in c for c in battaglia["state"]["combattenti"].values())
+    nm = _voce("etichetta", "Non-morto")
+    with SessionLocal() as db:
+        return {c["nome"] for c in db.get(Scontro, battaglia["id"]).state["combattenti"].values()
+                if c["lato"] == "nemici" and nm in (c.get("etichette") or [])}
+
+
+def test_d477_il_mostro_porta_l_etichetta_della_specie_da_ogni_via(client, master):
+    """Scritto nello scontro, aggiunto dopo, cacciato in una routine: prima la portava solo chi entrava da un incontro."""
+    s = _ok(client.post("/api/scontri", json={"pg_ids": [KELVIN], "creature": [
+        {"name": "Custode d'ossa"}, {"name": "Lupo di prateria"}]}, headers=master))
+    assert _non_morti(s) == {"Custode d'ossa"}
+    s = _ok(client.post(f"/api/scontri/{s['id']}/aggiungi", json={"version": s["version"], "creature": [
+        {"creatura_id": _voce("creatura", "Custode d'ossa"), "name": "Guardiano"}]}, headers=master))
+    assert _non_morti(s) == {"Custode d'ossa", "Guardiano"}
+    from test_d706_prede import _lotta
+    with SessionLocal() as db:
+        lotta = _lotta(db, _voce("creatura", "Custode d'ossa"))
+        assert [c["etichette"] for c in lotta.state["combattenti"].values() if c["lato"] == "nemici"] == \
+            [[_voce("etichetta", "Non-morto")]]
+        db.rollback()
+
+
+def test_d477_la_mazza_benedetta_fa_di_piu_al_custode_in_uno_scontro(client, master):
+    """Lo stesso colpo, con gli stessi dadi, sul Custode com'è e senza la sua etichetta: +10% (se l'etichetta cambia nel
+    bestiario, vale dall'azione dopo)."""
+    mazza = dai(client, master, _voce("oggetto", "Mazza Benedetta"), "pg", KELVIN)["ids"][0]
+    indossa(client, master, KELVIN, mazza)
+    custode, nm = _voce("creatura", "Custode d'ossa"), _voce("etichetta", "Non-morto")
+    s = _ok(client.post("/api/scontri", json={"pg_ids": [KELVIN], "creature": [
+        {"name": "Custode d'ossa", "level": 77}], "tiri": {f"ini:p{KELVIN}": 100, "ini:n1": 1}}, headers=master))
+    danni = []
+    for etichette in ([nm], []):
+        _ok(client.put(f"{C}/etichette/portate/{custode}", json={"etichette_ids": etichette}, headers=master))
+        prima = s["state"]["combattenti"]["n1"]["hp"]
+        colpo = next(a for a in s["state"]["combattenti"][f"p{KELVIN}"]["abilita"] if a["tipo"] != "passiva" and "Mazza" in a["nome"])
+        s = _ok(client.post(f"/api/scontri/{s['id']}/azione", json={
+            "version": s["version"], "attore": f"p{KELVIN}", "abilita": colpo["id"], "bersagli": ["n1"], "forza": True,
+            "tiri": {"colpo:n1": 1, "crit:a.0:n1": 100, "blocco:a.0:n1": 100}}, headers=master))
+        danni.append(prima - s["state"]["combattenti"]["n1"]["hp"])
+    assert danni[1] > 0 and danni[0] == pytest.approx(danni[1] * 1.1, abs=1)
 
 
 # ================================================================ D478, D479

@@ -3980,6 +3980,7 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
     s["registro"] = righe(s.get("registro") or [], master, vista)
     for cid, c in s["combattenti"].items():
         c.pop("calcolo", None)  # la base e i modificatori che la scheda ha già contato: servono solo a `stat`
+        c.pop("etichette", None)  # D477: servono ai bonus «contro»; a chi gioca direbbero la natura del nemico
         if c.get("mantenuti"):
             c["mantenuti"] = [senza_valori(mt) for mt in c["mantenuti"]]
         if not master:  # D53; uno status nascosto che il Master ha mostrato a chi legge (D354) resta
