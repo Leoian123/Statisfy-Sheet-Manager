@@ -154,13 +154,15 @@ def statistiche_esemplare(db: Session, e: CreaturaIstanza, righe: list[dict] | N
         return []
     c = e.creatura
     molt, rif = regole.crescita(db, c.rarita), riferimento(c)
+    # D706: un esemplare di una rarità sua ha le statistiche più alte (o più basse) quanto le due crescite fra loro
+    suo = regole.crescita(db, e.rarita) / regole.crescita(db, creature.rarita_della_specie(c, e.livello)) if e.rarita else 1
     flags = catalogo.flag_di(db, [r["statistica_id"] for r in righe])
     out = []
     for r in righe:
         st = db.get(Statistica, r["statistica_id"])
         out.append({"code": r["codice"], "name": r["nome"], "kind": "base" if st.di_sistema else "avanzata",
                     **{k: 0 for k in statistiche.COLONNE},
-                    "iniziale": rules.clean(valore_al_livello(r["base"], r["crescita"], molt, e.livello, rif)),
+                    "iniziale": rules.clean(suo * valore_al_livello(r["base"], r["crescita"], molt, e.livello, rif)),
                     "titoli": 0, "oggetti": 0, "note": None, "stat_id": r["statistica_id"],
                     "flags": list(flags.get(r["statistica_id"], ()))})
     return out

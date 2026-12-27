@@ -307,6 +307,14 @@ class ScontriAttivoEsito(Forma):
     scontro: Battle | None
 
 
+class ScontroInAttesa(Forma):
+    """D706: uno scontro nato in una routine, che si gioca quando il tavolo è libero"""
+    id: int
+    nome: str
+    ora_inizio: int | None
+    calendario: str | None
+
+
 class ScontriCombattentiDiventaPngNuovoEsito(Battle):
     npc_id: int
     note: list[str]

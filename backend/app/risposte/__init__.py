@@ -62,5 +62,6 @@ from .tavolo import *
 from .tempo import *
 from .titoli import *
 from .viaggi import *
+from .terreni import *
 from .visione import *
 from .vocabolari import *

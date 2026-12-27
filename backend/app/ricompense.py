@@ -81,14 +81,16 @@ def talento_spetta(db: Session, c: Character, combat: dict, livelli: Iterable[in
 
 # ---------------------------------------------------------------- l'EXP data a un PG (anche dalla Forgia)
 
-def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
+def dai_exp(db: Session, c: Character, pct: float, intestazione: str | None) -> dict:
     """Il PG riceve `pct` di EXP: ogni 100% è un livello (+1 automatico a ogni statistica per livello, come il level up
-    della Forgia), con le righe nel registro della plancia. Ritorna {pct, prima, dopo, livello, saliti, riga}."""
+    della Forgia), con le righe nel registro della plancia. Senza `intestazione` la riga dell'EXP non si scrive (una preda di
+    una routine: la somma la scrive chi chiama), quella del livello sì. Ritorna {pct, prima, dopo, livello, saliti, riga}."""
     old = c.level
     g = rules.gain_exp(c.level, c.exp_pct, pct, regole.exp(db))
     c.exp_pct = g["exp_pct"]
     combat = copy.deepcopy(c.combat or {})
-    rules.add_log(combat, f"{intestazione}: +{rules.fmt_it(pct)}% EXP.")
+    if intestazione is not None:
+        rules.add_log(combat, f"{intestazione}: +{rules.fmt_it(pct)}% EXP.")
     riga = f"{c.name}: +{rules.fmt_it(pct)}% EXP"
     if g["ups"]:
         c.level = g["level"]
@@ -137,7 +139,7 @@ def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
     if isinstance(p, CreaturaIstanza):
         from .creature import rarita_della_specie  # D466: senza rarità, la tipica del livello
         della_specie = rarita_della_specie(p.creatura, p.livello) if p.creatura else None
-        return p.livello, cb.get("rarita") or della_specie or rules.rarita_chiavi()[0]
+        return p.livello, cb.get("rarita") or p.rarita or della_specie or rules.rarita_chiavi()[0]
     if isinstance(p, Npc):  # D525: un PNG nemico vale una creatura del suo livello, di rarità quella del livello
         lv = int(p.level or 1)
         return lv, cb.get("rarita") or rules.rarita_chiave(rules.rarity_for_level(lv)) or rules.rarita_chiavi()[0]
@@ -330,7 +332,7 @@ def assegna(db: Session, s: Scontro, user: User, *, modo: str = "intera", exp: b
     """**Chiude lo scontro con l'EXP e il bottino** (D408), una volta sola e a scontro chiuso.
     `bottino` = [{a (id del PG), istanza_id (dalla borsa di un esemplare sconfitto) | oggetto_id (dal catalogo),
     quantita}]. Ritorna {exp: [righe], bottino: [{pg_id, nome, oggetto_id, oggetto, quantita, da}], messaggi}."""
-    if s.active:
+    if s.active or s.closed_at is None:  # in corso, o in attesa di essere giocato (D706)
         raise RicompensaNonValida("Chiudi prima lo scontro: l'EXP e il bottino si danno alla fine.")
     if gia_assegnate(db, s.id):
         raise GiaAssegnata("Le ricompense di questo scontro sono già state date.")

@@ -1,7 +1,7 @@
 """Le routine, passo R-1 (D381, D390; app/routine.py): il modello, l'approvazione, quando si fa.
 
 - `GET /api/routine?pg_id=`: le routine del PG (il giocatore: un suo PG; il Master: qualunque).
-- `POST /api/routine` {pg_id, nome, contesto_id, passi: [{abilita_id, specie_id, livello, oggetto_id, durata_s}],
+- `POST /api/routine` {pg_id, nome, contesto_id, passi: [{abilita_id, terreno_id, specie_id, oggetto_id, durata_s}],
   stop: [{risorsa_id, sotto_pct}], motivazione}: un modello nuovo. Del giocatore nasce in approvazione (una
   richiesta di decisione «routine»), del Master già approvato.
 - `PATCH /api/routine/{id}` (i campi inviati: nome, contesto_id, passi, stop, motivazione): cambiare ciò che rende
@@ -29,7 +29,7 @@ from .. import inneschi as IN
 from .. import recupero as RC
 from .. import risposte as RISP
 from .. import routine as RT
-from .. import studio
+from .. import studio, terreni
 from ..auth import current_user
 from ..db import get_db
 from ..errors import inviati
@@ -83,6 +83,11 @@ def _fai(db: Session, fn, *args, **kw):
         raise HTTPException(422, str(e)) from None
 
 
+def _terreni(db: Session, user: User, pg) -> set[int]:
+    """I terreni di caccia che il giocatore può scrivere nei passi (D707); il Master li può tutti."""
+    return set() if user.role == "master" else {t.id for t in terreni.conosciuti(db, pg)}
+
+
 def _api(db: Session, r) -> dict:
     """La routine, con quanto il PG capisce di ciò che studia in ogni passo (D702)."""
     out, pg = RT.api(db, r), db.get(Character, r.pg_id)
@@ -129,7 +134,7 @@ def crea(data: RoutineIn, user: User = Depends(current_user), db: Session = Depe
         if user.role != "master":
             check_limits(db, user)
         r = _fai(db, RT.crea, db, user, pg, nome=data.nome, contesto_id=data.contesto_id, passi=data.passi,
-                 stop=data.stop, motivazione=_clean_text(data.motivazione).strip())
+                 stop=data.stop, terreni=_terreni(db, user, pg), motivazione=_clean_text(data.motivazione).strip())
         db.commit()
     return _api(db, r)
 
@@ -140,7 +145,9 @@ def modifica(rid: int, data: RoutineDati, user: User = Depends(current_user), db
     with _CREATE_LOCK:
         if user.role != "master" and any(k in campi for k in ("contesto_id", "passi", "stop")):
             check_limits(db, user)
-        r = _fai(db, RT.modifica, db, user, rid, motivazione=_clean_text(data.motivazione).strip(), **campi)
+        pg = db.get(Character, _fai(db, RT.routine, db, user, rid).pg_id)
+        r = _fai(db, RT.modifica, db, user, rid, motivazione=_clean_text(data.motivazione).strip(),
+                 terreni=_terreni(db, user, pg), **campi)
         db.commit()
     return _api(db, r)
 

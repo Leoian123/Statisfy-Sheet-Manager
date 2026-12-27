@@ -32,8 +32,8 @@ from sqlalchemy.orm import Session
 from . import accesso, catalogo, decisioni
 from . import inneschi as IN
 from . import oggetto_insegna as OI
-from .models import (Abilita, Character, Contesto, Creatura, Innesco, Oggetto, Routine, RoutineEsito, RoutinePasso,
-                     Ticket, User)
+from .models import (Abilita, Character, Contesto, Innesco, Oggetto, Routine, RoutineEsito, RoutinePasso,
+                     TerrenoCaccia, Ticket, User)
 
 AZIONE = "routine"
 TIPO_DECISIONE = "routine"
@@ -67,8 +67,8 @@ class RoutineInConflitto(RoutineNonValida):
 class PassoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     abilita_id: int | None = None
+    terreno_id: int | None = None
     specie_id: int | None = None
-    livello: int | None = Field(None, ge=1)
     oggetto_id: int | None = None
     durata_s: int | None = Field(None, ge=1, le=BLOCCO_MAX)
 
@@ -103,7 +103,9 @@ def _nome(nome) -> str:
     return n
 
 
-def _passi(db: Session, passi) -> list[PassoIn]:
+def _passi(db: Session, passi, terreni: set[int] | None = None) -> list[PassoIn]:
+    """I passi validati. `terreni`: li scrive un giocatore, che manda a caccia solo dove il suo PG conosce (D707); quali, li
+    dice chi chiama (`terreni.conosciuti`), perché questo modulo sta nel ciclo degli import."""
     try:
         ps = [p if isinstance(p, PassoIn) else PassoIn.model_validate(p) for p in passi or []]
     except ValidationError as e:
@@ -114,14 +116,18 @@ def _passi(db: Session, passi) -> list[PassoIn]:
     if len(ps) > PASSI_MAX:
         raise RoutineNonValida(f"Una routine ha al più {PASSI_MAX} passi.")
     for n, p in enumerate(ps, 1):
-        if (p.specie_id is None) != (p.livello is None):
-            raise RoutineNonValida(f"Passo {n}: una preda ha una specie e un livello.")
+        if (p.specie_id is None) != (p.terreno_id is None):
+            raise RoutineNonValida(f"Passo {n}: una preda è una specie in un terreno di caccia.")
         if p.durata_s is None and p.specie_id is None:
             raise RoutineNonValida(f"Passo {n}: senza una preda serve quanto dura.")
         if p.abilita_id is not None and db.get(Abilita, p.abilita_id) is None:
             raise RoutineNonValida(f"Passo {n}: abilità non trovata.")
-        if p.specie_id is not None and db.get(Creatura, p.specie_id) is None:
-            raise RoutineNonValida(f"Passo {n}: specie non trovata.")
+        if p.terreno_id is not None:
+            t = accesso.per_id(db, TerrenoCaccia, p.terreno_id)
+            if t is None or terreni is not None and t.id not in terreni:
+                raise RoutineNonValida(f"Passo {n}: terreno di caccia non trovato.")
+            if t.riga(p.specie_id) is None:
+                raise RoutineNonValida(f"Passo {n}: quella specie non nasce in «{t.nome}».")
         if p.oggetto_id is not None and db.get(Oggetto, p.oggetto_id) is None:
             raise RoutineNonValida(f"Passo {n}: oggetto non trovato.")
     return ps
@@ -162,7 +168,7 @@ def _scrivi_passi(db: Session, r: Routine, passi: list[PassoIn]) -> None:
 
 def _contenuto(r: Routine) -> dict:
     return {"routine_id": r.id, "nome": r.nome, "contesto_id": r.contesto_id,
-            "passi": [{"abilita_id": p.abilita_id, "specie_id": p.specie_id, "livello": p.livello,
+            "passi": [{"abilita_id": p.abilita_id, "terreno_id": p.terreno_id, "specie_id": p.specie_id,
                        "oggetto_id": p.oggetto_id, "durata_s": p.durata_s} for p in r.passi],
             "stop": list(r.stop or [])}
 
@@ -189,7 +195,8 @@ def _testo_passo(db: Session, p: RoutinePasso) -> str:
     if p.abilita_id is not None:
         parti.append(catalogo.nome(db, p.abilita_id) or "un'abilità")
     if p.specie_id is not None:
-        parti.append(f"contro {catalogo.nome(db, p.specie_id) or 'una specie'} di livello {p.livello}")
+        t = db.get(TerrenoCaccia, p.terreno_id)
+        parti.append(f"a caccia di {catalogo.nome(db, p.specie_id) or 'una specie'} in «{t.nome if t is not None else '?'}»")
     if p.oggetto_id is not None:
         parti.append(f"con {catalogo.nome(db, p.oggetto_id) or 'un oggetto'}")
     if p.durata_s is not None:
@@ -206,11 +213,11 @@ def durata_testo(s: int) -> str:
 
 
 def crea(db: Session, user: User, pg: Character, *, nome, contesto_id, passi, stop=None,
-         motivazione: str = "") -> Routine:
+         motivazione: str = "", terreni: set[int] = frozenset()) -> Routine:
     """Un modello nuovo per il PG: del Master già approvato, del giocatore in approvazione (D381)."""
     r = Routine(pg_id=pg.id, nome=_nome(nome), contesto_id=_contesto(db, contesto_id), stop=_stop(db, stop) or None,
                 stato="approvata" if user.role == "master" else "proposta", priorita=0, creato_at=_ora_reale())
-    ps = _passi(db, passi)
+    ps = _passi(db, passi, None if user.role == "master" else terreni)
     db.add(r)
     db.flush()
     _scrivi_passi(db, r, ps)
@@ -230,7 +237,7 @@ def routine(db: Session, user: User, rid) -> Routine:
     return r
 
 
-def modifica(db: Session, user: User, rid, *, motivazione: str = "", **campi) -> Routine:
+def modifica(db: Session, user: User, rid, *, motivazione: str = "", terreni: set[int] = frozenset(), **campi) -> Routine:
     """Cambia i campi inviati. Il nome è libero; contesto, passi e stop sono ciò che rende (D390): cambiati da un
     giocatore rimettono il modello in approvazione (il Master li cambia e resta approvato)."""
     r = routine(db, user, rid)
@@ -244,7 +251,7 @@ def modifica(db: Session, user: User, rid, *, motivazione: str = "", **campi) ->
     if "stop" in campi:
         r.stop = _stop(db, campi["stop"]) or None
     if "passi" in campi:
-        _scrivi_passi(db, r, _passi(db, campi["passi"]))
+        _scrivi_passi(db, r, _passi(db, campi["passi"], None if user.role == "master" else terreni))
     db.flush()
     dopo = _contenuto(r)
     rende = any(prima[k] != dopo[k] for k in ("contesto_id", "passi", "stop"))
@@ -517,7 +524,11 @@ def api(db: Session, r: Routine) -> dict:
                    "abilita": catalogo.nome(db, p.abilita_id) if p.abilita_id is not None else None,
                    "specie_id": p.specie_id,
                    "specie": catalogo.nome(db, p.specie_id) if p.specie_id is not None else None,
-                   "livello": p.livello, "oggetto_id": p.oggetto_id,
+                   "terreno_id": p.terreno_id,
+                   "terreno": db.get(TerrenoCaccia, p.terreno_id).nome if p.terreno_id is not None else None,
+                   "cerca_s": s.ogni_s if p.terreno_id is not None
+                   and (s := db.get(TerrenoCaccia, p.terreno_id).riga(p.specie_id)) is not None else None,
+                   "oggetto_id": p.oggetto_id,
                    "oggetto": catalogo.nome(db, p.oggetto_id) if p.oggetto_id is not None else None,
                    "durata_s": p.durata_s, "testo": _testo_passo(db, p),
                    "finito": (OI.finito(db, pg, p.oggetto_id, p.abilita_id) or {}).get("testo")} for p in r.passi],

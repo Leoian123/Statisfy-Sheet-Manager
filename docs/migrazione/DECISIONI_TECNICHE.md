@@ -4098,6 +4098,40 @@ Realizza **D703** per ciò che sta scritto sul libro; usa D48, D164, D515-T, D69
 
 ---
 
+## D706-T — Come una routine combatte una preda
+
+Realizza **D706**; usa D224, D381, D408, D541, D546, D695-T, D703-T. Revisione `0172`.
+
+- **È lo stesso scontro del tavolo** (`app/caccia.py`): stato, motore e gesto sono quelli dell'arena, senza schermo. Un solo PG contro un esemplare vero della specie,
+  che nasce per lo scontro e sparisce se è vinto o se fugge.
+- **La priorità sta sulla specie** (`specie_mossa`), per abilità, da 0 a 100; chi non ha una riga vale 0. Il danno che decide i pari è la stima del gesto.
+- **`creatura.fugge_sotto_pct`** è la soglia di fuga, da 1 a 99; vuoto = non fugge. Si guarda all'inizio del suo turno.
+- **Il tempo dei turni passa** al PG come quello del resto del blocco (`tempo.vissuto_altrove`). Uno scontro cominciato si finisce, anche se va oltre il blocco.
+- **EXP e bottino** sono quelli dell'arena (`ricompense`, `oggetti`), dati subito; l'EXP la calcola solo la differenza di livello.
+- **L'esito del blocco** tiene le prede per specie, livello, rarità e finale (`routine_esito_preda`), il bottino (`routine_esito_bottino`) e lo scontro.
+- *Limite.* Una preda sola alla volta, senza branchi; il famiglio e i compagni non cacciano con il PG.
+- *Test.* `tests/test_d706_prede.py`.
+
+---
+
+## D707-T — I terreni di caccia e gli scontri che aspettano
+
+Realizza **D707**; usa D1, D293, D354, D592, D595. Revisione `0172`.
+
+- **Il terreno è un'entità sua** (`terreno_caccia`, `terreno_specie`; `app/terreni.py`), con una posizione propria. Non ha un collegamento con i luoghi: chi legge un
+  terreno vede quali luoghi stanno nella stessa casella, cioè nello stesso quadrato di lato 1.
+- **Il passo di una routine** ha `terreno_id` accanto a `specie_id`, e non ha più il livello. I passi con una preda scritti prima non hanno un terreno: la revisione li
+  toglie, anche dalle richieste; una routine che aveva solo quelli resta senza passi, da riscrivere (D59).
+- **Chi conosce un terreno lo dice la visione** (tipo di dato «terreno», partenza nulla): lo rivela il Master, o lo racconta chi lo sa. Un giocatore manda a caccia
+  il suo personaggio solo dove il personaggio sa che si caccia; il Master ovunque.
+- **Uno scontro «in attesa»** è uno scontro non attivo e senza la data di chiusura. Al tavolo ce n'è uno solo per volta: se è occupato, quello nato nella routine aspetta
+  e si apre dalla pagina Scontro. Finché non è chiuso, quel PG non salta altro tempo.
+- **La rarità della preda migliore sta sull'esemplare** (`creatura_istanza.rarita_id`) e fa crescere le sue statistiche come quella della specie.
+- **Quanto è probabile** lo dice la regola `caccia_migliore_per_vinta` (0,1% per preda vinta, provvisoria: D26); le vittorie si contano in `terreno_vinte`.
+- *Test.* `tests/test_d706_prede.py`; lo schermo in `frontend/tests/terreni.test.ts` e `frontend/tests/routine.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

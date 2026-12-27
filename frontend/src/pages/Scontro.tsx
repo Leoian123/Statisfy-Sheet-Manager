@@ -285,7 +285,33 @@ function NoBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
       <Win title="Scontro a turni">
         <p className="small muted">Lo scontro a turni è facoltativo: serve per gli incontri preparati, come un boss. Per usare abilità e incantesimi durante il gioco non serve: c'è «Usa abilità» nel pannello combattimento della plancia.</p>
       </Win>
+      <InAttesa onStarted={onStarted} />
       <StartBattle onStarted={onStarted} />
     </div>
+  );
+}
+
+/** D706: gli scontri che una routine ha passato al tavolo mentre ce n'era un altro. Si aprono com'erano. */
+function InAttesa({ onStarted }: { onStarted: (b: Battle) => void }) {
+  const toast = useToast();
+  const [lista, setLista] = useState<Awaited<ReturnType<typeof battleApi.inAttesa>>>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { battleApi.inAttesa().then(setLista).catch((e) => toast("SCONTRO", [errorText(e)], { bad: true })); }, [toast]);
+  if (!lista.length) return null;
+  async function apri(id: number) {
+    setBusy(true);
+    try { onStarted(await battleApi.riprendi(id)); } catch (e) { toast("SCONTRO", [errorText(e)], { bad: true }); setBusy(false); }
+  }
+  return (
+    <Win title="Da giocare">
+      <p className="xs muted">Cominciati in una routine e passati al tavolo: riprendono da dov'erano.</p>
+      {lista.map((s) => (
+        <div key={s.id} className="row">
+          <span className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.nome}{s.calendario ? ` · ${s.calendario}` : ""}</span>
+          <span className="spacer" />
+          <button type="button" className="btn primary xs" disabled={busy} onClick={() => void apri(s.id)}>Apri al tavolo</button>
+        </div>
+      ))}
+    </Win>
   );
 }

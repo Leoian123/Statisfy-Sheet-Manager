@@ -3,7 +3,7 @@
 - Il giocatore chiede il salto a forfait, il Master lo approva (anche cambiando fin dove) o lo fa da sé.
 - Nel salto il PG vive le sue routine approvate (il risolutore dei quanti, R-2) e riposa nel resto.
 - Il tempo giocato al tavolo non vive le routine.
-- Un passo con una preda salta, con un avviso (R-4); una condizione di stop ferma la routine.
+- Una condizione di stop ferma la routine.
 - Gli usi diventano una richiesta di progresso: il Master scrive i punti e accetta in blocco.
 """
 import pytest
@@ -15,7 +15,6 @@ from app import presenti, tempo
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, PgAbilita, Ticket, UsoAbilita
-from test_d344_d350 import specie
 from test_presenti import ERIC, GIORNO, KELVIN, _ok, passa
 from test_routine_modello import R, _contesto, _hp
 
@@ -121,7 +120,7 @@ def test_d693_un_abilita_senza_meccanica_si_conta(client, master):
     p1 = login(client, "giocatore1")
     offerte = {x["id"] for x in _ok(client.get(f"{R}/abilita?pg_id={KELVIN}", headers=p1))["abilita"]}
     assert {vis["abilita_id"], medita["abilita_id"]} <= offerte
-    assert not {passiva["abilita_id"], attacco["abilita_id"]} & offerte
+    assert attacco["abilita_id"] in offerte and passiva["abilita_id"] not in offerte  # l'attacco serve contro una preda
     _ok(client.get(f"{R}/abilita?pg_id={ERIC}", headers=p1), 404)
     p0 = _presente()
     _routine(client, master, [{"abilita_id": vis["abilita_id"], "durata_s": ORA},
@@ -145,15 +144,8 @@ def test_d541_il_tempo_giocato_non_vive_le_routine(client, master):
     assert _usi() == prima
 
 
-def test_d541_la_preda_aspetta_r4_e_lo_stop_ferma_la_routine(client, master):
+def test_d541_lo_stop_ferma_la_routine(client, master):
     ab = _medita(client, master)
-    lupo = specie(client, master, "Lupo del recupero")
-    p0 = _presente()
-    prima = _routine(client, master, [{"abilita_id": ab["abilita_id"], "durata_s": ORA},
-                                      {"specie_id": lupo, "livello": 2}], durata_s=3 * ORA)
-    e = _ok(client.post(f"/api/presenti/{KELVIN}/recupero", json={"fino_a": p0 + GIORNO}, headers=master))["esito"]
-    (b,) = e["routine"]
-    assert b["giri"] == 3 and any("R-4" in a for a in e["avvisi"])
     # lo stop: con la vita a 1 la condizione «sotto il 99%» scatta dopo il primo passo
     with SessionLocal() as db:
         pg = db.get(Character, KELVIN)
@@ -161,7 +153,6 @@ def test_d541_la_preda_aspetta_r4_e_lo_stop_ferma_la_routine(client, master):
         risorse.assegna(db, pg, _hp(), attuale=1)
         db.commit()
     p1 = _presente()
-    assert client.delete(f"{R}/{prima['id']}", headers=master).status_code == 204
     _routine(client, master, [{"abilita_id": ab["abilita_id"], "durata_s": ORA}], prossima_ora=p1 + ORA,
              durata_s=3 * ORA, stop=[{"risorsa_id": _hp(), "sotto_pct": 99}])
     e = _ok(client.post(f"/api/presenti/{KELVIN}/recupero", json={"fino_a": p1 + 5 * ORA}, headers=master))["esito"]

@@ -208,6 +208,10 @@
     "nome": "Altro nome di un PNG"
    },
    {
+    "v": "terreno",
+    "nome": "Terreno di caccia"
+   },
+   {
     "v": "identita",
     "nome": "Chi è in realtà una personalità"
    }
@@ -228,6 +232,7 @@
    "regno",
    "parte",
    "alias",
+   "terreno",
    "identita"
   ],
   "portatori": [

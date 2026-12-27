@@ -74,7 +74,7 @@ from .accesso import per_id
 from .models import (_CAMPI_LUOGO, _CAMPI_VISIONE, _GRADI_VISIONE, Character, CreaturaIstanza, Innesco, Legame,
                      MappaPersona, Missione, MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PngAlias,
                      Possedimento, PossedimentoPosizione, Regno, RegnoEvento,
-                     RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
+                     RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, TerrenoCaccia, Vassallaggio, Visione,
                      Voce)
 
 GRADI = _GRADI_VISIONE
@@ -123,6 +123,8 @@ DATI = {**{t: (m, f"di_{PT.CAMPO[t]}") for t, m in PT.MODELLI.items()},
         "parte": (OggettoParte, "di_parte_id"),
         # D508 (revisione 0125): un altro nome di un PNG, sì/no
         "alias": (PngAlias, "di_alias_id"),
+        # D707 (revisione 0172): un terreno di caccia, da dove nascono i mostri di una zona
+        "terreno": (TerrenoCaccia, "di_terreno_id"),
         # D590 (revisione 0146): di chi è in realtà una personalità, sì/no
         "identita": (Identita, "di_identita_id")}
 # D524: come il Master legge i tipi di chi guarda e dei dati (prima nel frontend, api/visione.ts)
@@ -133,7 +135,7 @@ NOMI_DATI = {**PT.NOMI, "status": "Status", "luogo": "Luogo", "legame": "Legame"
              "vassallaggio": "Vassallaggio", "evento_regno": "Storia dei regni",
              "evento_reputazione": "Cambio di reputazione", "posizione": "Posizione di un possedimento",
              "regno": "Regno nascosto", "parte": "Parte del testo di un oggetto", "alias": "Altro nome di un PNG",
-             "identita": "Chi è in realtà una personalità"}
+             "identita": "Chi è in realtà una personalità", "terreno": "Terreno di caccia"}
 PORTATORI = PT.TIPI  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
 GRADI_NARRATIVO = (NULLA, ESISTE, ESATTO)  # D596: in mezzo, sapere che c'è ma non che cosa
@@ -145,7 +147,7 @@ def con_esiti(x) -> bool:
 
 
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
-             OggettoParte, PngAlias, Identita)
+             OggettoParte, PngAlias, Identita, TerrenoCaccia)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -206,7 +208,7 @@ def dato(db: Session, tipo: str, did) -> Any:
 def _nome(db: Session, x) -> str:
     if isinstance(x, Regno):
         return OR.nome_org(db, x.voce_id)
-    if isinstance(x, Possedimento):
+    if isinstance(x, (Possedimento, TerrenoCaccia)):
         return x.nome
     if isinstance(x, StatusIstanza):
         voce = db.get(Voce, x.status_id)
@@ -565,7 +567,7 @@ def controlla(dat, campo: str) -> None:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
                                "missione, un obiettivo, un finale, una relazione fra regni, un luogo, un innesco, un seggio, un "
                                "vassallaggio, un evento della storia o della reputazione, una posizione, un regno, una parte del "
-                               "testo di un oggetto, un altro nome di un PNG, chi è in realtà una personalità.")
+                               "testo di un oggetto, un altro nome di un PNG, chi è in realtà una personalità, un terreno di caccia.")
     campi = CAMPI_LUOGO if isinstance(dat, Possedimento) else CAMPI
     if campo not in campi:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in campi if c)}).")
@@ -781,6 +783,7 @@ def scelte(db: Session) -> dict:
     dati += [chiave_api(db, r, dato_=True) for r in OR.tutte(db, archiviate=False) if r.accesso == "nascosto"]
     dati += [chiave_api(db, x, dato_=True)
              for x in db.scalars(select(Possedimento).order_by(Possedimento.nome, Possedimento.id))]
+    dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(TerrenoCaccia).order_by(TerrenoCaccia.nome, TerrenoCaccia.id))]
     # D508: gli altri nomi dei PNG
     dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(PngAlias).order_by(PngAlias.npc_id, PngAlias.id))]
     # D590: di chi è ogni personalità dei PNG che ne hanno più di una

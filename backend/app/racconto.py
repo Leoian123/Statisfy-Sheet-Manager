@@ -181,6 +181,8 @@ def _esito_scontro(s: Scontro) -> str:
                              and not c.get("uscito")]
     if s.active:
         return "in corso"
+    if s.closed_at is None:  # D706: nato da una routine, aspetta di essere giocato
+        return "in attesa"
     if not in_piedi(False):
         return "vittoria"
     if not in_piedi(True):

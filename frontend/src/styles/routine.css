@@ -30,3 +30,8 @@
   .rt-passo > .sr, .rt-passo > .rt-preda, .rt-passo > .rt-durata { grid-column: 2; grid-row: auto; }
   .rt-passo > .rt-via { grid-column: 3; }
 }
+
+/* i terreni di caccia (components/regni/Terreni.tsx) */
+.tc-specie { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tc-numeri { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tc-numeri > .input.num { width: 4.5em; }

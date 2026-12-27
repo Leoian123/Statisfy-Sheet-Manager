@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `conoscenza`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `materiale_riga`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_insegna`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_esito`, `routine_esito_risorsa`, `routine_esito_uso`, `routine_passo`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
+Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `conoscenza`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `materiale_riga`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_insegna`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_esito`, `routine_esito_bottino`, `routine_esito_preda`, `routine_esito_risorsa`, `routine_esito_uso`, `routine_passo`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_mossa`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `terreno_caccia`, `terreno_specie`, `terreno_vinte`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
 
 ## `abilita`
 
@@ -469,7 +469,9 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `livello_base` | INTEGER | sì |  |  |
 | `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
 | `taglia` | VARCHAR(20) | sì |  |  |
+| `fugge_sotto_pct` | INTEGER | sì |  |  |
 
+- CHECK `ck_creatura_fugge_sotto_pct`: `fugge_sotto_pct IS NULL OR (fugge_sotto_pct >= 1 AND fugge_sotto_pct <= 99)`
 - CHECK `ck_creatura_livello_base`: `livello_base IS NULL OR livello_base >= 0`
 - CHECK `ck_creatura_taglia`: `taglia IS NULL OR taglia IN ('Fragile', 'Normale', 'Robusta')`
 
@@ -489,6 +491,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `exp_pct` | FLOAT | no | 0 |  |
 | `descrizione` | TEXT | sì |  |  |
 | `stalla_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
+| `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
 
 - CHECK `ck_creatura_istanza_exp_pct`: `exp_pct >= 0 AND exp_pct < 100`
 - CHECK `ck_creatura_istanza_livello`: `livello >= 0`
@@ -2617,6 +2620,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `di_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `di_parte_id` | INTEGER | sì |  | → `oggetto_parte.id` ON DELETE SET NULL |
 | `di_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
+| `di_terreno_id` | INTEGER | sì |  | → `terreno_caccia.id` ON DELETE SET NULL |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `nome` | VARCHAR(250) | no |  |  |
@@ -2633,7 +2637,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 
 - CHECK `ck_ricordo_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame', 'dove', 'governo', 'numeri')`
 - CHECK `ck_ricordo_chi`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
-- CHECK `ck_ricordo_dato`: `(di_portatore_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) <= 1`
+- CHECK `ck_ricordo_dato`: `(di_portatore_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) + (di_terreno_id IS NOT NULL) <= 1`
 - CHECK `ck_ricordo_fonte`: `fonte IN ('scontro', 'gesto', 'master', 'altri', 'archivio')`
 - CHECK `ck_ricordo_grado`: `grado >= 1 AND grado <= 4`
 - CHECK `ck_ricordo_ora`: `ora >= 0 AND vista_fino >= ora`
@@ -2655,6 +2659,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_ricordo_di_reputazione_evento_id`: `di_reputazione_evento_id`
 - INDEX `ix_ricordo_di_seggio_id`: `di_seggio_id`
 - INDEX `ix_ricordo_di_segreto_id`: `di_segreto_id`
+- INDEX `ix_ricordo_di_terreno_id`: `di_terreno_id`
 - INDEX `ix_ricordo_di_vassallaggio_id`: `di_vassallaggio_id`
 - INDEX `ix_ricordo_origine_id`: `origine_id`
 - INDEX `ix_ricordo_portatore_id`: `portatore_id`
@@ -2856,6 +2861,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `caduto` | BOOLEAN | no | 0 |  |
 | `caduto_status_id` | INTEGER | sì |  | → `status.voce_id` |
 | `caduto_oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
+| `scontro_id` | INTEGER | sì |  | → `scontri.id` ON DELETE SET NULL |
 | `avvisi` | JSON | no |  |  |
 
 - CHECK `ck_routine_esito_caduto`: `caduto OR (caduto_status_id IS NULL AND caduto_oggetto_id IS NULL)`
@@ -2870,8 +2876,38 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_routine_esito_pg_id_inizio`: `pg_id`, `inizio`
 - INDEX `ix_routine_esito_richiesta_id`: `richiesta_id`
 - INDEX `ix_routine_esito_routine_id`: `routine_id`
+- INDEX `ix_routine_esito_scontro_id`: `scontro_id`
 - INDEX `ix_routine_esito_stop_oggetto_id`: `stop_oggetto_id`
 - INDEX `ix_routine_esito_stop_risorsa_id`: `stop_risorsa_id`
+
+## `routine_esito_bottino`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `esito_id` | INTEGER | no |  | PK → `routine_esito.id` ON DELETE CASCADE |
+| `oggetto_id` | INTEGER | no |  | PK → `oggetto.voce_id` |
+| `quantita` | INTEGER | no |  |  |
+
+- CHECK `ck_routine_esito_bottino_quantita`: `quantita >= 1`
+- INDEX `ix_routine_esito_bottino_oggetto_id`: `oggetto_id`
+
+## `routine_esito_preda`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `esito_id` | INTEGER | no |  | → `routine_esito.id` ON DELETE CASCADE |
+| `specie_id` | INTEGER | no |  | → `creatura.voce_id` |
+| `livello` | INTEGER | no |  |  |
+| `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
+| `finale` | VARCHAR(12) | no |  |  |
+| `quante` | INTEGER | no |  |  |
+| `exp_pct` | FLOAT | no | 0 |  |
+
+- CHECK `ck_routine_esito_preda_finale`: `finale IN ('vinta', 'fuggita', 'persa', 'al_tavolo')`
+- CHECK `ck_routine_esito_preda_quante`: `quante >= 1 AND exp_pct >= 0`
+- INDEX `ix_routine_esito_preda_esito_id`: `esito_id`
+- INDEX `ix_routine_esito_preda_specie_id`: `specie_id`
 
 ## `routine_esito_risorsa`
 
@@ -2906,20 +2942,20 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `ordine` | INTEGER | no |  |  |
 | `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
 | `specie_id` | INTEGER | sì |  | → `creatura.voce_id` |
-| `livello` | INTEGER | sì |  |  |
+| `terreno_id` | INTEGER | sì |  | → `terreno_caccia.id` |
 | `oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
 | `durata_s` | INTEGER | sì |  |  |
 
 - CHECK `ck_routine_passo_durata_s`: `durata_s IS NULL OR durata_s > 0`
-- CHECK `ck_routine_passo_livello`: `livello IS NULL OR livello >= 1`
 - CHECK `ck_routine_passo_ordine`: `ordine >= 0`
-- CHECK `ck_routine_passo_preda`: `(specie_id IS NULL) = (livello IS NULL)`
+- CHECK `ck_routine_passo_preda`: `(specie_id IS NULL) = (terreno_id IS NULL)`
 - CHECK `ck_routine_passo_quanto_dura`: `durata_s IS NOT NULL OR specie_id IS NOT NULL`
 - UNIQUE `uq_routine_passo_routine_id_ordine`: `routine_id`, `ordine`
 - INDEX `ix_routine_passo_abilita_id`: `abilita_id`
 - INDEX `ix_routine_passo_oggetto_id`: `oggetto_id`
 - INDEX `ix_routine_passo_routine_id`: `routine_id`
 - INDEX `ix_routine_passo_specie_id`: `specie_id`
+- INDEX `ix_routine_passo_terreno_id`: `terreno_id`
 
 ## `scala_reputazione`
 
@@ -3134,6 +3170,17 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_slot_grimorio_abilita_id`: `abilita_id`
 - INDEX `ix_slot_grimorio_oggetto_istanza_id`: `oggetto_istanza_id`
 
+## `specie_mossa`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `creatura_id` | INTEGER | no |  | PK → `creatura.voce_id` ON DELETE CASCADE |
+| `abilita_id` | INTEGER | no |  | PK → `abilita.voce_id` |
+| `priorita` | INTEGER | no |  |  |
+
+- CHECK `ck_specie_mossa_priorita`: `priorita > 0`
+- INDEX `ix_specie_mossa_abilita_id`: `abilita_id`
+
 ## `specie_statistica`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -3326,6 +3373,48 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 
 - CHECK `ck_tempo_vissuto_ora`: `ora >= 0`
 - UNIQUE `uq_tempo_vissuto_portatore_id`: `portatore_id`
+
+## `terreno_caccia`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `nome` | VARCHAR(120) | no |  |  |
+| `descrizione` | TEXT | no |  |  |
+| `piano_id` | INTEGER | sì |  | → `voce.id` |
+| `x` | FLOAT | sì |  |  |
+| `y` | FLOAT | sì |  |  |
+| `creato_at` | DATETIME | sì | '' |  |
+
+- CHECK `ck_terreno_caccia_posizione`: `(piano_id IS NULL) = (x IS NULL) AND (x IS NULL) = (y IS NULL)`
+- INDEX `ix_terreno_caccia_piano_id`: `piano_id`
+
+## `terreno_specie`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `terreno_id` | INTEGER | no |  | PK → `terreno_caccia.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | no |  | PK → `creatura.voce_id` |
+| `livello_da` | INTEGER | no |  |  |
+| `livello_a` | INTEGER | no |  |  |
+| `ogni_s` | INTEGER | no |  |  |
+
+- CHECK `ck_terreno_specie_livelli`: `livello_da >= 1 AND livello_a >= livello_da`
+- CHECK `ck_terreno_specie_ogni_s`: `ogni_s >= 1`
+- INDEX `ix_terreno_specie_creatura_id`: `creatura_id`
+
+## `terreno_vinte`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `pg_id` | INTEGER | no |  | PK → `characters.id` ON DELETE CASCADE |
+| `terreno_id` | INTEGER | no |  | PK → `terreno_caccia.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | no |  | PK → `creatura.voce_id` |
+| `quante` | INTEGER | no | 0 |  |
+
+- CHECK `ck_terreno_vinte_quante`: `quante >= 0`
+- INDEX `ix_terreno_vinte_creatura_id`: `creatura_id`
+- INDEX `ix_terreno_vinte_terreno_id`: `terreno_id`
 
 ## `tickets`
 
@@ -3543,6 +3632,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `di_alias_id` | INTEGER | sì |  | → `png_alias.id` ON DELETE CASCADE |
 | `di_identita_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `di_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `di_terreno_id` | INTEGER | sì |  | → `terreno_caccia.id` ON DELETE CASCADE |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `dal` | INTEGER | no | 0 |  |
@@ -3551,7 +3641,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `at` | DATETIME | sì | '' |  |
 
 - CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame', 'dove', 'governo', 'numeri')`
-- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) + (di_identita_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) = 1`
+- CHECK `ck_visione_dato`: `(di_portatore_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) + (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) + (di_identita_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) + (di_terreno_id IS NOT NULL) = 1`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`
 - CHECK `ck_visione_osservatore`: `(portatore_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
 - CHECK `ck_visione_periodo`: `dal >= 0 AND (al IS NULL OR al > dal)`
@@ -3574,6 +3664,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_visione_di_seggio_id`: `di_seggio_id`
 - INDEX `ix_visione_di_segreto_id`: `di_segreto_id`
 - INDEX `ix_visione_di_status_id`: `di_status_id`
+- INDEX `ix_visione_di_terreno_id`: `di_terreno_id`
 - INDEX `ix_visione_di_vassallaggio_id`: `di_vassallaggio_id`
 - INDEX `ix_visione_portatore_id`: `portatore_id`
 - INDEX `ix_visione_regno_id`: `regno_id`

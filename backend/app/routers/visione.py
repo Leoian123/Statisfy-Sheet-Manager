@@ -36,6 +36,7 @@ TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "miss
                    "luogo",  # D595 (revisione 0148): un luogo, con le sue parti (dove, governo, numeri)
                    "parte",  # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
                    "identita",  # D590 (revisione 0146): di chi è in realtà una personalità, sì/no
+                   "terreno",  # D707 (revisione 0172): un terreno di caccia
                    "alias"]  # D508 (revisione 0125): un altro nome di un PNG, sì/no
 
 

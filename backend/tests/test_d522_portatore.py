@@ -140,7 +140,7 @@ def test_i_comprimari_senza_nome_di_uno_scontro_finito_non_si_propongono(client,
     from app.models import CreaturaIstanza, Creatura, Scontro
     with SessionLocal() as db:
         sp = db.scalar(select(Creatura.voce_id).limit(1))
-        fin, ape = Scontro(name="finito", active=False), Scontro(name="aperto", active=False)
+        fin, ape = Scontro(name="finito", active=False, closed_at="2026-01-01T00:00:00+00:00"), Scontro(name="aperto", active=False)
         db.add_all([fin, ape])
         db.flush()
         ape.active = True

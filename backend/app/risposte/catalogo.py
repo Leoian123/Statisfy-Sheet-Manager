@@ -416,6 +416,12 @@ class ScalaSpecie(Forma):
     dalla_regola: list[Literal["livello", "rarita", "taglia"]]
 
 
+class MossaSpecie(Forma):
+    """D706: quanto la specie preferisce una sua mossa; un'abilità che non c'è vale 0"""
+    abilita_id: int
+    priorita: int
+
+
 class CreaturaDef(VoceCatalogo):
     """---------------------------------------------------------------- bestiario"""
     descrizione: str = campo("`rarita` = la chiave della scala chiusa (passo 9); `rarita_nome` = come si mostra")
@@ -435,6 +441,8 @@ class CreaturaDef(VoceCatalogo):
                                "`dalla_regola` = ciò che la specie non scrive e vale come lo legge lo scontro "
                                "(livello 0, prima rarità, taglia normale)")
     taglia: str | None
+    fugge_sotto_pct: int | None = campo("D706: sotto quale parte della vita scappa; vuota = combatte fino alla fine")
+    mosse: list[MossaSpecie] = campo("D706: fra le mosse pronte usa quella con la priorità più alta")
 
 
 class SezBestiarioCrescita(Forma):

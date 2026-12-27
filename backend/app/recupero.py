@@ -26,7 +26,8 @@ from sqlalchemy.orm import Session
 
 from . import calendario as CAL
 from . import avvisi as AV
-from . import catalogo, decisioni, gruppi, oggetti, presenti, risorse, serialize, tempo
+from . import caccia as CA
+from . import catalogo, decisioni, gruppi, oggetti, presenti, risorse, rules, serialize, tempo
 from . import engine as E
 from . import gesto as G
 from . import inneschi as IN
@@ -99,6 +100,8 @@ def _controlla(db: Session, pg: Character, fino_a) -> int:
         raise RecuperoNonValido(f"{pg.name} è già a quell'ora: si recupera solo in avanti.")
     if pg.id in presenti.fermi(db):
         raise RecuperoNonValido(f"{pg.name} è fermo nel tempo: il Master lo sblocca prima del salto.")
+    if (s := CA.in_sospeso(db, pg)) is not None:  # D706: prima si finisce, poi si vive il resto
+        raise RecuperoNonValido(f"{pg.name} è in uno scontro («{s.name}»): prima si finisce di giocarlo al tavolo.")
     if risorse.contesto_riposo(db) is None:
         raise RecuperoNonValido("Nel catalogo non c'è un contesto per il riposo: il salto non sa come far riposare.")
     return p0
@@ -171,15 +174,18 @@ def _senza_meccanica(db: Session, pg: Character) -> dict[int, dict]:
 
 
 def abilita_usabili(db: Session, user: User, pg: Character) -> list[dict]:
-    """Le abilità che un passo di una routine può usare, per nome: quelle con una meccanica che non vanno su un nemico
-    (senza una preda non si usano, D541) e quelle senza meccanica (D693). [{id, nome, descrizione}]."""
+    """Le abilità che un passo di una routine può usare, per nome: quelle con una meccanica e quelle senza (D693). [{id,
+    nome, descrizione, nemico, preda}]: `nemico` = va su un nemico, e senza una preda non si usa (D541); `preda` = si usa in
+    combattimento, contro una preda (D706)."""
     out: dict[int, dict] = {}
     for a in G.abilita_di(db, user, {"tipo": "pg", "id": pg.id}):
         aid = USO.abilita_di_chiave(a["uso"])
-        if aid is not None and not a.get("oggetto") and (a.get("bersaglio") or {}).get("lato") != "nemico":
-            out.setdefault(aid, {"id": aid, "nome": a["nome"], "descrizione": a.get("descrizione") or ""})
+        if aid is not None and not a.get("oggetto"):
+            out.setdefault(aid, {"id": aid, "nome": a["nome"], "descrizione": a.get("descrizione") or "",
+                                 "nemico": (a.get("bersaglio") or {}).get("lato") == "nemico", "preda": True})
     for aid, x in _senza_meccanica(db, pg).items():
-        out.setdefault(aid, {"id": aid, "nome": x["nome"], "descrizione": x["descrizione"] or ""})
+        out.setdefault(aid, {"id": aid, "nome": x["nome"], "descrizione": x["descrizione"] or "", "nemico": False,
+                             "preda": False})
     return sorted(out.values(), key=lambda x: x["nome"].casefold())
 
 
@@ -209,7 +215,7 @@ def _usa(db: Session, user: User, pg: Character, abilita_id: int) -> tuple[int |
 
 
 HP = E.CAMPI_SISTEMA["HP"]
-TRATTIENE = "trattiene"  # D703: il flag dello status che non lascia smettere
+TRATTIENE = CA.TRATTIENE
 
 
 def _vita(valori: dict[int, dict]) -> float | None:
@@ -256,23 +262,26 @@ def _passa(db: Session, pg: Character, r: Routine, secondi: int, stop: list[dict
 
 
 def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int) -> dict:
-    """**Il risolutore dei quanti senza combattimento** (R-2, D381, D541): il PG ripete i passi della routine finché
+    """**Il risolutore dei quanti** (R-2, R-4; D381, D541, D706): il PG ripete i passi della routine finché
     il blocco ha tempo per il passo dopo. Un passo usa la sua abilità con il gesto unico (costi, ricariche, uso
     contato nello storico al presente del PG, D540) e poi fa passare la sua durata nel contesto della routine
-    (`tempo.avanza_tempo`: rigenerazione, status, ricariche). Un passo con una preda aspetta R-4: salta, con un avviso.
+    (`tempo.avanza_tempo`: rigenerazione, status, ricariche). Un passo con una preda la cerca e ci combatte (`caccia.vivi_passo`).
     Le condizioni di stop si guardano dopo ogni passo e a ogni danno a turno (`_passa`, D703): se una scatta la routine si
     ferma lì. Chi arriva a zero punti vita cade, e il blocco finisce in quell'istante (`caduta`). Mentre un passo studia un
     oggetto vale ciò che l'oggetto concede a chi lo studia (`oggetti.mentre_studia`). Se un passo studia un
     oggetto che il PG ha già finito (D699), la routine non comincia: il progresso arriva dopo il salto, quindi dentro un
     blocco un oggetto non finisce.
+    Uno scontro che passa al tavolo (`scontro`) ferma la routine in quell'istante, come una caduta.
     Ritorna {routine_id, nome, giri, vissuto (i secondi vissuti dai passi), usi {istanza_id: volte}, fermata (il
     perché, o None), caduta (`_caduta`, o None), avvisi, fonti {istanza_id: {oggetto_id: secondi di studio}}, stop (ciò che l'ha fermata, o
-    None), risorse [{risorsa_id, spesa, prima, dopo}] (solo quelle spese o cambiate, D695)}. Il tempo che resta del blocco lo fa vivere chi chiama."""
+    None), risorse [{risorsa_id, spesa, prima, dopo}] (solo quelle spese o cambiate, D695), prede (`caccia.Caccia.prede`), bottino
+    {oggetto_id: quantità}, scontro (o None)}. Il tempo che resta del blocco lo fa vivere chi chiama."""
     passi = sorted(r.passi, key=lambda p: p.ordine)
-    utili = [p for p in passi if p.specie_id is None and p.durata_s]
+    utili = [p for p in passi if p.specie_id is not None or p.durata_s]
     avvisi: list[str] = []
-    if any(p.specie_id is not None for p in passi):
-        avvisi.append(f"«{r.nome}»: i passi con una preda aspettano il combattimento delle routine (R-4) e sono saltati")
+    prede: dict[tuple, list] = {}
+    bottino: Counter = Counter()
+    scontro = None
     usi: Counter = Counter()
     fonti: dict[int, Counter] = {}
     restano, giri = int(secondi), 0
@@ -281,7 +290,26 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
     spese: Counter = Counter()
     caduta = None
     while utili and fermata is None:
+        prima_del_giro = restano
         for p in utili:
+            if p.specie_id is not None:
+                x = CA.vivi_passo(db, user, pg, p, restano, sotto=lambda v: _sotto(v, list(r.stop or [])),
+                                  passa=lambda s: _passa(db, pg, r, s, list(r.stop or []), oggetto_id=p.oggetto_id))
+                if x is None:
+                    break
+                restano -= x.vissuti
+                usi.update(x.usi)
+                spese.update(x.spese)
+                bottino.update(x.bottino)
+                for k, (n, e) in x.prede.items():
+                    t = prede.setdefault(k, [0, 0.0])
+                    t[0], t[1] = t[0] + n, t[1] + e
+                avvisi += [a for a in x.avvisi if a not in avvisi]
+                fermata, caduta, scontro = x.fermata, x.caduta, x.scontro
+                valori = _risorse(db, pg)
+                if fermata is not None or caduta is not None or scontro is not None:
+                    break
+                continue
             if int(p.durata_s) > restano:
                 break
             ist = None
@@ -310,7 +338,8 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
                 break
         else:  # un giro intero: si ricomincia
             giri += 1
-            continue
+            if restano < prima_del_giro:
+                continue
         break  # il passo dopo non entra nel blocco, o la routine si è fermata
     if fermata is not None:
         avvisi.append(f"«{r.nome}» si è fermata: {fermata['testo']}")
@@ -318,6 +347,7 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
         avvisi.append(caduta["testo"])
     return {"routine_id": r.id, "nome": r.nome, "giri": giri, "vissuto": int(secondi) - restano, "usi": dict(usi),
             "fermata": fermata["testo"] if fermata else None, "avvisi": avvisi, "stop": fermata, "caduta": caduta, "fonti": fonti,
+            "prede": prede, "bottino": dict(bottino), "scontro": scontro,
             "risorse": [{"risorsa_id": k, "spesa": spese[k], "prima": float(prima[k]["value"]),
                          "dopo": float(x["value"])} for k, x in valori.items()
                         if k in prima and (spese[k] or float(x["value"]) != float(prima[k]["value"]))]}
@@ -374,7 +404,8 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
     """**Il salto a forfait** (D541): il PG vive dal suo presente a `fino_a` con le sue routine e riposando. `user` è
     chi lo fa accadere (il Master che approva): agisce per il PG nei passi delle routine.
     **Chi cade durante una routine resta a terra a quell'ora** (D703): il salto si ferma lì, e il Master riceve un avviso.
-    Ritorna {pg_id, da, a, caduta (testo, o None), routine: [esiti di `routine.vivi_blocco` con inizio e fine], riposo_s, tolti (gli status
+    Allo stesso modo si ferma quando **uno scontro passa al tavolo** (D706).
+    Ritorna {pg_id, da, a, caduta (testo, o None), scontro ({id, nome, attivo}, o None), routine: [esiti di `routine.vivi_blocco` con inizio e fine], riposo_s, tolti (gli status
     tolti dal riposo), avvisi, richiesta_progresso_id}."""
     p0 = _controlla(db, pg, fino_a)
     rip = risorse.contesto_riposo(db)
@@ -382,14 +413,18 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
     usi: Counter = Counter()
     fonti: dict[int, Counter] = {}
     scritti = []
-    caduta = None
+    caduta = scontro = None
     for r, ini, fin in blocchi_fra(db, pg, p0, fino_a):
+        ini = max(ini, ora)  # l'ultimo scontro di un blocco può finire qualche turno dopo
+        if ini >= fin:
+            continue
         if ini > ora:
             tolti += _riposa(db, pg, ini - ora, rip)
             riposo += ini - ora
         e = vivi_blocco(db, user, pg, r, fin - ini)
         resto = fin - ini - e["vissuto"]
-        if e["caduta"] is not None:
+        scontro = e["scontro"]
+        if e["caduta"] is not None or scontro is not None:
             pass
         elif resto > 0 and e["fermata"] is not None:  # fermata dallo stop: riposa
             tolti += _riposa(db, pg, resto, rip)
@@ -400,7 +435,7 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
                 e["avvisi"].append(e["caduta"]["testo"])
         fin_vera = min(fin, presenti.presente(db, pg))  # fermato dallo scarto (D471) o a terra: solo il tempo vissuto davvero
         caduta = e["caduta"]
-        if caduta is not None:  # caduto appena cominciato: l'esito c'è lo stesso
+        if caduta is not None or scontro is not None:  # anche appena cominciato: l'esito c'è lo stesso
             fin = fin_vera = max(fin_vera, ini + 1)
         if fin_vera > ini:
             scritti.append(RE.registra(db, pg, r, ini, fin_vera, e))
@@ -408,12 +443,12 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
         for k, v in e["fonti"].items():
             fonti.setdefault(k, Counter()).update(v)
         avvisi += [a for a in e["avvisi"] if a not in avvisi]
-        esiti.append({**{k: v for k, v in e.items() if k not in ("stop", "risorse", "fonti", "caduta")}, "inizio": ini, "fine": fin,
+        esiti.append({**{k: v for k, v in e.items() if k not in ("stop", "risorse", "fonti", "caduta", "prede", "bottino", "scontro")}, "inizio": ini, "fine": fin,
                       "usi": [{"istanza_id": k, "volte": v} for k, v in e["usi"].items()]})
-        ora = fin
-        if caduta is not None:
+        ora = max(fin, presenti.presente(db, pg))
+        if caduta is not None or scontro is not None:
             break
-    if caduta is None and fino_a > ora:
+    if caduta is None and scontro is None and fino_a > ora:
         tolti += _riposa(db, pg, fino_a - ora, rip)
         riposo += fino_a - ora
     arrivato = presenti.presente(db, pg)
@@ -421,19 +456,33 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
         AV.avvisa_master(db, f"{pg.name} è a terra", f"{caduta['per_il_master']}. È successo {tempo.calendario(db, arrivato)['testo']}, "
                          "e il salto si è fermato lì: i giorni dopo non li ha vissuti.\n\nDecidi tu: se è una morte, segnala sulla sua "
                          "scheda; se qualcuno lo trova in tempo, rimettigli dei punti vita. Poi chiudi questo avviso.", char_id=pg.id)
+    elif scontro is not None:
+        AV.avvisa_master(db, f"{pg.name} ha uno scontro da giocare", f"«{scontro.name}»: durante una routine lo scontro è passato al "
+                         f"tavolo, {tempo.calendario(db, arrivato)['testo']}. "
+                         + ("È aperto adesso nella pagina «Scontro»." if scontro.active else
+                            "Al tavolo ce n'è già uno: quando finisce, questo si apre dalla pagina «Scontro».")
+                         + f"\n\nFinché non si chiude, {pg.name} non vive i giorni dopo.", char_id=pg.id)
     elif arrivato < fino_a:  # lo scarto massimo lo ha fermato a metà (D471)
         avvisi.append(f"{pg.name} si è fermato nel tempo a metà del salto: lo scarto dalla frontiera è troppo grande.")
     PM.annota(pg, f"Recupero a forfait: {_durata(arrivato - p0)} vissuti"
                   + (f", {len(esiti)} blocchi di routine" if esiti else "") + "."
-                  + (f" {caduta['testo']}." if caduta is not None else ""))
+                  + (f" {caduta['testo']}." if caduta is not None else "") + _caccia_in_breve(db, scritti))
     tk = _proponi_progresso(db, user, pg, p0, arrivato, usi, fonti) if usi else None
     for x in scritti:
         if x.usi:
             x.richiesta_id = tk.id if tk is not None else None
     db.flush()
-    return {"pg_id": pg.id, "da": p0, "a": arrivato, "caduta": caduta["testo"] if caduta is not None else None, "routine": esiti, "riposo_s": riposo,
+    return {"pg_id": pg.id, "da": p0, "a": arrivato, "caduta": caduta["testo"] if caduta is not None else None,
+            "scontro": {"id": scontro.id, "nome": scontro.name, "attivo": bool(scontro.active)} if scontro is not None else None, "routine": esiti, "riposo_s": riposo,
             "tolti": list(dict.fromkeys(tolti)), "avvisi": avvisi,
             "richiesta_progresso_id": tk.id if tk is not None else None}
+
+
+def _caccia_in_breve(db: Session, esiti: list) -> str:
+    """« A caccia: 12 prede vinte, +3,5% EXP.», per il registro della plancia; vuoto se non ne ha vinte."""
+    prede = [x for e in esiti for x in e.prede if x.finale == CA.VINTA]
+    n, exp = sum(x.quante for x in prede), sum(x.exp_pct for x in prede)
+    return f" A caccia: {n} pred{'a vinta' if n == 1 else 'e vinte'}, +{rules.fmt_it(exp)}% EXP." if n else ""
 
 
 def _proponi_progresso(db: Session, user: User, pg: Character, da: int, a: int, usi: Counter,

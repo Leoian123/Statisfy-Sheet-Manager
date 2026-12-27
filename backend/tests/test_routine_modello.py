@@ -98,16 +98,20 @@ def test_il_master_scrive_modelli_approvati_e_i_passi_sono_per_id(client, master
     r = _studio(client, master, master)
     assert r["stato"] == "approvata" and r["richiesta_id"] is None
     lupo = specie(client, master)
+    t = _ok(client.post("/api/terreni", headers=master, json={
+        "nome": "Bosco dei lupi", "specie": [{"specie_id": lupo, "livello_da": 10, "livello_a": 12, "ogni_s": 3600}]}), 201)["id"]
+    altra = specie(client, master, "Orso di prova")
     caccia = {"pg_id": KELVIN, "nome": "Caccia ai lupi", "contesto_id": _contesto(),
-              "passi": [{"specie_id": lupo, "livello": 12}], "stop": [{"risorsa_id": _hp(), "sotto_pct": 40}]}
+              "passi": [{"specie_id": lupo, "terreno_id": t}], "stop": [{"risorsa_id": _hp(), "sotto_pct": 40}]}
     r = _ok(client.post(R, json=caccia, headers=master), 201)
-    assert r["passi"][0]["specie"] == "Lupo d'argento" and r["passi"][0]["livello"] == 12
-    assert "di livello 12" in r["passi"][0]["testo"]
+    assert r["passi"][0]["specie"] == "Lupo d'argento" and r["passi"][0]["terreno"] == "Bosco dei lupi"
+    assert "in «Bosco dei lupi»" in r["passi"][0]["testo"]
     rifiuti = [
-        {**caccia, "passi": [{"specie_id": lupo}]},                      # preda senza livello
+        {**caccia, "passi": [{"specie_id": lupo}]},                      # preda senza terreno
+        {**caccia, "passi": [{"specie_id": altra, "terreno_id": t}]},      # non nasce lì
         {**caccia, "passi": [{"abilita_id": None}]},                       # senza preda né durata
         {**caccia, "passi": []},                                           # nessun passo
-        {**caccia, "passi": [{"specie_id": 999999, "livello": 3}]},        # specie che non c'è
+        {**caccia, "passi": [{"specie_id": 999999, "terreno_id": t}]},     # specie che non c'è
         {**caccia, "contesto_id": 999999},                                 # contesto che non c'è
         {**caccia, "stop": [{"risorsa_id": 999999, "sotto_pct": 10}]},     # risorsa che non c'è
         {**caccia, "stop": [{"risorsa_id": _hp(), "sotto_pct": 100}]},     # percentuale fuori

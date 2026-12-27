@@ -88,6 +88,7 @@ SATELLITI = {
     "status_alla_scadenza": "status_id",
     "status_genitore": "status_id",
     "specie_statistica": "creatura_id",
+    "specie_mossa": "creatura_id",  # D706 (revisione 0172): che cosa preferisce usare
     "categoria_oggetto_genitore": "categoria_id",
     "oggetto_categoria": "oggetto_id",
     "oggetto_slot": "oggetto_id",
@@ -144,13 +145,14 @@ FUORI = frozenset((
     "regno", "regno_popolo", "regno_culto", "regno_mercato", "regno_cambio", "regno_relazione", "possedimento",
     "possedimento_misura", "possedimento_posizione", "vassallaggio", "seggio", "seggio_elettore", "rango",
     "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto", "istantanea",
-    "sessione_tavolo", "routine", "routine_passo", "routine_esito", "routine_esito_uso", "routine_esito_risorsa", "slot_grimorio", "incantesimo_visto",
+    "sessione_tavolo", "routine", "routine_passo", "routine_esito", "routine_esito_uso", "routine_esito_risorsa", "routine_esito_preda", "routine_esito_bottino", "slot_grimorio", "incantesimo_visto",
     "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
     "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo
     "tocco_tempo", "contatto_tempo", "evento_partecipante",  # D468–D474 (revisione 0108): stato del tempo asincrono
     "avviso_combinazione",  # D490 (revisione 0113): indica un regno, che è un'istanza (D329) come gli altri pezzi dei regni
     "novita_vista", "novita",  # D497 (revisione 0116): ciò che il giocatore ha visto e le sue novità, stato del tavolo
     "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
+    "terreno_caccia", "terreno_specie", "terreno_vinte",  # D707 (revisione 0172): dove nascono i mostri, dati del mondo
     "mezzo_viaggio", "distanza",  # D510 (revisione 0124): le strade fra i possedimenti, dati del mondo come loro
     "png_incontrato",  # D586 (revisione 0144): i PNG che un PG ha incontrato, stato del tavolo
     "ricordo",  # D587 (revisione 0145): ciò che un PG o un PNG ha visto, stato del tavolo

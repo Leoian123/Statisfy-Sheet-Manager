@@ -2,9 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, righeEsito, stopNuovo, testoFonti, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
 
+const CACCIA = { prede: [], bottino: [], scontro: null };
 const ORA = 3600, GIORNO = 86400;
 const studio: CorpoRoutine = { nome: "Studio", contesto_id: 4, stop: [{ risorsa_id: 2, sotto_pct: 40 }],
-  passi: [{ abilita_id: 7, specie_id: null, livello: null, oggetto_id: 9, durata_s: ORA }] };
+  passi: [{ abilita_id: 7, terreno_id: null, specie_id: null, oggetto_id: 9, durata_s: ORA }] };
 
 test("una routine letta e rimandata senza cambi è la stessa", () => {
   assert.deepEqual(corpoRoutine(bozzaRoutine(studio)), studio);
@@ -22,9 +23,11 @@ test("il modulo dice che cosa manca", () => {
 });
 
 test("un passo con una preda si conserva anche senza durata", () => {
-  const caccia = { ...studio, passi: [{ abilita_id: null, specie_id: 3, livello: 12, oggetto_id: null, durata_s: null }] };
+  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, durata_s: null }] };
   assert.deepEqual(corpoRoutine(bozzaRoutine(caccia)), caccia);
-  assert.match(quantiGiri(caccia.passi, ORA), /saltano/);
+  assert.match(quantiGiri(caccia.passi, ORA), /non nasce più/);
+  assert.equal(quantiGiri([{ ...caccia.passi[0], cerca_s: 600 }], ORA), "6 giri da 10 min.");
+  assert.match(corpoRoutine({ ...bozzaRoutine(studio), passi: [passoNuovo({ terreno_id: 0, specie_id: 0 })] }) as string, /che cosa caccia/);
 });
 
 test("D390: il nome è libero, il resto rimette in approvazione", () => {
@@ -63,7 +66,7 @@ test("D695: l'esito si legge una riga per cosa, con le risorse arrotondate e lo 
   const e = {
     id: 1, giri: 1, vissuto_s: 3600, contesto: { id: 1, nome: "Studio" }, usi: [{ abilita_id: 2, nome: "Vis", volte: 3 }],
     risorse: [{ risorsa_id: 3, nome: "MP", spesa: 12.54, prima: 40, dopo: 30.25 }, { risorsa_id: 4, nome: "HP", spesa: 0, prima: 5, dopo: 8 }],
-    stop: { risorsa_id: 3, nome: "MP", sotto_pct: 40 }, caduta: null,
+    stop: { risorsa_id: 3, nome: "MP", sotto_pct: 40 }, caduta: null, ...CACCIA,
   };
   const r = righeEsito(e);
   assert.match(r[0], /^Studio: 1 giro intero, .* di passi\.$/);
@@ -73,7 +76,7 @@ test("D695: l'esito si legge una riga per cosa, con le risorse arrotondate e lo 
 
 test("D699: il manuale finito e con che cosa ha studiato", () => {
   const stop = { nome: "Manuale", risorsa_id: null, sotto_pct: null, oggetto_id: 9, grado: 3 };
-  const e = { id: 1, giri: 0, vissuto_s: 0, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop, caduta: null };
+  const e = { id: 1, giri: 0, vissuto_s: 0, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop, caduta: null, ...CACCIA };
   assert.equal(righeEsito(e)[1], "Si è fermata: «Manuale» è finito, insegna fino al grado III.");
   assert.equal(testoFonti([{ nome: "Manuale", grado_max: 3 }, { nome: "Quaderno", grado_max: null }]),
     "con «Manuale», che insegna fino al grado III; con «Quaderno»");
@@ -81,8 +84,19 @@ test("D699: il manuale finito e con che cosa ha studiato", () => {
 });
 
 test("D703: chi cade, e perché", () => {
-  const e = { id: 1, giri: 0, vissuto_s: 72, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop: null };
-  const caduta = { status_id: 5, status: "Morso", oggetto_id: 9, oggetto: "Manuale" };
+  const e = { id: 1, giri: 0, vissuto_s: 72, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop: null, ...CACCIA };
+  const caduta = { status_id: 5, status: "Morso", oggetto_id: 9, oggetto: "Manuale", contro: null };
   assert.equal(righeEsito({ ...e, caduta })[1], "Resta a terra mentre studiava «Manuale»: «Morso».");
-  assert.equal(righeEsito({ ...e, caduta: { status_id: null, status: null, oggetto_id: null, oggetto: null } })[1], "Resta a terra.");
+  assert.equal(righeEsito({ ...e, caduta: { status_id: null, status: null, oggetto_id: null, oggetto: null, contro: null } })[1], "Resta a terra.");
+});
+
+test("D706: le prede, il bottino, lo scontro che passa al tavolo", () => {
+  const e = { id: 1, giri: 1, vissuto_s: 0, contesto: { id: 4, nome: "Caccia" }, usi: [], risorse: [], stop: null, caduta: null };
+  const preda = { specie_id: 3, nome: "Goblin", livello: 5, rarita: null, exp_pct: 0 };
+  assert.deepEqual(righeEsito({ ...e, scontro: { id: 9, nome: "Kelvin contro Goblin", finito: false }, bottino: [{ oggetto_id: 2, nome: "Cobalto", quantita: 4 }],
+    prede: [{ ...preda, finale: "vinta", quante: 11, exp_pct: 2.449 }, { ...preda, finale: "vinta", quante: 1 }, { ...preda, rarita: "Raro", finale: "al_tavolo", quante: 1 }] }).slice(1),
+  ["Goblin di livello 5: 11 vinte, +2,45% EXP.", "Goblin di livello 5: 1 vinta, niente EXP: è troppo debole per lui.",
+    "Goblin (Raro) di livello 5: 1 al tavolo.", "Bottino: 4 × Cobalto.", "«Kelvin contro Goblin»: si gioca al tavolo."]);
+  const caduta = { status_id: null, status: null, oggetto_id: null, oggetto: null, contro: "Goblin di livello 5" };
+  assert.equal(righeEsito({ ...e, ...CACCIA, caduta })[1], "Resta a terra contro Goblin di livello 5.");
 });

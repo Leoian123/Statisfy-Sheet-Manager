@@ -11,7 +11,7 @@ import { Win } from "./Win";
 
 const nf = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
 const ESITO: Record<Racconto["scontri"][number]["esito"], string> = {
-  vittoria: "good", sconfitta: "bad", chiuso: "muted", "in corso": "gold",
+  vittoria: "good", sconfitta: "bad", chiuso: "muted", "in corso": "gold", "in attesa": "warn",
 };
 
 export function RaccontoSessione({ pgId }: { pgId?: number | null }) {

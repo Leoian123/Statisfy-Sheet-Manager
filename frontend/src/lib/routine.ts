@@ -8,7 +8,7 @@ import { romano } from "./vocabolari.ts";
 type Routine = Risposte["Routine"];
 
 export interface PassoCorpo {
-  abilita_id: number | null; specie_id: number | null; livello: number | null; oggetto_id: number | null; durata_s: number | null;
+  abilita_id: number | null; terreno_id: number | null; specie_id: number | null; oggetto_id: number | null; durata_s: number | null;
 }
 export interface StopCorpo { risorsa_id: number; sotto_pct: number }
 export interface CorpoRoutine { nome: string; contesto_id: number; passi: PassoCorpo[]; stop: StopCorpo[] }
@@ -24,12 +24,12 @@ export interface BozzaRoutine { nome: string; contesto_id: number | null; passi:
 
 let prossima = 1;
 export const passoNuovo = (p: Partial<PassoCorpo> = {}): BozzaPasso =>
-  ({ k: prossima++, abilita_id: null, specie_id: null, livello: null, oggetto_id: null, durata_s: null, ...p });
+  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, durata_s: null, ...p });
 export const stopNuovo = (s?: StopCorpo): BozzaStop =>
   ({ k: prossima++, risorsa_id: s?.risorsa_id ?? null, pct: s ? String(s.sotto_pct) : "" });
 
 const soloPasso = (p: PassoCorpo): PassoCorpo =>
-  ({ abilita_id: p.abilita_id, specie_id: p.specie_id, livello: p.livello, oggetto_id: p.oggetto_id, durata_s: p.durata_s });
+  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, durata_s: p.durata_s });
 
 /** Ciò che una routine salvata è, come si manda. */
 export const corpoDi = (r: Routine): CorpoRoutine =>
@@ -50,6 +50,7 @@ export function corpoRoutine(b: BozzaRoutine): CorpoRoutine | string {
   const passi: PassoCorpo[] = [];
   for (const [i, p] of b.passi.entries()) {
     if (p.durata_s === undefined) return `Passo ${i + 1}: la durata non è scritta bene.`;
+    if (p.terreno_id === 0) return `Passo ${i + 1}: scegli che cosa caccia.`;
     if (p.durata_s === null && p.specie_id == null) return `Passo ${i + 1}: scrivi quanto dura.`;
     passi.push(soloPasso({ ...p, durata_s: p.durata_s }));
   }
@@ -75,14 +76,15 @@ export function cambiati(prima: CorpoRoutine, dopo: CorpoRoutine): Partial<Corpo
 }
 export const rende = (c: Partial<CorpoRoutine>): boolean => "contesto_id" in c || "passi" in c || "stop" in c;
 
-/** Quanto dura un giro dei passi che si vivono: quelli con una preda oggi saltano (D541). */
-export const giro = (passi: Pick<PassoCorpo, "specie_id" | "durata_s">[]): number =>
-  passi.reduce((s, p) => s + (p.specie_id == null ? p.durata_s ?? 0 : 0), 0);
+/** Un passo salvato: `cerca_s` = quanto ci vuole a trovare la sua preda (D706). */
+type PassoSalvato = Pick<PassoCorpo, "specie_id" | "durata_s"> & { cerca_s?: number | null };
+/** Quanto dura un giro dei passi: di una preda senza una durata, il tempo per trovarla. */
+export const giro = (passi: PassoSalvato[]): number => passi.reduce((s, p) => s + (p.durata_s ?? p.cerca_s ?? 0), 0);
 
 /** Che cosa succede in un blocco lungo `durata`: quanti giri ci stanno, o perché non ce ne sta uno intero. */
-export function quantiGiri(passi: Pick<PassoCorpo, "specie_id" | "durata_s">[], durata: number): string {
+export function quantiGiri(passi: PassoSalvato[], durata: number): string {
   const g = giro(passi);
-  if (!g) return "Nessun passo si può ancora vivere: quelli con una preda saltano.";
+  if (!g) return "La preda lì non nasce più: nessun passo si può vivere.";
   const n = Math.floor(durata / g);
   return n ? `${n} ${n === 1 ? "giro" : "giri"} da ${durataBreve(g)}.` : `Un giro dura ${durataBreve(g)}: in questo blocco non ci sta intero.`;
 }
@@ -118,6 +120,14 @@ export const STATO_ROUTINE: Record<Routine["stato"], { nome: string; chip: strin
 /** «12», «12,5»: una quantità di risorsa. */
 const quanta = (x: number): string => String(Math.round(x * 10) / 10).replace(".", ",");
 
+const FINALE: Record<Risposte["EsitoRoutinePreda"]["finale"], [string, string]> = {
+  vinta: ["vinta", "vinte"], fuggita: ["fuggita", "fuggite"], persa: ["lo ha battuto", "lo hanno battuto"], al_tavolo: ["al tavolo", "al tavolo"],
+};
+/** «Goblin minatore di livello 5: 11 vinte, +2,4% EXP.» */
+export const testoPreda = (p: Risposte["EsitoRoutinePreda"]): string =>
+  `${p.nome}${p.rarita ? ` (${p.rarita})` : ""} di livello ${p.livello}: ${p.quante} ${FINALE[p.finale][p.quante === 1 ? 0 : 1]}`
+  + (p.finale === "vinta" ? (p.exp_pct ? `, +${(Math.round(p.exp_pct * 100) / 100).toLocaleString("it-IT")}% EXP` : ", niente EXP: è troppo debole per lui") : "") + ".";
+
 /** D695: com'è andato un blocco vissuto, una riga per cosa. Le risorse spese e quelle cambiate col tempo. */
 export function righeEsito(e: Omit<Risposte["EsitoRoutine"], "avvisi" | "progresso">): string[] {
   const righe = [`${e.contesto.nome}: ${e.giri} ${e.giri === 1 ? "giro intero" : "giri interi"}${e.vissuto_s ? `, ${durataBreve(e.vissuto_s)} di passi` : ""}.`];
@@ -125,7 +135,10 @@ export function righeEsito(e: Omit<Risposte["EsitoRoutine"], "avvisi" | "progres
   for (const r of e.risorse) righe.push(`${r.nome}: ${r.spesa ? `spesi ${quanta(r.spesa)}, ` : ""}da ${quanta(r.prima)} a ${quanta(r.dopo)}.`);
   if (e.stop) righe.push(e.stop.grado != null ? `Si è fermata: «${e.stop.nome}» è finito, insegna fino al grado ${romano(e.stop.grado)}.`
     : `Si è fermata: ${e.stop.nome} sotto il ${e.stop.sotto_pct}%.`);
-  if (e.caduta) righe.push(`Resta a terra${e.caduta.oggetto ? ` mentre studiava «${e.caduta.oggetto}»` : ""}${e.caduta.status ? `: «${e.caduta.status}»` : ""}.`);
+  for (const p of e.prede) righe.push(testoPreda(p));
+  if (e.bottino.length) righe.push(`Bottino: ${e.bottino.map((b) => `${b.quantita} × ${b.nome}`).join(", ")}.`);
+  if (e.scontro) righe.push(`«${e.scontro.nome}»: ${e.scontro.finito ? "si è giocato al tavolo" : "si gioca al tavolo"}.`);
+  if (e.caduta) righe.push(`Resta a terra${e.caduta.contro ? ` contro ${e.caduta.contro}` : ""}${e.caduta.oggetto ? ` mentre studiava «${e.caduta.oggetto}»` : ""}${e.caduta.status ? `: «${e.caduta.status}»` : ""}.`);
   return righe;
 }
 

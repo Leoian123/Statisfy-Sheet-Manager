@@ -16,6 +16,7 @@ TIPI: dict[str, str] = {  # «tabella.colonna» → il tipo della voce
     "misura_modificatore.misura_id": "misura",
     "possedimento_misura.misura_id": "misura",
     "possedimento_posizione.piano_id": "piano",
+    "terreno_caccia.piano_id": "piano",
     "seggio.legge_id": "legge_successione",
     "appartenenza.esclusiva_tipo_id": "tipo_organizzazione",
     "requisito_ingresso.tipo_id": "tipo_organizzazione",

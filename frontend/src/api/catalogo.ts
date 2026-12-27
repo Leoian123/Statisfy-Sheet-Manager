@@ -112,6 +112,7 @@ export type SezBestiario = Risposte["SezBestiario"];
 export interface CreaturaCorpo {
   nome?: string; descrizione?: string | null; livello_base?: number | null; rarita?: string | null; alias?: string[];
   statistiche?: { statistica_id: number; base: number; crescita: number }[]; cavalcabile?: boolean; concessioni?: RigaConcessione[];
+  fugge_sotto_pct?: number | null; mosse?: { abilita_id: number; priorita: number }[];
 }
 
 const C = "/catalogo";

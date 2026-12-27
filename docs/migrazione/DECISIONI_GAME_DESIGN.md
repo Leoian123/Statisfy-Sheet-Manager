@@ -3672,6 +3672,7 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 > **Precisata da D702.** Per un libro il rendimento cala con quanto gli resta da insegnare, non con le ripetizioni.
 > **Precisata da D703.** Chi cade durante una routine resta a terra a quell'ora.
 > **Precisata da D706.** Una specie ripetuta rende meno per la differenza di livello, non per quante se ne sono vinte.
+> **Precisata da D707.** Che cosa si caccia e a che livello lo dice il terreno di caccia.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -3737,6 +3738,8 @@ L'autore (04/12), sul passo 7 dello studio del calendario ([STUDIO_CALENDARIO.md
 ---
 
 ## D390 — Le routine, passo R-1: che cosa torna in approvazione, i blocchi che si sovrappongono, il livello delle prede
+
+> **Precisata da D707.** Il livello delle prede lo dice il terreno di caccia, non più la routine.
 
 L'autore (04/12), sul passo R-1 dello studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -7481,6 +7484,24 @@ dopo tot farm ne appaia uno migliore con stats migliori come per lo scaling di r
 - **A forza di cacciare può comparirne una migliore**, con statistiche più alte come quelle di una rarità superiore.
 
 *Da precisare con l'autore:* come è fatto un terreno di caccia, come si riprende lo scontro, che cosa succede quando compare la preda migliore.
+
+> **Precisata da D707.** I tre punti qui sopra.
+
+---
+
+## D707 — Il terreno di caccia, lo scontro a metà e la preda migliore
+
+L'autore (27/12), sulle tre proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §9: «Va bene tutto ma considera questo: un terreno di caccia può essere anche in
+cocomitanza di un altro luogo d'interesse sulla stessa casella Tipo: Miniera di cobalto, terreno di caccia dei goblin minatori — Che cosa significa ciò? Che terreno di
+caccia è il luogo da cui origina lo spawn dei mob che infestano la zona, non un luogo d'interesse specifico». Precisa D381, D390 e D706.
+
+- **Un terreno di caccia è il punto da cui nascono i mostri che infestano una zona.** Non è un luogo d'interesse: può stare nella stessa casella di una miniera, e la
+  miniera resta una miniera.
+- **Dice che cosa ci nasce**: le specie, da che livello a che livello, e ogni quanto se ne trova una. La routine sceglie il terreno e la specie.
+- **Lo scontro lasciato a metà si riprende al tavolo com'era.** Se «Fermati se…» scatta mentre si combatte, il tempo del personaggio si ferma a quell'ora e lo
+  scontro si apre al tavolo, con la vita, gli status e le ricariche di tutti e due.
+- **La preda migliore è della stessa specie e dello stesso livello, con una rarità in più.** È più probabile a ogni preda vinta di quella specie in quel terreno, e si
+  riparte da zero quando compare. Quello scontro si gioca al tavolo.
 
 ---
 

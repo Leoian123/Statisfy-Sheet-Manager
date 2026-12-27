@@ -1,8 +1,11 @@
 /* Il modulo di una routine (D381, D390): il nome, che cosa fa il PG in quel tempo, i passi, quando si ferma. Lo usano
    la pagina Routine e la decisione del Master. Le scelte sono del PG: le abilità che il server dice usabili in
-   una routine, gli oggetti che porta, le sue risorse. Un passo con una preda si legge e si toglie, non si scrive: oggi salta (D541). */
+   una routine, gli oggetti che porta, le sue risorse, i terreni di caccia che conosce (D707; il Master: tutti). */
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../../api/client";
+import { terreniApi } from "../../api/terreni";
+import { useAuth } from "../../auth/AuthContext";
+import { testoSpecie } from "../../lib/terreni";
 import { routineApi, type ContestoRoutine } from "../../api/routine";
 import { passoNuovo, stopNuovo, type BozzaPasso, type BozzaRoutine, type ContenutoRoutine } from "../../lib/routine";
 import { durataBreve } from "../../lib/missioni";
@@ -11,34 +14,45 @@ import { SceltaRicerca, type Opzione } from "../SceltaRicerca";
 import "../../styles/missioni.css";
 import "../../styles/routine.css";
 
-export interface ScelteRoutine { contesti: ContestoRoutine[]; abilita: Opzione[]; oggetti: Opzione[]; risorse: { id: number; nome: string }[] }
+export interface ScelteRoutine { contesti: ContestoRoutine[]; /** senza una preda, e contro una preda (D706) */
+  abilita: Opzione[]; mosse: Opzione[]; prede: Opzione[]; oggetti: Opzione[]; risorse: { id: number; nome: string }[] }
+
+/** Che cosa si caccia e dove, in una scelta sola. */
+export const chiavePreda = (p: { terreno_id: number | null; specie_id: number | null }): string => (p.terreno_id == null ? "" : `${p.terreno_id}:${p.specie_id}`);
 
 export function useScelteRoutine(pgId: number | null): { scelte: ScelteRoutine | null; errore: string | null } {
+  const master = useAuth().user?.role === "master";
   const [scelte, setScelte] = useState<ScelteRoutine | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   useEffect(() => {
     if (pgId == null) return;
     let vivo = true;
     setScelte(null); setErrore(null);
-    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId)]).then(([c, a, pg]) => {
+    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId), master ? terreniApi.tutti() : terreniApi.delPg(pgId)]).then(([c, a, pg, t]) => {
+      const opz = (l: typeof a.abilita): Opzione[] => l.map((x) => ({ value: String(x.id), nome: x.nome, dettaglio: x.descrizione || undefined }));
       if (!vivo) return;
       const og = new Map<number, Opzione>();
       for (const x of pg.oggetti) og.set(x.oggetto_id, { value: String(x.oggetto_id), nome: x.nome, dettaglio: x.descrizione || undefined });
-      setScelte({ contesti: c.contesti, abilita: a.abilita.map((x) => ({ value: String(x.id), nome: x.nome, dettaglio: x.descrizione || undefined })), oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })) });
+      setScelte({ contesti: c.contesti, abilita: opz(a.abilita.filter((x) => !x.nemico)), mosse: opz(a.abilita.filter((x) => x.preda)),
+        prede: t.flatMap((y) => y.specie.map((s) => ({ value: `${y.id}:${s.specie_id}`, nome: `${s.nome} · ${y.nome}`, dettaglio: testoSpecie(s) }))), oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })) });
     }).catch((e) => { if (vivo) setErrore(errorText(e)); });
     return () => { vivo = false; };
-  }, [pgId]);
+  }, [pgId, master]);
   return { scelte, errore };
 }
 
-const nomeIn = (l: Opzione[], id: number | null, altro: string) => (id == null ? "" : l.find((x) => x.value === String(id))?.nome ?? altro);
+const nomeIn = (l: Opzione[], id: number | string | null, altro: string) => (id == null ? "" : l.find((x) => x.value === String(id))?.nome ?? altro);
 
 /** La voce già scelta resta fra le opzioni anche se il PG non ce l'ha più: si vede che c'è. */
-function conScelta(l: Opzione[], id: number | null, nome: string | undefined, altro: string): Opzione[] {
+function conScelta(l: Opzione[], id: number | string | null, nome: string | undefined, altro: string): Opzione[] {
   return id == null || l.some((x) => x.value === String(id)) ? l : [...l, { value: String(id), nome: nome ?? altro, dettaglio: altro }];
 }
 
-export type NomiPassi = { abilita: Map<number, string>; oggetti: Map<number, string> };
+/** Una caccia appena aggiunta, senza ancora la preda. */
+const NESSUNA = 0;
+const vuoto = (p: BozzaPasso) => p.abilita_id == null && p.specie_id == null && p.oggetto_id == null && p.durata_s == null;
+
+export type NomiPassi = { abilita: Map<number, string>; oggetti: Map<number, string>; prede: Map<string, string> };
 
 export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
   b: BozzaRoutine; set: (b: BozzaRoutine) => void; scelte: ScelteRoutine; disabled?: boolean; id: string;
@@ -71,7 +85,16 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
           <div key={p.k} className="rt-passo">
             <span className="xs muted mono rt-n">{i + 1}</span>
             {p.specie_id != null ? (
-              <span className="small rt-preda" title="Il combattimento delle routine non c'è ancora: questo passo si salta">Un passo con una preda di livello {p.livello}: per ora si salta</span>
+              <>
+                <SceltaRicerca label={`Passo ${i + 1}: che cosa caccia`} placeholder="Che cosa caccia…" value={p.terreno_id === NESSUNA ? "" : chiavePreda(p)}
+                  opzioni={p.specie_id === NESSUNA ? scelte.prede : conScelta(scelte.prede, chiavePreda(p), nomi?.prede.get(chiavePreda(p)), "Un terreno che non conosce")}
+                  onChange={(v) => { const [t, s] = v.split(":").map(Number); passo(p.k, { terreno_id: t, specie_id: s }); }} />
+                <SceltaRicerca label={`Passo ${i + 1}: come combatte`} vuota="Attacco base" value={p.abilita_id == null ? "" : String(p.abilita_id)}
+                  opzioni={conScelta(scelte.mosse, p.abilita_id, p.abilita_id == null ? undefined : nomi?.abilita.get(p.abilita_id), "Non la può usare in combattimento")}
+                  onChange={(v) => passo(p.k, { abilita_id: v ? Number(v) : null })} />
+                <span className="rt-durata" title="Vuoto: finché ne trova e ne affronta una"><label className="xs muted" htmlFor={`${id}-d${p.k}`}>per</label>
+                  <DurataCampo id={`${id}-d${p.k}`} valore={p.durata_s ?? null} placeholder="una" onChange={(s) => passo(p.k, { durata_s: s })} /></span>
+              </>
             ) : <>
               <SceltaRicerca label={`Passo ${i + 1}: abilità`} vuota="Nessuna abilità" value={p.abilita_id == null ? "" : String(p.abilita_id)}
                 opzioni={conScelta(scelte.abilita, p.abilita_id, p.abilita_id == null ? undefined : nomi?.abilita.get(p.abilita_id), "Non la può usare in una routine")}
@@ -88,10 +111,13 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
         ))}
         {scelte.abilita.length === 0 && <span className="hint">Il personaggio non ha abilità che si usano senza un nemico: un passo può essere solo tempo che passa.</span>}
         <button type="button" className="btn ghost xs rt-piu" disabled={b.passi.length >= 20} onClick={() => set({ ...b, passi: [...b.passi, passoNuovo()] })}>+ Passo</button>
+        {scelte.prede.length > 0 && <button type="button" className="btn ghost xs rt-piu" disabled={b.passi.length >= 20} title="Cerca una preda in un terreno di caccia e ci combatte"
+          onClick={() => set({ ...b, passi: [...b.passi.filter((p) => !vuoto(p)), passoNuovo({ terreno_id: NESSUNA, specie_id: NESSUNA })] })}>+ Caccia</button>}
       </fieldset>
       <fieldset className="rt-gruppo" disabled={disabled}>
         <legend className="label" title="Se una scatta, il resto del blocco è riposo">Si ferma se</legend>
         {b.stop.length === 0 && <span className="xs muted">Nessuna condizione: va avanti fino alla fine del blocco.</span>}
+        {b.stop.length > 0 && b.passi.some((p) => p.specie_id != null) && <span className="xs muted">Se scatta mentre combatte, lo scontro continua al tavolo.</span>}
         {b.stop.map((s, i) => (
           <div key={s.k} className="row rt-stop">
             <select className="input" aria-label={`Condizione ${i + 1}: risorsa`} value={s.risorsa_id ?? ""}
@@ -119,8 +145,8 @@ export function RigheRoutine({ c, scelte }: { c: ContenutoRoutine; scelte: Scelt
     <span className="small rq-pre"><span className="muted">Routine</span> {c.nome} · {scelte.contesti.find((x) => x.id === c.contesto_id)?.nome ?? "contesto archiviato"}</span>
     {c.passi.map((p, i) => (
       <span key={i} className="small rq-pre"><span className="muted">Passo {i + 1}</span> {[
-        nomeIn(scelte.abilita, p.abilita_id, "un'abilità che non può usare in una routine"),
-        p.specie_id != null ? `una preda di livello ${p.livello}` : "",
+        nomeIn(p.terreno_id != null ? scelte.mosse : scelte.abilita, p.abilita_id, "un'abilità che non può usare in una routine"),
+        p.terreno_id != null ? `a caccia di ${nomeIn(scelte.prede, chiavePreda(p), "una preda in un terreno che non conosce")}` : "",
         p.oggetto_id != null ? `con ${nomeIn(scelte.oggetti, p.oggetto_id, "un oggetto che non porta con sé")}` : "",
         p.durata_s != null ? `per ${durataBreve(p.durata_s)}` : ""].filter(Boolean).join(" ")}</span>
     ))}

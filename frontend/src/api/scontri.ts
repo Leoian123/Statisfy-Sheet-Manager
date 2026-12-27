@@ -105,6 +105,9 @@ export const battleApi = {
     const q = [come ? `come=${encodeURIComponent(come)}` : "", guardaPg != null ? `guarda_pg=${guardaPg}` : ""].filter(Boolean).join("&");
     return request<Risposte["ScontriAttivoEsito"]>("GET", `/scontri/attivo${q ? `?${q}` : ""}`);
   },
+  /** D706: gli scontri nati nelle routine che aspettano il tavolo libero (solo il Master). */
+  inAttesa: () => request<Risposte["ScontroInAttesa"][]>("GET", "/scontri/in-attesa"),
+  riprendi: (id: number) => request<Battle>("POST", `/scontri/${enc(id)}/riprendi`),
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
   start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; png?: PngScontro[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),

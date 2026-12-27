@@ -211,11 +211,7 @@ STAT_SCONTRO = rules.STAT_SCONTRO
 valori_scheda = rules.valori_scheda
 uso_azione = G.uso_azione  # il paradigma e le passive con condizione d'uso, per chi agisce (D100, D112)
 creature_combatants = PM.creature_da_righe  # le creature di un incontro (lo stesso costruttore del nucleo)
-PREFISSO_CID = {"pg": "p", "npc": "g"}  # l'id nello stato: p<id> per un PG, g<id> per un PNG
-
-
-def cid_di(p) -> str:
-    return f"{PREFISSO_CID[PM.tipo_di(p)]}{PT.volto(p).id}"  # D590: la personalità con cui è entrato
+cid_di = PM.cid_di  # l'id nello stato
 
 
 def entra(db: Session, p) -> tuple[dict, PM.Caricato]:
@@ -746,6 +742,34 @@ def active(come: str | None = Come, guarda_pg: int | None = None, user: User = D
         return {"scontro": out(s, user, db, come=come, guarda_pg=guarda_pg, state=stato_fresco(db, s))}
     finally:
         db.rollback()  # una lettura: nulla di ciò che il nucleo ha toccato rileggendo resta in sessione
+
+
+def _in_attesa(db: Session) -> list[Scontro]:
+    return list(db.scalars(select(Scontro).where(Scontro.active.is_(False), Scontro.closed_at.is_(None))
+                           .order_by(Scontro.id)))
+
+
+@router.get("/in-attesa", dependencies=[Depends(require_master)], responses=RISP.forma(list[RISP.ScontroInAttesa]))
+def in_attesa(db: Session = Depends(get_db)):
+    """D706: gli scontri passati dalle routine al tavolo mentre ce n'era un altro in corso."""
+    return [{"id": s.id, "nome": s.name, "ora_inizio": s.ora_inizio,
+             "calendario": tempo.calendario(db, s.ora_inizio)["testo"] if s.ora_inizio is not None else None}
+            for s in _in_attesa(db)]
+
+
+@router.post("/{sid}/riprendi", responses=RISP.forma(RISP.Battle))
+def riprendi(sid: int, user: User = Depends(require_master), db: Session = Depends(get_db)):
+    """D706: uno scontro in attesa va al tavolo, com'era quando la routine si è fermata."""
+    s = _get(db, sid)
+    if _active(db):
+        raise HTTPException(409, "C'è già uno scontro in corso: chiudilo prima di riprendere questo.")
+    if s.closed_at is not None:
+        raise HTTPException(409, "Lo scontro è già chiuso.")
+    s.active = True
+    s.sessione_id = sessioni.id_di(db, sessioni.corrente(db))  # si gioca in questa sessione
+    db.commit()
+    db.refresh(s)
+    return out(s, user, db)
 
 
 @router.post("", responses=RISP.forma(RISP.Battle))

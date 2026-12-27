@@ -23,6 +23,8 @@
   "bottino_materiali_min": 0.5,
   "bottino_scellini_max": 19.0,
   "bottino_tiri_max": 6.0,
+  "caccia_migliore_per_vinta": 0.1,
+  "caccia_round_max": 100.0,
   "colpire_massimo": 95.0,
   "colpire_minimo": 5.0,
   "commercio_margine_base": 20.0,
@@ -10941,7 +10943,8 @@
      "nome": "Comune",
      "id": 817
     },
-    "taglia": "Robusta"
+    "taglia": "Robusta",
+    "fugge_sotto_pct": null
    },
    "righe": {
     "concessione": [
@@ -10997,7 +11000,8 @@
      "nome": "Comune",
      "id": 817
     },
-    "taglia": "Normale"
+    "taglia": "Normale",
+    "fugge_sotto_pct": null
    },
    "righe": {
     "voce_etichetta": [
@@ -11026,7 +11030,8 @@
      "nome": "Comune",
      "id": 817
     },
-    "taglia": "Fragile"
+    "taglia": "Fragile",
+    "fugge_sotto_pct": null
    },
    "righe": {
     "concessione": [
@@ -11101,7 +11106,8 @@
      "nome": "Comune",
      "id": 817
     },
-    "taglia": "Robusta"
+    "taglia": "Robusta",
+    "fugge_sotto_pct": null
    },
    "righe": {
     "concessione": [
@@ -11157,7 +11163,8 @@
      "nome": "Comune",
      "id": 817
     },
-    "taglia": "Normale"
+    "taglia": "Normale",
+    "fugge_sotto_pct": null
    },
    "righe": {
     "concessione": [
@@ -11213,7 +11220,8 @@
      "nome": "Comune",
      "id": 817
     },
-    "taglia": "Fragile"
+    "taglia": "Fragile",
+    "fugge_sotto_pct": null
    },
    "righe": {
     "concessione": [

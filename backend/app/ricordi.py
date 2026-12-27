@@ -36,7 +36,7 @@ from .accesso import per_id
 from .mech import STAT_DIFESE
 from .models import (_FONTI_RICORDO, Character, Innesco, Legame, Missione, MissioneFinale, MissioneObiettivo, Npc,
                      OggettoParte, PngAlias, Possedimento, PossedimentoPosizione, Regno, RegnoEvento, RegnoRelazione, ReputazioneEvento,
-                     Ricordo, Scontro, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Voce)
+                     Ricordo, Scontro, Seggio, SegretoLegame, StatusIstanza, TerrenoCaccia, Vassallaggio, Voce)
 
 SCONTRO, GESTO, MASTER, ALTRI, ARCHIVIO = _FONTI_RICORDO
 COME = {SCONTRO: "in uno scontro", GESTO: "in un gesto", MASTER: "mostrato dal Master", ALTRI: "saputo da un altro",
@@ -354,6 +354,8 @@ def esistenza(db: Session, nomi: png_nomi.Nomi, dat: Any) -> tuple[str, int, str
         t = "Qualcosa deve accadere"
     elif isinstance(dat, Regno):
         t = "Un'organizzazione che non si mostra"
+    elif isinstance(dat, TerrenoCaccia):
+        t = "Un posto da cui nascono i mostri della zona"
     elif isinstance(dat, OggettoParte):
         t = f"Altro da leggere su «{catalogo.nome(db, dat.oggetto_id)}»"
     else:

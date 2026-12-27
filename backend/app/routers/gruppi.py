@@ -83,7 +83,7 @@ def _elenco(db: Session, **extra) -> dict:
     pg = db.scalars(select(Character).order_by(Character.id))
     png = db.scalars(select(Npc).order_by(Npc.id))
     # i comprimari senza nome di uno scontro finito non si propongono: resta chi ha un nome suo, un padrone, o non è di uno scontro
-    finito = select(Scontro.id).where(Scontro.active.is_(False))
+    finito = select(Scontro.id).where(Scontro.closed_at.is_not(None))
     es = db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True),
                                                   or_(CreaturaIstanza.nome.is_not(None), CreaturaIstanza.id.in_(famigli.tutti_i_legati(db)),
                                                       CreaturaIstanza.scontro_id.is_(None),

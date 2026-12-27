@@ -22,8 +22,8 @@ from . import calendario as CAL
 from . import catalogo
 from . import routine as R
 from . import visione as V
-from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, RoutineEsitoRisorsa, RoutineEsitoUso,
-                     Ticket)
+from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, RoutineEsitoBottino, RoutineEsitoPreda,
+                     RoutineEsitoRisorsa, RoutineEsitoUso, Scontro, Ticket)
 
 
 def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: dict) -> RoutineEsito:
@@ -45,6 +45,10 @@ def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: 
             volte[ist.abilita_id] = volte.get(ist.abilita_id, 0) + n
     riga.usi = [RoutineEsitoUso(abilita_id=a, volte=n) for a, n in sorted(volte.items())]
     riga.risorse = [RoutineEsitoRisorsa(**x) for x in e["risorse"]]
+    riga.prede = [RoutineEsitoPreda(specie_id=s, livello=lv, rarita_id=rar, finale=f, quante=n, exp_pct=round(exp, 6))
+                  for (s, lv, rar, f), (n, exp) in sorted(e["prede"].items(), key=lambda x: (x[0][3] != "vinta", x[0][:2]))]
+    riga.bottino = [RoutineEsitoBottino(oggetto_id=o, quantita=n) for o, n in sorted(e["bottino"].items())]
+    riga.scontro_id = e["scontro"].id if e["scontro"] is not None else None
     db.add(riga)
     db.flush()
     return riga
@@ -69,6 +73,8 @@ def _progresso(db: Session, e: RoutineEsito) -> dict | None:
 def api(db: Session, e: RoutineEsito, *, suo: bool) -> dict:
     """Com'è andata. `suo`: chi legge è il giocatore del PG o il Master, e ha anche gli avvisi e il progresso."""
     nome = lambda vid: catalogo.nome(db, vid) or ""  # noqa: E731
+    persa = next((x for x in e.prede if x.finale == "persa"), None)
+    s = db.get(Scontro, e.scontro_id) if e.scontro_id is not None else None
     out = {"id": e.id, "giri": e.giri, "vissuto_s": e.vissuto_s,
            "contesto": {"id": e.contesto_id, "nome": nome(e.contesto_id)},
            "usi": [{"abilita_id": u.abilita_id, "nome": nome(u.abilita_id), "volte": u.volte} for u in e.usi],
@@ -79,7 +85,13 @@ def api(db: Session, e: RoutineEsito, *, suo: bool) -> dict:
             "sotto_pct": e.stop_pct, "oggetto_id": e.stop_oggetto_id, "grado": e.stop_grado},
            "caduta": None if not e.caduto else
            {"status_id": e.caduto_status_id, "status": nome(e.caduto_status_id) or None,
-            "oggetto_id": e.caduto_oggetto_id, "oggetto": nome(e.caduto_oggetto_id) or None}}
+            "oggetto_id": e.caduto_oggetto_id, "oggetto": nome(e.caduto_oggetto_id) or None,
+            "contro": f"{nome(persa.specie_id)} di livello {persa.livello}" if persa is not None else None},
+           "prede": [{"specie_id": x.specie_id, "nome": nome(x.specie_id), "livello": x.livello,
+                      "rarita": nome(x.rarita_id) or None, "finale": x.finale, "quante": x.quante, "exp_pct": x.exp_pct}
+                     for x in e.prede],
+           "bottino": [{"oggetto_id": x.oggetto_id, "nome": nome(x.oggetto_id), "quantita": x.quantita} for x in e.bottino],
+           "scontro": {"id": s.id, "nome": s.name, "finito": s.closed_at is not None} if s is not None else None}
     if suo:
         out |= {"avvisi": list(e.avvisi), "progresso": _progresso(db, e)}
     return out

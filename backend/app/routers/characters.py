@@ -31,15 +31,7 @@ def set_json(c: Character, field: str, value) -> None:
     flag_modified(c, field)
 
 
-def tidy(v):
-    """Converte i float interi in int (2410.0 → 2410), ricorsivamente."""
-    if isinstance(v, float):
-        return rules.clean(v)
-    if isinstance(v, dict):
-        return {k: tidy(x) for k, x in v.items()}
-    if isinstance(v, list):
-        return [tidy(x) for x in v]
-    return v
+tidy = rules.tidy
 
 
 def save(db: Session, c: Character, user: User | None = None) -> dict:

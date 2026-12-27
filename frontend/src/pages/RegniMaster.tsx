@@ -13,6 +13,7 @@ import { AllaCreazioneVista } from "../components/regni/AvvisiCombinazione";
 import { PezziVista } from "../components/regni/Catalogo";
 import { Storia, useDati } from "../components/regni/Comuni";
 import { PossedimentiVista } from "../components/regni/Possedimenti";
+import { TerreniVista } from "../components/regni/Terreni";
 import { NuovoRegno, SchedaRegno } from "../components/regni/Regno";
 import { VassallaggiVista } from "../components/regni/Vassallaggi";
 import { InlineError, Loading } from "../components/Status";
@@ -21,11 +22,12 @@ import { Win } from "../components/Win";
 import "../styles/abilita.css";
 import "../styles/missioni.css";
 import "../styles/regniMaster.css";
+import "../styles/routine.css";
 import { useGuardaCome } from "../lib/guardaCome";
 import { Regni } from "./Regni";
 
-type Vista = "regni" | "creazione" | "possedimenti" | "vassallaggi" | "pezzi" | "storia";
-const VISTE: Vista[] = ["regni", "creazione", "possedimenti", "vassallaggi", "pezzi", "storia"];
+type Vista = "regni" | "creazione" | "possedimenti" | "terreni" | "vassallaggi" | "pezzi" | "storia";
+const VISTE: Vista[] = ["regni", "creazione", "possedimenti", "terreni", "vassallaggi", "pezzi", "storia"];
 
 /** D354 passo 5: il Master che «guarda come» un PG vede i regni come li vede lui (la pagina del giocatore). */
 export function RegniMaster() {
@@ -64,6 +66,7 @@ function RegniEditor() {
           { key: "regni", label: "Regni", count: attivi },
           { key: "creazione", label: "Alla creazione" },
           { key: "possedimenti", label: "Possedimenti" },
+          { key: "terreni", label: "Terreni di caccia" },
           { key: "vassallaggi", label: "Vassallaggi" },
           { key: "pezzi", label: "Pezzi e moneta" },
           { key: "storia", label: "Storia" },
@@ -111,6 +114,7 @@ function RegniEditor() {
         {vista === "possedimenti" && (
           <PossedimentiVista dati={dati} tit={tit} pid={p} onPezzi={ricarica} onTit={(k) => vai({ vista, tit: k })} onApri={(x) => vai({ vista, tit, p: x })} />
         )}
+        {vista === "terreni" && <TerreniVista dati={dati} tid={p} onApri={(x) => vai({ vista, p: x })} />}
         {vista === "vassallaggi" && <VassallaggiVista dati={dati} onCambiato={cambiato} />}
         {vista === "pezzi" && <PezziVista dati={dati} onCambiato={ricarica} />}
         {vista === "storia" && <StoriaVista dati={dati} />}

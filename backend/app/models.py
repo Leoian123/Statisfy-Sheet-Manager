@@ -1109,7 +1109,9 @@ class Creatura(ConRarita, Base):
     definiti. `rarita` è la chiave del vocabolario chiuso (passo 9). Solo app/creature.py la legge e la scrive."""
     __tablename__ = "creatura"
     __table_args__ = (CheckConstraint("livello_base IS NULL OR livello_base >= 0", name="livello_base"),
-                      CheckConstraint("taglia IS NULL OR " + _in("taglia", _TAGLIE), name="taglia"))
+                      CheckConstraint("taglia IS NULL OR " + _in("taglia", _TAGLIE), name="taglia"),
+                      CheckConstraint("fugge_sotto_pct IS NULL OR (fugge_sotto_pct >= 1 AND fugge_sotto_pct <= 99)",
+                                      name="fugge_sotto_pct"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None)  # D464
@@ -1118,7 +1120,19 @@ class Creatura(ConRarita, Base):
     # D407 (revisione 0100): la taglia che la specie propone a una riga di creature, come livello e rarità (D68);
     # vuota = non definita (la riga resta «Normale»)
     taglia: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    # D706 (revisione 0172): sotto quale parte della vita, in %, un suo esemplare scappa; vuota = combatte fino alla fine
+    fugge_sotto_pct: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class SpecieMossa(Base):
+    """**Quanto una specie preferisce una sua mossa** (D706, revisione 0172): fra le abilità pronte che può pagare un suo
+    esemplare usa quella con la `priorita` più alta. Un'abilità senza riga vale 0. Solo app/creature.py la scrive."""
+    __tablename__ = "specie_mossa"
+    __table_args__ = (CheckConstraint("priorita > 0", name="priorita"),)
+    creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id", ondelete="CASCADE"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    priorita: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class SpecieStatistica(Base):
@@ -1136,7 +1150,7 @@ class SpecieStatistica(Base):
     crescita: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
 
 
-class CreaturaIstanza(Base):
+class CreaturaIstanza(ConRarita, Base):
     """Il singolo esemplare di una creatura: un portatore come un PG (D19). Nasce quando entra in uno scontro
     (`scontro_id` = l'ultimo scontro in cui è entrato) o quando si avvia l'incontro della Forgia da cui viene
     (`incontro_id`, D234); i suoi PV stanno in `pg_risorsa` e i suoi status in `status_istanza`, con `portatore_id`.
@@ -1162,6 +1176,8 @@ class CreaturaIstanza(Base):
     # D376 (revisione 0084): il possedimento-stalla a cui il pet è affidato; vuoto = con il padrone
     stalla_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
+    # D706, D707 (revisione 0172): la rarità di questo esemplare, se non è quella della sua specie (la preda migliore)
+    rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None)
     creatura: Mapped[Creatura] = relationship(lazy="joined")
 
     @property
@@ -3570,6 +3586,53 @@ class PossedimentoPosizione(Base):
     a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+class TerrenoCaccia(Base):
+    """**Un terreno di caccia** (D707, revisione 0172): il punto da cui nascono i mostri che infestano una zona. Non è un
+    luogo d'interesse: ha una posizione sua, che può essere la stessa casella di una miniera o di un villaggio. Che cosa
+    ci nasce sta in `TerrenoSpecie`. Chi lo conosce lo dice la visione. Solo app/terreni.py lo scrive."""
+    __tablename__ = "terreno_caccia"
+    __table_args__ = (CheckConstraint("(piano_id IS NULL) = (x IS NULL) AND (x IS NULL) = (y IS NULL)", name="posizione"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    descrizione: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    piano_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    x: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    y: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    creato_at: Mapped[str] = istante()
+    specie: Mapped[list["TerrenoSpecie"]] = relationship(order_by="TerrenoSpecie.creatura_id",
+                                                         cascade="all, delete-orphan", passive_deletes=True)
+
+    def riga(self, specie_id: int) -> "TerrenoSpecie | None":
+        """Come ci nasce quella specie; None se non ci nasce."""
+        return next((s for s in self.specie if s.creatura_id == specie_id), None)
+
+
+class TerrenoSpecie(Base):
+    """Che cosa nasce in un terreno di caccia (D707, revisione 0172): una specie, fra che livelli, e ogni quanto se ne
+    trova un esemplare, in secondi di gioco."""
+    __tablename__ = "terreno_specie"
+    __table_args__ = (CheckConstraint("livello_da >= 1 AND livello_a >= livello_da", name="livelli"),
+                      CheckConstraint("ogni_s >= 1", name="ogni_s"))
+    terreno_id: Mapped[int] = mapped_column(ForeignKey("terreno_caccia.id", ondelete="CASCADE"), primary_key=True)
+    creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id"), primary_key=True, index=True)
+    livello_da: Mapped[int] = mapped_column(Integer, nullable=False)
+    livello_a: Mapped[int] = mapped_column(Integer, nullable=False)
+    ogni_s: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class TerrenoVinte(Base):
+    """Quante prede di una specie un PG ha vinto in un terreno da quando gliene è apparsa una migliore (D706, D707;
+    revisione 0172): più sono, più è probabile che ne appaia un'altra. Solo app/terreni.py la scrive."""
+    __tablename__ = "terreno_vinte"
+    __table_args__ = (CheckConstraint("quante >= 0", name="quante"),)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), primary_key=True)
+    terreno_id: Mapped[int] = mapped_column(ForeignKey("terreno_caccia.id", ondelete="CASCADE"), primary_key=True,
+                                            index=True)
+    creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id"), primary_key=True, index=True)
+    quante: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
 class MezzoViaggio(Base):
     """**Un mezzo di viaggio** (D510; revisione 0124): a piedi, a cavallo, in nave… Un dato del mondo scritto dal
     Master; le distanze lo indicano per id. Nessuna velocità: le regole non ne hanno."""
@@ -4030,7 +4093,8 @@ class Visione(Base):
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
                         "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
                         "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) "
-                        "+ (di_identita_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_identita_id IS NOT NULL) + (di_possedimento_id IS NOT NULL) "
+                        "+ (di_terreno_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", (*_CAMPI_VISIONE, *_CAMPI_LUOGO[1:])), name="campo"),
         CheckConstraint("dal >= 0 AND (al IS NULL OR al > dal)", name="periodo"),
         UniqueConstraint("chiave", "dal", name="uq_visione_chiave_dal"),
@@ -4093,6 +4157,9 @@ class Visione(Base):
     # D595 (revisione 0148): un luogo; il campo dice quale parte
     di_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
                                                            nullable=True, default=None, index=True)
+    # D707 (revisione 0172): un terreno di caccia (nulla, esiste o esatto)
+    di_terreno_id: Mapped[int | None] = mapped_column(ForeignKey("terreno_caccia.id", ondelete="CASCADE"), nullable=True,
+                                                      default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     # D592 (revisione 0147): da quando e fino a quando vale
@@ -4135,7 +4202,8 @@ class Ricordo(Base):
                         "+ (di_posizione_id IS NOT NULL) "
                         "+ (di_regno_id IS NOT NULL) "
                         "+ (di_parte_id IS NOT NULL) "
-                        "+ (di_possedimento_id IS NOT NULL) <= 1", name="dato"),
+                        "+ (di_possedimento_id IS NOT NULL) "
+                        "+ (di_terreno_id IS NOT NULL) <= 1", name="dato"),
         CheckConstraint(_in("campo", (*_CAMPI_VISIONE, *_CAMPI_LUOGO[1:])), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_RICORDO), name="fonte"),
         CheckConstraint(f"grado >= 1 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
@@ -4181,6 +4249,8 @@ class Ricordo(Base):
                                                     default=None, index=True)
     di_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
                                                            nullable=True, default=None, index=True)
+    di_terreno_id: Mapped[int | None] = mapped_column(ForeignKey("terreno_caccia.id", ondelete="SET NULL"), nullable=True,
+                                                      default=None, index=True)  # D707 (revisione 0172)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     nome: Mapped[str] = mapped_column(String(250), nullable=False)
@@ -4463,16 +4533,15 @@ class Routine(Base):
 
 class RoutinePasso(Base):
     """**Un passo del ciclo di una routine** (D381, D390; revisione 0094): un gesto (D224). `abilita_id` = l'abilità
-    che il PG usa (vuota: solo il tempo che passa nel contesto, es. meditare); `specie_id` e `livello` = la preda, un
-    esemplare vero di quella specie a quel livello (finché non c'è la mappa lo scrive la routine); `oggetto_id` = la
-    fonte (un manuale); `durata_s` = quanto dura il passo (senza preda è obbligatoria: con una preda la dà lo scambio
-    di colpi)."""
+    che il PG usa (vuota: solo il tempo che passa nel contesto, es. meditare; con una preda, l'attacco base);
+    `terreno_id` e `specie_id` = la preda: un esemplare vero di quella specie, cercato in quel terreno di caccia, che ne
+    dice il livello e ogni quanto se ne trova (D707); `oggetto_id` = la fonte (un manuale); `durata_s` = quanto dura il
+    passo (senza preda è obbligatoria: con una preda è per quanto si caccia, e vuota vuol dire una preda sola)."""
     __tablename__ = "routine_passo"
     __table_args__ = (
         UniqueConstraint("routine_id", "ordine"),
         CheckConstraint("ordine >= 0", name="ordine"),
-        CheckConstraint("(specie_id IS NULL) = (livello IS NULL)", name="preda"),
-        CheckConstraint("livello IS NULL OR livello >= 1", name="livello"),
+        CheckConstraint("(specie_id IS NULL) = (terreno_id IS NULL)", name="preda"),
         CheckConstraint("durata_s IS NULL OR durata_s > 0", name="durata_s"),
         CheckConstraint("durata_s IS NOT NULL OR specie_id IS NOT NULL", name="quanto_dura"),
         {"sqlite_autoincrement": True})
@@ -4483,7 +4552,8 @@ class RoutinePasso(Base):
                                                    index=True)
     specie_id: Mapped[int | None] = mapped_column(ForeignKey("creatura.voce_id"), nullable=True, default=None,
                                                   index=True)
-    livello: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    terreno_id: Mapped[int | None] = mapped_column(ForeignKey("terreno_caccia.id"), nullable=True, default=None,
+                                                   index=True)
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                    index=True)
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -4496,7 +4566,9 @@ class RoutineEsito(Base):
     routine o il suo innesco non ci sono più. `innesco_id` = quando era in programma: su di lui sta la visione di chi la
     conosce. `richiesta_id` = la richiesta di progresso del salto. `caduto` (D703, revisione 0170): il PG è arrivato a
     terra e `fine` è l'ora in cui è successo; `caduto_status_id` = lo status che gli ha tolto più vita,
-    `caduto_oggetto_id` = l'oggetto che stava studiando. Solo app/routine_esiti.py la scrive."""
+    `caduto_oggetto_id` = l'oggetto che stava studiando. Con le prede incontrate (`RoutineEsitoPreda`) e ciò che portavano
+    (`RoutineEsitoBottino`); `scontro_id` = lo scontro che si è aperto al tavolo e ha fermato la routine (D706, revisione
+    0172). Solo app/routine_esiti.py la scrive."""
     __tablename__ = "routine_esito"
     __table_args__ = (
         CheckConstraint("inizio >= 0 AND fine > inizio", name="periodo"),
@@ -4532,7 +4604,13 @@ class RoutineEsito(Base):
                                                          index=True)
     caduto_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                           index=True)
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
     avvisi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    prede: Mapped[list["RoutineEsitoPreda"]] = relationship(order_by="RoutineEsitoPreda.id",
+                                                            cascade="all, delete-orphan", passive_deletes=True)
+    bottino: Mapped[list["RoutineEsitoBottino"]] = relationship(order_by="RoutineEsitoBottino.oggetto_id",
+                                                                cascade="all, delete-orphan", passive_deletes=True)
     usi: Mapped[list["RoutineEsitoUso"]] = relationship(order_by="RoutineEsitoUso.abilita_id",
                                                         cascade="all, delete-orphan", passive_deletes=True)
     risorse: Mapped[list["RoutineEsitoRisorsa"]] = relationship(order_by="RoutineEsitoRisorsa.risorsa_id",
@@ -4558,6 +4636,35 @@ class RoutineEsitoRisorsa(Base):
     spesa: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     prima: Mapped[float] = mapped_column(Float, nullable=False)
     dopo: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+_FINALI_PREDA = ("vinta", "fuggita", "persa", "al_tavolo")
+
+
+class RoutineEsitoPreda(Base):
+    """Le prede incontrate in un blocco di routine (D706, revisione 0172): di che specie, livello e rarità, com'è finita e
+    quante. `finale`: `vinta`, `fuggita`, `persa` (il PG è caduto) o `al_tavolo` (lo scontro si gioca al tavolo).
+    `exp_pct` = l'EXP che hanno dato tutte insieme."""
+    __tablename__ = "routine_esito_preda"
+    __table_args__ = (CheckConstraint(_in("finale", _FINALI_PREDA), name="finale"),
+                      CheckConstraint("quante >= 1 AND exp_pct >= 0", name="quante"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    esito_id: Mapped[int] = mapped_column(ForeignKey("routine_esito.id", ondelete="CASCADE"), index=True)
+    specie_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id"), index=True)
+    livello: Mapped[int] = mapped_column(Integer, nullable=False)
+    rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None)
+    finale: Mapped[str] = mapped_column(String(12), nullable=False)
+    quante: Mapped[int] = mapped_column(Integer, nullable=False)
+    exp_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+
+
+class RoutineEsitoBottino(Base):
+    """Ciò che portavano le prede vinte in un blocco di routine (D706, revisione 0172), finito nella borsa del PG."""
+    __tablename__ = "routine_esito_bottino"
+    __table_args__ = (CheckConstraint("quantita >= 1", name="quantita"),)
+    esito_id: Mapped[int] = mapped_column(ForeignKey("routine_esito.id", ondelete="CASCADE"), primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), primary_key=True, index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class NovitaVista(Base):

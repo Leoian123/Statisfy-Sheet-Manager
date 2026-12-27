@@ -308,6 +308,15 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     return out
 
 
+def vissuto_altrove(db: Session, pg: Character, secondi: int) -> None:
+    """**Un PG ha vissuto `secondi` senza `avanza_tempo`** (D706: il combattimento di una routine, dove i turni li fa passare il
+    motore): quel tempo non si rivive. Il suo presente lo fa avanzare chi chiama."""
+    riga = _riga(db, pg)
+    if riga is not None:
+        riga.ora = max(riga.ora, ora_di_gioco(db)) + secondi
+        _visti(db)[_chiave(pg)] = None
+
+
 def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int, fermati: Fermati | None = None) -> list[dict]:
     out = []
     for p in portatori:

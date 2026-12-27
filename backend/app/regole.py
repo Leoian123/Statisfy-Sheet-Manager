@@ -556,6 +556,13 @@ STUDIO: dict[str, tuple] = {
                      "Quanta Comprensione dà ogni grado nell'abilità di cui parla il libro (A35)"),
     "studio_punti_ora": (1.0, 0.0, 1000.0, "Studio: punti in un'ora",
                          "Quanti punti di progresso si propongono per un'ora di studio a chi capisce tutto e parte da zero (A35)"),
+}# D706, D707: le prede delle routine. (seme, minimo, massimo, nome, descrizione)
+CACCIA: dict[str, tuple] = {
+    "caccia_migliore_per_vinta": (0.1, 0.0, 100.0, "Caccia: quanto si avvicina la preda migliore",
+                                  "Di quanto sale, in punti percentuali, la probabilità di incontrare una preda di una rarità "
+                                  "in più per ogni preda di quella specie già vinta in quel terreno; quando appare si riparte da zero"),
+    "caccia_round_max": (100.0, 1.0, 10000.0, "Caccia: round al massimo",
+                         "Dopo quanti round una preda di una routine se ne va, se nessuno dei due ha avuto la meglio"),
 }
 
 REGOLE: dict[str, dict] = {
@@ -670,6 +677,8 @@ REGOLE: dict[str, dict] = {
        for k, (v, mn, mx, nome, descr) in LAVORO.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + "."}
        for k, (v, mn, mx, nome, descr) in STUDIO.items()},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + "."}
+       for k, (v, mn, mx, nome, descr) in CACCIA.items()},
 }
 
 

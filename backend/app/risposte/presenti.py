@@ -121,11 +121,19 @@ class RecuperoBlocco(Forma):
     avvisi: list[str]
 
 
+class RecuperoScontro(Forma):
+    """D706: lo scontro di una routine che è passato al tavolo"""
+    id: int
+    nome: str
+    attivo: bool = campo("aperto adesso; no = aspetta che finisca quello al tavolo")
+
+
 class RecuperoEsito(Forma):
     pg_id: int
     da: int
     a: int = campo("dove è arrivato il presente del PG")
     caduta: str | None = campo("se è caduto durante una routine: il salto si è fermato lì (D703)")
+    scontro: RecuperoScontro | None = campo("se uno scontro è passato al tavolo: il salto si è fermato lì (D706)")
     routine: list[RecuperoBlocco]
     riposo_s: int
     tolti: list[str] = campo("gli status tolti dal riposo (non i nascosti)")

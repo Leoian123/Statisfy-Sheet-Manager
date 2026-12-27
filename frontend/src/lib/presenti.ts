@@ -34,11 +34,13 @@ export function testoContatto(c: { pg: { nome: string }; altro: { nome: string }
 
 /** D541: il riassunto di un salto a forfait, per un avviso. */
 export function testoRecupero(e: { da: number; a: number; routine: { nome: string; giri: number }[]; riposo_s: number;
-  avvisi: string[]; richiesta_progresso_id: number | null }): string[] {
+  avvisi: string[]; richiesta_progresso_id: number | null; scontro?: { nome: string; attivo: boolean } | null }): string[] {
   const righe = [`Vissuti ${scartoBreve(e.a - e.da)}: ${scartoBreve(e.riposo_s)} di riposo`
     + (e.routine.length ? `, ${e.routine.length} blocchi di routine` : "") + "."];
   for (const r of e.routine) righe.push(`«${r.nome}»: ${r.giri} giri.`);
   righe.push(...e.avvisi);
+  if (e.scontro) righe.push(`«${e.scontro.nome}» si gioca al tavolo: il tempo si è fermato lì, e lo scontro ${
+    e.scontro.attivo ? "è aperto nella pagina Scontro." : "aspetta che finisca quello in corso."}`);
   if (e.richiesta_progresso_id) righe.push("Il progresso delle abilità usate aspetta il Master, nelle Richieste.");
   return righe;
 }

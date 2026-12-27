@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo
-from .models import Creatura, CreaturaIstanza
+from .models import Abilita, Creatura, CreaturaIstanza, SpecieMossa
 
 NOME_PREDEFINITO = "Creatura"
 
@@ -108,6 +108,7 @@ def riga_incontro(db: Session, riga: dict, *, rigida: bool = True) -> dict:
 # ---------------------------------------------------------------- editor del catalogo (Mondo → Bestiario)
 
 LIVELLO_MAX = 9999
+PRIORITA_MAX = 100
 _MANCA = object()  # in `modifica`: campo non indicato
 
 
@@ -156,6 +157,48 @@ def _taglia(v) -> str | None:
     return t
 
 
+def _fuga(v) -> int | None:
+    """D706: sotto quale parte della vita, in %, un esemplare scappa; vuota = combatte fino alla fine."""
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 99):
+        raise CreaturaNonValida("La vita sotto cui fugge va da 1 a 99 (%), oppure vuota (combatte fino alla fine).")
+    return v
+
+
+def mosse_di(db: Session, ids=None) -> dict[int, dict[int, int]]:
+    """{specie: {abilità: priorità}} (D706). Un'abilità che non c'è vale 0."""
+    q = select(SpecieMossa)
+    if ids is not None:
+        q = q.where(SpecieMossa.creatura_id.in_(list(ids)))
+    out: dict[int, dict[int, int]] = {}
+    for r in db.scalars(q):
+        out.setdefault(r.creatura_id, {})[r.abilita_id] = r.priorita
+    return out
+
+
+def imposta_mosse(db: Session, creatura_id: int, righe) -> None:
+    """Le priorità delle mosse della specie diventano `righe`: [{abilita_id, priorita}]. Priorità 0 = nessuna preferenza."""
+    c = _esiste(db, creatura_id)
+    volute: dict[int, int] = {}
+    for r in righe or ():
+        aid, p = r.get("abilita_id"), r.get("priorita")
+        if isinstance(aid, bool) or not isinstance(aid, int) or db.get(Abilita, aid) is None:
+            raise CreaturaNonValida("Mosse della specie: ogni riga indica un'abilità del catalogo, per id.")
+        if aid in volute:
+            raise CreaturaNonValida("Mosse della specie: un'abilità compare due volte.")
+        if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p <= PRIORITA_MAX:
+            raise CreaturaNonValida(f"La priorità di una mossa va da 0 a {PRIORITA_MAX}.")
+        volute[aid] = p
+    attuali = {r.abilita_id: r for r in db.scalars(select(SpecieMossa).where(SpecieMossa.creatura_id == c.voce_id))}
+    for aid, r in attuali.items():
+        if not volute.get(aid):
+            db.delete(r)
+        else:
+            r.priorita = volute[aid]
+    db.add_all(SpecieMossa(creatura_id=c.voce_id, abilita_id=a, priorita=p) for a, p in volute.items()
+               if p and a not in attuali)
+    db.flush()
+
+
 def _nome_rarita(k: str | None) -> str:
     from . import rules
     return rules.rarita_nome(k)
@@ -167,6 +210,7 @@ def definizioni(db: Session) -> list[dict]:
     scritto in un incontro e non ancora curata dal Master (D6)."""
     tutte = sorted(db.scalars(select(Creatura)), key=lambda c: c.voce.nome_norm)
     alias = catalogo.alias_di(db, [c.voce_id for c in tutte])
+    mosse = mosse_di(db)
     quanti: dict[int, int] = {}
     for cid in db.scalars(select(CreaturaIstanza.creatura_id)):
         quanti[cid] = quanti.get(cid, 0) + 1
@@ -174,6 +218,8 @@ def definizioni(db: Session) -> list[dict]:
              "livello_base": c.livello_base, "rarita": c.rarita, "rarita_id": c.rarita_id, "rarita_nome": _nome_rarita(c.rarita),
              "cavalcabile": bool(c.cavalcabile), "taglia": c.taglia, "alias": alias.get(c.voce_id, []),
              "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
+             "fugge_sotto_pct": c.fugge_sotto_pct,
+             "mosse": [{"abilita_id": a, "priorita": p} for a, p in sorted(mosse.get(c.voce_id, {}).items())],
              "esemplari": quanti.get(c.voce_id, 0), "scala": scala(c)} for c in tutte]
 
 
@@ -208,13 +254,14 @@ def rarita_della_specie(c: Creatura, livello=None) -> str | None:
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base: int | None = None,
          rarita: str | None = None, taglia: str | None = None, alias=(), creata_da: int | None = None,
-         abbozzo: bool = False) -> Creatura:
+         abbozzo: bool = False, fugge_sotto_pct: int | None = None) -> Creatura:
     """Nuova specie del bestiario, creata dall'editor: nasce definita, oppure abbozzo se nasce al volo (`abbozzo`, D6:
     dall'editor delle meccaniche, la specie di un'evocazione, D368). Livello di base e rarità possono restare vuoti."""
     livello_base, rarita = _livello(livello_base), _rarita(db, rarita)
     voce = _voce(catalogo.crea, db, "creatura", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
-    c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita_id=rarita, taglia=_taglia(taglia), voce=voce)
+    c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita_id=rarita, taglia=_taglia(taglia),
+                 fugge_sotto_pct=_fuga(fugge_sotto_pct), voce=voce)
     db.add(c)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -222,7 +269,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base
 
 
 def modifica(db: Session, creatura_id: int, *, nome=_MANCA, descrizione=_MANCA, livello_base=_MANCA, rarita=_MANCA,
-             taglia=_MANCA, alias=_MANCA) -> Creatura:
+             taglia=_MANCA, fugge_sotto_pct=_MANCA, alias=_MANCA) -> Creatura:
     """Cambia una specie: gli esemplari la indicano per id e la seguono. Un abbozzo curato dal Master diventa una voce
     definita. Livello e rarità degli esemplari già nati restano i loro."""
     c = _esiste(db, creatura_id)
@@ -236,6 +283,8 @@ def modifica(db: Session, creatura_id: int, *, nome=_MANCA, descrizione=_MANCA, 
         c.rarita_id = _rarita(db, rarita)
     if taglia is not _MANCA:
         c.taglia = _taglia(taglia)
+    if fugge_sotto_pct is not _MANCA:
+        c.fugge_sotto_pct = _fuga(fugge_sotto_pct)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, c.voce, alias or ())
     catalogo.definisci(db, c.voce)

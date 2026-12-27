@@ -1535,7 +1535,8 @@ def arma_pronta(usi: list[dict]) -> list[float] | None:
 def armato(usi: list[dict]) -> bool:
     """Il portatore ha un'arma pronta (D165): fra gli usi dei suoi oggetti (`usi_per_motore`) c'è un attacco. Allora
     l'attacco è quello dell'arma; senza, resta l'attacco base. Lo dice il tipo della meccanica, mai la categoria."""
-    return any((u.get("mech") or {}).get("tipo") == CON_ATTACCO for u in usi)
+    # solo gli usi degli oggetti: un'abilità sua di tipo «attacco» non è un'arma, e l'attacco base gli resta
+    return any(u.get("oggetto_istanza_id") is not None and (u.get("mech") or {}).get("tipo") == CON_ATTACCO for u in usi)
 
 
 def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None, scontro_id: int | None = None,

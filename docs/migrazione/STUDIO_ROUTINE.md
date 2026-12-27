@@ -212,8 +212,10 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
 - **Fatto (27/12, revisione 0170): le trappole nei libri e chi cade** (D703, D703-T). Un oggetto può fare qualcosa a chi lo studia, secondo
   il suo grado; chi cade resta a terra a quell'ora, il salto si ferma e il Master riceve un avviso. Scelte 6042–6048. Restano le trappole messe
   su una copia sola (D661) e R-4.
+- **R-4 (27/12, revisione 0172): le prede** (D706, D707). I terreni di caccia, lo scontro a turni dentro il salto, la preda che fugge, quella migliore, e lo
+  scontro che passa al tavolo com'era. Scelte 6053–6060. Restano i branchi e chi caccia insieme al PG.
 
-## 8. Le prede (R-4): domande per l'autore (27/12) — risposte in D706, tre da precisare (§9)
+## 8. Le prede (R-4): domande per l'autore (27/12) — risposte in D706 e D707
 
 Già deciso, e non si richiede: una preda alla volta, esemplare vero della sua specie al livello scritto nella routine, dadi del server,
 EXP e bottino quando è sconfitta, risorse che restano spese (D381, D390); la preda usa le abilità della sua specie (D400, D546) e lascia ciò
@@ -238,7 +240,9 @@ I numeri qui sotto sono valori di partenza che il Master cambia (D26).
 
 Fuori da R-4: i branchi, e il famiglio o i compagni che cacciano insieme al PG.
 
-## 9. Le prede: tre punti da precisare (27/12) — aperti
+## 9. Le prede: tre punti da precisare (27/12) — chiusi da D707
+
+L'autore ha approvato le tre proposte, con una correzione: il terreno di caccia non è un luogo, è il punto da cui nascono i mostri della zona.
 
 1. **Il terreno di caccia.** *Proposta:* è un luogo del mondo, come quelli che ci sono già, con l'elenco di ciò che ci vive: la specie, da che livello a che
    livello, ogni quanto se ne trova una. La routine sceglie il luogo e la specie; livello e tempo vengono da lì (completa D390, che faceva

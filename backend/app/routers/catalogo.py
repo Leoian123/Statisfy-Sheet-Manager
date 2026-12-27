@@ -771,6 +771,12 @@ class StatisticaSpecieIn(Corpo):
     crescita: float = Field(0, ge=-famigli.VALORE_MAX, le=famigli.VALORE_MAX, allow_inf_nan=False)
 
 
+class MossaIn(Corpo):
+    """D706: quanto la specie preferisce una sua mossa (0 = nessuna preferenza)."""
+    abilita_id: int
+    priorita: int = Field(ge=0, le=creature.PRIORITA_MAX)
+
+
 class CreaturaIn(Corpo):
     """La specie: bastano id e nome (D6). `livello_base` e `rarita` vuoti = non ancora definiti. `rarita` = la chiave
     di una rarità (`rarita[].chiave` nella risposta, passo 9). D344–D346 (revisione 0074): `statistiche` al livello di
@@ -785,6 +791,8 @@ class CreaturaIn(Corpo):
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
     cavalcabile: bool | None = None
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    fugge_sotto_pct: int | None = Field(None, ge=1, le=99)  # D706; vuota = combatte fino alla fine
+    mosse: list[MossaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
     # D368: nata al volo dall'editor delle meccaniche (la specie di un'evocazione) nasce abbozzo (D6); solo alla creazione
     abbozzo: bool = False
 
@@ -799,6 +807,8 @@ class CreaturaModifica(Corpo):
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
     cavalcabile: bool | None = None
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    fugge_sotto_pct: int | None = Field(None, ge=1, le=99)
+    mosse: list[MossaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
 
 
 class CrescitaIn(Corpo):
@@ -822,6 +832,9 @@ def _bestiario(db: Session, **extra) -> dict:
             "concedibili": CONC.per_editor(db)}
 
 
+PEZZI_SPECIE = ("statistiche", "cavalcabile", "concessioni", "mosse")
+
+
 def _pezzi_della_specie(db: Session, creatura_id: int, campi: dict, user_id: int | None) -> list[str]:
     """Statistiche, «cavalcabile» e concessioni della specie (D344–D346), se la richiesta li porta."""
     note: list[str] = []
@@ -832,6 +845,8 @@ def _pezzi_della_specie(db: Session, creatura_id: int, campi: dict, user_id: int
     if campi.get("concessioni") is not None:
         note += fai(ERRORI, CONC.imposta, db, creatura_id, CONC.righe_di(campi["concessioni"]) or [],
                     applicata_da=user_id)
+    if campi.get("mosse") is not None:  # D706
+        fai(ERRORI, creature.imposta_mosse, db, creatura_id, [m.model_dump() for m in campi["mosse"]])
     return note
 
 
@@ -844,8 +859,9 @@ def elenco_creature(db: Session = Depends(get_db)):
 @router.post("/creature", status_code=201, responses=RISP.forma(RISP.SezBestiario, 201))
 def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = fai(ERRORI, creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
-             rarita=data.rarita, taglia=data.taglia, alias=data.alias or (), creata_da=user.id, abbozzo=data.abbozzo)
-    note = _pezzi_della_specie(db, c.voce_id, {k: getattr(data, k) for k in ("statistiche", "cavalcabile", "concessioni")},
+             rarita=data.rarita, taglia=data.taglia, alias=data.alias or (), creata_da=user.id, abbozzo=data.abbozzo,
+             fugge_sotto_pct=data.fugge_sotto_pct)
+    note = _pezzi_della_specie(db, c.voce_id, {k: getattr(data, k) for k in PEZZI_SPECIE},
                                user.id)
     db.commit()
     return _bestiario(db, id=c.voce_id, note=note)
@@ -856,7 +872,7 @@ def modifica_creatura(creatura_id: int, data: CreaturaModifica, user: User = Dep
                       db: Session = Depends(get_db)):
     """Gli esemplari seguono la specie: la indicano per id. Un abbozzo modificato diventa una voce definita. Le
     statistiche, la crescita e le abilità concesse valgono subito per ogni esemplare (D345, D346)."""
-    pezzi = ("statistiche", "cavalcabile", "concessioni")
+    pezzi = PEZZI_SPECIE
     fai(ERRORI, creature.modifica, db, creatura_id, **_campi(data, senza=pezzi))
     note = _pezzi_della_specie(db, creatura_id, {k: getattr(data, k) for k in pezzi if k in data.model_fields_set},
                                user.id)

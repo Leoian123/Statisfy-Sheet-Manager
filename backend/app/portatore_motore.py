@@ -284,6 +284,13 @@ def _foto(db: Session, p: Portatore, cb: dict, ri: dict) -> dict:
             "posizione": posizione_di(p), "vivo": cb.get("vivo", True)}
 
 
+PREFISSO_CID = {"pg": "p", "npc": "g"}  # l'id nello stato di uno scontro: p<id> per un PG, g<id> per un PNG
+
+
+def cid_di(p: Portatore) -> str:
+    return f"{PREFISSO_CID[tipo_di(p)]}{PT.volto(p).id}"  # D590: la personalità con cui è entrato
+
+
 def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi: Pezzi = Pezzi(),
            tab: dict | None = None, volto: Npc | None = None) -> tuple[dict, Caricato]:
     """**Il combattente nella forma del motore, con tutto ciò che il portatore porta adesso**, e il `Caricato` con la

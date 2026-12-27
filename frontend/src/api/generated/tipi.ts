@@ -203,6 +203,10 @@ export interface components {
             id: number;
             nome: string;
             descrizione: string;
+            /** @description va su un nemico: senza una preda non si usa */
+            nemico: boolean;
+            /** @description si usa in combattimento, contro una preda (D706) */
+            preda: boolean;
         };
         /**
          * @description D344–D350 (revisione 0074): un pet è un esemplare di una specie del bestiario, legato al PG dallo status «Legame
@@ -2366,6 +2370,10 @@ export interface components {
             /** @description D427: i numeri che un esemplare riceve dalla scala entrando in uno scontro; `dalla_regola` = ciò che la specie non scrive e vale come lo legge lo scontro (livello 0, prima rarità, taglia normale) */
             scala?: components["schemas"]["ScalaSpecie"];
             taglia: string | null;
+            /** @description D706: sotto quale parte della vita scappa; vuota = combatte fino alla fine */
+            fugge_sotto_pct: number | null;
+            /** @description D706: fra le mosse pronte usa quella con la priorità più alta */
+            mosse: components["schemas"]["MossaSpecie"][];
         };
         DataAlPosto: {
             oggetto_id: number;
@@ -3109,10 +3117,20 @@ export interface components {
             stop: components["schemas"]["EsitoRoutineStop"] | null;
             /** @description se il PG è caduto, e perché */
             caduta: components["schemas"]["EsitoRoutineCaduta"] | null;
+            /** @description D706: le prede incontrate */
+            prede: components["schemas"]["EsitoRoutinePreda"][];
+            /** @description D706: ciò che portavano quelle vinte */
+            bottino: components["schemas"]["EsitoRoutineBottino"][];
+            scontro: components["schemas"]["EsitoRoutineScontro"] | null;
             /** @description solo al giocatore del PG e al Master */
             avvisi?: string[];
             /** @description solo al giocatore del PG e al Master: la richiesta di progresso */
             progresso?: components["schemas"]["EsitoRoutineProgresso"] | null;
+        };
+        EsitoRoutineBottino: {
+            oggetto_id: number;
+            nome: string;
+            quantita: number;
         };
         /** @description D703: il PG è arrivato a terra, e il blocco finisce in quell'istante */
         EsitoRoutineCaduta: {
@@ -3122,6 +3140,21 @@ export interface components {
             oggetto_id: number | null;
             /** @description l'oggetto che stava studiando */
             oggetto: string | null;
+            /** @description D706: la preda che l'ha battuto */
+            contro: string | null;
+        };
+        /** @description D706: le prede di quella specie, livello e rarità finite allo stesso modo */
+        EsitoRoutinePreda: {
+            specie_id: number;
+            nome: string;
+            livello: number;
+            /** @description il nome della rarità; vuoto = quella tipica del livello */
+            rarita: string | null;
+            /** @enum {string} */
+            finale: "vinta" | "fuggita" | "persa" | "al_tavolo";
+            quante: number;
+            /** @description l'EXP che hanno dato tutte insieme */
+            exp_pct: number;
         };
         EsitoRoutineProgresso: {
             richiesta_id: number;
@@ -3136,6 +3169,12 @@ export interface components {
             prima: number;
             /** @description alla fine dei passi, con ciò che ha ripreso col tempo */
             dopo: number;
+        };
+        /** @description D706: lo scontro che è passato al tavolo e ha fermato la routine */
+        EsitoRoutineScontro: {
+            id: number;
+            nome: string;
+            finito: boolean;
         };
         /** @description una risorsa sotto una soglia, oppure un oggetto finito (D699) */
         EsitoRoutineStop: {
@@ -5198,6 +5237,11 @@ export interface components {
             /** @description di quanto lo scambio ha premuto, in valore: più di zero comprata, meno di zero venduta */
             preme: number | null;
         };
+        /** @description D706: quanto la specie preferisce una sua mossa; un'abilità che non c'è vale 0 */
+        MossaSpecie: {
+            abilita_id: number;
+            priorita: number;
+        };
         /** @description A011: gli scambi che hanno mosso una riga della vista Mondo, dal più recente. */
         MosseMercato: {
             mosse: components["schemas"]["MossaMercato"][];
@@ -6003,10 +6047,14 @@ export interface components {
             ordine: number;
             abilita_id: number | null;
             abilita: string | null;
-            /** @description la preda, con il suo livello: finché non c'è R-4 il passo salta */
+            /** @description D707: il terreno di caccia in cui cerca la preda */
+            terreno_id: number | null;
+            terreno: string | null;
+            /** @description la preda */
             specie_id: number | null;
             specie: string | null;
-            livello: number | null;
+            /** @description quanto ci vuole a trovarne una; vuoto se lì non nasce più */
+            cerca_s: number | null;
             /** @description la fonte: un oggetto del catalogo, per esempio un manuale */
             oggetto_id: number | null;
             oggetto: string | null;
@@ -6715,7 +6763,7 @@ export interface components {
             id: number;
             nome: string;
             /** @enum {string} */
-            esito: "vittoria" | "sconfitta" | "chiuso" | "in corso";
+            esito: "vittoria" | "sconfitta" | "chiuso" | "in corso" | "in attesa";
             round: number | null;
             ora_inizio: number | null;
             data_inizio: components["schemas"]["DataLetta"] | null;
@@ -6824,6 +6872,8 @@ export interface components {
             a: number;
             /** @description se è caduto durante una routine: il salto si è fermato lì (D703) */
             caduta: string | null;
+            /** @description se uno scontro è passato al tavolo: il salto si è fermato lì (D706) */
+            scontro: components["schemas"]["RecuperoScontro"] | null;
             routine: components["schemas"]["RecuperoBlocco"][];
             riposo_s: number;
             /** @description gli status tolti dal riposo (non i nascosti) */
@@ -6848,6 +6898,13 @@ export interface components {
         RecuperoRisposta: {
             richiesta_id: number | null;
             esito: components["schemas"]["RecuperoEsito"] | null;
+        };
+        /** @description D706: lo scontro di una routine che è passato al tavolo */
+        RecuperoScontro: {
+            id: number;
+            nome: string;
+            /** @description aperto adesso; no = aspetta che finisca quello al tavolo */
+            attivo: boolean;
         };
         RecuperoUso: {
             istanza_id: number;
@@ -7362,7 +7419,7 @@ export interface components {
         };
         RicordoSu: {
             /** @enum {string} */
-            tipo: "pg" | "npc" | "creatura" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte";
+            tipo: "pg" | "npc" | "creatura" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "terreno";
             id: number;
         };
         RicostruzioneMercato: {
@@ -7656,7 +7713,7 @@ export interface components {
             richiesta_id: number | null;
         };
         RoutineAbilitaEsito: {
-            /** @description ciò che un passo può usare: senza un nemico, anche senza meccanica (D693) */
+            /** @description ciò che un passo può usare, anche senza meccanica (D693) */
             abilita: components["schemas"]["AbilitaDiRoutine"][];
         };
         RoutineContestiEsito: {
@@ -8029,6 +8086,13 @@ export interface components {
             improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
             npc_id: number;
             note: string[];
+        };
+        /** @description D706: uno scontro nato in una routine, che si gioca quando il tavolo è libero */
+        ScontroInAttesa: {
+            id: number;
+            nome: string;
+            ora_inizio: number | null;
+            calendario: string | null;
         };
         Seggio: {
             id: number;
@@ -8971,6 +9035,30 @@ export interface components {
             molt: number;
             div: number;
         };
+        TerrenoCaccia: {
+            id: number;
+            nome: string;
+            descrizione: string;
+            /** @description vuota: non sta ancora sulla mappa */
+            posizione: components["schemas"]["TerrenoPunto"] | null;
+            /** @description i luoghi che stanno nella stessa casella (di cui chi guarda sa il punto) */
+            nella_casella: components["schemas"]["Breve"][];
+            specie: components["schemas"]["TerrenoSpecie"][];
+        };
+        TerrenoPunto: {
+            piano: components["schemas"]["Breve"];
+            x: number;
+            y: number;
+        };
+        /** @description una specie che nasce lì */
+        TerrenoSpecie: {
+            specie_id: number;
+            nome: string;
+            livello_da: number;
+            livello_a: number;
+            /** @description ogni quanti secondi di gioco se ne trova un esemplare */
+            ogni_s: number;
+        };
         /**
          * @description Il tetto di una derivata (D69: critico e blocco): quello che vale adesso, se ha tagliato il valore, chi lo ha
          *     cambiato.
@@ -9085,7 +9173,7 @@ export interface components {
         /** @enum {string} */
         TipoDatoAbilita: "tipo_danno" | "statistica" | "status" | "abilita" | "visione";
         /** @enum {string} */
-        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias" | "identita";
+        TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "luogo" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias" | "terreno" | "identita";
         /** @enum {string} */
         TipoElenco: "ambiente" | "categoria_bottino" | "modo_acquisizione" | "rapporto_razze";
         /** @enum {string} */

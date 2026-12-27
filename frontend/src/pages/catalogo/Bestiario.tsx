@@ -64,13 +64,20 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
     // gli altri nomi sono unici nel catalogo: la copia non li prende
     rarita: src?.rarita ?? "", alias: (creatura?.alias ?? []).join(", "), cavalcabile: !!src?.cavalcabile,
     stat: (src?.statistiche ?? []).map((s): BozzaStatSpecie => ({ statistica_id: s.statistica_id, base: String(s.base), crescita: String(s.crescita) })),
+    fuga: src?.fugge_sotto_pct == null ? "" : String(src.fugge_sotto_pct),
+    mosse: Object.fromEntries((src?.mosse ?? []).map((x) => [x.abilita_id, String(x.priorita)])) as Record<number, string>,
     conc: (src?.concessioni ?? []).map(bozzaConcDa).map((b) => (creatura ? b : senzaId(b))),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const bozza = useBozza("bestiario", creatura?.id ?? "nuova", m, setM);
-  const livello = numero(m.livello);
+  const livello = numero(m.livello), fuga = numero(m.fuga);
+  // D706: le mosse sono le abilità attive che la specie concede; chi non ha un numero vale 0
+  const mosse = dati.concedibili.abilita.filter((a) => a.tipo !== "passiva" && m.conc.some((c) => c.oggetto === `a:${a.id}`));
+  const priorita = mosse.map((a) => ({ abilita_id: a.id, priorita: Number((m.mosse[a.id] ?? "").trim() || 0) }));
   const guasto = !m.nome.trim() ? "Dai un nome alla specie."
     : livello != null && (!Number.isInteger(livello) || livello < 0 || livello > 9999) ? "Il livello di base è un intero da 0 in su, oppure vuoto."
+    : fuga != null && (!Number.isInteger(fuga) || fuga < 1 || fuga > 99) ? "La vita sotto cui fugge va da 1 a 99, oppure vuota."
+    : priorita.some((x) => !Number.isInteger(x.priorita) || x.priorita < 0 || x.priorita > 100) ? "La priorità di una mossa va da 0 a 100."
     : erroreStatSpecie(m.stat) || erroreConcessioni(m.conc, dati.concedibili);
   const molt = dati.crescita.find((c) => c.chiave === m.rarita)?.valore ?? 1;
   const rif = livello != null && Number.isInteger(livello) ? livello : 1;
@@ -80,7 +87,8 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
     if (guasto) return;
     const poi = vuoleNuova(e);
     const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, livello_base: livello, rarita: m.rarita || null, alias: elencoAlias(m.alias),
-      statistiche: righeStatSpecie(m.stat), cavalcabile: m.cavalcabile, concessioni: righeConcDa(m.conc) };
+      statistiche: righeStatSpecie(m.stat), cavalcabile: m.cavalcabile, concessioni: righeConcDa(m.conc),
+      fugge_sotto_pct: fuga, mosse: priorita.filter((x) => x.priorita > 0) };
     const r = await fai(() => (creatura ? catalogoApi.modificaCreatura(creatura.id, corpo) : catalogoApi.creaCreatura(corpo)));
     if (!r) return;
     bozza.salvato();
@@ -148,6 +156,21 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
         <div className="ab-largo">
           <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={dati.concedibili} fonte="la specie" disabled={busy} />
         </div>
+        <Campo label="Fugge sotto il … % della vita" title="Quando una routine la caccia. Vuoto = combatte fino alla fine; se fugge non dà EXP né bottino">
+          <input className="input num" inputMode="numeric" value={m.fuga} placeholder="non fugge" onChange={(e) => set({ fuga: e.target.value })} />
+        </Campo>
+        {mosse.length > 1 && (
+          <div className="ab-largo stack" style={{ gap: 4 }}>
+            <span className="label" title="In una routine usa la mossa pronta con il numero più alto; a parità, quella che fa più danno; se nessuna è pronta, l'attacco base">Che cosa preferisce usare</span>
+            <ul className="lu-list pg-list scroll-y" aria-label="Priorità delle mosse">{mosse.map((a) => (
+              <li key={a.id}>
+                <span className="small pg-list-txt">{a.nome}</span>
+                <input className="input num" style={{ width: 70 }} aria-label={`Priorità di ${a.nome}`} inputMode="numeric" placeholder="0" value={m.mosse[a.id] ?? ""}
+                  onChange={(e) => set({ mosse: { ...m.mosse, [a.id]: e.target.value } })} />
+              </li>
+            ))}</ul>
+          </div>
+        )}
         {creatura?.abbozzo && <p className="hint ab-largo">È un abbozzo: salvando diventa una voce definita.</p>}
         {creatura && creatura.esemplari > 0 && <p className="hint ab-largo">{creatura.esemplari} {creatura.esemplari === 1 ? "esemplare la indica" : "esemplari la indicano"}: archiviarla non li tocca.</p>}
         <Azioni esiste={!!creatura} archiviata={!!creatura?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}

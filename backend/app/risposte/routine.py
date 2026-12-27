@@ -13,9 +13,11 @@ class PassoRoutine(Forma):
     ordine: int
     abilita_id: int | None
     abilita: str | None
-    specie_id: int | None = campo("la preda, con il suo livello: finché non c'è R-4 il passo salta")
+    terreno_id: int | None = campo("D707: il terreno di caccia in cui cerca la preda")
+    terreno: str | None
+    specie_id: int | None = campo("la preda")
     specie: str | None
-    livello: int | None
+    cerca_s: int | None = campo("quanto ci vuole a trovarne una; vuoto se lì non nasce più")
     oggetto_id: int | None = campo("la fonte: un oggetto del catalogo, per esempio un manuale")
     oggetto: str | None
     durata_s: int | None
@@ -49,10 +51,12 @@ class AbilitaDiRoutine(Forma):
     id: int
     nome: str
     descrizione: str
+    nemico: bool = campo("va su un nemico: senza una preda non si usa")
+    preda: bool = campo("si usa in combattimento, contro una preda (D706)")
 
 
 class RoutineAbilitaEsito(Forma):
-    abilita: list[AbilitaDiRoutine] = campo("ciò che un passo può usare: senza un nemico, anche senza meccanica (D693)")
+    abilita: list[AbilitaDiRoutine] = campo("ciò che un passo può usare, anche senza meccanica (D693)")
 
 
 class RoutineContestiEsito(Forma):

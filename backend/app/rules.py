@@ -2210,6 +2210,17 @@ def fmt_delta(x: float) -> str:
 ORA_GIOCO_DA_SCRIVERE = "adesso"
 
 
+def tidy(v: Any) -> Any:
+    """Converte i float interi in int (2410.0 → 2410), ricorsivamente."""
+    if isinstance(v, float):
+        return clean(v)
+    if isinstance(v, dict):
+        return {k: tidy(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [tidy(x) for x in v]
+    return v
+
+
 def add_log(combat: dict, text: str, limit: int = 20) -> None:
     """Aggiunge una riga al registro del combattimento. `log_at` è parallelo a `log` (ora ISO UTC di ogni riga, "" per
     le righe di prima che non l'avevano): si riallinea dalla fine, così resta corretto anche dopo che `log` è stato

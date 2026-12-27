@@ -8183,6 +8183,25 @@
     }
    }
   },
+  "/api/scontri/in-attesa": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ScontroInAttesa"
+         },
+         "type": "array"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/scontri/{sid}/aggiungi": {
    "post": {
     "responses": {
@@ -8478,6 +8497,22 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/EsitoRicompense"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/scontri/{sid}/riprendi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Battle"
         }
        }
       }
@@ -9022,6 +9057,74 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/TempoOrologioScrittoEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/terreni": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TerrenoCaccia"
+         },
+         "type": "array"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TerrenoCaccia"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/terreni/pg/{char_id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TerrenoCaccia"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/terreni/{tid}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TerrenoCaccia"
         }
        }
       }
@@ -10654,13 +10757,23 @@
      },
      "descrizione": {
       "type": "string"
+     },
+     "nemico": {
+      "type": "boolean",
+      "description": "va su un nemico: senza una preda non si usa"
+     },
+     "preda": {
+      "type": "boolean",
+      "description": "si usa in combattimento, contro una preda (D706)"
      }
     },
     "type": "object",
     "required": [
      "id",
      "nome",
-     "descrizione"
+     "descrizione",
+     "nemico",
+     "preda"
     ]
    },
    "AbilitaEsemplare": {
@@ -20107,6 +20220,24 @@
         "type": "null"
        }
       ]
+     },
+     "fugge_sotto_pct": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D706: sotto quale parte della vita scappa; vuota = combatte fino alla fine"
+     },
+     "mosse": {
+      "items": {
+       "$ref": "#/components/schemas/MossaSpecie"
+      },
+      "type": "array",
+      "description": "D706: fra le mosse pronte usa quella con la priorità più alta"
      }
     },
     "type": "object",
@@ -20125,7 +20256,9 @@
      "statistiche",
      "cavalcabile",
      "concessioni",
-     "taglia"
+     "taglia",
+     "fugge_sotto_pct",
+     "mosse"
     ],
     "description": "---------------------------------------------------------------- bestiario"
    },
@@ -23417,6 +23550,30 @@
       ],
       "description": "se il PG è caduto, e perché"
      },
+     "prede": {
+      "items": {
+       "$ref": "#/components/schemas/EsitoRoutinePreda"
+      },
+      "type": "array",
+      "description": "D706: le prede incontrate"
+     },
+     "bottino": {
+      "items": {
+       "$ref": "#/components/schemas/EsitoRoutineBottino"
+      },
+      "type": "array",
+      "description": "D706: ciò che portavano quelle vinte"
+     },
+     "scontro": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EsitoRoutineScontro"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "avvisi": {
       "items": {
        "type": "string"
@@ -23445,9 +23602,31 @@
      "usi",
      "risorse",
      "stop",
-     "caduta"
+     "caduta",
+     "prede",
+     "bottino",
+     "scontro"
     ],
     "description": "D695: com'è andato un blocco di routine"
+   },
+   "EsitoRoutineBottino": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita"
+    ]
    },
    "EsitoRoutineCaduta": {
     "properties": {
@@ -23492,6 +23671,17 @@
        }
       ],
       "description": "l'oggetto che stava studiando"
+     },
+     "contro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D706: la preda che l'ha battuto"
      }
     },
     "type": "object",
@@ -23499,9 +23689,61 @@
      "status_id",
      "status",
      "oggetto_id",
-     "oggetto"
+     "oggetto",
+     "contro"
     ],
     "description": "D703: il PG è arrivato a terra, e il blocco finisce in quell'istante"
+   },
+   "EsitoRoutinePreda": {
+    "properties": {
+     "specie_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "livello": {
+      "type": "integer"
+     },
+     "rarita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il nome della rarità; vuoto = quella tipica del livello"
+     },
+     "finale": {
+      "type": "string",
+      "enum": [
+       "vinta",
+       "fuggita",
+       "persa",
+       "al_tavolo"
+      ]
+     },
+     "quante": {
+      "type": "integer"
+     },
+     "exp_pct": {
+      "type": "number",
+      "description": "l'EXP che hanno dato tutte insieme"
+     }
+    },
+    "type": "object",
+    "required": [
+     "specie_id",
+     "nome",
+     "livello",
+     "rarita",
+     "finale",
+     "quante",
+     "exp_pct"
+    ],
+    "description": "D706: le prede di quella specie, livello e rarità finite allo stesso modo"
    },
    "EsitoRoutineProgresso": {
     "properties": {
@@ -23551,6 +23793,26 @@
      "prima",
      "dopo"
     ]
+   },
+   "EsitoRoutineScontro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "finito": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "finito"
+    ],
+    "description": "D706: lo scontro che è passato al tavolo e ha fermato la routine"
    },
    "EsitoRoutineStop": {
     "properties": {
@@ -32837,6 +33099,22 @@
     ],
     "description": "Un fatto che ha mosso un mercato: uno scambio, o una correzione del Master (uno dei due)."
    },
+   "MossaSpecie": {
+    "properties": {
+     "abilita_id": {
+      "type": "integer"
+     },
+     "priorita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita_id",
+     "priorita"
+    ],
+    "description": "D706: quanto la specie preferisce una sua mossa; un'abilità che non c'è vale 0"
+   },
    "MosseMercato": {
     "properties": {
      "mosse": {
@@ -36659,6 +36937,27 @@
        }
       ]
      },
+     "terreno_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D707: il terreno di caccia in cui cerca la preda"
+     },
+     "terreno": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "specie_id": {
       "anyOf": [
        {
@@ -36668,7 +36967,7 @@
         "type": "null"
        }
       ],
-      "description": "la preda, con il suo livello: finché non c'è R-4 il passo salta"
+      "description": "la preda"
      },
      "specie": {
       "anyOf": [
@@ -36680,7 +36979,7 @@
        }
       ]
      },
-     "livello": {
+     "cerca_s": {
       "anyOf": [
        {
         "type": "integer"
@@ -36688,7 +36987,8 @@
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "quanto ci vuole a trovarne una; vuoto se lì non nasce più"
      },
      "oggetto_id": {
       "anyOf": [
@@ -36752,9 +37052,11 @@
      "ordine",
      "abilita_id",
      "abilita",
+     "terreno_id",
+     "terreno",
      "specie_id",
      "specie",
-     "livello",
+     "cerca_s",
      "oggetto_id",
      "oggetto",
      "durata_s",
@@ -40379,7 +40681,8 @@
        "vittoria",
        "sconfitta",
        "chiuso",
-       "in corso"
+       "in corso",
+       "in attesa"
       ]
      },
      "round": {
@@ -40915,6 +41218,17 @@
       ],
       "description": "se è caduto durante una routine: il salto si è fermato lì (D703)"
      },
+     "scontro": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RecuperoScontro"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "se uno scontro è passato al tavolo: il salto si è fermato lì (D706)"
+     },
      "routine": {
       "items": {
        "$ref": "#/components/schemas/RecuperoBlocco"
@@ -40955,6 +41269,7 @@
      "da",
      "a",
      "caduta",
+     "scontro",
      "routine",
      "riposo_s",
      "tolti",
@@ -41041,6 +41356,27 @@
      "esito"
     ],
     "description": "D541: il giocatore apre una richiesta (`richiesta_id`); il Master salta subito (`esito`)."
+   },
+   "RecuperoScontro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "attivo": {
+      "type": "boolean",
+      "description": "aperto adesso; no = aspetta che finisca quello al tavolo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "attivo"
+    ],
+    "description": "D706: lo scontro di una routine che è passato al tavolo"
    },
    "RecuperoUso": {
     "properties": {
@@ -43473,7 +43809,8 @@
        "evento_reputazione",
        "posizione",
        "regno",
-       "parte"
+       "parte",
+       "terreno"
       ]
      },
      "id": {
@@ -44805,7 +45142,7 @@
        "$ref": "#/components/schemas/AbilitaDiRoutine"
       },
       "type": "array",
-      "description": "ciò che un passo può usare: senza un nemico, anche senza meccanica (D693)"
+      "description": "ciò che un passo può usare, anche senza meccanica (D693)"
      }
     },
     "type": "object",
@@ -46585,6 +46922,44 @@
      "npc_id",
      "note"
     ]
+   },
+   "ScontroInAttesa": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "ora_inizio": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "calendario": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "ora_inizio",
+     "calendario"
+    ],
+    "description": "D706: uno scontro nato in una routine, che si gioca quando il tavolo è libero"
    },
    "Seggio": {
     "properties": {
@@ -50977,6 +51352,100 @@
     ],
     "description": "---------------------------------------------------------------- risorse, formule, contesti Un termine: una\nstatistica **oppure** il massimo di una risorsa, per id."
    },
+   "TerrenoCaccia": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "posizione": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TerrenoPunto"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuota: non sta ancora sulla mappa"
+     },
+     "nella_casella": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "i luoghi che stanno nella stessa casella (di cui chi guarda sa il punto)"
+     },
+     "specie": {
+      "items": {
+       "$ref": "#/components/schemas/TerrenoSpecie"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "descrizione",
+     "posizione",
+     "nella_casella",
+     "specie"
+    ]
+   },
+   "TerrenoPunto": {
+    "properties": {
+     "piano": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "piano",
+     "x",
+     "y"
+    ]
+   },
+   "TerrenoSpecie": {
+    "properties": {
+     "specie_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "livello_da": {
+      "type": "integer"
+     },
+     "livello_a": {
+      "type": "integer"
+     },
+     "ogni_s": {
+      "type": "integer",
+      "description": "ogni quanti secondi di gioco se ne trova un esemplare"
+     }
+    },
+    "type": "object",
+    "required": [
+     "specie_id",
+     "nome",
+     "livello_da",
+     "livello_a",
+     "ogni_s"
+    ],
+    "description": "una specie che nasce lì"
+   },
    "TettoDerivata": {
     "properties": {
      "predefinito": {
@@ -51561,6 +52030,7 @@
      "regno",
      "parte",
      "alias",
+     "terreno",
      "identita"
     ]
    },

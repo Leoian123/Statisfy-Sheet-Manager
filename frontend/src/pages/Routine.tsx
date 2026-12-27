@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { errorText } from "../api/client";
 import { routineApi, type AgendaRoutine, type Routine as Dato } from "../api/routine";
 import { useAuth } from "../auth/AuthContext";
-import { ModuloRoutine, useScelteRoutine, type NomiPassi } from "../components/routine/ModuloRoutine";
+import { chiavePreda, ModuloRoutine, useScelteRoutine, type NomiPassi } from "../components/routine/ModuloRoutine";
 import { Quando } from "../components/routine/Quando";
 import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -62,7 +62,7 @@ function RoutinePg({ pgId }: { pgId: number }) {
             const mia = aperta && aperta.cosa !== "nuova" && aperta.id === r.id ? aperta.cosa : null;
             return (
               <li key={r.id} className="rt-riga">
-                <div className="rt-testa" title={[...r.passi.map((p) => `${p.ordine + 1}. ${p.testo}`), giro(r.passi) ? "" : "Nessun passo si può ancora vivere"].filter(Boolean).join("\n")}>
+                <div className="rt-testa" title={[...r.passi.map((p) => `${p.ordine + 1}. ${p.testo}`), giro(r.passi) ? "" : "Nessun passo si può vivere"].filter(Boolean).join("\n")}>
                   <b className="rt-nome">{r.nome}</b>
                   <span className={`chip ${s.chip}`} title={s.aiuto}>{s.nome}</span>
                   <span className="small muted">{r.contesto.nome}</span>
@@ -106,9 +106,10 @@ function RoutinePg({ pgId }: { pgId: number }) {
 }
 
 function nomiDi(r: Dato | undefined): NomiPassi {
-  const n: NomiPassi = { abilita: new Map(), oggetti: new Map() };
+  const n: NomiPassi = { abilita: new Map(), oggetti: new Map(), prede: new Map() };
   for (const p of r?.passi ?? []) {
     if (p.abilita_id != null && p.abilita) n.abilita.set(p.abilita_id, p.abilita);
+    if (p.terreno_id != null) n.prede.set(chiavePreda(p), `${p.specie ?? "?"} · ${p.terreno ?? "?"}`);
     if (p.oggetto_id != null && p.oggetto) n.oggetti.set(p.oggetto_id, p.oggetto);
   }
   return n;

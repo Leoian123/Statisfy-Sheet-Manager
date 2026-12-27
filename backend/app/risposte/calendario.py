@@ -94,6 +94,31 @@ class EsitoRoutineCaduta(Forma):
     status: str | None = campo("lo status che gli ha tolto più vita; vuoto se non si sa")
     oggetto_id: int | None
     oggetto: str | None = campo("l'oggetto che stava studiando")
+    contro: str | None = campo("D706: la preda che l'ha battuto")
+
+
+class EsitoRoutinePreda(Forma):
+    """D706: le prede di quella specie, livello e rarità finite allo stesso modo"""
+    specie_id: int
+    nome: str
+    livello: int
+    rarita: str | None = campo("il nome della rarità; vuoto = quella tipica del livello")
+    finale: Literal["vinta", "fuggita", "persa", "al_tavolo"]
+    quante: int
+    exp_pct: float = campo("l'EXP che hanno dato tutte insieme")
+
+
+class EsitoRoutineBottino(Forma):
+    oggetto_id: int
+    nome: str
+    quantita: int
+
+
+class EsitoRoutineScontro(Forma):
+    """D706: lo scontro che è passato al tavolo e ha fermato la routine"""
+    id: int
+    nome: str
+    finito: bool
 
 
 class EsitoRoutineProgresso(Forma):
@@ -111,6 +136,9 @@ class EsitoRoutine(Forma):
     risorse: list[EsitoRoutineRisorsa]
     stop: EsitoRoutineStop | None = campo("la condizione che l'ha fermata")
     caduta: EsitoRoutineCaduta | None = campo("se il PG è caduto, e perché")
+    prede: list[EsitoRoutinePreda] = campo("D706: le prede incontrate")
+    bottino: list[EsitoRoutineBottino] = campo("D706: ciò che portavano quelle vinte")
+    scontro: EsitoRoutineScontro | None
     avvisi: list[str] = forse("solo al giocatore del PG e al Master")
     progresso: EsitoRoutineProgresso | None = forse("solo al giocatore del PG e al Master: la richiesta di progresso")
 
@@ -257,7 +285,7 @@ class RaccontoSessioneScontriAlleati(Forma):
 class RaccontoSessioneScontri(Forma):
     id: int
     nome: str
-    esito: Literal["vittoria", "sconfitta", "chiuso", "in corso"]
+    esito: Literal["vittoria", "sconfitta", "chiuso", "in corso", "in attesa"]
     round: int | None
     ora_inizio: int | None
     data_inizio: DataLetta | None
