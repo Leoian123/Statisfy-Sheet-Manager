@@ -50,6 +50,37 @@ export function CampoDono({ value, onChange, abilita, propria, disabled, id = "a
   );
 }
 
+/** D723: quando quel dono non arriva sempre. Tutto vuoto = arriva sempre. */
+export function CampiInflusso({ m, set, statistiche, disabled, id = "ab-dono" }: {
+  m: Modulo; set: (p: Partial<Modulo>) => void; statistiche?: CatalogoAbilita["statistiche"]; disabled?: boolean; id?: string;
+}) {
+  if (m.dona_id == null) return null;
+  const segreto = "Chi gioca non lo sa mai: lo vedi tu quando confermi l'opera. Vale solo per i lavori fatti a mano.";
+  return <>
+    <div className="field">
+      <label className="label" htmlFor={`${id}-possibilita`} title={`Un tiro solo, alla fine del lavoro. Vuota: arriva sempre. ${segreto}`}>Possibilità (%)</label>
+      <input className="input num" id={`${id}-possibilita`} inputMode="decimal" value={m.dono_possibilita} placeholder="sempre" disabled={disabled} onChange={(e) => set({ dono_possibilita: e.target.value })} />
+    </div>
+    <div className="field">
+      <label className="label" htmlFor={`${id}-volte`} title={`Quante volte chi lavora usa l'abilità di «Vale usando», da quando apre il lavoro a quando lo finisce: anche lontano dal banco. ${segreto}`}>Volte usata</label>
+      <input className="input num" id={`${id}-volte`} inputMode="numeric" value={m.dono_volte} placeholder={m.vale_usando_id == null ? "scegli «Vale usando»" : "non conta"}
+             disabled={disabled || (m.vale_usando_id == null && !m.dono_volte)} onChange={(e) => set({ dono_volte: e.target.value })} />
+    </div>
+    <div className="field">
+      <label className="label" htmlFor={`${id}-statistica`} title={`Quanto deve avere chi lavora, con ciò che indossa e il luogo in cui sta. ${segreto}`}>Chi lavora ha</label>
+      <select className="input" id={`${id}-statistica`} value={m.dono_statistica_id ?? ""} disabled={disabled}
+              onChange={(e) => set({ dono_statistica_id: e.target.value ? Number(e.target.value) : null, ...(e.target.value ? {} : { dono_minimo: "" }) })}>
+        <option value="">— non conta —</option>
+        {(statistiche ?? []).filter((s) => !s.archiviata || s.id === m.dono_statistica_id).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+      </select>
+    </div>
+    {m.dono_statistica_id != null && <div className="field">
+      <label className="label" htmlFor={`${id}-minimo`}>Quanto</label>
+      <input className="input num" id={`${id}-minimo`} inputMode="decimal" value={m.dono_minimo} disabled={disabled} onChange={(e) => set({ dono_minimo: e.target.value })} />
+    </div>}
+  </>;
+}
+
 /** Gli avvisi (non errori: si salva lo stesso) di un'abilità passiva: un effetto «quando vieni colpito» con una
  *  condizione d'uso (D112); un effetto «al lancio» senza condizione, che si aggiunge a ogni azione (D115); uno scudo o
  *  un salvavita senza ricarica, che torna intero subito dopo ogni uso (D119, §13.1). Quelli sui modificatori li
@@ -141,6 +172,7 @@ export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disa
         <CampoValeUsando id={`${id}-usando`} value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita} disabled={disabled} />
       )}
       {m.tipo === "passiva" && <CampoDono id={`${id}-dono`} value={m.dona_id} onChange={(dona_id) => set({ dona_id })} abilita={cat.abilita} disabled={disabled} />}
+      {m.tipo === "passiva" && <CampiInflusso id={`${id}-dono`} m={m} set={set} statistiche={cat.statistiche} disabled={disabled} />}
       <div className="field ab-largo">
         <span className="label">Effetti</span>
         <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint={m.tipo === "attiva" || m.tipo === "skill" ? "skill" : "passiva"} />

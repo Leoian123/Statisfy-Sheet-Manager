@@ -6,7 +6,7 @@ import type {
   ContenutoEvoluzione, ContenutoIncantesimo, ContenutoMiracolo, ContenutoSpecializzazione, ContenutoVariante, ContestoRichiesta,
   TipoRichiestaAbilita,
 } from "../api/richiesteAbilita.ts";
-import { corpoNuova, moduloDaChiusura, problema, type Modulo as ModuloAbilita } from "./abilita.ts";
+import { corpoNuova, influssoDi, moduloDaChiusura, problema, type Modulo as ModuloAbilita } from "./abilita.ts";
 import { bozzaDa, erroreBozze, righeDa, type BozzaModificatore } from "./modificatori.ts";
 import { erroreDati, erroreSuStatus } from "./datiComportamento.ts";
 import { aggiungeQualcosa, soloAggiunta } from "./pgAbilita.ts";
@@ -54,7 +54,7 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
   const sua = tipo === "specializzazione" ? (contenuto as Partial<ContenutoSpecializzazione>).nuova ?? null : null;
   const daCreare: ModuloAbilita = sua
     ? { ...moduloDaChiusura(null), tipo: sua.tipo, nome: sua.nome ?? "", descrizione: sua.descrizione ?? "", mech: mech ?? sua.mech ?? null,
-        vale_usando_id: sua.vale_usando_id ?? null, rarita_id: sua.rarita_id ?? null, dona_id: sua.dona_id ?? null, dati: sua.dati ?? {}, aggiunte: sua.aggiunte ?? [], eccezioni: sua.eccezioni ?? [] }
+        vale_usando_id: sua.vale_usando_id ?? null, rarita_id: sua.rarita_id ?? null, dona_id: sua.dona_id ?? null, ...influssoDi(sua), dati: sua.dati ?? {}, aggiunte: sua.aggiunte ?? [], eccezioni: sua.eccezioni ?? [] }
     : moduloDaChiusura(tipo === "specializzazione" ? ctx?.nodo_abilita_id ?? null : null);
   return {
     via: nuova ? "nuova" : "ramo", abilita_id: c.abilita_id ?? null,

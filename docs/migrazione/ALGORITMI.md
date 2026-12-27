@@ -222,8 +222,8 @@ Quante volte su 100 una promessa sola riesce a mano, insistendo, per chi userà 
 `possibilità = 0,1% per ogni influsso, se il fatto è successo più di una volta nel lavoro`
 
 - Mai a caso, sempre da qualcosa che è entrato nel lavoro **[A]**; 0,1% e «più di una volta» sono l'esempio dell'autore. Un
-  tiro per influsso, a fine lavoro **[I]**. Per ciò che non si ripete (il giorno, una statistica) basta esserci **[I]**.
-- Passive e attive la modificano, come in A5 **[I]**.
+  tiro per influsso, a fine lavoro **[I]**. Per ciò che non si ripete (il giorno, una statistica) basta esserci.
+- Possibilità, volte e statistica minima le scrive il Master su ogni influsso (D723). Nessun modificatore le ritocca.
 - Quanto è raro: possibilità di vederne almeno uno.
 
 | Lavori fatti | 1 influsso per lavoro | 3 | 10 |
@@ -630,6 +630,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A14 | possibilità, volte e statistica minima si scrivono su ogni influsso (D723) |
 | 27/12/2026 | A7 | la maestria in una promessa la rende più forte (D712) |
 | 27/12/2026 | A17 | punti secondo la fatica, fra promessa e mestiere; la promessa si esaurisce; un anno e mezzo almeno per il X (D712) |
 | 27/12/2026 | A3, A7, A16, A26, A27 | l'ambizione si calcola dalla forza delle promesse, la difficoltà la segue, il limite non c'è più (D708) |

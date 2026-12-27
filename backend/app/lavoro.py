@@ -37,13 +37,14 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import (abilita as AB, al_posto, basi as BA, classi, concessioni, conoscenza as CO, conti_lavoro as C, guadagno, lavoro_mezzi as MZ, maestria as MA, mappa, materiali as MT, oggetti, opere, pezzi as PZ, pg_abilita as PA, portatore as PT, prezzi,
+from . import (abilita as AB, al_posto, basi as BA, classi, concessioni, conoscenza as CO, conti_lavoro as C, guadagno, influssi as INF, lavoro_mezzi as MZ, maestria as MA, mappa, materiali as MT, oggetti, opere, pezzi as PZ, pg_abilita as PA, portatore as PT, prezzi,
                png_nomi, presenti, progresso_proposto as PP, qualita as QU, registro, risorse, rules, statistiche_fonte as SF, status_istanze as SI, studio, tempo, versioni as VE, visione)
 from . import libro_aperto as LA
 from .lavoro_mezzi import Mezzi
 from .models import (_STATI_LAVORO, Character, Contesto, Lavoro, LavoroForza, LavoroPezzo, Movimento, Oggetto, OggettoIstanza, Opera,
                      OperaPezzo, Passaggio, Pezzo, Possedimento, Progetto, ProgettoPezzo, Scambio, Statistica, Voce, VoceFlag)
 from .portatore import Portatore
+from .quando import adesso
 
 STATI: tuple[str, ...] = _STATI_LAVORO
 IN_CORSO, DA_CONFERMARE, CONCLUSO, PERSO, ANNULLATO = STATI
@@ -603,7 +604,8 @@ def _apre(db: Session, chi: Portatore, progetto_id: int, istanza_id: int | None,
     if not eccezione and not rielabora and (perche := non_si_trova(db, _quadro_di(db, pr, pr["oggetto_id"]), dove)) is not None:
         raise LavoroNonValido(perche)
     r = Lavoro(portatore_id=chi.portatore_id, progetto_id=progetto_id, possedimento_id=luogo_id, istanza_id=istanza_id, rielabora=rielabora,
-               bottone=bottone, stato=IN_CORSO, inizio_ora=_ora(db, chi), pagato=0, creato_da=utente)
+               bottone=bottone, stato=IN_CORSO, inizio_ora=_ora(db, chi), pagato=0, creato_da=utente,
+               created_at=adesso())
     db.add(r)
     db.flush()
     return r, pr
@@ -1038,7 +1040,7 @@ def _tirati(db: Session, tent: dict[int, list[LavoroPezzo]]) -> set[int]:
 
 def finisci(db: Session, lavoro: Lavoro) -> None:
     """**Chi lavora ha finito**: ogni pezzo sceso sotto zero tira il suo difetto (D647, D663). La possibilità è la derivata
-    `rischio_difetto` di chi l'ha fatto, con le sue passive e attive."""
+    `rischio_difetto` di chi l'ha fatto, con le sue passive e attive. Poi si tirano gli influssi (D723)."""
     _aperto(lavoro)
     vivi = [t for tt in _tentativi(db, lavoro).values() if (t := _attuale(tt)) is not None]
     if not vivi:
@@ -1048,16 +1050,21 @@ def finisci(db: Session, lavoro: Lavoro) -> None:
         if t.sotto_zero and not q.raccoglie and not q.smonta:  # chi raccoglie o smonta male trova poco: non fa un oggetto, e non ci lascia difetti
             t.rischio_difetto = MZ.di(db, chi_fa(db, lavoro, t), q.pezzo(t.pezzo_id), q.luogo).rischio
             t.tiro_difetto = 100 * _caso()
+    if not (q.raccoglie or q.smonta or q.ripara):
+        colpi = dict(db.execute(select(Passaggio.lavoro_pezzo_id, func.count()).where(Passaggio.lavoro_pezzo_id.in_([t.id for t in vivi]))
+                                .group_by(Passaggio.lavoro_pezzo_id)).tuples().all())
+        INF.tira(db, lavoro, [(chi_fa(db, lavoro, t), q.pezzo(t.pezzo_id), colpi.get(t.id, 0)) for t in vivi], _caso)
     lavoro.stato, lavoro.fine_ora = DA_CONFERMARE, _ora(db, di_chi(db, lavoro))
     db.flush()
 
 
 def riprendi(db: Session, lavoro: Lavoro) -> None:
-    """Il Master rimanda al banco un lavoro finito: i difetti si tireranno di nuovo quando si finisce."""
+    """Il Master rimanda al banco un lavoro finito: i difetti e gli influssi si tireranno di nuovo quando si finisce."""
     _aperto(lavoro, DA_CONFERMARE)
     for tt in _tentativi(db, lavoro).values():
         for t in tt:
             t.rischio_difetto = t.tiro_difetto = None
+    INF.azzera(db, lavoro)
     lavoro.stato, lavoro.fine_ora = IN_CORSO, None
     db.flush()
 
@@ -1119,7 +1126,7 @@ def _rarita(q: _Quadro, prima: list[dict], righe: list[dict], tolti: int = 0) ->
 
 def proposta(db: Session, lavoro: Lavoro, q: _Quadro | None = None) -> dict:
     """**Che cosa uscirebbe adesso**, da confermare (D664): {pezzi: [{pezzo_id, nome, riuscito, rotto, qualita_id, potenza,
-    difetto, difetto_id}], somma, rarita_id, costo}. In una rielaborazione contano anche le promesse che l'oggetto aveva già."""
+    difetto, difetto_id}], somma, rarita_id, costo, influssi}. In una rielaborazione contano anche le promesse che l'oggetto aveva già."""
     q = q or _quadro(db, lavoro)
     scala, tent = QU.definizioni(db), _tentativi(db, lavoro)
     provati, righe = _provati(db, tent), []
@@ -1140,6 +1147,7 @@ def proposta(db: Session, lavoro: Lavoro, q: _Quadro | None = None) -> dict:
         punti = {p["id"]: t.punti for p in q.pezzi if (t := _attuale(tent.get(p["id"]))) is not None and t.id in provati}
         trovati = _trovati(q, [punti.get(r["pezzo_id"], 0) for r in buone])
     return {"pezzi": righe, "trovati": trovati, "somma": round(somma, 1), "rarita_id": _rarita(q, prima, buone),
+            "influssi": INF.per_master(db, lavoro),
             "costo": costo(db, lavoro), "materiali": [{**u, "righe": [r["testo"] for r in u["righe"]]} for u in _portano(db, q, [r["pezzo_id"] for r in buone])]}
 
 
@@ -1253,12 +1261,14 @@ def _scelte(prop: dict, scelte: list[dict] | None, scala: list[dict]) -> tuple[l
 
 def concludi(db: Session, lavoro: Lavoro, *, nome: str | None = None, descrizione: str | None = None,
              rarita_id=_MANCA, valore=_MANCA, pezzi: list[dict] | None = None,
-             togli_difetti: list[int] | None = None, utente: int | None = None, note: list[str] | None = None) -> int | None:
+             togli_difetti: list[int] | None = None, influssi: list[int] | None = None, utente: int | None = None, note: list[str] | None = None) -> int | None:
     """**Il Master conferma, e l'opera nasce** (D664, D682). Ritorna l'id dell'oggetto; vuoto se un pezzo
     rotto si porta via l'oggetto che si rielaborava (D687). I numeri si scrivono adesso e restano
     (D263). `pezzi` = ciò che il Master cambia della proposta; `togli_difetti` = i difetti dell'oggetto di prima che questo
-    lavoro ha tolto (D647)."""
+    lavoro ha tolto (D647); `influssi` = le passive degli influssi che valgono (D723), vuoto = quelli riusciti."""
     _aperto(lavoro, DA_CONFERMARE)
+    if influssi is not None and not INF.scegli(db, lavoro, influssi):
+        raise LavoroNonValido("Questo influsso non c'è in questo lavoro: non trovato.")
     note = [] if note is None else note
     q = _quadro(db, lavoro)
     if lavoro.rielabora:
@@ -1396,13 +1406,19 @@ def _pratica(db: Session, chi: Portatore, p: dict, note: list[str]) -> None:
 
 
 def _crea_opera(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], *, rarita_id: int | None, autore, utente, note,
-                valore=_MANCA, nome=None, descrizione=None, dati=()) -> int:
+                valore=_MANCA, nome=None, descrizione=None, dati=(), punti=None) -> int:
     """L'opera nuova con i numeri dei pezzi riusciti; nessuna copia nasce qui."""
     campi, stat, abil, uso = _numeri_dell_opera(db, q, righe, rarita_id, valore)
+    _piu(stat, punti)
     o = opere.crea(db, q.base.voce_id, nome or q.progetto["origine_nome"] or q.progetto["nome"], promesse=_promesse(q, righe), descrizione=descrizione,
                    campi=campi, fatta_da=autore, creata_da=utente, note=note, lavoro=lavoro)
     _aggiungi(db, o, stat, [*abil, *dati], uso, utente, note)
     return o.voce_id
+
+
+def _piu(stat: dict[int, float], punti: dict[int, float] | None) -> None:
+    for s, v in (punti or {}).items():
+        stat[s] = stat.get(s, 0) + v
 
 
 def _promesse(q: _Quadro, righe: list[dict]) -> list[dict]:
@@ -1435,15 +1451,18 @@ def _nasce(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], prima: li
     """L'opera con i numeri dei pezzi riusciti, o la copia rielaborata; il lavoro è concluso. Ritorna l'id dell'oggetto."""
     p, chi = PT.corpo(di_chi(db, lavoro)), di_chi(db, lavoro)
     dati = _doni(db, lavoro, q, [r["pezzo_id"] for r in righe])
+    punti, portate = INF.nell_opera(db, lavoro) if righe else ({}, [])  # D723: se niente riesce, non c'è dove entrare
+    dati += portate
     totale = costo(db, lavoro)
     with registro.all_ora(db, _ora(db, chi)):
         if not lavoro.rielabora:
             oid = _crea_opera(db, lavoro, q, righe, rarita_id=rarita_id, valore=valore, nome=nome, descrizione=descrizione,
-                              autore=chi, utente=utente, note=note, dati=dati)
+                              autore=chi, utente=utente, note=note, dati=dati, punti=punti)
             uno = None if totale is None else Fraction(totale) / q.progetto["quanti"]
             oggetti.dai(db, p, oid, q.progetto["quanti"], note=note, causa=_causa(lavoro, utente, uno))
         else:
             campi, stat, abil, uso = _numeri_dell_opera(db, q, righe, rarita_id, valore)
+            _piu(stat, punti)
             ist = _copia(db, lavoro)
             era = _costo_di(db, p, ist.oggetto_id, 1)
             uno = None if era is None or totale is None else era + Fraction(totale)

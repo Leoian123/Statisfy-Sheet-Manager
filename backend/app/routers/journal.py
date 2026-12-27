@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from .. import calendari, config, presenti, sessioni
+from .. import calendari, config, segreti_influssi, presenti, sessioni
 from ..vocabolari import LIMITI_DIARIO
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -345,7 +345,7 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
         out["title"] = [{"ref": str(t["titolo_id"]), "label": t["nome"], "rarity": t["rarita_nome"] or None,
                          "detail": _short(t["descrizione"], 80)} for t in TIT.di(db, char)]
         out["skill"] = [{"ref": str(v["id"]), "label": v["nome"], "rarity": None, "detail": _short(_abilita_detail(v), 80)}
-                        for v in PGA.di(db, char)]
+                        for v in (PGA.di(db, char) if user.role == "master" else segreti_influssi.maschera(db, PGA.di(db, char)))]  # D723
         out["talent"] = [{"ref": str(t["talento_id"]), "label": t["nome"], "rarity": t["rarita_nome"] or None,
                           "detail": _short(t["descrizione"], 80)} for t in TAL.di(db, char)]
     # D255: le missioni che il PG conosce (il Master: tutte), per id

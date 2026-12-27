@@ -105,6 +105,10 @@ class AbilitaDef(Forma):
     rarita_id: int | None = campo("D697: a quale rarità vale quando un pezzo la dà a un'opera; vuota = non detto")
     dona_id: int | None = campo("Solo una passiva (D698): l'abilità che chi la possiede dà agli oggetti che crea")
     dona: Breve | None
+    dono_possibilita: float | None = campo("D723: la possibilità che il dono arrivi, da 0 a 100; vuota = arriva")
+    dono_volte: int | None = campo("D723: quante volte va usata l'abilità di «Vale usando» mentre si lavora")
+    dono_statistica_id: int | None = campo("D723: la statistica che chi lavora deve avere")
+    dono_minimo: float | None = campo("D723: quanto deve avere in quella statistica")
     maestria_di: str | None = campo("D696: la promessa di cui questa skill è la maestria")
     dati: Dati = forse("D121: il dato dei comportamenti che lo chiedono; `senza_dato` = quelli che lo chiedono e "
                        "non ce l'hanno (non agiscono). D120, D122: effetti aggiunti ed eccezioni sugli status che "

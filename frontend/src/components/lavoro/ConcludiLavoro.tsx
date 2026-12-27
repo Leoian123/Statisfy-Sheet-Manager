@@ -5,6 +5,7 @@ import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroIntero, type SezPezzi } from "../../api/lavoro";
 import { oggettiApi, type SezOggetti, type SezOpere } from "../../api/oggetti";
 import { RARITA_PROPOSTA, bozzaConcludi, corpoConcludi, potenzaDiPrima, sommaPotenze, testoTornano, type EsitoPezzo, type BozzaConcludi, type CorpoConcludi, type RigaConferma } from "../../lib/lavoro";
+import { testoNumero } from "../../lib/catalogo";
 import { n } from "../../lib/format";
 import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError, Loading } from "../Status";
@@ -65,6 +66,12 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
         I materiali portano: {l.proposta?.materiali.map((x) => `${n(x.quantita)} ${x.nome} (${x.righe.join(", ")})`).join("; ")}.</p>}
       {siRompe && <p className="hint bad">Un pezzo si rompe, e con lui {l.base ? `«${l.base}»` : "l'oggetto"}: confermando va perso.</p>}
       {nessuno && !siRompe && !l.smonta && <p className="hint warn">Nessuna promessa è riuscita: {l.raccoglie ? "non ha trovato niente" : l.ripara ? "l'oggetto resta com'era" : `esce ${l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}`}.</p>}
+      {!semplice && !nessuno && (l.proposta?.influssi ?? []).map((x) => (
+        <label key={x.passiva_id} className="row small lv-influsso" title={`Tiro ${testoNumero(x.tiro)}, sotto ${testoNumero(x.possibilita)} arriva. Chi gioca non lo sa: togli il segno se non lo vuoi, mettilo per farlo arrivare lo stesso`}>
+          <input type="checkbox" checked={m.influssi.includes(x.passiva_id)}
+            onChange={(e) => set({ influssi: e.target.checked ? [...m.influssi, x.passiva_id] : m.influssi.filter((i) => i !== x.passiva_id) })} />
+          <span>«{x.nome}»{x.chi ? ` di ${x.chi}` : ""}: entra «{x.dona}» <span className="muted">({testoNumero(x.possibilita)}%, {x.vale ? "arrivato" : "non arrivato"})</span></span></label>
+      ))}
       {l.difetti_di_prima.map((d) => (
         <label key={d.id} className="row small"><input type="checkbox" checked={m.togli.includes(d.id)}
           onChange={(e) => set({ togli: e.target.checked ? [...m.togli, d.id] : m.togli.filter((x) => x !== d.id) })} /> Questo lavoro ha tolto «{d.nome}»</label>

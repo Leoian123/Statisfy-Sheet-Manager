@@ -144,6 +144,10 @@ class NuovaAbilita(BaseModel):
     efficacia: int | None = Field(None, ge=1, le=999)
     rarita_id: int | None = None
     dona_id: int | None = None
+    dono_possibilita: float | None = Field(None, gt=0, le=100, allow_inf_nan=False)  # D723
+    dono_volte: int | None = Field(None, ge=1, le=10_000)
+    dono_statistica_id: int | None = None
+    dono_minimo: float | None = Field(None, gt=0, le=1e9, allow_inf_nan=False)
     # D121: il dato dei comportamenti che lo chiedono; D120, D122: effetti aggiunti ed eccezioni (solo una passiva)
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)

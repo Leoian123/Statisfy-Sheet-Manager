@@ -139,6 +139,15 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Se va male perde i materiali, e la ricetta di prima resta (D718). — test: `test_d718_smontare.py::test_a_version_that_fails_costs_the_materials_and_leaves_the_recipe`
 - Una voce si sposta **al massimo di due passi** dall'originale. Gli stessi passi danno la stessa versione a chiunque (D718). — test: `test_d718_smontare.py::test_same_steps_same_version_and_two_steps_at_most`
 
+## Gli influssi
+
+- **Un influsso è un dono che non arriva sempre**: ha una possibilità, un numero di usi di un'abilità, una statistica minima di chi lavora, o più d'una di queste cose (D650, D723). — test: `test_d723_influssi.py::test_the_roll_decides_and_the_master_sees_it`, `::test_the_statistic_of_who_works`, `::test_what_does_not_hold_together_is_refused`
+- **Contano gli usi di chi lavora da quando apre il lavoro a quando lo finisce**, al banco e altrove (D723). — test: `test_d723_influssi.py::test_uses_count_from_opening_to_finishing`, `::test_the_strokes_at_the_bench_are_uses_too`
+- Lo può portare anche **il luogo** in cui si lavora (D704, D723). — test: `test_d723_influssi.py::test_the_workplace_can_carry_one`
+- **Si tira a mano, una volta per lavoro**; col bottone non ce ne sono, e rimandando il lavoro al banco si ritira (D723). — test: `test_d723_influssi.py::test_the_button_has_none`, `::test_back_to_the_bench_the_roll_is_forgotten`
+- **Il Master ha l'ultima parola** quando conferma (D723). — test: `test_d723_influssi.py::test_the_master_has_the_last_word`
+- **Il giocatore non ne sa niente**: i punti si sommano agli altri numeri, un'abilità si legge sull'oggetto senza la sua origine (D650, D723). — test: `test_d723_influssi.py::test_the_player_reads_nothing`, `::test_points_hide_among_the_other_numbers`
+
 ## Che cosa insegna un lavoro
 
 - Si impara secondo la **fatica** che ci si mette: quasi tutto va alla promessa, un poco al mestiere (D712, A17). — test: `test_crescita_lavoro.py::test_a_promise_gives_most_to_itself_and_less_and_less`
@@ -168,7 +177,6 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 ## Da fare nel programma
 
 - **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
-- Gli **influssi** (D650).
 
 ## Regole senza test
 

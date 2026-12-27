@@ -111,6 +111,8 @@ export interface Modulo {
   vale_usando_id: number | null;
   /** D697: a quale rarità vale in un'opera. D698, solo una passiva: che cosa dà agli oggetti che si creano */
   rarita_id: number | null; dona_id: number | null;
+  /** D723: quando il dono non arriva sempre: la possibilità, quante volte va usata l'abilità di «Vale usando», la statistica di chi lavora */
+  dono_possibilita: string; dono_volte: string; dono_statistica_id: number | null; dono_minimo: string;
   /** D121, solo una passiva: il dato dei comportamenti che lo chiedono. D120, D122: effetti aggiunti ed eccezioni. */
   dati: Dati; aggiunte: AggiuntaRiga[]; eccezioni: EccezioneRiga[];
 }
@@ -119,7 +121,7 @@ export interface Modulo {
 export function moduloVuoto(tipo: TipoAbilita = "skill"): Modulo {
   return { tipo, nome: "", descrizione: "", mech: null, dio_id: null, potenza_a: "", potenza_b: "", potenza_c: "", sfere: [], sfera_id: null,
            deriva_da_id: null, altri_genitori: [], categoria_id: null, x_ciclo: "", alias: "", livello_lancio: "", efficacia: "", vale_usando_id: null, rarita_id: null, dona_id: null,
-           dati: {}, aggiunte: [], eccezioni: [] };
+           dono_possibilita: "", dono_volte: "", dono_statistica_id: null, dono_minimo: "", dati: {}, aggiunte: [], eccezioni: [] };
 }
 
 /** D112: il modulo dell'abilità che si crea chiudendo un ciclo, per concederla con la specializzazione. Nasce passiva
@@ -180,6 +182,7 @@ export function moduloDi(a: AbilitaDef): Modulo {
            potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), potenza_c: testo(a.potenza_c), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
            deriva_da_id: a.deriva_da_id, altri_genitori: (a.genitori_ids ?? []).filter((g) => g !== a.deriva_da_id), categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
            livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia), vale_usando_id: a.vale_usando_id ?? null, rarita_id: a.rarita_id ?? null, dona_id: a.dona_id ?? null,
+           ...influssoDi(a),
            dati: a.dati ?? {}, aggiunte: a.aggiunte ?? [], eccezioni: a.eccezioni ?? [] };
 }
 
@@ -204,8 +207,26 @@ export function problema(m: Modulo): string {
   if (l != null && (!Number.isInteger(l) || l < 1 || l > regola("magia_livello_massimo"))) return `Il livello di lancio va da 1 a ${regola("magia_livello_massimo")}, oppure vuoto.`;
   const e = numero(m.efficacia);
   if (e != null && (!Number.isInteger(e) || e < 1 || e > 999)) return "L'efficacia è un numero intero da 1 in su, oppure vuota.";
+  return guastoInflusso(m);
+}
+
+/** I campi dell'influsso nel modulo (D723), da un'abilità o da quella che una richiesta vuole creare. */
+export function influssoDi(a: { dono_possibilita?: number | null; dono_volte?: number | null; dono_statistica_id?: number | null; dono_minimo?: number | null }) {
+  return { dono_possibilita: testo(a.dono_possibilita ?? null), dono_volte: testo(a.dono_volte ?? null), dono_statistica_id: a.dono_statistica_id ?? null, dono_minimo: testo(a.dono_minimo ?? null) };
+}
+/** Che cosa non torna in un influsso; vuoto se va bene. */
+export function guastoInflusso(m: Modulo): string {
+  if (m.tipo !== "passiva" || m.dona_id == null) return "";
+  const p = numero(m.dono_possibilita), v = numero(m.dono_volte), s = numero(m.dono_minimo);
+  if (p != null && !(p > 0 && p <= 100)) return "La possibilità va da sopra 0 a 100, oppure vuota.";
+  if (v != null && !(Number.isInteger(v) && v >= 1)) return "Quante volte va usata è un numero intero da 1 in su, oppure vuoto.";
+  if (v != null && m.vale_usando_id == null) return "Quante volte va usata: scegli quale abilità in «Vale usando».";
+  if (s != null && !(s > 0)) return "Quanto deve avere chi lavora è un numero sopra 0.";
+  if ((m.dono_statistica_id == null) !== (s == null)) return "Chi lavora deve avere almeno: servono la statistica e quanto.";
   return "";
 }
+const corpoInflusso = (m: Modulo) => (m.dona_id == null ? { dono_possibilita: null, dono_volte: null, dono_statistica_id: null, dono_minimo: null }
+  : { dono_possibilita: numero(m.dono_possibilita), dono_volte: numero(m.dono_volte), dono_statistica_id: m.dono_statistica_id, dono_minimo: numero(m.dono_minimo) });
 
 /** I gruppi di campi della scheda di un'abilità che il suo tipo mostra da sé. Gli altri valgono lo stesso (D526): si
  *  aprono con «Tutti i campi», o si vedono se hanno già un valore. */
@@ -222,7 +243,7 @@ export function mostra(m: Modulo, g: GruppoCampi): boolean {
 export function corpo(m: Modulo, tutti = false): AbilitaCorpo {
   const c: AbilitaCorpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, mech: m.mech,
                             x_ciclo: numero(m.x_ciclo), alias: elencoAlias(m.alias), efficacia: numero(m.efficacia), rarita_id: m.rarita_id,
-                            ...(m.tipo === "passiva" ? { dona_id: m.dona_id } : {}) };
+                            ...(m.tipo === "passiva" ? { dona_id: m.dona_id, ...corpoInflusso(m) } : {}) };
   if (tutti || mostra(m, "potenza")) {
     // `c` vuoto con la potenza definita = ciò che l'editor propone (D67); senza potenza resta vuoto
     const a = numero(m.potenza_a), b = numero(m.potenza_b);

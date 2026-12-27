@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
-from . import catalogo, concessioni, memo, possesso, rules
+from . import catalogo, concessioni, memo, possesso, rules, segreti_influssi
 from . import statistiche_fonte as SF
 from .models import Character, Classe, PgClasse, Voce
 
@@ -322,7 +322,7 @@ def per_creazione(db: Session) -> list[dict]:
                         "equip": [x["oggetto"] for x in [*d["concessioni"], *comune] if x["oggetto_tipo"] == "oggetto"],
                         "concede": [*(s["testo"] for s in d["statistiche"]),
                                     *(x["testo"] for x in [*d["concessioni"], *comune])]})
-    return out
+    return segreti_influssi.maschera(db, out)  # D723
 
 
 def di_creazione(db: Session, classe_id) -> Classe | None:

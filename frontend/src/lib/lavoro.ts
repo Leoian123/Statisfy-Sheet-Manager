@@ -336,16 +336,16 @@ export const copieMateriali = (s: SceltaMateriali) =>
 /** Com'è andato un pezzo: la promessa c'è, non c'è, o il pezzo si è rotto (D687). */
 export type EsitoPezzo = "riuscito" | "mancato" | "rotto";
 export interface RigaConferma { pezzo_id: number; nome: string; esito: EsitoPezzo; qualita: string; potenza: string; difetto: boolean; difettoId: string }
-export interface BozzaConcludi { nome: string; descrizione: string; rarita: string; valore: string; righe: RigaConferma[]; togli: number[] }
+export interface BozzaConcludi { nome: string; descrizione: string; rarita: string; valore: string; righe: RigaConferma[]; togli: number[]; /** D723: le passive degli influssi che valgono */ influssi: number[] }
 export interface CorpoConcludi {
-  nome?: string; descrizione?: string; rarita_id?: number | null; valore?: number; togli_difetti: number[];
+  nome?: string; descrizione?: string; rarita_id?: number | null; valore?: number; togli_difetti: number[]; influssi: number[];
   pezzi: { pezzo_id: number; riuscito: boolean; rotto: boolean; qualita_id: number | null; potenza: number | null; difetto_id: number | null }[];
 }
 /** La rarità che calcola il server, con i difetti confermati. */
 export const RARITA_PROPOSTA = "proposta";
 
 export const bozzaConcludi = (l: LavoroIntero): BozzaConcludi => ({
-  nome: "", descrizione: "", rarita: RARITA_PROPOSTA, valore: "", togli: [],
+  nome: "", descrizione: "", rarita: RARITA_PROPOSTA, valore: "", togli: [], influssi: (l.proposta?.influssi ?? []).filter((x) => x.vale).map((x) => x.passiva_id),
   righe: (l.proposta?.pezzi ?? []).map((p) => ({ pezzo_id: p.pezzo_id, nome: p.nome, esito: p.rotto ? "rotto" : p.riuscito ? "riuscito" : "mancato", qualita: testoId(p.qualita_id),
     potenza: testoNumero(p.potenza), difetto: p.difetto && !p.rotto, difettoId: testoId(p.difetto_id) })),
 });
@@ -364,7 +364,7 @@ export function corpoConcludi(m: BozzaConcludi, scala: { id: number; nome: strin
   }
   return {
     ...(m.nome.trim() ? { nome: m.nome.trim() } : {}), ...(m.descrizione.trim() ? { descrizione: m.descrizione.trim() } : {}),
-    ...(m.rarita !== RARITA_PROPOSTA ? { rarita_id: idDi(m.rarita) } : {}), ...(valore != null ? { valore } : {}), togli_difetti: m.togli,
+    ...(m.rarita !== RARITA_PROPOSTA ? { rarita_id: idDi(m.rarita) } : {}), ...(valore != null ? { valore } : {}), togli_difetti: m.togli, influssi: m.influssi,
     pezzi: m.righe.map((r) => ({ pezzo_id: r.pezzo_id, riuscito: r.esito === "riuscito", rotto: r.esito === "rotto",
       qualita_id: r.esito === "riuscito" ? idDi(r.qualita) : null, potenza: r.esito === "riuscito" ? numero(r.potenza) : null,
       difetto_id: r.esito === "riuscito" && r.difetto ? idDi(r.difettoId) : null })),

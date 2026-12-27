@@ -7,6 +7,7 @@ di quel pezzo (app/lavoro.py). La skill nasce la prima volta che qualcuno riesce
 **Il dono** (`abilita.dona_id`) è l'abilità che una passiva dà agli oggetti di chi la possiede. Quando vale lo dice la
 condizione d'uso della passiva (D112): vuota = in ogni opera; altrimenti solo nei pezzi fatti con quell'abilità, che può essere
 una maestria o un mestiere. Chi chiude il ciclo di una maestria riceve una passiva così, la sua **firma** (`pg_abilita._firma`).
+Un dono che non arriva sempre è un influsso, e non passa di qui (app/influssi.py, D723).
 Nessuna funzione fa `commit`.
 """
 from __future__ import annotations
@@ -48,7 +49,8 @@ def doni(db: Session, p: Portatore, usate: Iterable[int]) -> list[tuple[int, str
     """[(abilità, nome)] che `p` dà a un oggetto in cui ha usato quelle abilità, loro madri comprese (D64)."""
     righe = db.execute(select(Abilita.dona_id, Abilita.vale_usando_id)
                        .join(PgAbilita, PgAbilita.abilita_id == Abilita.voce_id)
-                       .where(PgAbilita.portatore_id == p.portatore_id, Abilita.dona_id.is_not(None))
+                       .where(PgAbilita.portatore_id == p.portatore_id, Abilita.dona_id.is_not(None),
+                              *(getattr(Abilita, k).is_(None) for k in AB.INFLUSSO))  # D723: quelli si tirano
                        .order_by(PgAbilita.id)).all()
     if not righe:
         return []

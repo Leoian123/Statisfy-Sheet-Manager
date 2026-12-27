@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AbilitaDef, CatalogoAbilita } from "../src/api/abilita.ts";
 import {
-  AVVISO_AL_LANCIO, AVVISO_SENZA_RICARICA, FILTRO_VUOTO, anteprimaPotenzaGradi, avvisoAlLancio, avvisoSenzaRicarica, conteggi, corpo, dettaglio, elencoAlias, filtra, moduloDi, moduloVuoto, numero,
+  AVVISO_AL_LANCIO, AVVISO_SENZA_RICARICA, FILTRO_VUOTO, anteprimaPotenzaGradi, avvisoAlLancio, avvisoSenzaRicarica, conteggi, corpo, dettaglio, elencoAlias, filtra, guastoInflusso, moduloDi, moduloVuoto, numero,
   possibiliMadri, potenza, problema, sotto,
 } from "../src/lib/abilita.ts";
 
@@ -132,4 +132,15 @@ test("§13.1: l'avviso sullo scudo e sul salvavita senza ricarica", () => {
   assert.equal(avvisoSenzaRicarica(con, ["scudo", "salvavita"]), "");                          // con una ricarica: no
   assert.equal(avvisoSenzaRicarica(senza, ["invulnerabile"]), "");                              // non si consuma
   assert.equal(avvisoSenzaRicarica(senza, []), "");
+});
+
+test("un influsso: tutto vuoto è il dono di sempre, e ciò che non torna lo dice prima di salvare (D723)", () => {
+  const m = { ...moduloVuoto("passiva"), nome: "Luna di forgia", dona_id: 7 };
+  assert.deepEqual([guastoInflusso(m), corpo(m).dono_possibilita, corpo(m).dono_volte], ["", null, null]);
+  const pieno = { ...m, vale_usando_id: 3, dono_possibilita: "0,1", dono_volte: "2", dono_statistica_id: 5, dono_minimo: "300" };
+  const c = corpo(pieno);
+  assert.deepEqual([guastoInflusso(pieno), c.dono_possibilita, c.dono_volte, c.dono_statistica_id, c.dono_minimo], ["", 0.1, 2, 5, 300]);
+  assert.equal(corpo({ ...pieno, dona_id: null }).dono_possibilita, null);
+  for (const p of [{ dono_possibilita: "0" }, { dono_possibilita: "101" }, { dono_volte: "1,5" }, { vale_usando_id: null }, { dono_minimo: "" }, { dono_statistica_id: null }])
+    assert.notEqual(guastoInflusso({ ...pieno, ...p }), "", JSON.stringify(p));
 });

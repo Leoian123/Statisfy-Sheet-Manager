@@ -4453,3 +4453,17 @@ Realizza **D722**, con D653, D714, D721; usa D354 e D703. Un valore nuovo in `ca
 - **Da confermare**: «cedere» comprende anche buttarlo, smontarlo e usarlo come materiale, altrimenti il legame si scioglierebbe così. L'alternativa è fermare solo ciò che va a un altro. Costo del
   cambio: tre controlli da togliere.
 - *Test.* `tests/test_d722_lega_chi_lo_ha.py`.
+
+---
+
+## D723-T — Gli influssi
+
+Realizza **D723**, con D650, D698, D704. Revisione 0182.
+
+- **Quattro colonne su `abilita`**, valide solo con `dona_id`: `dono_possibilita` (0–100, vuota = arriva), `dono_volte` (sull'abilità di «Vale usando», obbligatoria), `dono_statistica_id` con `dono_minimo`. Basta una delle quattro e il dono è un influsso: `maestria.doni` lo salta, lo tira `app/influssi.py`.
+- **`lavoro_influsso`** tiene i tiri di un lavoro: la passiva, ciò che dà, chi lavorava, possibilità, tiro, e se vale. Si scrive finendo il lavoro, si cancella rimandandolo al banco. Ci sono solo gli influssi di cui qualcuno aveva le condizioni.
+- **Chi lo porta**: le abilità di chi ha fatto i pezzi, nel momento in cui il lavoro finisce, e quelle del luogo del lavoro, che si leggono senza riceverle (D704). La stessa passiva portata da due persone si tira una volta.
+- **Gli usi**: lo storico `uso_abilita` dall'ora vera in cui il lavoro si apre (`lavoro.created_at`, che ora si scrive), più i passaggi al banco. Un incantesimo improvvisato non conta: non è un'abilità del catalogo.
+- **`concludi` accetta `influssi`**, gli id delle passive che valgono; assente = quelli riusciti.
+- **Il segreto**: `influssi.maschera` toglie quelle passive dalla scheda che legge il giocatore, dalla scelta della classe, dagli allegati del diario e dai vocabolari della proposta d'incanto; la consegna non scrive note; le scelte di una proposta non le elencano. Una passiva che è un influsso è nascosta per intero, anche se fa altro; ma ciò che fa in uno scontro si vede lì.
+- *Test.* `tests/test_d723_influssi.py`, `frontend/tests/abilita.test.ts`.

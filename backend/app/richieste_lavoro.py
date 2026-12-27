@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita as AB, al_posto, basi as BA, catalogo, conoscenza as CO, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
+from . import abilita as AB, al_posto, basi as BA, catalogo, conoscenza as CO, decisioni, segreti_influssi, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
 from . import status_copia as SC
 from .models import Abilita, CategoriaOggetto, Character, Lavoro, Movimento, OggettoIstanza, Opera, Progetto, Ticket, User, Voce
 
@@ -184,7 +184,8 @@ def scelte(db: Session, user: User, pg_id: int) -> dict:
     cose = (borsa | materiali | {p["oggetto_id"] for p in prog if p["oggetto_id"] is not None}) - monete
     cose -= set(db.scalars(select(Opera.oggetto_id).where(Opera.oggetto_id.in_(cose))))
     cose |= {b["id"] for b in BA.di(db, pg) if b["manca"] is None}  # D666: una base che chiede un grado in più si ha e non si usa
-    return {"abilita": _voci(db, [*(a["abilita_id"] for a in PA.di(db, pg)), *(p["abilita_id"] for p in pz),
+    segreti = segreti_influssi.segreti(db)  # D723
+    return {"abilita": _voci(db, [*(a["abilita_id"] for a in PA.di(db, pg) if a["abilita_id"] not in segreti), *(p["abilita_id"] for p in pz),
                                   *(a["id"] for p in pz for a in p["ausiliarie"])]),
             "statistiche": _voci(db, [int(s) for s in PA.statistiche_di(db, pg)] + [p["statistica_id"] for p in pz]
                                  + [r["statistica_id"] for p in prog for r in p["requisiti"]]),

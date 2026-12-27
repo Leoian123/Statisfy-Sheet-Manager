@@ -6791,6 +6791,8 @@ L'autore (24/12): «meglio attenerci ai classici».
 
 ## D650 — Gli influssi: ciò che entra nel lavoro senza che nessuno lo prometta
 
+> **Precisata da D723.** Da che cosa viene un influsso, quando si tira, chi ha l'ultima parola.
+
 - **Un oggetto può nascere con qualcosa che nessuno ha promesso, mai a caso**: viene da «qualcosa che è fluito dentro il
   lavoro dell'artigiano senza che questo se ne sia mai davvero accorto». Per esempio la magia usata più di una volta, il
   giorno, una statistica.
@@ -7786,3 +7788,17 @@ questo non possa cederlo». Conferma D719; è il vincolo di D721 più stretto.
 - **Lo dice l'oggetto**, per tutte le sue copie, o uno status messo su una copia, per quella. Come ogni cosa che un oggetto dà, può valere solo mentre lo si indossa, o solo sotto un
   certo grado.
 - **Finisce quando finisce ciò che lega**: lo status scade o viene tolto. Il Master può sempre spostare l'oggetto.
+
+---
+
+## D723 — Un influsso è un dono che non arriva sempre
+
+L'autore (27/12), alle quattro proposte: «Sì, tutte e quattro». Precisa D650.
+
+- **Un influsso si scrive come un dono** (D698): una passiva che dà un'abilità agli oggetti di chi lavora. In più dice con quale possibilità, quante volte va usata una certa abilità durante il lavoro, quanto deve avere chi lavora in una statistica. Lasciate vuote le tre cose, il dono resta quello di prima.
+- **Da dove viene lo dice chi concede la passiva**: un giorno del calendario o una luna, il luogo in cui si lavora, uno status, un talento, la nascita se vale per tutti.
+- **Contano le abilità usate da chi lavora da quando apre il lavoro a quando lo finisce**, anche lontano dal banco: una palla di fuoco lanciata in battaglia mentre la spada aspetta.
+- **Solo nei lavori fatti a mano, con un tiro per influsso.** Con la ricetta non ce ne sono.
+- **Il giocatore non vede né l'influsso né il tiro.** I punti a una statistica si sommano agli altri numeri dell'oggetto; un'abilità in più si legge sull'oggetto, senza la sua origine.
+- **Il Master vede tutto quando conferma l'opera**, e può togliere un influsso o farlo arrivare lo stesso.
+- **Non alza la rarità da solo**: la può alzare il Master.

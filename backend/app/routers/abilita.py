@@ -73,6 +73,11 @@ class AbilitaIn(BaseModel):
     vale_usando_id: int | None = None
     rarita_id: int | None = None  # D697: a quale rarità vale quando un pezzo la dà a un'opera
     dona_id: int | None = None  # solo una passiva (D698): l'abilità che dà agli oggetti che si creano
+    # D723: quando il dono non arriva sempre
+    dono_possibilita: float | None = Field(None, gt=0, le=100, allow_inf_nan=False)
+    dono_volte: int | None = Field(None, ge=1, le=10_000)
+    dono_statistica_id: int | None = None
+    dono_minimo: float | None = Field(None, gt=0, le=1e9, allow_inf_nan=False)
     # solo una passiva: il dato dei comportamenti (D121), gli effetti aggiunti (D120), le eccezioni (D122)
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
@@ -106,6 +111,11 @@ class AbilitaModifica(BaseModel):
     vale_usando_id: int | None = None
     rarita_id: int | None = None  # D697: a quale rarità vale quando un pezzo la dà a un'opera
     dona_id: int | None = None  # solo una passiva (D698): l'abilità che dà agli oggetti che si creano
+    # D723: quando il dono non arriva sempre
+    dono_possibilita: float | None = Field(None, gt=0, le=100, allow_inf_nan=False)
+    dono_volte: int | None = Field(None, ge=1, le=10_000)
+    dono_statistica_id: int | None = None
+    dono_minimo: float | None = Field(None, gt=0, le=1e9, allow_inf_nan=False)
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
     eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)

@@ -176,6 +176,14 @@ export interface components {
             /** @description Solo una passiva (D698): l'abilità che chi la possiede dà agli oggetti che crea */
             dona_id: number | null;
             dona: components["schemas"]["Breve"] | null;
+            /** @description D723: la possibilità che il dono arrivi, da 0 a 100; vuota = arriva */
+            dono_possibilita: number | null;
+            /** @description D723: quante volte va usata l'abilità di «Vale usando» mentre si lavora */
+            dono_volte: number | null;
+            /** @description D723: la statistica che chi lavora deve avere */
+            dono_statistica_id: number | null;
+            /** @description D723: quanto deve avere in quella statistica */
+            dono_minimo: number | null;
             /** @description D696: la promessa di cui questa skill è la maestria */
             maestria_di: string | null;
             /** @description D121: il dato dei comportamenti che lo chiedono; `senza_dato` = quelli che lo chiedono e non ce l'hanno (non agiscono). D120, D122: effetti aggiunti ed eccezioni sugli status che applica chi la possiede. */
@@ -4059,6 +4067,17 @@ export interface components {
             /** @description il modo, come si mostra */
             come: string;
         };
+        /** @description D723: un influsso tirato alla fine del lavoro. Lo legge solo il Master. */
+        InflussoProposto: {
+            passiva_id: number;
+            nome: string;
+            dona: string;
+            /** @description chi lavorava e ne aveva le condizioni */
+            chi: string | null;
+            possibilita: number;
+            tiro: number;
+            vale: boolean;
+        };
         InneschiConcessioniScrittoEsito: {
             innesco: components["schemas"]["Innesco"];
             note: string[];
@@ -6733,6 +6752,7 @@ export interface components {
             costo: number | null;
             /** @description D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa */
             materiali: components["schemas"]["MaterialePortato"][];
+            influssi: components["schemas"]["InflussoProposto"][];
         };
         PropostaViaggio: {
             da: components["schemas"]["Breve"];

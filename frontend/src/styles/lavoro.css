@@ -22,6 +22,8 @@
 .lv-comandi select.input { width: auto; max-width: 100%; }
 .lv-passaggi { display: flex; flex-wrap: wrap; gap: 4px; }
 .lv-conferma { border-bottom: 1px solid var(--line); padding: 8px 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); align-items: start; }
+.lv-influsso { flex-wrap: nowrap; align-items: baseline; }
+.lv-influsso > span { min-width: 0; overflow-wrap: anywhere; }
 .lv-conferma > .lv-testa { grid-column: 1 / -1; }
 @media (max-width: 560px) {
   .lv-legame { grid-template-columns: minmax(0, 1fr) auto; }

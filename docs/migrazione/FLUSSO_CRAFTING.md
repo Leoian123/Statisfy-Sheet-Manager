@@ -280,12 +280,10 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
   qualcosa che è fluito nel lavoro senza che l'artigiano se ne accorgesse: la magia usata più di una volta per superare un
   ostacolo, il giorno, una statistica. Dà una possibilità minima, circa 0,1%, che l'oggetto ne prenda la natura
   (ALGORITMI, A14).
-- Il programma non interpreta le frasi: **conta fatti [I]**. Un passaggio ricorda l'abilità usata, e l'etichetta
-  dell'abilità dice se è magica; il calendario dice il giorno; lo stato dell'artigiano dice il resto. Quando il giocatore
-  lo dice solo a parole, lo segna il Master.
-- Un influsso è una voce del catalogo **[I]**: la condizione che lo fa nascere, quante volte serve, la possibilità, che
-  cosa lascia nell'oggetto. È fatto con i pezzi di sempre (D119), e passive e attive ne ritoccano la possibilità. Ciò che
-  lascia è un pregio, e conta nella rarità.
+- Il programma non interpreta le frasi: **conta fatti [A]** (D723). Lo storico d'uso dice le abilità usate dall'apertura alla fine
+  del lavoro; il giorno, il luogo, uno status o la nascita concedono la passiva. Quando il giocatore lo dice solo a parole, lo segna il Master.
+- Un influsso è **un dono che non arriva sempre [A]** (D723): la passiva dice la possibilità, quante volte serve usare un'abilità, la
+  statistica minima, e che cosa lascia nell'oggetto. Si tira solo a mano, una volta per lavoro, e non alza la rarità da solo.
 - **Che cosa ne vede il giocatore [A]:** un aumento di statistica finisce nel mucchio, sommato agli altri numeri, e nessuno
   lo segnala; un'abilità in più si legge nella descrizione dell'oggetto, ma non da dove viene. L'origine la vede il
   Master (D354) **[I]**.
@@ -549,7 +547,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
      corregge e conferma;
   3. **la qualità** sull'oggetto;
   4. ~~il dono~~: **c'è** (D698-T); la possibilità del difetto la cambiano già i modificatori (D412);
-  5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
+  5. ~~gli influssi~~: **ci sono** (D723);
   6. ~~il vincolo di cessione~~: **c'è** (D721);
   7. ~~la richiesta «fanne una ricetta per altri»~~: **c'è** (D691-T);
   8. l'uso per scontro rispettato dalle passive che scattano su un evento;

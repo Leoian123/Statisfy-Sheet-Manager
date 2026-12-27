@@ -35,6 +35,8 @@ export interface AbilitaCorpo {
   rarita_id?: number | null;
   /** solo per una passiva (D698): l'abilità che dà agli oggetti che si creano */
   dona_id?: number | null;
+  /** D723: quando quel dono non arriva sempre */
+  dono_possibilita?: number | null; dono_volte?: number | null; dono_statistica_id?: number | null; dono_minimo?: number | null;
   /** solo per una passiva: il dato dei comportamenti (D121), gli effetti aggiunti (D120), le eccezioni (D122) */
   dati?: Dati; aggiunte?: AggiuntaRiga[]; eccezioni?: EccezioneRiga[];
 }

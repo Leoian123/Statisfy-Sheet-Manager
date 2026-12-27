@@ -270,6 +270,17 @@ class LuogoLavoro(Forma):
     produce: list[int] = campo("D716: gli oggetti che ci si possono raccogliere, fra quelli che sa raccogliere")
 
 
+class InflussoProposto(Forma):
+    """D723: un influsso tirato alla fine del lavoro. Lo legge solo il Master."""
+    passiva_id: int
+    nome: str
+    dona: str
+    chi: str | None = campo("chi lavorava e ne aveva le condizioni")
+    possibilita: float
+    tiro: float
+    vale: bool
+
+
 class PropostaLavoro(Forma):
     pezzi: list[PezzoProposto]
     trovati: int | None = campo("D716: quanto si è raccolto; vuoto se il lavoro fa un oggetto")
@@ -277,6 +288,7 @@ class PropostaLavoro(Forma):
     rarita_id: int | None
     costo: float | None
     materiali: list[MaterialePortato] = campo("D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa")
+    influssi: list[InflussoProposto]
 
 
 class PagaLavoro(Forma):

@@ -1999,7 +1999,7 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
 
 # oltre a tipo, nome, mech, modificatori. D121: `dati` (il dato dei comportamenti); D120, D122: `aggiunte`, `eccezioni`
 CAMPI_NUOVA = ("descrizione", "alias", "flags", "efficacia", "vale_usando_id", "dati", "aggiunte", "eccezioni", "rarita_id",
-               "dona_id")
+               "dona_id", *AB.INFLUSSO)
 
 
 def nuova_valida(db: Session, nuova: Any, *, ramo_di: Abilita | None = None) -> dict:

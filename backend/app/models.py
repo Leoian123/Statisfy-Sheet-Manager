@@ -1893,6 +1893,21 @@ class LavoroForza(Base):
     forza: Mapped[float] = mapped_column(Float, nullable=False)
 
 
+class LavoroInflusso(Base):
+    """**Un influsso tirato alla fine di un lavoro** (D723, revisione 0182): `passiva_id` = la passiva che lo porta, `dona_id` = ciò
+    che dà all'opera, `portatore_id` = chi lavorava e ne aveva le condizioni. `possibilita` e `tiro` da 0 a 100: arriva se il tiro
+    è sotto. `vale` = arriva davvero, dopo l'ultima parola del Master. Solo app/influssi.py la scrive."""
+    __tablename__ = "lavoro_influsso"
+    lavoro_id: Mapped[int] = mapped_column(ForeignKey("lavoro.id", ondelete="CASCADE"), primary_key=True)
+    passiva_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    dona_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
+    portatore_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True, default=None,
+                                                     index=True)
+    possibilita: Mapped[float] = mapped_column(Float, nullable=False)
+    tiro: Mapped[float] = mapped_column(Float, nullable=False)
+    vale: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
 class Passaggio(Base):
     """**Un tiro su un pezzo** (D646): `maestria` e `dado` fanno il `risultato`, già tolto il `malus` di stanchezza; contro la
     `difficolta` dà o toglie `punti`. `secondi` = quanto è durato, notti comprese; `ora_gioco` = quando è finito, per chi
@@ -2031,6 +2046,12 @@ class Abilita(Base):
         # D112: la condizione d'uso non indica mai l'abilità stessa
         CheckConstraint("vale_usando_id IS NULL OR vale_usando_id <> voce_id", name="vale_usando"),
         CheckConstraint("dona_id IS NULL OR (sottotipo = 'passiva' AND dona_id <> voce_id)", name="dona"),
+        # D723 (revisione 0182): l'influsso, un dono che non arriva sempre
+        CheckConstraint("dona_id IS NOT NULL OR (dono_possibilita IS NULL AND dono_volte IS NULL AND dono_statistica_id IS NULL)",
+                        name="influsso"),
+        CheckConstraint("dono_possibilita IS NULL OR (dono_possibilita > 0 AND dono_possibilita <= 100)", name="dono_possibilita"),
+        CheckConstraint("dono_volte IS NULL OR (dono_volte >= 1 AND vale_usando_id IS NOT NULL)", name="dono_volte"),
+        CheckConstraint("(dono_statistica_id IS NULL) = (dono_minimo IS NULL)", name="dono_statistica"),
         # D405 (revisione 0099): una variante collegata è solo di un incantesimo, e non indica mai sé stessa
         CheckConstraint("variante_di_id IS NULL OR (sottotipo = 'incantesimo' AND variante_di_id <> voce_id)",
                         name="variante_di"),
@@ -2059,6 +2080,13 @@ class Abilita(Base):
                                                        index=True)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None, index=True)
     dona_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    # D723: la possibilità che il dono arrivi (0-100), quante volte va usata `vale_usando_id` mentre si lavora, e quanto deve
+    # avere chi lavora in una statistica. Tutto vuoto = il dono di sempre; altrimenti è un influsso (app/influssi.py)
+    dono_possibilita: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    dono_volte: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    dono_statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None,
+                                                           index=True)
+    dono_minimo: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     # D418 (revisione 0102): il costo in Mana e la ricarica di un incantesimo seguono le regole della magia
     # (`spell_cost`, `spell_cd` del suo livello) finché il Master non scrive un valore suo: vero = il valore nella
     # meccanica è quello della regola e si ricalcola alla lettura; falso = è il valore del Master e resta suo

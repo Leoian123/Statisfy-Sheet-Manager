@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import classi, decisioni, forge, libreria_forgia, rules, statistiche
+from .. import classi, decisioni, forge, segreti_influssi, libreria_forgia, rules, statistiche
 from .. import richieste_abilita as RA
 from .. import risposte as RISP
 from ..accesso import pg_visibile, pg_visibili
@@ -100,7 +100,7 @@ def _card(kind: str, draft: dict, ctx: dict) -> tuple[dict, list[str]]:
 @router.get("/meta", responses=RISP.forma(RISP.ForgeMeta))
 def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Opzioni dei wizard Incantesimo e Miracolo: costanti delle regole e i soli PG di chi chiede."""
-    m = forge_router.meta(db)
+    m = segreti_influssi.maschera(db, forge_router.meta(db))  # D723
     chars = pg_visibili(db, user)
     nomi_classe = classi.nomi_attuali(db)
     return {**m,

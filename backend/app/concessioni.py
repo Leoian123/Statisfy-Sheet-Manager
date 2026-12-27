@@ -103,6 +103,7 @@ from . import consegne as CG
 from . import insight as INS
 from . import memo
 from . import registro
+from . import segreti_influssi
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import portatore as PT
@@ -1307,6 +1308,7 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
         return [] if zitta or c.limite_consegne is None else [f"«{o.nome}» ({fonte}): {p.name} l'ha già ricevuta {limite} "
                                  f"volt{'a' if limite == 1 else 'e'}, il limite: nessuna consegna."]
     if o.tipo == "abilita":
+        zitta = zitta or o.id in segreti_influssi.segreti(db)  # D723: chi la riceve non deve saperlo
         grado = int(par.get("grado") or 1)
         sue = PA.tenute(db, p, o.id)
         if sue:
@@ -1324,7 +1326,7 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
             CG.segna(db, p, c.id)
             if era is not None and r.id == era.id:  # un'attiva o una passiva che aveva solo per una concessione
                 return [] if zitta else [f"«{o.nome}» ({fonte}): {p.name} la aveva per una concessione, ora è sua."]
-            return [f"{p.name} riceve «{o.nome}» al grado {r.grado} ({fonte})."]
+            return [] if o.id in segreti_influssi.segreti(db) else [f"{p.name} riceve «{o.nome}» al grado {r.grado} ({fonte})."]
         except PA.IstanzaNonValida as e:
             return [f"«{o.nome}» ({fonte}) non è stata data a {p.name}: {e}"]
     if o.tipo == "oggetto":  # D170: le copie dell'oggetto, nella borsa, una volta; da lì sono del portatore

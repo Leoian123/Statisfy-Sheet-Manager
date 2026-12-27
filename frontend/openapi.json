@@ -10852,6 +10852,50 @@
        }
       ]
      },
+     "dono_possibilita": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D723: la possibilità che il dono arrivi, da 0 a 100; vuota = arriva"
+     },
+     "dono_volte": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D723: quante volte va usata l'abilità di «Vale usando» mentre si lavora"
+     },
+     "dono_statistica_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D723: la statistica che chi lavora deve avere"
+     },
+     "dono_minimo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D723: quanto deve avere in quella statistica"
+     },
      "maestria_di": {
       "anyOf": [
        {
@@ -10965,6 +11009,10 @@
      "rarita_id",
      "dona_id",
      "dona",
+     "dono_possibilita",
+     "dono_volte",
+     "dono_statistica_id",
+     "dono_minimo",
      "maestria_di",
      "variante_di_id",
      "variante_di",
@@ -27809,6 +27857,50 @@
     ],
     "description": "D586: un PG ha incontrato un PNG (solo Master, /api/legami/incontri)."
    },
+   "InflussoProposto": {
+    "properties": {
+     "passiva_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "dona": {
+      "type": "string"
+     },
+     "chi": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "chi lavorava e ne aveva le condizioni"
+     },
+     "possibilita": {
+      "type": "number"
+     },
+     "tiro": {
+      "type": "number"
+     },
+     "vale": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "passiva_id",
+     "nome",
+     "dona",
+     "chi",
+     "possibilita",
+     "tiro",
+     "vale"
+    ],
+    "description": "D723: un influsso tirato alla fine del lavoro. Lo legge solo il Master."
+   },
    "InneschiConcessioniScrittoEsito": {
     "properties": {
      "innesco": {
@@ -40650,6 +40742,12 @@
       },
       "type": "array",
       "description": "D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa"
+     },
+     "influssi": {
+      "items": {
+       "$ref": "#/components/schemas/InflussoProposto"
+      },
+      "type": "array"
      }
     },
     "type": "object",
@@ -40659,7 +40757,8 @@
      "somma",
      "rarita_id",
      "costo",
-     "materiali"
+     "materiali",
+     "influssi"
     ]
    },
    "PropostaViaggio": {

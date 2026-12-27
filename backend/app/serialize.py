@@ -3,7 +3,7 @@ from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
 from . import portatore as PT
-from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_copia, status_istanze, talenti, titoli, visione
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, segreti_influssi, statistiche, status_copia, status_istanze, talenti, titoli, visione
 from .models import Character, Creatura, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -193,6 +193,7 @@ def character_out(c: Character, master: bool = False) -> dict:
     if master:
         return out
     from . import png_nomi  # import locale: i nomi leggono la visione
+    out = segreti_influssi.maschera(object_session(c), out)  # D723: un influsso è segreto
     out = regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
     return png_nomi.Nomi(object_session(c), c).maschera(out, testi=png_nomi.citati(out))
 

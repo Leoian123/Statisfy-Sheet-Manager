@@ -185,6 +185,7 @@ class ConcludiIn(Corpo):
     valore: float | None = Numero
     pezzi: list[ConfermaPezzo] = Field([], max_length=PZ.PEZZI_MAX)
     togli_difetti: list[int] = Field([], max_length=opere.PROMESSE_MAX)
+    influssi: list[int] | None = Field(None, max_length=200)  # D723: le passive degli influssi che valgono; vuoto = quelli riusciti
 
 
 # ---------------------------------------------------------------- ciò che si sa fare

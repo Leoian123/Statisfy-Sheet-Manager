@@ -30,7 +30,7 @@ class RiferimentoNonValido(ValueError):
 _CONCEDIBILI = ("abilita", "status", "oggetto")  # ciò che una fonte concede (concessioni.per_editor)
 CAMPI: dict[str, tuple[str, ...] | None] = {
     "oggetto_id": _CONCEDIBILI,
-    "statistica_id": ("statistica",),
+    "statistica_id": ("statistica",), "dono_statistica_id": ("statistica",),
     "risorsa_id": ("risorsa",), "risorsa_max_id": ("risorsa",),
     "abilita_id": ("abilita",), "deriva_da_id": ("abilita",), "vale_usando_id": ("abilita",),
     "variante_di_id": ("abilita",), "dona_id": ("abilita",), "maestria_id": ("abilita",),
