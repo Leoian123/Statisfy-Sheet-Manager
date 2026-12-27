@@ -1,0 +1,476 @@
+{
+ "formato": "statisfy-catalogo",
+ "versione": 1,
+ "voci": [
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Taglio da palude",
+   "descrizione": "Corta in vita e larga di spalla, non impiccia quando ci si scansa: +6 all'evasione.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "evasione",
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 6.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Cera contro il veleno",
+   "descrizione": "La cera non lascia passare spruzzi e umori: meno danni da veleno, quanto lo dice l'oggetto che la dà.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "resistenza",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "resistenza",
+      "ogni_tipo": false,
+      "tipo_danno_voce_id": {
+       "tipo": "status",
+       "nome": "Veleno"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Cera che prende fuoco",
+   "descrizione": "Vicino a una fiamma la cera cola e brucia: più danni da Ignis, quanto lo dice l'oggetto che la dà.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "vulnerabilita",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "vulnerabilita",
+      "ogni_tipo": false,
+      "tipo_danno_voce_id": {
+       "tipo": "sfera",
+       "nome": "Ignis"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Piastre sovrapposte",
+   "descrizione": "Ogni piastra copre il bordo di quella sotto: +10 alla difesa dell'armatura.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "difesa",
+      "parametro": "armatura",
+      "tipo": "somma",
+      "valore": 10.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Piastra che devia",
+   "descrizione": "La lama scivola sull'acciaio invece di fermarsi: meno danni fisici, quanto lo dice l'oggetto che la dà.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "resistenza",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "resistenza",
+      "ogni_tipo": false,
+      "tipo_danno_sistema": "fisico"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Peso delle piastre",
+   "descrizione": "Si sente tutto sulle spalle: −4 all'evasione e −5 all'iniziativa.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "evasione",
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -4.0
+     },
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "iniziativa",
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -5.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Tavola alta",
+   "descrizione": "Copre dalla spalla al ginocchio: +30 al blocco dello scudo.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "blocco",
+      "parametro": "scudo",
+      "tipo": "somma",
+      "valore": 30.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Ingombro del pavese",
+   "descrizione": "Grosso da spostare, e si mira sporgendosi dal bordo: −5 all'evasione e −5 alla precisione.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "mech": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "evasione",
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -5.0
+     },
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "precisione",
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -5.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Giubba cerata di Mistral",
+   "descrizione": "Tela doppia passata nella cera, come la usa chi va nelle Paludi di Mistral. Leggera, tiene fuori il veleno; vicino al fuoco è un guaio. +6 evasione, −25% danni da veleno, +25% danni da Ignis.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 3.0,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Armature leggere"
+      }
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Torso"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Destrezza"
+      },
+      "valore": 15.0
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Taglio da palude"
+      },
+      "vincolata": true,
+      "parametri": null,
+      "vale_se": "indossato"
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Cera contro il veleno"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 25.0
+      },
+      "vale_se": "indossato"
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Cera che prende fuoco"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 25.0
+      },
+      "vale_se": "indossato"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Corazza a piastre di Ironhold",
+   "descrizione": "Piastre d'acciaio rivettate su cuoio, lavoro delle forge di Ironhold. Robusta e pesante: i colpi si prendono, non si schivano. +10 difesa dell'armatura, −12% danni fisici, −4 evasione, −5 iniziativa.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 18.0,
+    "durabilita_max": 120,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Armature pesanti"
+      }
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Torso"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza"
+      },
+      "valore": 125.0
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Piastre sovrapposte"
+      },
+      "vincolata": true,
+      "parametri": null,
+      "vale_se": "indossato"
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Piastra che devia"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 12.0
+      },
+      "vale_se": "indossato"
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Peso delle piastre"
+      },
+      "vincolata": true,
+      "parametri": null,
+      "vale_se": "indossato"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Pavese delle Colline di Ambra",
+   "descrizione": "Scudo alto di assi con il bordo di ferro, per chi scorta i carri dalle miniere delle Colline di Ambra. Copre molto e intralcia altrettanto. Blocco 30%, −5 evasione, −5 precisione.",
+   "stato": "definita",
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 8.0,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Scudi"
+      }
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza"
+      },
+      "valore": 25.0
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Tavola alta"
+      },
+      "vincolata": true,
+      "parametri": null,
+      "vale_se": "indossato"
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Ingombro del pavese"
+      },
+      "vincolata": true,
+      "parametri": null,
+      "vale_se": "indossato"
+     }
+    ]
+   }
+  }
+ ]
+}

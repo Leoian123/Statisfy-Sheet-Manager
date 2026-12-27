@@ -1,0 +1,1478 @@
+{
+ "formato": "statisfy-catalogo",
+ "versione": 1,
+ "voci": [
+  {
+   "tipo": "oggetto",
+   "nome": "Pelle di iena",
+   "descrizione": "Pelle rada e robusta di una iena delle dune: conciata regge bene lo sfregamento.",
+   "stato": "definita",
+   "dati": {
+    "valore": 9.0,
+    "impilabile": true
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Componenti di creature"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Molare di iena",
+   "descrizione": "Dente largo e pesante, fatto per spezzare ossa: lo compra chi lavora l'osso.",
+   "stato": "definita",
+   "dati": {
+    "valore": 6.0,
+    "impilabile": true
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Componenti di creature"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Morso che strappa",
+   "descrizione": "Morde e tira: il danno del morso, e spesso la ferita resta aperta e sanguina per due turni.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 2,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "arma",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      },
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 12,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Sanguinamento"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 60.0
+        }
+       },
+       "formula": {
+        "base": "fissa",
+        "min": 1.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "statistica",
+        "tipo": "",
+        "penetrazione": 0.0,
+        "sfera": "",
+        "stat": {
+         "$voce": {
+          "tipo": "statistica",
+          "nome": "Forza"
+         },
+         "$forma": "voce:"
+        },
+        "coeff": 0.8
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    }
+   },
+   "righe": {}
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Addosso al ferito",
+   "descrizione": "Si butta su chi ha già una ferita aperta: contro chi sanguina il morso fa più male.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "arma",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      },
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "fissa",
+        "min": 1.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "statistica",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": "",
+        "stat": {
+         "$voce": {
+          "tipo": "statistica",
+          "nome": "Forza"
+         },
+         "$forma": "voce:"
+        },
+        "coeff": 1.0
+       },
+       "condizioni": [
+        {
+         "soggetto": "bersaglio",
+         "test": "ha_status",
+         "status": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Sanguinamento"
+          },
+          "$forma": "voce:"
+         },
+         "valore": 0.0,
+         "testo": "",
+         "entro": 0
+        }
+       ],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    }
+   },
+   "righe": {}
+  },
+  {
+   "tipo": "creatura",
+   "nome": "Iena delle dune",
+   "descrizione": "Dune Cantanti, nel Qadesh: segue le carovane e i feriti. Caccia in tre o quattro: una apre la ferita, le altre si buttano su chi sanguina.",
+   "stato": "definita",
+   "dati": {
+    "livello_base": 8,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    },
+    "taglia": "Normale",
+    "fugge_sotto_pct": 25
+   },
+   "righe": {
+    "specie_statistica": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Vitalità"
+      },
+      "base": 7,
+      "crescita": 1.3
+     },
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza"
+      },
+      "base": 14,
+      "crescita": 1.5
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Morso che strappa"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Addosso al ferito"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Pelle di iena"
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 1
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Molare di iena"
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 1,
+       "quantita_max": 2,
+       "probabilita": 40
+      }
+     }
+    ],
+    "specie_mossa": [
+     {
+      "abilita_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Morso che strappa"
+      },
+      "priorita": 20
+     },
+     {
+      "abilita_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Addosso al ferito"
+      },
+      "priorita": 10
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Torba da ardere",
+   "descrizione": "Zolla di torba di palude, da asciugare: brucia piano e fa molto fumo.",
+   "stato": "definita",
+   "dati": {
+    "valore": 1.0,
+    "impilabile": true
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Risorse grezze"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Cuoio di palude",
+   "descrizione": "Pezzo di cuoio rimasto anni nella torba: scuro, duro, già conciato dall'acqua.",
+   "stato": "definita",
+   "dati": {
+    "valore": 14.0,
+    "impilabile": true
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Componenti di creature"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Corpo senza sangue",
+   "descrizione": "Non ha sangue né fiato: non si avvelena e non sanguina.",
+   "stato": "definita",
+   "dati": {},
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "immunita",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "immunita",
+      "status_id": {
+       "tipo": "status",
+       "nome": "Veleno"
+      }
+     },
+     {
+      "comportamento": "immunita",
+      "status_id": {
+       "tipo": "status",
+       "nome": "Sanguinamento"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Pelle conciata dalla torba",
+   "descrizione": "Anni di torba hanno reso la pelle dura come cuoio: riduce il danno fisico.",
+   "stato": "definita",
+   "dati": {},
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "resistenza",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "resistenza",
+      "tipo_danno_sistema": "fisico"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Non regge la luce",
+   "descrizione": "Il danno di luce gli fa più male.",
+   "stato": "definita",
+   "dati": {},
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "vulnerabilita",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "vulnerabilita",
+      "tipo_danno_voce_id": {
+       "tipo": "dominio",
+       "nome": "Luce"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Non molla chi lo colpisce",
+   "descrizione": "Chi lo ferisce se lo trova addosso: deve vedersela con lui prima di colpire altri.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "passiva",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "quando_colpito",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 12,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Provocato"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    }
+   },
+   "righe": {}
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Presa nel fango",
+   "descrizione": "Colpisce e tira giù nel fango: spesso chi è preso non si muove e non schiva per due turni.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 3,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "arma",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      },
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 12,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Immobilizzato"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 50.0
+        }
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    }
+   },
+   "righe": {}
+  },
+  {
+   "tipo": "creatura",
+   "nome": "Annegato di torba",
+   "descrizione": "Paludi di Mistral, in Valeria: un corpo tenuto intero dalla torba, che si alza quando qualcuno passa sul suo terreno. Lento e duro: si fa colpire e non lascia passare.",
+   "stato": "definita",
+   "dati": {
+    "livello_base": 14,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    },
+    "taglia": "Robusta",
+    "fugge_sotto_pct": null
+   },
+   "righe": {
+    "specie_statistica": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Vitalità"
+      },
+      "base": 21,
+      "crescita": 1.8
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Presa nel fango"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Corpo senza sangue"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Pelle conciata dalla torba"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 25
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Non regge la luce"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 50
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Non molla chi lo colpisce"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Torba da ardere"
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 1,
+       "quantita_max": 3
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Cuoio di palude"
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 1,
+       "probabilita": 35
+      }
+     }
+    ],
+    "specie_mossa": [
+     {
+      "abilita_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Presa nel fango"
+      },
+      "priorita": 10
+     }
+    ],
+    "voce_etichetta": [
+     {
+      "etichetta_id": {
+       "tipo": "etichetta",
+       "nome": "Non-morto"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Ghiaccio duro",
+   "descrizione": "Ghiaccio di montagna fitto e senza bolle: si scioglie molto piano.",
+   "stato": "definita",
+   "dati": {
+    "valore": 3.0,
+    "impilabile": true
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Risorse grezze"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Nocciolo di brina",
+   "descrizione": "Il centro solido di un grumo di brina, grande come una noce: resta freddo anche in tasca.",
+   "stato": "definita",
+   "dati": {
+    "valore": 25.0,
+    "impilabile": true
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Essenze elementali"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Scheggia di ghiaccio",
+   "descrizione": "Tira una scheggia da lontano: danno da Aqua e uno strato di Gelo.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "intervallo",
+        "min": 3.0,
+        "max": 4.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "statistica",
+        "tipo": {
+         "$voce": {
+          "tipo": "sfera",
+          "nome": "Aqua"
+         },
+         "$forma": "voce:"
+        },
+        "penetrazione": 0.0,
+        "sfera": "",
+        "stat": {
+         "$voce": {
+          "tipo": "statistica",
+          "nome": "Intelligenza"
+         },
+         "$forma": "voce:"
+        },
+        "coeff": 1.0
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      },
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 18,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Gelo"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    }
+   },
+   "righe": {}
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Sbuffo gelido",
+   "descrizione": "Butta fuori aria gelata su un gruppo: poco danno da Aqua e uno strato di Gelo a un massimo di tre bersagli.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 4,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "area",
+        "n": 3,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "intervallo",
+        "min": 1.0,
+        "max": 2.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "statistica",
+        "tipo": {
+         "$voce": {
+          "tipo": "sfera",
+          "nome": "Aqua"
+         },
+         "$forma": "voce:"
+        },
+        "penetrazione": 0.0,
+        "sfera": "",
+        "stat": {
+         "$voce": {
+          "tipo": "statistica",
+          "nome": "Intelligenza"
+         },
+         "$forma": "voce:"
+        },
+        "coeff": 1.0
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      },
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "area",
+        "n": 3,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 18,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Gelo"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    }
+   },
+   "righe": {}
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Fatto di ghiaccio",
+   "descrizione": "È già ghiaccio: il Gelo non gli si attacca e non si congela.",
+   "stato": "definita",
+   "dati": {},
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "immunita",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "immunita",
+      "status_id": {
+       "tipo": "status",
+       "nome": "Gelo"
+      }
+     },
+     {
+      "comportamento": "immunita",
+      "status_id": {
+       "tipo": "status",
+       "nome": "Congelato"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Regge l'acqua e il freddo",
+   "descrizione": "Riduce il danno da Aqua.",
+   "stato": "definita",
+   "dati": {},
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "resistenza",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "resistenza",
+      "tipo_danno_voce_id": {
+       "tipo": "sfera",
+       "nome": "Aqua"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Si scioglie al fuoco",
+   "descrizione": "Il danno da Ignis gli fa più male.",
+   "stato": "definita",
+   "dati": {},
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "vulnerabilita",
+      "valore": null
+     }
+    ],
+    "abilita_dato": [
+     {
+      "comportamento": "vulnerabilita",
+      "tipo_danno_voce_id": {
+       "tipo": "sfera",
+       "nome": "Ignis"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "creatura",
+   "nome": "Grumo di brina",
+   "descrizione": "Montagne di Ghiaccio Eterno, a Frostland: un blocco di ghiaccio grande come un barile, tenuto insieme dalla magia di Aqua. Sta lontano e raffredda la gente a strati, finché si blocca.",
+   "stato": "definita",
+   "dati": {
+    "livello_base": 20,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    },
+    "taglia": "Fragile",
+    "fugge_sotto_pct": null
+   },
+   "righe": {
+    "specie_statistica": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Vitalità"
+      },
+      "base": 8,
+      "crescita": 0.7
+     },
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Intelligenza"
+      },
+      "base": 26,
+      "crescita": 1.2
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Scheggia di ghiaccio"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Sbuffo gelido"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Fatto di ghiaccio"
+      },
+      "vincolata": true,
+      "parametri": null
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Regge l'acqua e il freddo"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 75
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Si scioglie al fuoco"
+      },
+      "vincolata": true,
+      "parametri": {
+       "valore": 50
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Ghiaccio duro"
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 1,
+       "quantita_max": 2
+      }
+     },
+     {
+      "oggetto_id": {
+       "tipo": "oggetto",
+       "nome": "Nocciolo di brina"
+      },
+      "vincolata": false,
+      "parametri": {
+       "quantita": 1,
+       "probabilita": 35
+      }
+     }
+    ],
+    "specie_mossa": [
+     {
+      "abilita_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Sbuffo gelido"
+      },
+      "priorita": 20
+     },
+     {
+      "abilita_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Scheggia di ghiaccio"
+      },
+      "priorita": 10
+     }
+    ]
+   }
+  }
+ ]
+}

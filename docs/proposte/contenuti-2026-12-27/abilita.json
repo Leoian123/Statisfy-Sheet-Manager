@@ -1,0 +1,545 @@
+{
+ "formato": "statisfy-catalogo",
+ "versione": 1,
+ "voci": [
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
+   "nome": "Coprire di spalla",
+   "descrizione": "Reazione dei villaggi dei Fjordi del Crepuscolo (Frostland): ti metti davanti a un compagno e il colpo lo prendi tu, tutto, anche se era ad area. Vale anche se il colpo era già diretto a te. Fino alla fine del tuo prossimo turno i danni fisici calano del 16,5% al grado I, del 30% al X.",
+   "stato": "definita",
+   "dati": {
+    "categoria_id": {
+     "tipo": "categoria_skill",
+     "nome": "Difesa"
+    },
+    "mech": {
+     "v": 1,
+     "tipo": "skill",
+     "costi": [
+      {
+       "risorsa": {
+        "$voce": {
+         "tipo": "risorsa",
+         "nome": "Stamina"
+        },
+        "$forma": "voce:"
+       },
+       "valore": 15.0,
+       "per": "lancio",
+       "status": ""
+      }
+     ],
+     "cooldown": {
+      "valore": 2,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "reazione",
+     "azione": "reazione",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": false,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "se",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "reindirizza",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      },
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "se",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "fisico",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 6,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Resistente"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": {
+        "base": "fissa",
+        "min": 15.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [
+        {
+         "da": "grado",
+         "status": "",
+         "evento": "",
+         "sfera": "",
+         "passo": 10.0,
+         "max": 100.0
+        }
+       ],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "incantesimo",
+   "nome": "Fango che trattiene",
+   "descrizione": "Ammolla il terreno sotto un massimo di tre nemici vicini, come si fa nelle Paludi di Mistral (Valeria): per 3 turni non si spostano, non schivano e perdono precisione (11 al grado I, 20 al X). Chi ne esce ha il fango asciutto addosso e per 3 turni non ci ricasca.",
+   "stato": "definita",
+   "dati": {
+    "livello_lancio": 2,
+    "costo_dalla_regola": true,
+    "ricarica_dalla_regola": true,
+    "mech": {
+     "v": 1,
+     "tipo": "incantesimo",
+     "costi": [
+      {
+       "risorsa": {
+        "$voce": {
+         "tipo": "risorsa",
+         "nome": "Mana"
+        },
+        "$forma": "voce:"
+       },
+       "valore": 90.0,
+       "per": "lancio",
+       "status": ""
+      }
+     ],
+     "cooldown": {
+      "valore": 1,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [
+      {
+       "$voce": {
+        "tipo": "sfera",
+        "nome": "Aqua"
+       },
+       "$forma": "voce:"
+      },
+      {
+       "$voce": {
+        "tipo": "sfera",
+        "nome": "Terra"
+       },
+       "$forma": "voce:"
+      }
+     ],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "area",
+        "n": 3,
+        "raggio": 3.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 18,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Impantanato"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": {
+        "base": "fissa",
+        "min": 10.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [
+        {
+         "soggetto": "bersaglio",
+         "test": "non_ha_status",
+         "status": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Impantanato"
+          },
+          "$forma": "voce:"
+         },
+         "valore": 0.0,
+         "testo": "",
+         "entro": 0
+        },
+        {
+         "soggetto": "bersaglio",
+         "test": "non_ha_status",
+         "status": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Fango asciutto"
+          },
+          "$forma": "voce:"
+         },
+         "valore": 0.0,
+         "testo": "",
+         "entro": 0
+        }
+       ],
+       "scaling": [
+        {
+         "da": "grado",
+         "status": "",
+         "evento": "",
+         "sfera": "",
+         "passo": 10.0,
+         "max": 100.0
+        }
+       ],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1
+   },
+   "righe": {
+    "incantesimo_sfera": [
+     {
+      "sfera_id": {
+       "tipo": "sfera",
+       "nome": "Aqua"
+      }
+     },
+     {
+      "sfera_id": {
+       "tipo": "sfera",
+       "nome": "Terra"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "miracolo",
+   "nome": "Dose lenta",
+   "descrizione": "Venenum mette in corpo a un nemico un veleno da pranzo di Mysteria: niente subito, poi danno a inizio turno per 4 turni (25 l'uno al grado I, 250 al X, di più con la Fede). Una seconda dose rinnova la prima, non si somma.",
+   "stato": "definita",
+   "dati": {
+    "dio_id": {
+     "tipo": "dio",
+     "nome": "Venenum"
+    },
+    "potenza_a": 25.0,
+    "potenza_b": 0.05,
+    "potenza_c": 1.0,
+    "mech": {
+     "v": 1,
+     "tipo": "miracolo",
+     "costi": [
+      {
+       "risorsa": {
+        "$voce": {
+         "tipo": "risorsa",
+         "nome": "Mana"
+        },
+        "$forma": "voce:"
+       },
+       "valore": 25.0,
+       "per": "lancio",
+       "status": ""
+      }
+     ],
+     "cooldown": {
+      "valore": 2,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 24,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Veleno a lento rilascio"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": {
+        "base": "potenza",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 100.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Impantanato",
+   "descrizione": "Nel fango fino al ginocchio: non si muove, non schiva e perde precisione quanto l'intensità. Può agire.",
+   "stato": "definita",
+   "dati": {
+    "parent_id": {
+     "tipo": "status",
+     "nome": "Immobilizzato"
+    },
+    "polarita": "cattivo",
+    "durata_suggerita_s": 18,
+    "dispellabile": true,
+    "stack_max": 1
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "precisione",
+      "tipo": "somma",
+      "valore": null,
+      "fattore_intensita": -1.0
+     }
+    ],
+    "status_alla_scadenza": [
+     {
+      "applica_status_id": {
+       "tipo": "status",
+       "nome": "Fango asciutto"
+      },
+      "durata_s": 18,
+      "perenne": false,
+      "finche_origine": false,
+      "stack": 1,
+      "valore": 0.0,
+      "probabilita": 100.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Fango asciutto",
+   "descrizione": "Il fango si è asciugato addosso e fa da crosta: «Fango che trattiene» non fa presa finché dura.",
+   "stato": "definita",
+   "dati": {
+    "polarita": "buono",
+    "durata_suggerita_s": 18,
+    "stack_max": 1,
+    "dispellabile": false
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Veleno a lento rilascio",
+   "descrizione": "Un veleno che lavora piano: danno da Veleno a inizio turno. Una seconda dose non si somma alla prima: la rinnova.",
+   "stato": "definita",
+   "dati": {
+    "parent_id": {
+     "tipo": "status",
+     "nome": "Veleno"
+    },
+    "polarita": "cattivo",
+    "durata_suggerita_s": 24,
+    "dispellabile": true,
+    "stack_max": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,371 @@
+{
+ "formato": "statisfy-catalogo",
+ "versione": 1,
+ "voci": [
+  {
+   "tipo": "status",
+   "nome": "Unto di sugna",
+   "descrizione": "Uno strato di grasso e argilla sulla pelle: il fuoco morde il 20% in meno, ma l'odore si sente: −5 alla furtività.",
+   "stato": "definita",
+   "dati": {
+    "polarita": "buono",
+    "durata_suggerita_s": 600,
+    "stack_max": 1,
+    "dispellabile": true,
+    "tipo_danno_voce_id": {
+     "tipo": "sfera",
+     "nome": "Ignis"
+    }
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "furtivita",
+      "tipo": "somma",
+      "valore": -5.0
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "resistenza"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Ungersi",
+   "descrizione": "Ci si spalma il grasso su viso, collo e braccia: per 10 minuti il fuoco fa meno danno.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "skill",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": false,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "se",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 600,
+         "perenne": false,
+         "stack": 1,
+         "valore": 20.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Unto di sugna"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Unguento da fonditore",
+   "descrizione": "Grasso di maiale e argilla fine, lo usano ai forni delle Colline di Ambra. Spalmato, toglie il 20% dei danni da fuoco per 10 minuti e puzza: −5 alla furtività. Un vasetto basta per una volta.",
+   "stato": "definita",
+   "dati": {
+    "impilabile": true,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Ungersi"
+    },
+    "uso_consuma": true,
+    "uso_vale_se": "posseduto",
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    }
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Consumabili utilitari"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Peso sui fianchi",
+   "descrizione": "Il carico lo reggono i fianchi e le spalle restano libere: +5 all'evasione.",
+   "stato": "definita",
+   "dati": {
+    "mech_versione": 1
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "evasione",
+      "tipo": "somma",
+      "valore": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Cinturone da carovana",
+   "descrizione": "Cuoio largo un palmo, imbottito e con due fibbie: lo portano i carovanieri delle Dune Cantanti. Tiene il carico fermo quando ci si scansa: +5 all'evasione.",
+   "stato": "definita",
+   "dati": {
+    "impilabile": false,
+    "durabilita_max": 60,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    }
+   },
+   "righe": {
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Peso sui fianchi"
+      },
+      "vincolata": true,
+      "vale_se": "indossato"
+     }
+    ],
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Cinture"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Vitalità"
+      },
+      "valore": 15.0
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Cintura"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Abbagliato",
+   "descrizione": "Vede macchie bianche e tira a occhio: −20 alla precisione.",
+   "stato": "definita",
+   "dati": {
+    "polarita": "cattivo",
+    "durata_suggerita_s": 12,
+    "stack_max": 1,
+    "dispellabile": true
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "derivata": "precisione",
+      "tipo": "somma",
+      "valore": -20.0
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Lampo in faccia",
+   "descrizione": "Si apre lo sportello davanti agli occhi di un nemico: se non si gira in tempo, ha −20 alla precisione per due turni.",
+   "stato": "definita",
+   "dati": {
+    "mech": {
+     "v": 1,
+     "tipo": "skill",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "status_applica",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": "",
+        "applicazione": {
+         "durata_s": 12,
+         "perenne": false,
+         "stack": 1,
+         "valore": 0.0,
+         "status_id": {
+          "$voce": {
+           "tipo": "status",
+           "nome": "Abbagliato"
+          }
+         },
+         "finche_origine": false,
+         "probabilita": 100.0
+        }
+       },
+       "formula": null,
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Lampada a scatto",
+   "descrizione": "Lampada da banco di Valheim, con uno sportello a molla davanti al cristallo: abbaglia un nemico vicino, −20 alla precisione per due turni. Tiene 3 lampi, poi il cristallo si ricarica in un giorno.",
+   "stato": "definita",
+   "dati": {
+    "impilabile": false,
+    "durabilita_max": 60,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Lampo in faccia"
+    },
+    "uso_consuma": false,
+    "uso_vale_se": "posseduto",
+    "uso_cariche": 3,
+    "uso_ricarica_s": 86400,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro"
+    }
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Strumenti"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

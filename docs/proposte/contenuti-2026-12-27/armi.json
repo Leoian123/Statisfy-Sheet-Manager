@@ -1,0 +1,624 @@
+{
+ "formato": "statisfy-catalogo",
+ "versione": 1,
+ "voci": [
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Colpo di roncola",
+   "descrizione": "Il colpo della roncola: danno base × molt. fisico. Se va a segno e il bersaglio non sanguina già, lo fa sanguinare per 3 turni: 4 danni fisici × molt. fisico a turno, che la Difesa non ferma.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "arma",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "moltFis",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": [
+        {
+         "trigger": {
+          "evento": "al_lancio",
+          "chi": "se",
+          "abilita": "",
+          "soglia": 0.0
+         },
+         "bersaglio": {
+          "lato": "nemico",
+          "forma": "singolo",
+          "n": 1,
+          "raggio": 0.0,
+          "calo": 0.0,
+          "portata": "mischia"
+         },
+         "azione": {
+          "op": "status_applica",
+          "applicazione": {
+           "status_id": {
+            "$voce": {
+             "tipo": "status",
+             "nome": "Sanguinamento"
+            },
+            "$forma": "id"
+           },
+           "stack": 1,
+           "durata_s": 18,
+           "valore": 0
+          }
+         },
+         "formula": {
+          "base": "fissa",
+          "min": 4.0,
+          "molt": "moltFis",
+          "tipo": "fisico"
+         },
+         "condizioni": [
+          {
+           "soggetto": "bersaglio",
+           "test": "non_ha_status",
+           "status": {
+            "$voce": {
+             "tipo": "status",
+             "nome": "Sanguinamento"
+            },
+            "$forma": "voce:"
+           }
+          }
+         ],
+         "scaling": [],
+         "probabilita": 100.0,
+         "critico": 0.0,
+         "ritardo": 0,
+         "figli": []
+        }
+       ]
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "dono_possibilita": null,
+    "dono_volte": null,
+    "dono_statistica_id": null,
+    "dono_minimo": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Colpo largo",
+   "descrizione": "Un giro d'asta che prende fino a 3 nemici vicini: il primo in pieno, ognuno dei successivi 40% in meno. 15 SP, ricarica 2 turni.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": {
+     "v": 1,
+     "tipo": "skill",
+     "costi": [
+      {
+       "risorsa": {
+        "$voce": {
+         "tipo": "risorsa",
+         "nome": "Stamina"
+        },
+        "$forma": "voce:"
+       },
+       "valore": 15.0,
+       "per": "lancio",
+       "status": ""
+      }
+     ],
+     "cooldown": {
+      "valore": 2,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "catena",
+        "n": 3,
+        "raggio": 0.0,
+        "calo": 40.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "arma",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "dono_possibilita": null,
+    "dono_volte": null,
+    "dono_statistica_id": null,
+    "dono_minimo": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Tiro di balestra",
+   "descrizione": "Il tiro della balestra, a distanza: danno base × molt. fisico. Parte solo se la balestra è carica.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": {
+     "v": 1,
+     "tipo": "attacco",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": true,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "nemico",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "distanza"
+       },
+       "azione": {
+        "op": "danno",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "arma",
+        "min": 0.0,
+        "max": 0.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "moltFis",
+        "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "dono_possibilita": null,
+    "dono_volte": null,
+    "dono_statistica_id": null,
+    "dono_minimo": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Roncola da siepe",
+   "descrizione": "Una mano · Base 15 · Fa sanguinare. Lama corta con la punta a gancio, da contadino delle Pianure Dorate: taglia meno di una spada, ma dove entra strappa.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 1.5,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Colpo di roncola"
+    },
+    "uso_consuma": false,
+    "uso_vale_se": "indossato",
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune"
+    },
+    "danno_base": 15.0,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Armi a una mano"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza"
+      },
+      "valore": 12.0
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale"
+      }
+     },
+     {
+      "alternativa": 2,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Falcione da guardia",
+   "descrizione": "Due mani · Base 36 · Dà «Colpo largo». Lama lunga su un'asta robusta, come quelle delle guardie alle porte di Lumengarde: serve quando i nemici sono più di uno.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 4.0,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": 25,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Colpo d'arma"
+    },
+    "uso_consuma": false,
+    "uso_vale_se": "indossato",
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune"
+    },
+    "danno_base": 36.0,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Armi ad asta"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza"
+      },
+      "valore": 60.0
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale"
+      }
+     },
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria"
+      }
+     }
+    ],
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "attiva",
+       "nome": "Colpo largo"
+      },
+      "vincolata": true,
+      "parametri": null,
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Balestra a martinetto",
+   "descrizione": "Due mani · Base 90 · Tira un turno sì e uno no. Arco d'acciaio temprato alla Torre di Ignis, a Valheim: tira forte, ma va caricata a manovella.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 6.0,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": 60,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Tiro di balestra"
+    },
+    "uso_consuma": false,
+    "uso_vale_se": "indossato",
+    "uso_grado": null,
+    "uso_cariche": 1,
+    "uso_ricarica_s": 12,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Raro"
+    },
+    "danno_base": 90.0,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Armi da tiro"
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Destrezza"
+      },
+      "valore": 120.0
+     },
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza"
+      },
+      "valore": 60.0
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale"
+      }
+     },
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
