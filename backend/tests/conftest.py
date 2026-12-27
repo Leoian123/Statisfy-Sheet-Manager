@@ -562,6 +562,12 @@ ABILITA_OGGETTI = ("Colpo d'arma", "Armatura di Cuoio Rinforzato", "Vesti Sacre"
                    "Simbolo Sacro", "Notte alla locanda")  # D521 (revisione 0130): Focus divino, l'uso del buono
 # D515 (revisione 0126): la skill del mestiere del «Fabbro»
 ABILITA_PRESET = ("Forgia",)
+# i contenuti di partenza del crafting (scelte 6033-6035): mestieri, ciò che danno i pezzi, i difetti, gli usi
+ABILITA_PRESET += ("Intaglio", "Cuoio e cucito", "Cucina", "Alchimia", "Mangiare", "Bere",
+                   "Filo fine", "Arma bilanciata", "Portata lunga", "Bordo che para", "Cuoio che regge", "Non passa l'acqua",
+                   "Filo che si sbecca", "Sbilanciata in punta", "Troppo pesante in mano", "Manico che balla", "Doghe che non chiudono",
+                   "Sottile in un punto", "Cuciture che tirano", "Rigido alle giunture", "Beve l'acqua", "Scricchiola",
+                   "Odore che si sente da lontano")
 # D459: il kit comune che ogni PG riceve alla nascita, oltre alla dotazione della classe (D527: «Dotazione comune»)
 KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria",
               "Buono per una notte alla locanda")  # D521 (revisione 0130)

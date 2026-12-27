@@ -41,7 +41,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [Come si salva il crafting](SPEC_CRAFTING_DATI.md) §6 | 1 | **Aperta** (26/12): se anche il bottino modificato è un oggetto nuovo; non ferma il nucleo. Le altre sono D682–D684. Le tabelle sono approvate |
 | [Forbice](STUDIO_FORBICE.md) | — | Ricerca del 24/12; la domanda sulla misura è fra quelle dei materiali |
 | [Prove di scontro](STUDIO_SCONTRI.md) §7 | 1 | **Aperta** (25/12): se il gradino dei nemici al livello 25 è voluto |
-| [Primi contenuti del crafting](PROPOSTA_CONTENUTI_CRAFTING.md) §7 | 5 | **Aperte** (26/12): un pezzo che cambia l'uso di cibo e pozioni, quanto pesa un'abilità, il requisito in percentuale, i mestieri di partenza, due pezzi sullo stesso numero |
+| [Primi contenuti del crafting](PROPOSTA_CONTENUTI_CRAFTING.md) §7 | 5 | **Risposte tutte** (27/12): D692, D694, D697, D700, D701; i contenuti sono nel seme come esempi |
 | [Materiali](STUDIO_MATERIALI.md) | 6 | **Aperte** (25/12): la misura della forbice, gli inneschi del crafting, gli assi, la zona, vendere un'informazione, l'indizio |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Le due domande nate dal mercato che si muove (D631), in fondo a questo file, hanno avuto risposta (D640, D641) |

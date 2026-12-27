@@ -2816,6 +2816,110 @@
   {
    "tipo": "abilita",
    "sottotipo": "attiva",
+   "nome": "Bere",
+   "id": 908,
+   "descrizione": "Un sorso che rimette in piedi.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": {
+     "v": 1,
+     "tipo": "skill",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": false,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "se",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "cura",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "fissa",
+        "min": 20.0,
+        "max": 20.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
    "nome": "Colpo d'arma",
    "id": 281,
    "descrizione": "Il colpo con l'arma: il suo danno base × il moltiplicatore del danno fisico. È l'uso delle armi; con un'arma pronta prende il posto dell'attacco base.",
@@ -2888,6 +2992,110 @@
         "quale": "max",
         "molt": "moltFis",
         "tipo": "fisico",
+        "penetrazione": 0.0,
+        "sfera": ""
+       },
+       "condizioni": [],
+       "scaling": [],
+       "probabilita": 100.0,
+       "critico": 0.0,
+       "ritardo": 0,
+       "figli": []
+      }
+     ],
+     "interazioni": [],
+     "rider": [],
+     "fusione": []
+    },
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "attiva",
+   "nome": "Mangiare",
+   "id": 907,
+   "descrizione": "Un pasto che rimette in piedi.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": {
+     "v": 1,
+     "tipo": "skill",
+     "costi": [],
+     "cooldown": {
+      "valore": 0,
+      "unita": "turni"
+     },
+     "usi": null,
+     "timing": "mio_turno",
+     "azione": "principale",
+     "durata": {
+      "tipo": "istantaneo",
+      "turni": 0,
+      "interrompibile": true
+     },
+     "tiro_colpire": false,
+     "rischio": 0.0,
+     "etichette": [],
+     "effetti": [
+      {
+       "trigger": {
+        "evento": "al_lancio",
+        "chi": "se",
+        "abilita": "",
+        "soglia": 0.0
+       },
+       "bersaglio": {
+        "lato": "se",
+        "forma": "singolo",
+        "n": 1,
+        "raggio": 0.0,
+        "calo": 0.0,
+        "portata": "mischia"
+       },
+       "azione": {
+        "op": "cura",
+        "status": "",
+        "stack": 1,
+        "turni": 0,
+        "stat": "",
+        "valore": 0.0,
+        "pct": 0.0,
+        "risorsa": "",
+        "modo": "",
+        "nome": "",
+        "hp": 0.0,
+        "eccesso_scudo": false,
+        "polarita": "",
+        "testo": ""
+       },
+       "formula": {
+        "base": "fissa",
+        "min": 20.0,
+        "max": 20.0,
+        "dadi": "",
+        "pct": 0.0,
+        "di": "bersaglio",
+        "quale": "max",
+        "molt": "nessuno",
+        "tipo": "",
         "penetrazione": 0.0,
         "sfera": ""
        },
@@ -3408,6 +3616,56 @@
   {
    "tipo": "abilita",
    "sottotipo": "passiva",
+   "nome": "Arma bilanciata",
+   "id": 891,
+   "descrizione": "Il peso sta vicino alla mano: +5 alla precisione.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "precisione"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
    "nome": "Armatura di Cuoio Morbido",
    "id": 285,
    "descrizione": "Bonus di «Armatura di Cuoio Morbido».",
@@ -3550,6 +3808,198 @@
   {
    "tipo": "abilita",
    "sottotipo": "passiva",
+   "nome": "Beve l'acqua",
+   "id": 904,
+   "descrizione": "Alla prima pioggia è zuppo: −5 alla resistenza agli elementi.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "resElementi"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Bordo che para",
+   "id": 893,
+   "descrizione": "Il colpo scivola sul ferro invece di mordere il legno: +5 al blocco dello scudo.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": "scudo",
+      "tipo": "somma",
+      "valore": 5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "blocco"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Cuciture che tirano",
+   "id": 902,
+   "descrizione": "Stringe quando ci si piega: −3 all'evasione.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "evasione"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Cuoio che regge",
+   "id": 894,
+   "descrizione": "Indurito in acqua calda, non si piega sotto il taglio: +3 alla difesa dell'armatura.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": "armatura",
+      "tipo": "somma",
+      "valore": 3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "difesa"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
    "nome": "Daga Affilata",
    "id": 286,
    "descrizione": "Bonus di «Daga Affilata».",
@@ -3596,6 +4046,148 @@
   {
    "tipo": "abilita",
    "sottotipo": "passiva",
+   "nome": "Doghe che non chiudono",
+   "id": 900,
+   "descrizione": "Fra una doga e l'altra passa la punta: −5 al blocco dello scudo.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": "scudo",
+      "tipo": "somma",
+      "valore": -5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "blocco"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Filo che si sbecca",
+   "id": 896,
+   "descrizione": "Il filo prende tacche al primo osso: −3 al critico.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "critico"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Filo fine",
+   "id": 890,
+   "descrizione": "Il filo entra dove deve: +3 al critico.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "critico"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
    "nome": "Incantatore",
    "id": 111,
    "descrizione": "Chi la possiede è un incantatore.",
@@ -3626,6 +4218,52 @@
      {
       "flag": "incantatore",
       "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Manico che balla",
+   "id": 899,
+   "descrizione": "Il manico si muove nella sede e il colpo perde forza: −10% al danno fisico.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "aumenta",
+      "valore": -10.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "moltFis"
      }
     ]
    }
@@ -3676,6 +4314,152 @@
        "id": 295
       },
       "derivata": "moltFis"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Non passa l'acqua",
+   "id": 895,
+   "descrizione": "La cera tiene fuori pioggia e fango: +5 alla resistenza agli elementi.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "resElementi"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Odore che si sente da lontano",
+   "id": 906,
+   "descrizione": "Si sente a dieci passi: −5 alla furtività, finché lo si porta con sé.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "furtivita"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Portata lunga",
+   "id": 892,
+   "descrizione": "Si tocca prima di essere toccati: +3 all'iniziativa.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "iniziativa"
      }
     ]
    }
@@ -3779,6 +4563,144 @@
   {
    "tipo": "abilita",
    "sottotipo": "passiva",
+   "nome": "Rigido alle giunture",
+   "id": 903,
+   "descrizione": "Gomiti e ginocchia fanno fatica: −10 alla velocità.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -10.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "velocita"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Sbilanciata in punta",
+   "id": 897,
+   "descrizione": "Tira in avanti e il colpo finisce largo: −5 alla precisione.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -5.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "precisione"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Scricchiola",
+   "id": 905,
+   "descrizione": "A ogni passo si sente: −3 alla furtività.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "furtivita"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
    "nome": "Scudo di Legno",
    "id": 284,
    "descrizione": "Bonus di «Scudo di Legno».",
@@ -3864,6 +4786,98 @@
       "fattore_intensita": null,
       "contro_etichetta_id": null,
       "derivata": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Sottile in un punto",
+   "id": 901,
+   "descrizione": "C'è un punto dove il colpo passa: −2 alla difesa dell'armatura.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": "armatura",
+      "tipo": "somma",
+      "valore": -2.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "difesa"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Troppo pesante in mano",
+   "id": 898,
+   "descrizione": "Parte tardi: −3 all'iniziativa.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -3.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "iniziativa"
      }
     ]
    }
@@ -3975,6 +4989,39 @@
       "derivata": "difesaMag"
      }
     ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
+   "nome": "Alchimia",
+   "id": 889,
+   "descrizione": "Dosare, filtrare, trattare: tonici, oli, finiture.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": {
+     "tipo": "categoria_skill",
+     "nome": "Artigianato",
+     "id": 75
+    },
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -4390,6 +5437,98 @@
   {
    "tipo": "abilita",
    "sottotipo": "skill",
+   "nome": "Cucina",
+   "id": 888,
+   "descrizione": "Cuocere, condire, conservare: pasti da campo e provviste.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": {
+     "tipo": "categoria_skill",
+     "nome": "Artigianato",
+     "id": 75
+    },
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "abilita_compatibilita": [
+     {
+      "altra_id": {
+       "tipo": "abilita",
+       "sottotipo": "skill",
+       "nome": "Alchimia",
+       "id": 889
+      },
+      "legame": "compatibili"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
+   "nome": "Cuoio e cucito",
+   "id": 887,
+   "descrizione": "Tagliare e cucire cuoio e stoffa: armature di cuoio, imbottiture, prese.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": {
+     "tipo": "categoria_skill",
+     "nome": "Artigianato",
+     "id": 75
+    },
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "abilita_compatibilita": [
+     {
+      "altra_id": {
+       "tipo": "abilita",
+       "sottotipo": "skill",
+       "nome": "Alchimia",
+       "id": 889
+      },
+      "legame": "diverse"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
    "nome": "Forgia",
    "id": 429,
    "descrizione": "Lavorare il metallo alla forgia: riparare, affilare, forgiare armi e attrezzi (statistica artigianale, Progressione §1).",
@@ -4418,6 +5557,37 @@
     "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "abilita_compatibilita": [
+     {
+      "altra_id": {
+       "tipo": "abilita",
+       "sottotipo": "skill",
+       "nome": "Alchimia",
+       "id": 889
+      },
+      "legame": "diverse"
+     },
+     {
+      "altra_id": {
+       "tipo": "abilita",
+       "sottotipo": "skill",
+       "nome": "Cuoio e cucito",
+       "id": 887
+      },
+      "legame": "diverse"
+     },
+     {
+      "altra_id": {
+       "tipo": "abilita",
+       "sottotipo": "skill",
+       "nome": "Intaglio",
+       "id": 886
+      },
+      "legame": "compatibili"
+     }
+    ]
    }
   },
   {
@@ -4455,6 +5625,52 @@
     "dona_id": null,
     "costo_dalla_regola": false,
     "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
+   "nome": "Intaglio",
+   "id": 886,
+   "descrizione": "Lavorare il legno: manici, aste, doghe, e il peso giusto di un'arma in mano.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": {
+     "tipo": "categoria_skill",
+     "nome": "Artigianato",
+     "id": 75
+    },
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "abilita_compatibilita": [
+     {
+      "altra_id": {
+       "tipo": "abilita",
+       "sottotipo": "skill",
+       "nome": "Cuoio e cucito",
+       "id": 887
+      },
+      "legame": "compatibili"
+     }
+    ]
    }
   },
   {
@@ -11426,7 +12642,7 @@
    "dati": {
     "valore": null,
     "peso": 4.0,
-    "durabilita_max": null,
+    "durabilita_max": 60,
     "impilabile": false,
     "livello_richiesto": null,
     "uso_id": null,
@@ -11436,7 +12652,11 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "danno_base": null,
     "uso_valore": null,
     "uso_costo": false
@@ -11489,7 +12709,7 @@
    "dati": {
     "valore": null,
     "peso": 5.0,
-    "durabilita_max": null,
+    "durabilita_max": 60,
     "impilabile": false,
     "livello_richiesto": null,
     "uso_id": null,
@@ -11499,7 +12719,11 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "danno_base": null,
     "uso_valore": null,
     "uso_costo": false
@@ -11543,6 +12767,48 @@
   },
   {
    "tipo": "oggetto",
+   "nome": "Asta di frassino",
+   "id": 912,
+   "descrizione": "Dritta, elastica, senza nodi.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 3.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
    "nome": "Aurum",
    "id": 343,
    "descrizione": "La moneta di Valheim: vale un po' più di una corona (D299).",
@@ -11574,6 +12840,90 @@
        "tipo": "categoria_oggetto",
        "nome": "Monete",
        "id": 182
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Barra di acciaio",
+   "id": 910,
+   "descrizione": "Ferro lavorato due volte: costa quanto pesa.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 25.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Non comune",
+     "id": 818
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Barra di ferro",
+   "id": 909,
+   "descrizione": "Ferro già pulito, pronto per la forgia.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 2.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
       }
      }
     ]
@@ -11793,7 +13143,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "valore": null,
+    "valore": 1.0,
     "peso": null,
     "durabilita_max": null,
     "impilabile": true,
@@ -11817,6 +13167,48 @@
        "tipo": "categoria_oggetto",
        "nome": "Cibo e bevande",
        "id": 158
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Cera d'api",
+   "id": 917,
+   "descrizione": "Un pane di cera: sigilla, lucida, tiene fuori l'acqua.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 2.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Reagenti",
+       "id": 167
       }
      }
     ]
@@ -11855,6 +13247,48 @@
        "tipo": "categoria_oggetto",
        "nome": "Monete",
        "id": 182
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Cuoio conciato",
+   "id": 913,
+   "descrizione": "Una pezza di cuoio pronta da tagliare.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 4.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
       }
      }
     ]
@@ -11986,6 +13420,132 @@
   },
   {
    "tipo": "oggetto",
+   "nome": "Erbe officinali",
+   "id": 919,
+   "descrizione": "Un mazzo di erbe seccate.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 2.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Reagenti",
+       "id": 167
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Fiala di vetro",
+   "id": 915,
+   "descrizione": "Una fiala vuota con il suo tappo.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 1.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Filo cerato",
+   "id": 914,
+   "descrizione": "Filo robusto passato nella cera.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 1.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
    "nome": "Frecce",
    "id": 292,
    "descrizione": "Frecce comuni.",
@@ -12097,6 +13657,81 @@
        "tipo": "categoria_oggetto",
        "nome": "Strumenti",
        "id": 173
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Lancia di frassino",
+   "id": 921,
+   "descrizione": "Due mani · Base 20",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": 3.0,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Colpo d'arma",
+     "id": 281
+    },
+    "uso_consuma": false,
+    "uso_vale_se": "indossato",
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": 20.0,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Armi ad asta",
+       "id": 207
+      }
+     }
+    ],
+    "oggetto_requisito": [
+     {
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza",
+       "id": 1
+      },
+      "valore": 10.0
+     }
+    ],
+    "oggetto_slot": [
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano principale",
+       "id": 839
+      }
+     },
+     {
+      "alternativa": 1,
+      "slot_id": {
+       "tipo": "slot",
+       "nome": "Mano secondaria",
+       "id": 840
       }
      }
     ]
@@ -12221,6 +13856,48 @@
        "tipo": "slot",
        "nome": "Mano secondaria",
        "id": 840
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Olio di lino",
+   "id": 916,
+   "descrizione": "Protegge il ferro dalla ruggine e il legno dall'umido.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 2.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
       }
      }
     ]
@@ -12380,6 +14057,48 @@
   },
   {
    "tipo": "oggetto",
+   "nome": "Sale",
+   "id": 918,
+   "descrizione": "Un pugno di sale grosso.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 0.5,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Reagenti",
+       "id": 167
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
    "nome": "Scellino",
    "id": 224,
    "descrizione": "La moneta minore.",
@@ -12427,7 +14146,7 @@
    "dati": {
     "valore": null,
     "peso": 4.0,
-    "durabilita_max": null,
+    "durabilita_max": 60,
     "impilabile": false,
     "livello_richiesto": null,
     "uso_id": null,
@@ -12437,7 +14156,11 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "danno_base": null,
     "uso_valore": null,
     "uso_costo": false
@@ -12591,7 +14314,7 @@
    "dati": {
     "valore": null,
     "peso": 3.0,
-    "durabilita_max": null,
+    "durabilita_max": 60,
     "impilabile": false,
     "livello_richiesto": null,
     "uso_id": {
@@ -12606,7 +14329,11 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
     "danno_base": 20.0,
     "uso_valore": null,
     "uso_costo": false
@@ -12653,6 +14380,53 @@
   },
   {
    "tipo": "oggetto",
+   "nome": "Stufato",
+   "id": 922,
+   "descrizione": "Una porzione calda di carne e verdure.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 2.0,
+    "peso": null,
+    "durabilita_max": 20,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Mangiare",
+     "id": 907
+    },
+    "uso_consuma": true,
+    "uso_vale_se": "posseduto",
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": 20.0,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Cibo e bevande",
+       "id": 158
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
    "nome": "Tael",
    "id": 345,
    "descrizione": "La moneta dell'Impero Celeste: il valore cambia da regione a regione.",
@@ -12684,6 +14458,137 @@
        "tipo": "categoria_oggetto",
        "nome": "Monete",
        "id": 182
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Tavola di legno",
+   "id": 911,
+   "descrizione": "Una tavola stagionata e piallata.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 1.0,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Materiali raffinati",
+       "id": 164
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Tonico",
+   "id": 923,
+   "descrizione": "Una fiala di erbe: amara, ma funziona.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": null,
+    "peso": null,
+    "durabilita_max": 20,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": {
+     "tipo": "abilita",
+     "sottotipo": "attiva",
+     "nome": "Bere",
+     "id": 908
+    },
+    "uso_consuma": true,
+    "uso_vale_se": "posseduto",
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": 20.0,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Pozioni",
+       "id": 157
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Verdure",
+   "id": 920,
+   "descrizione": "Quello che dà l'orto.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 0.5,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Cibo e bevande",
+       "id": 158
       }
      }
     ]

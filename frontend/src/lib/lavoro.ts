@@ -38,7 +38,7 @@ export interface CorpoProgetto {
 const idDi = (v: string) => (v ? Number(v) : null);
 const testoId = (v: number | null | undefined) => (v == null ? "" : String(v));
 const righeMateriali = (m: { oggetto_id: number; quantita: number }[]) => m.map((x) => ({ oggetto_id: String(x.oggetto_id), quantita: testoNumero(x.quantita) }));
-export const conStatistica = (c: CosaPezzo) => c === "statistica" || c === "requisito";
+export const conStatistica = (c: CosaPezzo) => c === "statistica" || c === "requisito" || c === "alleggerisce";
 
 export const bozzaPezzo = (p: PezzoDef | null): BozzaPezzo => ({
   nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", abilita: testoId(p?.abilita_id), statistica: testoId(p?.statistica_id),
@@ -91,6 +91,7 @@ function leggiPezzo(m: BozzaPezzo): PezzoParziale | string {
     if ((conStatistica(e.cosa) || e.cosa === "abilita") && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
     if (e.cosa !== "abilita" && v != null && !(v > 0)) return "Il valore è un numero maggiore di 0, oppure vuoto.";
     if (e.cosa === "requisito" && v == null) return "Scrivi il valore del requisito.";
+    if (e.cosa === "alleggerisce" && !(v != null && v < 100)) return "Scrivi di quanto scende il requisito, da 1 a 99 su cento.";
   }
   const mat = materiali(m.materiali);
   if (typeof mat === "string") return mat;

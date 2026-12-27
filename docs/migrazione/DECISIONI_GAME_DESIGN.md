@@ -7002,6 +7002,7 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D6
 ## D667 — Le promesse si dividono il posto dell'opera
 
 > **Precisata da D697.** Un'abilità occupa sempre lo stesso posto, chiunque la metta.
+> **Precisata da D701.** Due promesse sullo stesso numero sommano la loro forza.
 
 L'autore (24/12): «Sì, confermo». Precisa D645 e D648.
 
@@ -7220,6 +7221,7 @@ L'autore (26/12), alla domanda se un'opera può valere come la sua base, se il g
 ## D684 — Che cosa può cambiare un pezzo
 
 > **Precisata da D694.** Le cose sono sei: c'è anche quanto fa l'oggetto quando lo si usa.
+> **Precisata da D700.** Di un requisito un pezzo può anche togliere una parte.
 
 L'autore (26/12), alla domanda se i cinque cambiamenti proposti bastano: «Sì, bastano». Precisa D645 e D669.
 
@@ -7372,3 +7374,23 @@ l'abilità che insegna e il grado massimo: «Sì, sul manuale». Precisa D381.
 - **Un oggetto che non lo dice non finisce mai.**
 
 ---
+
+## D700 — Un pezzo può togliere una parte di un requisito
+
+L'autore (27/12), alla proposta di far togliere a un pezzo una parte del requisito, con gli esempi Forza 75 → 60, 300 → 240, 1.000 → 800: «Sì,
+tutte e tre». Precisa D684 e D658.
+
+- **Un pezzo può dire «un quinto in meno»** invece del valore finale: la stessa «Lama più leggera» serve a ogni spada, da quella di una recluta a quella
+  di un veterano. Il requisito scritto per intero resta possibile.
+- **Chiedere meno resta un obiettivo, non un pregio**: non prende posto e rende il lavoro più difficile (D658).
+
+---
+
+## D701 — Due promesse sullo stesso numero sommano la forza
+
+L'autore (27/12), alla proposta di sommare la forza dei pezzi e calcolare il numero da lì, con l'esempio di due pezzi da 81 danni che insieme ne danno 109: «Sì,
+tutte e tre». Precisa D667 e D684.
+
+- **Si somma la forza, non il numero**: due lame ben fatte valgono più di una e meno del doppio.
+- **Vale per il danno, la durabilità e quanto fa l'oggetto quando lo si usa.**
+- **Il limite dell'opera ferma tutto come prima** (D667).

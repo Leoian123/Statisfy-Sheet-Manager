@@ -431,8 +431,8 @@ def _righe_nuove(db: Session, c: ContenutoLavoro, *, master: bool) -> list[tuple
 def _fascia(db: Session, c: ContenutoLavoro, pz: list[dict]) -> float:
     """A21, prima che il progetto esista: come `lavoro._quadro_di`."""
     base = db.get(oggetti.Oggetto, c.oggetto_id) if c.oggetto_id is not None else None
-    req = {r.statistica_id: r.valore for r in c.requisiti} or (PZ.requisiti_di(db, base.voce_id) if base is not None else {})
-    req.update({e["statistica_id"]: e["valore"] for p in pz for e in p["effetti"] if e["cosa"] == "requisito"})
+    req = PZ.requisiti_dopo({r.statistica_id: r.valore for r in c.requisiti} or (PZ.requisiti_di(db, base.voce_id) if base is not None else {}),
+                            (e for p in pz for e in p["effetti"]))
     return C.fascia(c.livello_richiesto or (base.livello_richiesto if base is not None else None), req.values())
 
 

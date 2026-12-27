@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import (catalogo, catalogo_json, classi, concessioni, config, consegne, fonti_mondo, gruppi, guadagno,  # noqa: F401
-               maledizioni, missioni, mondo, oggetti, presenti, quadro, razze, regole, reputazione, risorse, rules,
+               maledizioni, missioni, mondo, oggetti, pezzi, presenti, quadro, razze, regole, reputazione, risorse, rules,
                sessioni, statistiche, tempo, titoli)
 # `guadagno` non è chiamato qui: importarlo lo registra nel registro dei movimenti, che gli fa tenere il costo di ciò
 # che i personaggi ricevono. Il server lo carica dalle sue rotte, il seme parte da solo
@@ -269,9 +269,10 @@ def catalogo_se_manca(db: Session) -> None:
 
 def seed(db: Session) -> None:
     """I dati di partenza di un DB nuovo (D529): il catalogo dal file del seme (`semina_catalogo`), il mondo dal suo
-    file (app/mondo.py), e qui i dati di esempio: utenti, PG, PNG, gruppo, campagna, missioni."""
+    file (app/mondo.py), i pezzi e i progetti d'esempio dal loro (app/pezzi.py), e qui i dati di esempio: utenti, PG, PNG, gruppo, campagna, missioni."""
     semina_catalogo(db)
     mondo.semina(db)
+    pezzi.semina(db, quadro.file_del_lavoro())  # D692: solo esempi, il Master e i giocatori ne fanno altri
     users = {}
     for username, display, role in USERS:
         u = User(username=username, password_hash=hash_password(username), display_name=display, role=role)

@@ -45,7 +45,7 @@ def banco(client, master, caso):
         pid = pg_id(client, master, "Kelvin")
         abilita = nuova(client, master, "skill", "Forgiare lame")
         forza = stat_id(client, master, "STR")
-        ferro = nuovo(client, master, nome="Barra di ferro", impilabile=True, valore=10)["id"]
+        ferro = nuovo(client, master, nome="Ferro da bottega", impilabile=True, valore=10)["id"]
         base = nuovo(client, master, nome="Spada liscia", slot=[["manoPrincipale"]], danno_base=10, durabilita_max=30)["id"]
 
         def pezzo(self, nome="Lama più affilata", atteso=201, **campi):
@@ -574,13 +574,13 @@ def _vita(client, h, pid, scrivi=None) -> float:
 def test_a_better_cook_makes_a_stew_that_does_more(client, master, banco, caso):
     from test_gesto import gesto
     from test_oggetti_b import BERE, comportamenti
-    stufato = nuovo(client, master, nome="Stufato", impilabile=True)["id"]
-    cotto = banco.pezzo("Cotto piano", difficolta=40, effetti=[{"cosa": "uso"}])
+    stufato = nuovo(client, master, nome="Zuppa", impilabile=True)["id"]
+    cotto = banco.pezzo("Cotta piano", difficolta=40, effetti=[{"cosa": "uso"}])
     g = banco.progetto(cotto, nome="Stufato di bosco", oggetto_id=stufato)
     lav = finito(banco, caso, g, cotto)
     # la base non si usa ancora: il Master scrive che cosa succede a mangiarla, e il lavoro resta lì ad aspettarlo
     assert "non si usa ancora" in banco.azione(lav["id"], "concludi", 422)["detail"]
-    mangiare = nuova(client, master, "attiva", "Mangiare", mech=BERE)
+    mangiare = nuova(client, master, "attiva", "Mangiare la zuppa", mech=BERE)
     comportamenti(client, master, stufato, uso={"abilita_id": mangiare, "consuma": True, "valore": 5})
     pot = lav["proposta"]["pezzi"][0]["potenza"]
     oid = banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"]
@@ -597,8 +597,8 @@ def test_a_better_cook_makes_a_stew_that_does_more(client, master, banco, caso):
 def test_a_written_use_number_weighs_what_it_is_worth_and_never_lowers_the_base(client, master, banco, caso):
     from test_oggetti_b import BERE, comportamenti
     assert C.potenza_di("uso", C.uso(600)) == pytest.approx(600)
-    tonico = nuovo(client, master, nome="Tonico", impilabile=True)["id"]
-    comportamenti(client, master, tonico, uso={"abilita_id": nuova(client, master, "attiva", "Bere", mech=BERE),
+    tonico = nuovo(client, master, nome="Infuso", impilabile=True)["id"]
+    comportamenti(client, master, tonico, uso={"abilita_id": nuova(client, master, "attiva", "Bere un sorso", mech=BERE),
                                                "consuma": True, "valore": 90})
     p = banco.pezzo("Allungato", difficolta=40, effetti=[{"cosa": "uso", "valore": 60}])
     lav = finito(banco, caso, banco.progetto(p, nome="Tonico allungato", oggetto_id=tonico), p)
@@ -608,9 +608,30 @@ def test_a_written_use_number_weighs_what_it_is_worth_and_never_lowers_the_base(
     assert fatto["uso"]["valore"] == 90
 
 
+def _pezzo_9001(eng) -> None:
+    """Un pezzo (9001) con la sua abilità e la sua statistica (9003), in un DB appena migrato: un valore qualunque dove la
+    colonna è obbligatoria."""
+    from sqlalchemy import inspect, text
+
+    def riempi(c, tabella, **campi):
+        """Una riga con un valore qualunque dove la colonna è obbligatoria."""
+        for x in inspect(c).get_columns(tabella):
+            if not x["nullable"] and x["default"] is None and x["name"] not in campi:
+                campi[x["name"]] = 1 if x["type"].python_type in (int, float, bool) else "attiva"
+        c.execute(text(f"INSERT INTO {tabella} ({', '.join(campi)}) VALUES ({', '.join(':' + k for k in campi)})"), campi)
+
+    with eng.begin() as c:
+        for i, tipo, sotto in ((9001, "pezzo", ""), (9002, "abilita", "attiva"), (9003, "statistica", "")):
+            c.execute(text("INSERT INTO voce (id, tipo, sottotipo, nome, nome_norm) VALUES (:i, :t, :s, :t, :t)"),
+                      {"i": i, "t": tipo, "s": sotto})
+        riempi(c, "abilita", voce_id=9002)
+        riempi(c, "statistica", voce_id=9003)
+        riempi(c, "pezzo", voce_id=9001, abilita_id=9002, statistica_id=9003)
+
+
 def test_revision_0164_forward_and_back(tmp_path):
     from alembic import command
-    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy import create_engine, text
     from sqlalchemy.exc import IntegrityError
     from migrations import runner
     url = f"sqlite:///{(tmp_path / 'r.db').as_posix()}"
@@ -622,24 +643,11 @@ def test_revision_0164_forward_and_back(tmp_path):
             getattr(command, verso)(runner._config(c), rev)
             c.commit()
 
-    def riempi(c, tabella, **campi):
-        """Una riga con un valore qualunque dove la colonna è obbligatoria."""
-        for x in inspect(c).get_columns(tabella):
-            if not x["nullable"] and x["default"] is None and x["name"] not in campi:
-                campi[x["name"]] = 1 if x["type"].python_type in (int, float, bool) else "attiva"
-        c.execute(text(f"INSERT INTO {tabella} ({', '.join(campi)}) VALUES ({', '.join(':' + k for k in campi)})"), campi)
-
     def scrivi(cosa):
         with eng.begin() as c:
             c.execute(text("INSERT INTO pezzo_effetto (pezzo_id, cosa) VALUES (9001, :c)"), {"c": cosa})
     sposta("downgrade", "0163")
-    with eng.begin() as c:
-        for i, tipo, sotto in ((9001, "pezzo", ""), (9002, "abilita", "attiva"), (9003, "statistica", "")):
-            c.execute(text("INSERT INTO voce (id, tipo, sottotipo, nome, nome_norm) VALUES (:i, :t, :s, :t, :t)"),
-                      {"i": i, "t": tipo, "s": sotto})
-        riempi(c, "abilita", voce_id=9002)
-        riempi(c, "statistica", voce_id=9003)
-        riempi(c, "pezzo", voce_id=9001, abilita_id=9002, statistica_id=9003)
+    _pezzo_9001(eng)
     with pytest.raises(IntegrityError):
         scrivi("uso")
     for _ in range(2):
@@ -649,5 +657,104 @@ def test_revision_0164_forward_and_back(tmp_path):
         sposta("downgrade", "0163")
         with eng.begin() as c:
             assert c.execute(text("SELECT cosa FROM pezzo_effetto")).scalars().all() == ["danno"]
+            c.execute(text("DELETE FROM pezzo_effetto"))
+    eng.dispose()
+
+
+# ---------------------------------------------------------------- D700, D701
+
+def _opera(client, master, oid) -> dict:
+    return next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == oid)
+
+
+@pytest.mark.parametrize("chiede, resta", [(75, 60), (300, 240), (1000, 800)])
+def test_a_piece_takes_a_part_off_a_requirement(client, master, banco, caso, chiede, resta):
+    leggera = banco.pezzo("Lama alleggerita", difficolta=40,
+                          effetti=[{"cosa": "alleggerisce", "statistica_id": banco.forza, "valore": 20}])
+    req = [{"statistica_id": banco.forza, "valore": chiede}]
+    # la difficoltà guarda a ciò che l'oggetto chiederà davvero (A21)
+    normale = banco.pezzo("Lama")
+    prova = banco.apri(banco.progetto(normale, leggera, nome="Prova", ambizione="Epico", requisiti=req))["pezzi"][0]["prova"]
+    ambizione = C.gradino(rarita(client, master, "Epico"))
+    assert prova["difficolta"] == pytest.approx(C.difficolta(ambizione, C.fascia(None, [resta])), abs=0.1)
+    lav = finito(banco, caso, banco.progetto(leggera, requisiti=req), leggera)
+    assert lav["proposta"]["pezzi"][0]["potenza"] is None  # chiedere meno è un obiettivo, non un pregio (D658)
+    o = _opera(client, master, banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"])
+    assert [r["valore"] for r in o["requisiti"]] == [resta]
+
+
+def test_a_requirement_that_is_not_there_does_not_drop_and_never_reaches_zero(client, master, banco, caso):
+    from app import pezzi as PZ
+    meno = lambda v, s=1: {"cosa": "alleggerisce", "statistica_id": s, "valore": v}
+    assert PZ.requisiti_dopo({}, [meno(20)]) == {} and PZ.requisiti_dopo({2: 50}, [meno(20)]) == {2: 50}
+    assert PZ.requisiti_dopo({1: 100}, [meno(20), meno(50)]) == {1: 40}
+    assert PZ.requisiti_dopo({1: 3}, [meno(99)]) == {1: 1} and PZ.requisiti_dopo({1: 0.5}, [meno(99)]) == {1: 0.5}
+    assert PZ.requisiti_dopo({1: 100}, [meno(20), {"cosa": "requisito", "statistica_id": 1, "valore": 200}]) == {1: 160}
+    for v in (None, 100, 150):
+        banco.pezzo("Sbagliato", 422, effetti=[{"cosa": "alleggerisce", "statistica_id": banco.forza, "valore": v}])
+    banco.pezzo("Di che cosa", 422, effetti=[{"cosa": "alleggerisce", "valore": 20}])
+    # se il pezzo non riesce, il requisito resta quello di prima
+    lama = banco.pezzo(difficolta=40)
+    leggera = banco.pezzo("Lama alleggerita", difficolta=40, effetti=[meno(20, banco.forza)])
+    g = banco.progetto(lama, leggera, requisiti=[{"statistica_id": banco.forza, "valore": 75}])
+    lav = finito(banco, caso, g, lama)
+    o = _opera(client, master, banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"])
+    assert [r["valore"] for r in o["requisiti"]] == [75]
+
+
+def test_two_pieces_on_the_same_number_add_their_strength(client, master, banco, caso):
+    lama, punta = banco.pezzo(difficolta=40), banco.pezzo("Punta sottile", difficolta=40)
+    scritto = banco.pezzo("Tempra di casa", difficolta=40, effetti=[{"cosa": "danno", "valore": 40}])
+
+    def fatta(*pezzi, nome):
+        lav = finito(banco, caso, banco.progetto(*pezzi, nome=nome, ambizione="Epico"), *pezzi)
+        o = _opera(client, master, banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"])
+        return o["danno_base"], [r["potenza"] for r in lav["proposta"]["pezzi"]]
+    uno, (p1,) = fatta(lama, nome="Una")
+    due, (a, b) = fatta(lama, punta, nome="Due")
+    assert uno == round(C.danno(p1)) and due == round(C.danno(a + b)) and uno < due < 2 * uno
+    assert fatta(scritto, nome="Scritta")[0] == 40  # da solo, un numero scritto resta quello
+    misto, _ = fatta(lama, scritto, nome="Mista")
+    assert misto == round(C.danno(p1 + C.potenza_di("danno", 40)))
+
+
+def test_strengths_add_for_durability_and_use_too():
+    for cosa, conto in (("durabilita", C.durabilita), ("uso", C.uso)):
+        assert LV._somma_forze(cosa, [(500, None), (500, None)]) == round(conto(1000))
+    assert LV._somma_forze("danno", [(500, None), (500, None)]) == 109 and round(C.danno(500)) == 81  # l'esempio di D701
+
+
+def test_revision_0168_forward_and_back(tmp_path):
+    from alembic import command
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import IntegrityError
+    from migrations import runner
+    url = f"sqlite:///{(tmp_path / 'r.db').as_posix()}"
+    runner.prepara(url)
+    eng = create_engine(url)
+
+    def sposta(verso, rev):
+        with eng.connect() as c:
+            getattr(command, verso)(runner._config(c), rev)
+            c.commit()
+
+    def scrivi(cosa, statistica=9003, valore=20):
+        with eng.begin() as c:
+            c.execute(text("INSERT INTO pezzo_effetto (pezzo_id, cosa, statistica_id, valore) VALUES (9001, :c, :s, :v)"),
+                      {"c": cosa, "s": statistica, "v": valore})
+    sposta("downgrade", "0167")
+    _pezzo_9001(eng)
+    for _ in range(2):
+        with pytest.raises(IntegrityError):
+            scrivi("alleggerisce")
+        sposta("upgrade", "0168")
+        scrivi("alleggerisce")
+        scrivi("requisito")
+        for male in ({"statistica": None}, {"valore": None}, {"valore": 100}):
+            with pytest.raises(IntegrityError):
+                scrivi("alleggerisce", **male)
+        sposta("downgrade", "0167")
+        with eng.begin() as c:
+            assert c.execute(text("SELECT cosa FROM pezzo_effetto")).scalars().all() == ["requisito"]
             c.execute(text("DELETE FROM pezzo_effetto"))
     eng.dispose()

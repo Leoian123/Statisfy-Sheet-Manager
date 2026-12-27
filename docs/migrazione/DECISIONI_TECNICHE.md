@@ -4039,6 +4039,30 @@ Realizza **D699**; usa D66, D695-T e D682. Revisione `0167`: tabella `oggetto_in
 
 ---
 
+## D700-T — La parte di un requisito
+
+Realizza **D700**; precisa D684. Revisione `0168`: `pezzo_effetto.cosa` conta anche `alleggerisce`, con la statistica e un valore fra 0 e 100 esclusi.
+
+- **Un conto solo** (`pezzi.requisiti_dopo`) per il lavoro, l'opera e la difficoltà mostrata in una proposta: prima i requisiti scritti per intero, poi le parti tolte, una
+  dopo l'altra (due da un quinto fanno 64 su 100, non 60).
+- Ciò che l'oggetto non chiede non si abbassa. Si arrotonda all'intero e non si arriva a zero: un oggetto senza requisiti è un'altra scelta (D689).
+- Se il pezzo non riesce, il requisito resta quello di prima.
+- *Test.* `tests/test_lavoro.py`.
+
+---
+
+## D701-T — La somma delle forze
+
+Realizza **D701**; usa A8, A11, A22 e A33.
+
+- **Un numero scritto, da solo, resta quello.** Insieme ad altri vale la sua forza (A11), e il risultato non scende mai sotto il numero scritto più alto.
+- **Con l'oggetto di partenza resta il più alto dei due**, com'era. *Da confermare* per chi rielabora: la lama nuova non somma la forza a quella che l'opera aveva già.
+  L'alternativa è ricordare di ogni promessa quale numero dava; chiede una colonna in `opera_pezzo`.
+- **Le statistiche restano com'erano**: due pezzi sulla stessa statistica sommano i punti, non la forza. *Da confermare*: la domanda non le nominava.
+- *Test.* `tests/test_lavoro.py`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

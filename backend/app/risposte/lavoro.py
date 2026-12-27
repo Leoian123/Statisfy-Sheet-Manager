@@ -7,7 +7,7 @@ from .base import Forma, campo, forse
 from .offerte import OperaAlPosto
 from .tempo import TipoPortatore
 
-CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso"]
+CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce"]
 LegameAbilita = Literal["gemelle", "compatibili", "diverse"]
 StatoLavoro = Literal["in_corso", "da_confermare", "concluso", "perso", "annullato"]
 

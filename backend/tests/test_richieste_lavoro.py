@@ -25,7 +25,7 @@ def scelte(client, h, b, atteso=200):
 
 def proposta(client, master, b, **campi) -> dict:
     return {"pg_id": b.pid, "nome": "Spada da duello", "oggetto_id": b.base, "rarita_id": rarita(client, master, "Raro"),
-            "pezzi": [{"nome": "Lama più leggera", "abilita_id": b.abilita, "statistica_id": b.forza, "effetti": [{"cosa": "danno"}],
+            "pezzi": [{"nome": "Lama alleggerita", "abilita_id": b.abilita, "statistica_id": b.forza, "effetti": [{"cosa": "danno"}],
                        "materiali": [{"oggetto_id": b.ferro, "quantita": 2}]}], **campi}
 
 
@@ -67,7 +67,7 @@ def test_an_accepted_project_is_born_and_its_author_works_on_it(client, master, 
     assert "difficoltà" not in str(fa(client, mio, "get", f"{RL}/{tk['id']}/contesto"))
     r = decidi(client, master, tk)["esito"]["risultato"]
     pezzi, progetti = catalogo(client, master)
-    assert progetti["Spada da duello"]["id"] == r["progetto_id"] and pezzi["Lama più leggera"]["id"] in r["pezzi"]
+    assert progetti["Spada da duello"]["id"] == r["progetto_id"] and pezzi["Lama alleggerita"]["id"] in r["pezzi"]
     s = next(p for p in sa(client, mio, banco)["progetti"] if p["id"] == r["progetto_id"])
     assert s["come"] == "preset" and s["manca"] is None
     # approvata resta approvata: ci lavora quante volte vuole senza chiedere
@@ -108,7 +108,7 @@ def test_the_player_points_only_at_what_the_character_knows(client, master, p1, 
     segreto = banco.pezzo("Lama che canta")
     s = scelte(client, mio, banco)
     nomi = {x["nome"] for v in s.values() for x in v if isinstance(x, dict)}
-    assert {"Forgiare lame", "Barra di ferro"} <= nomi and not nomi & {"Arte segreta", "Corona del re morto", "Lama che canta", "Corona"}
+    assert {"Forgiare lame", "Ferro da bottega"} <= nomi and not nomi & {"Arte segreta", "Corona del re morto", "Lama che canta", "Corona"}
     uno = proposta(client, master, banco)["pezzi"][0]
     conosce_la_base(client, master, banco)
     for cambio in ({"oggetto_id": mai_vista}, {"pezzi": [{**uno, "abilita_id": ignota}]}, {"pezzi": [{"pezzo_id": segreto}]},

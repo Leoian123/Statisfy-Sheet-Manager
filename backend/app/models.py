@@ -1557,7 +1557,8 @@ class OperaPezzo(Base):
 # ---------- Il lavoro dell'artigiano (D643–D671, revisione 0159; docs/migrazione/SPEC_CRAFTING_DATI.md) ----------
 
 # Che cosa può cambiare un pezzo (D684): grammatica, il motore ha un conto per ognuna (app/conti_lavoro.py)
-_EFFETTI_PEZZO = ("danno", "durabilita", "statistica", "abilita", "requisito", "uso")  # «uso»: D694, revisione 0164
+_EFFETTI_PEZZO = ("danno", "durabilita", "statistica", "abilita", "requisito", "uso",  # «uso»: D694, revisione 0164
+                  "alleggerisce")  # D700, revisione 0168
 # Quanto passa da un'abilità all'altra (D643, D664): i numeri sono regole
 _LEGAMI_ABILITA = ("gemelle", "compatibili", "diverse")
 _STATI_LAVORO = ("in_corso", "da_confermare", "concluso", "perso", "annullato")
@@ -1610,16 +1611,18 @@ class PezzoAusiliaria(Base):
 
 class PezzoEffetto(Base):
     """**Che cosa un pezzo cambia nell'oggetto** (D684, D694). `valore` vuoto = lo dice la potenza; scritto = vale quello.
-    `statistica_id` per una statistica o un requisito, `abilita_id` per un'abilità passiva o attiva; `uso` = quanto fa
+    `statistica_id` per una statistica o un requisito; `alleggerisce` = quanti punti su cento il pezzo toglie al requisito
+    che l'oggetto avrebbe (D700); `abilita_id` per un'abilità passiva o attiva; `uso` = quanto fa
     l'oggetto quando lo si usa (`oggetto.uso_valore`, D506). Un pezzo senza
     effetti non promette niente: non ha potenza e non prende posto."""
     __tablename__ = "pezzo_effetto"
     __table_args__ = (
         CheckConstraint(_in("cosa", _EFFETTI_PEZZO), name="cosa"),
-        CheckConstraint("(cosa IN ('statistica', 'requisito')) = (statistica_id IS NOT NULL)", name="statistica"),
+        CheckConstraint("(cosa IN ('statistica', 'requisito', 'alleggerisce')) = (statistica_id IS NOT NULL)", name="statistica"),
         CheckConstraint("(cosa = 'abilita') = (abilita_id IS NOT NULL)", name="abilita"),
         CheckConstraint("valore IS NULL OR valore > 0", name="valore"),
         CheckConstraint("cosa <> 'requisito' OR valore IS NOT NULL", name="requisito"),
+        CheckConstraint("cosa <> 'alleggerisce' OR (valore IS NOT NULL AND valore < 100)", name="alleggerisce"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

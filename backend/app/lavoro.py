@@ -106,6 +106,7 @@ class _Quadro:
     pezzi: list[dict]
     g: int
     base: Oggetto | None
+    requisiti_prima: dict[int, float]  # senza i pezzi: quelli del progetto, o della base
     requisiti: dict[int, float]
     livello: int | None
 
@@ -130,13 +131,13 @@ def _quadro(db: Session, lavoro: Lavoro) -> _Quadro:
 def _quadro_di(db: Session, pr: dict, oid: int | None) -> _Quadro:
     per = {p["id"]: p for p in PZ.pezzi(db, [x["id"] for x in pr["pezzi"]])}
     base = db.get(Oggetto, oid) if oid is not None else None
-    req = {r["statistica_id"]: r["valore"] for r in pr["requisiti"]} \
+    prima = {r["statistica_id"]: r["valore"] for r in pr["requisiti"]} \
         or (PZ.requisiti_di(db, base.voce_id) if base is not None else {})
     ordinati = [per[x["id"]] for x in pr["pezzi"]]
-    for p in ordinati:  # D684: un pezzo può cambiare un requisito, e la difficoltà guarda a quello che ne esce (A21)
-        req.update({e["statistica_id"]: e["valore"] for e in p["effetti"] if e["cosa"] == "requisito"})
+    # D684, D700: un pezzo può cambiare un requisito, e la difficoltà guarda a quello che ne esce (A21)
+    req = PZ.requisiti_dopo(prima, (e for p in ordinati for e in p["effetti"]))
     livello = pr["livello_richiesto"] or (base.livello_richiesto if base is not None else None)
-    return _Quadro(pr, ordinati, C.gradino(pr["rarita_id"]), base, req, livello)
+    return _Quadro(pr, ordinati, C.gradino(pr["rarita_id"]), base, prima, req, livello)
 
 
 # ---------------------------------------------------------------- quanto è bravo, quanto è stanco
@@ -867,45 +868,47 @@ def proposta(db: Session, lavoro: Lavoro, q: _Quadro | None = None) -> dict:
             "costo": costo(db, lavoro)}
 
 
+_IN_NUMERO = {"danno": C.danno, "durabilita": C.durabilita, "uso": C.uso}
+
+
+def _somma_forze(cosa: str, forze: list[tuple[float, float | None]]) -> float:
+    """**Più pezzi sullo stesso numero sommano la forza**, e il numero lo dice la somma (D701, A8, A22, A33). Un numero scritto,
+    da solo, resta quello; insieme ad altri vale la sua forza (A11), e non scende mai."""
+    scritti = [v for _, v in forze if v is not None]
+    if len(forze) == 1 and scritti:
+        return scritti[0]
+    return max([float(round(_IN_NUMERO[cosa](sum(f for f, _ in forze)))), *scritti])
+
+
 def _numeri(db: Session, q: _Quadro, righe: list[dict]) -> tuple[dict, dict[int, float], list[int], float | None]:
     """(campi dell'oggetto, punti alle statistiche, abilità, quanto fa quando lo si usa) dei pezzi riusciti (D684, D694, A8,
-    A10, A22, A33)."""
+    A10, A22, A33). Un requisito cambiato da un pezzo che non è riuscito resta quello di prima (D700)."""
     campi: dict[str, Any] = {}
     stat: dict[int, float] = {}
     abil: list[int] = []
     base = q.base
-    uso: float | None = None
-    req = dict(q.requisiti)
-    for p in q.pezzi:  # un requisito cambiato da un pezzo che non è riuscito torna quello di prima
-        r = next((x for x in righe if x["pezzo_id"] == p["id"]), None)
+    forze: dict[str, list[tuple[float, float | None]]] = {}  # danno, durabilità, uso: (forza, numero scritto) di ogni pezzo
+    riusciti = [(p, r) for p in q.pezzi for r in righe if r["pezzo_id"] == p["id"]]
+    req = PZ.requisiti_dopo(q.requisiti_prima, (e for p, _ in riusciti for e in p["effetti"]))
+    for p, r in riusciti:
         for e in p["effetti"]:
-            v, pot = e["valore"], max(0.0, (r["potenza"] or 0) - _fissa(p)) if r is not None else 0
-            if e["cosa"] == "requisito":
-                if r is None:
-                    prima = {x["statistica_id"]: x["valore"] for x in q.progetto["requisiti"]} \
-                        or PZ.requisiti_di(db, base.voce_id)
-                    req.pop(e["statistica_id"], None)
-                    if e["statistica_id"] in prima:
-                        req[e["statistica_id"]] = prima[e["statistica_id"]]
-                continue
-            if r is None:
-                continue
-            if e["cosa"] == "danno":
-                campi["danno_base"] = max(campi.get("danno_base", base.danno_base or 0),
-                                          float(round(C.danno(pot))) if v is None else v)
-            elif e["cosa"] == "durabilita":
-                campi["durabilita_max"] = int(max(campi.get("durabilita_max", base.durabilita_max or 1),
-                                                  round(C.durabilita(pot) if v is None else v)))
-            elif e["cosa"] == "statistica":
+            v, pot = e["valore"], max(0.0, (r["potenza"] or 0) - _fissa(p))
+            if e["cosa"] == "statistica":
                 s = e["statistica_id"]
                 stat[s] = stat.get(s, 0) + (round(C.punti_statistica(pot), 1) if v is None else v)
             elif e["cosa"] == "uso":
                 if base.uso_id is None:
                     raise LavoroNonValido(f"«{base.voce.nome}» non si usa ancora, e «{p['nome']}» dice quanto fa quando lo si usa: "
                                           "scrivi prima che cosa succede a usarlo, nel catalogo, poi conferma (D694).")
-                uso = max(base.uso_valore or 0 if uso is None else uso, float(round(C.uso(pot))) if v is None else v)
-            else:
+            elif e["cosa"] == "abilita":
                 abil.append(e["abilita_id"])
+            if e["cosa"] in _IN_NUMERO:
+                forze.setdefault(e["cosa"], []).append((pot if v is None else C.potenza_di(e["cosa"], v), v))
+    if "danno" in forze:
+        campi["danno_base"] = max(base.danno_base or 0, _somma_forze("danno", forze["danno"]))
+    if "durabilita" in forze:
+        campi["durabilita_max"] = int(max(base.durabilita_max or 1, round(_somma_forze("durabilita", forze["durabilita"]))))
+    uso = max(base.uso_valore or 0, _somma_forze("uso", forze["uso"])) if "uso" in forze else None
     campi["requisiti"] = [{"statistica_id": s, "valore": v} for s, v in sorted(req.items())]
     if q.progetto["livello_richiesto"] is not None:
         campi["livello_richiesto"] = q.progetto["livello_richiesto"]

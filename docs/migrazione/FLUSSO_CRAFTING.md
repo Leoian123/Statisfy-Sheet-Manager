@@ -561,7 +561,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   6. **il vincolo di cessione**: si dona, non si vende;
   7. ~~la richiesta «fanne una ricetta per altri»~~: **c'è** (D691-T);
   8. l'uso per scontro rispettato dalle passive che scattano su un evento;
-  9. i contenuti: oggi l'unica skill di mestiere è Forgia, e non ci sono né l'acciaio né il legno.
+  9. ~~i contenuti~~: **ci sono come esempi** in un gioco nuovo ([proposta](PROPOSTA_CONTENUTI_CRAFTING.md), D692).
 - **Per i requisiti:**
   - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di
     Forza; un oggetto può concedere una passiva anche solo se posseduto (D164);

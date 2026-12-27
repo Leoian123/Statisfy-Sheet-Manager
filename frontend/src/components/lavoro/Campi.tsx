@@ -49,7 +49,8 @@ export function CampiPezzo({ m, set, scelte: s, fermo = false, parole = false }:
             {(conStatistica(e.cosa) || e.cosa === "abilita") && (
               <SceltaRicerca label={conStatistica(e.cosa) ? "Statistica" : "Abilità che dà"} opzioni={opzioni(conStatistica(e.cosa) ? s.statistiche : s.concede ?? s.abilita)} value={e.rif}
                              disabled={fermo} crea={!conStatistica(e.cosa) && s.crea ? [s.crea.passiva, s.crea.attiva] : undefined} onChange={(rif) => effetto(i, { rif })} />)}
-            {e.cosa !== "abilita" && <input className="input num" inputMode="decimal" value={e.valore} aria-label="Valore" placeholder={e.cosa === "requisito" ? "valore" : "dalla potenza"}
+            {e.cosa !== "abilita" && <input className="input num" inputMode="decimal" value={e.valore} aria-label="Valore" placeholder={{ requisito: "valore", alleggerisce: "% in meno" }[e.cosa as string] ?? "dalla potenza"}
+                                            title={e.cosa === "alleggerisce" ? "Quanto toglie al requisito dell'oggetto, su cento. Se l'oggetto non lo chiede, non cambia niente" : undefined}
                                             onChange={(x) => effetto(i, { valore: x.target.value })} />}
           </div>
         ))}

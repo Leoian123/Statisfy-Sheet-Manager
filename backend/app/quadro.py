@@ -26,6 +26,7 @@ from typing import Any, Iterator
 
 SEME = Path(__file__).resolve().parent / "seme" / "catalogo.json"
 MONDO = SEME.with_name("mondo.json")
+LAVORO = SEME.with_name("lavoro.json")
 
 _QUADRO: contextvars.ContextVar[dict | None] = contextvars.ContextVar("statisfy_quadro", default=None)
 
@@ -40,6 +41,11 @@ def file_del_seme() -> dict:
 def file_del_mondo() -> dict:
     """Il file del mondo di partenza (lo semina app/mondo.py), letto una volta per processo. Nessuno lo modifica."""
     return json.loads(MONDO.read_text(encoding="utf-8"))
+
+
+def file_del_lavoro() -> dict:
+    """Il file dei pezzi e dei progetti d'esempio (li semina `pezzi.semina`). Si legge solo per un DB nuovo."""
+    return json.loads(LAVORO.read_text(encoding="utf-8"))
 
 
 def sezione(nome: str) -> Any:

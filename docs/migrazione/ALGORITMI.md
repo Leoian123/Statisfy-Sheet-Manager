@@ -157,6 +157,7 @@ flowchart LR
 `danno = 15 × (P ÷ 10)^0,4307` (l'esponente è log₅ 2: potenza × 5, danno × 2). Al contrario: `P = 10 × 5^log₂(danno ÷ 15)`
 
 - Esempio: P 2.250 → 155. Danno 310 → P circa 11.300.
+- **Più pezzi sullo stesso numero** sommano la P, e il numero si calcola una volta sola **[A]** (D701): 500 + 500 → 109, non 162. Vale anche per A22 e A33.
 - Se cambia l'esponente: **resti sotto 1**, o il giro dell'artigiano non si ferma più.
 
 ### A9. Numero di un effetto
@@ -579,6 +580,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A8, A22, A33, A21 | i pezzi sullo stesso numero sommano la potenza (D701); un pezzo può togliere una parte di un requisito (D700) |
 | 27/12/2026 | A34, A26, A11 | nuova: gli sconti di tempo e fatica (D696); un passaggio costa secondo la forza del pezzo, e un'abilità ha un posto fisso (D697) |
 | 27/12/2026 | A33 | nuova: quanto fa un oggetto quando lo si usa (D694) |
 | 26/12/2026 | A4, A6, A11 | sei qualità, da −2 punti; sotto scadente si rompe; un difetto toglie un gradino di rarità invece di dimezzare la potenza (D687) |

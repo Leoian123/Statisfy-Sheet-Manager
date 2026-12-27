@@ -61,7 +61,7 @@ def test_grade_x_takes_a_tenth_of_the_time(client, master, banco, caso):
 
 
 def test_every_promise_has_its_own_grade(client, master, banco, caso):
-    a, b = banco.pezzo(), banco.pezzo("Lama robusta", effetti=[{"cosa": "durabilita"}])
+    a, b = banco.pezzo(), banco.pezzo("Lama spessa", effetti=[{"cosa": "durabilita"}])
     banco.azione(finito(banco, caso, banco.progetto(a, b, ambizione="Epico"), a, b)["id"], "concludi")
     assert maestria_di(a) != maestria_di(b)
     x = banco.apri(banco.progetto(a, b, nome="Altra", ambizione="Epico"))["id"]
@@ -107,7 +107,7 @@ def test_an_ability_weighs_the_same_whoever_makes_it(client, master, banco, caso
 def test_the_weight_of_an_ability_does_not_raise_the_damage(client, master, banco, caso):
     dono = passiva(client, master, "Taglio netto")
     vale(client, master, dono, "Non comune")
-    solo, con = banco.pezzo("Affilata", difficolta=1), banco.pezzo("Affilata e netta", difficolta=1, effetti=[{"cosa": "danno"}, {"cosa": "abilita", "abilita_id": dono}])
+    solo, con = banco.pezzo("Affilata bene", difficolta=1), banco.pezzo("Affilata e netta", difficolta=1, effetti=[{"cosa": "danno"}, {"cosa": "abilita", "abilita_id": dono}])
     danni = []
     for i, p in enumerate((solo, con)):
         lav = finito(banco, caso, banco.progetto(p, nome=f"Spada {i}", ambizione="Unico"), p)
@@ -134,7 +134,7 @@ def concesse(oid: int) -> set[int]:
 
 
 def test_at_x_only_my_objects_have_it(client, master, banco, caso):
-    p, altro = banco.pezzo(), banco.pezzo("Lama robusta", effetti=[{"cosa": "durabilita"}])
+    p, altro = banco.pezzo(), banco.pezzo("Lama spessa", effetti=[{"cosa": "durabilita"}])
     pr = banco.progetto(p)
     prima = banco.azione(finito(banco, caso, pr, p)["id"], "concludi")["lavoro"]["opera_id"]
     dono = passiva(client, master, "Filo di Kelvin")

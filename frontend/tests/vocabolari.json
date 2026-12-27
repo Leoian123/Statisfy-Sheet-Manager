@@ -536,6 +536,10 @@
    {
     "v": "uso",
     "nome": "Quanto fa quando lo si usa"
+   },
+   {
+    "v": "alleggerisce",
+    "nome": "Requisito, % in meno"
    }
   ],
   "legami": [

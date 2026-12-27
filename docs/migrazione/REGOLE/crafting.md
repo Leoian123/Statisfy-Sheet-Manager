@@ -1,14 +1,14 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0166). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012, 6021–6022 e 6026–6029.
-I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py` e `test_maestria.py`.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0168). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012, 6021–6022, 6026–6029 e 6033–6035.
+I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py`, `test_maestria.py` e `test_contenuti_di_partenza.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
 
 ## Pezzi e progetti
 
 - Una regola sola vale per ogni mestiere: cambia soltanto l'abilità con cui si fa (D643). — test: `test_lavoro.py::test_a_pass_rolls_against_the_ambition_and_takes_time_and_effort`
-- Un **pezzo** è una promessa: con quale abilità e statistica si fa, che cosa consuma, che cosa cambia nell'oggetto. Può cambiare danno, durabilità, una statistica, un'abilità, un requisito, quanto fa l'oggetto quando lo si usa (D645, D684, D694). — test: `test_lavoro.py::test_what_a_piece_cannot_be_is_refused`
+- Un **pezzo** è una promessa: con quale abilità e statistica si fa, che cosa consuma, che cosa cambia nell'oggetto. Può cambiare danno, durabilità, una statistica, un'abilità, un requisito o una sua parte, quanto fa l'oggetto quando lo si usa (D645, D684, D694, D700). — test: `test_lavoro.py::test_what_a_piece_cannot_be_is_refused`
 - Un **progetto** mette insieme dei pezzi su un oggetto e sceglie l'**ambizione**, cioè la rarità a cui punta: decide la difficoltà e quanto possono pesare insieme le promesse (D645, D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
 - Dal primo lavoro un pezzo e un progetto non cambiano più, nome e descrizione a parte: per cambiarli se ne fa uno che deriva da quello (D263, D671). — test: `test_lavoro.py::test_a_piece_and_a_project_are_written_once_and_then_stay`
 - Due abilità possono essere **gemelle**, **compatibili** o **diverse**: chi è bravo in una parte avvantaggiato nell'altra, ma solo sulla parte fissa del tiro. Una coppia non scritta non aiuta (D643, D664). — test: `test_lavoro.py::test_a_close_craft_helps_only_the_fixed_part`
@@ -22,12 +22,14 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Non c'è un elenco di mestieri**: chi propone può nominarne uno nuovo, e nasce quando il Master accetta. Vale anche per un materiale, un oggetto di base,
   un'abilità che il pezzo dà (D692). — test: `test_richieste_lavoro.py::test_a_new_craft_is_born_with_the_project_that_uses_it`, `test_richieste_lavoro.py::test_new_entries_leave_nothing_when_refused_or_failed`
 - Se una voce con quel nome c'è già vale quella; al Master si mostrano anche i nomi vicini, al giocatore niente (D692). — test: `test_richieste_lavoro.py::test_a_craft_that_exists_is_used_and_not_doubled`, `test_richieste_lavoro.py::test_a_name_close_to_another_is_shown_to_the_master`
+- Mestieri, pezzi e progetti che un gioco nuovo ha già sono **solo esempi**: si cambiano, si archiviano, se ne fanno altri (D692). — test: `test_contenuti_di_partenza.py::test_every_example_can_be_made_and_has_a_cost`
 - Un pezzo che si sa già si rimette nel progetto nuovo com'è (D670). — test: `test_richieste_lavoro.py::test_a_known_piece_is_reused_and_a_taken_name_waits_for_the_master`
 
 ## Al banco
 
 - Si lavora un pezzo alla volta, a **passaggi**. Ogni passaggio è un tiro contro la difficoltà: dà punti, o ne toglie (D646). — test: `test_lavoro.py::test_a_pass_rolls_against_the_ambition_and_takes_time_and_effort`
 - Più l'oggetto finito chiede poco a chi lo userà, rispetto alla sua ambizione, più il lavoro è difficile (D658). — test: `test_lavoro.py::test_a_requirement_raises_the_level_of_who_will_use_it`
+- Un pezzo può **togliere una parte di un requisito**, «un quinto in meno»: la difficoltà guarda a ciò che resta. Non prende posto; ciò che l'oggetto non chiede non si abbassa (D658, D700). — test: `test_lavoro.py::test_a_piece_takes_a_part_off_a_requirement`, `test_lavoro.py::test_a_requirement_that_is_not_there_does_not_drop_and_never_reaches_zero`
 - Chi lavora fa un passaggio, oppure una serie fino ai punti che dice. Sotto zero ci si ferma **sempre**: c'è l'avviso che può restare un difetto, senza dire quale, e chi lavora sceglie se insistere (D646, D663). — test: `test_lavoro.py::test_a_run_stops_at_its_stop_and_always_below_zero`
 - Sotto la qualità più bassa (da −3 punti), o con un passaggio disastroso, il pezzo **si rompe** con i suoi materiali; gli altri pezzi restano. Il tentativo dopo è un po' più facile (D669, D670, D687). — test: `test_lavoro.py::test_a_lost_piece_costs_its_materials_and_teaches_a_little`
 - Un passaggio costa **tempo e fatica**, solo a chi lo fa, secondo la forza di ciò che mette e mai più di quanto chiede l'ambizione (D697). Oltre ciò che si regge in un giorno ci si ferma, si dorme e si riprende, o si insiste con un malus (D646, D668). — test: `test_lavoro.py::test_tired_you_stop_push_on_or_sleep`
@@ -49,6 +51,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Più è bravo chi lo fa, più un cibo o una pozione **fa quando lo si usa** (D694). Che cosa fa lo dice l'oggetto di base: se non si usa ancora, il Master lo scrive prima di confermare. — test: `test_lavoro.py::test_a_better_cook_makes_a_stew_that_does_more`, `test_lavoro.py::test_a_written_use_number_weighs_what_it_is_worth_and_never_lowers_the_base`
 - Il menu dice al Master quanti lavori finiti lo aspettano (scelta 6005). — test: `test_lavoro.py::test_the_menu_tells_the_master_how_many_jobs_wait_for_him`
 - Le promesse insieme hanno un limite, quello dell'ambizione. Se lo superano, chi crea dice a quali togliere (D667). — test: `test_lavoro.py::test_promises_share_the_room_and_someone_has_to_give`
+- **Due promesse sullo stesso numero sommano la forza**, e danno, durabilità o quanto fa a usarlo si calcolano da lì: due da 81 danni ne danno 109 (D701). — test: `test_lavoro.py::test_two_pieces_on_the_same_number_add_their_strength`, `test_lavoro.py::test_strengths_add_for_durability_and_use_too`
 - **Un'abilità prende sempre lo stesso posto**: quello della rarità a cui vale, che dice il Master. Se non l'ha detto pesa quanto chi la mette (D697). — test: `test_maestria.py::test_an_ability_weighs_the_same_whoever_makes_it`
 - In un pezzo che dà un numero e un'abilità, l'abilità non alza il numero (D697). — test: `test_maestria.py::test_the_weight_of_an_ability_does_not_raise_the_damage`
 - **Una passiva può dare un'abilità agli oggetti che crea chi la possiede**: a tutti, o solo a quelli in cui usa un certo mestiere o una certa maestria. Non occupa posto (D648, D698). — test: `test_maestria.py::test_a_gift_without_a_condition_is_on_everything`
@@ -80,6 +83,8 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 - **Se si può insegnare un pezzo solo**, senza la ricetta intera. Oggi con un'offerta passa solo la ricetta di un progetto (D691-T).
 - **Chi fissa i numeri di una ricetta scritta dal Master.** Oggi il primo che preme il bottone; poi ogni copia è uguale (D688-T).
+- **Se la forza si somma anche a quella che l'oggetto ha già**, quando lo si rielabora, e fra due pezzi sulla stessa statistica. Oggi con l'oggetto di prima
+  vale il più alto, e i punti alle statistiche si sommano come sono (D701-T).
 - **Se il dono conta nella rarità dell'oggetto.** Oggi no (D698-T).
 
 ## Da fare nel programma

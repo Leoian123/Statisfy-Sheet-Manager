@@ -81,7 +81,7 @@ def test_d456_l_arma_di_partenza_colpisce_con_il_suo_danno_base(client, master, 
     assert attacchi[0]["arma"] == [20, 20] and cb["arma"] == [20, 20]  # anche Attacco Possente colpisce con lei
     assert not [a for a in cb["abilita"] if a.get("base")]  # D175: l'attacco base lascia il posto all'arma
     o = next(x for x in _ok(client.get(CAT, headers=master))["oggetti"] if x["nome"] == "Spada di Ferro")
-    assert o["danno_base"] == 20 and o["effettivi"]["arma"] == [20, 20] and o["dalla_regola"] == []
+    assert o["danno_base"] == 20 and o["effettivi"]["arma"] == [20, 20] and o["dalla_regola"] == ["valore"]  # è Comune: il prezzo lo dice la rarità (D521)
 
 
 def test_d456_il_motore_colpisce_con_l_arma_dell_uso():

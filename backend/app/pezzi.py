@@ -22,8 +22,10 @@ EFFETTI: tuple[str, ...] = _EFFETTI_PEZZO
 LEGAMI: tuple[str, ...] = _LEGAMI_ABILITA
 # i nomi che il client mostra (app/vocabolari.py)
 NOMI_EFFETTI = {"danno": "Danno base", "durabilita": "Durabilità", "statistica": "Statistica", "abilita": "Abilità",
-                "requisito": "Requisito", "uso": "Quanto fa quando lo si usa"}
+                "requisito": "Requisito", "uso": "Quanto fa quando lo si usa",
+                "alleggerisce": "Requisito, % in meno"}
 NOMI_LEGAMI = {"gemelle": "Gemelle", "compatibili": "Compatibili", "diverse": "Diverse"}
+CON_STATISTICA = ("statistica", "requisito", "alleggerisce")
 CALCOLATI = ("danno", "durabilita", "statistica", "uso")  # senza un valore scritto li dice la potenza
 AUSILIARIE_MAX, EFFETTI_MAX, PEZZI_MAX, MATERIALI_MAX = 3, 10, 20, 20
 NUMERO_MAX, COPIE_MAX, GRADO_MAX = 1_000_000_000, 100, 100
@@ -57,7 +59,7 @@ def testo_effetto(e: dict) -> str:
     vale = f" ({e['rarita_nome']})" if e.get("rarita_nome") else ""
     return {"danno": f"Danno: {v}", "durabilita": f"Durabilità: {v}", "statistica": f"{e['nome']}: {v}",
             "abilita": f"Dà «{e['nome']}»{vale}", "requisito": f"Chiede {e['nome']} {v}",
-            "uso": f"Quando lo si usa: {v}"}[e["cosa"]]
+            "uso": f"Quando lo si usa: {v}", "alleggerisce": f"Chiede {e['nome']}: {v}% in meno"}[e["cosa"]]
 
 
 def _materiali(righe, nomi) -> list[dict]:
@@ -176,6 +178,18 @@ def requisiti_di(db: Session, oggetto_id: int) -> dict[int, float]:
             for r in db.scalars(select(OggettoRequisito).where(OggettoRequisito.oggetto_id == oggetto_id))}
 
 
+def requisiti_dopo(prima: dict[int, float], effetti) -> dict[int, float]:
+    """Che cosa chiede l'oggetto con quegli effetti (D684, D700): prima i requisiti scritti per intero, poi le parti tolte, una
+    dopo l'altra. Ciò che l'oggetto non chiede non si abbassa, e un requisito non arriva mai a zero."""
+    out, effetti = dict(prima), list(effetti)
+    out.update({e["statistica_id"]: e["valore"] for e in effetti if e["cosa"] == "requisito"})
+    meno: dict[int, float] = {}
+    for e in effetti:
+        if e["cosa"] == "alleggerisce" and e["statistica_id"] in out:
+            meno[e["statistica_id"]] = meno.get(e["statistica_id"], 1.0) * (1 - e["valore"] / 100)
+    return {**out, **{s: min(out[s], max(1.0, float(round(out[s] * m)))) for s, m in meno.items()}}
+
+
 # ---------------------------------------------------------------- controlli
 
 def _intero(v) -> bool:
@@ -230,12 +244,14 @@ def _effetti_validi(db: Session, righe) -> list[dict]:
         if cosa not in EFFETTI:
             raise PezzoNonValido(f"Che cosa cambia: uno fra {', '.join(EFFETTI)}.")
         sid = _voce_di(db, Statistica, g.get("statistica_id"), "Statistica").voce_id \
-            if cosa in ("statistica", "requisito") else None
+            if cosa in CON_STATISTICA else None
         aid = None
         if cosa == "abilita":
             a = _voce_di(db, Abilita, g.get("abilita_id"), "Abilità")
             aid = a.voce_id
-        valore = _numero(g.get("valore"), "Valore", vuoto=cosa != "requisito") if cosa != "abilita" else None
+        valore = _numero(g.get("valore"), "Valore", vuoto=cosa not in ("requisito", "alleggerisce")) if cosa != "abilita" else None
+        if cosa == "alleggerisce" and valore >= 100:
+            raise PezzoNonValido("Un requisito si abbassa di una parte: meno di 100 su cento.")
         chiave = (cosa, sid, aid)
         if chiave in visti:
             raise PezzoNonValido("Che cosa cambia: la stessa cosa c'è due volte.")
@@ -475,6 +491,35 @@ def modifica_progetto(db: Session, progetto_id: int, **campi) -> Progetto:
     _campi_progetto(db, r, campi)
     _righe_progetto(db, r, campi)
     return r
+
+
+def semina(db: Session, dati: dict) -> None:
+    """I pezzi e i progetti d'esempio di un DB nuovo (`app/seme/lavoro.json`), che indicano ogni voce per nome. Passano dagli
+    stessi controlli di quelli scritti a mano; un nome che il catalogo non ha, o che ne indica due, ferma il seed."""
+    def id_di(tipo: str, nome: str | None, *sottotipi: str) -> int | None:
+        if nome is None:
+            return None
+        ids = list(db.scalars(select(Voce.id).where(Voce.tipo == tipo, Voce.nome == nome,
+                                                    *([Voce.sottotipo.in_(sottotipi)] if sottotipi else []))))
+        if len(ids) != 1:
+            raise RuntimeError(f"Il file del lavoro indica {tipo} «{nome}», e nel catalogo ce ne sono {len(ids)}.")
+        return ids[0]
+
+    def materiali(d: dict) -> list[dict]:
+        return [{"oggetto_id": id_di("oggetto", k), "quantita": q} for k, q in d["materiali"].items()]
+    for d in dati["pezzi"]:
+        crea_pezzo(db, d["nome"], descrizione=d["descrizione"], abilita_id=id_di("abilita", d["abilita"], "skill"),
+                   statistica_id=id_di("statistica", d["statistica"]),
+                   ausiliarie=[id_di("abilita", x, "skill") for x in d["ausiliarie"]],
+                   difetto_id=id_di("abilita", d["difetto"], "passiva"), deriva_da_id=id_di("pezzo", d.get("deriva_da")),
+                   effetti=[{"cosa": e["cosa"], "statistica_id": id_di("statistica", e.get("statistica")),
+                             "abilita_id": id_di("abilita", e.get("abilita"), "passiva", "attiva"), "valore": e.get("valore")}
+                            for e in d["effetti"]], materiali=materiali(d))
+    for d in dati["progetti"]:
+        crea_progetto(db, d["nome"], descrizione=d["descrizione"], oggetto_id=id_di("oggetto", d["oggetto"]),
+                      rarita_id=id_di("rarita", d["rarita"]), quanti=d["quanti"], pezzi=[id_di("pezzo", x) for x in d["pezzi"]],
+                      requisiti=[{"statistica_id": id_di("statistica", k), "valore": v} for k, v in d["requisiti"].items()],
+                      materiali=materiali(d))
 
 
 def aggiungi_compatibilita(db: Session, abilita_id: int, righe: list[dict]) -> None:
