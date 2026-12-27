@@ -4132,6 +4132,20 @@ Realizza **D707**; usa D1, D293, D354, D592, D595. Revisione `0172`.
 
 ---
 
+## D709-T — Il viaggio verso il terreno: il contratto con la mappa
+
+Realizza **D709** fin dove si può; usa D510-T, D707-T.
+
+- **Il contratto è `terreni.viaggio(terreno, da, rientro)`**: riceve due luoghi e dà i secondi di andata e di ritorno. È provato, ma per ora nessuno lo chiama.
+- **Un terreno non ha distanze sue**: valgono quelle dei luoghi nella sua casella (`viaggi.ore_minime`), con il mezzo più veloce fra quelli scritti. Se il personaggio è in
+  uno di quei luoghi il viaggio è zero; se la distanza non c'è, il risultato è vuoto e non si toglie tempo.
+- **Che cosa manca, e lo porta la mappa**: dove si trova un PG quando parte (oggi solo un PNG ha `si_trova_id`), dove vuole trovarsi alla fine (una scelta sulla
+  routine), con che mezzo viaggia, e la distanza di un terreno che non ha un luogo nella sua casella.
+- **Dove si aggancia**: `recupero.vivi_blocco`, che toglie dal blocco l'andata prima della prima preda e il ritorno alla fine.
+- *Test.* `tests/test_d706_prede.py`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

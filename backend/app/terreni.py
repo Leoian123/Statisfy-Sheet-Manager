@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalogo, regole, ricordi, visione
+from . import catalogo, regole, ricordi, viaggi, visione
 from .accesso import per_id
 from .models import (Character, Creatura, Possedimento, PossedimentoPosizione, Ricordo, RoutinePasso, TerrenoCaccia,
                      TerrenoSpecie, TerrenoVinte, Voce)
@@ -160,6 +160,28 @@ def api(db: Session, t: TerrenoCaccia, pg: Character | None = None) -> dict:
                               if lettore is None or lettore.grado(p, "dove") >= visione.ESATTO],
             "specie": [{"specie_id": s.creatura_id, "nome": catalogo.nome(db, s.creatura_id) or "", "livello_da": s.livello_da,
                         "livello_a": s.livello_a, "ogni_s": s.ogni_s} for s in t.specie]}
+
+
+# ---------------------------------------------------------------- il viaggio (D709): il contratto con la mappa
+
+def viaggio(db: Session, t: TerrenoCaccia, da_id: int | None, rientro_id: int | None) -> dict[str, int | None]:
+    """**Quanto ci vuole ad andare a caccia e a tornare** (D709): {andata_s, ritorno_s}, dalle distanze fra i luoghi (D510).
+    `da_id` = il luogo in cui il PG è quando parte, `rientro_id` = quello in cui vuole essere quando ha finito.
+
+    **Contratto: per ora nessuno la chiama.** Dove si trova un PG il programma non lo sa: lo dirà la mappa, e allora
+    `recupero.vivi_blocco` toglierà dal blocco l'andata prima della prima preda e il ritorno alla fine. Un terreno non ha
+    distanze sue: valgono quelle dei luoghi nella sua casella, la più breve. 0 se il luogo è lì; None se non si sa, e
+    allora il viaggio non costa niente."""
+    qui = [p.id for p in _nella_casella(db, t)]
+
+    def secondi(luogo: int | None, *, andata: bool) -> int | None:
+        if luogo in qui:
+            return 0
+        if luogo is None:
+            return None
+        ore = (viaggi.ore_minime(db, *((luogo, x) if andata else (x, luogo))) for x in qui)
+        return min((round(h * 3600) for h in ore if h is not None), default=None)
+    return {"andata_s": secondi(da_id, andata=True), "ritorno_s": secondi(rientro_id, andata=False)}
 
 
 # ---------------------------------------------------------------- le prede vinte (D706)

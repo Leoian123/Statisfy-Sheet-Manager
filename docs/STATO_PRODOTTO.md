@@ -91,7 +91,7 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
   paradosso (D574–D585, D594, D597–D604). Le domande della
   [spec](SPEC_VIAGGIO_NEL_TEMPO.md) sono chiuse; restano da confermare le tre ipotesi segnate nel suo testo.
 
-- **Le routine, ciò che resta**: i branchi e chi caccia insieme al personaggio; le trappole messe da qualcuno su una copia (D661)
+- **Le routine, ciò che resta**: il costo del viaggio verso il terreno di caccia, che aspetta la mappa (D709); i branchi e chi caccia insieme al personaggio; le trappole messe da qualcuno su una copia (D661)
   ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)).
 
 **Da fare, con uno studio già scritto**

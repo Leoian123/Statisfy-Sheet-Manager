@@ -169,6 +169,9 @@ Etichette, bordi ammorbiditi, legenda, telefono, prestazioni su migliaia di luog
 
 ---
 
+**Contratto che aspetta la mappa (27/12, D709, D709-T):** il viaggio di una routine di caccia. La mappa deve dire dove si trova un PG quando parte; il calcolo
+dalle distanze (D510) c'è già, in `terreni.viaggio`.
+
 ## 7. Raccomandazione
 
 1. **Non fare la mappa adesso**, ma **chiudere ora nel modello dei regni i due dati che la rendono possibile**: la posizione con storia *(piano, x, y, da_ora, a_ora)* e la «portata» come numero del tipo di possedimento. Costa poco e evita una migrazione dopo.

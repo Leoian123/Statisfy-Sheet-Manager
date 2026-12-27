@@ -719,3 +719,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D705 | Che cosa porta un materiale, e chi lo legge | [game design](DECISIONI_GAME_DESIGN.md) + D705-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D706 | Le prede nelle routine | [game design](DECISIONI_GAME_DESIGN.md) + D706-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D707 | Il terreno di caccia, lo scontro a metà e la preda migliore | [game design](DECISIONI_GAME_DESIGN.md) + D707-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D709 | Andare a caccia costa il viaggio | [game design](DECISIONI_GAME_DESIGN.md) + D709-T ([tecniche](DECISIONI_TECNICHE.md)) |

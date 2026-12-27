@@ -7491,6 +7491,8 @@ dopo tot farm ne appaia uno migliore con stats migliori come per lo scaling di r
 
 ## D707 — Il terreno di caccia, lo scontro a metà e la preda migliore
 
+> **Precisata da D709.** Un terreno lontano costa il viaggio.
+
 L'autore (27/12), sulle tre proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §9: «Va bene tutto ma considera questo: un terreno di caccia può essere anche in
 cocomitanza di un altro luogo d'interesse sulla stessa casella Tipo: Miniera di cobalto, terreno di caccia dei goblin minatori — Che cosa significa ciò? Che terreno di
 caccia è il luogo da cui origina lo spawn dei mob che infestano la zona, non un luogo d'interesse specifico». Precisa D381, D390 e D706.
@@ -7505,3 +7507,15 @@ caccia è il luogo da cui origina lo spawn dei mob che infestano la zona, non un
 
 ---
 
+## D709 — Andare a caccia costa il viaggio
+
+L'autore (27/12), alla domanda se per cacciare in un terreno bisogna esserci vicino: «Se non sta lì vicino, aggiungi alla routine il costo di tempo per raggiungerlo da
+dove si trova al momento dell'invio e di dove si vorrà trovare al momento del "kick out". SE non presente perché paradigma della mappa emergente, prevedi già il contratto e
+passiamo a dopo. Se invece ci sono già le distanze, ma non sono valorizzate prevedi il contratto puntando a quelle». Precisa D707.
+
+- **Si può cacciare anche in un terreno lontano, ma il viaggio costa tempo**: l'andata, da dove il personaggio si trova quando parte, e il ritorno, fino a dove
+  vuole trovarsi quando ha finito.
+- **Le ore sono quelle delle distanze fra i luoghi** (D510). Finché non si sa dove si trova il personaggio, o la distanza non è scritta, il viaggio non costa niente.
+- Dove si trova un personaggio lo dirà la mappa: da allora il costo vale.
+
+---

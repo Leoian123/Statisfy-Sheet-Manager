@@ -12,7 +12,7 @@ from conftest import dai_abilita, login
 from app import caccia, creature, famigli, regole, rules, terreni
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import (Character, Creatura, CreaturaIstanza, OggettoIstanza, Rarita, Scontro, TerrenoCaccia, TerrenoVinte, Ticket, User)
+from app.models import (Character, Creatura, CreaturaIstanza, OggettoIstanza, Possedimento, Rarita, Scontro, TerrenoCaccia, TerrenoVinte, Ticket, User)
 from test_d344_d350 import specie
 from test_d541_recupero import ORA, _presente, _routine
 from test_d699_manuale import _oggetto
@@ -348,3 +348,27 @@ def test_un_terreno_sta_nella_casella_di_un_luogo_e_non_e_un_luogo(client, maste
     t = _ok(client.patch(f"{T}/{t['id']}", json={"posizione": {"piano_id": piano, "x": 5.1, "y": 7.1}}, headers=master))
     assert t["nella_casella"] == [] and len(t["specie"]) == 1
     assert _ok(client.patch(f"{T}/{t['id']}", json={"posizione": None}, headers=master))["posizione"] is None
+
+
+def test_il_viaggio_verso_il_terreno_viene_dalle_distanze_dei_luoghi(client, master):
+    """D709: il contratto con la mappa. Le distanze sono quelle dei luoghi nella casella del terreno."""
+    pezzi = _ok(client.get("/api/regni/pezzi", headers=master))
+    piano, tipo = pezzi["piano"][0]["id"], pezzi["tipo_possedimento"][0]["id"]
+    for nome, x in (("Miniera di prova", 4.2), ("Villaggio di prova", 40.5)):
+        _ok(client.post("/api/regni/possedimenti", headers=master, json={
+            "nome": nome, "tipo_id": tipo, "posizione": {"piano_id": piano, "x": x, "y": 7.9}}), 201)
+    with SessionLocal() as db:
+        miniera, villaggio = (db.scalar(select(Possedimento.id).where(Possedimento.nome == n))
+                              for n in ("Miniera di prova", "Villaggio di prova"))
+    tid = _terreno(client, master, _specie(client, master), posizione={"piano_id": piano, "x": 4.8, "y": 7.1})["id"]
+
+    def viaggio(da, rientro):
+        with SessionLocal() as db:
+            return tuple(terreni.viaggio(db, db.get(TerrenoCaccia, tid), da, rientro).values())
+    assert viaggio(villaggio, villaggio) == (None, None) == viaggio(None, None)  # non si sa: non costa niente
+    piedi, cavallo = (m["id"] for m in _ok(client.get("/api/viaggi/mezzi", headers=master))[:2])
+    for da, a, mezzo, ore in ((villaggio, miniera, piedi, 5), (villaggio, miniera, cavallo, 2), (miniera, villaggio, cavallo, 3)):
+        _ok(client.put("/api/viaggi/distanze", headers=master, json={"da_id": da, "a_id": a, "mezzo_id": mezzo, "ore": ore}))
+    assert viaggio(villaggio, villaggio) == (2 * ORA, 3 * ORA)
+    assert viaggio(miniera, villaggio) == (0, 3 * ORA)  # è già lì
+    assert viaggio(villaggio, None) == (2 * ORA, None)

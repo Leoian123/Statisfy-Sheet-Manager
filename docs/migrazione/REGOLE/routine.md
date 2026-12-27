@@ -90,10 +90,11 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 
 ## Non deciso
 
-- **Se per cacciare in un terreno bisogna esserci vicino.** Oggi basta conoscerlo: il programma non guarda dov'è il personaggio.
+- **Con che mezzo viaggia chi va a caccia**, e quanto dista un terreno senza luoghi nella sua casella (D709): si decide con la mappa.
 
 ## Da fare nel programma
 
+- **Il viaggio di andata e di ritorno verso il terreno** (D709): oggi non costa niente, perché il programma non sa dove si trova un personaggio. Il calcolo dalle distanze fra i luoghi c'è già e aspetta la mappa. — test: `test_d706_prede.py::test_il_viaggio_verso_il_terreno_viene_dalle_distanze_dei_luoghi`
 - **I branchi, e il famiglio o i compagni che cacciano con il personaggio** (D381): oggi è sempre uno contro uno.
 - **Le trappole messe da qualcuno su una copia sola** (D703): aspettano gli status sugli oggetti (D661).
 - **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.
