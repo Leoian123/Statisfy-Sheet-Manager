@@ -143,7 +143,7 @@ STATO: frozenset[str] = frozenset({
     # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
     "costo_medio",
     # D646 (revisione 0159): i lavori in corso e i loro tiri; pezzi e progetti contano come catalogo
-    "lavoro", "lavoro_pezzo", "passaggio", "conoscenza",
+    "lavoro", "lavoro_pezzo", "lavoro_forza", "passaggio", "conoscenza",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

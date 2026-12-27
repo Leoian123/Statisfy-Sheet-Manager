@@ -4685,6 +4685,22 @@
     }
    }
   },
+  "/api/lavori/{lavoro_id}/pezzi/{pezzo_id}/forza": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/lavori/{lavoro_id}/pezzi/{pezzo_id}/passa": {
    "post": {
     "responses": {
@@ -7862,6 +7878,22 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ScelteProposta"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/richieste-lavoro/stima": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StimaLavoro"
         }
        }
       }
@@ -28729,14 +28761,16 @@
        }
       ]
      },
-     "ambizione_id": {
-      "type": "integer"
-     },
-     "ambizione": {
-      "type": "string"
-     },
-     "limite": {
-      "type": "number"
+     "stima": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StimaLavoro"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D708: dove si arriverebbe; vuota se il lavoro non è più al banco"
      },
      "quanti": {
       "type": "integer"
@@ -28838,9 +28872,7 @@
      "istanza_id",
      "luogo",
      "base",
-     "ambizione_id",
-     "ambizione",
-     "limite",
+     "stima",
      "quanti",
      "giornata",
      "materiali",
@@ -37541,7 +37573,7 @@
         "type": "null"
        }
       ],
-      "description": "vuota = la dice l'ambizione del progetto"
+      "description": "vuota = la dice la forza delle promesse (D708)"
      },
      "difetto_id": {
       "anyOf": [
@@ -37908,7 +37940,7 @@
         "type": "null"
        }
       ],
-      "description": "l'ambizione dell'opera in cui l'ha fatto con le sue mani"
+      "description": "la rarità a cui puntava l'opera in cui l'ha fatto con le sue mani"
      },
      "pronto": {
       "type": "boolean"
@@ -39124,12 +39156,6 @@
        }
       ]
      },
-     "rarita_id": {
-      "type": "integer"
-     },
-     "rarita_nome": {
-      "type": "string"
-     },
      "livello_richiesto": {
       "anyOf": [
        {
@@ -39295,8 +39321,6 @@
      "descrizione",
      "oggetto_id",
      "oggetto_nome",
-     "rarita_id",
-     "rarita_nome",
      "livello_richiesto",
      "quanti",
      "deriva_da_id",
@@ -39336,9 +39360,6 @@
        }
       ]
      },
-     "rarita_id": {
-      "type": "integer"
-     },
      "livello_richiesto": {
       "anyOf": [
        {
@@ -39376,7 +39397,6 @@
      "id",
      "nome",
      "oggetto_id",
-     "rarita_id",
      "livello_richiesto",
      "quanti",
      "pezzi",
@@ -39439,8 +39459,8 @@
      "rielabora": {
       "type": "boolean"
      },
-     "ambizione": {
-      "type": "string"
+     "stima": {
+      "$ref": "#/components/schemas/StimaLavoro"
      },
      "quanti": {
       "type": "integer"
@@ -39503,7 +39523,7 @@
      "come",
      "base",
      "rielabora",
-     "ambizione",
+     "stima",
      "quanti",
      "pezzi",
      "materiali",
@@ -39560,6 +39580,90 @@
     ],
     "description": "Una promessa di un'opera e com'è riuscita (D648, D665)."
    },
+   "PromessaStimata": {
+    "properties": {
+     "pezzo_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "manca": {
+      "type": "boolean",
+      "description": "non si sa ancora con quale abilità o statistica si fa: non è contata"
+     },
+     "forza": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "a qualità di base; vuota se la promessa non ne ha una"
+     },
+     "massima": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "tutta quella che chi lavora sa dare"
+     },
+     "tetto": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la forza oltre cui chi lavora non vuole andare; vuoto = nessun freno"
+     },
+     "si_abbassa": {
+      "type": "boolean",
+      "description": "la sua forza viene da chi lavora"
+     },
+     "difficolta": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "riesce": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quante volte su cento la porta alla qualità di base senza perderla"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pezzo_id",
+     "nome",
+     "manca",
+     "forza",
+     "massima",
+     "tetto",
+     "si_abbassa",
+     "difficolta",
+     "riesce"
+    ]
+   },
    "PropostaLavoro": {
     "properties": {
      "pezzi": {
@@ -39569,9 +39673,6 @@
       "type": "array"
      },
      "somma": {
-      "type": "number"
-     },
-     "limite": {
       "type": "number"
      },
      "rarita_id": {
@@ -39606,7 +39707,6 @@
     "required": [
      "pezzi",
      "somma",
-     "limite",
      "rarita_id",
      "costo",
      "materiali"
@@ -46204,12 +46304,6 @@
       },
       "type": "array"
      },
-     "rarita": {
-      "items": {
-       "$ref": "#/components/schemas/VoceBreve"
-      },
-      "type": "array"
-     },
      "pezzi": {
       "items": {
        "$ref": "#/components/schemas/PezzoNoto"
@@ -46235,7 +46329,6 @@
      "abilita",
      "statistiche",
      "oggetti",
-     "rarita",
      "pezzi",
      "progetti",
      "ricette"
@@ -50562,6 +50655,80 @@
      "nome",
      "stima"
     ]
+   },
+   "StimaLavoro": {
+    "properties": {
+     "rarita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rarita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "forza": {
+      "type": "number"
+     },
+     "riesce": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quante volte su cento riescono tutte; vuota se di una non si sa come si fa"
+     },
+     "promesse": {
+      "items": {
+       "$ref": "#/components/schemas/PromessaStimata"
+      },
+      "type": "array"
+     },
+     "si_cambia": {
+      "type": "boolean",
+      "description": "la forza di una promessa si può ancora abbassare"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialePortato"
+      },
+      "type": "array",
+      "description": "che cosa portano quelli che conosce"
+     },
+     "incognite": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "i materiali di cui non sa che cosa portano, che portino qualcosa o no"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rarita_id",
+     "rarita",
+     "forza",
+     "riesce",
+     "promesse",
+     "si_cambia",
+     "materiali",
+     "incognite"
+    ],
+    "description": "D708, l'ambizione: dove si arriverebbe con quelle promesse, letta da chi lavora."
    },
    "StopRoutine": {
     "properties": {

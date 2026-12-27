@@ -1,4 +1,4 @@
-/* Catalogo → Progetti (solo Master, D645, D670): quali pezzi, su quale oggetto, con quale ambizione. Un progetto senza
+/* Catalogo → Progetti (solo Master, D645, D670): quali pezzi, su quale oggetto. Un progetto senza
    oggetto di base rielabora una copia che qualcuno ha già (D651). Dal primo lavoro resta com'è, come i pezzi. */
 import { useState, type FormEvent } from "react";
 import { lavoroApi, type ProgettoDef, type SezPezzi } from "../../api/lavoro";
@@ -22,7 +22,7 @@ export function Progetti() {
       <Elenco titolo="Progetti" voci={dati.progetti.map((p) => ({ ...p, alias: [], archiviata: p.archiviato }))} scelta={sc.scelta} onScegli={sc.apri}
               onNuova={() => sc.apri("nuova")} nuova="Nuovo progetto" blocco={false} vuoto="Nessun progetto: un progetto mette insieme dei pezzi su un oggetto."
               altro={(p) => [p.descrizione, p.oggetto_nome, ...p.pezzi.map((x) => x.nome)]}
-              riga={(p) => ({ sotto: [p.oggetto_nome ? `da ${p.oggetto_nome}` : "rielabora una copia", p.rarita_nome, `${p.pezzi.length} ${p.pezzi.length === 1 ? "pezzo" : "pezzi"}`].join(" · "),
+              riga={(p) => ({ sotto: [p.oggetto_nome ? `da ${p.oggetto_nome}` : "rielabora una copia", `${p.pezzi.length} ${p.pezzi.length === 1 ? "pezzo" : "pezzi"}`].join(" · "),
                 dettaglio: [p.descrizione, p.pezzi.map((x) => x.nome).join(", "), ...p.requisiti.map((r) => `Chiede ${r.nome} ${r.valore}`), ...p.materiali.map((m) => `${m.nome} × ${m.quantita}`)].filter(Boolean).join("\n") })} />
       <div className="ab-lato">
         {sc.scelta === "nuova" || aperto

@@ -26,6 +26,7 @@ import { ConcludiLavoro } from "./ConcludiLavoro";
 import { Materiali } from "./Materiali";
 import { Luogo, type LuogoLavoro } from "./Luogo";
 import { SaFare } from "./SaFare";
+import { Stima } from "./Stima";
 import "../../styles/abilita.css";
 import "../../styles/lavoro.css";
 
@@ -115,12 +116,13 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
     <div className="stack">
       <div className="lv-testa">
         <b>{l.nome}</b>
-        <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.ambizione, l.quanti > 1 ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
+        <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.quanti > 1 ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
         <span className="chip muted" title={[l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : "", l.fine_ora != null ? `Finito il ${testoBreve(l.fine_ora)}` : ""].filter(Boolean).join("\n") || undefined}>{nomeStato(l.stato)}</span>
       </div>
       {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
       {l.materiali.length > 0 && <p className="small muted">Per la base: {l.materiali.map((m) => `${m.quantita} ${m.nome}`).join(", ")}.</p>}
       {master && aperto && <LuogoDelLavoro l={l} busy={busy} cambia={(x) => fai(() => lavoroApi.luogo(l.id, x))} />}
+      {l.stima && <Stima s={l.stima} busy={busy} frena={(pezzo, forza) => fai(() => lavoroApi.forza(l.id, pezzo, forza))} />}
       {l.giornata && <Giornata g={l.giornata} />}
       {l.stato === "perso" && <p className="hint bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
       {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}

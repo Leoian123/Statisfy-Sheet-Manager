@@ -4,7 +4,7 @@ import pytest
 from app import conti_lavoro as C
 from app.db import SessionLocal
 from app.models import Conoscenza
-from test_lavoro import CAT, banco, caso, fa, finito, rarita  # noqa: F401
+from test_lavoro import CAT, FORZA, banco, caso, fa, finito, gradino, rarita  # noqa: F401
 from test_oggetti_a import nuovo
 from test_offerte import _oggetto
 from test_passo7b import nuova
@@ -24,7 +24,7 @@ def scelte(client, h, b, atteso=200):
 
 
 def proposta(client, master, b, **campi) -> dict:
-    return {"pg_id": b.pid, "nome": "Spada da duello", "oggetto_id": b.base, "rarita_id": rarita(client, master, "Raro"),
+    return {"pg_id": b.pid, "nome": "Spada da duello", "oggetto_id": b.base,
             "pezzi": [{"nome": "Lama alleggerita", "abilita_id": b.abilita, "statistica_id": b.forza, "effetti": [{"cosa": "danno"}],
                        "materiali": [{"oggetto_id": b.ferro, "quantita": 2}]}], **campi}
 
@@ -44,7 +44,7 @@ def catalogo(client, master):
 
 def conosce_la_base(client, master, b):
     """Il preset della spada di base: un pezzo solo, senza promesse."""
-    g = b.progetto(b.pezzo("Lama e manico", effetti=[]), nome="Spada comune", ambizione="Comune")
+    g = b.progetto(b.pezzo("Lama e manico", effetti=[]), nome="Spada comune")
     insegna(client, master, b, progetto_id=g, come="preset")
     return g
 
@@ -62,8 +62,9 @@ def test_an_accepted_project_is_born_and_its_author_works_on_it(client, master, 
     k = fa(client, master, "get", f"{RL}/{tk['id']}/contesto")
     assert k["avviso"] == ""
     promessa = dict(map(tuple, k["righe"]))["Promessa"]
-    d = C.difficolta(3, 1)
-    assert "Forgiare lame" in promessa and f"difficoltà {d:g}" in promessa and "grado 6" in promessa
+    d = f"{C.difficolta(gradino(FORZA), 1):.1f}".replace(".", ",")
+    assert dict(map(tuple, k["righe"]))["Arriverebbe a"].startswith("Raro")
+    assert "Forgiare lame" in promessa and f"difficoltà {d}" in promessa and "grado 6" in promessa
     assert "difficoltà" not in str(fa(client, mio, "get", f"{RL}/{tk['id']}/contesto"))
     r = decidi(client, master, tk)["esito"]["risultato"]
     pezzi, progetti = catalogo(client, master)
@@ -174,10 +175,11 @@ def test_a_creation_becomes_a_recipe_when_the_master_agrees(client, master, banc
 
 def test_the_starting_grade_never_shuts_out_who_made_it(client, master, banco, mio, caso):
     p = banco.pezzo(difficolta=1)
-    g = banco.progetto(p, ambizione="Leggendario")
+    g = banco.progetto(p)
     insegna(client, master, banco, progetto_id=g, come="preset")
+    assert catalogo(client, master)[1]["Spada buona"]["grado_suggerito"] is None  # non ne è ancora uscito niente
+    banco.azione(finito(banco, caso, g, p, stop=1)["id"], "concludi", rarita_id=rarita(client, master, "Leggendario"))
     assert catalogo(client, master)[1]["Spada buona"]["grado_suggerito"] > 6
-    banco.azione(finito(banco, caso, g, p, stop=1)["id"], "concludi", pezzi=[{"pezzo_id": p, "riuscito": True}])
     tk = fa(client, mio, "post", f"{RL}/ricette", 201, pg_id=banco.pid, progetto_id=g)
     assert tk["contenuto"]["grado_richiesto"] == 6
 

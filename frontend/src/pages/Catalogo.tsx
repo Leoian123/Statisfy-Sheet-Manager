@@ -46,7 +46,7 @@ const SEZIONI = [
   { key: "opere", label: "Opere", titolo: "Gli oggetti creati o rielaborati da qualcuno, con i loro numeri, le promesse e i difetti", vista: Opere },
   { key: "qualita", label: "Qualità", titolo: "La scala di com'è riuscito ciò che si crea, dalla peggiore alla migliore", vista: Qualita },
   { key: "pezzi", label: "Pezzi", titolo: "Le parti di un lavoro d'artigiano: che cosa promettono, come si fanno, che cosa consumano; e i mestieri che si aiutano", vista: Pezzi },
-  { key: "progetti", label: "Progetti", titolo: "Quali pezzi, su quale oggetto, con quale ambizione", vista: Progetti },
+  { key: "progetti", label: "Progetti", titolo: "Quali pezzi, su quale oggetto", vista: Progetti },
   { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori", vista: CategorieOggetti },
   { key: "guadagno", label: "Guadagno", titolo: "Le voci del guadagno: che cosa sommano del registro degli scambi, e su quale periodo", vista: VociGuadagno },
   { key: "preset", label: "Preset", titolo: "I preset dei PNG: fasce, scale, nomi, spunti e pezzi per id, ambito, FONTE e PROPOSTA (D515)", vista: Preset },

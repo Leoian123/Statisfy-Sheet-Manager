@@ -1,7 +1,7 @@
 """**L'artigiano propone, il Master approva** (D644, D645, D664, D666): due tipi di richiesta di decisione (D13).
 
-- `lavoro`: un giocatore, per un suo personaggio, propone un progetto: da che cosa parte, che cosa promette, con quale
-  ambizione. Scrive le parole e ciò che sa; ciò che lascia vuoto (l'abilità di una promessa, l'oggetto di base) lo mette
+- `lavoro`: un giocatore, per un suo personaggio, propone un progetto: da che cosa parte e che cosa promette. Mentre lo
+  compone legge dove arriverebbe (`stima`, D708). Scrive le parole e ciò che sa; ciò che lascia vuoto (l'abilità di una promessa, l'oggetto di base) lo mette
   il Master. Accettata, i pezzi nuovi e il progetto nascono nel catalogo e il personaggio ne ha il preset: da lì ci lavora
   quanto vuole senza chiedere di nuovo. Rifiutata, nel catalogo non resta niente. Un mestiere, un materiale o un'abilità che il
   catalogo non ha si nominano lì, e nascono insieme al progetto (D692, app/voci_nuove.py).
@@ -20,8 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita as AB, al_posto, catalogo, conoscenza as CO, conti_lavoro as C, decisioni, lavoro as LV, lavoro_mezzi, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
-from .models import Character, Lavoro, Opera, Progetto, Ticket, User, Voce
+from . import abilita as AB, al_posto, catalogo, conoscenza as CO, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
+from .models import Abilita, Character, Lavoro, Opera, Progetto, Ticket, User, Voce
 
 LAVORO, RICETTA = "lavoro", "ricetta"
 Testo = Field("", max_length=4000)
@@ -93,7 +93,6 @@ class ContenutoLavoro(_Corpo):
     descrizione: str = Testo
     rielabora: bool = False
     oggetto_id: int | None = None  # vuoto, se non rielabora = lo dice il Master
-    rarita_id: int
     livello_richiesto: int | None = Field(None, ge=1, le=9999)
     quanti: int = Field(1, ge=1, le=PZ.COPIE_MAX)
     grado_richiesto: int | None = Field(None, ge=1, le=PZ.GRADO_MAX)
@@ -102,6 +101,12 @@ class ContenutoLavoro(_Corpo):
     requisiti: list[RequisitoProposto] = Field([], max_length=50)
     materiali: list[MaterialeProposto] = Field([], max_length=PZ.MATERIALI_MAX)
     nuove: list[VN.VoceNuova] = Field([], max_length=VN.MAX)  # D692: ciò che il catalogo non ha ancora
+
+    @model_validator(mode="before")
+    @classmethod
+    def _senza_ambizione(cls, d):
+        """Le proposte scritte prima di D708 avevano l'ambizione scelta a mano: non conta più."""
+        return {k: v for k, v in d.items() if k != "rarita_id"} if isinstance(d, dict) else d
 
     @model_validator(mode="after")
     def _coerente(self):
@@ -126,7 +131,7 @@ class ContenutoLavoro(_Corpo):
             *((e.abilita_id, da) for p in nuovi for e in p.effetti), *((p.difetto_id, difetto) for p in nuovi)]
 
     def campi(self) -> dict:
-        return self.model_dump(include={"oggetto_id", "rarita_id", "livello_richiesto", "quanti", "grado_richiesto",
+        return self.model_dump(include={"oggetto_id", "livello_richiesto", "quanti", "grado_richiesto",
                                         "deriva_da_id", "requisiti", "materiali"})
 
 
@@ -177,9 +182,9 @@ def scelte(db: Session, user: User, pg_id: int) -> dict:
                                   *(a["id"] for p in pz for a in p["ausiliarie"])]),
             "statistiche": _voci(db, [int(s) for s in PA.statistiche_di(db, pg)] + [p["statistica_id"] for p in pz]
                                  + [r["statistica_id"] for p in prog for r in p["requisiti"]]),
-            "oggetti": _voci(db, cose), "rarita": [{"id": r["id"], "nome": r["nome"]} for r in C.scala()],
+            "oggetti": _voci(db, cose),
             "pezzi": [{"id": p["id"], "nome": p["nome"], "effetti": [e["testo"] for e in p["effetti"]]} for p in pz],
-            "progetti": [{k: p[k] for k in ("id", "nome", "oggetto_id", "rarita_id", "livello_richiesto", "quanti", "pezzi",
+            "progetti": [{k: p[k] for k in ("id", "nome", "oggetto_id", "livello_richiesto", "quanti", "pezzi",
                                             "requisiti", "materiali")} for p in prog],
             "ricette": sorted(da_chiedere(db, pg))}
 
@@ -192,8 +197,7 @@ def _solo_cio_che_sa(db: Session, user: User, c: ContenutoLavoro) -> None:
              "abilita": [x for p in c.pezzi for x in (p.abilita_id, *p.ausiliarie, *(e.abilita_id for e in p.effetti))],
              "statistiche": [*(r.statistica_id for r in c.requisiti),
                              *(x for p in c.pezzi for x in (p.statistica_id, *(e.statistica_id for e in p.effetti)))],
-             "pezzi": [x for p in c.pezzi for x in (p.pezzo_id, p.deriva_da_id)], "progetti": [c.deriva_da_id],
-             "rarita": [c.rarita_id]}
+             "pezzi": [x for p in c.pezzi for x in (p.pezzo_id, p.deriva_da_id)], "progetti": [c.deriva_da_id]}
     if any(v.somiglia for v in c.nuove):
         raise RichiestaNonValida("A quali mestieri somiglia uno nuovo lo dice il Master.")
     nuove = {v.id for v in c.nuove}
@@ -353,14 +357,29 @@ def _quote(righe, nomi) -> str:
     return ", ".join(f"{m.quantita} {nomi.get(m.oggetto_id, '?')}" for m in righe)
 
 
-def _promessa(p: PromessaProposta, nomi: dict[int, str]) -> dict:
+def _nomi_di(db: Session, c: ContenutoLavoro) -> dict[int, str]:
+    ids = [c.oggetto_id, *(r.statistica_id for r in c.requisiti)]
+    for x in (c, *c.pezzi):
+        ids += [m.oggetto_id for m in x.materiali]
+    for p in c.pezzi:
+        ids += [p.abilita_id, p.statistica_id, *p.ausiliarie, *(e.statistica_id or e.abilita_id for e in p.effetti)]
+    return {**PZ._nomi(db, ids), **{v.id: v.nome for v in c.nuove}}
+
+
+def _valgono(db: Session, c: ContenutoLavoro) -> dict[int, int | None]:
+    """D697: a quale rarità vale ogni abilità che una promessa dà all'oggetto."""
+    return dict(db.execute(select(Abilita.voce_id, Abilita.rarita_id).where(
+        Abilita.voce_id.in_({e.abilita_id for p in c.pezzi for e in p.effetti if e.abilita_id is not None}))).tuples().all())
+
+
+def _promessa(p: PromessaProposta, nomi: dict[int, str], valgono: dict[int, int | None]) -> dict:
     """Una promessa con i nomi accanto agli id, come la manda `pezzi.pezzi`."""
     return {"nome": p.nome, "descrizione": p.descrizione, "abilita_id": p.abilita_id, "statistica_id": p.statistica_id,
             "abilita_nome": nomi.get(p.abilita_id), "statistica_nome": nomi.get(p.statistica_id), "difficolta": p.difficolta,
             "ausiliarie": [{"id": a, "nome": nomi.get(a, "?")} for a in p.ausiliarie],
-            "effetti": [{**e.model_dump(), "testo": PZ.testo_effetto({**e.model_dump(), "nome": nomi.get(e.statistica_id or e.abilita_id, "")})}
+            "effetti": [{**e.model_dump(), "rarita_id": valgono.get(e.abilita_id), "testo": PZ.testo_effetto({**e.model_dump(), "nome": nomi.get(e.statistica_id or e.abilita_id, "")})}
                         for e in p.effetti],
-            "materiali": [{"nome": nomi.get(m.oggetto_id, "?"), "quantita": m.quantita} for m in p.materiali]}
+            "materiali": [{"oggetto_id": m.oggetto_id, "nome": nomi.get(m.oggetto_id, "?"), "quantita": m.quantita} for m in p.materiali]}
 
 
 def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> list[tuple[str, str]]:
@@ -370,12 +389,7 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
         c = _con_quelle_che_ci_sono(db, c, tieni=True)
     pg = db.get(Character, c.pg_id)
     cat = {p["id"]: p for p in PZ.pezzi(db, [p.pezzo_id for p in c.pezzi if p.pezzo_id is not None])}
-    ids = [c.oggetto_id, c.rarita_id, *(r.statistica_id for r in c.requisiti)]
-    for x in (c, *c.pezzi):
-        ids += [m.oggetto_id for m in x.materiali]
-    for p in c.pezzi:
-        ids += [p.abilita_id, p.statistica_id, *p.ausiliarie, *(e.statistica_id or e.abilita_id for e in p.effetti)]
-    nomi = {**PZ._nomi(db, ids), **{v.id: v.nome for v in c.nuove}}
+    nomi = _nomi_di(db, c)
     base = "rielabora un oggetto che ha già" if c.rielabora else "un oggetto da scegliere" if c.oggetto_id is None else nomi.get(c.oggetto_id, "un oggetto che non c'è più")
     if pg is not None and c.oggetto_id is not None and c.oggetto_id > 0:
         suoi = [k.progetto_id for k in CO.di(db, pg) if k.progetto_id is not None]
@@ -384,7 +398,7 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
     righe = [("Per", pg.name if pg else "un personaggio che non c'è più"), ("Progetto", c.nome)]
     if c.descrizione.strip():
         righe.append(("Descrizione", c.descrizione.strip()))
-    righe += [("Parte da", base), ("Ambizione", nomi.get(c.rarita_id, "?"))]
+    righe.append(("Parte da", base))
     if c.quanti > 1:
         righe.append(("Ne escono", str(c.quanti)))
     if c.livello_richiesto or c.requisiti:
@@ -392,10 +406,14 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
                                              *(f"{nomi.get(r.statistica_id, '?')} {PZ.n(r.valore)}" for r in c.requisiti)])))
     if c.materiali:
         righe.append(("Materiali della base", _quote(c.materiali, nomi)))
-    pz = [cat.get(p.pezzo_id) if p.pezzo_id is not None else _promessa(p, nomi) for p in c.pezzi]
+    pz = [cat.get(p.pezzo_id) if p.pezzo_id is not None else _promessa(p, nomi, _valgono(db, c)) for p in c.pezzi]
     senza = ("un'abilità da scegliere", "una statistica da scegliere")
-    fascia = _fascia(db, c, [x for x in pz if x is not None])
-    for x, p in zip(pz, c.pezzi):
+    conti = {}
+    if master and pg is not None:
+        s = _stima(db, pg, c, pz)
+        conti = {x["pezzo_id"]: x for x in s["promesse"]}
+        righe.append(("Arriverebbe a", testo_stima(s)))
+    for i, (x, p) in enumerate(zip(pz, c.pezzi)):
         if x is None:
             righe.append(("Pezzo", "uno che non c'è più"))
             continue
@@ -403,10 +421,9 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
         parti = [x["descrizione"].strip(), f"si fa con {x['abilita_nome'] or senza[0]} e {x['statistica_nome'] or senza[1]}",
                  f"aiutano {aiuti}" if aiuti else "", *(e["testo"] for e in x["effetti"]),
                  "consuma " + ", ".join(f"{m['quantita']} {m['nome']}" for m in x["materiali"]) if x["materiali"] else ""]
-        if master and pg is not None and x["abilita_id"] is not None and c.rarita_id in {r["id"] for r in C.scala()}:
-            d = lavoro_mezzi.difficolta(db, pg, x, C.gradino(c.rarita_id), fascia)
-            g = PA.grado_proprio(db, pg, x["abilita_id"])
-            parti.append(f"difficoltà {PZ.n(d)}; {pg.name} è al grado {g}: riesce {round(100 * LV.riuscita(db, pg, x, d))} volte su 100")
+        if (s := conti.get(i)) is not None and not s["manca"]:
+            parti.append(f"difficoltà {PZ.n(s['difficolta'])}; {pg.name} è al grado {PA.grado_proprio(db, pg, x['abilita_id'])}: "
+                         f"riesce {s['riesce']} volte su 100")
         righe.append(("Pezzo che c'è già" if p.pezzo_id is not None else "Promessa", " · ".join([f"«{x['nome']}»", *filter(None, parti)])))
     return righe + nuove
 
@@ -428,12 +445,31 @@ def _righe_nuove(db: Session, c: ContenutoLavoro, *, master: bool) -> list[tuple
     return righe
 
 
-def _fascia(db: Session, c: ContenutoLavoro, pz: list[dict]) -> float:
-    """A21, prima che il progetto esista: come `lavoro._quadro_di`."""
-    base = db.get(oggetti.Oggetto, c.oggetto_id) if c.oggetto_id is not None else None
-    req = PZ.requisiti_dopo({r.statistica_id: r.valore for r in c.requisiti} or (PZ.requisiti_di(db, base.voce_id) if base is not None else {}),
-                            (e for p in pz for e in p["effetti"]))
-    return C.fascia(c.livello_richiesto or (base.livello_richiesto if base is not None else None), req.values())
+def _stima(db: Session, pg: Character, c: ContenutoLavoro, pz: list[dict | None]) -> dict:
+    """D708: dove arriverebbe la proposta, nelle mani di quel personaggio. Ogni promessa ha per id il suo posto nell'elenco."""
+    nomi = {**PZ._nomi(db, [m.oggetto_id for m in c.materiali]), **{v.id: v.nome for v in c.nuove}}
+    return LV.stima_di(db, pg, pezzi=[{**x, "id": i, "noto": c.pezzi[i].pezzo_id} for i, x in enumerate(pz) if x is not None], oggetto_id=c.oggetto_id,
+                       requisiti={r.statistica_id: r.valore for r in c.requisiti}, livello=c.livello_richiesto, quanti=c.quanti,
+                       materiali=[{"oggetto_id": m.oggetto_id, "nome": nomi.get(m.oggetto_id, "?"), "quantita": m.quantita} for m in c.materiali])
+
+
+def testo_stima(s: dict) -> str:
+    """«Non comune, riesce 72 volte su 100, non sa ancora che cosa portano: Mithril»."""
+    return ", ".join(filter(None, [s["rarita"] or "nessuna rarità", f"tutte riescono {s['riesce']} volte su 100" if s["riesce"] is not None else "",
+                                   f"non sa ancora che cosa portano: {', '.join(s['incognite'])}" if s["incognite"] else ""]))
+
+
+def stima(db: Session, user: User, contenuto: dict) -> dict:
+    """La stima mentre si compone, senza mandare niente: al giocatore con le stesse regole di una proposta."""
+    c: ContenutoLavoro = decisioni._valida(decisioni._tipo(LAVORO), contenuto)  # type: ignore[assignment]
+    if user.role == "master":
+        pg = _pg(db, c.pg_id)
+    else:
+        pg = _suo(db, user, c.pg_id)
+        _solo_cio_che_sa(db, user, c)
+    c = _con_quelle_che_ci_sono(db, c, tieni=True)
+    cat = {p["id"]: p for p in PZ.pezzi(db, [p.pezzo_id for p in c.pezzi if p.pezzo_id is not None])}
+    return _stima(db, pg, c, [cat.get(p.pezzo_id) if p.pezzo_id is not None else _promessa(p, _nomi_di(db, c), _valgono(db, c)) for p in c.pezzi])
 
 
 def _righe_ricetta(db: Session, c: ContenutoRicetta) -> list[tuple[str, str]]:
@@ -446,7 +482,7 @@ def _righe_ricetta(db: Session, c: ContenutoRicetta) -> list[tuple[str, str]]:
     grado = "nessuno" if c.grado_richiesto is None else f"{c.grado_richiesto} in {pr['mestiere_nome']}"
     if pr["grado_suggerito"] is not None and pr["grado_suggerito"] != c.grado_richiesto:
         grado += f" (il programma consiglia {pr['grado_suggerito']})"
-    return [("Per", pg.name), ("Progetto", pr["nome"]), ("Ambizione", pr["rarita_nome"]),
+    return [("Per", pg.name), ("Progetto", pr["nome"]),
             ("Pezzi", ", ".join(x["nome"] for x in pr["pezzi"])),
             ("Fatti a mano", ", ".join(f"{nomi.get(x, '?')}{f' ({qual[x]})' if x in qual else ''}" for x in fatti) or "nessuno"),
             ("Grado per usarla", grado), ("Classe per usarla", nomi.get(c.classe_id, "nessuna")),

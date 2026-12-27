@@ -4282,9 +4282,8 @@ export interface components {
             /** @description D704: dove si lavora */
             luogo: components["schemas"]["VoceBreve"] | null;
             base: string | null;
-            ambizione_id: number;
-            ambizione: string;
-            limite: number;
+            /** @description D708: dove si arriverebbe; vuota se il lavoro non è più al banco */
+            stima: components["schemas"]["StimaLavoro"] | null;
             quanti: number;
             giornata: components["schemas"]["GiornataLavoro"] | null;
             materiali: components["schemas"]["MaterialeLavoro"][];
@@ -6181,7 +6180,7 @@ export interface components {
             statistica_id: number;
             statistica_nome: string;
             ausiliarie: components["schemas"]["VoceBreve"][];
-            /** @description vuota = la dice l'ambizione del progetto */
+            /** @description vuota = la dice la forza delle promesse (D708) */
             difficolta: number | null;
             difetto_id: number | null;
             difetto_nome: string | null;
@@ -6236,7 +6235,7 @@ export interface components {
             dal_lavoro_id: number | null;
             abilita: string;
             effetti: string[];
-            /** @description l'ambizione dell'opera in cui l'ha fatto con le sue mani */
+            /** @description la rarità a cui puntava l'opera in cui l'ha fatto con le sue mani */
             risolto: string | null;
             pronto: boolean;
             /** @description D696: il grado in questa promessa */
@@ -6479,8 +6478,6 @@ export interface components {
             /** @description l'oggetto di base; vuoto = rielabora una copia */
             oggetto_id: number | null;
             oggetto_nome: string | null;
-            rarita_id: number;
-            rarita_nome: string;
             livello_richiesto: number | null;
             quanti: number;
             deriva_da_id: number | null;
@@ -6509,7 +6506,6 @@ export interface components {
             id: number;
             nome: string;
             oggetto_id: number | null;
-            rarita_id: number;
             livello_richiesto: number | null;
             quanti: number;
             pezzi: components["schemas"]["VoceBreve"][];
@@ -6528,7 +6524,7 @@ export interface components {
             come: "preset" | "ricetta";
             base: string | null;
             rielabora: boolean;
-            ambizione: string;
+            stima: components["schemas"]["StimaLavoro"];
             quanti: number;
             pezzi: string[];
             /** @description quelli della base e di ogni pezzo, insieme */
@@ -6551,10 +6547,26 @@ export interface components {
             /** @description la passiva che la indebolisce */
             difetto: components["schemas"]["Breve"] | null;
         };
+        PromessaStimata: {
+            pezzo_id: number;
+            nome: string;
+            /** @description non si sa ancora con quale abilità o statistica si fa: non è contata */
+            manca: boolean;
+            /** @description a qualità di base; vuota se la promessa non ne ha una */
+            forza: number | null;
+            /** @description tutta quella che chi lavora sa dare */
+            massima: number | null;
+            /** @description la forza oltre cui chi lavora non vuole andare; vuoto = nessun freno */
+            tetto: number | null;
+            /** @description la sua forza viene da chi lavora */
+            si_abbassa: boolean;
+            difficolta: number | null;
+            /** @description quante volte su cento la porta alla qualità di base senza perderla */
+            riesce: number | null;
+        };
         PropostaLavoro: {
             pezzi: components["schemas"]["PezzoProposto"][];
             somma: number;
-            limite: number;
             rarita_id: number | null;
             costo: number | null;
             /** @description D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa */
@@ -7937,7 +7949,6 @@ export interface components {
             abilita: components["schemas"]["VoceBreve"][];
             statistiche: components["schemas"]["VoceBreve"][];
             oggetti: components["schemas"]["VoceBreve"][];
-            rarita: components["schemas"]["VoceBreve"][];
             pezzi: components["schemas"]["PezzoNoto"][];
             progetti: components["schemas"]["ProgettoNoto"][];
             /** @description D644: i progetti di cui può chiedere la ricetta adesso */
@@ -8856,6 +8867,21 @@ export interface components {
             medio?: number;
             lanci?: number | null;
             per_costo?: number | null;
+        };
+        /** @description D708, l'ambizione: dove si arriverebbe con quelle promesse, letta da chi lavora. */
+        StimaLavoro: {
+            rarita_id: number | null;
+            rarita: string | null;
+            forza: number;
+            /** @description quante volte su cento riescono tutte; vuota se di una non si sa come si fa */
+            riesce: number | null;
+            promesse: components["schemas"]["PromessaStimata"][];
+            /** @description la forza di una promessa si può ancora abbassare */
+            si_cambia: boolean;
+            /** @description che cosa portano quelli che conosce */
+            materiali: components["schemas"]["MaterialePortato"][];
+            /** @description i materiali di cui non sa che cosa portano, che portino qualcosa o no */
+            incognite: string[];
         };
         StopRoutine: {
             risorsa_id: number;

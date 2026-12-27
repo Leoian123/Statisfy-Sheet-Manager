@@ -62,7 +62,7 @@ def impara_progetto(db: Session, p: Portatore, progetto_id: int, come: str, *, l
 
 def impara_pezzo(db: Session, p: Portatore, pezzo_id: int, *, rarita_id: int | None = None, lavoro: Lavoro | None = None,
                  da: Portatore | None = None) -> Conoscenza:
-    """`rarita_id` = l'ambizione dell'opera in cui l'ha risolto con le sue mani; resta quella della prima volta."""
+    """`rarita_id` = la rarità a cui puntava l'opera in cui l'ha risolto con le sue mani; resta quella della prima volta."""
     if db.get(Pezzo, pezzo_id) is None:
         raise ConoscenzaNonValida("Pezzo non trovato.")
     k = del_pezzo(db, p, pezzo_id)

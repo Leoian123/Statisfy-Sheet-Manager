@@ -12,12 +12,13 @@ import { InlineError } from "../Status";
 import { useToast } from "../Toast";
 import { CampiPezzo, CampiProgetto, type ScelteCampi } from "./Campi";
 import { Togli, opzioni } from "./Righe";
+import { StimaBozza } from "./Stima";
 import { VociNuove, conLeNuove } from "./VociNuove";
 
 type PezzoScelta = { id: number; nome: string; effetti: string[] };
 
-export function ModuloProposta({ m, set, scelte: note, pezzi, master = false }: {
-  m: BozzaProposta; set: (p: Partial<BozzaProposta>) => void; scelte: ScelteCampi; pezzi: PezzoScelta[]; master?: boolean;
+export function ModuloProposta({ m, set, pg, scelte: note, pezzi, master = false }: {
+  m: BozzaProposta; set: (p: Partial<BozzaProposta>) => void; pg: number; scelte: ScelteCampi; pezzi: PezzoScelta[]; master?: boolean;
 }) {
   const cambia = (i: number, p: Partial<BozzaPromessa>) => set({ promesse: m.promesse.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const scelte = conLeNuove(note, m, set);
@@ -60,6 +61,7 @@ export function ModuloProposta({ m, set, scelte: note, pezzi, master = false }: 
           </div>
         </fieldset>
       </CampiProgetto>
+      <StimaBozza m={m} pg={pg} />
       <VociNuove m={m} set={set} mestieri={note.abilita} master={master} />
       {master && <Campo label="Grado richiesto" title="Per lavorarci, nell'abilità del primo pezzo. Vuoto = chiunque lo conosca">
         <input className="input num" inputMode="numeric" value={m.grado} placeholder="nessuno" onChange={(e) => set({ grado: e.target.value })} /></Campo>}
@@ -98,7 +100,7 @@ export function ProponiProgetto({ pg, scelte, chiudi, fatto }: { pg: number; sce
       {scelte.progetti.length > 0 && <div className="field"><span className="label" title="Riempie il modulo con ciò che quel progetto ha già: poi cambi quello che vuoi">Parti da</span>
         <SceltaRicerca label="Parti da un progetto che conosci" opzioni={opzioni(scelte.progetti)} value={m.deriva} vuota="da zero" placeholder="da zero"
                        onChange={(v) => { const p = scelte.progetti.find((x) => String(x.id) === v); setM(p ? propostaDa(p, m) : { ...m, deriva: "" }); }} /></div>}
-      <ModuloProposta m={m} set={(p) => setM((x) => ({ ...x, ...p }))} scelte={scelte} pezzi={scelte.pezzi} />
+      <ModuloProposta m={m} pg={pg} set={(p) => setM((x) => ({ ...x, ...p }))} scelte={scelte} pezzi={scelte.pezzi} />
       <Campo label="Due parole al Master (facoltative)"><textarea className="input" rows={2} maxLength={2000} value={perche} onChange={(e) => setPerche(e.target.value)} /></Campo>
       <InlineError message={err} />
     </Finestra>

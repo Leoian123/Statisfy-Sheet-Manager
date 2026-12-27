@@ -1622,7 +1622,7 @@ class Pezzo(Base):
     """**Un pezzo**: che cosa si sa fare, letto una volta dal Master (D669). Il nome è della voce ed è ciò che promette,
     scritto come si parla in bottega (D685).
     - `abilita_id`, `statistica_id`: con che cosa si fa (D664).
-    - `difficolta`: vuota = viene dall'ambizione del progetto; scritta = vale questa al suo posto.
+    - `difficolta`: vuota = viene dalla forza delle promesse (D708); scritta = vale questa al suo posto.
     - `difetto_id`: la passiva proposta se il pezzo esce con un difetto (D647).
     - `deriva_da_id`: il pezzo di cui è una versione (D671).
     - `maestria_id`: la skill di chi sa fare questa promessa (D696): il suo grado divide tempo e fatica. Vuota finché
@@ -1678,7 +1678,6 @@ class PezzoEffetto(Base):
 class Progetto(Base):
     """**Un progetto**: quali pezzi, su quale base, per chi (D645, D658, D669).
     - `oggetto_id`: l'oggetto di base; vuoto = si rielabora la copia che si porta (D651).
-    - `rarita_id`: l'ambizione, cioè quanto posto c'è per le promesse e quanto è difficile (D667).
     - `livello_richiesto` e le righe di `progetto_requisito`: l'obiettivo per chi userà l'oggetto; vuoti = quelli della
       base.
     - `quanti`: quante copie ne escono.
@@ -1694,7 +1693,6 @@ class Progetto(Base):
                       CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None, index=True)
-    rarita_id: Mapped[int] = mapped_column(ForeignKey("rarita.voce_id"), index=True)
     livello_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     quanti: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id"), nullable=True, default=None,
@@ -1776,7 +1774,7 @@ class Lavoro(Base):
 class Conoscenza(Base):
     """**Che cosa un portatore sa fare** (D644, D666, D670): un progetto, un pezzo, oppure un materiale.
     - `come`: di un progetto si ha il preset (si lavora a mano) o la ricetta (anche col bottone); vuoto per un pezzo.
-    - `rarita_id`: di un pezzo, l'ambizione a cui chi lo sa l'ha risolto con le sue mani; vuota se gliel'ha insegnato
+    - `rarita_id`: di un pezzo, la rarità a cui puntava l'opera in cui chi lo sa l'ha risolto con le sue mani; vuota se gliel'ha insegnato
       qualcuno.
     - `materiale_id` (D705, revisione 0171): un materiale con cui è riuscito, e di cui legge che cosa porta.
     - `lavoro_id`, `da_id`: il lavoro, o chi, da cui viene; vuoti = l'ha dato il Master.
@@ -1828,6 +1826,16 @@ class LavoroPezzo(Base):
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="in_corso", server_default="in_corso")
     rischio_difetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     tiro_difetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+
+
+class LavoroForza(Base):
+    """**La forza oltre cui chi lavora non vuole andare**, a qualità di base, in una promessa di quel lavoro (D708, revisione 0173):
+    più bassa è, più il lavoro è facile. Senza riga = tutta quella che sa dare. Solo app/lavoro.py la scrive."""
+    __tablename__ = "lavoro_forza"
+    __table_args__ = (CheckConstraint("forza > 0", name="forza"),)
+    lavoro_id: Mapped[int] = mapped_column(ForeignKey("lavoro.id", ondelete="CASCADE"), primary_key=True)
+    pezzo_id: Mapped[int] = mapped_column(ForeignKey("pezzo.voce_id"), primary_key=True, index=True)
+    forza: Mapped[float] = mapped_column(Float, nullable=False)
 
 
 class Passaggio(Base):

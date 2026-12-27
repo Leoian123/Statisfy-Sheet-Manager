@@ -92,7 +92,7 @@ def _righe_di(db: Session, concessioni_: Iterable[Mapping]) -> list[dict]:
     return out
 
 
-def difficolta(db: Session, chi: Portatore, p: dict, gradino: int, fascia: float, luogo_id: int | None = None) -> float:
+def difficolta(db: Session, chi: Portatore, p: dict, gradino: float, fascia: float, luogo_id: int | None = None) -> float:
     """A3 e A21 per chi fa quel pezzo; quella scritta sul pezzo vale com'è."""
     if p["difficolta"] is not None:
         return p["difficolta"]

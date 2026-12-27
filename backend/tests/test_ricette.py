@@ -78,7 +78,7 @@ def test_the_button_always_works_and_every_copy_is_the_same_object(client, maste
 def test_serial_goods_are_the_catalog_object(client, master, banco):
     chiodi = nuovo(client, master, nome="Chiodi", impilabile=True)["id"]
     p = banco.pezzo("Chiodi dritti", effetti=[])
-    g = banco.progetto(p, oggetto_id=chiodi, quanti=10, ambizione="Comune", nome="Chiodi in serie")
+    g = banco.progetto(p, oggetto_id=chiodi, quanti=10, nome="Chiodi in serie")
     insegna(client, master, banco, progetto_id=g, come="ricetta")
     r = banco.apri(g, bottone=True)
     assert r["opera_id"] == chiodi and banco.ha(chiodi) == 10
@@ -128,14 +128,13 @@ def test_grade_and_class_can_be_asked_and_a_preset_has_no_button(client, master,
     banco.apri(g)  # il Master può fare un'eccezione
 
 
-def test_the_button_never_goes_over_the_room_of_the_work(client, master, banco):
+def test_the_button_gives_every_promise_its_whole_strength(client, master, banco):
     a, b = banco.pezzo(), banco.pezzo("Tiene il filo", effetti=[{"cosa": "durabilita"}])
-    g = banco.progetto(a, b, ambizione="Non comune")
+    g = banco.progetto(a, b)
     insegna(client, master, banco, progetto_id=g, come="ricetta")
     oid = banco.apri(g, bottone=True)["opera_id"]
     o = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == oid)
-    somma = sum(x["potenza"] for x in o["opera"]["promesse"])
-    assert C.limite(2) - 0.5 < somma < C.limite(2)
+    assert [x["potenza"] for x in o["opera"]["promesse"]] == [C.potenza(6, 100, 1)] * 2  # nessun tetto (D708)
 
 
 def test_changing_the_quality_of_the_recipe_makes_another_object(client, master, banco):
@@ -174,16 +173,18 @@ def test_without_materials_the_button_takes_nothing(client, master, banco):
 
 def test_a_solved_piece_goes_anywhere_without_rolling(client, master, p1, p2, banco, caso):
     p = banco.pezzo()
-    lav = finito(banco, caso, banco.progetto(p, ambizione="Non comune"), p)
-    limite = lav["proposta"]["limite"]
-    banco.azione(lav["id"], "concludi", pezzi=[{"pezzo_id": p, "potenza": min(limite - 1, 100)}])
+    lav = finito(banco, caso, banco.progetto(p), p)
+    banco.azione(lav["id"], "concludi")
     mio = suo(client, p1, p2, banco)
     s = sa(client, mio, banco)
-    assert [(x["id"], x["risolto"], x["pronto"]) for x in s["pezzi"]] == [(p, "Non comune", True)]
+    assert [(x["id"], x["risolto"], x["pronto"]) for x in s["pezzi"]] == [(p, "Raro", True)]  # la rarità a cui puntava
     assert [x["come"] for x in s["progetti"]] == ["preset"]
     grado(client, master, banco, 2)  # l'ha risolto lui: lo sa fare comunque
+    bozza = {"pg_id": banco.pid, "nome": "Bozza", "quanti": 1, "pezzi": [{"pezzo_id": p}]}
+    r = client.post("/api/richieste-lavoro/stima", headers=mio, json=bozza)  # D708: anche la stima di una bozza lo sa
+    assert r.status_code == 200 and r.json()["riesce"] == 100
     nuovo_ = banco.pezzo("Bilanciata")
-    epica = banco.apri(banco.progetto(p, nuovo_, nome="Spada epica", ambizione="Epico"))
+    epica = banco.apri(banco.progetto(p, nuovo_, nome="Spada epica"))
     assert [x["pronto"] for x in epica["pezzi"]] == [True, False]
     caso(0)
     r = banco.comincia(epica["id"], p, senza_tirare=True)["lavoro"]
@@ -205,7 +206,7 @@ def test_a_taught_piece_is_ready_only_for_who_is_of_the_trade(client, master, ba
 def test_an_ability_is_learned_only_by_succeeding(client, master, banco, caso):
     intaglio = nuova(client, master, "skill", "Intagliare")
     p = banco.pezzo("Manico robusto", abilita_id=intaglio, difficolta=30)
-    g = banco.progetto(p, ambizione="Comune")
+    g = banco.progetto(p)
 
     def la_sa():
         return next((r["grado"] for r in conosciute(client, master, pid=banco.pid) if r["abilita_id"] == intaglio), 0)

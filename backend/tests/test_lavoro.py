@@ -24,6 +24,11 @@ def fa(client, h, metodo, url, atteso=200, **corpo) -> dict:
     return r.json()
 
 
+def gradino(forza: float) -> float:
+    """A3, D708: l'ambizione di quella forza, dentro la scala."""
+    return max(1.0, min(8.0, C.gradino_potenza(forza)))
+
+
 def rarita(client, h, nome) -> int:
     return next(r["id"] for r in fa(client, h, "get", f"{CAT}/pezzi")["scelte"]["rarita"] if r["nome"] == nome)
 
@@ -54,8 +59,8 @@ def banco(client, master, caso):
             r = fa(client, master, "post", f"{CAT}/pezzi", atteso, nome=nome, **corpo)
             return r["id"] if atteso == 201 else r
 
-        def progetto(self, *pezzi, nome="Spada buona", ambizione="Raro", atteso=201, **campi):
-            corpo = {"oggetto_id": self.base, "rarita_id": rarita(client, master, ambizione), "pezzi": list(pezzi), **campi}
+        def progetto(self, *pezzi, nome="Spada buona", atteso=201, **campi):
+            corpo = {"oggetto_id": self.base, "pezzi": list(pezzi), **campi}
             r = fa(client, master, "post", f"{CAT}/progetti", atteso, nome=nome, **corpo)
             return r["id"] if atteso == 201 else r
 
@@ -88,6 +93,7 @@ def regge(client, h, b) -> float:
     return C.regge(next(s["total"] for s in scheda(client, h, b.pid)["stats"] if s["code"] == "VIT"))
 
 
+FORZA = 600.0  # A7: ciò che Kelvin sa dare a una promessa, a qualità di base
 PASSO = 1 / 1.05  # A34: la Forza 100 di Kelvin vale il 5% di velocità
 
 
@@ -106,6 +112,7 @@ def test_the_formulas_match_the_examples_of_the_document():
     assert C.livello_dei_requisiti([]) == 1 and C.livello_dei_requisiti([10]) == 1
     assert [round(C.gradino_livello(x), 1) for x in (1, 10, 25, 60, 500, 9999)] == [1, 1.4, 2, 3, 8, 8]  # A21
     assert C.difficolta(3, 1) == 30 + 60 + 40 and C.difficolta(3, 5) == 90  # A3, A21
+    assert C.difficolta(2.5, 2) == 30 + 50 + 10  # l'ambizione può stare fra due gradini (D708)
     assert [C.sconto_tentativi(n) for n in range(4)] == [0, 5, 10, 10]  # A27
     assert [C.regge(v) for v in (10, 20, 0)] == [4, 6, 1] and C.fatica(5) == 16  # A13, A26
     assert C.durabilita(250) == pytest.approx(240)  # A22
@@ -147,14 +154,14 @@ def test_what_a_piece_cannot_be_is_refused(client, master, banco):
 
 def test_a_pass_rolls_against_the_ambition_and_takes_time_and_effort(client, master, banco):
     p = banco.pezzo()
-    lav = banco.apri(banco.progetto(p))["id"]
+    lav = banco.apri(banco.progetto(p, livello_richiesto=500))["id"]
     banco.comincia(lav, p)
     prima = scheda(client, master, banco.pid)
     r = banco.passa(lav, p)
     x = r["lavoro"]["pezzi"][0]["passaggi"][0]
     dado = sum(C.dado(6)) / 2
-    d = C.difficolta(3, 1)  # Raro, per chi è di livello 1: la base non chiede niente
-    assert x["difficolta"] == d and x["risultato"] == pytest.approx(C.fisso(6) + dado, abs=0.1)
+    d = C.difficolta(gradino(FORZA), 8)  # D708: dove arriva la promessa, per chi non ne resta sotto
+    assert x["difficolta"] == pytest.approx(d, abs=0.05) and x["risultato"] == pytest.approx(C.fisso(6) + dado, abs=0.1)
     assert x["punti"] == C.punti(C.fisso(6) + dado - d)[0] and r["perche"] == ("avviso" if x["punti"] < 0 else "uno")
     assert x["secondi"] == C.secondi(4 * PASSO, regge(client, master, banco)) and r["lavoro"]["giornata"]["fatica"] == 4
     st = next(s for s in scheda(client, master, banco.pid)["status"] if s["nome"] == "Stanchezza")
@@ -165,10 +172,10 @@ def test_a_pass_rolls_against_the_ambition_and_takes_time_and_effort(client, mas
 def test_a_requirement_raises_the_level_of_who_will_use_it(client, master, banco):
     alto = banco.pezzo("Per braccia forti", effetti=[{"cosa": "requisito", "statistica_id": banco.forza, "valore": 600}])
     lav = banco.apri(banco.progetto(alto))
-    assert lav["pezzi"][0]["prova"]["difficolta"] == 90  # livello 118, un filo sotto l'Epico: sopra l'ambizione non sconta
+    assert lav["pezzi"][0]["prova"]["difficolta"] == 50  # nessuna promessa con una forza: un lavoro Comune, e chi è alto non sconta
     semplice = banco.pezzo("Leggera")
     lav = banco.apri(banco.progetto(semplice, nome="Leggera", livello_richiesto=10))
-    assert lav["pezzi"][0]["prova"]["difficolta"] == pytest.approx(90 + 20 * (3 - C.gradino_livello(10)), abs=0.1)
+    assert lav["pezzi"][0]["prova"]["difficolta"] == pytest.approx(C.difficolta(gradino(FORZA), C.gradino_livello(10)), abs=0.1)
 
 
 def test_a_close_craft_helps_only_the_fixed_part(client, master, banco):
@@ -188,17 +195,17 @@ def test_a_close_craft_helps_only_the_fixed_part(client, master, banco):
 
 def test_a_run_stops_at_its_stop_and_always_below_zero(client, master, banco, caso):
     p = banco.pezzo(difficolta=60)
-    lav = banco.apri(banco.progetto(p, ambizione="Comune"))["id"]
+    lav = banco.apri(banco.progetto(p))["id"]
     banco.comincia(lav, p)
     caso(1)
     r = banco.passa(lav, p, stop=6)
     assert r["perche"] == "stop" and r["lavoro"]["pezzi"][0]["punti"] >= 6 and len(r["passaggi"]) == 2
     banco.passa(lav, p, 422, stop=3)
     duro = banco.pezzo("Dura", difficolta=C.fisso(6) + 10)
-    lav = banco.apri(banco.progetto(duro, nome="Dura", ambizione="Comune"))["id"]
+    lav = banco.apri(banco.progetto(duro, nome="Dura"))["id"]
     banco.comincia(lav, duro)
     caso(0)
-    r = banco.passa(lav, duro, stop=6)
+    r = banco.passa(lav, duro, stop=6, modo="riposa")
     assert r["perche"] == "avviso" and len(r["passaggi"]) == 1 and r["lavoro"]["pezzi"][0]["sotto_zero"]
 
 
@@ -239,13 +246,15 @@ def test_tired_you_stop_push_on_or_sleep(client, master, banco, caso):
 
 
 def test_a_huge_pass_spreads_over_the_days(client, master, banco):
-    p = banco.pezzo(difficolta=1, effetti=[])  # senza una forza sua costa quanto l'ambizione (D697)
-    lav = banco.apri(banco.progetto(p, ambizione="Unico"))["id"]
+    imposta_stat(client, master, banco.pid, "STR", 1000)  # più forza ci si mette, più ci si stanca (D697)
+    p = banco.pezzo(difficolta=1)
+    lav = banco.apri(banco.progetto(p))["id"]
+    fatica, passo = C.fatica(math.floor(gradino(6000))), 1 / 1.5
     banco.comincia(lav, p)
     x = banco.passa(lav, p)["lavoro"]
-    giorni = math.ceil(16 / regge(client, master, banco)) - 1
+    giorni = math.ceil(fatica / regge(client, master, banco)) - 1
     fatto = x["pezzi"][0]["passaggi"][0]
-    assert fatto["secondi"] == pytest.approx(giorni * C.notte(PASSO) + C.secondi(16 * PASSO, regge(client, master, banco)), abs=3) and fatto["malus"] == 0
+    assert fatto["secondi"] == pytest.approx(giorni * C.notte(passo) + C.secondi(fatica * passo, regge(client, master, banco)), abs=3) and fatto["malus"] == 0
 
 
 def test_a_talent_softens_tiredness_and_flaws(client, master, banco, caso):
@@ -281,13 +290,13 @@ def test_the_master_confirms_and_the_work_is_born_with_its_cost(client, master, 
     des = stat_id(client, master, "DEX")
     a = banco.pezzo(difficolta=40)
     b = banco.pezzo("Bilanciata", difficolta=40, effetti=[{"cosa": "statistica", "statistica_id": des}])
-    g = banco.progetto(a, b, ambizione="Epico", quanti=2, materiali=[{"oggetto_id": banco.ferro, "quantita": 4}],
+    g = banco.progetto(a, b, quanti=2, materiali=[{"oggetto_id": banco.ferro, "quantita": 4}],
                        requisiti=[{"statistica_id": banco.forza, "valore": 40}])
     lav = finito(banco, caso, g, a, b)
     prop = lav["proposta"]
     P = C.potenza(6, 100, 1)
     assert lav["stato"] == "da_confermare" and [x["potenza"] for x in prop["pezzi"]] == [P, P]
-    assert prop["somma"] == 2 * P < prop["limite"] and prop["costo"] == 80
+    assert prop["somma"] == 2 * P and prop["costo"] == 80
     r = banco.azione(lav["id"], "concludi", nome="La spada di Kelvin", pagato=20)["lavoro"]
     assert r["stato"] == "concluso" and r["opera_nome"] == "La spada di Kelvin" and banco.ha(r["opera_id"]) == 2
     o = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == r["opera_id"])
@@ -307,11 +316,9 @@ def test_the_master_confirms_and_the_work_is_born_with_its_cost(client, master, 
     banco.azione(lav["id"], "concludi", 422)
 
 
-def test_promises_share_the_room_and_someone_has_to_give(client, master, banco, caso):
+def test_the_master_can_change_how_much_a_promise_weighs(client, master, banco, caso):
     a, b = banco.pezzo(difficolta=40), banco.pezzo("Più robusta", difficolta=40, effetti=[{"cosa": "durabilita"}])
-    lav = finito(banco, caso, banco.progetto(a, b, ambizione="Non comune"), a, b)
-    assert lav["proposta"]["somma"] >= lav["proposta"]["limite"] == 250
-    banco.azione(lav["id"], "concludi", 422)
+    lav = finito(banco, caso, banco.progetto(a, b), a, b)
     r = banco.azione(lav["id"], "concludi", pezzi=[{"pezzo_id": a, "potenza": 200}, {"pezzo_id": b, "riuscito": False}])
     o = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == r["lavoro"]["opera_id"])
     assert o["danno_base"] == round(C.danno(200)) and o["durabilita_max"] == 30 and len(o["opera"]["promesse"]) == 1
@@ -548,7 +555,7 @@ def test_the_menu_tells_the_master_how_many_jobs_wait_for_him(client, master, p1
     """D664: un lavoro finito aspetta la conferma, e il conto sta nel menu del Master; al giocatore non arriva."""
     conta = lambda h: fa(client, h, "get", "/api/tickets/summary")["lavori"]  # noqa: E731
     prima = conta(master)
-    a = banco.pezzo()
+    a = banco.pezzo(difficolta=40)
     lav = banco.apri(banco.progetto(a))["id"]
     banco.comincia(lav, a)
     banco.passa(lav, a)
@@ -674,9 +681,8 @@ def test_a_piece_takes_a_part_off_a_requirement(client, master, banco, caso, chi
     req = [{"statistica_id": banco.forza, "valore": chiede}]
     # la difficoltà guarda a ciò che l'oggetto chiederà davvero (A21)
     normale = banco.pezzo("Lama")
-    prova = banco.apri(banco.progetto(normale, leggera, nome="Prova", ambizione="Epico", requisiti=req))["pezzi"][0]["prova"]
-    ambizione = C.gradino(rarita(client, master, "Epico"))
-    assert prova["difficolta"] == pytest.approx(C.difficolta(ambizione, C.fascia(None, [resta])), abs=0.1)
+    prova = banco.apri(banco.progetto(normale, leggera, nome="Prova", requisiti=req))["pezzi"][0]["prova"]
+    assert prova["difficolta"] == pytest.approx(C.difficolta(gradino(FORZA), C.fascia(None, [resta])), abs=0.1)
     lav = finito(banco, caso, banco.progetto(leggera, requisiti=req), leggera)
     assert lav["proposta"]["pezzi"][0]["potenza"] is None  # chiedere meno è un obiettivo, non un pregio (D658)
     o = _opera(client, master, banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"])
@@ -707,7 +713,7 @@ def test_two_pieces_on_the_same_number_add_their_strength(client, master, banco,
     scritto = banco.pezzo("Tempra di casa", difficolta=40, effetti=[{"cosa": "danno", "valore": 40}])
 
     def fatta(*pezzi, nome):
-        lav = finito(banco, caso, banco.progetto(*pezzi, nome=nome, ambizione="Epico"), *pezzi)
+        lav = finito(banco, caso, banco.progetto(*pezzi, nome=nome), *pezzi)
         o = _opera(client, master, banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"])
         return o["danno_base"], [r["potenza"] for r in lav["proposta"]["pezzi"]]
     uno, (p1,) = fatta(lama, nome="Una")

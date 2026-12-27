@@ -361,7 +361,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           )}
           {modifica && ramo && moduloR && <ModuloRamo m={moduloR} set={setModuloR} voc={vocRami} />}
           {modifica && combinazione && moduloC && <ModuloCombinazione c={moduloC} cat={statusCat} set={setModuloC} />}
-          {modifica && artigiano && moduloArt && <ModuloArtigiano b={moduloArt} set={setModuloArt} dati={catArt} />}
+          {modifica && artigiano && moduloArt && <ModuloArtigiano b={moduloArt} pg={Number((t.contenuto as { pg_id?: number } | null)?.pg_id ?? 0)} set={setModuloArt} dati={catArt} />}
           {modifica && routine && moduloRt && scelteRt && <ModuloRoutine b={moduloRt} set={setModuloRt} scelte={scelteRt} id={`rq-rt-${t.id}`} />}
           {modifica && progresso && moduloP && (
             <div className="stack rq-dec-mod">

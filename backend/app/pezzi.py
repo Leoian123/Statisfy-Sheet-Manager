@@ -2,7 +2,7 @@
 solo modulo che scrive `pezzo*`, `progetto*`, `materiale_richiesto` e `abilita_compatibilita`.
 
 Un pezzo dice che cosa promette, con quale abilità e statistica si fa, che cosa consuma e che cosa cambia nell'oggetto.
-Un progetto mette insieme dei pezzi su un oggetto di base e sceglie l'ambizione. **Dal primo lavoro non cambiano più**
+Un progetto mette insieme dei pezzi su un oggetto di base. **Dal primo lavoro non cambiano più**
 (nome, descrizione e ciò che riguarda la ricetta a parte): per cambiarli se ne fa un altro che dice da quale deriva. Nessuna funzione fa `commit`.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from . import catalogo, conti_lavoro as C, maestria, oggetti, qualita as QU, rules
 from .models import (_EFFETTI_PEZZO, _LEGAMI_ABILITA, Abilita, AbilitaCompatibilita, Classe, Lavoro, LavoroPezzo, MaterialeRichiesto,
                      Oggetto, OggettoRequisito, Opera, Pezzo, PezzoAusiliaria, PezzoEffetto, Progetto, ProgettoPezzo,
-                     ProgettoRequisito, Qualita, Rarita, Statistica, Voce)
+                     ProgettoRequisito, Qualita, Statistica, Voce)
 
 EFFETTI: tuple[str, ...] = _EFFETTI_PEZZO
 LEGAMI: tuple[str, ...] = _LEGAMI_ABILITA
@@ -124,16 +124,18 @@ def progetti(db: Session, ids=None) -> list[dict]:
         fatte.setdefault(pid, []).append(oid)
     con = dict(db.execute(select(Pezzo.voce_id, Pezzo.abilita_id)
                           .where(Pezzo.voce_id.in_({v[0].pezzo_id for v in pz.values()}))).all())
+    vale = dict(db.execute(select(Oggetto.voce_id, Oggetto.rarita_id).where(Oggetto.voce_id.in_(
+        {x for v in fatte.values() for x in v} | {r.opera_id for r in righe if r.opera_id}))).tuples().all())
     mestiere = {pid: con[v[0].pezzo_id] for pid, v in pz.items()}  # il primo pezzo è la base (D669)
     valori = dict(db.execute(select(Oggetto.voce_id, Oggetto.valore)
                              .where(Oggetto.voce_id.in_({r.oggetto_id for r in righe if r.oggetto_id}))).all())
-    nomi = _nomi(db, [x for r in righe for x in (r.oggetto_id, r.rarita_id, r.deriva_da_id, r.qualita_id, r.classe_id)]
+    nomi = _nomi(db, [x for r in righe for x in (r.oggetto_id, r.deriva_da_id, r.qualita_id, r.classe_id)]
                  + [x for v in fatte.values() for x in v] + list(mestiere.values())
                  + [x.pezzo_id for v in pz.values() for x in v] + [x.statistica_id for v in req.values() for x in v]
                  + [x.oggetto_id for v in mat.values() for x in v])
     out = [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
             "oggetto_id": r.oggetto_id, "oggetto_nome": nomi.get(r.oggetto_id),
-            "rarita_id": r.rarita_id, "rarita_nome": nomi[r.rarita_id], "livello_richiesto": r.livello_richiesto,
+            "livello_richiesto": r.livello_richiesto,
             "quanti": r.quanti, "deriva_da_id": r.deriva_da_id, "deriva_da_nome": nomi.get(r.deriva_da_id),
             "pezzi": [{"id": x.pezzo_id, "nome": nomi[x.pezzo_id]} for x in pz.get(r.voce_id, [])],
             "requisiti": [{"statistica_id": x.statistica_id, "nome": nomi[x.statistica_id], "valore": x.valore}
@@ -142,19 +144,20 @@ def progetti(db: Session, ids=None) -> list[dict]:
             "qualita_id": r.qualita_id, "qualita_nome": nomi.get(r.qualita_id),
             "opera_id": r.opera_id, "opere": [{"id": x, "nome": nomi[x]} for x in fatte.get(r.voce_id, [])],
             "mestiere_id": mestiere.get(r.voce_id), "mestiere_nome": nomi.get(mestiere.get(r.voce_id)),
-            "grado_richiesto": r.grado_richiesto, "grado_suggerito": grado_suggerito(db, r.rarita_id, valori.get(r.oggetto_id)),
+            "grado_richiesto": r.grado_richiesto, "grado_suggerito": grado_suggerito(db, [vale[x] for x in ([r.opera_id] if r.opera_id else fatte.get(r.voce_id, []))], valori.get(r.oggetto_id)),
             "classe_id": r.classe_id, "classe_nome": nomi.get(r.classe_id),
             "usato": r.voce_id in usati, "archiviato": r.voce.stato == "archiviata"} for r in righe]
     return sorted(out, key=lambda x: x["nome"].lower())
 
 
-def grado_suggerito(db: Session, rarita_id: int, valore: float | None) -> int | None:
-    """A16: guarda alla più alta fra l'ambizione e la rarità del valore in corone, che hanno le stesse soglie."""
+def grado_suggerito(db: Session, uscite: list[int | None], valore: float | None) -> int | None:
+    """A16: guarda alla più alta fra la rarità di ciò che ne è già uscito (D708) e quella del valore in corone, che hanno le stesse
+    soglie. Vuoto finché non ne è uscito niente: prima si sa solo chi lo lavora."""
     scala = QU.definizioni(db)
     base = QU.di_base(scala)
-    if base is None:
+    if base is None or not uscite:
         return None
-    g = max(C.gradino(rarita_id), C.gradino(C.rarita_di(valore or 0)))
+    g = max([C.gradino(x) for x in [*uscite, C.rarita_di(valore or 0)]])
     return C.grado_suggerito(g, base["punti_minimi"] or 1, QU.fondo(scala))
 
 
@@ -407,8 +410,6 @@ def _campi_progetto(db: Session, r: Progetto, c: dict) -> None:
             if o.voce_id in {x.voce_id for x in oggetti.oggetti_valuta(db)}:
                 raise PezzoNonValido(f"«{o.voce.nome}» è una moneta: non si lavora.")
         r.oggetto_id = c["oggetto_id"]
-    if "rarita_id" in c:
-        r.rarita_id = _voce_di(db, Rarita, c["rarita_id"], "Ambizione").voce_id
     if "livello_richiesto" in c:
         v = c["livello_richiesto"]
         if v is not None and (not _intero(v) or not 1 <= v <= 9999):
@@ -472,7 +473,7 @@ def crea_progetto(db: Session, nome: str, *, descrizione: str | None = None, cre
                   **campi) -> Progetto:
     r = Progetto(quanti=1)
     campi = {"pezzi": [], **campi}
-    _campi_progetto(db, r, {"rarita_id": None, **campi})
+    _campi_progetto(db, r, campi)
     v = _nuova(db, "progetto", nome, descrizione, creata_da)
     r.voce_id = v.id
     db.add(r)
@@ -503,7 +504,7 @@ def voci_indicate(dati: dict) -> set[tuple[str, str, str]]:
         out |= {("abilita", "passiva", e["abilita"]) for e in d["effetti"] if e.get("abilita")}
         out |= {("statistica", "", e["statistica"]) for e in d["effetti"] if e.get("statistica")}
     for d in dati["progetti"]:
-        out |= {("oggetto", "", d["oggetto"]), ("rarita", "", d["rarita"])} | {("statistica", "", k) for k in d["requisiti"]}
+        out |= {("oggetto", "", d["oggetto"])} | {("statistica", "", k) for k in d["requisiti"]}
     out |= {("oggetto", "", k) for d in (*dati["pezzi"], *dati["progetti"]) for k in d["materiali"]}
     return {k for k in out if k[2] is not None}  # un progetto senza base, un pezzo senza difetto tipico
 
@@ -549,7 +550,7 @@ def semina(db: Session, dati: dict, trova: Callable[[str, str | None, str], list
         if c_e_gia("progetto", d["nome"]):
             continue
         crea_progetto(db, d["nome"], descrizione=d["descrizione"], oggetto_id=id_di("oggetto", d["oggetto"]),
-                      rarita_id=id_di("rarita", d["rarita"]), quanti=d["quanti"], pezzi=[id_di("pezzo", x) for x in d["pezzi"]],
+                      quanti=d["quanti"], pezzi=[id_di("pezzo", x) for x in d["pezzi"]],
                       requisiti=[{"statistica_id": id_di("statistica", k), "valore": v} for k, v in d["requisiti"].items()],
                       materiali=materiali(d))
     return fatti

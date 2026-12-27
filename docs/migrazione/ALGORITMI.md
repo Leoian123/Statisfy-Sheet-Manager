@@ -69,17 +69,28 @@ flowchart LR
 
 - Se cambia: tutte le percentuali di riuscita, di difetto e di pezzo perso scritte nel flusso, passo 4.
 
-### A3. Ambizione, limite e difficoltà
+### A3. Ambizione e difficoltà
 
-`difficoltà = 30 + 20 × gradino dell'ambizione` (Comune 1 … Divino 8): Comune 50, Raro 90, Unico 130, Leggendario 150
+`ambizione = gradino (A9) della somma delle potenze di tutte le promesse, a qualità di base, con chi lavora`, da 1 (Comune) a 8 (Divino)
 
-`limite di potenza = un soffio sotto la potenza a cui comincia la rarità dopo` (soglie in A11)
+`difficoltà = 30 + 20 × ambizione`: Comune 50, Raro 90, Unico 130, Leggendario 150, e i valori in mezzo
 
-- Ogni opera ha un limite, lo sceglie chi progetta e più è alto più è difficile **[A]**; i numeri **[I]**. **Il limite vale per
-  l'opera intera, cioè per la somma delle promesse [A]** (D667; prima valeva per ognuna): se lo superano, chi crea dice a quali togliere.
-- Perché: con il limite su ogni promessa, tre promesse Non comuni di un grado IV (statistica 100) sommavano 720, cioè un Raro,
-  riuscendo quasi sempre, contro 296 e 73% di una promessa Rara. Ora sommano al più 249: danno 37 e altre due cose, oppure
-  danno 60 e basta. La lancia del flusso (§5) ci sta: circa 30.000 su 31.249.
+- L'ambizione non si sceglie, si calcola, e la difficoltà la segue **[A]** (D708); i numeri, e che stia anche fra due gradini, **[I]**. Nessun limite alla potenza **[A]**.
+- **Tre promesse uguali invece di una** alzano l'ambizione di 0,68 gradini, cioè la difficoltà di 14. È così che si paga una promessa in più.
+- **Il freno [A]**: chi lavora può dare a una promessa meno forza di quella che sa dare, prima del primo pezzo. La qualità moltiplica la forza frenata **[I]**.
+- In una rielaborazione si sommano anche le promesse che l'oggetto ha già **[I]**. I materiali non contano mai qui **[I]**: svelerebbero quelli che non si conoscono.
+
+Quante volte su 100 una promessa sola riesce a mano, insistendo, per chi userà un oggetto della sua fascia:
+
+| Grado | statistica 10 | 60 | 150 | 400 | 1.000 |
+|---|---|---|---|---|---|
+| I | 72 | 4 | 0 | 0 | 0 |
+| III | 99 | 39 | 3 | 0 | 0 |
+| V | 100 | 96 | 47 | 2 | 0 |
+| VII | 100 | 100 | 99 | 47 | 1 |
+| X | 100 | 100 | 100 | 100 | 96 |
+
+- **Chi è molto forte e poco pratico deve frenarsi**: a grado I con statistica 60 dà 60 di forza e riesce 4 volte su 100; fermandosi a 10 riesce 72 volte. È voluto: la forza senza mestiere rovina il pezzo.
 - È la difficoltà di un oggetto fatto per la sua fascia. Per chi sta più in basso si aggiunge A21.
 - Se cambia: A7, A21 e la rapidità dei maestri (flusso, §7).
 
@@ -145,9 +156,9 @@ flowchart LR
 
 ### A7. Potenza di una promessa
 
-`P = M × statistica × materiale × qualità`; la somma delle P di un'opera non supera il limite di A3
+`P = M × statistica × materiale × qualità`; la somma delle P di un'opera dà l'ambizione (A3) e la rarità (A11)
 
-- Materiale, cioè quanto è potente (la lavorabilità sta in A21): comune × 1, buono × 1,5, raro × 3. Il dono di un talento si applica dopo il limite **[A]**; alzare di una rarità
+- Materiale, cioè quanto è potente (la lavorabilità sta in A21): comune × 1, buono × 1,5, raro × 3. Il dono di un talento non conta nell'ambizione **[I]**; alzare di una rarità
   vale × 5 **[I]**, ed è roba da talenti Unici in su **[A]**.
 - Una potenza per promessa, statistica senza tetto **[A]**; il prodotto **[I]**, sul modello dei miracoli (D67).
 - Esempio: M 6, statistica 250, capolavoro, materiale comune → 2.250.
@@ -226,7 +237,7 @@ flowchart LR
 
 ### A16. Requisito suggerito di una ricetta
 
-`rarità di riferimento = la più alta fra quella del valore in corone (D521) e quella della forza (A11)`
+`rarità di riferimento = la più alta fra quella del valore in corone (D521) e quella della forza (A11) di ciò che ne è già uscito`; vuota finché non ne è uscito niente (D708)
 
 | Riferimento | Comune | Non comune | Raro | Epico | Unico | Leggendario | Mitico | Divino |
 |---|---|---|---|---|---|---|---|---|
@@ -331,7 +342,7 @@ flowchart LR
 
 ### A21. Difficoltà secondo chi userà l'oggetto
 
-`difficoltà = A3 + peso × max(0, gradino dell'ambizione − gradino di chi lo usa)`, con `peso = 20`, scontabile
+`difficoltà = A3 + peso × max(0, ambizione − gradino di chi lo usa)`, con `peso = 20`, scontabile
 
 - Il gradino di chi lo usa viene dal livello del requisito, sui livelli di A12, anche a metà strada: livello 1 → 1, 10 → 1,4,
   60 → 3, 200 → 5, 400 → 7. Senza requisito è 1.
@@ -404,10 +415,10 @@ caso fra gli oggetti del catalogo di quella rarità e di quella categoria, con i
 
 ### A26. Quanto dura un lavoro
 
-`fatica di un passaggio = 2^(gradino dell'ambizione − 1)`: Comune 1, Non comune 2, Raro 4, Epico 8, Unico 16, Leggendario 32,
+`fatica di un passaggio = 2^(gradino della forza del pezzo − 1)`, al gradino intero: Comune 1, Non comune 2, Raro 4, Epico 8, Unico 16, Leggendario 32,
 Mitico 64, Divino 128. I «passaggi al giorno» di A13 sono la fatica che si regge in un giorno.
 
-**Il gradino è quello della forza del pezzo a qualità base**, mai sopra l'ambizione **[A]** (D697); se il pezzo non ha una forza, quello dell'ambizione **[I]**.
+**Il gradino è quello della forza del pezzo a qualità base** **[A]** (D697, D708); se il pezzo non ha una forza, quello dell'ambizione **[I]**.
 Chi lavora poi lo divide con A34.
 
 `tempo del bottone = passaggi medi a mano per arrivare a 3 punti, con il grado di chi lavora × fatica`, per ogni promessa
@@ -434,8 +445,8 @@ Chi lavora poi lo divide con A34.
 
 `difficoltà del pezzo = A3 (più A21) − 5 × tentativi già persi su quel pezzo, al massimo −10`
 
-- Che ogni tentativo perso aiuti il prossimo, fino a un tetto, è **[A]** (D670); i numeri **[I]**. Vale per lo stesso pezzo alla
-  stessa ambizione, e per chi l'ha provato **[I]**.
+- Che ogni tentativo perso aiuti il prossimo, fino a un tetto, è **[A]** (D670); i numeri **[I]**. Vale per lo stesso pezzo dello
+  stesso progetto, e per chi l'ha provato **[I]**.
 - Un tentativo è perso a −3 o con un critico negativo. Chi si ferma prima non ha perso niente e non impara questo sconto **[I]**.
 
 | Grado, ambizione | Riesce al primo | Tentativi, senza sconto | Con −5, tetto 10 | Con −5, tetto 20 |
@@ -453,9 +464,9 @@ Chi lavora poi lo divide con A34.
 
 ### A28. Un pezzo pronto in un'opera nuova
 
-`potenza = quella del pezzo a qualità base (D644), finché una versione non la alza (A29); tempo = A26 all'ambizione del pezzo; tiri = nessuno`
+`potenza = quella del pezzo a qualità base (D644), finché una versione non la alza (A29); tempo = A26; tiri = nessuno`
 
-- Riusarlo senza tirare è **[A]** (D670). Occupa il posto dell'opera come gli altri (A3).
+- Riusarlo senza tirare è **[A]** (D670). Conta nell'ambizione come gli altri (A3).
 - **Vale in ogni opera [A]** (D688), qualunque sia l'ambizione a cui è stato risolto. Conseguenza da tenere d'occhio: tre pezzi Non comuni pronti
   sommano 747, cioè un Raro senza nessun rischio.
 - Chi l'ha risolto lo può sempre rifare **[I]**; chi ne ha solo la ricetta deve essere del mestiere, cioè sopra il grado III **[A]** (D688).
@@ -579,14 +590,13 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 ## Punti deboli da guardare quando si rifà la matematica
 
-1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
-   gradino di qualità e il danno non cambia. Resta il difetto, e resta la rarità dimezzata.
-2. **Il limite ferma la statistica**: grado X, materiale raro, capolavoro Unico non migliora oltre statistica 694.
+1. **La forza cresce più in fretta del mestiere.** La statistica alza la difficoltà senza alzare la bravura: chi ne ha molta e ha un grado basso deve frenarsi (A3).
+2. **I pezzi già pronti non rischiano mai**: tre pezzi pronti fanno un'opera forte senza un tiro (A28), e adesso nessun limite li ferma.
 3. **I passi di A9 sono tarati su un oggetto solo**, lo stesso usato per provare A11.
 4. **La scala degli oggetti indossati**: 15 pezzi sulla stessa statistica portano da 560 ai Divini, se non c'è un requisito
    di livello (flusso, §8).
 5. **Non coperti**: armature, magie, abilità di classe.
-6. **Dividere rende ancora un po'.** Per A8 e A9 un quinto della potenza vale metà del danno: chi divide il posto in tre ha più effetti
+6. **Dividere rende ancora un po'.** Per A8 e A9 un quinto della potenza vale metà del danno: chi divide la stessa forza in tre ha più effetti
    in tutto, ognuno più debole. È la scelta fra specialista e versatile; se al tavolo nessuno fa mai una promessa sola, va
    rivista (prova su carta, [A016](../artefatti/A016_prova_su_carta_crafting.html)).
 
@@ -597,6 +607,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A3, A7, A16, A26, A27 | l'ambizione si calcola dalla forza delle promesse, la difficoltà la segue, il limite non c'è più (D708) |
 | 27/12/2026 | A35 | nuova: quanto si impara studiando (D702) |
 | 27/12/2026 | A8, A22, A33, A21 | i pezzi sullo stesso numero sommano la potenza (D701); un pezzo può togliere una parte di un requisito (D700) |
 | 27/12/2026 | A13, A21 | nel programma: il peso del sovrappiù è una derivata, la bottega è ciò che il luogo dà (D704) |

@@ -1,8 +1,9 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli dei pezzi, dei progetti e della conferma, e le frasi del banco. Funzioni
 // pure: che cosa sia valido lo decide il server, qui si leggono i campi scritti a mano. Ogni riferimento è un id.
 import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
-import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta } from "../api/lavoro.ts";
+import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
+import { n as nn } from "./format.ts";
 import { romano, voc } from "./vocabolari.ts";
 
 /** D696: a che punto è chi lavora in una promessa. Il grado lo alza il Master: quante opere l'hanno fatta glielo dice qui. */
@@ -17,7 +18,7 @@ export interface BozzaPezzo {
   deriva: string; effetti: RigaEffetto[]; materiali: RigaMateriale[];
 }
 export interface BozzaProgetto {
-  nome: string; descrizione: string; rielabora: boolean; oggetto: string; rarita: string; livello: string; quanti: string; deriva: string;
+  nome: string; descrizione: string; rielabora: boolean; oggetto: string; livello: string; quanti: string; deriva: string;
   pezzi: string[]; requisiti: { statistica_id: string; valore: string }[]; materiali: RigaMateriale[];
   qualita: string; opera: string; grado: string; classe: string;
 }
@@ -30,7 +31,7 @@ export interface CorpoPezzo {
   effetti: { cosa: CosaPezzo; statistica_id: number | null; abilita_id: number | null; valore: number | null }[]; materiali: Materiale[];
 }
 export interface CorpoProgetto {
-  nome: string; descrizione: string | null; oggetto_id: number | null; rarita_id: number; livello_richiesto: number | null; quanti: number;
+  nome: string; descrizione: string | null; oggetto_id: number | null; livello_richiesto: number | null; quanti: number;
   deriva_da_id: number | null; pezzi: number[]; requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[];
   qualita_id: number | null; opera_id?: number | null; grado_richiesto: number | null; classe_id: number | null;
 }
@@ -49,7 +50,7 @@ export const bozzaPezzo = (p: PezzoDef | null): BozzaPezzo => ({
 
 export const bozzaProgetto = (p: ProgettoDef | null): BozzaProgetto => ({
   nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", rielabora: !!p && p.oggetto_id == null, oggetto: testoId(p?.oggetto_id),
-  rarita: testoId(p?.rarita_id), livello: testoNumero(p?.livello_richiesto), quanti: testoNumero(p?.quanti ?? 1), deriva: testoId(p?.deriva_da_id),
+  livello: testoNumero(p?.livello_richiesto), quanti: testoNumero(p?.quanti ?? 1), deriva: testoId(p?.deriva_da_id),
   pezzi: (p?.pezzi ?? []).map((x) => String(x.id)),
   requisiti: (p?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNumero(r.valore) })),
   materiali: righeMateriali(p?.materiali ?? []),
@@ -117,7 +118,6 @@ export function corpoProgetto(m: BozzaProgetto): CorpoProgetto | string {
 /** Il progetto com'è scritto, senza guardare i pezzi: l'oggetto di base può mancare ancora (in una proposta lo dice il Master). */
 function leggiProgetto(m: BozzaProgetto): Omit<CorpoProgetto, "pezzi"> | string {
   if (!m.nome.trim()) return "Dai un nome al progetto.";
-  if (!m.rarita) return "Scegli l'ambizione.";
   const livello = m.livello.trim() ? intero(m.livello) : null;
   if (m.livello.trim() && livello == null) return "Il livello richiesto è un intero da 1 in su, oppure vuoto.";
   const quanti = m.rielabora ? 1 : intero(m.quanti);
@@ -129,7 +129,7 @@ function leggiProgetto(m: BozzaProgetto): Omit<CorpoProgetto, "pezzi"> | string 
   const mat = materiali(m.materiali);
   if (typeof mat === "string") return mat;
   return {
-    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : idDi(m.oggetto), rarita_id: Number(m.rarita),
+    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : idDi(m.oggetto),
     livello_richiesto: livello, quanti, deriva_da_id: idDi(m.deriva),
     requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })), materiali: mat,
     qualita_id: idDi(m.qualita), opera_id: idDi(m.opera), grado_richiesto: grado, classe_id: idDi(m.classe),
@@ -175,7 +175,7 @@ function leggiNuove(m: BozzaProposta): VoceNuova[] | string {
 export type PromessaProposta = { pezzo_id: number } | (Omit<PezzoParziale, "descrizione"> & { descrizione: string });
 /** Il contenuto di una richiesta «lavoro» (app/richieste_lavoro.py, ContenutoLavoro). */
 export interface ContenutoLavoro {
-  pg_id: number; nome: string; descrizione: string; rielabora: boolean; oggetto_id: number | null; rarita_id: number; livello_richiesto: number | null;
+  pg_id: number; nome: string; descrizione: string; rielabora: boolean; oggetto_id: number | null; livello_richiesto: number | null;
   quanti: number; grado_richiesto: number | null; deriva_da_id: number | null; pezzi: PromessaProposta[];
   requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[]; nuove?: VoceNuova[];
 }
@@ -219,10 +219,32 @@ export function corpoProposta(m: BozzaProposta, pg_id: number, master = false): 
   const chiavi = m.promesse.map((p) => p.pezzoId || p.nome.trim().toLowerCase());
   if (new Set(chiavi).size !== chiavi.length) return "La stessa promessa c'è due volte.";
   return {
-    pg_id, nome: c.nome, descrizione: c.descrizione ?? "", rielabora: m.rielabora, oggetto_id: c.oggetto_id, rarita_id: c.rarita_id,
+    pg_id, nome: c.nome, descrizione: c.descrizione ?? "", rielabora: m.rielabora, oggetto_id: c.oggetto_id,
     livello_richiesto: c.livello_richiesto, quanti: c.quanti, grado_richiesto: c.grado_richiesto, deriva_da_id: c.deriva_da_id, pezzi,
     requisiti: c.requisiti, materiali: c.materiali, nuove,
   };
+}
+
+/** Ciò che si sta componendo, per la stima (D708): i nomi possono mancare ancora. Un testo = che cosa non va. */
+export const corpoStima = (m: BozzaProposta, pg_id: number) => corpoProposta({ ...m, nome: m.nome.trim() || "Bozza",
+  promesse: m.promesse.map((p, i) => (p.pezzoId || p.nome.trim() ? p : { ...p, nome: `Promessa ${i + 1}` })) }, pg_id);
+
+/** «Raro · riescono tutte 72 volte su 100»: dove si arriverebbe, in una riga. */
+export function testoStima(s: StimaLavoro): string {
+  const una = s.promesse.length === 1;
+  return [s.rarita ?? "nessuna rarità", s.riesce == null ? "" : `${una ? "riesce" : "riescono tutte"} ${s.riesce} volte su 100`].filter(Boolean).join(" · ");
+}
+/** Il resto, per il tooltip: ogni promessa, e che cosa portano i materiali che si conoscono. */
+export const dettaglioStima = (s: StimaLavoro): string => [
+  ...s.promesse.map((p) => (p.manca ? `${p.nome}: non si sa ancora come si fa` : `${p.nome}: ${p.riesce} su 100${p.forza != null ? `, forza ${nn(p.forza)}` : ""}`)),
+  ...s.materiali.map((x) => `${x.nome} × ${nn(x.quantita)} porta ${x.righe.join(", ")}`)].join("\n");
+
+/** La forza scritta a mano per una promessa: vuota, o tutta quella che sa dare, = nessun freno; `undefined` = non si legge. */
+export function forzaScritta(v: string, massima: number | null): number | null | undefined {
+  if (!v.trim()) return null;
+  const x = numero(v);
+  if (x == null || !(x > 0)) return undefined;
+  return massima != null && x >= massima ? null : x;
 }
 
 /** Il contenuto di una richiesta «ricetta»: che cosa serve per usarla, e che cosa ne esce. */

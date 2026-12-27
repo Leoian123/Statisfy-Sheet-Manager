@@ -36,7 +36,7 @@ def vale(client, h, abilita: int, nome: str):
 
 
 def test_the_numbers():
-    assert C.soglia(1) == 10 and C.soglia(3) == 250 and C.limite(3) == C.soglia(4)
+    assert C.soglia(1) == 10 and C.soglia(3) == 250
     assert C.sconto(200) == 2 and C.sconto(-50) > 0  # un malus non porta mai a zero né sotto
     assert C.velocita(100, 1000) == 100 + 1000 / rules.regola("lavoro_velocita_statistica")
     assert C.durata(20, 8, 1) == C.durata(20, 8) and C.notte(0.5) > C.notte()
@@ -62,9 +62,9 @@ def test_grade_x_takes_a_tenth_of_the_time(client, master, banco, caso):
 
 def test_every_promise_has_its_own_grade(client, master, banco, caso):
     a, b = banco.pezzo(), banco.pezzo("Lama spessa", effetti=[{"cosa": "durabilita"}])
-    banco.azione(finito(banco, caso, banco.progetto(a, b, ambizione="Epico"), a, b)["id"], "concludi")
+    banco.azione(finito(banco, caso, banco.progetto(a, b), a, b)["id"], "concludi")
     assert maestria_di(a) != maestria_di(b)
-    x = banco.apri(banco.progetto(a, b, nome="Altra", ambizione="Epico"))["id"]
+    x = banco.apri(banco.progetto(a, b, nome="Altra"))["id"]
     prima = [prova(client, master, x, i)["secondi"] for i in (0, 1)]
     grado(client, master, istanza(a, banco.pid), 10)
     dopo = [prova(client, master, x, i)["secondi"] for i in (0, 1)]
@@ -100,8 +100,8 @@ def test_an_ability_weighs_the_same_whoever_makes_it(client, master, banco, caso
     debole = prova(client, master, x)
     vale(client, master, dono, "Raro")
     assert prova(client, master, x)["fatica"] == pytest.approx(debole["fatica"] * C.fatica(3) / C.fatica(2))
-    vale(client, master, dono, "Leggendario")  # oltre l'ambizione non si sale
-    assert prova(client, master, x)["fatica"] == pytest.approx(C.fatica(3))
+    vale(client, master, dono, "Leggendario")  # nessun tetto: pesa per quello che vale (D708)
+    assert prova(client, master, x)["fatica"] == pytest.approx(C.fatica(6))
 
 
 def test_the_weight_of_an_ability_does_not_raise_the_damage(client, master, banco, caso):
@@ -110,7 +110,7 @@ def test_the_weight_of_an_ability_does_not_raise_the_damage(client, master, banc
     solo, con = banco.pezzo("Affilata bene", difficolta=1), banco.pezzo("Affilata e netta", difficolta=1, effetti=[{"cosa": "danno"}, {"cosa": "abilita", "abilita_id": dono}])
     danni = []
     for i, p in enumerate((solo, con)):
-        lav = finito(banco, caso, banco.progetto(p, nome=f"Spada {i}", ambizione="Unico"), p)
+        lav = finito(banco, caso, banco.progetto(p, nome=f"Spada {i}"), p)
         oid = banco.azione(lav["id"], "concludi")["lavoro"]["opera_id"]
         danni.append(next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == oid)["danno_base"])
     assert danni[0] == danni[1]

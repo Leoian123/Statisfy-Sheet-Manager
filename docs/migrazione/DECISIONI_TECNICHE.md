@@ -4183,3 +4183,20 @@ Realizza **D705**; usa D6, D263, D457, D683, D684. Revisione `0171`: tabella `ma
 - *Test.* `tests/test_bottega_e_materiali.py`.
 
 ---
+
+## D708-T — La stima, e il freno su una promessa
+
+Realizza **D708**; usa D6, D13, D645, D697, D705. Revisione `0173`: via `progetto.rarita_id`; tabella `lavoro_forza` (lavoro, pezzo, forza).
+
+- **Un conto solo** (`lavoro.stima`) dà rarità, forza, difficoltà e riuscita di ogni promessa, a qualità di base e con chi lavora. Lo leggono «Che cosa sa fare», il banco, la
+  proposta mentre la si compone (`POST /api/richieste-lavoro/stima`, che non scrive niente) e la richiesta che il Master giudica.
+- **Il gradino della difficoltà può stare fra due rarità**: ogni promessa in più si sente, anche se la rarità non cambia. Va dalla prima all'ultima della scala.
+- **Il freno sta sul lavoro, non sul progetto**: lo stesso progetto lo fanno un principiante e un maestro, e ciascuno decide quanto osare. Si decide prima del primo pezzo; dopo, si potrebbe
+  tenere bassa una promessa per farne un'altra e poi rialzarla. **Da confermare**: l'alternativa è scriverlo nel progetto; costa poco, è una colonna.
+- **La qualità moltiplica la forza frenata**: chi lavora bene ne ricava di più anche così.
+- **Nella stima di chi rielabora contano anche le promesse che l'oggetto ha già**, come nella rarità.
+- **Le righe dei materiali restano fuori dalla rarità** (D705-T): la stima le elenca, con ciò che portano. **Da confermare**, ora che non c'è un limite: l'alternativa è farle pesare nella rarità
+  finale, che allora potrebbe superare la stima.
+- **Lo sconto dei tentativi persi vale per lo stesso pezzo dello stesso progetto**: prima valeva alla stessa ambizione. **Il grado consigliato** di una ricetta guarda alla rarità di ciò
+  che ne è uscito, ed è vuoto finché non ne è uscito niente. **Da confermare** tutt'e due; si cambiano in un punto.
+- **Una proposta mandata prima di D708** si legge ancora: la sua ambizione non conta più.

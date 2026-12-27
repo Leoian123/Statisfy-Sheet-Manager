@@ -1,5 +1,5 @@
 /* La conferma del Master (D664): il programma propone com'è riuscita ogni promessa, il Master cambia ciò che vuole e
-   l'opera nasce. Un difetto si sceglie da un elenco (D647); le promesse insieme hanno un limite (D667). */
+   l'opera nasce. Un difetto si sceglie da un elenco (D647). */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroIntero, type SezPezzi } from "../../api/lavoro";
@@ -25,10 +25,9 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
   const riga = (i: number, p: Partial<RigaConferma>) => set({ righe: m.righe.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const passive = (dati.sez.concedibili?.abilita ?? []).filter((a) => a.tipo === "passiva" && !a.archiviata).map((a) => ({ value: String(a.id), nome: a.nome }));
   const somma = sommaPotenze(m, potenzaDiPrima(l));
-  const troppo = somma >= l.limite;
   const corpo = corpoConcludi(m, dati.opere.qualita);
   const siRompe = l.rielabora && m.righe.some((r) => r.esito === "rotto");
-  const guasto = typeof corpo === "string" ? corpo : troppo && !siRompe ? "Le promesse pesano troppo per questa ambizione: chi crea scelga a quali togliere." : "";
+  const guasto = typeof corpo === "string" ? corpo : "";
   const nessuno = m.righe.every((r) => r.esito !== "riuscito");
   const toccate = JSON.stringify([m.righe, m.togli]) !== JSON.stringify([bozzaConcludi(l).righe, []]);
   const rarita = toccate ? "Calcolata alla conferma" : `Proposta: ${dati.rarita.find((r) => r.id === l.proposta?.rarita_id)?.nome ?? "nessuna"}`;
@@ -58,7 +57,7 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
           </div>
         ))}
       </div>
-      <p className={`hint ${troppo ? "bad" : ""}`}>Potenza delle promesse: {n(somma)}, sotto {n(l.limite)} per un'opera {l.ambizione}.</p>
+      <p className="hint" title="Da questa viene la rarità">Potenza delle promesse: {n(somma)}.</p>
       {(l.proposta?.materiali ?? []).length > 0 && <p className="hint" title="Si sommano ai numeri dell'oggetto, una volta per ogni unità in ogni copia. Se cambi quali pezzi riescono, si rifà il conto alla conferma. Chi ha lavorato li leggerà da adesso.">
         I materiali portano: {l.proposta?.materiali.map((x) => `${n(x.quantita)} ${x.nome} (${x.righe.join(", ")})`).join("; ")}.</p>}
       {siRompe && <p className="hint bad">Un pezzo si rompe, e con lui {l.base ? `«${l.base}»` : "l'oggetto"}: confermando va perso.</p>}

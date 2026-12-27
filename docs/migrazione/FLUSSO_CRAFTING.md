@@ -24,7 +24,7 @@ Ogni regola porta un segno:
 
 **In breve.** Un'opera è fatta di pezzi **[A]** (D669). Chi crea dice che cosa ogni pezzo deve saper fare: è un problema da
 risolvere con un'abilità e con del tempo. Provare lo risolve, risolverlo dà la ricetta, e la ricetta si riusa e si migliora **[A]** (D670, D671). I tiri dicono quanto bene è fatta; maestria, statistica e materiale dicono quanto è potente.
-Ogni promessa ha la sua potenza, finché l'opera ha posto: poi le promesse se lo dividono **[A]** (D667).
+Ogni promessa ha la sua potenza, e più ce n'è più il lavoro è difficile **[A]** (D708).
 
 ---
 
@@ -115,7 +115,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
   la base, e più l'oggetto è forte più la base è pregevole **[A]** (D665; ALGORITMI, A25). I pregi non si imparano **[I]**.
   Il preset chiede un grado, come una ricetta, e scomporre un capolavoro fa fare un balzo al mestiere: è ciò che si ha in
   cambio dell'oggetto perso **[A]** (D666).
-- Dice quanto in alto vuole puntare, cioè l'**ambizione** dell'opera (passo 6) **[A]**.
+- Mentre compone legge l'**ambizione**: dove arriverebbe con quelle promesse e i materiali che conosce, e quante volte ci riesce. Non la sceglie **[A]** (D708).
 - Scrive le **promesse**, cioè che cosa l'oggetto deve saper fare. Ogni promessa è un problema da risolvere. Si
   promette solo ciò che va **oltre il preset**: sono le promesse a delineare l'oggetto **[A]** (D665), oltre al preset, agli influssi
   e ai doni. Che cosa ne racconta chi lo vende è un affare di vendita, non del crafting **[A]**.
@@ -131,7 +131,7 @@ materiali servono e quanti pezzi escono; il bottone dura quanto ci si metterebbe
 ### Passo 3. L'approvazione del Master
 
 - È una richiesta, come per un incantesimo improvvisato (D13, D543) **[A]**. Non blocca il gioco.
-- Il programma propone la **difficoltà** dall'ambizione e dalla fascia di chi userà l'oggetto **[A]**: più l'oggetto rende
+- Il programma propone la **difficoltà** dalla forza delle promesse e dalla fascia di chi userà l'oggetto **[A]**: più l'oggetto rende
   oltre quella fascia, più è duro. Tecniche, materiali e processi migliori scontano solo quel sovrappiù: la
   base la affronta la maestria **[A]** (D659; ALGORITMI, A21). Il Master la corregge per ogni promessa **[I]** e dice quali abilità sono
   ammesse **[A]** (D664).
@@ -241,17 +241,10 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
 - Il Master conferma o corregge (D10: il sistema calcola e mostra, il Master giudica) **[I]**.
 - Il danno segue la potenza della promessa che ferisce, così gli oggetti scalano **[A]** nel principio, **[I]** nella
   formula.
-- **Ogni opera ha un limite alla potenza che può accogliere [A]**: un chiodo poco, una spada di più. Il limite è
-  dell'oggetto, non dell'artigiano, che continua a crescere senza fine.
-- **Il limite vale per l'opera intera, e le promesse se lo dividono [A]** (D667): se le potenze sommate lo superano, chi
-  crea dice a quali togliere. Una promessa sola prende tutto il posto, tre se lo spartiscono; per averne tre piene si alza
-  l'ambizione. Così tante promesse facili non fanno un oggetto più raro di quello a cui si puntava (ALGORITMI, A3).
-- Il limite non è fisso per tipo: lo sceglie chi progetta, con l'**ambizione** dell'opera, e più è alto più le promesse
-  sono difficili **[A]**. Altrimenti «una spada» si fermerebbe per tutti allo stesso punto, e una leggendaria non
-  nascerebbe mai. Il Master lo conferma quando approva **[I]**.
-- **A mano non c'è altro limite che quello di una progettazione sbagliata [A]**: l'ambizione la sceglie chi progetta, e può
-  sceglierla alta quanto vuole.
-- Il dono di un talento si aggiunge dopo il limite **[A]**. Un talento che alza la rarità di un gradino netto è roba da
+- **Nessun limite alla potenza di un'opera [A]** (D708): più forza mettono insieme le promesse, più tutto il lavoro è difficile (ALGORITMI, A3).
+  «A mano non c'è limite se non quello di una progettazione sbagliata» **[A]**.
+- **Chi vuole un lavoro più tranquillo dà meno forza a una promessa [A]**, prima di cominciare: è più facile, stanca meno e rende meno.
+- Il dono di un talento si aggiunge a ciò che esce **[A]**. Un talento che alza la rarità di un gradino netto è roba da
   **Unico in su [A]**.
 - **Un oggetto ha requisiti e statistiche sue, come nei giochi classici [A].** I requisiti dicono di che cosa c'è bisogno
   per **equipaggiarlo**: chi non li ha non lo equipaggia, chi li ha lo usa intero. Oggi il programma li mostra e non
@@ -446,8 +439,8 @@ Sono tutti provvisori e modificabili dal Master (D26). Gli esempi numerici di qu
 
 Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
 
-1. **Il chiodo «Unico»: risolto** dal limite dell'opera. Il bottone dà l'oggetto com'è scritto nella ricetta.
-2. **Il maestro troppo veloce: risolto in parte** dall'ambizione. Con le difficoltà di A3 il grado V riesce quasi sempre
+1. **Il chiodo «Unico»: risolto** dalla difficoltà, che segue la forza di ciò che ci si mette (D708). Il bottone dà l'oggetto com'è scritto nella ricetta.
+2. **Il maestro troppo veloce: risolto in parte** dalla difficoltà. Con le difficoltà di A3 il grado V riesce quasi sempre
    in un'opera Rara (98%) e di rado in una Epica (12%); il X arriva all'Unica, il XX alla Mitica. La Leggendaria sta in
    mezzo, e fra X e XX non c'è nessun grado (D100): vedi §8, tensione 1.
    Il confine era netto: un gradino sotto si riesce sempre, uno sopra mai o quasi. Ora i tentativi persi lo ammorbidiscono
@@ -503,8 +496,7 @@ Che cosa resta debole:
 - **La scala.** I punti di un pezzo aiutano a equipaggiare il successivo (D177 esclude solo i punti del pezzo stesso). Con
   15 pezzi tutti sulla stessa statistica e chi li regala, da 160 si arriva ai Rari, ma da 560 si sale fino ai Divini. Con 5 pezzi no: da 560 ci si ferma agli Epici, da 1.000 agli Unici. Se
   capita, si contano solo le statistiche senza oggetti (cambierebbe D177), oppure si mette un requisito di livello.
-- **Il limite dell'opera ferma anche la statistica**: un grado X con materiale raro non migliora più il suo capolavoro
-  Unico oltre 694. Da lì la statistica fa risparmiare materiali e passaggi; per salire serve più mestiere.
+- **La statistica alza la difficoltà ma non la bravura** (D708): chi è molto forte e poco pratico deve frenarsi, e per dare tutto serve più mestiere.
 - Armature, magie e abilità di classe non sono provate.
 
 **Da tenere d'occhio, senza una regola nuova.**
@@ -512,7 +504,7 @@ Che cosa resta debole:
 - **Quanti soldi hanno i PNG.** I preset non danno monete: la borsa la scrive il Master, ed è lei il vero limite del
   mercato. Una vendita «al mondo», cioè a nessuno, quel limite non ce l'ha.
 - **I fabbri PNG sono troppo bravi.** Il preset «Fabbro» dà Forgia da VI a IX: con la scala di A2 e A3 ogni fabbro di
-  villaggio farebbe armi Epiche. È un dato: si abbassa la fascia, o si scrive a che ambizione lavora di solito.
+  villaggio farebbe armi Epiche. È un dato: si abbassa la fascia, o si scrive a che rarità lavora di solito.
 - **Quattordici pezzi sulla stessa statistica la raddoppiano**, o la triplicano con materiali rari. È il caso peggiore, e
   l'opera che ne esce fa dal 39% al 64% di danno in più. I punti sono tarati sui titoli del regolamento (Comune +2, Raro
   +10: `statisfy/Sistema_Status_Sociale.txt`), che però sono uno per volta: se è troppo, si alza il divisore.
@@ -595,8 +587,7 @@ lavorare fa crescere il mestiere come una routine, a mano molto più che col bot
 una ricetta può avere un requisito, che sale con il valore, e chi non ha la
 classe la può usare se non è richiesta; un oggetto può portare scritto «si dona, non si vende»;
 due mestieri si aiutano da subito, se è pertinente; un talento può agire su ciò che si crea; il programma propone anche i numeri degli
-effetti; ogni opera ha un limite alla potenza che accoglie, e lo
-sceglie chi progetta con l'ambizione, che alza la difficoltà; un oggetto ha requisiti per
+effetti; l'ambizione di un'opera si legge e non si sceglie, e la difficoltà la segue; un oggetto ha requisiti per
 equipaggiarlo e statistiche sue, legati solo debolmente o per nulla; i requisiti si rielaborano, si tolgono e hanno esenzioni;
 la rarità ha un calcolo di base, un braccio di ferro fra pregi e difetti; le formule si prendono per ora così come sono in
 [ALGORITMI.md](ALGORITMI.md), e la matematica si rivedrà;

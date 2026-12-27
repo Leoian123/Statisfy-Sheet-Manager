@@ -62,7 +62,7 @@ class PezzoDef(Forma):
     statistica_id: int
     statistica_nome: str
     ausiliarie: list[VoceBreve]
-    difficolta: float | None = campo("vuota = la dice l'ambizione del progetto")
+    difficolta: float | None = campo("vuota = la dice la forza delle promesse (D708)")
     difetto_id: int | None
     difetto_nome: str | None
     deriva_da_id: int | None
@@ -87,8 +87,6 @@ class ProgettoDef(Forma):
     descrizione: str
     oggetto_id: int | None = campo("l'oggetto di base; vuoto = rielabora una copia")
     oggetto_nome: str | None
-    rarita_id: int
-    rarita_nome: str
     livello_richiesto: int | None
     quanti: int
     deriva_da_id: int | None
@@ -231,10 +229,33 @@ class MaterialePortato(MaterialeLavoro):
     righe: list[str]
 
 
+class PromessaStimata(Forma):
+    pezzo_id: int
+    nome: str
+    manca: bool = campo("non si sa ancora con quale abilità o statistica si fa: non è contata")
+    forza: float | None = campo("a qualità di base; vuota se la promessa non ne ha una")
+    massima: float | None = campo("tutta quella che chi lavora sa dare")
+    tetto: float | None = campo("la forza oltre cui chi lavora non vuole andare; vuoto = nessun freno")
+    si_abbassa: bool = campo("la sua forza viene da chi lavora")
+    difficolta: float | None
+    riesce: int | None = campo("quante volte su cento la porta alla qualità di base senza perderla")
+
+
+class StimaLavoro(Forma):
+    """D708, l'ambizione: dove si arriverebbe con quelle promesse, letta da chi lavora."""
+    rarita_id: int | None
+    rarita: str | None
+    forza: float
+    riesce: int | None = campo("quante volte su cento riescono tutte; vuota se di una non si sa come si fa")
+    promesse: list[PromessaStimata]
+    si_cambia: bool = campo("la forza di una promessa si può ancora abbassare")
+    materiali: list[MaterialePortato] = campo("che cosa portano quelli che conosce")
+    incognite: list[str] = campo("i materiali di cui non sa che cosa portano, che portino qualcosa o no")
+
+
 class PropostaLavoro(Forma):
     pezzi: list[PezzoProposto]
     somma: float
-    limite: float
     rarita_id: int | None
     costo: float | None
     materiali: list[MaterialePortato] = campo("D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa")
@@ -246,9 +267,7 @@ class LavoroIntero(LavoroBreve):
     istanza_id: int | None
     luogo: VoceBreve | None = campo("D704: dove si lavora")
     base: str | None
-    ambizione_id: int
-    ambizione: str
-    limite: float
+    stima: StimaLavoro | None = campo("D708: dove si arriverebbe; vuota se il lavoro non è più al banco")
     quanti: int
     giornata: GiornataLavoro | None
     materiali: list[MaterialeLavoro]
@@ -281,7 +300,7 @@ class ProgettoSaputo(SaFareComune):
     come: Literal["preset", "ricetta"]
     base: str | None
     rielabora: bool
-    ambizione: str
+    stima: StimaLavoro
     quanti: int
     pezzi: list[str]
     materiali: list[MaterialeDaAvere] = campo("quelli della base e di ogni pezzo, insieme")
@@ -293,7 +312,7 @@ class ProgettoSaputo(SaFareComune):
 class PezzoSaputo(SaFareComune):
     abilita: str
     effetti: list[str]
-    risolto: str | None = campo("l'ambizione dell'opera in cui l'ha fatto con le sue mani")
+    risolto: str | None = campo("la rarità a cui puntava l'opera in cui l'ha fatto con le sue mani")
     pronto: bool
     maestria: int = campo("D696: il grado in questa promessa")
     istanza_id: int | None = campo("la sua maestria fra le abilità; vuota = non l'ha ancora")
@@ -322,7 +341,6 @@ class PezzoNoto(VoceBreve):
 
 class ProgettoNoto(VoceBreve):
     oggetto_id: int | None
-    rarita_id: int
     livello_richiesto: int | None
     quanti: int
     pezzi: list[VoceBreve]
@@ -335,7 +353,6 @@ class ScelteProposta(Forma):
     abilita: list[VoceBreve]
     statistiche: list[VoceBreve]
     oggetti: list[VoceBreve]
-    rarita: list[VoceBreve]
     pezzi: list[PezzoNoto]
     progetti: list[ProgettoNoto]
     ricette: list[int] = campo("D644: i progetti di cui può chiedere la ricetta adesso")

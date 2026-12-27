@@ -14,7 +14,7 @@ import "../../styles/lavoro.css";
 type Voci = { id: number; nome: string }[];
 /** Fra che cosa si sceglie: tutto il catalogo per il Master, ciò che il personaggio conosce o ha per un giocatore. */
 export interface ScelteCampi {
-  abilita: Voci; statistiche: Voci; oggetti: Voci; rarita: Voci; passive?: Voci;
+  abilita: Voci; statistiche: Voci; oggetti: Voci; passive?: Voci;
   /** le abilità che un pezzo può dare, se non sono le stesse con cui si fa */
   concede?: Voci;
   /** D692: ciò che si può nominare anche se il catalogo non ce l'ha */
@@ -33,8 +33,8 @@ export function CampiPezzo({ m, set, scelte: s, fermo = false, parole = false }:
                        placeholder={parole ? AL_MASTER : "Scegli l'abilità…"} crea={s.crea?.mestiere} onChange={(abilita) => set({ abilita })} /></div>
       <Campo label="Statistica"><select className="input" value={m.statistica} onChange={(e) => set({ statistica: e.target.value })}>
         <option value="">{parole ? AL_MASTER : "— scegli —"}</option>{s.statistiche.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></Campo>
-      {!parole && <Campo label="Difficoltà" title="Vuota = la dice l'ambizione del progetto">
-        <input className="input num" inputMode="decimal" value={m.difficolta} placeholder="dall'ambizione" onChange={(e) => set({ difficolta: e.target.value })} /></Campo>}
+      {!parole && <Campo label="Difficoltà" title="Vuota = la dice la forza di tutte le promesse insieme">
+        <input className="input num" inputMode="decimal" value={m.difficolta} placeholder="dalla forza" onChange={(e) => set({ difficolta: e.target.value })} /></Campo>}
       {!parole && <div className="field" title="La passiva che di solito resta se il pezzo riesce male. La conferma il Master"><span className="label">Difetto tipico</span>
         <SceltaRicerca label="Difetto tipico" opzioni={opzioni(s.passive ?? [])} value={m.difetto} disabled={fermo} vuota="nessuno" placeholder="nessuno" crea={s.crea?.passiva} onChange={(difetto) => set({ difetto })} /></div>}
       <RigheVoci legenda="Altre abilità che aiutano" title="Ciò che chi lavora sa di altri mestieri e serve qui" voci={m.ausiliarie} max={3}
@@ -72,9 +72,6 @@ export function CampiProgetto({ m, set, scelte: s, fermo = false, parole = false
       {!m.rielabora && <div className="field ab-largo"><span className="label">Oggetto di base</span>
         <SceltaRicerca label="Oggetto di base" opzioni={opzioni(s.oggetti)} value={m.oggetto} disabled={fermo} vuota={parole ? "lo sceglie il Master" : undefined}
                        placeholder={parole ? "lo sceglie il Master" : "Scegli l'oggetto…"} crea={s.crea?.oggetto} onChange={(oggetto) => set({ oggetto })} /></div>}
-      <Campo label="Ambizione" title="Decide la difficoltà, la fatica e quanto possono pesare le promesse tutte insieme">
-        <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
-          <option value="">— scegli —</option>{s.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></Campo>
       {!m.rielabora && <Campo label="Quanti ne escono"><input className="input num" inputMode="numeric" value={m.quanti} onChange={(e) => set({ quanti: e.target.value })} /></Campo>}
       <Campo label="Livello richiesto" title="Vuoto = quello dell'oggetto di base">
         <input className="input num" inputMode="numeric" value={m.livello} placeholder="dalla base" onChange={(e) => set({ livello: e.target.value })} /></Campo>

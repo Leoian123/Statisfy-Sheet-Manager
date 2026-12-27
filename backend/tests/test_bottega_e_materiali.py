@@ -4,10 +4,12 @@ import pytest
 from app import conti_lavoro as C, rules
 from app.db import SessionLocal
 from app.models import Character, Conoscenza
-from test_lavoro import CAT, LAV, banco, caso, fa, finito  # noqa: F401 (le fixture)
+from test_lavoro import CAT, FORZA, LAV, banco, caso, fa, finito, gradino  # noqa: F401 (le fixture)
 from test_oggetti_a import dai as dai_oggetto, nuovo
 from test_passo7b import dai, nuova
 from test_regni import citta, pezzo as voce_di_regno
+
+G = gradino(FORZA)  # l'ambizione di una promessa sola (D708)
 
 
 def der(chiave: str, valore: float, tipo: str = "somma") -> dict:
@@ -54,7 +56,7 @@ def test_a_tool_helps_only_the_craft_it_is_for(client, master, banco):
     altra = nuova(client, master, "skill", "Cucire cuoio")
     dai(client, master, altra, pid=banco.pid, grado=6)
     a, b = banco.pezzo(), banco.pezzo("Presa stretta", abilita_id=altra)
-    x = banco.apri(banco.progetto(a, b, ambizione="Epico"))["id"]
+    x = banco.apri(banco.progetto(a, b))["id"]
     prima = [p["prova"] for p in pezzi(client, master, x)]
     dai(client, master, tecnica(client, master, "Martello buono", der("velocita_lavoro", 105), usando=banco.abilita), pid=banco.pid)
     dopo = [p["prova"] for p in pezzi(client, master, x)]
@@ -66,14 +68,14 @@ def test_a_technique_lowers_only_what_is_beyond_the_wearer(client, master, banco
     p = banco.pezzo()
     x = banco.apri(banco.progetto(p))["id"]
     peso = rules.regola("lavoro_difficolta_fascia")
-    assert pezzi(client, master, x)[0]["prova"]["difficolta"] == C.difficolta(3, 1)
+    assert pezzi(client, master, x)[0]["prova"]["difficolta"] == pytest.approx(C.difficolta(G, 1), abs=0.05)
     t = tecnica(client, master, "Tempra a olio", der("sovrappiu_lavoro", -2), usando=banco.abilita)
     dai(client, master, t, pid=banco.pid)
-    assert pezzi(client, master, x)[0]["prova"]["difficolta"] == C.difficolta(3, 1, peso - 2) == C.difficolta(3, 1) - 4
+    assert pezzi(client, master, x)[0]["prova"]["difficolta"] == pytest.approx(C.difficolta(G, 1, peso - 2), abs=0.05)
     alto = banco.apri(banco.progetto(p, nome="Per chi è alto", livello_richiesto=200))["id"]
-    assert pezzi(client, master, alto)[0]["prova"]["difficolta"] == C.difficolta(3, 5)  # niente sovrappiù, niente sconto
+    assert pezzi(client, master, alto)[0]["prova"]["difficolta"] == pytest.approx(C.difficolta(G, 5), abs=0.05)  # niente sovrappiù, niente sconto
     dai(client, master, tecnica(client, master, "Mani d'oro", der("sovrappiu_lavoro", -500)), pid=banco.pid)
-    assert pezzi(client, master, x)[0]["prova"]["difficolta"] == C.difficolta(3, 3)  # la base resta
+    assert pezzi(client, master, x)[0]["prova"]["difficolta"] == pytest.approx(C.difficolta(G, G), abs=0.05)  # la base resta
 
 
 def test_the_flaw_too_is_read_while_using_the_craft(client, master, banco, caso):
@@ -224,7 +226,7 @@ def test_the_system_uses_the_rows_and_the_player_reads_them_only_after_succeedin
     pr = banco.progetto(p)
     fa(client, master, "post", f"{LAV}/conoscenza", 201, portatore={"tipo": "pg", "id": banco.pid}, progetto_id=pr, come="preset")
     lav = banco.apri(pr, h=p1)
-    assert lav["pezzi"][0]["prova"]["difficolta"] == C.difficolta(3, 1)  # non svela che chiederà 600 di Forza
+    assert lav["pezzi"][0]["prova"]["difficolta"] == pytest.approx(C.difficolta(G, 1), abs=0.05)  # non svela che chiederà 600 di Forza
     lav = finito(banco, caso, pr, p)
     assert sa(client, p1, banco)["materiali"] == [] and "richiesta +300" not in client.get(f"{LAV}/{lav['id']}", headers=p1).text
     prop = fa(client, master, "get", f"{LAV}/{lav['id']}")["proposta"]["materiali"]

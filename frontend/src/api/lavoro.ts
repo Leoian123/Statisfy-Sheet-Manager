@@ -15,6 +15,7 @@ export type PezzoAlBanco = Risposte["PezzoAlBanco"];
 export type SaFare = Risposte["SaFare"];
 export type LavoroEsito = Risposte["LavoroEsito"];
 export type ScelteProposta = Risposte["ScelteProposta"];
+export type StimaLavoro = Risposte["StimaLavoro"];
 export type ContestoLavoro = Risposte["ContestoLavoro"];
 export type CopiaScelta = { istanza_id: number; quantita: number };
 export type Legame = { abilita_id: number; altra_id: number; legame: CompatibilitaAbilita["legame"] };
@@ -37,6 +38,7 @@ export const lavoroApi = {
   dimentica: (id: number) => request<void>("DELETE", `/lavori/conoscenza/${id}`),
   leggi: (id: number) => request<LavoroIntero>("GET", `/lavori/${id}`),
   comincia: (id: number, pezzo: number, altro: RifPortatore | null, senza_tirare = false, copie: CopiaScelta[] = []) => post(id, `pezzi/${pezzo}/comincia`, { altro, senza_tirare, copie }),
+  forza: (id: number, pezzo: number, forza: number | null) => request<LavoroEsito>("PUT", `/lavori/${id}/pezzi/${pezzo}/forza`, { forza }),
   passa: (id: number, pezzo: number, b: { stop?: number | null; modo?: string }) => post(id, `pezzi/${pezzo}/passa`, b),
   finisci: (id: number) => post(id, "finisci"),
   annulla: (id: number) => post(id, "annulla"),
@@ -46,6 +48,7 @@ export const lavoroApi = {
   // D644, D645: l'artigiano propone, il Master approva (l'esito passa da ticketsApi.decide)
   scelteProposta: (pg: number) => request<ScelteProposta>("GET", `/richieste-lavoro/scelte?pg_id=${pg}`),
   proponi: (b: ContenutoLavoro & { motivazione: string }) => request<Ticket>("POST", "/richieste-lavoro/progetti", b),
+  stima: (b: ContenutoLavoro) => request<StimaLavoro>("POST", "/richieste-lavoro/stima", b),
   chiediRicetta: (b: { pg_id: number; progetto_id: number; motivazione: string }) => request<Ticket>("POST", "/richieste-lavoro/ricette", b),
   contesto: (ticket: number) => request<ContestoLavoro>("GET", `/richieste-lavoro/${ticket}/contesto`),
 };

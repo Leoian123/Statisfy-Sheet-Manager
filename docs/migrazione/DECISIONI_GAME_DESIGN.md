@@ -6685,6 +6685,7 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D645 — Un progetto è un preset più delle promesse
 
+> **Precisata da D708.** L'ambizione non si sceglie: è una stima di dove arriverebbero le promesse, e nessun limite le ferma.
 > **Precisata da D692.** Nella proposta si può nominare ciò che il catalogo non ha ancora.
 >
 > **Precisata da D658.** La difficoltà guarda anche a chi userà l'oggetto.
@@ -6739,6 +6740,7 @@ l'autore ha detto; le ipotesi di chi assiste restano nel flusso, segnate **[I]**
 
 ## D648 — L'oggetto finito: potenza, qualità, rarità, doni
 
+> **Precisata da D708.** L'opera non ha più un limite: il dono si aggiunge e basta.
 > **Precisata da D687.** I difetti abbassano la rarità di un gradino l'uno.
 >
 > **Precisata da D667.** Le promesse si dividono il posto dell'opera.
@@ -6859,6 +6861,7 @@ L'autore (24/12), fra una fascia per oggetto e una per ogni classe: «Una, con i
 
 ## D658 — Un progetto parte da chi userà l'oggetto
 
+> **Precisata da D708.** La potenza a cui guarda la difficoltà è quella stimata delle promesse.
 > **Precisata da D659.** Lo sconto agisce solo su ciò che supera la fascia di chi userà l'oggetto.
 
 L'autore (24/12): «quale artigiano produce uno strumento inutilizzabile?». Una spada non deve avere l'attacco più alto, «ma
@@ -7010,6 +7013,7 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D6
 
 ## D667 — Le promesse si dividono il posto dell'opera
 
+> **Superata da D708.** Nessuno deve più togliere forza alle promesse perché non ci stanno: più ce n'è, più il lavoro è difficile.
 > **Precisata da D697.** Un'abilità occupa sempre lo stesso posto, chiunque la metta.
 > **Precisata da D701.** Due promesse sullo stesso numero sommano la loro forza.
 
@@ -7351,6 +7355,8 @@ generalizzare. […] Ciò che al livello I lo fai in tot tempo(t) al livello X l
 
 ## D697 — Un'abilità occupa il posto che vale, chiunque la metta
 
+> **Precisata da D708.** Il posto di un'abilità è la forza che aggiunge alle promesse; un passaggio costa secondo quella, senza un massimo.
+
 L'autore (27/12): «Dipende dall'abilità, ci sta che un maestro od un'abilità più potente richiedano più tempo». Precisa D667 e D668.
 
 - **Il Master dice a quale rarità vale un'abilità**, e quello è il posto che prende in un'opera: lo stesso per un principiante e per un maestro.
@@ -7399,6 +7405,8 @@ tutte e tre». Precisa D684 e D658.
 ---
 
 ## D701 — Due promesse sullo stesso numero sommano la forza
+
+> **Precisata da D708.** Nessun limite ferma la somma.
 
 L'autore (27/12), alla proposta di sommare la forza dei pezzi e calcolare il numero da lì, con l'esempio di due pezzi da 81 danni che insieme ne danno 109: «Sì,
 tutte e tre». Precisa D667 e D684.
@@ -7456,6 +7464,8 @@ L'autore (27/12), alla domanda su come una bottega entra nel lavoro: «Si scegli
 
 ## D705 — Che cosa porta un materiale, e chi lo legge
 
+> **Precisata da D708.** I materiali che si conoscono entrano nella stima di chi lavora; gli altri sono un'incognita.
+
 L'autore (27/12), sulla proposta di dare a ogni materiale delle righe che si sommano quando il pezzo riesce, una volta per ogni unità usata: «Sì ma quelli sono righe
 del materiale che solo chi riesce può leggerle non in generale, funzionano nel crafting certo però fa attenzione a non confondere lettura del giocatore con lettura del
 sistema». Realizza la prima parte di D677.
@@ -7504,6 +7514,22 @@ caccia è il luogo da cui origina lo spawn dei mob che infestano la zona, non un
   scontro si apre al tavolo, con la vita, gli status e le ricariche di tutti e due.
 - **La preda migliore è della stessa specie e dello stesso livello, con una rarità in più.** È più probabile a ogni preda vinta di quella specie in quel terreno, e si
   riparte da zero quando compare. Quello scontro si gioca al tavolo.
+
+---
+
+## D708 — L'ambizione si legge, non si sceglie
+
+L'autore (27/12), chiesto di definire l'ambizione: «L'ambizione è più un indicatore del tipo se conosco le informazioni del materiale, posso provare le combinazioni che
+conosco per vedere se è fattibile. Non è un requisito od una maschera». E se la difficoltà segue da sola la rarità stimata: «Sì, la segue». Supera D667; precisa D645,
+D648, D658, D697, D701 e D705.
+
+- **L'ambizione è il risultato di una prova sulla carta**: si mettono insieme promesse e materiali che si conoscono, e si legge dove si arriverebbe e quante volte ci si
+  riesce. Cambia mentre si cambia la combinazione, e cambia con chi lavora.
+- **Nessun tetto.** Nessuno deve togliere forza a una promessa perché «non ci sta».
+- **La difficoltà segue da sola la forza delle promesse**: aggiungerne una si paga in rischio, per tutta l'opera.
+- **Chi vuole un lavoro più tranquillo dà meno forza a una promessa**: è più facile, stanca meno e rende meno.
+- **Di un materiale che non si conosce si sa solo che non si sa.** Conta nell'opera (D705), ma la prova sulla carta non dice se porta qualcosa, e la difficoltà non lo tradisce.
+- **La rarità finale è quella che esce davvero**, e la conferma il Master.
 
 ---
 

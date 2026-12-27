@@ -1,9 +1,9 @@
 // Il lavoro dell'artigiano (D643–D670): i moduli e le frasi del banco (lib/lavoro.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta } from "../src/api/lavoro.ts";
+import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../src/api/lavoro.ts";
 import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
 import { activeSection, sections } from "../src/layout/nav.ts";
 
 const pezzo = {
@@ -35,7 +35,7 @@ test("un pezzo dice che cosa manca", () => {
 });
 
 test("un progetto senza oggetto di base rielabora una copia sola", () => {
-  const p = { id: 1, nome: "Rifilatura", descrizione: "", oggetto_id: null, rarita_id: 4, livello_richiesto: null, quanti: 1, deriva_da_id: null,
+  const p = { id: 1, nome: "Rifilatura", descrizione: "", oggetto_id: null, livello_richiesto: null, quanti: 1, deriva_da_id: null,
     pezzi: [{ id: 9, nome: "x" }], requisiti: [], materiali: [] } as unknown as ProgettoDef;
   const m = bozzaProgetto(p);
   assert.equal(m.rielabora, true);
@@ -47,7 +47,7 @@ test("un progetto senza oggetto di base rielabora una copia sola", () => {
 });
 
 test("la ricetta si cambia da sola, e una qualità nuova non rimanda l'opera di prima", () => {
-  const p = { id: 1, nome: "Spada", descrizione: "", oggetto_id: 3, rarita_id: 4, livello_richiesto: null, quanti: 1, deriva_da_id: null,
+  const p = { id: 1, nome: "Spada", descrizione: "", oggetto_id: 3, livello_richiesto: null, quanti: 1, deriva_da_id: null,
     pezzi: [{ id: 9, nome: "x" }], requisiti: [], materiali: [], qualita_id: null, opera_id: 70, grado_richiesto: 4, classe_id: null } as unknown as ProgettoDef;
   const leggi = (b: object) => { const c = corpoProgetto({ ...bozzaProgetto(p), ...b }); assert.ok(typeof c === "object"); return campiRicetta(c, p); };
   assert.deepEqual(leggi({}), { qualita_id: null, grado_richiesto: 4, classe_id: null });
@@ -91,7 +91,7 @@ test("l'avviso dice il rischio, non il difetto", () => {
 });
 
 test("il giocatore lascia vuoto ciò che non sa, il Master no (D645)", () => {
-  const m = { ...bozzaProposta(null), nome: " Spada da duello ", rarita: "4", promesse: [{ ...promessaNuova(), nome: "Lama più leggera" }, promessaDa("9")] };
+  const m = { ...bozzaProposta(null), nome: " Spada da duello ", promesse: [{ ...promessaNuova(), nome: "Lama più leggera" }, promessaDa("9")] };
   const c = corpoProposta(m, 1);
   assert.ok(typeof c === "object");
   assert.deepEqual([c.nome, c.oggetto_id, c.rielabora, c.grado_richiesto, c.quanti], ["Spada da duello", null, false, null, 1]);
@@ -107,7 +107,7 @@ test("il giocatore lascia vuoto ciò che non sa, il Master no (D645)", () => {
 });
 
 test("si parte da un progetto noto: pezzi e base suoi, nome del giocatore", () => {
-  const noto = { id: 40, nome: "Spada", oggetto_id: 3, rarita_id: 4, livello_richiesto: 5, quanti: 1, pezzi: [{ id: 9, nome: "Filo" }],
+  const noto = { id: 40, nome: "Spada", oggetto_id: 3, livello_richiesto: 5, quanti: 1, pezzi: [{ id: 9, nome: "Filo" }],
     requisiti: [{ statistica_id: 2, valore: 8 }], materiali: [{ oggetto_id: 5, quantita: 2 }] } as unknown as ScelteProposta["progetti"][number];
   const c = corpoProposta(propostaDa(noto, { ...bozzaProposta(null), nome: "Spada mia" }), 1);
   assert.ok(typeof c === "object");
@@ -143,7 +143,7 @@ test("ciò che il catalogo non ha si nomina nella proposta (D692)", () => {
   const ing = voceNuova([], "skill", " Ingegneria "), molla = voceNuova([ing], "oggetto", "Molla");
   assert.deepEqual([ing.id, ing.nome, molla.id], ["-1", "Ingegneria", "-2"]);
   assert.equal(voceNuova([ing, molla], "skill", "ingegneria"), ing);  // la stessa parola non ne fa due
-  const m = { ...bozzaProposta(null), nome: "Trappola", rarita: "4", materiali: [{ oggetto_id: molla.id, quantita: "2" }],
+  const m = { ...bozzaProposta(null), nome: "Trappola", materiali: [{ oggetto_id: molla.id, quantita: "2" }],
     nuove: [ing, molla, voceNuova([ing, molla], "passiva", "Mai usata")], promesse: [{ ...promessaNuova(), nome: "Scatta", abilita: ing.id }] };
   assert.deepEqual(nuoveUsate(m).map((v) => v.nome), ["Ingegneria", "Molla"]);
   const c = corpoProposta(m, 1);
@@ -156,4 +156,20 @@ test("ciò che il catalogo non ha si nomina nella proposta (D692)", () => {
   assert.match(con([{ abilita_id: "", legame: "gemelle" }]) as string, /a quale mestiere/);
   assert.match(con([{ abilita_id: "3", legame: "gemelle" }, { abilita_id: "3", legame: "diverse" }]) as string, /due volte/);
   assert.match(testoAccettata("lavoro", { nome: "Trappola", pg: "Eric", nate: [{ nome: "Ingegneria" }] }), /è nata «Ingegneria»/);
+});
+
+test("l'ambizione si legge: una riga, il dettaglio, e quanta forza dare (D708)", () => {
+  const p = { pezzo_id: 1, nome: "Lama", manca: false, forza: 60, massima: 600, tetto: 60, si_abbassa: true, difficolta: 72, riesce: 80 };
+  const s = { rarita_id: 2, rarita: "Non comune", forza: 60, riesce: 80, promesse: [p], si_cambia: true, incognite: [],
+    materiali: [{ oggetto_id: 5, nome: "Ferro", quantita: 2, righe: ["Danno +1"] }] } as unknown as StimaLavoro;
+  assert.equal(testoStima(s), "Non comune · riesce 80 volte su 100");
+  assert.equal(testoStima({ ...s, promesse: [p, p] }), "Non comune · riescono tutte 80 volte su 100");
+  assert.equal(testoStima({ ...s, rarita: null, riesce: null }), "nessuna rarità");
+  assert.equal(dettaglioStima(s), "Lama: 80 su 100, forza 60\nFerro × 2 porta Danno +1");
+  assert.deepEqual(["", " ", "600", "900", "60,5", "0", "x"].map((v) => forzaScritta(v, 600)), [null, null, null, null, 60.5, undefined, undefined]);
+  // mentre si compone i nomi possono mancare; il resto no
+  const m = { ...bozzaProposta(null), promesse: [promessaNuova(), promessaDa("9")] };
+  const c = corpoStima(m, 1);
+  assert.ok(typeof c === "object" && c.pezzi.length === 2);
+  assert.match(corpoStima({ ...m, promesse: [] }, 1) as string, /una promessa/);
 });

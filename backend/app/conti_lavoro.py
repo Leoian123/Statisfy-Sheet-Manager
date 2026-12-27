@@ -46,11 +46,6 @@ def soglia(g: int) -> float:
     return _r("lavoro_potenza_soglia") * _r("lavoro_potenza_passo") ** (g - 1)
 
 
-def limite(g: int) -> float:
-    """Quanta potenza accoglie un'opera di quell'ambizione: meno della soglia della rarità dopo (A3, D667)."""
-    return _r("lavoro_potenza_soglia") * _r("lavoro_potenza_passo") ** g
-
-
 def gradino_potenza(p: float) -> float:
     """A9: a che gradino sta una potenza, anche fra due."""
     return 1 + math.log(max(p, 1e-9) / _r("lavoro_potenza_soglia"), _r("lavoro_potenza_passo"))
@@ -118,8 +113,8 @@ def fascia(livello: int | None, requisiti) -> float:
     return gradino_livello(max(livello or 1, livello_dei_requisiti(requisiti)))
 
 
-def difficolta(ambizione: int, fascia: float, peso: float | None = None) -> float:
-    """A3 e A21: l'ambizione, più quanto chi userà l'oggetto sta più in basso di lei. `peso` = quanto conta ogni gradino di
+def difficolta(ambizione: float, fascia: float, peso: float | None = None) -> float:
+    """A3 e A21: il gradino a cui le promesse arriverebbero, anche fra due (D708), più quanto chi userà l'oggetto sta più in basso di lei. `peso` = quanto conta ogni gradino di
     sovrappiù per chi lavora (D704); vuoto = quello della regola."""
     return (_r("lavoro_difficolta_base") + _r("lavoro_difficolta_gradino") * ambizione
             + (_r("lavoro_difficolta_fascia") if peso is None else peso) * max(0.0, ambizione - fascia))

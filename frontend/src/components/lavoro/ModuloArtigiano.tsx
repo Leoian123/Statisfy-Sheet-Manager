@@ -6,12 +6,12 @@ import { ModuloProposta } from "./Proposta";
 
 export type BozzaArtigiano = { proposta: BozzaProposta } | { ricetta: BozzaRicetta; progetto: number };
 
-export function ModuloArtigiano({ b, set, dati }: { b: BozzaArtigiano; set: (f: (b: BozzaArtigiano | null) => BozzaArtigiano | null) => void; dati: SezPezzi | null }) {
+export function ModuloArtigiano({ b, pg, set, dati }: { b: BozzaArtigiano; pg: number; set: (f: (b: BozzaArtigiano | null) => BozzaArtigiano | null) => void; dati: SezPezzi | null }) {
   if (!dati) return <p className="small muted">Caricamento…</p>;
   return (
     <div className="stack rq-dec-mod">
       {"proposta" in b ? <>
-        <ModuloProposta master m={b.proposta} set={(p) => set((x) => (x && "proposta" in x ? { proposta: { ...x.proposta, ...p } } : x))} scelte={dati.scelte}
+        <ModuloProposta master pg={pg} m={b.proposta} set={(p) => set((x) => (x && "proposta" in x ? { proposta: { ...x.proposta, ...p } } : x))} scelte={dati.scelte}
           pezzi={dati.pezzi.filter((p) => !p.archiviato).map((p) => ({ id: p.id, nome: p.nome, effetti: p.effetti.map((e) => e.testo) }))} />
         <span className="hint">Accettata, le promesse nuove, le voci nuove e il progetto nascono nel catalogo e il personaggio ne ha il preset.</span>
       </> : <>

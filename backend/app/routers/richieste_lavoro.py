@@ -61,6 +61,12 @@ def progetto(data: LavoroIn, user: User = Depends(current_user), db: Session = D
                  _clean_text(data.motivazione).strip())
 
 
+@router.post("/stima", responses=RISP.forma(RISP.StimaLavoro))
+def stima(data: RL.ContenutoLavoro, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Dove arriverebbe ciò che si sta componendo (D708). Non scrive niente."""
+    return _fai(RL.stima, db, user, data.model_dump(mode="json"))
+
+
 @router.post("/ricette", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def ricetta(data: RicettaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return _apri(db, user, RL.proponi_ricetta, data.pg_id, data.progetto_id, _clean_text(data.motivazione).strip())

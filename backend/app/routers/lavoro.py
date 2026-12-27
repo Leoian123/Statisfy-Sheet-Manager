@@ -12,6 +12,7 @@ Al banco:
   può usare, `bottone` = con la ricetta (D644); il Master sempre. `GET /api/lavori/{id}`;
 - `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro, senza_tirare} e `…/passa` {stop, modo}: chi lavora, o il Master;
 - `POST /api/lavori/{id}/finisci` e `…/annulla`: chi lavora, o il Master;
+- `PUT /api/lavori/{id}/pezzi/{pezzo_id}/forza` {forza}: chi lavora, o il Master, prima del primo pezzo (D708);
 - `PUT /api/lavori/{id}/luogo` {possedimento_id}: solo Master, dove si lavora (D704);
 - `GET`/`PUT /api/catalogo/oggetti/{id}/materiale` {righe}: solo Master, che cosa porta un materiale (D705);
 - `POST /api/lavori/{id}/riprendi` e `…/concludi`: solo Master (D664).
@@ -74,7 +75,6 @@ class ProgettoModifica(Corpo):
     nome: str | None = Nome
     descrizione: str | None = Testo
     oggetto_id: int | None = None
-    rarita_id: int | None = None
     livello_richiesto: int | None = Field(None, ge=1, le=9999)
     quanti: int = Field(1, ge=1, le=PZ.COPIE_MAX)
     deriva_da_id: int | None = None
@@ -90,7 +90,6 @@ class ProgettoModifica(Corpo):
 
 class ProgettoIn(ProgettoModifica):
     nome: str = Field(min_length=1, max_length=120)
-    rarita_id: int
 
 
 class RigaMaterialeIn(Corpo):
@@ -139,6 +138,10 @@ class CominciaIn(Corpo):
     altro: PortatoreIn | None = None
     senza_tirare: bool = False
     copie: list[al_posto.CopiaIn] = Field([], max_length=al_posto.SCELTE_MAX)  # D683: le opere date al posto dei materiali
+
+
+class ForzaIn(Corpo):
+    forza: float | None = Field(gt=0, le=opere.POTENZA_MAX, allow_inf_nan=False)  # vuota = tutta quella che sa dare
 
 
 class PassaIn(Corpo):
@@ -360,6 +363,14 @@ def comincia(lavoro_id: int, pezzo_id: int, data: CominciaIn, user: User = Depen
     _fai(LV.comincia, db, r, pezzo_id, altro=altro, senza_tirare=data.senza_tirare, utente=user.id, note=note,
          copie=data.copie)
     return _esito(db, user, r, note)
+
+
+@router.put("/{lavoro_id}/pezzi/{pezzo_id}/forza", responses=RISP.forma(RISP.LavoroEsito))
+def forza(lavoro_id: int, pezzo_id: int, data: ForzaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _suo(db, user, lavoro_id)
+    _padrone(db, user, r)
+    _fai(LV.imposta_forza, db, r, pezzo_id, data.forza)
+    return _esito(db, user, r, [])
 
 
 @router.post("/{lavoro_id}/pezzi/{pezzo_id}/passa", responses=RISP.forma(RISP.LavoroEsito))
