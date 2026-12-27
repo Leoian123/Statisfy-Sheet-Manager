@@ -4387,6 +4387,8 @@ Realizza **D718**, con D660, D665, D666 e D671; usa D6, D119, D644, D682, D688, 
 
 ## D719-T — Il libro aperto
 
+> **Confermata da D722.** Dare via la copia è una via d'uscita anche quando la trappola trattiene: non è più da confermare.
+
 Realizza **D719**; usa D66, D228, D354, D469, D702-T, D703-T, D714-T, D716-T. Revisione `0181`: `libro_aperto` (una riga per portatore: l'oggetto, la copia, l'abilità, i secondi letti) e
 `libro_aperto_colpo` (gli status che l'hanno già colpito).
 
@@ -4428,3 +4430,20 @@ Realizza **D721**, con D653, D714. Un valore nuovo in `catalogo.FLAGS`; nessuna 
 - **«In cambio» è l'altro lato dell'offerta**: oggetti, o i doni del Master e le ricette. Un'offerta al prezzo è sempre una vendita. Una missione non conta.
 - **Quando si dice.** Un oggetto che non si vende ferma l'offerta quando nasce, come una copia di chi offre. Una copia ferma dell'altro si scopre accettando: chi offre non sa delle copie altrui.
 - *Test.* `tests/test_d721_solo_dono.py`.
+
+---
+
+## D722-T — Il flag `non_si_cede`
+
+Realizza **D722**, con D653, D714, D721; usa D354 e D703. Un valore nuovo in `catalogo.FLAGS`; nessuna revisione.
+
+- **Il flag `non_si_cede` sta dove sta `non_si_vende`** (D721-T): su una passiva che l'oggetto dà, o su uno status messo su una copia. In più, su uno status che l'oggetto dà a chi lo ha: una
+  maledizione può essere anche il legame.
+- **Conta la condizione della concessione** (posseduto, indossato, aperto per studiarlo; il grado di chi lo ha), e solo se è vincolata: il legame parla di chi ha l'oggetto, non dell'oggetto.
+- **Lo legge solo `app/al_posto.py`** (`legate`). `prendi` non fa mai uscire quelle copie, quindi vale da sé per offerte, scambi, pagamenti, scadenze e materiali; `si_separa` lo chiede per
+  «Passa», «Butta» e per cominciare a smontare. Se ci sono altre copie libere, escono quelle.
+- **Non ferma** il Master che sposta o toglie a mano, il bottino, l'uso che consuma, l'oggetto che si rompe, l'annullamento di uno scambio. Toglierselo di dosso si può.
+- **Il giocatore non lo vede scritto dai pulsanti**: lo scopre provando, e il messaggio non dice quale status è (D354).
+- **Da confermare**: «cedere» comprende anche buttarlo, smontarlo e usarlo come materiale, altrimenti il legame si scioglierebbe così. L'alternativa è fermare solo ciò che va a un altro. Costo del
+  cambio: tre controlli da togliere.
+- *Test.* `tests/test_d722_lega_chi_lo_ha.py`.

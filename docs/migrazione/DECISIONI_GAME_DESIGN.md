@@ -7731,6 +7731,8 @@ L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D645
 
 ## D719 — Studiare al tavolo: il libro resta aperto
 
+> **Precisata da D722.** Dare via il libro libera chi è trattenuto, a meno che l'oggetto non leghi chi lo ha.
+
 L'autore (27/12), sui sette punti proposti: «Sì, tutti e sette». Precisa D702, D703 e D714, che valevano solo dentro una routine.
 
 - **Il giocatore apre un oggetto fra le sue cose**, e se vuole dice quale abilità ci studia. Uno alla volta. Un libro non suo glielo apre il Master.
@@ -7760,6 +7762,8 @@ con i pezzi che ci sono; il dono (D653) chiedeva un pezzo nuovo: è D721.
 
 ## D721 — «Non si può vendere» è un pezzo del motore
 
+> **Precisata da D722.** Un oggetto può anche legare chi lo ha: allora non passa nemmeno in dono.
+
 L'autore (27/12), alla domanda se aggiungere al motore il pezzo «non si può vendere»: «Sì, aggiungilo». Precisa D653.
 
 - **Il pezzo sta sull'oggetto**: una passiva che l'oggetto dà, e allora vale per tutte le sue copie; oppure uno status messo su una copia, e allora vale per quella finché lo status c'è.
@@ -7767,3 +7771,16 @@ L'autore (27/12), alla domanda se aggiungere al motore il pezzo «non si può ve
 - **Il dono passa**, da chiunque e verso chiunque. Chi la riceve ha una cosa con lo stesso vincolo.
 - **Vale per tutti**, PNG e Master compresi. Il Master può togliere la passiva o lo status.
 - Quale oggetto lo porti, e con che nome, lo scrive il Master nel catalogo.
+
+---
+
+## D722 — Un oggetto può legare chi lo ha, che non può cederlo
+
+L'autore (27/12), alla domanda se dare via il libro libera chi è trattenuto (D719): «Sì, lascia così ma metti anche la possibilità che un oggetto leghi il suo portatore e che
+questo non possa cederlo». Conferma D719; è il vincolo di D721 più stretto.
+
+- **Dare via un libro che trattiene libera chi lo leggeva.** Se una trappola non deve lasciare questa via d'uscita, il suo oggetto lega anche chi lo ha.
+- **Chi ha un oggetto che lo lega non può cederlo**, né venduto né in dono.
+- **Lo dice l'oggetto**, per tutte le sue copie, o uno status messo su una copia, per quella. Come ogni cosa che un oggetto dà, può valere solo mentre lo si indossa, o solo sotto un
+  certo grado.
+- **Finisce quando finisce ciò che lega**: lo status scade o viene tolto. Il Master può sempre spostare l'oggetto.

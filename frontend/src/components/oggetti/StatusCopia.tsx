@@ -52,7 +52,7 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
     return () => { vivo = false; };
   }, []);
   // prima quelli che da una copia fanno qualcosa
-  const daCopia = (s: Def) => [...s.concessioni, ...s.concessioni_ereditate].some((c) => c.vale_se) || !!s.soglia || !!s.alla_scadenza || ["rotto", "non_si_vende"].some((f) => s.flags.includes(f));
+  const daCopia = (s: Def) => [...s.concessioni, ...s.concessioni_ereditate].some((c) => c.vale_se) || !!s.soglia || !!s.alla_scadenza || ["rotto", "non_si_vende", "non_si_cede"].some((f) => s.flags.includes(f));
   const opzioni = useMemo(() => (defs ?? []).map((s) => ({ value: String(s.id), nome: s.nome, dettaglio: s.descrizione || undefined, gruppo: daCopia(s) ? "Fanno qualcosa da un oggetto" : "Gli altri" }))
     .sort((a, b) => a.gruppo.localeCompare(b.gruppo) || a.nome.localeCompare(b.nome, "it")), [defs]);
   const def = defs?.find((s) => String(s.id) === status);

@@ -316,6 +316,14 @@ def voci_che_danno(db: Session, abilita_ids: Iterable[int]) -> set[int]:
                                                              Concessione.oggetto_id.in_(list(abilita_ids)))))
 
 
+def finche_ha(db: Session, p: Portatore, oggetto_ids: Iterable[int]) -> list[tuple[int, str | None]]:
+    """Le voci del catalogo che danno una di quelle cose a chi le ha, finché le ha: [(la voce, in quale stato)]. Conta la
+    condizione sul grado del portatore (D703, D722)."""
+    return [(c.fonte_id, c.vale_se) for c in db.scalars(select(Concessione).where(
+        Concessione.fonte_id.is_not(None), Concessione.vincolata, Concessione.oggetto_id.in_(list(oggetto_ids))))
+        if vale_per_grado(db, p, c)]
+
+
 def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
     """La fonte fuori dal catalogo di quel tipo e con quell'id (D264), per `imposta` e `aggiungi_bonus`."""
     f = _fonti_registrate().get(tipo)

@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import gesto as G
-from .. import oggetti, presenti, registro
+from .. import al_posto, oggetti, presenti, registro
 from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -93,6 +93,12 @@ def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db:
     return {"character": save(db, c, user), "note": note}
 
 
+def _si_separa(db: Session, user: User, istanza_id: int) -> None:
+    """D722: chi ha un oggetto che lo lega non lo passa e non lo butta; il Master sì."""
+    if user.role != "master":
+        _fai(al_posto.si_separa, db, istanza_id)
+
+
 def _mano(user: User) -> registro.Causa:
     """D609: chi passa o butta dalla scheda, il giocatore o il Master."""
     return registro.Causa("master" if user.role == "master" else "giocatore", autore_id=user.id)
@@ -136,6 +142,7 @@ def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(cur
     verso = db.get(Character, data.pg_id)
     if verso is None:
         raise HTTPException(404, "Personaggio non trovato.")
+    _si_separa(db, user, istanza_id)
     note: list[str] = []
     arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note, causa=_mano(user))
     nome = arrivata.oggetto.voce.nome
@@ -155,6 +162,7 @@ def butta(char_id: int, istanza_id: int, data: ButtaIn | None = None, user: User
     dall'inventario, e con lui ciò che dava (D164)."""
     c = pg_visibile(db, user, char_id)
     _sua(db, c, istanza_id)
+    _si_separa(db, user, istanza_id)
     note: list[str] = []
     _fai(oggetti.togli, db, istanza_id, (data or ButtaIn()).quantita, note=note, causa=_mano(user))
     return {"character": save(db, c, user), "note": note}

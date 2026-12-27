@@ -30,11 +30,12 @@ from decimal import Decimal
 from fractions import Fraction
 from math import ceil, floor
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import oggetti, registro
+from . import al_posto, oggetti, registro
 from . import portatore as PT
-from .models import Oggetto
+from .models import Oggetto, OggettoIstanza
 
 # chi è sfavorito dall'arrotondamento: chi agisce (D605)
 PAGA, INCASSA = "paga", "incassa"
@@ -135,11 +136,17 @@ def unita(vv: list[Valuta]) -> Fraction | None:
 
 
 def _borsa(db: Session, p: PT.Portatore | None) -> dict[int, int] | None:
-    """Quante copie di ogni oggetto ha un portatore; vuoto (None) per il mondo, che ha ogni moneta in corso."""
+    """Quante copie di ogni oggetto un portatore può dare (D722: quelle che lo legano no); vuoto (None) per il mondo, che ha ogni moneta in corso."""
     if p is None:
         return None
     pid = PT.corpo(p).portatore_id
-    return {o: n for (_, o), n in registro.borse(db, pid).items()}
+    borsa = {o: n for (_, o), n in registro.borse(db, pid).items()}
+    sue = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == pid)))
+    ferme = al_posto.legate(db, p, sue)
+    for i in sue:
+        if i.id in ferme:
+            borsa[i.oggetto_id] -= i.quantita
+    return borsa
 
 
 def _ha(borsa: dict[int, int] | None, v: Valuta) -> int | None:
@@ -269,9 +276,9 @@ def _muovi(db: Session, da: PT.Portatore | None, verso: PT.Portatore | None, ogg
     if da is None:
         oggetti.dai(db, PT.corpo(verso), oggetto_id, n, causa=causa, note=note)
     elif verso is None:
-        oggetti.togli_quantita(db, da, oggetto_id, n, causa=causa, note=note)
+        al_posto.togli(db, da, oggetto_id, n, causa=causa, note=note)
     else:
-        oggetti.sposta_quantita(db, da, verso, oggetto_id, n, causa=causa, note=note)
+        al_posto.sposta(db, da, verso, oggetto_id, n, aiuta=False, causa=causa, note=note)
 
 
 def paga(db: Session, da: PT.Portatore | None, verso: PT.Portatore | None, importo, *, causa: registro.Causa,

@@ -15,6 +15,7 @@ niente) o rifiuta; chi la fa la ritira.
 - **Le ricette** (D691): chi sa una ricetta la mette fra i doni di un'offerta, a un PG o a un PNG, e continua a saperla; non
   serve il Master. Se quando si accetta non la sa più, o chi la riceve la sa già, l'offerta non si accetta.
 - **Ciò che si dona e non si vende** (D721) passa solo se chi lo dà non riceve nulla: né oggetti né doni.
+- **Ciò che lega chi lo ha** (D722) non passa nemmeno in dono.
 - **Rimanda** (D554): il destinatario ci pensa; l'offerta resta aperta, con l'ora in cui è stata rimandata.
 - **Al prezzo** (D619): l'offerta non scrive le monete; il conguaglio lo calcola il programma, e accettarla è eseguire
   lo scambio (app/scambi.py). Solo oggetti: niente doni né missione.
@@ -214,6 +215,8 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
                 raise OffertaNonValida(al_posto.non_si_vende(db, v.oggetto_id))
             if v.lato == "dai" and not v.dal_catalogo and (no := al_posto.vieta_vendita(db, da, v.oggetto_id, v.quantita)):
                 raise OffertaNonValida(no)
+        if v.lato == "dai" and not v.dal_catalogo and (no := al_posto.vieta_cessione(db, da, v.oggetto_id, v.quantita)):
+            raise OffertaNonValida(no)  # D722: nemmeno in dono
         if v.lato == "dai" and not v.dal_catalogo and _ha(db, da, v.oggetto_id) < v.quantita:
             raise OffertaNonValida(al_posto.manca(db, da, v.oggetto_id, v.quantita))
     o = Offerta(da_portatore_id=da.portatore_id, a_portatore_id=a.portatore_id,

@@ -593,6 +593,8 @@ def _apre(db: Session, chi: Portatore, progetto_id: int, istanza_id: int | None,
             raise LavoroNonValido(f"«{ist.oggetto.voce.nome}» non ha niente da aggiustare con «{pr['nome']}».")
         if q.smonta and ist.oggetto_id in {o.voce_id for o in oggetti.oggetti_valuta(db)}:
             raise LavoroNonValido("Una moneta non si smonta.")
+        if q.smonta:
+            al_posto.si_separa(db, ist.id)  # D722; a lavoro cominciato non si guarda più
         if bottone and not eccezione and not q.smonta and oggetti.rotta(db, ist.id):
             raise LavoroNonValido(f"«{ist.oggetto.voce.nome}» è rotto: si aggiusta a mano, e può andare perso (D716).")
         if db.scalar(select(Lavoro.id).where(Lavoro.istanza_id == istanza_id, Lavoro.stato.in_((IN_CORSO, DA_CONFERMARE)))):

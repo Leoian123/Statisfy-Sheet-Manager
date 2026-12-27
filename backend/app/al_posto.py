@@ -11,6 +11,9 @@ e i pagamenti a scadenza, e chiunque altro chieda a un portatore un oggetto del 
 **Ciò che si dona e non si vende** (D721): il flag `non_si_vende` sta su una passiva che l'oggetto concede (vale per tutte le sue
 copie) o su uno status messo su una copia (vale per quella). In uno scambio, `vende`, quelle copie non passano; in un dono sì.
 
+**Ciò che lega chi lo ha** (D722): il flag `non_si_cede`, negli stessi posti e anche su uno status che l'oggetto dà a chi lo ha.
+Quelle copie non passano mai per volontà di chi le ha: `prendi` non le conta, `si_separa` le rifiuta.
+
 Sta sopra app/oggetti.py. Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
@@ -23,12 +26,13 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, catena, concessioni, oggetti, registro
 from . import lettura_opere as LO
+from . import libro_aperto as LA
 from . import portatore as PT
 from . import status_copia as SC
 from .models import OggettoIstanza, Opera, Voce
 
 SCELTE_MAX = 200
-NON_SI_VENDE = "non_si_vende"
+NON_SI_VENDE, NON_SI_CEDE = "non_si_vende", "non_si_cede"
 
 
 class CopiaIn(BaseModel):
@@ -119,6 +123,48 @@ def vieta_vendita(db: Session, p: PT.Portatore, oggetto_id: int, n: int) -> str 
     return None
 
 
+def legate(db: Session, p: PT.Portatore, copie: Iterable[OggettoIstanza]) -> set[int]:
+    """Le copie che legano `p`, che le ha (D722): per uno status che hanno addosso, o per ciò che danno a chi le ha così
+    (possedute, indossate, aperte) e con i gradi che ha."""
+    copie, con = list(copie), SC.con_flag(db, NON_SI_CEDE)
+    if not con or not copie:
+        return set()
+    p, genitori = PT.corpo(p), catena.genitori(db)
+    danno: dict[int, set[str | None]] = {}
+    for voce, stato in concessioni.finche_ha(db, p, con):
+        danno.setdefault(voce, set()).add(stato)
+    aperto = LA.di(db, p.portatore_id)
+    sopra, out = SC.di(db, [i.id for i in copie]), set()
+    for i in copie:
+        suoi = {a for r in sopra.get(i.id, []) for a in catena.catena_di(genitori, r.status_id)}
+        stati = {SC.POSSEDUTO} | ({SC.INDOSSATO} if i.alternativa is not None else set()) \
+            | ({SC.STUDIATO} if aperto is not None and aperto.copia_id == i.id else set())
+        if suoi & con or any(danno.get(v, set()) & stati for v in {i.oggetto_id, *suoi}):
+            out.add(i.id)
+    return out
+
+
+def _legato(p: PT.Portatore, nome: str) -> str:
+    return f"{p.name} non riesce a separarsi da «{nome}»."  # non dice perché: uno status nascosto resta nascosto (D354)
+
+
+def si_separa(db: Session, istanza_id: int) -> None:
+    """Errore se quella copia lega chi la ha (D722)."""
+    ist = oggetti.istanza_esistente(db, istanza_id)
+    p = oggetti.portatore_di(db, ist)
+    if legate(db, p, [ist]):
+        raise oggetti.OggettoNonValido(_legato(p, ist.oggetto.voce.nome))
+
+
+def vieta_cessione(db: Session, p: PT.Portatore, oggetto_id: int, n: int) -> str | None:
+    """Perché `p` non può dare `n` copie comuni, nemmeno in dono: ne ha abbastanza, ma alcune lo legano (D722). Vuoto = si può,
+    o non le ha (lo dice chi chiama)."""
+    copie = oggetti.copie_di(db, p, oggetto_id)
+    ferme = legate(db, p, copie)
+    libere = sum(i.quantita for i in copie if i.id not in ferme)
+    return _legato(p, catalogo.nome(db, oggetto_id)) if ferme and libere < n <= sum(i.quantita for i in copie) else None
+
+
 def scelte(db: Session, p: PT.Portatore, oggetto_id: int, n: int,
            copie: Iterable[CopiaIn]) -> list[tuple[OggettoIstanza, int]]:
     """Le copie scelte, controllate: di `p`, dell'oggetto giusto o di un'opera nata da quello, non più di quante ne ha
@@ -149,22 +195,22 @@ def prendi(db: Session, p: PT.Portatore, oggetto_id: int, n: int, copie: Iterabl
            aiuta: bool = True, vende: bool = False) -> list[tuple[OggettoIstanza, int]]:
     """**Da quali copie esce «`n` × un oggetto»**, e quante da ciascuna: quelle scelte, poi le comuni, come le sceglie
     `oggetti`. Se non bastano, errore; con `aiuta` il messaggio dice se ci sono opere da scegliere (solo se lo legge chi
-    decide per `p`). Con `vende` (in cambio si riceve qualcosa) le copie che si possono solo donare non escono (D721).
-    Non muove nulla."""
+    decide per `p`). Con `vende` (in cambio si riceve qualcosa) le copie che si possono solo donare non escono (D721). Quelle
+    che lo legano non escono mai (D722). Non muove nulla."""
     out = scelte(db, p, oggetto_id, n, copie)
+    if ferme := legate(db, p, [i for i, _ in out]):
+        raise oggetti.OggettoNonValido(_legato(p, next(i.oggetto.voce.nome for i, _ in out if i.id in ferme)))
     if vende and (ferme := trattenute(db, [i for i, _ in out])):
         raise oggetti.OggettoNonValido(non_si_vende(db, next(i.oggetto_id for i, _ in out if i.id in ferme)))
     gia = {i.id: q for i, q in out}
     resta = n - sum(gia.values())
     if resta <= 0:
         return out
-    impegnate = dict(gia)
-    if vende:
-        if perche := vieta_vendita(db, p, oggetto_id, resta):
-            raise oggetti.OggettoNonValido(perche)
-        sue = oggetti.copie_di(db, p, oggetto_id)
-        ferme = trattenute(db, sue)
-        impegnate.update({i.id: i.quantita for i in sue if i.id in ferme})
+    if perche := vieta_cessione(db, p, oggetto_id, resta) or (vieta_vendita(db, p, oggetto_id, resta) if vende else None):
+        raise oggetti.OggettoNonValido(perche)
+    sue = oggetti.copie_di(db, p, oggetto_id)
+    ferme = legate(db, p, sue) | (trattenute(db, sue) if vende else set())
+    impegnate = gia | {i.id: i.quantita for i in sue if i.id in ferme}
     try:
         comuni = oggetti._giro(db, p, oggetto_id, resta, impegnate)
     except oggetti.OggettoNonValido as e:

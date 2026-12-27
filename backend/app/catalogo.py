@@ -136,6 +136,8 @@ FLAGS = {
     # D721: su uno status messo su una copia, o su una passiva che un oggetto concede. Letto da app/al_posto.py
     "non_si_vende": "Su un oggetto (uno status messo sopra, o una passiva che l'oggetto dà): non si vende e non si baratta, si può "
                     "solo donare (D721)",
+    "non_si_cede": "Su un oggetto (uno status messo sopra, o una passiva o uno status che l'oggetto dà): lega chi lo ha, che non può "
+                   "separarsene (D722)",
     # D703: letto da app/recupero.py
     "trattiene": "Chi lo porta non può smettere: «Fermati se…» della sua routine non vale (D703)",
     # D717: letto da engine.add_status; a mano decide il Master (D53)
@@ -507,7 +509,7 @@ FLAG_PER_TIPO = {
     "categoria_oggetto": ("giro",),  # D607 (app/mercato.py)
     # sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112); `nucleo_magico` (D398) su una skill
     "abilita": ("incantatore", "nucleo_magico", "frazionamento", "reazione_improvvisata", "ubiquita",
-                "fusione_ampia", "non_si_vende",
+                "fusione_ampia", "non_si_vende", "non_si_cede",
                 *COMPORTAMENTI_ABILITA),
     "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)
     # D329–D332 (app/organizzazioni.py)

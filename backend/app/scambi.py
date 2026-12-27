@@ -222,6 +222,8 @@ def anteprima(db: Session, pr: Proposta, *, monete: dict[int, int] | None = None
         if not v.dal_catalogo and oggetti.quante(db, chi, v.oggetto_id) < v.quantita:
             aiuto = al_posto.suggerimento(db, chi, v.oggetto_id) if legge and not v.copie and OF._decide(legge, chi) else ""
             an.impedisce.append(f"{chi.name} non ha {v.quantita} × «{nome}».{aiuto}")
+        elif not v.dal_catalogo and not v.copie and (lega := al_posto.vieta_cessione(db, chi, v.oggetto_id, v.quantita)):
+            an.impedisce.append(lega)  # D722; una copia scelta la rifiuta `al_posto.prendi`
         elif not v.dal_catalogo:  # D721: le copie scelte, o quelle comuni
             ferme = al_posto.trattenute(db, [oggetti.istanza(db, c.istanza_id) for c in v.copie])
             if perche := al_posto.non_si_vende(db, v.oggetto_id) if ferme else \
