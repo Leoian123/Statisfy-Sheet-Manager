@@ -4025,6 +4025,20 @@ Realizza **D698**; usa D112, D113 e D448. Revisione `0166`: `abilita.dona_id`, s
 
 ---
 
+## D699-T — Che cosa insegna un oggetto
+
+Realizza **D699**; usa D66, D695-T e D682. Revisione `0167`: tabella `oggetto_insegna` (oggetto, abilità, grado massimo) e, su
+`routine_esito`, `stop_oggetto_id` e `stop_grado`.
+
+- **È una riga del catalogo**, come i requisiti: si esporta con l'oggetto e un'opera la copia dalla sua base. Solo abilità che salgono di grado.
+- **Si guarda all'inizio del blocco**: il progresso arriva dopo il salto, quindi dentro un blocco un manuale non finisce. Se è finito il blocco è riposo.
+- **Basta un passo con un manuale finito e si ferma tutta la routine**, come per le altre condizioni di stop.
+- **La richiesta di progresso dice con quali oggetti** la routine ha usato ogni abilità, e fino a che grado la insegnano.
+- *Limite.* Un salto lungo si vive tutto con il grado di partenza: il limite si vede dal salto dopo.
+- *Test.* `tests/test_d699_manuale.py`, `frontend/tests/routine.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

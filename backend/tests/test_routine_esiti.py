@@ -9,7 +9,7 @@ from app import risorse
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Innesco, RoutineEsito
-from test_d541_recupero import ORA, _decidi, _presente, _routine
+from test_d541_recupero import ORA, _decidi, _orologio, _presente, _routine
 from test_presenti import ERIC, GIORNO, KELVIN, _ok, passa
 from test_routine_modello import R, _hp
 
@@ -110,12 +110,19 @@ def test_chi_e_indietro_non_legge_un_blocco_che_per_lui_non_e_successo(client, m
     _salta(client, master, p0 + GIORNO)  # Kelvin è avanti di un giorno, Eric è fermo a p0
     (v,) = _voci(client, p2, p0, p0 + GIORNO, pg_id=ERIC)
     assert v["stato"] != "vissuta" and v["quando"] == "futuro" and "esito" not in v
+    # il Master, che guarda dall'ora del mondo, lo legge già vissuto: una volta sola
+    assert _orologio() < v["fine"]
+    (v,) = _voci(client, master, p0, p0 + GIORNO)
+    assert v["stato"] == "vissuta" and "esito" in v
 
 
 def test_un_blocco_vissuto_in_due_salti_ha_due_esiti(client, master):
     p0 = _presente()
     _routine(client, master, [{"durata_s": ORA}], durata_s=4 * ORA)
     _salta(client, master, p0 + 3 * ORA)
+    # vissuto a metà: la prima parte ha un esito, e il blocco è ancora in programma
+    assert [v["stato"] == "vissuta" for v in _voci(client, master, p0, p0 + GIORNO)].count(True) == 1
+    assert len(_voci(client, master, p0, p0 + GIORNO)) == 2
     _salta(client, master, p0 + GIORNO)
     voci = [v for v in _voci(client, master, p0, p0 + GIORNO, pg_id=KELVIN)]
     assert [(v["ora"], v["fine"], v["esito"]["giri"]) for v in voci] == [

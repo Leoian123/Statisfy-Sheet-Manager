@@ -20,6 +20,7 @@ class PassoRoutine(Forma):
     oggetto: str | None
     durata_s: int | None
     testo: str
+    finito: str | None = campo("D699: perché l'oggetto non gli insegna più niente; la routine si ferma")
 
 
 class StopRoutine(Forma):

@@ -710,3 +710,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D696 | Di una singola promessa si diventa maestri | [game design](DECISIONI_GAME_DESIGN.md) + D696-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D697 | Un'abilità occupa il posto che vale, chiunque la metta | [game design](DECISIONI_GAME_DESIGN.md) + D697-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D698 | Al X la promessa ha la firma del suo maestro | [game design](DECISIONI_GAME_DESIGN.md) + D698-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D699 | Un manuale insegna fino a un grado, poi è finito | [game design](DECISIONI_GAME_DESIGN.md) + D699-T ([tecniche](DECISIONI_TECNICHE.md)) |

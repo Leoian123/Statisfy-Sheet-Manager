@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, righeEsito, stopNuovo, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
+import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, righeEsito, stopNuovo, testoFonti, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
 
 const ORA = 3600, GIORNO = 86400;
 const studio: CorpoRoutine = { nome: "Studio", contesto_id: 4, stop: [{ risorsa_id: 2, sotto_pct: 40 }],
@@ -69,4 +69,13 @@ test("D695: l'esito si legge una riga per cosa, con le risorse arrotondate e lo 
   assert.match(r[0], /^Studio: 1 giro intero, .* di passi\.$/);
   assert.deepEqual(r.slice(1), ["«Vis»: 3 volte.", "MP: spesi 12,5, da 40 a 30,3.", "HP: da 5 a 8.", "Si è fermata: MP sotto il 40%."]);
   assert.equal(righeEsito({ ...e, usi: [], risorse: [], stop: null, vissuto_s: 0, giri: 0 })[0], "Studio: 0 giri interi.");
+});
+
+test("D699: il manuale finito e con che cosa ha studiato", () => {
+  const stop = { nome: "Manuale", risorsa_id: null, sotto_pct: null, oggetto_id: 9, grado: 3 };
+  const e = { id: 1, giri: 0, vissuto_s: 0, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop };
+  assert.equal(righeEsito(e)[1], "Si è fermata: «Manuale» è finito, insegna fino al grado III.");
+  assert.equal(testoFonti([{ nome: "Manuale", grado_max: 3 }, { nome: "Quaderno", grado_max: null }]),
+    "con «Manuale», che insegna fino al grado III; con «Quaderno»");
+  assert.equal(testoFonti(undefined), "");
 });

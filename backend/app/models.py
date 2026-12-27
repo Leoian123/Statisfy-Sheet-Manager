@@ -1418,6 +1418,17 @@ class OggettoRequisito(Base):
     valore: Mapped[float] = mapped_column(Float, nullable=False)
 
 
+class OggettoInsegna(Base):
+    """**Che cosa insegna un oggetto** (D699, revisione 0167): un'abilità e il grado a cui l'oggetto, per chi lo studia, è
+    finito. È del catalogo: vale per ogni copia e per chiunque. Nessuna riga = non detto. La scrive solo
+    app/oggetto_insegna_editor.py (e app/oggetti.py la copia su un'opera)."""
+    __tablename__ = "oggetto_insegna"
+    __table_args__ = (CheckConstraint("grado_max >= 1", name="grado_max"),)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    grado_max: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 _MODI_PARTE = ("aggiunge", "sostituisce")
 
 
@@ -4440,6 +4451,7 @@ class RoutineEsito(Base):
         CheckConstraint("inizio >= 0 AND fine > inizio", name="periodo"),
         CheckConstraint("giri >= 0 AND vissuto_s >= 0", name="quanto"),
         CheckConstraint("(stop_risorsa_id IS NULL) = (stop_pct IS NULL)", name="stop"),
+        CheckConstraint("(stop_oggetto_id IS NULL) = (stop_grado IS NULL)", name="stop_oggetto"),
         Index("ix_routine_esito_pg_id_inizio", "pg_id", "inizio"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -4459,6 +4471,10 @@ class RoutineEsito(Base):
     stop_risorsa_id: Mapped[int | None] = mapped_column(ForeignKey("risorsa.voce_id"), nullable=True, default=None,
                                                         index=True)
     stop_pct: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D699 (revisione 0167): l'oggetto finito che l'ha fermata, e il grado a cui finiva allora
+    stop_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
+                                                        index=True)
+    stop_grado: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     avvisi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     usi: Mapped[list["RoutineEsitoUso"]] = relationship(order_by="RoutineEsitoUso.abilita_id",
                                                         cascade="all, delete-orphan", passive_deletes=True)

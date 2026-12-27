@@ -37,12 +37,13 @@ import { regolaTesto } from "../lib/vocabolari";
 import { lavoroApi, type ContestoLavoro, type SezPezzi } from "../api/lavoro";
 import { bozzaProposta, bozzaRicetta, corpoProposta, corpoRicetta, testoAccettata, type ContenutoLavoro, type ContenutoRicetta } from "../lib/lavoro";
 import { ModuloArtigiano, type BozzaArtigiano } from "./lavoro/ModuloArtigiano";
-import { bozzaRoutine, corpoRoutine, type BozzaRoutine, type ContenutoRoutine } from "../lib/routine";
+import { bozzaRoutine, corpoRoutine, testoFonti, type BozzaRoutine, type ContenutoRoutine } from "../lib/routine";
 import { ModuloRoutine, RigheRoutine, useScelteRoutine } from "./routine/ModuloRoutine";
 
 /** D541: il contenuto di una richiesta «progresso_routine» (app/recupero.py, ContenutoProgresso). */
 type ContenutoProgresso = { pg_id: number; da: number; a: number;
-  righe: { istanza_id: number; abilita_id: number; nome?: string; usi: number; punti: number | null }[] };
+  righe: { istanza_id: number; abilita_id: number; nome?: string; usi: number; punti: number | null;
+    fonti?: { oggetto_id: number; nome: string; grado_max: number | null }[] }[] };
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 
@@ -262,7 +263,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {combinazione && <RigheCombinazione c={(t.contenuto ?? {}) as unknown as ContenutoCombinazione} cat={statusCat} />}
         {progresso && ((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.map((x) => (
-          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.punti != null ? ` · ${x.punti} punti` : ""}</span>
+          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}{x.punti != null ? ` · ${x.punti} punti` : ""}</span>
         ))}
         {routine && <RigheRoutine c={t.contenuto as unknown as ContenutoRoutine} scelte={scelteRt} />}
         {improvvisato && defImp && <>
@@ -363,7 +364,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           {modifica && progresso && moduloP && (
             <div className="stack rq-dec-mod">
               {moduloP.righe.map((x, i) => (
-                <div key={x.istanza_id} className="field"><label className="label" htmlFor={`rq-dec-p${i}`}>{x.nome || "Abilità"} ({x.usi} usi): punti di progresso</label>
+                <div key={x.istanza_id} className="field"><label className="label" htmlFor={`rq-dec-p${i}`}>{x.nome || "Abilità"} ({x.usi} usi{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}): punti di progresso</label>
                   <input className="input num" id={`rq-dec-p${i}`} inputMode="decimal" value={x.punti ?? ""}
                     onChange={(e) => { const v = e.target.value.trim().replace(",", "."); const n = v === "" ? null : Number(v);
                       setModuloP({ ...moduloP, righe: moduloP.righe.map((y, j) => j === i ? { ...y, punti: n != null && Number.isFinite(n) ? n : y.punti } : y) }); }} /></div>

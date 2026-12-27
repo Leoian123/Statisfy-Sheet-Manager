@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from . import calendario as CAL
 from . import catalogo
+from . import routine as R
 from . import visione as V
 from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, RoutineEsitoRisorsa, RoutineEsitoUso,
                      Ticket)
@@ -31,6 +32,7 @@ def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: 
     riga = RoutineEsito(pg_id=pg.id, routine_id=r.id, innesco_id=r.innesco_id, nome=r.nome, contesto_id=r.contesto_id,
                         inizio=inizio, fine=fine, giri=e["giri"], vissuto_s=min(e["vissuto"], fine - inizio),
                         stop_risorsa_id=stop.get("risorsa_id"), stop_pct=stop.get("sotto_pct"),
+                        stop_oggetto_id=stop.get("oggetto_id"), stop_grado=stop.get("grado"),
                         # lo stop è già un dato suo: il suo avviso sarebbe un doppione
                         avvisi=[a for a in e["avvisi"] if not (stop and a.endswith(stop["testo"]))])
     volte: dict[int, int] = {}
@@ -45,14 +47,9 @@ def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: 
     return riga
 
 
-def _suo(lettore, e: RoutineEsito) -> bool:
-    oss = getattr(lettore, "oss", None)
-    return bool(getattr(lettore, "master", False)) or (isinstance(oss, Character) and oss.id == e.pg_id)
-
-
 def _legge(db: Session, lettore, e: RoutineEsito, adesso: int) -> int:
     """Il grado con cui chi guarda conosce l'esito (la scala della visione)."""
-    if _suo(lettore, e):
+    if R.e_suo(lettore, e.pg_id):
         return V.INTERO
     i = db.get(Innesco, e.innesco_id) if e.innesco_id is not None else None
     return lettore.grado(i) if i is not None and e.fine <= adesso else V.NULLA
@@ -74,8 +71,9 @@ def api(db: Session, e: RoutineEsito, *, suo: bool) -> dict:
            "usi": [{"abilita_id": u.abilita_id, "nome": nome(u.abilita_id), "volte": u.volte} for u in e.usi],
            "risorse": [{"risorsa_id": x.risorsa_id, "nome": nome(x.risorsa_id), "spesa": x.spesa, "prima": x.prima,
                         "dopo": x.dopo} for x in e.risorse],
-           "stop": None if e.stop_risorsa_id is None else
-           {"risorsa_id": e.stop_risorsa_id, "nome": nome(e.stop_risorsa_id), "sotto_pct": e.stop_pct}}
+           "stop": None if e.stop_risorsa_id is None and e.stop_oggetto_id is None else
+           {"nome": nome(e.stop_risorsa_id or e.stop_oggetto_id), "risorsa_id": e.stop_risorsa_id,
+            "sotto_pct": e.stop_pct, "oggetto_id": e.stop_oggetto_id, "grado": e.stop_grado}}
     if suo:
         out |= {"avvisi": list(e.avvisi), "progresso": _progresso(db, e)}
     return out
@@ -95,7 +93,7 @@ def _voci(db: Session, f: CAL.Finestra, lettore) -> list[dict]:
                      entita=[{"tipo": "pg", "id": pg.id, "nome": pg.name}])
         v["chiave"] = f"esito_routine:{e.id}:{e.inizio}"  # un blocco vissuto in due salti dà due voci
         if g >= V.INTERO:
-            v["esito"] = api(db, e, suo=_suo(lettore, e))
+            v["esito"] = api(db, e, suo=R.e_suo(lettore, e.pg_id))
         out.append(v)
     return out
 

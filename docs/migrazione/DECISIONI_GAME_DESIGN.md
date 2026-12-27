@@ -3668,6 +3668,7 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 
 > **Precisata da D693.** Conta anche l'uso di un'abilità senza meccanica.
 > **Precisata da D695.** L'esito resta nel calendario; sapere della routine non è sapere com'è andata.
+> **Precisata da D699.** Un manuale insegna fino a un grado, poi è finito.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -7356,5 +7357,18 @@ Precisa D448, D648 e D670.
 - **L'effetto è di chi porta l'oggetto; saperlo mettere è solo del maestro.** Non passa con la ricetta né insegnandola.
 - **È il dono di D648, e non è solo del X**: anche la passiva di un talento o di una classe può dare qualcosa agli oggetti che si creano (D112). Si
   aggiunge dopo il limite dell'opera.
+
+---
+
+## D699 — Un manuale insegna fino a un grado, poi è finito
+
+L'autore (27/12), sul passo R-5 delle routine. Alla domanda dove si scrive fin dove arriva un manuale, con la proposta di scriverci
+l'abilità che insegna e il grado massimo: «Sì, sul manuale». Precisa D381.
+
+- **Un oggetto può insegnare**: una o più abilità, ognuna fino a un grado. Lo dice l'oggetto, quindi vale per chiunque lo studi.
+- **Chi ha già l'abilità a quel grado l'ha finito.** Conta il grado suo, non quello che una fonte gli concede.
+- **La routine che studia un manuale finito si ferma**, e dice perché.
+- **Il progresso lo dà sempre il Master** (D66): il limite gli si mostra, e i punti che scrive valgono tutti.
+- **Un oggetto che non lo dice non finisce mai.**
 
 ---

@@ -3121,10 +3121,15 @@ export interface components {
             /** @description alla fine dei passi, con ciò che ha ripreso col tempo */
             dopo: number;
         };
+        /** @description una risorsa sotto una soglia, oppure un oggetto finito (D699) */
         EsitoRoutineStop: {
-            risorsa_id: number;
+            /** @description della risorsa o dell'oggetto */
             nome: string;
-            sotto_pct: number;
+            risorsa_id: number | null;
+            sotto_pct: number | null;
+            oggetto_id: number | null;
+            /** @description il grado fino a cui l'oggetto insegnava */
+            grado: number | null;
         };
         EsitoRoutineUso: {
             abilita_id: number;
@@ -3996,6 +4001,16 @@ export interface components {
             tipo: components["schemas"]["TipoProprietario"];
             id: number | null;
             nome: string;
+        };
+        InsegnaDi: {
+            oggetto_id: number;
+            insegna: components["schemas"]["InsegnaRiga"][];
+        };
+        InsegnaRiga: {
+            abilita_id: number;
+            abilita: string;
+            /** @description chi ha già l'abilità a questo grado ha finito l'oggetto */
+            grado_max: number;
         };
         /**
          * @description Un insight (D88, D91, D92): l'avanzamento che il programma ha dato da solo quando il personaggio ha ricevuto di
@@ -5962,6 +5977,8 @@ export interface components {
             oggetto: string | null;
             durata_s: number | null;
             testo: string;
+            /** @description D699: perché l'oggetto non gli insegna più niente; la routine si ferma */
+            finito: string | null;
         };
         /**
          * @description D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha

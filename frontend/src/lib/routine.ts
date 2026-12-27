@@ -3,6 +3,7 @@
 import type { Risposte } from "../api/generated/tipi";
 import { testoData } from "./calendario.ts";
 import { durataBreve } from "./missioni.ts";
+import { romano } from "./vocabolari.ts";
 
 type Routine = Risposte["Routine"];
 
@@ -122,9 +123,14 @@ export function righeEsito(e: Omit<Risposte["EsitoRoutine"], "avvisi" | "progres
   const righe = [`${e.contesto.nome}: ${e.giri} ${e.giri === 1 ? "giro intero" : "giri interi"}${e.vissuto_s ? `, ${durataBreve(e.vissuto_s)} di passi` : ""}.`];
   for (const u of e.usi) righe.push(`«${u.nome}»: ${u.volte} ${u.volte === 1 ? "volta" : "volte"}.`);
   for (const r of e.risorse) righe.push(`${r.nome}: ${r.spesa ? `spesi ${quanta(r.spesa)}, ` : ""}da ${quanta(r.prima)} a ${quanta(r.dopo)}.`);
-  if (e.stop) righe.push(`Si è fermata: ${e.stop.nome} sotto il ${e.stop.sotto_pct}%.`);
+  if (e.stop) righe.push(e.stop.grado != null ? `Si è fermata: «${e.stop.nome}» è finito, insegna fino al grado ${romano(e.stop.grado)}.`
+    : `Si è fermata: ${e.stop.nome} sotto il ${e.stop.sotto_pct}%.`);
   return righe;
 }
+
+/** D699: con che cosa la routine ha usato l'abilità, e fino a che grado la insegna. Vuoto se senza oggetti. */
+export const testoFonti = (fonti: { nome: string; grado_max: number | null }[] | undefined): string => (fonti ?? [])
+  .map((f) => `con «${f.nome}»${f.grado_max != null ? `, che insegna fino al grado ${romano(f.grado_max)}` : ""}`).join("; ");
 
 export const PROGRESSO_ROUTINE: Record<"in_attesa" | "dato" | "rifiutato", string> = {
   in_attesa: "Il progresso aspetta il Master.", dato: "Il Master ha dato il progresso.", rifiutato: "Il Master non ha dato progresso.",

@@ -1833,6 +1833,36 @@
     }
    }
   },
+  "/api/catalogo/oggetti/{oggetto_id}/insegna": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InsegnaDi"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InsegnaDi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalogo/oggetti/{oggetto_id}/parti": {
    "get": {
     "responses": {
@@ -23370,22 +23400,61 @@
    },
    "EsitoRoutineStop": {
     "properties": {
-     "risorsa_id": {
-      "type": "integer"
-     },
      "nome": {
-      "type": "string"
+      "type": "string",
+      "description": "della risorsa o dell'oggetto"
+     },
+     "risorsa_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "sotto_pct": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "grado": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "il grado fino a cui l'oggetto insegnava"
      }
     },
     "type": "object",
     "required": [
-     "risorsa_id",
      "nome",
-     "sotto_pct"
-    ]
+     "risorsa_id",
+     "sotto_pct",
+     "oggetto_id",
+     "grado"
+    ],
+    "description": "una risorsa sotto una soglia, oppure un oggetto finito (D699)"
    },
    "EsitoRoutineUso": {
     "properties": {
@@ -27191,6 +27260,44 @@
      "tipo",
      "id",
      "nome"
+    ]
+   },
+   "InsegnaDi": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "insegna": {
+      "items": {
+       "$ref": "#/components/schemas/InsegnaRiga"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "insegna"
+    ]
+   },
+   "InsegnaRiga": {
+    "properties": {
+     "abilita_id": {
+      "type": "integer"
+     },
+     "abilita": {
+      "type": "string"
+     },
+     "grado_max": {
+      "type": "integer",
+      "description": "chi ha già l'abilità a questo grado ha finito l'oggetto"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita_id",
+     "abilita",
+     "grado_max"
     ]
    },
    "Insight": {
@@ -36363,6 +36470,17 @@
      },
      "testo": {
       "type": "string"
+     },
+     "finito": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D699: perché l'oggetto non gli insegna più niente; la routine si ferma"
      }
     },
     "type": "object",
@@ -36376,7 +36494,8 @@
      "oggetto_id",
      "oggetto",
      "durata_s",
-     "testo"
+     "testo",
+     "finito"
     ]
    },
    "Percorso": {

@@ -206,4 +206,5 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
 - **R-6 (26/12)**: le schermate. La linguetta «Routine» del personaggio (elenco, modulo, quando si fa, chi prevale, i
   prossimi sette giorni) e la proposta letta e ritoccata dal Master. Scelte 6013–6018. Restano R-3, R-4 e R-5.
 - **R-3 (27/12, D695, revisione 0165)**: l'esito di ogni blocco vissuto, nel calendario, letto per quanto si sa della routine. Scelte 6023–6025.
-  Restano R-4 e R-5.
+- **R-5, prima metà (27/12, D699, revisione 0167)**: il manuale che finisce. Scelte 6030–6032.
+  Restano R-4 e l'altra metà di R-5: il rendimento che cala (l'abitudine).

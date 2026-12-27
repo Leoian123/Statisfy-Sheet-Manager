@@ -68,6 +68,7 @@ function RoutinePg({ pgId }: { pgId: number }) {
                   <span className="small muted">{r.contesto.nome}</span>
                 </div>
                 <span className="small">{testoQuando(r.quando, adesso)}</span>
+                {[...new Set(r.passi.map((p) => p.finito).filter(Boolean))].map((f) => <span key={f} className="small">Non si fa più: {f}.</span>)}
                 {mia === "modifica" ? <Modulo pgId={pgId} master={master} r={r} onFatto={fatto} onChiudi={() => setAperta(null)} />
                   : mia === "quando" ? <Quando r={r} adesso={adesso} onFatto={fatto} onChiudi={() => setAperta(null)} />
                   : <div className="row">

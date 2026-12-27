@@ -80,9 +80,12 @@ class EsitoRoutineRisorsa(Forma):
 
 
 class EsitoRoutineStop(Forma):
-    risorsa_id: int
-    nome: str
-    sotto_pct: int
+    """una risorsa sotto una soglia, oppure un oggetto finito (D699)"""
+    nome: str = campo("della risorsa o dell'oggetto")
+    risorsa_id: int | None
+    sotto_pct: int | None
+    oggetto_id: int | None
+    grado: int | None = campo("il grado fino a cui l'oggetto insegnava")
 
 
 class EsitoRoutineProgresso(Forma):

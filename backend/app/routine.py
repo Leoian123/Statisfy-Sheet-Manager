@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from . import accesso, catalogo, decisioni
 from . import inneschi as IN
+from . import oggetto_insegna as OI
 from .models import (Abilita, Character, Contesto, Creatura, Innesco, Oggetto, Routine, RoutineEsito, RoutinePasso,
                      Ticket, User)
 
@@ -339,10 +340,18 @@ def _stato_voce(db: Session, i: Innesco, ora: int) -> str:
     return "superata" if _superata_da(db, r, ora, ora + int(i.durata_s or 0)) is not None else ""
 
 
-def _vissuti(db: Session, i: Innesco, f) -> list[tuple[int, int]]:
-    """Gli intervalli che un esito racconta già (D695): lì il calendario mostra l'esito, non il blocco in programma."""
-    return [(a, b) for a, b in db.execute(select(RoutineEsito.inizio, RoutineEsito.fine).where(
-        RoutineEsito.innesco_id == i.id, RoutineEsito.inizio <= f.a, RoutineEsito.fine >= f.da))]
+def e_suo(lettore, pg_id: int) -> bool:
+    """Chi guarda sa tutto degli esiti di quel PG (D695)? Il Master e il PG stesso, con il suo giocatore."""
+    oss = getattr(lettore, "oss", None)
+    return bool(getattr(lettore, "master", False)) or (isinstance(oss, Character) and oss.id == pg_id)
+
+
+def _vissuti(db: Session, i: Innesco, f, lettore) -> list[tuple[int, int]]:
+    """Gli intervalli che un esito racconta già a chi guarda (D695): lì il calendario mostra l'esito, non il blocco in
+    programma. Un PG ancora più indietro di quel blocco lo vede in programma (D472); il Master e il suo giocatore no."""
+    return [(a, b) for a, b, pg_id in db.execute(select(RoutineEsito.inizio, RoutineEsito.fine, RoutineEsito.pg_id).where(
+        RoutineEsito.innesco_id == i.id, RoutineEsito.inizio <= f.a, RoutineEsito.fine >= f.da))
+        if b <= f.adesso or e_suo(lettore, pg_id)]
 
 
 def _smetti(db: Session, r: Routine) -> None:
@@ -500,6 +509,7 @@ def agenda(db: Session, pg: Character, da: int, a: int) -> list[dict]:
 
 def api(db: Session, r: Routine) -> dict:
     i = db.get(Innesco, r.innesco_id) if r.innesco_id is not None else None
+    pg = db.get(Character, r.pg_id)
     return {
         "id": r.id, "pg_id": r.pg_id, "nome": r.nome, "stato": stato(db, r), "priorita": r.priorita,
         "contesto": {"id": r.contesto_id, "nome": catalogo.nome(db, r.contesto_id) or ""},
@@ -509,7 +519,8 @@ def api(db: Session, r: Routine) -> dict:
                    "specie": catalogo.nome(db, p.specie_id) if p.specie_id is not None else None,
                    "livello": p.livello, "oggetto_id": p.oggetto_id,
                    "oggetto": catalogo.nome(db, p.oggetto_id) if p.oggetto_id is not None else None,
-                   "durata_s": p.durata_s, "testo": _testo_passo(db, p)} for p in r.passi],
+                   "durata_s": p.durata_s, "testo": _testo_passo(db, p),
+                   "finito": (OI.finito(db, pg, p.oggetto_id, p.abilita_id) or {}).get("testo")} for p in r.passi],
         "stop": list(r.stop or []),
         "quando": IN.api(db, i) if i is not None else None,
         "richiesta_id": r.ticket_id,

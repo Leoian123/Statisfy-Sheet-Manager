@@ -1,9 +1,9 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0165, passi R-1, R-2, R-3 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020 e 6023–6025 in [DECISIONI.md](../DECISIONI.md).
-I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py` e `backend/tests/test_routine_esiti.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
+Le regole delle routine così come valgono oggi (revisione 0167, passi R-1, R-2, R-3, R-6 e il manuale che finisce di R-5 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025 e 6030–6032 in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py` e `backend/tests/test_d699_manuale.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
 
-Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4), il rendimento che cala sulla fonte e la fonte con un tetto (R-5).
+Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4), il rendimento che cala sulla fonte (R-5).
 
 ## Il modello
 
@@ -41,6 +41,17 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **L'esito è storia**: rinominare, spostare o togliere la routine non lo tocca (D695). — test: `test_routine_esiti.py::test_l_esito_resta_nel_calendario_anche_se_il_salto_lo_fa_il_master`
 - **Un altro PG vede ciò che sa della routine**: di partenza niente; se la conosce, che l'ha fatta e quando; solo con il grado più alto anche com'è andata. Gli avvisi e il progresso li vedono solo il suo giocatore e il Master (D695). — test: `test_routine_esiti.py::test_un_altro_pg_vede_solo_cio_che_sa_della_routine`
 - Chi è indietro nel tempo non legge un blocco che per lui non è ancora successo (D472, D695). — test: `test_routine_esiti.py::test_chi_e_indietro_non_legge_un_blocco_che_per_lui_non_e_successo`
+
+## Il manuale che finisce (R-5)
+
+- **Un oggetto dice quali abilità insegna e fino a che grado**; chi ha già l'abilità a quel grado l'ha finito, e la routine che lo studia si ferma. L'esito e la pagina della routine dicono perché (D699). — test: `test_d699_manuale.py::test_chi_arriva_al_grado_ha_finito_il_manuale_e_la_routine_si_ferma`
+- **I punti li scrive il Master**, che nella richiesta legge con che cosa il PG ha studiato e fino a che grado porta; il limite non li taglia (D66, D699). — test: `test_d699_manuale.py::test_chi_arriva_al_grado_ha_finito_il_manuale_e_la_routine_si_ferma`
+- Un oggetto che non dice niente di quell'abilità non finisce (D699). — test: `test_d699_manuale.py::test_un_oggetto_che_non_dice_niente_non_finisce`
+- Si insegna solo un'abilità che sale di grado, fino al suo X (D699). — test: `test_d699_manuale.py::test_che_cosa_si_puo_insegnare`
+
+## Non deciso
+
+- **Quanto cala il rendimento di una fonte ripetuta** (D381): la regola c'è, i numeri no. Oggi il programma non riduce niente: i punti li scrive il Master.
 
 ## Da fare nel programma
 
