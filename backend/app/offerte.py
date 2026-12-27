@@ -14,6 +14,7 @@ niente) o rifiuta; chi la fa la ritira.
   missione. Tutto o niente: se un dono non si può dare (la razza è già quella), l'offerta non si accetta.
 - **Le ricette** (D691): chi sa una ricetta la mette fra i doni di un'offerta, a un PG o a un PNG, e continua a saperla; non
   serve il Master. Se quando si accetta non la sa più, o chi la riceve la sa già, l'offerta non si accetta.
+- **Ciò che si dona e non si vende** (D721) passa solo se chi lo dà non riceve nulla: né oggetti né doni.
 - **Rimanda** (D554): il destinatario ci pensa; l'offerta resta aperta, con l'ora in cui è stata rimandata.
 - **Al prezzo** (D619): l'offerta non scrive le monete; il conguaglio lo calcola il programma, e accettarla è eseguire
   lo scambio (app/scambi.py). Solo oggetti: niente doni né missione.
@@ -207,7 +208,13 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
             # chi dà è chi offre (lato «dai») o il destinatario (lato «chiedi»): dal catalogo dà solo un PNG
             if isinstance(da if v.lato == "dai" else a, Character) or user.role != "master":
                 raise OffertaNonValida("Dal catalogo dà solo un PNG, a nome del Master.")
-        elif v.lato == "dai" and _ha(db, da, v.oggetto_id) < v.quantita:
+        if _in_cambio(v.lato, dati.voci, dati.doni, dati.al_prezzo):
+            # di chi offre si guardano le copie; dell'altro solo l'oggetto: le sue copie le guarda chi accetta
+            if al_posto.solo_doni(db, [v.oggetto_id]):
+                raise OffertaNonValida(al_posto.non_si_vende(db, v.oggetto_id))
+            if v.lato == "dai" and not v.dal_catalogo and (no := al_posto.vieta_vendita(db, da, v.oggetto_id, v.quantita)):
+                raise OffertaNonValida(no)
+        if v.lato == "dai" and not v.dal_catalogo and _ha(db, da, v.oggetto_id) < v.quantita:
             raise OffertaNonValida(al_posto.manca(db, da, v.oggetto_id, v.quantita))
     o = Offerta(da_portatore_id=da.portatore_id, a_portatore_id=a.portatore_id,
                 missione_id=m.id if m else None, nota=dati.nota.strip(), stato=APERTA, autore_id=user.id,
@@ -325,14 +332,26 @@ def voci_scelte(db: Session, o: Offerta, copie: Sequence[CopiaSceltaIn] = ()) ->
     return tuple(out.values())
 
 
+def _in_cambio(lato: str, righe, regali, al_prezzo: bool) -> bool:
+    """Chi dà le cose di quel lato riceve qualcosa in cambio (D721)? La missione non conta: non è una cosa che passa di mano."""
+    if al_prezzo:
+        return True
+    if lato == "dai":
+        return any(v.lato == "chiedi" for v in righe)
+    return any(v.lato == "dai" for v in righe) or bool(regali)
+
+
 def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: VoceProposta, note: list[str],
-           causa: registro.Causa) -> None:
+           causa: registro.Causa, vende: bool) -> None:
     verso = PT.corpo(verso)  # D590: offre e riceve una personalità, gli oggetti sono del corpo
     if v.dal_catalogo:
+        if vende and al_posto.solo_doni(db, [v.oggetto_id]):
+            raise OffertaNonValida(al_posto.non_si_vende(db, v.oggetto_id))
         oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note, causa=causa)
         return
     # chi accetta legge il messaggio: le opere di chi offre non gliele si dicono
-    al_posto.sposta(db, chi, verso, v.oggetto_id, v.quantita, v.copie, note=note, causa=causa, aiuta=v.lato == "chiedi")
+    al_posto.sposta(db, chi, verso, v.oggetto_id, v.quantita, v.copie, note=note, causa=causa, aiuta=v.lato == "chiedi",
+                    vende=vende)
 
 
 def decidi(db: Session, user: User, o: Offerta, esito: str, *, prezzo_visto: float | None = None,
@@ -381,11 +400,10 @@ def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portat
                            scambio_id=avvenuto.id if avvenuto is not None else None)
     luogo = prezzi.luogo_di(db, a) or prezzi.luogo_di(db, da)  # solo per dire quanto valeva ciò che si muove (D610)
     with registro.al_mercato(db, prezzi.valori_nel(db, luogo, [v.oggetto_id for v in righe])):
+        regali = doni(db, o)
         for v in righe:
-            if v.lato == "dai":
-                _passa(db, da, a, v, note, causa)
-            else:
-                _passa(db, a, da, v, note, causa)
+            chi, verso = (da, a) if v.lato == "dai" else (a, da)
+            _passa(db, chi, verso, v, note, causa, _in_cambio(v.lato, righe, regali, False))
     for d in doni(db, o):  # D691: la ricetta la insegna chi offre. D554: il resto con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
         v = db.get(Voce, d.voce_id)
         if _e_ricetta(v):

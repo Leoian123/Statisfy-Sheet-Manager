@@ -304,11 +304,11 @@ def _fatto_a_mano(db: Session, pg: Character, progetto_id: int) -> list[int]:
     if not fatti:  # ciò che si è raccolto è l'oggetto del catalogo, com'è
         fatti = sorted(set(db.scalars(select(Movimento.oggetto_id).join(Lavoro, Lavoro.id == Movimento.lavoro_id).where(
             Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.stato == "concluso",
-            Lavoro.bottone.is_(False), Lavoro.rielabora.is_(False), Movimento.a_portatore_id.is_not(None)))))
+            Lavoro.bottone.is_(False), Lavoro.rielabora.is_(False), Movimento.causa == "lavoro", Movimento.a_portatore_id.is_not(None)))))
     if not fatti:  # smontando la copia non c'è più (D718): resta ciò che è uscito
         fatti = sorted(set(db.scalars(select(Movimento.oggetto_id).join(Lavoro, Lavoro.id == Movimento.lavoro_id).where(
             Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.stato == "concluso", Lavoro.bottone.is_(False),
-            Lavoro.rielabora.is_(True), Lavoro.istanza_id.is_(None), Movimento.a_portatore_id.is_(None)))))
+            Lavoro.rielabora.is_(True), Lavoro.istanza_id.is_(None), Movimento.causa == "lavoro", Movimento.a_portatore_id.is_(None)))))
     return fatti or sorted(set(db.scalars(
         select(OggettoIstanza.oggetto_id).join(Lavoro, Lavoro.istanza_id == OggettoIstanza.id)
         .where(Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.rielabora.is_(True),

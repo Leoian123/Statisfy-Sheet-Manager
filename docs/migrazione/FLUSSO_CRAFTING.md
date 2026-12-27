@@ -316,7 +316,7 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
   lo accetta in blocco (D66, D381). Si impara secondo la fatica, quasi tutto nella promessa e un poco nel mestiere **[A]** (D712).
   La promessa si esaurisce: mille chiodi insegnano sempre meno (D666), cambiare promessa fa tornare a imparare.
 - **La ricetta insegna quanto un solo passaggio; a mano insegna ogni passaggio [A]** (ALGORITMI, A17).
-- **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
+- **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, **c'è** (D721). Blocca la vendita
   e il baratto, lascia passare il dono; lo mette il Master o l'opera **[A]** (D666).
 - **Chi mantiene una promessa ha la ricetta di quel pezzo [A]** (D670), e lo rimette in altre opere senza tirare. Un pezzo pronto
   vale in ogni opera **[A]** (D688; ALGORITMI, A28). Un'opera tutta di pezzi pronti si fa
@@ -325,7 +325,7 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
   requisiti e qualità (ALGORITMI, A29). La qualità del bottone sale solo fin dove si è già arrivati a mano **[A]**.
 - **Farne una ricetta per altri è una richiesta [A]** (D644): serve a chi vuole insegnare, a chi ha una bottega, a chi vuole
   aprire una fabbrica. Si vende e si insegna con un'offerta **[A]** (D691). Doni, influssi ed effetti nati dalla storia di quell'oggetto non passano nella ricetta **[A]** (D666).
-- Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri **[A]** (D656). I casi particolari (più
+- Il costo dell'oggetto è quello dei materiali più il lavoro pagato ad altri **[A]** (D656), che passa davvero di mano **[A]** (D720). I casi particolari (più
   cose che escono, un lavoro fallito) sono nello [studio](STUDIO_CRAFTING.md) §4 **[I]**.
 - Il programma mostra il guadagno per giorno di lavoro: otto mesi su una spada devono ripagarsi **[A]** nella domanda,
   **[I]** nel modo.
@@ -412,7 +412,7 @@ non è scritto sulla scheda.
 | Sigillo di Thanatos: Danno Vero sotto il 15% | **c'è**, provato | danno «puro», che ignora difesa e resistenze, con la condizione «vita sotto %» |
 | Eco di Eros: primo attacco +40% | **c'è**, provato, ma scomodo | servono due status d'appoggio. La via naturale, «un uso per scontro» su una passiva che scatta quando colpisci, oggi **non viene rispettata**: scatta a ogni colpo |
 | Eco Narrativa: +15 su perdita, amore, addio | **a metà** | l'oggetto si allega al tiro con il suo bonus (D499), ma lo sceglie il giocatore: il tiro non sa di che cosa si parla |
-| Memoria Intatta: si dona, non si vende | **manca** | nessun oggetto può rifiutare una vendita |
+| Memoria Intatta: si dona, non si vende | **c'è** (D721) | una passiva dell'oggetto, o uno status sulla copia |
 | Epico → Unico per un talento | **manca** | un talento non può agire su ciò che si crea |
 
 **Che cosa ha insegnato al flusso.**
@@ -550,7 +550,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   3. **la qualità** sull'oggetto;
   4. ~~il dono~~: **c'è** (D698-T); la possibilità del difetto la cambiano già i modificatori (D412);
   5. **gli influssi**: il lavoro che ricorda i fatti (abilità usate, giorno, luogo) e le voci del catalogo che li leggono;
-  6. **il vincolo di cessione**: si dona, non si vende;
+  6. ~~il vincolo di cessione~~: **c'è** (D721);
   7. ~~la richiesta «fanne una ricetta per altri»~~: **c'è** (D691-T);
   8. l'uso per scontro rispettato dalle passive che scattano su un evento;
   9. ~~i contenuti~~: **ci sono come esempi** in un gioco nuovo ([proposta](PROPOSTA_CONTENUTI_CRAFTING.md), D692).

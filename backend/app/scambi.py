@@ -42,7 +42,7 @@ from sqlalchemy.orm import Session
 from . import offerte as OF
 from . import al_posto, dopo_scambio, mercato, oggetti, presenti, prezzi, regole, registro, valute
 from . import portatore as PT
-from .models import Character, Movimento, Offerta, Oggetto, OggettoIstanza, Possedimento, Scambio, User
+from .models import Character, Lavoro, Movimento, Offerta, Oggetto, OggettoIstanza, Possedimento, Scambio, User
 from .offerte import VoceProposta
 from .valute import frazione, testo
 
@@ -194,6 +194,10 @@ def anteprima(db: Session, pr: Proposta, *, monete: dict[int, int] | None = None
         o = db.get(Oggetto, v.oggetto_id)
         nome = riga["nome"]
         compra = v.lato == "chiedi"
+        if v.oggetto_id in solo_doni:  # D721: è dell'oggetto, non delle borse
+            an.impedisce.append(al_posto.non_si_vende(db, v.oggetto_id))
+            an.senza_prezzo = True
+            return
         # D607: il prezzo di un ordine è la media lungo la pendenza del mercato; `corso` tiene il conto fra le voci
         st = prezzi.valore_di_mercato(db, o, luogo, ritocco=pr.ritocco, quantita=v.quantita, compra=compra,
                                       corso=corso)
@@ -218,8 +222,14 @@ def anteprima(db: Session, pr: Proposta, *, monete: dict[int, int] | None = None
         if not v.dal_catalogo and oggetti.quante(db, chi, v.oggetto_id) < v.quantita:
             aiuto = al_posto.suggerimento(db, chi, v.oggetto_id) if legge and not v.copie and OF._decide(legge, chi) else ""
             an.impedisce.append(f"{chi.name} non ha {v.quantita} × «{nome}».{aiuto}")
+        elif not v.dal_catalogo:  # D721: le copie scelte, o quelle comuni
+            ferme = al_posto.trattenute(db, [oggetti.istanza(db, c.istanza_id) for c in v.copie])
+            if perche := al_posto.non_si_vende(db, v.oggetto_id) if ferme else \
+                    al_posto.vieta_vendita(db, chi, v.oggetto_id, v.quantita) if not v.copie else None:
+                an.impedisce.append(perche)
 
     qualita = al_posto.qualita(db, {v.oggetto_id for v in pr.voci})
+    solo_doni = al_posto.solo_doni(db, {v.oggetto_id for v in pr.voci})
     for v in pr.voci:
         o = db.get(Oggetto, v.oggetto_id)
         nome = o.voce.nome
@@ -356,9 +366,9 @@ def esegui(db: Session, user: User, o: Offerta, *, prezzo_visto=None, monete: di
                 if v.lato == "dai" and v.oggetto_id in pagate:
                     continue  # le monete con cui chi agisce paga le muove il pagamento
                 if v.lato == "dai":
-                    OF._passa(db, pr.da, pr.a, v, note, causa)
+                    OF._passa(db, pr.da, pr.a, v, note, causa, True)
                 else:
-                    OF._passa(db, pr.a, pr.da, v, note, causa)
+                    OF._passa(db, pr.a, pr.da, v, note, causa, True)
             if an.piano is not None and an.piano.dovuto:
                 try:
                     # le monete sono quelle dell'anteprima: la merce appena passata non entra nel pagamento
@@ -468,6 +478,9 @@ def annullabile(db: Session, user: User, s: Scambio) -> Annullabile:
     mm = registro.movimenti_di(db, s.id)
     if not mm:
         return Annullabile("Non ha mosso nulla.")
+    lav = db.get(Lavoro, mm[0].lavoro_id) if mm[0].lavoro_id is not None else None
+    if lav is not None and lav.stato not in ("in_corso", "da_confermare"):  # D720
+        return Annullabile("È la paga di un lavoro ormai chiuso: è già nel suo costo.")
     o = db.get(Offerta, s.offerta_id) if s.offerta_id is not None else None
     if o is not None and (o.missione_id is not None or OF.doni(db, o)):
         return Annullabile("L'offerta dava anche una missione o una voce del catalogo: si annullano solo gli scambi "

@@ -6823,6 +6823,8 @@ L'autore (24/12): «meglio attenerci ai classici».
 
 ## D653 — «Si dona, non si vende» può stare su un oggetto
 
+> **Precisata da D721.** È un pezzo del motore: lo porta una passiva dell'oggetto, o uno status messo su una copia.
+
 Un oggetto può portare scritto che si dona e non si vende. Nasce dalla «Memoria Intatta» di una lancia del tavolo.
 
 ---
@@ -6853,6 +6855,8 @@ Un oggetto può portare scritto che si dona e non si vende. Nasce dalla «Memori
 ---
 
 ## D656 — Il costo di un'opera è ciò che è entrato più il lavoro pagato ad altri
+
+> **Precisata da D720.** Chi ha aperto il lavoro paga davvero, e il costo lo legge.
 
 L'autore (24/12), alla domanda se il costo di un'opera è materiali più lavoro pagato ad altri: «Sì». Completa D610 e D632
 per il fabbro.
@@ -7738,3 +7742,28 @@ L'autore (27/12), sui sette punti proposti: «Sì, tutti e sette». Precisa D702
 - **Quando chiude, al Master arriva la proposta dei punti**, dal tempo che ha letto e da quanto ne ha capito, come nelle routine. Chi arriva a zero punti vita cade, e il
   libro si chiude lì.
 - **In uno scontro aprire costa l'azione**, come usare un oggetto; chiudere è gratis.
+
+---
+
+## D720 — Chi aiuta in un lavoro si paga davvero
+
+L'autore (27/12), sulle quattro proposte su dono e pagamento: «Fintanto che non sono regole di grammatica ma di catalogo vanno bene». Precisa D656. Il pagamento si fa
+con i pezzi che ci sono; il dono (D653) chiedeva un pezzo nuovo: è D721.
+
+- **Paga chi ha aperto il lavoro**: sceglie chi lo ha aiutato e scrive quanto. Le monete passano subito, e il costo dell'opera sale di altrettanto.
+- **Se ha aiutato qualcuno che non è nel gioco**, le monete escono e basta.
+- **Si paga in qualsiasi momento, finché il Master non ha confermato l'opera.**
+- **Se il lavoro va male la paga resta a chi l'ha avuta.** Chi non ha abbastanza monete non paga.
+- **Pagare non è obbligatorio**: se e quanto lo decidono i personaggi fra loro.
+
+---
+
+## D721 — «Non si può vendere» è un pezzo del motore
+
+L'autore (27/12), alla domanda se aggiungere al motore il pezzo «non si può vendere»: «Sì, aggiungilo». Precisa D653.
+
+- **Il pezzo sta sull'oggetto**: una passiva che l'oggetto dà, e allora vale per tutte le sue copie; oppure uno status messo su una copia, e allora vale per quella finché lo status c'è.
+- **Blocca la vendita e il baratto**: se chi la dà riceve in cambio una cosa qualsiasi, lo scambio non avviene.
+- **Il dono passa**, da chiunque e verso chiunque. Chi la riceve ha una cosa con lo stesso vincolo.
+- **Vale per tutti**, PNG e Master compresi. Il Master può togliere la passiva o lo status.
+- Quale oggetto lo porti, e con che nome, lo scrive il Master nel catalogo.

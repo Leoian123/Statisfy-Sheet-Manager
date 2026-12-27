@@ -160,6 +160,8 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6097–6102 | 6 | Scoprire le routine (D717) (6097–6102) | [6097_scoprire_le_routine.md](6097_scoprire_le_routine.md) |
 | 6103–6111 | 9 | Smontare e le versioni di una ricetta (D718) (6103–6111) | [6103_smontare_e_versioni.md](6103_smontare_e_versioni.md) |
 | 6112–6117 | 6 | Studiare al tavolo (D719) (6112–6117) | [6112_studiare_al_tavolo.md](6112_studiare_al_tavolo.md) |
+| 6118–6120 | 3 | La paga di un lavoro (D720) (6118–6120) | [6118_la_paga_di_un_lavoro.md](6118_la_paga_di_un_lavoro.md) |
+| 6121–6123 | 3 | Si dona, non si vende (D721) (6121–6123) | [6121_si_dona_non_si_vende.md](6121_si_dona_non_si_vende.md) |
 
 ## I blocchi scritti solo nei file di passo
 

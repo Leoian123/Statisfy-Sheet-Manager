@@ -731,3 +731,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D717 | Le routine degli altri si scoprono incontrandoli, o seguendoli | [game design](DECISIONI_GAME_DESIGN.md) + D717-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D718 | Smontare un oggetto, e le versioni di una ricetta | [game design](DECISIONI_GAME_DESIGN.md) + D718-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D719 | Studiare al tavolo: il libro resta aperto | [game design](DECISIONI_GAME_DESIGN.md) + D719-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D720 | Chi aiuta in un lavoro si paga davvero | [game design](DECISIONI_GAME_DESIGN.md) + D720-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D721 | «Non si può vendere» è un pezzo del motore | [game design](DECISIONI_GAME_DESIGN.md) + D721-T ([tecniche](DECISIONI_TECNICHE.md)) |

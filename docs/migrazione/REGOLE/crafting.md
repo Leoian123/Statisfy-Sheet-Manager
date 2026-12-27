@@ -88,6 +88,9 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Un difetto toglie un gradino di qualità alla sua promessa e uno di rarità all'oggetto (D687). — test: `test_lavoro.py::test_a_flaw_takes_a_step_of_rarity`
 - Chi si ferma sotto zero ha un pezzo Scadente: se prende il difetto si rompe, se non lo prende resta (D687). Un pezzo mai lavorato non dà niente. — test: `test_lavoro.py::test_below_the_lowest_step_the_piece_breaks`
 - **Il costo di un'opera** è quello dei materiali usciti, anche persi, più il lavoro pagato ad altri (D656). — test: `test_lavoro.py::test_the_master_confirms_and_the_work_is_born_with_its_cost`
+- **Chi ha aperto il lavoro paga chi lo ha aiutato**, o qualcuno fuori dal gioco: le monete passano subito ed entrano nel costo (D720). — test: `test_d720_paga.py::test_the_coins_really_move_and_enter_the_cost`, `test_d720_paga.py::test_someone_outside_the_game_is_paid_too_and_the_coins_are_not_materials`
+- Si paga finché il Master non ha confermato, solo chi ha messo mano a un pezzo, e solo con le monete che si hanno. Se il lavoro va male la paga resta a chi l'ha avuta (D720). — test: `test_d720_paga.py::test_only_who_helped_is_paid_and_only_with_enough_coins`, `test_d720_paga.py::test_the_work_is_born_with_the_wage_in_its_cost_and_the_wage_stays_if_it_fails`
+- Una paga si annulla come ogni scambio, finché il lavoro è aperto, e allora non conta più nel costo (D720-T). — test: `test_d720_paga.py::test_an_undone_payment_does_not_count`
 - **Rielaborare** è un lavoro su una copia: le promesse che aveva restano, e pesano nella stima e nella difficoltà (D651, D708). — test: `test_lavoro.py::test_reworking_adds_to_one_copy_and_to_its_cost`
 - Mentre si rielabora, un pezzo che si rompe porta via l'oggetto per sempre: per un passaggio disastroso, per i punti o per il difetto (D651, D687). — test: `test_lavoro.py::test_below_the_lowest_step_what_you_rework_breaks`
 
@@ -165,8 +168,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 ## Da fare nel programma
 
 - **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
-- Gli **influssi** (D650), «si dona, non si vende» (D653).
-- **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).
+- Gli **influssi** (D650).
 
 ## Regole senza test
 

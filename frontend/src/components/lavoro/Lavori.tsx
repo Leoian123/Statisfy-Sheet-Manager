@@ -24,6 +24,7 @@ import { Win } from "../Win";
 import { ApriLavoro } from "./ApriLavoro";
 import { ConcludiLavoro } from "./ConcludiLavoro";
 import { Materiali } from "./Materiali";
+import { Paga } from "./Paga";
 import { Luogo, type LuogoLavoro } from "./Luogo";
 import { SaFare } from "./SaFare";
 import { Stima } from "./Stima";
@@ -134,6 +135,7 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
         {l.pezzi.map((p) => <Pezzo key={p.pezzo_id} l={l} p={p} aperto={aperto} master={master} busy={busy} fai={fai}
                                    detto={detto?.pezzo === p.pezzo_id ? detto : null} />)}
       </div>}
+      {(l.aiutanti || l.pagamenti.length > 0) && <Paga l={l} busy={busy} fai={fai} />}
       <InlineError message={err} />
       {aperto && (
         <div className="row">

@@ -42,7 +42,7 @@ from . import (abilita as AB, al_posto, basi as BA, classi, concessioni, conosce
 from . import libro_aperto as LA
 from .lavoro_mezzi import Mezzi
 from .models import (_STATI_LAVORO, Character, Contesto, Lavoro, LavoroForza, LavoroPezzo, Movimento, Oggetto, OggettoIstanza, Opera,
-                     OperaPezzo, Passaggio, Pezzo, Possedimento, Progetto, ProgettoPezzo, Statistica, Voce, VoceFlag)
+                     OperaPezzo, Passaggio, Pezzo, Possedimento, Progetto, ProgettoPezzo, Scambio, Statistica, Voce, VoceFlag)
 from .portatore import Portatore
 
 STATI: tuple[str, ...] = _STATI_LAVORO
@@ -169,7 +169,7 @@ def _quadro(db: Session, lavoro: Lavoro) -> _Quadro:
                    lavoro.possedimento_id)
     if q.smonta:
         if q.base is None and (era := db.scalar(select(Movimento.oggetto_id).where(  # già smontato: è ciò che ne è uscito
-                Movimento.lavoro_id == lavoro.id, Movimento.a_portatore_id.is_(None)).order_by(Movimento.id.desc()).limit(1))) is not None:
+                Movimento.lavoro_id == lavoro.id, Movimento.causa == "lavoro", Movimento.a_portatore_id.is_(None)).order_by(Movimento.id.desc()).limit(1))) is not None:
             q.base = db.get(Oggetto, era)
     else:
         q.prima, q.rotta = _gia_promesse(db, lavoro), ist is not None and oggetti.rotta(db, ist.id)
@@ -350,13 +350,31 @@ def _da_avere(db: Session, p: Portatore, righe: list[dict]) -> list[dict]:
 
 
 def _usciti(db: Session, lavoro: Lavoro) -> list[Movimento]:
-    return list(db.scalars(select(Movimento).where(Movimento.lavoro_id == lavoro.id, Movimento.a_portatore_id.is_(None))
+    return list(db.scalars(select(Movimento).where(Movimento.lavoro_id == lavoro.id, Movimento.causa == "lavoro", Movimento.a_portatore_id.is_(None))
                            .order_by(Movimento.id)))
+
+
+def pagamenti(db: Session, lavoro: Lavoro) -> list[Scambio]:
+    """Le paghe date a chi ha aiutato (D720; app/paga_lavoro.py), senza quelle annullate."""
+    ids = set(db.scalars(select(Movimento.scambio_id).where(Movimento.lavoro_id == lavoro.id, Movimento.scambio_id.is_not(None))))
+    ids -= registro.fuori_conto(db) if ids else set()
+    return list(db.scalars(select(Scambio).where(Scambio.id.in_(ids)).order_by(Scambio.id))) if ids else []
+
+
+def _pagato(db: Session, lavoro: Lavoro) -> float:
+    """`lavoro.pagato` è la cifra che prima di D720 il Master scriveva a mano: resta sui lavori di allora (D263)."""
+    return float(lavoro.pagato or 0) + sum(s.prezzo or 0 for s in pagamenti(db, lavoro))
+
+
+def aiutanti(db: Session, lavoro: Lavoro) -> list[Portatore]:
+    """Chi, oltre a chi l'ha aperto, ha messo mano a un pezzo, anche perso."""
+    chi = [chi_fa(db, lavoro, t) for tt in _tentativi(db, lavoro).values() for t in tt]
+    return list({p.portatore_id: p for p in chi if p.portatore_id != lavoro.portatore_id}.values())
 
 
 def costo(db: Session, lavoro: Lavoro) -> float | None:
     """Quanto è entrato finora nel lavoro; vuoto se di un materiale non si sa il costo (D6)."""
-    tot = float(lavoro.pagato or 0)
+    tot = _pagato(db, lavoro)
     for m in _usciti(db, lavoro):
         if m.costo is None:
             return None
@@ -1232,7 +1250,7 @@ def _scelte(prop: dict, scelte: list[dict] | None, scala: list[dict]) -> tuple[l
 
 
 def concludi(db: Session, lavoro: Lavoro, *, nome: str | None = None, descrizione: str | None = None,
-             rarita_id=_MANCA, valore=_MANCA, pagato: float | None = None, pezzi: list[dict] | None = None,
+             rarita_id=_MANCA, valore=_MANCA, pezzi: list[dict] | None = None,
              togli_difetti: list[int] | None = None, utente: int | None = None, note: list[str] | None = None) -> int | None:
     """**Il Master conferma, e l'opera nasce** (D664, D682). Ritorna l'id dell'oggetto; vuoto se un pezzo
     rotto si porta via l'oggetto che si rielaborava (D687). I numeri si scrivono adesso e restano
@@ -1244,8 +1262,6 @@ def concludi(db: Session, lavoro: Lavoro, *, nome: str | None = None, descrizion
     if lavoro.rielabora:
         _copia(db, lavoro)
     righe, rotti = _scelte(proposta(db, lavoro, q), pezzi, QU.definizioni(db))
-    if pagato is not None:
-        lavoro.pagato = pagato
     if q.smonta:
         punti = {p: t.punti for p, tt in _tentativi(db, lavoro).items() if (t := _attuale(tt)) is not None}
         _insegna(db, lavoro, q, righe, note, cresce=False)
@@ -1603,9 +1619,9 @@ def luoghi(db: Session, chi: Portatore, *, master: bool) -> list[dict]:
     return [{"id": i, "nome": n, "produce": produce.get(regni[i], [])} for i, n in sorted(noti.items(), key=lambda x: x[1].lower())]
 
 
-def leggi(db: Session, lavoro: Lavoro, *, master: bool) -> dict:
+def leggi(db: Session, lavoro: Lavoro, *, master: bool, padrone: bool = False) -> dict:
     """Un lavoro per intero. Al giocatore non arrivano i tiri del difetto né la proposta: l'avviso dice che si rischia un
-    difetto, non quale (D663)."""
+    difetto, non quale (D663). `padrone` = decide per chi ha aperto il lavoro: vede le paghe e le può dare (D720)."""
     q, tent = _quadro(db, lavoro), _tentativi(db, lavoro)
     di, scala = di_chi(db, lavoro), QU.definizioni(db)
     aperto = lavoro.stato == IN_CORSO
@@ -1644,7 +1660,7 @@ def leggi(db: Session, lavoro: Lavoro, *, master: bool) -> dict:
                           "critico": x.critico, "secondi": x.secondi} for y in tt for x in fatti.get(y.id, [])]})
     opera = db.scalar(select(Opera.oggetto_id).where(Opera.lavoro_id == lavoro.id).order_by(Opera.oggetto_id.desc()))
     if opera is None and lavoro.stato == CONCLUSO:  # con la ricetta esce una copia di un oggetto che c'era già
-        opera = db.scalar(select(Movimento.oggetto_id).where(Movimento.lavoro_id == lavoro.id,
+        opera = db.scalar(select(Movimento.oggetto_id).where(Movimento.lavoro_id == lavoro.id, Movimento.causa == "lavoro",
                                                              Movimento.a_portatore_id.is_not(None)).order_by(Movimento.id.desc()))
     if opera is None and lavoro.stato == CONCLUSO and lavoro.rielabora and q.base is not None:  # aggiustata: è lo stesso oggetto
         opera = q.base.voce_id
@@ -1653,7 +1669,7 @@ def leggi(db: Session, lavoro: Lavoro, *, master: bool) -> dict:
     usciti = q.progetto["quanti"]
     if q.raccoglie and lavoro.stato == CONCLUSO:  # quanti ne ha trovati davvero (D716)
         usciti = int(db.scalar(select(func.coalesce(func.sum(Movimento.quantita), 0)).where(
-            Movimento.lavoro_id == lavoro.id, Movimento.a_portatore_id.is_not(None))))
+            Movimento.lavoro_id == lavoro.id, Movimento.causa == "lavoro", Movimento.a_portatore_id.is_not(None))))
     out = {"id": lavoro.id, "ripara": q.ripara, "raccoglie": q.raccoglie, "smonta": q.smonta, "tornano": _tornati(db, lavoro, q, tent) if q.smonta else [],
            "versione": VE.testo(q.versione) or None, "qualita_versione": _qualita_del_bottone(db, q.progetto)["nome"] if q.prova and aperto else None,
            "rotta": q.rotta, "stato": lavoro.stato, "progetto_id": lavoro.progetto_id, "nome": q.progetto["nome"],
@@ -1664,9 +1680,14 @@ def leggi(db: Session, lavoro: Lavoro, *, master: bool) -> dict:
            "quanti": usciti, "inizio_ora": lavoro.inizio_ora, "fine_ora": lavoro.fine_ora,
            "giornata": giorno(di) if aperto else None, "materiali": q.progetto["materiali"], "pezzi": righe,
            "opera_id": opera, "opera_nome": db.get(Voce, opera).nome if opera is not None else None, "proposta": None,
-           "difetti_di_prima": [], "pagato": None, "costo": None}
+           "difetti_di_prima": [], "pagato": None, "costo": None, "pagamenti": [], "aiutanti": None}
+    if master or padrone:
+        paghe = [(s, PT.entita(db, s.controparte_portatore_id) if s.controparte_portatore_id is not None else None) for s in pagamenti(db, lavoro)]
+        out.update(pagato=_pagato(db, lavoro), pagamenti=[{"scambio_id": s.id, "a": _chi(a) if a is not None else None, "quanto": s.prezzo} for s, a in paghe])
+        if lavoro.stato in (IN_CORSO, DA_CONFERMARE):
+            out["aiutanti"] = [_chi(p) for p in aiutanti(db, lavoro)]
     if master:
-        out.update(pagato=lavoro.pagato, costo=costo(db, lavoro))
+        out["costo"] = costo(db, lavoro)
         if lavoro.stato in (IN_CORSO, DA_CONFERMARE):
             out["proposta"] = proposta(db, lavoro, q)
         if lavoro.stato == DA_CONFERMARE:
@@ -1680,7 +1701,7 @@ def _tornati(db: Session, lavoro: Lavoro, q: _Quadro, tent: dict[int, list[Lavor
     if lavoro.stato != CONCLUSO:
         return _tornano(db, q, [t.punti for p in q.pezzi if (t := _attuale(tent.get(p["id"]))) is not None])
     righe = db.execute(select(Movimento.oggetto_id, func.sum(Movimento.quantita)).where(
-        Movimento.lavoro_id == lavoro.id, Movimento.a_portatore_id.is_not(None)).group_by(Movimento.oggetto_id)).all()
+        Movimento.lavoro_id == lavoro.id, Movimento.causa == "lavoro", Movimento.a_portatore_id.is_not(None)).group_by(Movimento.oggetto_id)).all()
     nomi = PZ._nomi(db, [i for i, _ in righe])
     return [{"oggetto_id": i, "nome": nomi[i], "quantita": int(n)} for i, n in righe]
 

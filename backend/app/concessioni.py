@@ -310,6 +310,12 @@ def da_una_copia(db: Session, status_id: int) -> bool:
                                                   Concessione.vale_se.is_not(None)).limit(1)) is not None
 
 
+def voci_che_danno(db: Session, abilita_ids: Iterable[int]) -> set[int]:
+    """Gli id delle voci del catalogo che concedono una di quelle abilità (D721)."""
+    return set(db.scalars(select(Concessione.fonte_id).where(Concessione.fonte_id.is_not(None),
+                                                             Concessione.oggetto_id.in_(list(abilita_ids)))))
+
+
 def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
     """La fonte fuori dal catalogo di quel tipo e con quell'id (D264), per `imposta` e `aggiungi_bonus`."""
     f = _fonti_registrate().get(tipo)

@@ -15,6 +15,8 @@ Al banco:
 - `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro, senza_tirare} e `…/passa` {stop, modo}: chi lavora, o il Master;
 - `POST /api/lavori/{id}/finisci` e `…/annulla`: chi lavora, o il Master;
 - `PUT /api/lavori/{id}/pezzi/{pezzo_id}/forza` {forza}: chi lavora, o il Master, prima del primo pezzo (D708);
+- `POST /api/lavori/{id}/paga` {a, importo, resto_mancante_accettato}: chi l'ha aperto, o il Master, paga chi ha aiutato (D720); 409 = manca
+  del resto, e chi paga conferma (D615);
 - `PUT /api/lavori/{id}/luogo` {possedimento_id}: solo Master, dove si lavora (D704);
 - `GET`/`PUT /api/catalogo/oggetti/{id}/materiale` {righe}: solo Master, che cosa porta un materiale (D705);
 - `POST /api/lavori/{id}/riprendi` e `…/concludi`: solo Master (D664).
@@ -28,7 +30,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, materiali as MT, oggetti, opere, pezzi as PZ, png_nomi, portatore as PT, qualita as QU
+from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, materiali as MT, oggetti, opere, paga_lavoro as PL, pezzi as PZ, png_nomi, portatore as PT, qualita as QU
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -169,12 +171,18 @@ class ConfermaPezzo(Corpo):
     difetto_id: int | None = None
 
 
+class PagaIn(Corpo):
+    """`a` vuoto = qualcuno che non è nel gioco: le monete escono e basta."""
+    a: PortatoreIn | None = None
+    importo: float = Field(gt=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
+    resto_mancante_accettato: bool = False
+
+
 class ConcludiIn(Corpo):
     nome: str | None = Nome
     descrizione: str | None = Testo
     rarita_id: int | None = None
     valore: float | None = Numero
-    pagato: float | None = Numero
     pezzi: list[ConfermaPezzo] = Field([], max_length=PZ.PEZZI_MAX)
     togli_difetti: list[int] = Field([], max_length=opere.PROMESSE_MAX)
 
@@ -280,7 +288,11 @@ def _padrone(db: Session, user: User, r) -> None:
 
 def _esito(db: Session, user: User, r, note: list[str], **extra) -> dict:
     db.commit()
-    return {**extra, "lavoro": LV.leggi(db, r, master=_master(user)), "note": note}
+    return {**extra, "lavoro": _letto(db, user, r), "note": note}
+
+
+def _letto(db: Session, user: User, r) -> dict:
+    return LV.leggi(db, r, master=_master(user), padrone=accesso.vede(user, LV.di_chi(db, r)))
 
 
 @router.get("", responses=RISP.forma(RISP.SezLavori))
@@ -368,7 +380,7 @@ def apri(data: ApriIn, user: User = Depends(current_user), db: Session = Depends
 
 @router.get("/{lavoro_id}", responses=RISP.forma(RISP.LavoroIntero))
 def leggi(lavoro_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return LV.leggi(db, _suo(db, user, lavoro_id), master=_master(user))
+    return _letto(db, user, _suo(db, user, lavoro_id))
 
 
 @router.post("/{lavoro_id}/pezzi/{pezzo_id}/comincia", responses=RISP.forma(RISP.LavoroEsito))
@@ -415,6 +427,19 @@ def annulla(lavoro_id: int, user: User = Depends(current_user), db: Session = De
     _padrone(db, user, r)
     note: list[str] = []
     _fai(LV.annulla, db, r, utente=user.id, note=note)
+    return _esito(db, user, r, note)
+
+
+@router.post("/{lavoro_id}/paga", responses=RISP.forma(RISP.LavoroEsito))
+def paga(lavoro_id: int, data: PagaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _suo(db, user, lavoro_id)
+    _padrone(db, user, r)
+    a = _portatore(db, data.a) if data.a is not None else None
+    note: list[str] = []
+    try:
+        _fai(PL.paga, db, r, a, data.importo, resto_ok=data.resto_mancante_accettato, utente=user.id, note=note)
+    except PL.RestoDaConfermare as ex:
+        raise HTTPException(409, str(ex)) from None
     return _esito(db, user, r, note)
 
 

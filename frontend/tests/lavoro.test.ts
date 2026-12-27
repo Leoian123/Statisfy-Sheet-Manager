@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../src/api/lavoro.ts";
 import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoMaestria, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche, testoTornano, mancaVersione, vociVersione } from "../src/lib/lavoro.ts";
+import { testoPaghe, bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoMaestria, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche, testoTornano, mancaVersione, vociVersione } from "../src/lib/lavoro.ts";
 import { activeSection, sections } from "../src/layout/nav.ts";
 
 const pezzo = {
@@ -81,7 +81,7 @@ test("la ricetta si cambia da sola, e una qualità nuova non rimanda l'opera di 
   assert.equal(tempoRicetta(86400 * 2 + 60), "3 giorni");
 });
 
-const lavoro = { pagato: 0, proposta: { somma: 130, pezzi: [
+const lavoro = { proposta: { somma: 130, pezzi: [
   { pezzo_id: 9, nome: "Filo", riuscito: true, rotto: false, qualita_id: 2, potenza: 80, difetto: true, difetto_id: null },
   { pezzo_id: 10, nome: "Manico", riuscito: false, rotto: true, qualita_id: 1, potenza: 40, difetto: true, difetto_id: null }], rarita_id: 4 } } as unknown as LavoroIntero;
 
@@ -199,4 +199,9 @@ test("l'ambizione si legge: una riga, il dettaglio, e quanta forza dare (D708)",
   const c = corpoStima(m, 1);
   assert.ok(typeof c === "object" && c.pezzi.length === 2);
   assert.match(corpoStima({ ...m, promesse: [] }, 1) as string, /una promessa/);
+});
+
+test("D720: le paghe si leggono una per persona", () => {
+  const marta = { tipo: "png" as const, id: 4, nome: "Marta" };
+  assert.equal(testoPaghe([{ scambio_id: 1, a: marta, quanto: 20 }, { scambio_id: 2, a: null, quanto: 5 }, { scambio_id: 3, a: marta, quanto: 10 }]), "Marta 30, fuori dal gioco 5");
 });

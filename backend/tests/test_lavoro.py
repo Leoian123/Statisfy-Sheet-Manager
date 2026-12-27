@@ -297,7 +297,7 @@ def test_the_master_confirms_and_the_work_is_born_with_its_cost(client, master, 
     P = C.potenza(6, 100, 1)
     assert lav["stato"] == "da_confermare" and [x["potenza"] for x in prop["pezzi"]] == [P, P]
     assert prop["somma"] == 2 * P and prop["costo"] == 80
-    r = banco.azione(lav["id"], "concludi", nome="La spada di Kelvin", pagato=20)["lavoro"]
+    r = banco.azione(lav["id"], "concludi", nome="La spada di Kelvin")["lavoro"]
     assert r["stato"] == "concluso" and r["opera_nome"] == "La spada di Kelvin" and banco.ha(r["opera_id"]) == 2
     o = next(o for o in fa(client, master, "get", f"{CAT}/opere")["opere"] if o["id"] == r["opera_id"])
     assert o["danno_base"] == round(C.danno(P)) and o["requisiti"][0]["valore"] == 40
@@ -309,9 +309,9 @@ def test_the_master_confirms_and_the_work_is_born_with_its_cost(client, master, 
         riga = db.get(Opera, r["opera_id"])
         assert (riga.lavoro_id, riga.progetto_id) == (lav["id"], g)
         entra = db.query(Movimento).filter_by(lavoro_id=lav["id"], a_portatore_id=riga.fatta_da_id).one()
-        assert entra.causa == "lavoro" and entra.costo == 50  # (80 + 20) / 2
+        assert entra.causa == "lavoro" and entra.costo == 40  # 80 / 2
         from app import guadagno
-        assert guadagno.costi_di(db, riga.fatta_da_id)[r["opera_id"]].medio == 50
+        assert guadagno.costi_di(db, riga.fatta_da_id)[r["opera_id"]].medio == 40
         assert guadagno.differenze(db) == []
     banco.azione(lav["id"], "concludi", 422)
 

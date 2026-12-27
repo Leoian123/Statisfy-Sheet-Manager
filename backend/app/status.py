@@ -90,11 +90,13 @@ MODIFICATORI = (
 # «per stordire», arriva a 0 (engine.stordisce): resta vivo a 0 HP; alla chiusura parte «catturato».
 # `stanchezza` (D646, revisione 0159): lo status di base del flag è quello che il lavoro mette a chi lo fa (app/lavoro.py).
 # `arriva_nascosto` (D717): applicato da un'abilità, chi lo riceve non lo vede (engine.add_status).
+# `non_si_vende` (D721): messo su un oggetto, quella copia si dona e non si vende (app/al_posto.py).
 # `trattiene` (D703, revisione 0170): chi lo porta non può smettere ciò che fa in una routine (app/recupero.py).
 FLAG_FASCE_BACKLASH = tuple(rules.FLAG_FASCIA + k for k in rules.BACKLASH_FASCE)
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
                 "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione",
                 "legame_permanente", "fermo_nel_tempo", "privo_di_sensi", "stanchezza", "trattiene", "arriva_nascosto",
+                "non_si_vende",
                 *FLAG_FASCE_BACKLASH)
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità

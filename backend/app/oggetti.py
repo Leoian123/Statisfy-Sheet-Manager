@@ -787,7 +787,7 @@ def status_di_copia(db: Session, riga_id: int) -> tuple[PT.Copia, StatusIstanza]
     return copia, r
 
 
-SULL_OGGETTO = {"in_uso", "soglia_durabilita", "rotto"}  # D716: ciò che uno status fa all'oggetto che lo porta
+SULL_OGGETTO = {"in_uso", "soglia_durabilita", "rotto", "non_si_vende"}  # D716, D721: ciò che uno status fa all'oggetto che lo porta
 
 
 def cambia_status(db: Session, riga_id: int, *, occulta=_MANCA, note: list[str] | None = None, **campi) -> int:

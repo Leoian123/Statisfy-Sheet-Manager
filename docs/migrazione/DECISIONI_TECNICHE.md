@@ -4404,3 +4404,27 @@ Realizza **D719**; usa D66, D228, D354, D469, D702-T, D703-T, D714-T, D716-T. Re
 - **Il giocatore non vede di essere trattenuto**: lo scopre provando a chiudere (D354).
 - *Rotte.* `/api/characters/{id}/studio`; in uno scontro `/api/scontri/{id}/studio/apri` e `/chiudi`. *Codice.* `app/studio_al_tavolo.py`, `app/libro_aperto.py`.
 - *Test.* `tests/test_d719_studiare_al_tavolo.py`, `frontend/tests/d719.test.ts`.
+
+---
+
+## D720-T — La paga di un lavoro è uno scambio
+
+Realizza **D720**, con D656; usa D605, D610, D615, D623. Nessuna revisione, nessun valore nuovo in un elenco chiuso.
+
+- **Una paga è uno scambio come gli altri**, con i movimenti legati al lavoro (`movimento.lavoro_id`) e la causa «scambio»: chi legge i materiali o l'opera guarda solo la causa «lavoro».
+- **Quanto si è pagato si rilegge dal registro** (`lavoro.pagamenti`), senza gli scambi annullati. `lavoro.pagato` non si scrive più: resta la cifra dei lavori di prima (D263).
+- **La scrive `app/paga_lavoro.py`** (`POST /api/lavori/{id}/paga`): incassa solo chi ha messo mano a un pezzo, anche perso, o il mondo. Se manca del resto risponde 409, e chi paga conferma (D615).
+- **La paga di un lavoro chiuso non si annulla**: è già nel costo dell'opera.
+- *Test.* `tests/test_d720_paga.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
+## D721-T — Il flag `non_si_vende`
+
+Realizza **D721**, con D653, D714. Un valore nuovo in `catalogo.FLAGS`; nessuna revisione.
+
+- **Il flag `non_si_vende`** sta su una passiva o su uno status. Conta quando la passiva la concede un oggetto, o uno status messo su una copia, e quando lo status messo sulla copia lo ha, anche ereditato. Addosso a una persona non fa nulla.
+- **Lo legge solo `app/al_posto.py`** (`solo_doni` per la definizione, `trattenute` per le copie). Chi muove cose in cambio di altre lo chiede con `prendi(…, vende=True)`: le copie ferme non escono, le altre sì.
+- **«In cambio» è l'altro lato dell'offerta**: oggetti, o i doni del Master e le ricette. Un'offerta al prezzo è sempre una vendita. Una missione non conta.
+- **Quando si dice.** Un oggetto che non si vende ferma l'offerta quando nasce, come una copia di chi offre. Una copia ferma dell'altro si scopre accettando: chi offre non sa delle copie altrui.
+- *Test.* `tests/test_d721_solo_dono.py`.

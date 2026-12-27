@@ -4388,8 +4388,11 @@ export interface components {
             /** @description solo al Master */
             proposta: components["schemas"]["PropostaLavoro"] | null;
             difetti_di_prima: components["schemas"]["VoceBreve"][];
-            /** @description solo al Master */
+            /** @description a chi l'ha aperto e al Master: quanto è andato a chi ha aiutato */
             pagato: number | null;
+            pagamenti: components["schemas"]["PagaLavoro"][];
+            /** @description D720: chi si può pagare; vuoto se chi guarda non paga qui, o se il lavoro è chiuso */
+            aiutanti: components["schemas"]["ChiLavora"][] | null;
             /** @description solo al Master; vuoto anche se di un materiale non si sa il costo */
             costo: number | null;
         };
@@ -5910,6 +5913,12 @@ export interface components {
             max: number;
             aspetto?: components["schemas"]["ResourceLook"];
             turno: number | null;
+        };
+        PagaLavoro: {
+            scambio_id: number;
+            /** @description vuoto = qualcuno che non è nel gioco */
+            a: components["schemas"]["ChiLavora"] | null;
+            quanto: number;
         };
         /** @description Che cosa è successo registrando una scadenza scattata. */
         PagamentoEsito: {

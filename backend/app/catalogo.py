@@ -133,6 +133,9 @@ FLAGS = {
     "in_uso": "È lo status che prende un oggetto con una durabilità quando lo si usa, o quando chi lo indossa viene colpito (D716)",
     "soglia_durabilita": "Su un oggetto la sua soglia è la durabilità dell'oggetto, e quanto se n'è accumulato è quanto manca (D716)",
     "rotto": "L'oggetto che ce l'ha non si usa e non dà niente, finché non lo si toglie (D716)",
+    # D721: su uno status messo su una copia, o su una passiva che un oggetto concede. Letto da app/al_posto.py
+    "non_si_vende": "Su un oggetto (uno status messo sopra, o una passiva che l'oggetto dà): non si vende e non si baratta, si può "
+                    "solo donare (D721)",
     # D703: letto da app/recupero.py
     "trattiene": "Chi lo porta non può smettere: «Fermati se…» della sua routine non vale (D703)",
     # D717: letto da engine.add_status; a mano decide il Master (D53)
@@ -504,7 +507,7 @@ FLAG_PER_TIPO = {
     "categoria_oggetto": ("giro",),  # D607 (app/mercato.py)
     # sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112); `nucleo_magico` (D398) su una skill
     "abilita": ("incantatore", "nucleo_magico", "frazionamento", "reazione_improvvisata", "ubiquita",
-                "fusione_ampia",
+                "fusione_ampia", "non_si_vende",
                 *COMPORTAMENTI_ABILITA),
     "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)
     # D329–D332 (app/organizzazioni.py)

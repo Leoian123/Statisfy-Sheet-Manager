@@ -43,6 +43,7 @@ export const lavoroApi = {
   comincia: (id: number, pezzo: number, altro: RifPortatore | null, senza_tirare = false, copie: CopiaScelta[] = []) => post(id, `pezzi/${pezzo}/comincia`, { altro, senza_tirare, copie }),
   forza: (id: number, pezzo: number, forza: number | null) => request<LavoroEsito>("PUT", `/lavori/${id}/pezzi/${pezzo}/forza`, { forza }),
   passa: (id: number, pezzo: number, b: { stop?: number | null; modo?: string }) => post(id, `pezzi/${pezzo}/passa`, b),
+  paga: (id: number, a: RifPortatore | null, importo: number, resto_mancante_accettato = false) => post(id, "paga", { a, importo, resto_mancante_accettato }),
   finisci: (id: number) => post(id, "finisci"),
   annulla: (id: number) => post(id, "annulla"),
   riprendi: (id: number) => post(id, "riprendi"),

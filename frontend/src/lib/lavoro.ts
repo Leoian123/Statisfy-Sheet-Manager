@@ -336,16 +336,16 @@ export const copieMateriali = (s: SceltaMateriali) =>
 /** Com'è andato un pezzo: la promessa c'è, non c'è, o il pezzo si è rotto (D687). */
 export type EsitoPezzo = "riuscito" | "mancato" | "rotto";
 export interface RigaConferma { pezzo_id: number; nome: string; esito: EsitoPezzo; qualita: string; potenza: string; difetto: boolean; difettoId: string }
-export interface BozzaConcludi { nome: string; descrizione: string; rarita: string; valore: string; pagato: string; righe: RigaConferma[]; togli: number[] }
+export interface BozzaConcludi { nome: string; descrizione: string; rarita: string; valore: string; righe: RigaConferma[]; togli: number[] }
 export interface CorpoConcludi {
-  nome?: string; descrizione?: string; rarita_id?: number | null; valore?: number; pagato: number; togli_difetti: number[];
+  nome?: string; descrizione?: string; rarita_id?: number | null; valore?: number; togli_difetti: number[];
   pezzi: { pezzo_id: number; riuscito: boolean; rotto: boolean; qualita_id: number | null; potenza: number | null; difetto_id: number | null }[];
 }
 /** La rarità che calcola il server, con i difetti confermati. */
 export const RARITA_PROPOSTA = "proposta";
 
 export const bozzaConcludi = (l: LavoroIntero): BozzaConcludi => ({
-  nome: "", descrizione: "", rarita: RARITA_PROPOSTA, valore: "", pagato: testoNumero(l.pagato ?? 0), togli: [],
+  nome: "", descrizione: "", rarita: RARITA_PROPOSTA, valore: "", togli: [],
   righe: (l.proposta?.pezzi ?? []).map((p) => ({ pezzo_id: p.pezzo_id, nome: p.nome, esito: p.rotto ? "rotto" : p.riuscito ? "riuscito" : "mancato", qualita: testoId(p.qualita_id),
     potenza: testoNumero(p.potenza), difetto: p.difetto && !p.rotto, difettoId: testoId(p.difetto_id) })),
 });
@@ -353,8 +353,8 @@ export const bozzaConcludi = (l: LavoroIntero): BozzaConcludi => ({
 /** `scala` = le qualità dalla peggiore: con un difetto, la più bassa si rompe (D687). */
 export function corpoConcludi(m: BozzaConcludi, scala: { id: number; nome: string; archiviata: boolean }[] = []): CorpoConcludi | string {
   const ultima = scala.find((q) => !q.archiviata);
-  const [valore, pagato] = [m.valore, m.pagato].map(numero);
-  if ((valore != null && !(valore >= 0)) || (pagato != null && !(pagato >= 0))) return "Valore e lavoro pagato sono numeri da 0 in su.";
+  const valore = numero(m.valore);
+  if (valore != null && !(valore >= 0)) return "Il valore è un numero da 0 in su.";
   for (const r of m.righe) {
     if (r.esito !== "riuscito") continue;
     if (!r.qualita) return `«${r.nome}»: scegli la qualità.`;
@@ -364,7 +364,7 @@ export function corpoConcludi(m: BozzaConcludi, scala: { id: number; nome: strin
   }
   return {
     ...(m.nome.trim() ? { nome: m.nome.trim() } : {}), ...(m.descrizione.trim() ? { descrizione: m.descrizione.trim() } : {}),
-    ...(m.rarita !== RARITA_PROPOSTA ? { rarita_id: idDi(m.rarita) } : {}), ...(valore != null ? { valore } : {}), pagato: pagato ?? 0, togli_difetti: m.togli,
+    ...(m.rarita !== RARITA_PROPOSTA ? { rarita_id: idDi(m.rarita) } : {}), ...(valore != null ? { valore } : {}), togli_difetti: m.togli,
     pezzi: m.righe.map((r) => ({ pezzo_id: r.pezzo_id, riuscito: r.esito === "riuscito", rotto: r.esito === "rotto",
       qualita_id: r.esito === "riuscito" ? idDi(r.qualita) : null, potenza: r.esito === "riuscito" ? numero(r.potenza) : null,
       difetto_id: r.esito === "riuscito" && r.difetto ? idDi(r.difettoId) : null })),
@@ -377,3 +377,13 @@ export const sommaPotenze = (m: BozzaConcludi, prima: number) =>
 /** Le promesse già presenti sull'oggetto occupano la differenza fra la somma proposta e i pezzi nuovi. */
 export const potenzaDiPrima = (l: LavoroIntero) =>
   Math.max(0, (l.proposta?.somma ?? 0) - (l.proposta?.pezzi ?? []).reduce((s, p) => s + (p.riuscito ? p.potenza ?? 0 : 0), 0));
+
+/** Le paghe date finora a chi ha aiutato (D720), una per persona: «Marta 30, fuori dal gioco 5». */
+export function testoPaghe(pp: LavoroIntero["pagamenti"]): string {
+  const per = new Map<string, { nome: string; quanto: number }>();
+  for (const p of pp) {
+    const k = p.a ? `${p.a.tipo}:${p.a.id}` : "";
+    per.set(k, { nome: p.a?.nome ?? "fuori dal gioco", quanto: (per.get(k)?.quanto ?? 0) + p.quanto });
+  }
+  return [...per.values()].map((x) => `${x.nome} ${nn(x.quanto)}`).join(", ");
+}

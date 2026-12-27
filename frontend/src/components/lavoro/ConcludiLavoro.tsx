@@ -75,7 +75,6 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
           <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
             <option value={RARITA_PROPOSTA}>{rarita}</option><option value="">— nessuna —</option>{dati.rarita.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></label>
         <label className="field"><span className="label" title="Vuoto = quello della sua rarità">Valore (corone)</span><input className="input num" inputMode="decimal" value={m.valore} placeholder="dalla rarità" onChange={(e) => set({ valore: e.target.value })} /></label>
-        <label className="field"><span className="label" title="Il lavoro pagato ad altri: entra nel costo dell'opera, non sposta denaro">Lavoro pagato</span><input className="input num" inputMode="decimal" value={m.pagato} onChange={(e) => set({ pagato: e.target.value })} /></label>
         <label className="field ab-largo"><span className="label">Descrizione</span><textarea className="input" rows={2} maxLength={4000} value={m.descrizione} placeholder="quella dell'oggetto di partenza" onChange={(e) => set({ descrizione: e.target.value })} /></label>
       </div>}
       <div className="row">

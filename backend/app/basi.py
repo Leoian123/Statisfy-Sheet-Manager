@@ -43,7 +43,7 @@ def materiali(db: Session, oggetto_id: int) -> dict[int, float]:
             dal = _del_progetto(db, r.progetto_id)
             lav = db.get(Lavoro, r.lavoro_id) if r.lavoro_id is not None else None
             if lav is not None and lav.rielabora:  # l'ultima cosa uscita da quel lavoro è la copia com'era prima
-                prossimo = db.scalar(select(Movimento.oggetto_id).where(Movimento.lavoro_id == lav.id, Movimento.a_portatore_id.is_(None))
+                prossimo = db.scalar(select(Movimento.oggetto_id).where(Movimento.lavoro_id == lav.id, Movimento.causa == "lavoro", Movimento.a_portatore_id.is_(None))
                                      .order_by(Movimento.id.desc()).limit(1))
         elif r is not None:
             dal, prossimo = {}, r.base_id

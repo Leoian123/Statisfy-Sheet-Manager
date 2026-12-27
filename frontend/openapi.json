@@ -4745,6 +4745,22 @@
     }
    }
   },
+  "/api/lavori/{lavoro_id}/paga": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/lavori/{lavoro_id}/pezzi/{pezzo_id}/comincia": {
    "post": {
     "responses": {
@@ -29407,7 +29423,27 @@
         "type": "null"
        }
       ],
-      "description": "solo al Master"
+      "description": "a chi l'ha aperto e al Master: quanto è andato a chi ha aiutato"
+     },
+     "pagamenti": {
+      "items": {
+       "$ref": "#/components/schemas/PagaLavoro"
+      },
+      "type": "array"
+     },
+     "aiutanti": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ChiLavora"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D720: chi si può pagare; vuoto se chi guarda non paga qui, o se il lavoro è chiuso"
      },
      "costo": {
       "anyOf": [
@@ -29453,6 +29489,8 @@
      "proposta",
      "difetti_di_prima",
      "pagato",
+     "pagamenti",
+     "aiutanti",
      "costo"
     ]
    },
@@ -36435,6 +36473,33 @@
      "turno"
     ],
     "description": "Una risorsa che il personaggio possiede, come la descrive il catalogo: nome, codice, colore e aspetto vengono\ndalla definizione. `turno` = quanto cambia a fine turno di scontro (null = in combattimento non si rigenera;\nnegativo = si disperde). I valori arrivano esatti, con i decimali: si arrotondano solo qui, quando si mostrano."
+   },
+   "PagaLavoro": {
+    "properties": {
+     "scambio_id": {
+      "type": "integer"
+     },
+     "a": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChiLavora"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuoto = qualcuno che non è nel gioco"
+     },
+     "quanto": {
+      "type": "number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scambio_id",
+     "a",
+     "quanto"
+    ]
    },
    "PagamentoEsito": {
     "properties": {

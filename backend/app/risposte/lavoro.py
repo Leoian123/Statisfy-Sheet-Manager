@@ -279,6 +279,12 @@ class PropostaLavoro(Forma):
     materiali: list[MaterialePortato] = campo("D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa")
 
 
+class PagaLavoro(Forma):
+    scambio_id: int
+    a: ChiLavora | None = campo("vuoto = qualcuno che non è nel gioco")
+    quanto: float
+
+
 class LavoroIntero(LavoroBreve):
     ripara: bool = campo("D716: toglie soltanto, l'oggetto resta lo stesso: nessuna opera nuova")
     raccoglie: bool = campo("D716: non entra niente, e ciò che esce lo si trova")
@@ -301,7 +307,9 @@ class LavoroIntero(LavoroBreve):
     opera_nome: str | None
     proposta: PropostaLavoro | None = campo("solo al Master")
     difetti_di_prima: list[VoceBreve]
-    pagato: float | None = campo("solo al Master")
+    pagato: float | None = campo("a chi l'ha aperto e al Master: quanto è andato a chi ha aiutato")
+    pagamenti: list[PagaLavoro]
+    aiutanti: list[ChiLavora] | None = campo("D720: chi si può pagare; vuoto se chi guarda non paga qui, o se il lavoro è chiuso")
     costo: float | None = campo("solo al Master; vuoto anche se di un materiale non si sa il costo")
 
 
