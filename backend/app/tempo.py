@@ -56,7 +56,7 @@ from typing import Callable
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session, object_session
 
-from . import istantanee, memo, oggetti, portatore_motore, ricariche, risorse, rules, serialize, status_istanze
+from . import istantanee, memo, oggetti, portatore_motore, ricariche, risorse, rules, serialize, status_istanze, testimoni
 from . import portatore as PT
 from .adesso import ora_di_gioco  # noqa: F401 (l'adesso della campagna, D261: sta in app/adesso.py)
 from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc, TempoVissuto
@@ -325,11 +325,13 @@ def vissuto_altrove(db: Session, p: Character | Npc | CreaturaIstanza, secondi: 
 def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int, fermati: Fermati | None = None) -> list[dict]:
     out = []
     for p in portatori:
+        testimoni.segue(db, p)  # D717: chi lo segue lo ricorda com'era prima, e com'è dopo se lo segue ancora
         intreccio = _con_scatti(db, p, secondi, contesto_id, fermati) or {}
         passati = intreccio.get("secondi", secondi)
         esito: dict = {"portatore": p, **({"secondi": passati} if fermati is not None else {})}
         for nome, fn in REAZIONI:
             esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), passati, contesto_id)
+        testimoni.segue(db, p)
         out.append(esito)
     return out
 

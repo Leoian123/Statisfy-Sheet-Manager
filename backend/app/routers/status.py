@@ -100,6 +100,8 @@ class StatusIn(BaseModel):
     # forma di ogni veicolo (app/applicazione.py: status, durata dei tre tipi, stack, intensità, probabilità; vuoto =
     # niente, o ereditato)
     alla_scadenza: AP.Applicazione | None = None
+    # D717: che cosa di chi lo porta mostra a chi l'ha messo, finché dura (vuoto = niente, o ereditato)
+    mostra: list[status.CampoMostratoIn] | None = Field(None, max_length=20)
     # D356, D6: nato al volo dall'editor delle meccaniche («+ Crea», con nome e polarità): abbozzo, da completare nel
     # catalogo. Solo alla creazione: il Master che lo cura lo rende definito
     abbozzo: bool = False
@@ -141,7 +143,7 @@ def _catalogo(db: Session, **extra) -> dict:
         "status": [{**{k: d[k] for k in ("id", "nome", "descrizione", "parent_id", "genitori_ids", "polarita",
                                          "unibile", "priorita", "eccezione_priorita",
                                          "durata_suggerita_s", "durata_suggerita_origine", "stack_max", "soglia", "diventa_id", "dispellabile",
-                                         "tipo_danno", "flags", "alias", "propri", "archiviata", "alla_scadenza",
+                                         "tipo_danno", "flags", "alias", "propri", "archiviata", "alla_scadenza", "mostra",
                                          "modificatori", "modificatori_ereditati", "abbozzo")},
                     "concessioni": conc.get(d["id"], []),
                     "concessioni_ereditate": [{**r, "da_id": a} for a in reversed(d["catena"][1:])

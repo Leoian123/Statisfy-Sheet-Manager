@@ -557,7 +557,7 @@ def _sovrapposto(inizio: int, fine: int, prossima: int, ogni: int | None, durata
     return ora if ora < fine and ora + durata > inizio else None
 
 
-def _pianificate(db: Session, pg_id: int) -> list[tuple[Routine, Innesco]]:
+def pianificate(db: Session, pg_id: int) -> list[tuple[Routine, Innesco]]:
     out = []
     for r in db.scalars(select(Routine).where(Routine.pg_id == pg_id, Routine.innesco_id.is_not(None))
                         .order_by(Routine.id)):
@@ -574,7 +574,7 @@ def _sopra(a: Routine, b: Routine) -> bool:
 
 def _superata_da(db: Session, r: Routine, inizio: int, fine: int) -> Routine | None:
     """La routine del PG che prevale su `r` nel blocco [inizio, fine), se c'è."""
-    for o, i in _pianificate(db, r.pg_id):
+    for o, i in pianificate(db, r.pg_id):
         if o.id != r.id and _sopra(o, r) and _sovrapposto(inizio, fine, i.prossima_ora, i.ogni_s,
                                                           int(i.durata_s)) is not None:
             return o
@@ -589,7 +589,7 @@ def _conflitti(db: Session, r: Routine, prossima: int, ogni: int | None, durata:
     f = CAL.Finestra(da - durata, da + ORIZZONTE, IN._adesso(db))
     mie = CAL.ricorrenze(prossima, ogni, f)
     out = []
-    for o, i in _pianificate(db, r.pg_id):
+    for o, i in pianificate(db, r.pg_id):
         if o.id == r.id:
             continue
         volte, prima = 0, None
@@ -667,7 +667,7 @@ def agenda(db: Session, pg: Character, da: int, a: int) -> list[dict]:
     (della routine), superata_da: {id, nome} | None}."""
     from . import calendario as CAL
     out = []
-    for r, i in _pianificate(db, pg.id):
+    for r, i in pianificate(db, pg.id):
         dur = int(i.durata_s)
         for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, CAL.Finestra(max(0, da - dur), a, IN._adesso(db))):
             if ora + dur <= da:

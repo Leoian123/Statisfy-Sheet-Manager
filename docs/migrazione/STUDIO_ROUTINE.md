@@ -189,7 +189,7 @@ date), 2 (la routine è una fonte del calendario), 3 (gli inneschi ricorrenti co
    delle abilità è una proposta che il Master accetta in blocco.
 2. **Il rendimento decrescente si conta sulla fonte** (quel manuale, quella specie; poi quel luogo).
 3. **Il combattimento si risolve a quanti** (R-4 entra nel piano).
-4. **Una routine si può scoprire** con la visione (partenza nulla).
+4. **Una routine si può scoprire** con la visione (partenza nulla). Fatto: D717 (revisione 0179), incontrando chi la fa o con uno status che la mostra.
 
 Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo del calendario.
 

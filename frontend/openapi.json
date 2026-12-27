@@ -15238,6 +15238,22 @@
     ],
     "description": "Valore composto con lo strato che l'ha deciso, il file e la riga, il commento FONTE/PROPOSTA."
    },
+   "CampoMostrato": {
+    "properties": {
+     "campo": {
+      "type": "string"
+     },
+     "grado": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "campo",
+     "grado"
+    ],
+    "description": "D717: un campo della visione (\"\" = tutto) e il grado con cui si mostra a chi ha messo lo status."
+   },
    "CatalogoAbilita": {
     "properties": {
      "id": {
@@ -44432,7 +44448,8 @@
        "gesto",
        "master",
        "altri",
-       "archivio"
+       "archivio",
+       "status"
       ]
      },
      "come": {
@@ -50438,6 +50455,13 @@
       ],
       "description": "D113 §6, D131: «alla scadenza applica», eredità compresa (l'applicazione si eredita intera)"
      },
+     "mostra": {
+      "items": {
+       "$ref": "#/components/schemas/CampoMostrato"
+      },
+      "type": "array",
+      "description": "D717: che cosa di chi lo porta mostra a chi l'ha messo, finché dura; eredità compresa (l'elenco si eredita intero)"
+     },
      "genitori_ids": {
       "items": {
        "type": "integer"
@@ -50517,6 +50541,7 @@
      "diventa_id",
      "tipo_danno",
      "alla_scadenza",
+     "mostra",
      "genitori_ids",
      "unibile",
      "priorita",
@@ -51116,6 +51141,12 @@
        }
       ]
      },
+     "mostra": {
+      "items": {
+       "$ref": "#/components/schemas/CampoMostrato"
+      },
+      "type": "array"
+     },
      "unibile": {
       "anyOf": [
        {
@@ -51156,6 +51187,7 @@
      "diventa_id",
      "tipo_danno",
      "alla_scadenza",
+     "mostra",
      "unibile",
      "priorita",
      "eccezione_priorita"

@@ -458,10 +458,11 @@ ECONOMIA: dict[str, tuple] = {
 }
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
-                "abilita": 0, "legame": 0}  # D376: il legame non lo vede nessuno
+                "abilita": 0, "legame": 0,
+                "routine": 0}  # D376: il legame non lo vede nessuno
 _NOMI_CAMPO = {"entita": "il portatore", "vita": "la vita", "risorse": "le risorse", "statistiche": "le statistiche",
                "livello": "il livello", "difese": "le difese", "status": "gli status", "abilita": "le abilità",
-               "legame": "il legame di un pet"}
+               "legame": "il legame di un pet", "routine": "le routine"}
 # D595: il grado di partenza di ogni parte di un luogo. Zero (D26): si conosce ciò che si è visto o sentito dire
 LUOGO_SEED = {"luogo": 0, "luogo_dove": 0, "luogo_governo": 0, "luogo_numeri": 0}
 _NOMI_LUOGO = {"luogo": "che un luogo esiste", "luogo_dove": "dove si trova un luogo",

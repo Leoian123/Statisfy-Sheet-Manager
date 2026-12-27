@@ -297,6 +297,12 @@ class AllaScadenza(Applicazione):
     nome: str | None
 
 
+class CampoMostrato(Forma):
+    """D717: un campo della visione ("" = tutto) e il grado con cui si mostra a chi ha messo lo status."""
+    campo: str
+    grado: int
+
+
 class StatusPropri(Forma):
     """Ciò che lo status dice di suo: vuoto = ereditato dal genitore (o non definito)."""
     durata_suggerita_s: int | None
@@ -307,6 +313,7 @@ class StatusPropri(Forma):
     diventa_id: int | None
     tipo_danno: str | None
     alla_scadenza: AllaScadenza | None
+    mostra: list[CampoMostrato]
     unibile: bool | None = campo("D122: la regola di ramo come lo status la dichiara (null = non dichiarata: si "
                                  "eredita)")
     priorita: int | None
@@ -335,6 +342,8 @@ class StatusCat(VoceCatalogo):
     tipo_danno: str | None
     alla_scadenza: AllaScadenza | None = campo("D113 §6, D131: «alla scadenza applica», eredità compresa "
                                                "(l'applicazione si eredita intera)")
+    mostra: list[CampoMostrato] = campo("D717: che cosa di chi lo porta mostra a chi l'ha messo, finché dura; eredità "
+                                        "compresa (l'elenco si eredita intero)")
     genitori_ids: list[int] = campo("D122: i genitori diretti (il primo è `parent_id`) e la regola di ramo come "
                                     "vale (ereditata)")
     unibile: bool

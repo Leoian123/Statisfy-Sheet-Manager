@@ -52,7 +52,7 @@ from . import modificatori as MOD
 from . import tipi_danno as TD
 from . import rules
 from .catena import altri_genitori, catena_di, genitori, scrivi_altri_genitori  # noqa: F401 (D4, D99, D122: app/catena.py)
-from .models import (_POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, Ticket, User,
+from .models import (_CAMPI_VISIONE, _GRADO_VISIONE_MAX, _POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, StatusMostra, Ticket, User,
                      VoceAlias)
 
 log = logging.getLogger("statisfy.status")
@@ -89,11 +89,12 @@ MODIFICATORI = (
 # `privo_di_sensi` (D506, revisione 0121): lo status di base del flag è quello che il motore applica a chi, colpito
 # «per stordire», arriva a 0 (engine.stordisce): resta vivo a 0 HP; alla chiusura parte «catturato».
 # `stanchezza` (D646, revisione 0159): lo status di base del flag è quello che il lavoro mette a chi lo fa (app/lavoro.py).
+# `arriva_nascosto` (D717): applicato da un'abilità, chi lo riceve non lo vede (engine.add_status).
 # `trattiene` (D703, revisione 0170): chi lo porta non può smettere ciò che fa in una routine (app/recupero.py).
 FLAG_FASCE_BACKLASH = tuple(rules.FLAG_FASCIA + k for k in rules.BACKLASH_FASCE)
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
                 "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione",
-                "legame_permanente", "fermo_nel_tempo", "privo_di_sensi", "stanchezza", "trattiene",
+                "legame_permanente", "fermo_nel_tempo", "privo_di_sensi", "stanchezza", "trattiene", "arriva_nascosto",
                 *FLAG_FASCE_BACKLASH)
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità
@@ -523,6 +524,11 @@ def _definizioni(db: Session) -> list[dict]:
             alias.setdefault(vid, []).append(testo)
     mods = MOD.di_voci(db, list(per_id))
     scadenze = {r.status_id: r for r in db.scalars(select(StatusAllaScadenza))}
+    mostra: dict[int, list[dict]] = {}
+    for r in db.scalars(select(StatusMostra)):
+        mostra.setdefault(r.status_id, []).append({"campo": r.campo, "grado": r.grado})
+    for righe in mostra.values():
+        righe.sort(key=lambda x: _CAMPI_VISIONE.index(x["campo"]))
     out = []
     for s in tutti:
         catena = catena_di(madri, s.voce_id)
@@ -545,6 +551,8 @@ def _definizioni(db: Session) -> list[dict]:
             # D342: «dissolvibile» è suo, ma il flag `non_dissolvibile` (anche ereditato) lo spegne
             "dispellabile": bool(s.dispellabile) and not any("non_dissolvibile" in propri.get(i, ()) for i in catena),
             "alla_scadenza": _scadenza(con_scadenza, per_id),
+            # D717: che cosa di chi lo porta mostra a chi l'ha messo, come `alla_scadenza` si eredita intero
+            "mostra": next((mostra[i] for i in catena if i in mostra), []),
             "tipo_danno": TD.da_colonne(con_tipo.tipo_danno_sistema, con_tipo.tipo_danno_voce_id) if con_tipo else None,
             "flags": sorted({f for i in catena for f in propri.get(i, ())}),
             "flags_propri": list(propri.get(s.voce_id, ())), "alias": alias.get(s.voce_id, []),
@@ -556,12 +564,20 @@ def _definizioni(db: Session) -> list[dict]:
             "propri": {"durata_suggerita_s": s.durata_suggerita_s, "durata_suggerita_origine": s.durata_suggerita_origine,
                        "stack_max": s.stack_max,
                        "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(scadenze.get(s.voce_id), per_id),
+                       "mostra": mostra.get(s.voce_id, []),
                        "unibile": s.unibile, "priorita": s.priorita, "eccezione_priorita": s.eccezione_priorita,
                        "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
             "archiviata": s.voce.stato == "archiviata",
             # D356, D6: nato al volo dall'editor delle meccaniche, da completare nel catalogo
             "abbozzo": s.voce.stato == "abbozzo"})
     return out
+
+
+class CampoMostratoIn(BaseModel):
+    """D717: un campo della visione ("" = tutto) e il grado con cui lo status lo mostra a chi l'ha messo."""
+    model_config = ConfigDict(extra="forbid")
+    campo: str = Field(max_length=16)
+    grado: int = Field(ge=1, le=_GRADO_VISIONE_MAX)
 
 
 # I campi dell'applicazione di «alla scadenza applica», come li ricevono il motore e l'API (D131)
@@ -688,7 +704,8 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
          unibile: bool | None = None, priorita: int | None = None, eccezione_priorita: int | None = None,
          modificatori: Iterable[Mapping] | None = None, alla_scadenza: Mapping | None = None,
-         durata_suggerita_origine: bool | None = None, abbozzo: bool = False) -> Status:
+         durata_suggerita_origine: bool | None = None, abbozzo: bool = False,
+         mostra: Iterable[Mapping] | None = None) -> Status:
     """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4). `abbozzo` (D356, D6): nato
     al volo dall'editor delle meccaniche, con nome e polarità; resta fra i «da completare» finché il Master lo cura.
     `durata_suggerita_origine` (D124): chi lo applica si vede proporre «finché l'origine lo mantiene».
@@ -704,10 +721,12 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     `alla_scadenza` = un'applicazione di status completa (D113 §6, D131; app/applicazione.py: {status_id, durata_s,
     perenne, finche_origine, stack, valore, probabilita}): quando un'istanza scade per durata, chi la portava riceve
     quello status così.
+    `mostra` = [{campo, grado}] (D717): che cosa di chi lo porta fa vedere a chi l'ha messo, finché dura.
     **La regola di ramo (D122)**: `genitori_ids` = i genitori in più oltre `parent_id` (`status_genitore`);
     `unibile`, `priorita` ed `eccezione_priorita` vuoti = non dichiarati (si ereditano)."""
     genitore = _esiste(db, parent_id, "Genitore") if parent_id is not None else None
     scadenza = _alla_scadenza(db, alla_scadenza)
+    mostra = _mostra(mostra)
     polarita = polarita or (genitore.polarita if genitore else "neutro")  # D466: senza polarità né genitore
     if polarita not in POLARITA:
         raise StatusNonValido(f"La polarità di uno status è una fra: {', '.join(POLARITA)}.")
@@ -742,6 +761,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     db.add(s)
     db.flush()
     _scrivi_scadenza(db, s.voce_id, scadenza)
+    _scrivi_mostra(db, s.voce_id, mostra)
     for f in flags:
         catalogo.imposta_flag(db, voce, f)
     if modificatori:
@@ -887,6 +907,34 @@ def _scrivi_scadenza(db: Session, status_id: int, a: dict | None) -> None:
     db.flush()
 
 
+def _mostra(v) -> dict[str, int]:
+    """«Mostra a chi l'ha messo» (D717), controllato: {campo: grado}, un grado per campo."""
+    out: dict[str, int] = {}
+    for x in v or ():
+        x = x.model_dump() if isinstance(x, BaseModel) else x
+        campo, g = (x.get("campo"), x.get("grado")) if isinstance(x, Mapping) else (None, None)
+        if not isinstance(campo, str) or campo not in _CAMPI_VISIONE or isinstance(g, bool) or not isinstance(g, int) \
+                or not 1 <= g <= _GRADO_VISIONE_MAX:
+            raise StatusNonValido("Ciò che uno status mostra è un campo della visione con un grado da 1 a "
+                                  f"{_GRADO_VISIONE_MAX}.")
+        if campo in out:
+            raise StatusNonValido("Ogni cosa che lo status mostra si indica una volta sola.")
+        out[campo] = g
+    return out
+
+
+def _scrivi_mostra(db: Session, status_id: int, campi: dict[str, int]) -> None:
+    """Le righe diventano esattamente queste (nessuna = si ereditano)."""
+    for r in db.scalars(select(StatusMostra).where(StatusMostra.status_id == status_id)):
+        if r.campo in campi:
+            r.grado = campi[r.campo]
+        else:
+            db.delete(r)
+        campi = {k: g for k, g in campi.items() if k != r.campo}
+    db.add_all(StatusMostra(status_id=status_id, campo=c, grado=g) for c, g in campi.items())
+    db.flush()
+
+
 def _intero(v, cosa: str) -> int | None:
     if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
         raise StatusNonValido(f"{cosa}: un numero intero da 1 in su, oppure vuoto.")
@@ -897,7 +945,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
              genitori_ids=_MANCA, flags=_MANCA, stack_max=_MANCA, soglia=_MANCA, diventa_id=_MANCA,
              durata_suggerita_s=_MANCA, dispellabile=_MANCA, tipo_danno=_MANCA, danno_proprio=_MANCA,
              alias=_MANCA, modificatori=_MANCA, alla_scadenza=_MANCA, unibile=_MANCA, priorita=_MANCA,
-             eccezione_priorita=_MANCA, durata_suggerita_origine=_MANCA) -> Status:
+             eccezione_priorita=_MANCA, durata_suggerita_origine=_MANCA, mostra=_MANCA) -> Status:
     """Cambia la definizione di uno status: vale subito per chi lo ha addosso e per i suoi derivati (le istanze
     indicano la definizione per id; D4). Cambiano solo i campi indicati; un campo vuoto torna a essere ereditato dal
     genitore. `flags` = i flag propri, comportamenti compresi (D113; quelli ereditati non si tolgono qui: si toglie
@@ -970,6 +1018,8 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
         s.dispellabile = bool(dispellabile)
     if alla_scadenza is not _MANCA:  # D113 §6; vuoto = torna a essere ereditato
         _scrivi_scadenza(db, s.voce_id, _alla_scadenza(db, alla_scadenza))
+    if mostra is not _MANCA:  # D717; vuoto = torna a essere ereditato
+        _scrivi_mostra(db, s.voce_id, _mostra(mostra))
     era_proprio = s.tipo_danno_voce_id == s.voce_id
     if tipo_danno is not _MANCA or danno_proprio is not _MANCA:
         proprio = bool(danno_proprio) if danno_proprio is not _MANCA else False

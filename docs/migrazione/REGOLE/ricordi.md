@@ -1,6 +1,6 @@
 # I ricordi e il passato
 
-Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0148). Fra parentesi la
+Che cosa un PG o un PNG ha visto, e come si rilegge il passato, così come vale oggi (revisione 0179). Fra parentesi la
 decisione da cui viene. Le scelte di D588-T, D591-T e D595-T sono confermate dall'autore (21/12).
 
 Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_VISIONE.md); gli incontri → [legami](legami.md).
@@ -12,6 +12,7 @@ Fuori da questo file: che cosa si vede adesso → [STUDIO_VISIONE.md](../STUDIO_
 - I ricordi di uno scontro nascono alla chiusura; chi esce prima ricorda com'era quando è uscito (D588-T). — test: `test_d587_ricordi.py::test_d587_chi_esce_si_ricorda_com_era_all_uscita`
 - Fuori da uno scontro ricordano chi agisce, i bersagli e i PG al tavolo; una stima non conta (D593, D588-T). — test: `test_d587_ricordi.py::test_d593_nel_gesto_ricordano_chi_agisce_i_bersagli_e_chi_e_al_tavolo`
 - Ciò che il Master rivela a un PG o a un PNG lascia un ricordo, che resta anche se poi lo nasconde di nuovo (D588-T). — test: `test_d587_ricordi.py::test_d588_un_segreto_rivelato_lascia_un_ricordo_solo_a_chi_lo_riceve`, `::test_d588_una_missione_fatta_conoscere_lascia_un_ricordo`
+- **Chi ha messo addosso a qualcuno uno status che lo mostra lo ricorda** ogni volta che quello vive del tempo, finché lo status dura (D717). — test: `test_d717_scoprire_le_routine.py::test_pedinare_mostra_le_routine_a_chi_pedina_finche_dura`
 - Un ricordo resta anche se la cosa sparisce dal programma. Lo toglie solo il Master (D587, D588-T). — test: `test_d587_ricordi.py::test_d587_un_ricordo_resta_quando_la_cosa_sparisce_e_lo_toglie_il_master`
 - Un giocatore legge i ricordi dei suoi PG; il Master tutti, anche quelli dei PNG (D587). — test: `test_d587_ricordi.py::test_d587_ognuno_legge_i_ricordi_dei_suoi`
 

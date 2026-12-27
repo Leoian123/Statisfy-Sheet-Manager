@@ -1055,7 +1055,7 @@ def _esito(db: Session, p: Portatore, state: dict, caricato, applicata_da: int |
 
 def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None = None, stack: int = 1,
                        valore: float = 0, chiave: str = "", applicata_da: int | None = None,
-                       visibile: bool = True, veicolo: str = "mano", origine: Portatore | None = None,
+                       visibile: bool | None = None, veicolo: str = "mano", origine: Portatore | None = None,
                        origine_voce_id: int | None = None, occulta: int | None = None) -> dict:
     """Il Master dà uno status a un portatore, in qualunque momento (D4). `rif` = id o nome dello status: va scelto dal
     catalogo, un nome che non c'è viene rifiutato. `durata_s` vuoto = perenne.
@@ -1063,7 +1063,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     anche per ciò che applica da solo con le stesse regole (i due status della morte): allora `veicolo` è `sistema`.
     Valgono le regole di uno scontro: se lo ha già gli stack si sommano e resta la durata più lunga, alla soglia si
     trasforma, chi è rivelato non diventa invisibile, e una combinazione riconosciuta apre una richiesta al Master
-    (D12) senza bloccare nulla. `visibile` falso = il giocatore non lo vede (D53); se si somma a uno che ha già, resta
+    (D12) senza bloccare nulla. `visibile` falso = il giocatore non lo vede (D53), vuoto = come dice lo status (D717); se si somma a uno che ha già, resta
     com'era quello. Ritorna {registro: cosa è successo, registro_pubblico, richieste: id delle richieste aperte,
     status}.
     **`origine` (D124)**: la durata è «finché l'origine lo mantiene», e `origine` è chi lo mantiene (un portatore:
@@ -1080,7 +1080,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
     _durata(durata_s), _stack(stack, isinstance(p, PT.Copia)), _valore(valore), _occulta(occulta)
     state, cb, caricato = _stato_di(db, p, tab)
     if isinstance(p, PT.Copia):
-        cb["occulta"] = 0 if visibile else occulta
+        cb["occulta"] = occulta if visibile is False else 0
     src = cb
     if origine is not None:
         from . import gruppi  # import locale: gruppi usa questo modulo
@@ -1093,7 +1093,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
             state["combattenti"]["origine"] = src
     ctx = E.Ctx(state, None, None)
     st = E.add_status(ctx, src, cb, sid, stack, valore=rules.clean(_valore(valore)),
-                      stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=not visibile,
+                      stat_key=str(chiave or "")[:40], durata_s=durata_s or 0, nascosto=None if visibile is None else not visibile,
                       finche_origine=origine is not None, origine=origine_voce_id)
     E.drain(ctx)  # D214: gli inneschi delle passive, come in scontro
     return {**_esito(db, p, state, caricato, applicata_da, veicolo), "applicato": st is not None}

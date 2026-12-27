@@ -64,7 +64,7 @@ test("D120, D122: righe di effetti aggiunti ed eccezioni", () => {
 function st(id: number, nome: string, p: Partial<StatusCat> = {}): StatusCat {
   return {
     id, nome, alias: [], archiviata: false, descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true,
-    durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, flags: [], genitori_ids: [],
+    durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, mostra: [], flags: [], genitori_ids: [],
     unibile: false, priorita: 1, eccezione_priorita: null, modificatori: [], modificatori_ereditati: [], concessioni: [],
     concessioni_ereditate: [],
     propri: { durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, unibile: null,

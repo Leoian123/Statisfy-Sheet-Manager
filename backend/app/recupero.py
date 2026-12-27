@@ -108,7 +108,7 @@ def blocchi_fra(db: Session, pg: Character, da: int, a: int) -> list[tuple[Routi
     sull'intervallo, senza quelli superati da un'altra routine (D390). In ordine; due blocchi che si sovrappongono
     ancora (stessa priorità) non si vivono due volte: chi viene dopo parte dalla fine di chi viene prima."""
     out = []
-    for r, i in R._pianificate(db, pg.id):
+    for r, i in R.pianificate(db, pg.id):
         if R.stato(db, r) != "approvata":
             continue
         dur = int(i.durata_s)

@@ -83,6 +83,7 @@ export interface Applicazione {
   probabilita: number;
 }
 export type AllaScadenza = Risposte["AllaScadenza"];
+export type CampoMostrato = Risposte["CampoMostrato"];
 export type StatusPropri = Risposte["StatusPropri"];
 export type StatusCat = Risposte["StatusCat"];
 export type Combinazione = Risposte["Combinazione"];
@@ -101,6 +102,8 @@ export interface StatusCorpo {
   concessioni?: RigaConcessione[];
   /** D113 §6, D131: un'applicazione di status completa; null = niente (o ereditato dal genitore) */
   alla_scadenza?: Applicazione | null;
+  /** D717: che cosa di chi lo porta mostra a chi l'ha messo; vuoto = niente (o ereditato dal genitore) */
+  mostra?: CampoMostrato[];
 }
 
 // ---------------------------------------------------------------- bestiario

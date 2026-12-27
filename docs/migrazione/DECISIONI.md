@@ -728,3 +728,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D714 | Uno status su una copia sola: trappole e maledizioni sugli oggetti | [game design](DECISIONI_GAME_DESIGN.md) + D714-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D715 | Uno status su un oggetto è uno status come gli altri | [game design](DECISIONI_GAME_DESIGN.md) + D715-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D716 | Le cose si consumano, si aggiustano e si raccolgono | [game design](DECISIONI_GAME_DESIGN.md) + D716-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D717 | Le routine degli altri si scoprono incontrandoli, o seguendoli | [game design](DECISIONI_GAME_DESIGN.md) + D717-T ([tecniche](DECISIONI_TECNICHE.md)) |

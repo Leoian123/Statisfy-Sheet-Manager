@@ -1,6 +1,7 @@
 // Editor del catalogo: funzioni pure (filtri, testi delle righe, moduli ↔ richieste). Nessuna regola di gioco qui:
 // ciò che è valido lo decide il server. Ogni riferimento a una voce è il suo id.
 import { secondiUnita, turnoSecondi } from "./vocabolari.ts";
+import { testoMostra } from "./visione.ts";
 import type {
   Applicazione, ContestoDef, CreaturaDef, DioDef, ScalaSpecie, DominioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
   SezStatus, TermineCorpo,
@@ -333,6 +334,7 @@ export function dettaglioStatus(s: StatusCat, cat: SezStatus): string {
     tipo && (tipo.rif === `voce:${s.id}` ? "È un tipo di danno: infligge un danno suo." : `Tipo di danno: ${tipo.nome}`),
     numeri.length > 0 && `Ai numeri: ${numeri.join(" · ")}`,
     s.alla_scadenza && `Alla scadenza applica: ${testoApplicazione(s.alla_scadenza, cat.turno_secondi)}`,
+    s.mostra.length > 0 && `Mostra a chi l'ha messo: ${testoMostra(s.mostra)}`,
     ...s.flags.map((f) => `• ${testo[f] ?? f}${ereditati.includes(f) ? " (ereditato)" : ""}`),
     concede.length > 0 && `Concede: ${concede.join(", ")}`,
     basi.length > 0 && `È lo status che il motore usa per: ${basi.join(", ")}.`,

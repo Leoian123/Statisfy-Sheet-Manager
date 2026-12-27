@@ -103,8 +103,8 @@ function st(id: number, nome: string, p: Partial<StatusCat> = {}): StatusCat {
   return {
     ...voce(id, nome), descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true, durata_suggerita_s: null,
     genitori_ids: [], unibile: false, priorita: 1, eccezione_priorita: null,
-    stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null, flags: [], flags_propri: [],
-    propri: { durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null,
+    stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null, mostra: [], flags: [], flags_propri: [],
+    propri: { durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, alla_scadenza: null, mostra: [],
               unibile: null, priorita: null, eccezione_priorita: null }, ...p,
   };
 }

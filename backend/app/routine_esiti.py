@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import calendario as CAL
-from . import catalogo
+from . import catalogo, testimoni
 from . import routine as R
 from . import visione as V
 from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, RoutineEsitoBottino, RoutineEsitoPreda,
@@ -55,6 +55,7 @@ def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: 
     riga.scontro_id = e["scontro"].id if e["scontro"] is not None else None
     db.add(riga)
     db.flush()
+    testimoni.segue(db, pg)  # D717: chi lo sta seguendo ha visto com'è andata
     return riga
 
 

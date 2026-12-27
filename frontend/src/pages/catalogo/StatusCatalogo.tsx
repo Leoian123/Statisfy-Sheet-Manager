@@ -8,7 +8,8 @@
    D122: niente categorie. Se due status possono stare insieme lo decide il ramo da cui discendono («Ciò che ne
    deriva si unisce»), con la priorità e l'eccezione «si unisce comunque»; uno status può avere più genitori. Una
    combinazione può non dare nulla: i due status si annullano.
-   D131: «Alla scadenza applica» è un'applicazione di status completa, la forma di ogni veicolo (ApplicazioneEditor). */
+   D131: «Alla scadenza applica» è un'applicazione di status completa, la forma di ogni veicolo (ApplicazioneEditor).
+   D717: uno status può mostrare qualcosa di chi lo porta a chi glielo ha messo, finché dura. */
 import { useState } from "react";
 import { voc } from "../../lib/vocabolari";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
@@ -26,6 +27,7 @@ import {
   UNITA, applicazioneDa, bozzaApplicazione, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm,
   numeriStatus, numero, possibiliAltriGenitori, possibiliGenitori, secondiDi, sottoStatus, testoApplicazione, testoRamo, type Unita,
 } from "../../lib/catalogo";
+import { conMostra, testoMostra } from "../../lib/visione";
 
 const TITOLO = "Status";
 const PROPRIO = "__proprio";
@@ -125,6 +127,7 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
     mods: (src?.modificatori ?? []).map(bozzaDa).map((b) => (status ? b : { ...b, id: null })),
     // D113 §6, D131: «alla scadenza applica», un'applicazione completa, la sua (vuota = niente, o quella del genitore)
     scad: bozzaApplicazione(src?.propri.alla_scadenza, dati.turno_secondi),
+    mostra: src?.propri.mostra ?? [],
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const bozza = useBozza("status", status?.id ?? "nuova", m, setM);
@@ -176,6 +179,7 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
       durata_suggerita_origine: m.origine === "" ? null : m.origine === "si",
       dispellabile: m.dispellabile, tipo_danno: m.tipo && m.tipo !== PROPRIO ? m.tipo : null, danno_proprio: m.tipo === PROPRIO, alias: elencoAlias(m.alias),
       modificatori: righeDa(m.mods), concessioni: righeConcDa(m.conc), alla_scadenza: allaScadenza.valore,
+      mostra: m.mostra,
     };
     const r = await fai(() => (status ? catalogoApi.modificaStatus(status.id, corpo) : catalogoApi.creaStatus(corpo)));
     if (!r) return;
@@ -272,6 +276,27 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
         <Campo label="Alla scadenza applica" largo title="Quando lo status finisce per durata, chi lo portava riceve un'applicazione di status completa, come da ogni altro veicolo: lo status, la durata (a tempo, perenne, finché l'origine lo mantiene, o la suggerita), gli stack, l'intensità, la probabilità. Lo status che arriva ha l'origine di quello scaduto. Non scatta se lo status si toglie prima, si dissolve o si rompe">
           <ApplicazioneEditor id="st-scad" b={m.scad} set={(p) => set({ scad: { ...m.scad, ...p } })} status={dati.status} suggerita={suggerita}
                               vuoto={genitore?.alla_scadenza ? `da ${genitore.nome}: ${testoApplicazione(genitore.alla_scadenza, dati.turno_secondi)}` : "— niente —"} />
+        </Campo>
+        <Campo label="Mostra a chi l'ha messo" largo title="Finché dura, chi ha applicato lo status vede questo di chi lo porta, e nessun altro: chi pedina qualcuno ne vede le routine, chi lo marchia la vita. Con la Lettura sotto la Furtività di chi lo porta vede un grado in meno. Le routine: sotto «esatto» sa solo che ne ha, «esatto» quali e quando, «intero» anche com'è andata. Vuoto = come il genitore">
+          <span className="ab-chips">
+            {m.mostra.map((r) => (
+              <span key={r.campo} className="chip violet ab-chip">{testoMostra([r])}
+                <button type="button" className="btn ghost icon" aria-label={`Togli ${testoMostra([r])}`} onClick={() => set({ mostra: m.mostra.filter((x) => x.campo !== r.campo) })}>✕</button>
+              </span>
+            ))}
+          </span>
+          <select className="input" value="" onChange={(e) => {
+            const [campo, grado] = e.target.value.split("|");
+            if (grado) set({ mostra: conMostra(m.mostra, { campo, grado: Number(grado) }) });
+          }}>
+            <option value="">{m.mostra.length ? "— aggiungi —" : genitore?.mostra.length ? `da ${genitore.nome}: ${testoMostra(genitore.mostra)}` : "— niente —"}</option>
+            {voc().visione.campi.map((c) => (
+              <optgroup key={c.v} label={c.nome}>
+                {voc().visione.gradi.map((n, g) => g > 0 && !m.mostra.some((x) => x.campo === c.v && x.grado === g)
+                  && <option key={g} value={`${c.v}|${g}`}>{c.nome} · {n}</option>)}
+              </optgroup>
+            ))}
+          </select>
         </Campo>
         <Campo label="Tipo di danno" largo title="Il tipo del danno a turno o del danno riflesso che infligge (obbligatorio: un danno ha sempre un tipo, e «puro» si sceglie apposta), o della resistenza o vulnerabilità che dà">
           <select className="input" value={m.tipo} onChange={(e) => set({ tipo: e.target.value })}>

@@ -4331,3 +4331,29 @@ Realizza **D716**, con D660 e D661; usa D119, D299, D381, D541, D644, D682, D714
 - **Il passo di raccolta di una routine** dice ricetta e luogo (`routine_passo.progetto_id`, `possedimento_id`). Raccoglie finché il personaggio regge la giornata (D696); se la
   ricetta non c'è più o lì non si trova più, la routine si ferma e dice perché.
 - *Test.* `tests/test_d716_usura.py`, `tests/test_d716_raccolta.py`, `frontend/tests/lavoro.test.ts`, `frontend/tests/routine.test.ts`.
+
+---
+
+## D717-T — Scoprire le routine, e lo status che mostra
+
+Realizza **D717**; usa D354, D372, D587-T, D595, D596, D695-T. Revisione `0179`.
+
+- **`routine` è un campo della visione di un portatore**, come la vita o il livello: percepire, celare, rivelare e ricordare passano dal codice di tutti gli altri campi. Parte
+  da «nulla» (regola `visione_partenza_routine`), e «celare» abbassa solo la partenza (D372): contro chi percepisce difende la Furtività.
+- **La percezione passiva entra solo dove nasce un ricordo d'incontro**: la fine o l'uscita da uno scontro, un gesto (D593). Il calendario dell'altro resta chiuso. Gli altri campi
+  si percepiscono ancora da lontano (D588). Quando il Master rivela un PG da lontano, le sue routine non passano.
+- **`status_mostra`** (`status_id`, `campo`, `grado` da 1 a 4): che cosa uno status fa vedere a chi lo ha messo (`status_istanza.usata_da_portatore_id`). Un derivato senza righe eredita
+  tutte quelle dell'antenato più vicino, come «alla scadenza applica». Vale anche dentro uno scontro, prima che lo status sia salvato.
+- **Sulle routine vale anche da lontano**: chi ha messo lo status, o ha avuto dal Master il campo «routine» di quel PG, ha lo stesso grado su ogni routine in programma. Con
+  «esatto» le legge nel calendario, con «intero» ne legge anche gli esiti; sotto, sa solo che c'è un'abitudine (D596).
+- **`arriva_nascosto` è un flag dello status** (`catalogo.FLAGS`): messo da un'abilità, una concessione o una scadenza, l'istanza nasce nascosta (D53). Quando lo mette il Master a mano, sceglie
+  lui. Chi l'ha messo lo vede sempre (D715), anche dentro uno scontro.
+- **Chi riceve da un gesto soltanto qualcosa di nascosto è `ignaro`** (`gesto._di_nascosto`: sul resto non è cambiato niente): il gesto non entra nel suo registro, fra i suoi ricordi, fra chi ha
+  incontrato, né nel racconto della sessione che legge. Un tentativo fallito invece si nota. Gli altri PG al tavolo lo vedono come ogni gesto (D423). Dentro uno scontro l'azione resta nel
+  registro, che è di tutti: si nasconde solo lo status.
+- **«Intero» vale per tutti gli esiti**, anche di prima che lo status arrivasse, come quando lo rivela il Master: il grado è uno solo. **Da confermare**: l'alternativa è contare
+  solo ciò che succede mentre lo si segue; vuole l'ora di gioco in cui lo status è stato messo, una colonna in più.
+- **Il ricordo di chi segue** nasce quando chi porta lo status vive del tempo, prima e dopo, e quando finisce un blocco di routine (`testimoni.segue`), con la fonte `status`. Un
+  valore uguale non fa una riga nuova. Chi è indietro nel tempo non ricorda un esito che per lui non c'è ancora (D472).
+- **Chi rivela una persona non ne rivela le routine**: la riga del Master sul PG in sé non vale per questo campo.
+- *Test.* `tests/test_d717_scoprire_le_routine.py`, `frontend/tests/d717_mostra.test.ts`.

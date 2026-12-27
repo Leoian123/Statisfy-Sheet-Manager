@@ -1201,6 +1201,11 @@ export interface components {
             prima?: unknown;
             sposta?: number;
         };
+        /** @description D717: un campo della visione ("" = tutto) e il grado con cui si mostra a chi ha messo lo status. */
+        CampoMostrato: {
+            campo: string;
+            grado: number;
+        };
         CatalogoAbilita: {
             /** @description L'abilità o la categoria appena creata o modificata. */
             id?: number;
@@ -7529,7 +7534,7 @@ export interface components {
             /** @description quando l'ha saputo da altri; `ora` è allora il giorno che dichiara chi racconta */
             saputo: number | null;
             /** @enum {string} */
-            fonte: "scontro" | "gesto" | "master" | "altri" | "archivio";
+            fonte: "scontro" | "gesto" | "master" | "altri" | "archivio" | "status";
             come: string;
             scontro: string | null;
             /** @description chi gliel'ha detto, con il nome che conosce */
@@ -8840,6 +8845,8 @@ export interface components {
             tipo_danno: string | null;
             /** @description D113 §6, D131: «alla scadenza applica», eredità compresa (l'applicazione si eredita intera) */
             alla_scadenza: components["schemas"]["AllaScadenza"] | null;
+            /** @description D717: che cosa di chi lo porta mostra a chi l'ha messo, finché dura; eredità compresa (l'elenco si eredita intero) */
+            mostra: components["schemas"]["CampoMostrato"][];
             /** @description D122: i genitori diretti (il primo è `parent_id`) e la regola di ramo come vale (ereditata) */
             genitori_ids: number[];
             unibile: boolean;
@@ -8964,6 +8971,7 @@ export interface components {
             diventa_id: number | null;
             tipo_danno: string | null;
             alla_scadenza: components["schemas"]["AllaScadenza"] | null;
+            mostra: components["schemas"]["CampoMostrato"][];
             /** @description D122: la regola di ramo come lo status la dichiara (null = non dichiarata: si eredita) */
             unibile: boolean | null;
             priorita: number | null;

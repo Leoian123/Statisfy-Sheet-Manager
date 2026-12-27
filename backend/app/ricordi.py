@@ -7,6 +7,8 @@ si aggiorna da solo. Nasce da un fatto di gioco, mai da una pagina aperta:
 - **il gesto** fuori dallo scontro (`nel_gesto`): chi agisce e i bersagli, e i PG al tavolo che lo vedono fare (D423);
 - **ciò che il Master mostra** (`mostrato`): la cosa rivelata, com'è in quel momento; di ciò che si sa solo che esiste
   (D596), fra chi o di che cosa, mai il contenuto (`esistenza`);
+- **chi si segue** (`_segue`, D717): finché dura uno status che mostra qualcosa di chi lo porta, chi glielo ha messo lo ricorda
+  a ogni tratto di tempo che quello vive, e a ogni routine che finisce;
 - **un luogo** (D595): chi lo vede lo ricorda com'è quando cambia, quando ci passa (`visto`) e quando smette di vederlo
   (app/mappa.py);
 - **ciò che si sa da altri** (`saputo`): raccontato, anche il falso, o letto in un archivio (app/passaparola.py).
@@ -23,11 +25,12 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from . import catalogo
 from . import engine as E
-from . import estremi, png_nomi, presenti, quando, regni, rules, sessioni, status, visione, viste
+from . import routine as R
+from . import calendari, estremi, png_nomi, presenti, quando, regni, rules, sessioni, status, testimoni, visione, viste
 from . import portatore as PT
 from . import organizzazioni as OR
 from . import portatore_motore as PM
@@ -36,14 +39,14 @@ from .accesso import per_id
 from .mech import STAT_DIFESE
 from .models import (_FONTI_RICORDO, Character, Innesco, Legame, Missione, MissioneFinale, MissioneObiettivo, Npc,
                      OggettoParte, PngAlias, Possedimento, PossedimentoPosizione, Regno, RegnoEvento, RegnoRelazione, ReputazioneEvento,
-                     Ricordo, Scontro, Seggio, SegretoLegame, StatusIstanza, TerrenoCaccia, Vassallaggio, Voce)
+                     Ricordo, RoutineEsito, Scontro, Seggio, SegretoLegame, StatusIstanza, TerrenoCaccia, Vassallaggio, Voce)
 
-SCONTRO, GESTO, MASTER, ALTRI, ARCHIVIO = _FONTI_RICORDO
+SCONTRO, GESTO, MASTER, ALTRI, ARCHIVIO, STATUS = _FONTI_RICORDO
 COME = {SCONTRO: "in uno scontro", GESTO: "in un gesto", MASTER: "mostrato dal Master", ALTRI: "saputo da un altro",
-        ARCHIVIO: "letto in un archivio"}
+        ARCHIVIO: "letto in un archivio", STATUS: "da uno status che gli ha messo"}
 ATTESA = "ricordi"  # nello stato dello scontro: i ricordi di chi è uscito, scritti alla chiusura
 NOMI_CAMPI = {"": "Chi è", "vita": "Vita", "risorse": "Risorse", "statistiche": "Statistiche", "livello": "Livello",
-              "difese": "Difese", "status": "Status", "abilita": "Abilità", "legame": "Legame",
+              "difese": "Difese", "status": "Status", "abilita": "Abilità", "legame": "Legame", "routine": "Routine",
               **{c: n for c, n in visione.NOMI_LUOGO.items() if c}}
 NOMI_STAT = {"precisione": "Precisione", "evasione": "Evasione", "critico": "Critico", "blocco": "Blocco",
              "difesa": "Difesa", "difesaMag": "Difesa magica", "moltFis": "Molt. fisico", "moltMag": "Molt. magico",
@@ -68,8 +71,9 @@ def _n(v: Any) -> Any:
     return rules.clean(round(rules.num(v), 2))
 
 
-def letto(p: Any, cb: dict, vista: E.Vista) -> dict[str, tuple[int, dict]]:
-    """{campo: (grado, valore)} di ciò che la vista lascia passare di un combattente che è un portatore."""
+def letto(p: Any, cb: dict, vista: E.Vista, ora: int | None = None) -> dict[str, tuple[int, dict]]:
+    """{campo: (grado, valore)} di ciò che la vista lascia passare di un combattente che è un portatore. `ora` = il presente di
+    chi guarda: com'è andata una routine dopo, non lo sa ancora."""
     c = dict(cb)
     c["status"] = [x for x in cb.get("status") or []
                    if vista.istanze.get(x.get("istanza"), E.NULLA if x.get("nascosto") else E.ESATTO) >= E.ESATTO]
@@ -103,6 +107,11 @@ def letto(p: Any, cb: dict, vista: E.Vista) -> dict[str, tuple[int, dict]]:
         out["abilita"] = (g["abilita"], {"righe": [{"id": a.get("abilita_id"), "nome": a.get("nome")}
                                                    for a in c.get("abilita") or []
                                                    if not a.get("base") and not a.get("improvvisato")]})
+    if isinstance(p, Character):  # D717
+        db = object_session(p)
+        r = note_di_routine(db, p, g["routine"], presenti.presente(db, p) if ora is None else ora)
+        if r is not None:
+            out["routine"] = (g["routine"], {"righe": r})
     return out
 
 
@@ -121,10 +130,68 @@ def testo(campo: str, valore: dict) -> str:
     if "stat" in v:
         return ", ".join(f"{NOMI_STAT.get(k, k)} {E.fmt_res(x)}" for k, x in v["stat"].items())
     if "righe" in v:
+        if campo == "routine":
+            return "; ".join(_testo_routine(r) for r in v["righe"]) or "Nessuna"
         if campo in ("status", "abilita"):
             return ", ".join(str(r["nome"]) for r in v["righe"]) or "Nessuno"
         return ", ".join(f"{r['nome']} {E.fmt_res(r['att'])} su {E.fmt_res(r['max'])}" for r in v["righe"])
     return ""
+
+
+# ---------------------------------------------------------------- le routine (D717)
+# Le parole con cui chi incontra un PG, o lo segue, ne ricorda le routine. La scala è quella della visione: **esiste** e **minimo**
+# dicono solo che ha delle abitudini; **esatto**, quali sono e quando le fa; **intero**, anche com'è andata l'ultima volta (D695).
+# Contano le routine in programma: un modello che nessuno segue non si nota.
+NON_SI_SA = "Ha delle abitudini, ma non si capisce quali"
+
+
+def _ora(db: Session, secondi: int) -> str:
+    return calendari.leggi(db, secondi)["testo"].rsplit(" · ", 1)[-1]
+
+
+def _quando(db: Session, i: Innesco) -> str:
+    """«ogni giorno, 08:00–12:00», «ogni 3 giorni, 08:00–12:00», «ogni 36 h, per 2 h», «1 Gennaio 1 · 08:00, per 2 h». Non
+    dipende da quante volte è già successo: chi la rivede uguale non ha un ricordo nuovo."""
+    dur, ogni = int(i.durata_s), i.ogni_s
+    if not ogni:
+        return f"{calendari.leggi(db, i.prossima_ora)['testo']}, per {R.durata_testo(dur)}"
+    if ogni % R.GIORNO or dur >= R.GIORNO:
+        return f"ogni {R.durata_testo(ogni)}, per {R.durata_testo(dur)}"
+    volte = "ogni giorno" if ogni == R.GIORNO else f"ogni {ogni // R.GIORNO} giorni"
+    return f"{volte}, {_ora(db, i.prossima_ora)}–{_ora(db, i.prossima_ora + dur)}"
+
+
+def _andata(e: RoutineEsito) -> str:
+    """Com'è andata, in poche parole."""
+    vinte = sum(x.quante for x in e.prede if x.finale == "vinta")
+    pezzi = [f"{e.giri} gir{'o' if e.giri == 1 else 'i'}"] * bool(e.giri) \
+        + [f"{vinte} pred{'a vinta' if vinte == 1 else 'e vinte'}"] * bool(vinte) \
+        + ["si è fermato prima"] * bool(e.stop_risorsa_id or e.stop_oggetto_id) + ["è finito a terra"] * bool(e.caduto)
+    return ", ".join(pezzi) or "niente di fatto"
+
+
+def note_di_routine(db: Session, pg: Character, grado: int, ora: int) -> list[dict] | None:
+    """Le routine come si notano a quel grado, a quell'ora: [{id, nome, quando, andata?}]; None se non se ne nota nulla. Sotto
+    l'esatto una riga sola, che dice soltanto che ce ne sono. Una lista vuota: non ne ha."""
+    if grado < E.ESISTE:
+        return None
+    sue = R.pianificate(db, pg.id)
+    if grado < E.ESATTO:
+        return [{"nome": NON_SI_SA}] if sue else []
+    out = []
+    for r, i in sue:
+        x = {"id": r.id, "nome": r.nome, "quando": _quando(db, i)}
+        if grado >= E.INTERO:
+            e = db.scalar(select(RoutineEsito).where(RoutineEsito.routine_id == r.id, RoutineEsito.fine <= ora)
+                          .order_by(RoutineEsito.fine.desc(), RoutineEsito.id.desc()).limit(1))
+            if e is not None:
+                x["andata"] = _andata(e)
+        out.append(x)
+    return out
+
+
+def _testo_routine(r: dict) -> str:
+    return r["nome"] + (f" ({r['quando']}" + (f"; l'ultima volta: {r['andata']}" if r.get("andata") else "") + ")" if r.get("quando") else "")
 
 
 # ---------------------------------------------------------------- scrivere
@@ -189,7 +256,7 @@ def _dello_stato(db: Session, state: dict, solo: str | None = None) -> list[dict
                 continue
             v = PT.visto(db, cs[altro], p)  # D590: si ricorda la personalità che si aveva davanti
             nome = nomi[v.id] if isinstance(v, Npc) else str(cs[altro].get("nome") or SI.nome_di(p))
-            out += _voci(oss, v, nome, letto(p, cs[altro], vista), ora)
+            out += _voci(oss, v, nome, letto(p, cs[altro], vista, ora), ora)
     return out
 
 
@@ -206,9 +273,12 @@ def dallo_scontro(db: Session, s: Scontro, state: dict) -> None:
 
 # ---------------------------------------------------------------- il gesto e ciò che il Master mostra
 
-def nel_gesto(db: Session, state: dict, attore: Any, bersagli: dict[str, Any], cid_attore: str) -> None:
+def nel_gesto(db: Session, state: dict, attore: Any, bersagli: dict[str, Any], cid_attore: str,
+              ignari: Iterable[str] = ()) -> None:
     """Chi agisce ricorda i bersagli e ognuno di loro chi ha agito, come li vede dopo il gesto; i PG al tavolo (D423)
-    ricordano tutti. Due bersagli fra loro no, come per gli incontri (D586)."""
+    ricordano tutti. Due bersagli fra loro no, come per gli incontri (D586). Gli `ignari` non si sono accorti di niente e
+    non ricordano (D717)."""
+    non_sanno = {bersagli[c].portatore_id for c in ignari if PT.e_portatore(bersagli.get(c))}
     chi = {cid: p for cid, p in {cid_attore: attore, **bersagli}.items()
            if PT.e_portatore(p) and cid in state["combattenti"]}
     coppie: dict[int, tuple[Any, set[str]]] = {}
@@ -222,14 +292,18 @@ def nel_gesto(db: Session, state: dict, attore: Any, bersagli: dict[str, Any], c
             coppie.setdefault(pg.portatore_id, (pg, set()))[1].update(chi)
     voci: list[dict] = []
     for oss, altri in coppie.values():
+        if oss.portatore_id in non_sanno:
+            continue
         visti = {c: p for c, p in chi.items() if c in altri and p is not oss}
         if visti:
             voci += _visti(db, oss, state, visti)
     scrivi(db, voci, GESTO)
 
 
-def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campo: str = "") -> list[dict]:
-    """Ciò che `oss` vede adesso di quei combattenti (`campo`: solo quello, e chi è)."""
+def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campi: Iterable[str] = (),
+           incontro: bool = True) -> list[dict]:
+    """Ciò che `oss` vede adesso di quei combattenti (`campi`: solo quelli, e chi è). Senza un `incontro` le routine non si
+    percepiscono: valgono solo il Master e uno status che le mostra (D717)."""
     nomi, ora = png_nomi.Nomi(db, oss), presenti.ora_di(db, oss)
     lettore = nomi.lettore
     vista = visione.vista_scontro(db, state, oss, lettore=lettore)
@@ -238,9 +312,11 @@ def _visti(db: Session, oss: Any, state: dict, chi: dict[str, Any], campo: str =
         v = PT.visto(db, state["combattenti"][cid], p)
         if lettore.grado(v) < E.ESISTE:
             continue
-        sa = letto(p, state["combattenti"][cid], vista)
-        if campo:
-            sa = {k: v for k, v in sa.items() if k == campo}
+        if not incontro and isinstance(p, Character):
+            vista.gradi[cid]["routine"] = max((f.grado for f in lettore.sulle_routine(p)), default=E.NULLA)
+        sa = letto(p, state["combattenti"][cid], vista, ora)
+        if campi:
+            sa = {k: v for k, v in sa.items() if k in campi}
         out += _voci(oss, v, nomi(v) if isinstance(v, Npc) else SI.nome_di(p), sa, ora)
     return out
 
@@ -271,7 +347,7 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "") -> None:
         corpo = PT.corpo(dat)
         cb, _ = PM.carica(db, corpo, cid="x")
         cb["volto"] = dat.id if isinstance(dat, Npc) else None  # si mostra proprio questa, chiunque sia in scena
-        voci = _visti(db, oss, {"combattenti": {"x": cb}}, {"x": corpo}, campo)
+        voci = _visti(db, oss, {"combattenti": {"x": cb}}, {"x": corpo}, (campo,) if campo else (), incontro=False)
         scrivi(db, [v for v in voci if not solo_nome or v["campo"] == ""], MASTER)
         return
     if not visione.Lettore(db, oss).conosce(dat):
@@ -280,6 +356,30 @@ def mostrato(db: Session, oss: Any, dat: Any, campo: str = "") -> None:
     nome, nota = narrativo(db, oss, dat, rif["nome"])
     scrivi(db, [{"chi": oss.portatore_id, "col": DATI[rif["tipo"]], "id": rif["id"], "campo": "", "grado": E.ESATTO,
                   "valore": {"testo": nota} if nota else {}, "nome": nome, "ora": presenti.ora_di(db, oss)}], MASTER)
+
+
+def _segue(db: Session, p: Any) -> None:
+    """**Chi segue qualcuno lo ricorda** (D717): `p` sta vivendo, e chi gli ha messo uno status che mostra qualcosa di lui ricorda
+    quei campi com'è adesso. Un campo uguale a prima non fa un ricordo nuovo (`scrivi`)."""
+    mostra = {d["id"]: [x["campo"] for x in d["mostra"]] for d in status.definizioni(db) if d["mostra"]}
+    if not mostra or not PT.e_portatore(p):
+        return
+    p = PT.corpo(p)
+    chi: dict[int, set[str]] = {}
+    for sid, pid in db.execute(select(StatusIstanza.status_id, StatusIstanza.usata_da_portatore_id).where(
+            StatusIstanza.portatore_id == p.portatore_id, StatusIstanza.status_id.in_(mostra),
+            StatusIstanza.usata_da_portatore_id.is_not(None))):
+        chi.setdefault(pid, set()).update(mostra[sid])
+    cb = None
+    for pid, campi in chi.items():
+        oss = PT.corpo(PT.entita(db, pid))
+        if oss is p or not ricorda(oss):
+            continue
+        cb = cb or PM.carica(db, p, cid="x")[0]
+        scrivi(db, _visti(db, oss, {"combattenti": {"x": cb}}, {"x": p}, () if "" in campi else campi, incontro=False), STATUS)
+
+
+testimoni.registra_segue(_segue)
 
 
 def _stessa_persona(db: Session, oss: Any, n: Npc) -> None:
@@ -351,7 +451,8 @@ def esistenza(db: Session, nomi: png_nomi.Nomi, dat: Any) -> tuple[str, int, str
     elif isinstance(dat, ReputazioneEvento):
         t = f"Qualcosa è cambiato nella reputazione di {chiama(db.get(Character, dat.pg_id))}"
     elif isinstance(dat, Innesco):
-        t = "Qualcosa deve accadere"
+        pg = db.get(Character, dat.pg_id) if visione.con_esiti(dat) else None
+        t = f"Un'abitudine di {chiama(pg)}" if pg is not None else "Qualcosa deve accadere"
     elif isinstance(dat, Regno):
         t = "Un'organizzazione che non si mostra"
     elif isinstance(dat, TerrenoCaccia):

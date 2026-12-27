@@ -135,6 +135,8 @@ FLAGS = {
     "rotto": "L'oggetto che ce l'ha non si usa e non dà niente, finché non lo si toglie (D716)",
     # D703: letto da app/recupero.py
     "trattiene": "Chi lo porta non può smettere: «Fermati se…» della sua routine non vale (D703)",
+    # D717: letto da engine.add_status; a mano decide il Master (D53)
+    "arriva_nascosto": "Chi lo riceve non sa di averlo; lo vedono il Master e chi l'ha messo (D717)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
     "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
     # D341, D342 (revisione 0073): li porta lo status «Maledizione», e ogni maledizione li eredita. Li leggono

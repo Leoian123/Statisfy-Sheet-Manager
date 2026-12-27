@@ -159,6 +159,10 @@ def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
         chi = _portatore_uso(db, u)
         su = [PT.visto(db, {"volto": b.get("volto_id")}, SI.portatore(db, b)) if not b.get("nome") else None
               for b in u.bersagli or []]
+        # D717: chi ha ricevuto solo qualcosa di nascosto non se n'è accorto, nemmeno se era al tavolo
+        ignari = {p.id for p, b in zip(su, u.bersagli or []) if isinstance(p, Character) and b.get("ignaro")}
+        if not vista.master and ignari & vista.miei and not (isinstance(chi, Character) and chi.id in vista.miei):
+            continue
         coinvolti = {p.id for p in [chi, *su] if isinstance(p, Character)}
         # D423: chi legge vede i gesti dei suoi PG e quelli fatti al tavolo mentre un suo PG c'era (di un PNG, di
         # un esemplare o di un PG presente): il nome dell'abilità passa dalla visione, l'esito no

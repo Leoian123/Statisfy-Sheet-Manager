@@ -54,9 +54,11 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 ### Status nascosti
 
 - Quando il Master applica uno status sceglie se il giocatore lo vede. Uno status nascosto agisce comunque (D53). — test: `test_passo6c2.py::test_hidden_status_acts_but_never_reaches_the_player_on_the_sheet`, `test_passo6c2.py::test_hidden_status_in_a_fight_is_not_in_the_state_nor_in_the_log_of_a_player`
+- **Uno status può arrivare nascosto da sé** («arriva nascosto»): messo da un'abilità, chi lo riceve non sa di averlo; lo vedono il Master e chi l'ha messo. Fuori da uno scontro non si accorge nemmeno del gesto, se gli è arrivato solo quello (D717). — test: `test_d717_scoprire_le_routine.py::test_chi_e_pedinato_non_lo_sa_e_chi_pedina_si`
 
 ## Proprietà della definizione
 
+- **Mostra a chi l'ha messo**: uno status può far vedere qualcosa di chi lo porta (la vita, le routine, tutto…) a chi glielo ha applicato e a nessun altro, finché dura, con il grado che dice la definizione. Con la Lettura sotto la Furtività di chi lo porta, un grado in meno. Si eredita intero dal genitore (D717). — test: `test_d717_scoprire_le_routine.py::test_lo_status_mostra_qualunque_campo_anche_in_uno_scontro`, `::test_la_definizione_si_eredita_e_si_controlla`
 - **Polarità**: uno status è positivo o negativo («Bagnato» è negativo) (D42). — test: `test_passo6c2.py::test_bagnato_is_a_catalog_status_and_the_example_rule_works`
 - **Dissolvere**: un «Dissolvi» toglie uno status prima della scadenza, se lo status si può dissolvere (D74). — test: `test_d113_d.py::test_in_combat_all_in_removed_early_gives_nothing`, `test_d120_d122.py::test_a_reflective_shield_on_an_ally_reflects_and_goes_away_with_the_shield`
 - **Stack**: l'applicazione porta gli stack; le righe di uno status contano per stack e per intensità dell'istanza (D4, D57). Vedi modificatori. — test: `test_passo8.py::test_status_rows_follow_stacks_and_instance_value`, `test_engine.py::test_frost_stacks_freeze_and_skip_turn`

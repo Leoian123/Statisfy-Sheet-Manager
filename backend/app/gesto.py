@@ -614,6 +614,14 @@ def nomi_noti(db: Session, g: Gesto, pg, x):
     return png_nomi.Nomi(db, pg).maschera(x, testi=npcs) if npcs else x
 
 
+def _di_nascosto(prima: dict, dopo: dict) -> bool:
+    """Il bersaglio non se n'è accorto (D717): gli è arrivato soltanto qualcosa di nascosto (D53)."""
+    def visto(cb: dict) -> dict:
+        return {**{k: v for k, v in cb.items() if k != "storico"}, "status": [x for x in cb.get("status") or [] if not x.get("nascosto")]}
+    nascosti = lambda cb: [x for x in cb.get("status") or [] if x.get("nascosto")]  # noqa: E731
+    return nascosti(prima) != nascosti(dopo) and visto(prima) == visto(dopo)
+
+
 def _righe_registro(res: dict, master: bool, g: Gesto, vista: E.Vista | None = None) -> list[str]:
     return E.testi(res.get("eventi") or [], master, vista)
 
@@ -628,6 +636,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     for v in g.volti:
         personalita.metti_in_scena(db, v)
     prima = {x["cid"]: rules.num(g.state["combattenti"][x["cid"]]["hp"]) for x in g.bersagli}
+    com_era = {x["cid"]: copy.deepcopy(g.state["combattenti"][x["cid"]]) for x in g.bersagli if x["cid"] != ATTORE}
     try:
         res = E.act(g.state, g.azione, random.SystemRandom(), tiri or {}, reactions=False)
     except E.EngineError as ex:
@@ -638,6 +647,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
             if isinstance(q, Character) and q.owner_id != user.id \
                     and rules.num(g.state["combattenti"][x["cid"]]["hp"]) < prima[x["cid"]]:
                 raise Vietato("Non puoi ferire il personaggio di un altro giocatore.")
+    ignari = {cid for cid, cb in com_era.items() if _di_nascosto(cb, g.state["combattenti"][cid])}  # D717
     esito = PM.salva(db, g.state, g.caricati, utente=user.id)
     note = [n for c in g.caricati if isinstance(c.portatore, PT.Copia) for n in c.portatore.note]  # D714
     iid = oggetti.istanza_di_chiave(g.azione["abilita"])
@@ -648,9 +658,10 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
         toccate = [x["portatore"] for x in g.bersagli if x["portatore"] is not None]
         ogg = db.get(OggettoIstanza, iid) if iid is not None else None
         contatti = presenti.tocca(db, g.attore, toccate + ([ogg] if ogg is not None else []))
-    incontrati.nel_gesto(db, g.attore, [x["portatore"] for x in g.bersagli])  # D586
+    incontrati.nel_gesto(db, g.attore, [x["portatore"] for x in g.bersagli],  # D586
+                         ignari=[x["portatore"] for x in g.bersagli if x["cid"] in ignari])
     # D587: prima di registrare l'uso, così la cronaca trova il nome di allora (D588)
-    ricordi.nel_gesto(db, g.state, g.attore, {x["cid"]: x["portatore"] for x in g.bersagli}, ATTORE)
+    ricordi.nel_gesto(db, g.state, g.attore, {x["cid"]: x["portatore"] for x in g.bersagli}, ATTORE, ignari)
     consumata = oggetti.consuma(db, iid, note=note, autore_id=user.id) if iid is not None else False
     vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
     pubbliche = _righe_registro(res, False, g, vista)
@@ -661,7 +672,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     chi = g.state["combattenti"][ATTORE]["nome"]
     for x in g.bersagli:
         q = x["portatore"]
-        if q is not None and q is not g.attore:
+        if q is not None and q is not g.attore and x["cid"] not in ignari:
             # prova «Serata» del 05/12, B4: il bersaglio legge anche ciò che gli è successo (la cura, il danno), come
             # lo vede lui (D354), con i PNG che conosce (D511)
             sue = [r for r in res.get("eventi") or [] if (r.get("v") or {}).get("di") == x["cid"]]
@@ -671,7 +682,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     if hasattr(g.attore, "death"):
         g.attore.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
     registrato = None
-    su = [PT.campi_visti(x["portatore"]) if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
+    su = [{**PT.campi_visti(x["portatore"]), **({"ignaro": True} if x["cid"] in ignari else {})} if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
           for x in g.bersagli] or ([PT.campi_visti(g.attore)] if g.attore is not None else [])
     if g.istanza is not None:
         registrato = USO.registra(db, g.istanza, g.par, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id,
@@ -683,7 +694,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     elif g.attore is not None:  # prova «Serata» del 05/12, B2: l'attacco base, l'uso di un oggetto
         registrato = USO.registra_gesto(db, g.attore, g.ab, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id)
     # D403: chi è raggiunto dall'incantesimo lo vede lanciare
-    IMP.registra_lancio(db, g.state, ATTORE, g.ab, [x["cid"] for x in g.bersagli],
+    IMP.registra_lancio(db, g.state, ATTORE, g.ab, [x["cid"] for x in g.bersagli if x["cid"] not in ignari],
                         uso_id=registrato.id if registrato is not None else None)
     db.flush()
     master = user.role == "master"

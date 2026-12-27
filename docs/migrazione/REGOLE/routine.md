@@ -1,6 +1,6 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0174, passi da R-1 a R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032, 6039–6041, 6042–6048, 6053–6060 e 6066–6072 in [DECISIONI.md](../DECISIONI.md).
+Le regole delle routine così come valgono oggi (revisione 0179, passi da R-1 a R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032, 6039–6041, 6042–6048, 6053–6060, 6066–6072 e 6097–6102 in [DECISIONI.md](../DECISIONI.md).
 I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py`, `backend/tests/test_d699_manuale.py`, `backend/tests/test_d702_studio.py`, `backend/tests/test_d703_trappole.py`, `backend/tests/test_d706_prede.py` e `backend/tests/test_d710_branchi.py`; i moduli dello schermo in `frontend/tests/routine.test.ts` e `frontend/tests/terreni.test.ts`.
 
 Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md).
@@ -22,7 +22,7 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 ## Quando si fa
 
 - Una routine si fa in un **blocco** sull'orologio della campagna: una volta (una macro) o ricorrente, con la durata del blocco (D381). È un innesco del PG, che non avvisa il Master (D358). — test: `test_routine_modello.py::test_quando_si_fa_e_un_innesco_che_il_calendario_mostra`
-- I blocchi sono nel calendario del PG; un altro PG non li sa, finché la visione non glieli dà (D381). — test: `test_routine_modello.py::test_quando_si_fa_e_un_innesco_che_il_calendario_mostra`
+- I blocchi sono nel calendario del PG; un altro PG non li sa, finché non li scopre (D381, D717). — test: `test_routine_modello.py::test_quando_si_fa_e_un_innesco_che_il_calendario_mostra`
 - **Due blocchi dello stesso PG che si sovrappongono**: il giocatore è avvisato della routine già presente e sceglie quale prevale. Una una tantum che prevale vale solo in quel blocco; una ricorrente che prevale vale su ogni istanza che si sovrappone, e l'avviso lo dice. Il blocco che perde è «superato» nell'agenda e nel calendario (D390). — test: `test_routine_modello.py::test_i_blocchi_sovrapposti_si_risolvono_scegliendo_chi_prevale`
 - I prossimi blocchi si leggono dal presente del PG, non dall'orologio del mondo (D472). — test: `test_routine_modello.py::test_l_agenda_parte_dal_presente_del_pg`
 
@@ -40,6 +40,15 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **L'esito è storia**: rinominare, spostare o togliere la routine non lo tocca (D695). — test: `test_routine_esiti.py::test_l_esito_resta_nel_calendario_anche_se_il_salto_lo_fa_il_master`
 - **Un altro PG vede ciò che sa della routine**: di partenza niente; se la conosce, che l'ha fatta e quando; solo con il grado più alto anche com'è andata. Gli avvisi e il progresso li vedono solo il suo giocatore e il Master (D695). — test: `test_routine_esiti.py::test_un_altro_pg_vede_solo_cio_che_sa_della_routine`
 - Chi è indietro nel tempo non legge un blocco che per lui non è ancora successo (D472, D695). — test: `test_routine_esiti.py::test_chi_e_indietro_non_legge_un_blocco_che_per_lui_non_e_successo`
+
+## Scoprire le routine degli altri
+
+- **Chi percepisce le routine le nota solo di chi incontra**, in uno scontro o in una scena: com'erano allora, e ne resta un ricordo. Il calendario dell'altro resta chiuso (D717, D587). — test: `test_d717_scoprire_le_routine.py::test_chi_percepisce_nota_le_routine_solo_di_chi_incontra`
+- Con la Lettura sotto la Furtività vede un grado in meno: sotto «esatto» sa solo che l'altro ha delle abitudini (D372, D717). — test: `test_d717_scoprire_le_routine.py::test_sotto_la_furtivita_sa_solo_che_ne_ha`
+- **Uno status che mostra le routine le fa leggere nel calendario a chi l'ha messo**, finché dura; poi resta il ricordo (D717). — test: `test_d717_scoprire_le_routine.py::test_pedinare_mostra_le_routine_a_chi_pedina_finche_dura`, `::test_chi_pedina_senza_farcela_sa_solo_che_ha_un_abitudine`
+- Con il grado «intero» sa anche com'è andata; chi è indietro nel tempo no, finché per lui non è successo (D695, D472, D717). — test: `test_d717_scoprire_le_routine.py::test_chi_segue_per_intero_ricorda_com_e_andata`, `::test_chi_e_indietro_non_ricorda_un_esito_che_per_lui_non_c_e_ancora`
+- Il Master può rivelare tutte le routine di un PG insieme, o una sola (D695, D717). — test: `test_d717_scoprire_le_routine.py::test_il_master_rivela_le_routine_di_un_pg_tutte_insieme`
+- Analisi non le mostra, e nemmeno avere avuto rivelato quel PG (D717). — test: `test_d717_scoprire_le_routine.py::test_analisi_e_il_pg_rivelato_non_dicono_le_routine`
 
 ## I terreni di caccia
 
@@ -122,4 +131,3 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Il viaggio di andata e di ritorno verso il terreno** (D709): oggi non costa niente, perché il programma non sa dove si trova un personaggio. Il calcolo dalle distanze fra i luoghi c'è già e aspetta la mappa. — test: `test_d706_prede.py::test_il_viaggio_verso_il_terreno_viene_dalle_distanze_dei_luoghi`
 - **L'ecosistema dei terreni di caccia** (D710): i terreni che si influenzano fra loro e cambiano il territorio. Arriva con la mappa; fino ad allora chi compone un branco lo scrive il Master.
 - **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.
-- Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.

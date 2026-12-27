@@ -834,11 +834,11 @@ def alla_scadenza(ctx: "Ctx", c: dict, scaduti: list[dict]) -> list[dict]:
                          f"{c['nome']} ({fmt(p)}%)", p)
     for x in ST.alla_scadenza(catalogo(ctx.s), scaduti, c.get("status") or [], riesce=riesce):
         st = add_status(ctx, c, c, x["status_id"], stack=x["stack"], valore=x["valore"], durata_s=x["secondi"] or 0,
-                        nascosto=x["nascosto"], finche_origine=x["finche_origine"], da=x["origine"])
+                        nascosto=x["nascosto"] or None, finche_origine=x["finche_origine"], da=x["origine"])
         if st is not None:
             out.append({"status_id": x["status_id"], "nome": st["nome"], "durata_s": x["secondi"],
                         "finche_origine": bool(st.get("finche_origine")), "stack": x["stack"], "valore": x["valore"],
-                        "da": x["da"], "nascosto": x["nascosto"]})
+                        "da": x["da"], "nascosto": bool(st.get("nascosto"))})
     return out
 
 
@@ -1760,7 +1760,7 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float, autore: bool = Tru
 
 def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int = 0, valore: float = 0,
                stat_key: str = "", polarita: str = "", etichetta: str = "", durata_s: int | None = None,
-               origine: int | None = None, nascosto: bool = False, finche_origine: bool = False,
+               origine: int | None = None, nascosto: bool | None = None, finche_origine: bool = False,
                da: Mapping | None = None) -> dict | None:
     """Applica uno status. `rif` è l'id della definizione oppure ciò che una meccanica scrive (il nome): diventa un id
     in un punto solo (`status.risolvi`). Se non è nel catalogo resta un'etichetta senza meccanica (`status_id` None).
@@ -1768,7 +1768,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     caso la polarità la decide chi applica.
     La durata si dà in turni (le meccaniche) oppure in secondi con `durata_s` (fuori dagli scontri); 0 = finché non
     viene rimosso. `origine` = la voce del catalogo che l'ha causato, se c'è. `nascosto` = il giocatore non lo vede
-    (D53): lo decide il Master quando lo applica; uno status che si somma a uno già addosso resta com'era quello.
+    (D53): lo decide il Master quando lo applica; senza (None) lo dice lo status (`arriva_nascosto`, D717); uno status che si somma a uno già addosso resta com'era quello.
     Uno status nuovo ricorda da dove viene (D55): `fonte` = chi l'ha causato e, se nasce dagli effetti di un'abilità,
     `abilita` = {istanza, voce}, gli id dell'istanza e della definizione (vuoti se l'abilità non è del catalogo). Chi
     salva le istanze (app/status_istanze.py) ne ricava l'origine.
@@ -1866,7 +1866,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
             st.update({k: copy.deepcopy(da[k]) for k in ("veicolo", "usata_da_pg", "usata_da") if k in da})
         if origine is not None:
             st["origine"] = origine
-        if nascosto:
+        if nascosto or (nascosto is None and "arriva_nascosto" in flags):
             st["nascosto"] = True
             if tgt.get("occulta"):
                 st["occulta"] = tgt["occulta"]
@@ -1900,7 +1900,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
             ctx.log_status([st], f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", None)
             # ciò che si rompe resta rotto finché non lo si aggiusta (D716)
             add_status(ctx, src, tgt, nxt, turni=0 if usura else int(regola("soglia_stack_turni")), origine=sid,
-                       nascosto=bool(st.get("nascosto")))
+                       nascosto=bool(st.get("nascosto")) or None)
     elif sid is not None:
         proponi_combinazione(ctx, tgt, st)
     if has(tgt, "salta_turno"):
@@ -1979,7 +1979,7 @@ def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultat
         return {"esito": "ok"}
     ctx.log_status(via, f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", None)
     add_status(ctx, c, c, risultato_id, durata_s=turno_secondi() if durata_s is None else durata_s, valore=valore,
-               nascosto=nascosti(*via))
+               nascosto=nascosti(*via) or None)
     return {"esito": "ok"}
 
 

@@ -17,7 +17,7 @@ const RIGA = { id: 1, bersaglio_tipo: "statistica" as const, statistica_id: 1, s
 function st(id: number, nome: string, p: Partial<StatusCat> = {}): StatusCat {
   return {
     id, nome, alias: [], archiviata: false, descrizione: null, parent_id: null, polarita: "cattivo", dispellabile: true, categoria: null,
-    durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, flags: [],
+    durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null, mostra: [], flags: [],
     propri: { categoria: null, durata_suggerita_s: null, stack_max: null, soglia: null, diventa_id: null, tipo_danno: null },
     modificatori: [], modificatori_ereditati: [], concessioni: [], concessioni_ereditate: [], ...p,
   };

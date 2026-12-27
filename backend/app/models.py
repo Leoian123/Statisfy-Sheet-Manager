@@ -94,7 +94,8 @@ def _in(col: str, valori: tuple[str, ...]) -> str:
 
 # D354: i campi di un portatore che la visione gradua ("" = il portatore in sé); li usano `visione` e `abilita_dato`
 # D377 (revisione 0085): `legame`, il legame di un pet con il padrone (lo coprono solo percepire, il Master, gli altri)
-_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame")
+_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame",
+                  "routine")  # D717: le sue abitudini
 # D595 (revisione 0148): le parti di un luogo ("" = il luogo in sé); ognuna ha il suo grado
 _CAMPI_LUOGO = ("", "dove", "governo", "numeri")
 # D354: la scala della visione, dal grado 0; i CHECK `grado` e `grado_visione` ne prendono il massimo (D524: una fonte
@@ -1049,6 +1050,21 @@ class StatusAllaScadenza(Base):
     stack: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     probabilita: Mapped[float] = mapped_column(Float, nullable=False, default=100, server_default="100")
+
+
+class StatusMostra(Base):
+    """**Che cosa uno status mostra a chi lo ha messo** (D717): finché dura, chi l'ha applicato vede quel campo della
+    visione (`campo`, "" = tutto) di chi lo porta, con quel `grado`. «Pedinato» mostra le routine, un marchio la vita. Una
+    riga per campo; un derivato senza righe eredita quelle dell'antenato più vicino, tutte. Revisione 0179. Solo
+    app/status.py la legge e la scrive."""
+    __tablename__ = "status_mostra"
+    __table_args__ = (
+        CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
+        CheckConstraint(f"grado >= 1 AND grado <= {_GRADO_VISIONE_MAX}", name="grado"),
+    )
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id", ondelete="CASCADE"), primary_key=True)
+    campo: Mapped[str] = mapped_column(String(16), primary_key=True)
+    grado: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class StatusGenitore(Base):
@@ -4231,7 +4247,8 @@ class Visione(Base):
 
 # D587, D591, D593: da dove si sa una cosa. `altri` = raccontata da qualcuno; `archivio` = letta in quello di
 # un'organizzazione
-_FONTI_RICORDO = ("scontro", "gesto", "master", "altri", "archivio")
+# `status` = lo mostrava uno status che gli ha messo addosso (D717)
+_FONTI_RICORDO = ("scontro", "gesto", "master", "altri", "archivio", "status")
 
 
 class Ricordo(Base):

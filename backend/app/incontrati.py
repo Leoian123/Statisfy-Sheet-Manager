@@ -60,13 +60,15 @@ def nello_scontro(db: Session, portatori: Iterable[Any]) -> None:
     _segna(db, [p for p in portatori if isinstance(p, Character)], [p for p in portatori if isinstance(p, Npc)], SCONTRO)
 
 
-def nel_gesto(db: Session, attore: Any, bersagli: Iterable[Any]) -> None:
-    """Chi usa qualcosa e chi ne è bersaglio si sono incontrati, nei due versi; due bersagli fra loro no."""
+def nel_gesto(db: Session, attore: Any, bersagli: Iterable[Any], *, ignari: Iterable[Any] = ()) -> None:
+    """Chi usa qualcosa e chi ne è bersaglio si sono incontrati, nei due versi; due bersagli fra loro no. Un PG fra gli
+    `ignari`, a cui è arrivato solo qualcosa di nascosto, non ha incontrato nessuno (D717)."""
+    ignari = {p.id for p in ignari if isinstance(p, Character)}
     attore, bersagli = PT.volto(attore), [PT.volto(b) for b in bersagli]
     if isinstance(attore, Character):
         _segna(db, [attore], [b for b in bersagli if isinstance(b, Npc)], GESTO)
     elif isinstance(attore, Npc):
-        _segna(db, [b for b in bersagli if isinstance(b, Character)], [attore], GESTO)
+        _segna(db, [b for b in bersagli if isinstance(b, Character) and b.id not in ignari], [attore], GESTO)
 
 
 def di(db: Session, pg_id: int) -> list[int]:

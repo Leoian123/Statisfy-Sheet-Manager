@@ -86,6 +86,7 @@ SATELLITI = {
     "risorsa_rigenerazione": "risorsa_id",
     "sfera_compatibilita": "sfera_id",
     "status_alla_scadenza": "status_id",
+    "status_mostra": "status_id",  # D717 (revisione 0179)
     "status_genitore": "status_id",
     "specie_statistica": "creatura_id",
     "specie_mossa": "creatura_id",  # D706 (revisione 0172): che cosa preferisce usare

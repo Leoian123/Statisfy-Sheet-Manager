@@ -3576,6 +3576,7 @@ L'autore (03/12), sullo studio di D354 ([STUDIO_VISIONE.md](STUDIO_VISIONE.md)):
 ## D372 — Percepire, celare, Analisi: le formule e i casi della visione
 
 > **Precisata da D714.** Uno status messo su un oggetto si scopre con la Lettura.
+> **Precisata da D717.** Anche le routine si percepiscono, ma solo di chi si incontra; Analisi non le mostra.
 
 L'autore (03/12), sul passo 3 di D354:
 
@@ -3676,6 +3677,7 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 > **Precisata da D706.** Una specie ripetuta rende meno per la differenza di livello, non per quante se ne sono vinte.
 > **Precisata da D707.** Che cosa si caccia e a che livello lo dice il terreno di caccia.
 > **Precisata da D711.** Una routine può avere pet e compagni a caccia, e fermarsi quando un pet va giù.
+> **Precisata da D717.** Una routine si scopre incontrando chi la fa, o con uno status che la mostra.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -5926,6 +5928,8 @@ registrandolo»; poi «Sì»), domande M1, M2, M3 e R8 dello studio sulla vision
 
 ## D588 — Il passato resta come lo si è visto
 
+> **Precisata da D717.** Le routine si percepiscono solo di chi si incontra, già prima della mappa.
+
 L'autore (20/12: «sarebbe op sbloccare retroattivamente la lettura giusta di un evento, quella è parte del gioco e delle
 riflessioni che un giocatore deve fare per sé»; poi «Sì»), domanda R1 dello studio sulla visione nel tempo. Completa
 D587:
@@ -7339,6 +7343,8 @@ L'autore (27/12), alla domanda se la bravura di chi cucina deve contare quando s
 
 ## D695 — L'esito di una routine resta, e conoscerlo si conquista
 
+> **Precisata da D717.** Come si conquista: incontrandolo, o seguendolo con uno status che lo mostra.
+
 L'autore (27/12), sul passo R-3 delle routine. Alla domanda dove conservare l'esito di un blocco: «Un'entità nuova: l'esito». Alla domanda
 che cosa ne vede un altro PG che sa della routine: «Ciò che sa della routine, non dargli la possibilità di default di sapere tutto rende
 simmetrica la nozione e noi vogliamo che sapere il ritmo di progressione di un altro pg sia intel». Precisa D381 e D596.
@@ -7665,3 +7671,20 @@ L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D163
   l'oggetto è già rotto è una rielaborazione, con i suoi rischi. Il pezzo nuovo è una promessa che **toglie uno status dall'oggetto**.
 - **Raccogliere è una ricetta senza materiali in entrata** («Cavare ferro»): dice quale abilità serve; il luogo dice se lì c'è; i punti dicono quanto ne esce. Nei tempi
   morti si fa come routine.
+
+---
+
+## D717 — Le routine degli altri si scoprono incontrandoli, o seguendoli
+
+L'autore (27/12), sulla proposta di farle percepire: «Non mi piace il tutti sempre, direi coloro che incontra». Sul resto della proposta: «Sì, parti». Precisa D372, D381,
+D588 e D695.
+
+- **Le routine sono una delle cose che si percepiscono e si celano**, con le regole di sempre: la Lettura di chi guarda contro la Furtività di chi è guardato, un grado in
+  meno se è più bassa.
+- **Percepirle vale solo su chi si incontra**, in uno scontro o in una scena. Si nota com'erano in quel momento, e ne resta un ricordo che non si aggiorna.
+- **Tre livelli**: si sa solo che ha delle abitudini; si sa quali e quando; si sa anche com'è andata l'ultima volta.
+- **Uno status può mostrare qualcosa di chi lo porta a chi glielo ha messo**, e a nessun altro, finché dura. Che cosa e quanto lo dice lo status: chi pedina qualcuno ne vede
+  le routine, un marchio può mostrare la vita. Chi pedina e ha la Lettura troppo bassa sa solo che ha delle abitudini.
+- **Uno status può arrivare nascosto**: chi è pedinato non sa di esserlo, e nemmeno che qualcuno gli ha fatto qualcosa. Lo vedono il Master e chi l'ha messo.
+- **Finito lo status resta il ricordo**, con la sua data.
+- **Analisi non mostra le routine**, e nemmeno conoscere una persona.
