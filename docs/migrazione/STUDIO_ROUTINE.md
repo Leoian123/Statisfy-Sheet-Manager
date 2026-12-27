@@ -212,3 +212,28 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
 - **Fatto (27/12, revisione 0170): le trappole nei libri e chi cade** (D703, D703-T). Un oggetto può fare qualcosa a chi lo studia, secondo
   il suo grado; chi cade resta a terra a quell'ora, il salto si ferma e il Master riceve un avviso. Scelte 6042–6048. Restano le trappole messe
   su una copia sola (D661) e R-4.
+
+## 8. Le prede (R-4): domande per l'autore (27/12) — aperte
+
+Già deciso, e non si richiede: una preda alla volta, esemplare vero della sua specie al livello scritto nella routine, dadi del server,
+EXP e bottino quando è sconfitta, risorse che restano spese (D381, D390); la preda usa le abilità della sua specie (D400, D546) e lascia ciò
+che la specie concede (D170, D458); chi fugge non dà EXP (D506); chi cade resta a terra e il salto si ferma (D703).
+I numeri qui sotto sono valori di partenza che il Master cambia (D26).
+
+1. **Quanto passa fra una preda e l'altra?** Senza un tempo di ricerca, in quattro ore si farebbero centinaia di combattimenti.
+   *Proposta:* lo scrive il passo («un lupo ogni 30 minuti») e il Master lo approva con la routine. Con la mappa lo dirà il luogo.
+   *Pezzo:* la durata del passo, che c'è già, diventa obbligatoria anche con una preda.
+2. **Che cosa fa la preda nel suo turno?** *Proposta:* fra le abilità pronte che può pagare usa quella che ferirebbe di più secondo la stima;
+   se non ne ha, l'attacco base. *Alternativa:* a caso fra quelle pronte. *Pezzo:* nessuno nuovo.
+3. **Che cosa fa il PG quando l'abilità del passo non è pronta o non può pagarla?** *Proposta:* l'attacco base. *Alternativa:* si ferma.
+   *Pezzo:* nessuno nuovo.
+4. **Una preda può fuggire?** Oggi «fugge al 30% della vita» è solo nella descrizione del Lupo di prateria. *Proposta:* la specie dice sotto
+   quanta vita fugge; al suo turno se ne va, senza EXP né bottino. Vuoto = combatte fino alla fine. *Pezzo:* un campo nuovo sulla specie.
+5. **«Fermati se…» a metà di un combattimento: il PG riesce ad andarsene?** *Proposta:* sì, sempre: la preda resta viva e non dà niente. Il
+   rischio è il colpo che porta a zero prima che la condizione si guardi. *Alternativa:* la preda ha un ultimo colpo.
+6. **Che cosa cala cacciando sempre la stessa specie, e quando torna?** D381 dice che si conta sulla specie e che cambiare preda ripristina.
+   *Proposta:* cala l'EXP, non il bottino: ogni preda vinta in routine negli ultimi 30 giorni di gioco toglie il 10%, fino a un minimo del 10%. Una
+   specie diversa parte piena; la prima torna piena solo con il tempo. Precisa D381, perché altrimenti basterebbe alternare due specie. Le
+   prede vinte al tavolo danno EXP piena e non contano.
+
+Fuori da R-4: i branchi, e il famiglio o i compagni che cacciano insieme al PG.
