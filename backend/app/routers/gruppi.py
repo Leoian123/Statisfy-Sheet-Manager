@@ -24,7 +24,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .. import portatore as PT
-from .. import creature, famigli, gruppi
+from .. import creature, famigli, gruppi, rules
 from .. import status_istanze as SI
 from .. import risposte as RISP
 from ..accesso import vede
@@ -55,6 +55,7 @@ class GruppoModifica(BaseModel):
     nome: str | None = Field(None, min_length=1, max_length=gruppi.NOME_MAX)
     membri: list[MembroIn] | None = Field(None, max_length=gruppi.MEMBRI_MAX)
     capogruppo: MembroIn | None = None
+    exp_modo: Literal[tuple(rules.EXP_MODES)] | None = None  # type: ignore[valid-type]  # D711
 
 
 class SmettiIn(BaseModel):
@@ -125,6 +126,8 @@ def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
             gruppi.rinomina(db, g, data.nome)
         if data.membri is not None:
             spostati = gruppi.imposta_membri(db, g, _membri(db, data.membri), avvisi_tempo=avvisi)
+        if data.exp_modo is not None:
+            gruppi.imposta_exp_modo(db, g, data.exp_modo)
         if "capogruppo" in data.model_fields_set:
             capo = _membri(db, [data.capogruppo])[0] if data.capogruppo is not None else None
             gruppi.imposta_capogruppo(db, g, capo)

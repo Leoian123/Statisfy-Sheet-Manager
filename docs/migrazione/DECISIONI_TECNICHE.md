@@ -4146,6 +4146,40 @@ Realizza **D709** fin dove si può; usa D510-T, D707-T.
 
 ---
 
+## D710-T — Il branco sta sulla riga del terreno
+
+Realizza **D710**; usa D707-T. Revisione `0174`.
+
+- **Per ogni specie di un terreno, con quali altre si presenta e quante** (`terreno_branco`: specie, compagna, da, a). La compagna è una specie dello stesso terreno,
+  anche la stessa. Ognuno ha un livello a caso fra i due che il terreno scrive per la sua specie, più le sue mosse, la sua fuga, la sua EXP e il suo bottino.
+- **Il contratto è `terreni.branco(terreno, specie)`**: dà gli esemplari che si presentano, con il loro livello. La caccia chiama solo questa funzione: quando ci sarà
+  l'ecosistema cambierà lei, non chi la usa.
+- **Un branco conta fino a 20 esemplari**: oltre non si salva, perché ognuno è un combattente vero e il salto diventerebbe lento.
+- **La preda migliore** resta una sola: fa crescere di rarità la specie che la routine caccia, non chi la accompagna.
+- *Test.* `tests/test_d710_branchi.py`, `frontend/tests/terreni.test.ts`.
+
+---
+
+## D711-T — Pet e compagni nella caccia di una routine
+
+Realizza **D711**; usa D224, D347, D375, D377, D381, D408, D468, D470, D541, D706-T. Revisione `0174`.
+
+- **Le mosse del pet** stanno in `esemplare_mossa`, da 0 a 100, e vincono su quelle della specie. Le scrive il padrone dalla scheda, tab «Pet», o il Master. Valgono nelle
+  routine; al tavolo il pet lo comanda chi gioca.
+- **I pet del passo** sono in ordine (`routine_passo_pet`). Il PG li chiama come al tavolo, con l'azione bonus e fino al suo limite di «Pet in campo»: per questo
+  «entra il successivo» non è una regola nuova. Un pet a terra è morto (D375) e la volta dopo non parte.
+- **I due freni dei pet** (`routine.pet_giu`, `routine.pet_sotto_pct`) sono come gli altri «Fermati se…»: se scattano in combattimento, lo scontro continua al tavolo.
+- **I compagni** (`routine_compagno`) sono membri del party del PG: un PNG viene senza chiedere; per un altro PG risponde il suo giocatore, che sceglie anche che cosa
+  usare. Se la routine cambia in ciò che ha accettato, glielo si chiede di nuovo.
+- **Il tempo del compagno.** Se quando il salto comincia i due sono alla stessa ora, il compagno vive il suo tempo, con le sue routine, fino al blocco, e poi il blocco insieme.
+  Alla fine resta a quell'ora: non recupera altro da solo. In ogni altro caso il PG caccia da solo e l'esito dice perché.
+- **L'EXP** segue `regno.exp_modo` del party («divisa» di partenza, D26) e va ai PG che hanno partecipato, anche a chi è caduto. Pet e PNG non ne prendono (D347, D470).
+- **Il bottino va a chi ha la routine.** Un compagno a terra ferma la routine a scontro finito; se cade il PG, gli altri finiscono lo scontro e il suo salto si ferma.
+- **L'esito** è uno per ogni PG: quello del compagno sta nel suo calendario e dice con chi è andato.
+- *Test.* `tests/test_d710_branchi.py`, `frontend/tests/routine.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

@@ -476,7 +476,7 @@ def stato_fresco(db: Session, s: Scontro) -> dict:
     return state
 
 
-PREFISSO_PET = "f"  # l'id nello stato di un pet chiamato in campo: f<id dell'esemplare>
+PREFISSO_PET = famigli.PREFISSO_PET
 
 
 def pet_dei_pg(db: Session, state: dict, mine: list[str]) -> dict[str, dict]:

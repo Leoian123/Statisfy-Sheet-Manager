@@ -323,6 +323,14 @@ class EsemplareLegame(Forma):
     conta: bool = forse()
 
 
+class EsemplareMossa(Forma):
+    """D711: una mossa di un pet; fra quelle pronte usa la priorità più alta"""
+    abilita_id: int
+    nome: str
+    descrizione: str
+    priorita: int
+
+
 class Esemplare(Forma):
     id: int
     nome: str
@@ -335,6 +343,7 @@ class Esemplare(Forma):
     statistiche: list[EsemplareStatistiche]
     risorse: list[EsemplareRisorse]
     abilita: list[AbilitaEsemplare]
+    mosse: list[EsemplareMossa]
     legame_id: int | None
     maledizioni: list[Maledizione] = campo("D362: le maledizioni che ha addosso (le nascoste solo al Master), come "
                                            "la tab della scheda")

@@ -9,9 +9,15 @@ type Routine = Risposte["Routine"];
 
 export interface PassoCorpo {
   abilita_id: number | null; terreno_id: number | null; specie_id: number | null; oggetto_id: number | null; durata_s: number | null;
+  /** D711: i pet che porta a caccia, nell'ordine in cui li chiama */
+  pet: number[];
 }
 export interface StopCorpo { risorsa_id: number; sotto_pct: number }
-export interface CorpoRoutine { nome: string; contesto_id: number; passi: PassoCorpo[]; stop: StopCorpo[] }
+export interface CorpoRoutine { nome: string; contesto_id: number; passi: PassoCorpo[]; stop: StopCorpo[];
+  /** D711: si ferma quando ne sono andati giù tanti, o quando la vita di uno scende sotto; null = mai */
+  pet_giu: number | null; pet_sotto_pct: number | null;
+  /** D711: chi va con lui, per portatore */
+  compagni: number[] }
 /** Il contenuto di una richiesta «routine» (app/routine.py, ContenutoRoutine). */
 export interface ContenutoRoutine extends CorpoRoutine { routine_id: number }
 export interface CorpoQuando { prossima_ora: number; ogni_s: number | null; durata_s: number; prevale?: "questa" | "altre" }
@@ -20,26 +26,35 @@ export interface CorpoQuando { prossima_ora: number; ogni_s: number | null; dura
  *  scritta male. */
 export interface BozzaPasso extends Omit<PassoCorpo, "durata_s"> { k: number; durata_s: number | null | undefined }
 export interface BozzaStop { k: number; risorsa_id: number | null; pct: string }
-export interface BozzaRoutine { nome: string; contesto_id: number | null; passi: BozzaPasso[]; stop: BozzaStop[] }
+export interface BozzaRoutine { nome: string; contesto_id: number | null; passi: BozzaPasso[]; stop: BozzaStop[]; petGiu: string; petPct: string; compagni: number[] }
 
 let prossima = 1;
 export const passoNuovo = (p: Partial<PassoCorpo> = {}): BozzaPasso =>
-  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, durata_s: null, ...p });
+  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, durata_s: null, pet: [], ...p });
 export const stopNuovo = (s?: StopCorpo): BozzaStop =>
   ({ k: prossima++, risorsa_id: s?.risorsa_id ?? null, pct: s ? String(s.sotto_pct) : "" });
 
 const soloPasso = (p: PassoCorpo): PassoCorpo =>
-  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, durata_s: p.durata_s });
+  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, durata_s: p.durata_s, pet: [...(p.pet ?? [])] });
 
 /** Ciò che una routine salvata è, come si manda. */
 export const corpoDi = (r: Routine): CorpoRoutine =>
-  ({ nome: r.nome, contesto_id: r.contesto.id, passi: r.passi.map(soloPasso), stop: r.stop.map((s) => ({ ...s })) });
+  ({ nome: r.nome, contesto_id: r.contesto.id, passi: r.passi.map((p) => soloPasso({ ...p, pet: p.pet.map((x) => x.id) })), stop: r.stop.map((s) => ({ ...s })),
+    pet_giu: r.pet_giu, pet_sotto_pct: r.pet_sotto_pct, compagni: r.compagni.map((c) => c.portatore_id).sort((a, b) => a - b) });
 
 export const bozzaRoutine = (c?: CorpoRoutine | null): BozzaRoutine => ({
   nome: c?.nome ?? "", contesto_id: c?.contesto_id ?? null,
   passi: c?.passi.length ? c.passi.map((p) => passoNuovo(soloPasso(p))) : [passoNuovo()],
   stop: (c?.stop ?? []).map((s) => stopNuovo(s)),
+  petGiu: c?.pet_giu == null ? "" : String(c.pet_giu), petPct: c?.pet_sotto_pct == null ? "" : String(c.pet_sotto_pct), compagni: [...(c?.compagni ?? [])],
 });
+
+/** Un numero intero fra 1 e `max`; null = vuoto, undefined = scritto male. */
+const fino = (s: string, max: number): number | null | undefined => {
+  if (!s.trim()) return null;
+  const n = Number(s.trim());
+  return Number.isInteger(n) && n >= 1 && n <= max ? n : undefined;
+};
 
 /** Il corpo da mandare, oppure che cosa manca (un testo). */
 export function corpoRoutine(b: BozzaRoutine): CorpoRoutine | string {
@@ -62,7 +77,12 @@ export function corpoRoutine(b: BozzaRoutine): CorpoRoutine | string {
     if (stop.some((x) => x.risorsa_id === s.risorsa_id)) return "Condizione di stop: una sola per risorsa.";
     stop.push({ risorsa_id: s.risorsa_id, sotto_pct: pct });
   }
-  return { nome, contesto_id: b.contesto_id, passi, stop };
+  // senza una caccia non viene nessuno, e senza pet non c'è niente per cui fermarsi
+  const conPet = passi.some((p) => p.pet.length), caccia = passi.some((p) => p.specie_id != null);
+  const giu = conPet ? fino(b.petGiu, 20) : null, sotto = conPet ? fino(b.petPct, 99) : null;
+  if (giu === undefined) return "Quanti pet a terra la fermano: un numero da 1 a 20, o vuoto.";
+  if (sotto === undefined) return "La vita di un pet sotto cui si ferma va da 1 a 99, o vuota.";
+  return { nome, contesto_id: b.contesto_id, passi, stop, pet_giu: giu, pet_sotto_pct: sotto, compagni: caccia ? [...b.compagni].sort((x, y) => x - y) : [] };
 }
 
 /** I soli campi cambiati (D390: il nome è libero, il resto rimette in approvazione). */
@@ -72,9 +92,24 @@ export function cambiati(prima: CorpoRoutine, dopo: CorpoRoutine): Partial<Corpo
   if (prima.contesto_id !== dopo.contesto_id) out.contesto_id = dopo.contesto_id;
   if (JSON.stringify(prima.passi) !== JSON.stringify(dopo.passi)) out.passi = dopo.passi;
   if (JSON.stringify(prima.stop) !== JSON.stringify(dopo.stop)) out.stop = dopo.stop;
+  if (prima.pet_giu !== dopo.pet_giu) out.pet_giu = dopo.pet_giu;
+  if (prima.pet_sotto_pct !== dopo.pet_sotto_pct) out.pet_sotto_pct = dopo.pet_sotto_pct;
+  if (JSON.stringify(prima.compagni) !== JSON.stringify(dopo.compagni)) out.compagni = dopo.compagni;
   return out;
 }
-export const rende = (c: Partial<CorpoRoutine>): boolean => "contesto_id" in c || "passi" in c || "stop" in c;
+export const rende = (c: Partial<CorpoRoutine>): boolean => Object.keys(c).some((k) => k !== "nome");
+
+/** L'elemento `i` sale di un posto. */
+export const sale = <T,>(l: T[], i: number): T[] => (i > 0 ? [...l.slice(0, i - 1), l[i], l[i - 1], ...l.slice(i + 1)] : l);
+
+const RISPOSTA: Record<Routine["compagni"][number]["risposta"], string> = { invitato: "deve ancora rispondere", accettato: "", rifiutato: "ha detto di no" };
+/** «A caccia con Bruna, Eric (deve ancora rispondere).»; vuoto se va da solo. */
+export const testoCompagni = (l: Pick<Routine["compagni"][number], "nome" | "risposta">[]): string =>
+  l.length ? `A caccia con ${l.map((c) => c.nome + (RISPOSTA[c.risposta] ? ` (${RISPOSTA[c.risposta]})` : "")).join(", ")}.` : "";
+/** Quando si ferma per i pet, una riga per condizione. */
+export const testoPetStop = (c: { pet_giu?: number | null; pet_sotto_pct?: number | null }): string[] => [
+  ...(c.pet_giu ? [c.pet_giu === 1 ? "un pet va giù" : `${c.pet_giu} pet vanno giù`] : []),
+  ...(c.pet_sotto_pct ? [`un pet scende sotto il ${c.pet_sotto_pct}% della vita`] : [])];
 
 /** Un passo salvato: `cerca_s` = quanto ci vuole a trovare la sua preda (D706). */
 type PassoSalvato = Pick<PassoCorpo, "specie_id" | "durata_s"> & { cerca_s?: number | null };

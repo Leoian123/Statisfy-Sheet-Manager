@@ -43,6 +43,9 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
   Il controllo resta il limite dei legami. — test: `test_famigli_campo.py::test_in_campo_e_una_derivata_che_le_abilita_alzano`
 - Il **Master può sempre**: chiama e ritira fuori dal turno del padrone senza costo, e fa entrare un pet oltre il
   limite. — test: `test_famigli_campo.py::test_chiamare_un_pet_costa_l_azione_bonus`
+- **Il giocatore scrive sulla scheda del pet quale mossa preferisce**, da 0 a 100: il pet la segue quando va a caccia in una
+  routine. Vedi [routine](routine.md) (D711). — test:
+  `test_d710_branchi.py::test_il_padrone_decide_che_cosa_preferisce_usare_il_pet`
 - Annullare la chiamata («Annulla») toglie il pet dallo scontro, non dal mondo. — test:
   `test_famigli_campo.py::test_annullare_la_chiamata_non_toglie_il_pet`
 - Un pet di una specie **senza statistiche proprie** entra con la vita della scala del suo livello. — test:

@@ -38,6 +38,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
   const [aperto, setAperto] = useState<number | null>(null);
   const [rinomina, setRinomina] = useState<{ id: number; nome: string } | null>(null);
   const [affida, setAffida] = useState<{ id: number; stalla: number | null; stalle: Stalla[] | null } | null>(null);
+  const [mosse, setMosse] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +83,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
 
   const pieno = posti(f) === 0;
   const inAffida = affida ? f.esemplari.find((e) => e.id === affida.id) ?? null : null;
+  const inMosse = f.esemplari.find((e) => e.id === mosse) ?? null;
   const sel = f.esemplari.find((e) => e.id === aperto) ?? null;
   return (
     <div className="stack" style={{ gap: 6 }}>
@@ -116,6 +118,8 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             {e.stalla && <button type="button" className="btn ghost tv-mini" disabled={busy || (!master && pieno)}
               title={!master && pieno ? "Il controllo è pieno: affida un altro pet prima di reclamare questo" : "Torna con il personaggio"}
               onClick={() => reclama(e)}>Reclama</button>}
+            {e.mosse.length > 0 && <button type="button" className="btn ghost tv-mini" disabled={busy} aria-pressed={mosse === e.id}
+              title="Che cosa preferisce usare quando va a caccia in una routine" onClick={() => setMosse(mosse === e.id ? null : e.id)}>Mosse</button>}
             <button type="button" className="btn ghost tv-mini" disabled={busy} aria-pressed={affida?.id === e.id}
               title={e.stalla ? "Spostalo in un'altra stalla" : "Affidalo a una stalla con un posto libero"}
               onClick={() => apriAffida(e)}>{e.stalla ? "Sposta" : "Affida"}</button>
@@ -131,6 +135,8 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
         ))}</ul>
       ) : <div className="sc-empty muted small">Nessun pet.</div>}
       {error && <InlineError message={error} />}
+      {inMosse && <MossePet key={inMosse.id} e={inMosse} busy={busy} chiudi={() => setMosse(null)}
+        salva={(righe) => fai(() => famigliApi.mosse(c.id, inMosse.id, righe)).then((ok) => { if (ok) setMosse(null); })} />}
       {affida && inAffida && (
         <div className="lu-form pg-st-form anim-in" aria-label={`Affida ${inAffida.nome}`}>
           {affida.stalle == null ? <p className="small muted">Caricamento delle stalle…</p> : !affida.stalle.length
@@ -186,6 +192,33 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
           )
       )}
       {master && sel && <PannelloEsemplare key={sel.id} pg={c.id} e={sel} busy={busy} fai={fai} chiudi={() => setAperto(null)} onReload={onReload} />}
+    </div>
+  );
+}
+
+/** D711: le mosse di un pet e quanto le preferisce. Combatte con quelle nelle routine. */
+function MossePet({ e, busy, salva, chiudi }: { e: Esemplare; busy: boolean; salva: (righe: { abilita_id: number; priorita: number }[]) => void; chiudi: () => void }) {
+  const [m, setM] = useState<Record<number, string>>(() => Object.fromEntries(e.mosse.map((x) => [x.abilita_id, String(x.priorita)])));
+  const righe = e.mosse.map((x) => ({ abilita_id: x.abilita_id, priorita: Number((m[x.abilita_id] ?? "").trim() || 0) }));
+  const guasto = righe.some((x) => !Number.isInteger(x.priorita) || x.priorita < 0 || x.priorita > 100) ? "La priorità va da 0 a 100." : "";
+  return (
+    <div className="lu-form pg-st-form anim-in" role="group" aria-label={`Mosse di ${e.nome}`}>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <span className="label" title="Usa la mossa pronta con il numero più alto; a parità, quella che fa più danno; se nessuna è pronta, l'attacco base">Che cosa preferisce usare {e.nome}</span>
+        <ul className="lu-list pg-list scroll-y" aria-label={`Priorità delle mosse di ${e.nome}`}>{e.mosse.map((x) => (
+          <li key={x.abilita_id} title={x.descrizione || undefined}>
+            <span className="small pg-list-txt">{x.nome}</span>
+            <input className="input num" style={{ width: 70 }} inputMode="numeric" aria-label={`Priorità di ${x.nome}`} value={m[x.abilita_id] ?? ""}
+              onChange={(ev) => setM({ ...m, [x.abilita_id]: ev.target.value })} />
+          </li>
+        ))}</ul>
+        <span className="hint">Vale nelle routine: al tavolo lo comanda chi gioca.</span>
+      </div>
+      <div className="row">
+        <button type="button" className="btn primary" disabled={busy || !!guasto} title={guasto || undefined} onClick={() => salva(righe)}>Salva</button>
+        <button type="button" className="btn ghost" onClick={chiudi}>Annulla</button>
+        {guasto && <span className="hint bad" role="alert">{guasto}</span>}
+      </div>
     </div>
   );
 }

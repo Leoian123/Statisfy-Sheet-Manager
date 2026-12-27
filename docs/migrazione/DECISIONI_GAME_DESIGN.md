@@ -3673,6 +3673,7 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 > **Precisata da D703.** Chi cade durante una routine resta a terra a quell'ora.
 > **Precisata da D706.** Una specie ripetuta rende meno per la differenza di livello, non per quante se ne sono vinte.
 > **Precisata da D707.** Che cosa si caccia e a che livello lo dice il terreno di caccia.
+> **Precisata da D711.** Una routine può avere pet e compagni a caccia, e fermarsi quando un pet va giù.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -3740,6 +3741,7 @@ L'autore (04/12), sul passo 7 dello studio del calendario ([STUDIO_CALENDARIO.md
 ## D390 — Le routine, passo R-1: che cosa torna in approvazione, i blocchi che si sovrappongono, il livello delle prede
 
 > **Precisata da D707.** Il livello delle prede lo dice il terreno di caccia, non più la routine.
+> **Precisata da D711.** Torna in approvazione anche chi va a caccia: pet e compagni.
 
 L'autore (04/12), sul passo R-1 dello studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -3964,6 +3966,8 @@ L'autore (04/12):
 ---
 
 ## D408 — Lo scontro si chiude con l'EXP e il bottino
+
+> **Precisata da D711.** In una routine l'EXP è intera o divisa come dicono le impostazioni del party.
 
 L'autore (04/12):
 
@@ -7480,6 +7484,8 @@ sistema». Realizza la prima parte di D677.
 
 ## D706 — Le prede nelle routine
 
+> **Precisata da D711.** A caccia possono andare anche i pet e i compagni.
+
 L'autore (27/12), sulle sei domande delle prede ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §8): «1. dipende dal terreno di caccia 2. proposta ok, direi priorità di mosse
 3. Vai 4. ci sta, non tutti fungono 5. No, si riprende dallo scontro a metà 6. Dovrebbe essere lo scaling del livello a renderla obsoleta, inoltre c'è la possibilità che
 dopo tot farm ne appaia uno migliore con stats migliori come per lo scaling di rarità». Precisa D381.
@@ -7502,6 +7508,7 @@ dopo tot farm ne appaia uno migliore con stats migliori come per lo scaling di r
 ## D707 — Il terreno di caccia, lo scontro a metà e la preda migliore
 
 > **Precisata da D709.** Un terreno lontano costa il viaggio.
+> **Precisata da D710.** Una preda può presentarsi con un branco, anche misto.
 
 L'autore (27/12), sulle tre proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §9: «Va bene tutto ma considera questo: un terreno di caccia può essere anche in
 cocomitanza di un altro luogo d'interesse sulla stessa casella Tipo: Miniera di cobalto, terreno di caccia dei goblin minatori — Che cosa significa ciò? Che terreno di
@@ -7543,5 +7550,36 @@ passiamo a dopo. Se invece ci sono già le distanze, ma non sono valorizzate pre
   vuole trovarsi quando ha finito.
 - **Le ore sono quelle delle distanze fra i luoghi** (D510). Finché non si sa dove si trova il personaggio, o la distanza non è scritta, il viaggio non costa niente.
 - Dove si trova un personaggio lo dirà la mappa: da allora il costo vale.
+
+---
+
+## D710 — I branchi nascono dal terreno di caccia
+
+L'autore (27/12), sulla domanda 1 di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §10: «Prede miste derivate dai terreni di caccia che influenzano il territorio. Questo però
+mettilo a contratto e sviluppa solo il minimo che ci serve, più avanti dovremo pensare ad un componente che simuli l'ecosistema di un luogo creando una catena circolare
+fra vari terreni di caccia. Come detto però, non il terreno di adesso dato che è parente della mappa emergente». Precisa D707.
+
+- **Chi caccia può trovarsi davanti un branco, anche misto**: quattro goblin e uno sciamano. Chi c'è lo dice il terreno di caccia.
+- **Per ora il minimo**: per ogni specie il terreno dice con quali altre specie che nascono lì si presenta, e quante.
+- **L'ecosistema viene dopo, con la mappa**: i terreni di caccia si influenzeranno fra loro in una catena circolare e cambieranno il territorio. Allora sarà
+  l'ecosistema a dire chi compone un branco.
+
+---
+
+## D711 — A caccia con i pet e con i compagni
+
+L'autore (27/12), sulle domande 2–5 di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §10: «IL giocatore allevatore può settare la priorità delle mosse di un pet in una tab apposita
+della scheda del pet e combatte con quelle. Un giocatore può scegliere quali pet usare per la routine e modificare il numero di pet in maniera libera dando loro
+priorità. Se un pet va giù, passa il secondo, se il secondo va giù passa il terzo. Il giocatore con pet può decidere di mettere un trigger per cui se uno o più pet
+vanno giù, oppure fino a vita tot del pet. Insomma il pet è un'entità simile al giocatore ma subordinata a quest ultimo». Sui compagni: «Va bene». Sull'EXP: «Divisa come
+deciso dalle impostazioni di party per chi è coinvolto nella caccia». Precisa D381, D390, D408 e D706.
+
+- **Il giocatore decide le priorità delle mosse di ogni suo pet**, sulla scheda del pet. Il pet combatte con quelle.
+- **Il giocatore sceglie quali pet porta a caccia, quanti vuole, e in che ordine.** Se uno va giù entra il successivo.
+- **La routine può fermarsi per i pet**: quando ne vanno giù uno o più, oppure quando la vita di uno scende sotto una soglia.
+- **Un pet è simile al giocatore, ma subordinato a lui.**
+- **Caccia con il personaggio anche un compagno del gruppo**: un PNG, oppure un altro PG se il suo giocatore dice di sì. Due PG cacciano insieme solo se sono alla
+  stessa ora, e il tempo passa per tutti e due; altrimenti chi ha la routine caccia da solo.
+- **L'EXP si divide come dicono le impostazioni del party**, fra chi partecipa alla caccia.
 
 ---

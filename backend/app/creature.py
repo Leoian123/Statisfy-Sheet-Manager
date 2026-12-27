@@ -15,11 +15,11 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import catalogo
-from .models import Abilita, Creatura, CreaturaIstanza, SpecieMossa
+from .models import Abilita, Creatura, CreaturaIstanza, EsemplareMossa, SpecieMossa
 
 NOME_PREDEFINITO = "Creatura"
 
@@ -175,19 +175,40 @@ def mosse_di(db: Session, ids=None) -> dict[int, dict[int, int]]:
     return out
 
 
-def imposta_mosse(db: Session, creatura_id: int, righe) -> None:
-    """Le priorità delle mosse della specie diventano `righe`: [{abilita_id, priorita}]. Priorità 0 = nessuna preferenza."""
-    c = _esiste(db, creatura_id)
+def _priorita(db: Session, righe) -> dict[int, int]:
     volute: dict[int, int] = {}
     for r in righe or ():
         aid, p = r.get("abilita_id"), r.get("priorita")
         if isinstance(aid, bool) or not isinstance(aid, int) or db.get(Abilita, aid) is None:
-            raise CreaturaNonValida("Mosse della specie: ogni riga indica un'abilità del catalogo, per id.")
+            raise CreaturaNonValida("Mosse: ogni riga indica un'abilità del catalogo, per id.")
         if aid in volute:
-            raise CreaturaNonValida("Mosse della specie: un'abilità compare due volte.")
+            raise CreaturaNonValida("Mosse: un'abilità compare due volte.")
         if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p <= PRIORITA_MAX:
             raise CreaturaNonValida(f"La priorità di una mossa va da 0 a {PRIORITA_MAX}.")
         volute[aid] = p
+    return volute
+
+
+def mosse_esemplare(db: Session, e: CreaturaIstanza) -> dict[int, int]:
+    """{abilità: priorità} di un esemplare: ciò che ha scritto il suo padrone (D711) sopra ciò che dice la specie (D706)."""
+    sue = {r.abilita_id: r.priorita for r in db.scalars(select(EsemplareMossa).where(EsemplareMossa.esemplare_id == e.id))}
+    return {**mosse_di(db, [e.creatura_id]).get(e.creatura_id, {}), **sue}
+
+
+def imposta_mosse_esemplare(db: Session, e: CreaturaIstanza, righe) -> None:
+    """D711: le priorità scritte per l'esemplare diventano `righe`: [{abilita_id, priorita}]. Una uguale a quella della
+    specie non si salva: segue la specie."""
+    specie = mosse_di(db, [e.creatura_id]).get(e.creatura_id, {})
+    volute = {a: p for a, p in _priorita(db, righe).items() if p != specie.get(a, 0)}
+    db.execute(delete(EsemplareMossa).where(EsemplareMossa.esemplare_id == e.id))
+    db.add_all(EsemplareMossa(esemplare_id=e.id, abilita_id=a, priorita=p) for a, p in volute.items())
+    db.flush()
+
+
+def imposta_mosse(db: Session, creatura_id: int, righe) -> None:
+    """Le priorità delle mosse della specie diventano `righe`: [{abilita_id, priorita}]. Priorità 0 = nessuna preferenza."""
+    c = _esiste(db, creatura_id)
+    volute = _priorita(db, righe)
     attuali = {r.abilita_id: r for r in db.scalars(select(SpecieMossa).where(SpecieMossa.creatura_id == c.voce_id))}
     for aid, r in attuali.items():
         if not volute.get(aid):

@@ -1135,6 +1135,16 @@ class SpecieMossa(Base):
     priorita: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class EsemplareMossa(Base):
+    """**Quanto un esemplare preferisce una sua mossa** (D711, revisione 0174): la scrive il padrone di un pet. Un'abilità
+    senza riga vale quanto dice la specie (`SpecieMossa`); 0 = nessuna preferenza. Solo app/creature.py la scrive."""
+    __tablename__ = "esemplare_mossa"
+    __table_args__ = (CheckConstraint("priorita >= 0", name="priorita"),)
+    esemplare_id: Mapped[int] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    priorita: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class SpecieStatistica(Base):
     """**Una statistica di una specie** (D345, revisione 0074): il valore `base` al livello di riferimento della specie
     (`creatura.livello_base`; vuoto = 1) e quanto `crescita` per ogni livello in più (o in meno). Il valore di un
@@ -3349,6 +3359,7 @@ class MissioneReport(Quando, Base):
 # Solo app/regni.py legge e scrive queste tabelle.
 
 _VERSI_MERCATO = ("produce", "cerca")  # D299
+MODI_EXP = ("intera", "divisa")  # D408, D711: `rules.EXP_MODES`
 ACCESSI_REGNO = ("aperto", "consigliato", "chiuso", "nascosto")  # D489: l'accesso alla creazione
 _TIPI_MODIFICATORE_MISURA = ("somma", "aumenta")  # come `modificatore.tipo`, senza «imposta»
 # La storia dei regni (D296, D301): un possedimento passa di mano, qualcuno siede in un seggio, il Master registra un
@@ -3375,11 +3386,13 @@ class Regno(Base):
     **D489 (revisione 0113): l'accesso alla creazione e la carta.** `accesso` dice se chi crea un PG può partire dal
     regno: `aperto` (il predefinito), `consigliato` (aperto e in evidenza), `chiuso` (si vede con il `motivo` scritto
     dal Master, non si sceglie), `nascosto` (un posto «????» senza nome né carta, non si sceglie). Il vocabolario è
-    `ACCESSI_REGNO` (vincolo `ck_regno_accesso`). La carta è il gemello
+    `ACCESSI_REGNO` (vincolo `ck_regno_accesso`). `exp_modo` (D711, revisione 0174) è l'impostazione di un party: l'EXP di una
+    caccia è `divisa` fra chi partecipa (il predefinito) o `intera` a ognuno (`rules.EXP_MODES`). La carta è il gemello
     dell'aspetto delle classi (D486): `stile` (due o tre parole), `atmosfera`, `adatto_a`, `colore` (#rrggbb),
     `icona` (lo stesso vocabolario delle classi); vuoti = non ancora scritti."""
     __tablename__ = "regno"
-    __table_args__ = (CheckConstraint(_in("accesso", ACCESSI_REGNO), name="accesso"),)
+    __table_args__ = (CheckConstraint(_in("accesso", ACCESSI_REGNO), name="accesso"),
+                      CheckConstraint(_in("exp_modo", MODI_EXP), name="exp_modo"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     tipo_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), nullable=False, index=True)
     max_membri: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -3397,6 +3410,7 @@ class Regno(Base):
     adatto_a: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     colore: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
     icona: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    exp_modo: Mapped[str] = mapped_column(String(8), nullable=False, default="divisa", server_default="divisa")  # D711
     # D508 (revisione 0125): la sede (un possedimento) e il regno a cui l'organizzazione appartiene (al più uno), per
     # id e facoltativi
     sede_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
@@ -3627,6 +3641,28 @@ class TerrenoSpecie(Base):
     livello_da: Mapped[int] = mapped_column(Integer, nullable=False)
     livello_a: Mapped[int] = mapped_column(Integer, nullable=False)
     ogni_s: Mapped[int] = mapped_column(Integer, nullable=False)
+    branco: Mapped[list["TerrenoBranco"]] = relationship(
+        order_by="TerrenoBranco.con_id", cascade="all, delete-orphan", passive_deletes=True,
+        primaryjoin="and_(TerrenoSpecie.terreno_id == TerrenoBranco.terreno_id, TerrenoSpecie.creatura_id == TerrenoBranco.creatura_id)",
+        foreign_keys="[TerrenoBranco.terreno_id, TerrenoBranco.creatura_id]")
+
+
+class TerrenoBranco(Base):
+    """**Con chi si presenta una specie di un terreno di caccia** (D710, revisione 0174): da `da` ad `a` esemplari di
+    `con_id`, un'altra specie che nasce lì, o altri della stessa. Una specie senza righe si presenta da sola. Solo
+    app/terreni.py la legge e la scrive."""
+    __tablename__ = "terreno_branco"
+    __table_args__ = (
+        ForeignKeyConstraint(["terreno_id", "creatura_id"], ["terreno_specie.terreno_id", "terreno_specie.creatura_id"],
+                             name="fk_terreno_branco_terreno_id_terreno_specie", ondelete="CASCADE"),
+        ForeignKeyConstraint(["terreno_id", "con_id"], ["terreno_specie.terreno_id", "terreno_specie.creatura_id"],
+                             name="fk_terreno_branco_con_id_terreno_specie", ondelete="CASCADE"),
+        CheckConstraint("da >= 0 AND a >= 1 AND a >= da", name="quanti"))
+    terreno_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    creatura_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    con_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    da: Mapped[int] = mapped_column(Integer, nullable=False)
+    a: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class TerrenoVinte(Base):
@@ -4518,10 +4554,13 @@ class Routine(Base):
     massimo). Il Master approva il modello la prima volta (`stato`; la richiesta di decisione «routine» è `ticket_id`);
     cambiare ciò che rende (contesto, passi, stop) lo rimette in approvazione. **Quando si fa** è un innesco con
     l'azione «routine» (`innesco_id`, D358): una volta (una macro) o ricorrente, con la durata del blocco; due blocchi
-    dello stesso PG che si sovrappongono li ordina `priorita` (prevale il più alto). Le funzioni sono in
-    app/routine.py."""
+    dello stesso PG che si sovrappongono li ordina `priorita` (prevale il più alto). Si ferma anche per i pet che porta a
+    caccia (D711, revisione 0174): quando ne sono andati giù `pet_giu`, o quando la vita di uno scende sotto `pet_sotto_pct`
+    per cento. Le funzioni sono in app/routine.py."""
     __tablename__ = "routine"
     __table_args__ = (CheckConstraint(_in("stato", _STATI_ROUTINE), name="stato"),
+                      CheckConstraint("pet_giu IS NULL OR pet_giu >= 1", name="pet_giu"),
+                      CheckConstraint("pet_sotto_pct IS NULL OR (pet_sotto_pct >= 1 AND pet_sotto_pct <= 99)", name="pet_sotto_pct"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
@@ -4530,6 +4569,8 @@ class Routine(Base):
     stato: Mapped[str] = mapped_column(String(12), nullable=False, default="proposta", server_default="proposta")
     priorita: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     stop: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+    pet_giu: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pet_sotto_pct: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, unique=True)
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True,
@@ -4537,6 +4578,25 @@ class Routine(Base):
     creato_at: Mapped[str] = istante()
     passi: Mapped[list["RoutinePasso"]] = relationship(order_by="RoutinePasso.ordine", cascade="all, delete-orphan",
                                                       passive_deletes=True)
+    compagni: Mapped[list["RoutineCompagno"]] = relationship(order_by="RoutineCompagno.portatore_id",
+                                                             cascade="all, delete-orphan", passive_deletes=True)
+
+
+_RISPOSTE_COMPAGNO = ("invitato", "accettato", "rifiutato")
+
+
+class RoutineCompagno(Base):
+    """**Chi caccia con il PG di una routine** (D711, revisione 0174): un PNG del gruppo, oppure un altro PG se il suo giocatore
+    accetta (`risposta`). `abilita_id` = con che cosa combatte un PG, scelta da chi accetta (vuota: l'attacco base); un PNG sceglie
+    da sé. Le funzioni sono in app/routine.py."""
+    __tablename__ = "routine_compagno"
+    __table_args__ = (CheckConstraint(_in("risposta", _RISPOSTE_COMPAGNO), name="risposta"),)
+    routine_id: Mapped[int] = mapped_column(ForeignKey("routine.id", ondelete="CASCADE"), primary_key=True)
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), primary_key=True, index=True)
+    pg_id = attore("pg_id", "pg")
+    npc_id = attore("npc_id", "npc")
+    risposta: Mapped[str] = mapped_column(String(12), nullable=False, default="invitato", server_default="invitato")
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
 
 
 class RoutinePasso(Base):
@@ -4565,6 +4625,18 @@ class RoutinePasso(Base):
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                    index=True)
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pet: Mapped[list["RoutinePassoPet"]] = relationship(order_by="RoutinePassoPet.ordine", cascade="all, delete-orphan",
+                                                        passive_deletes=True)
+
+
+class RoutinePassoPet(Base):
+    """I pet che il PG porta a caccia in un passo (D711, revisione 0174), nell'ordine in cui li chiama: se uno va giù entra il
+    successivo."""
+    __tablename__ = "routine_passo_pet"
+    __table_args__ = (UniqueConstraint("passo_id", "ordine"), CheckConstraint("ordine >= 0", name="ordine"))
+    passo_id: Mapped[int] = mapped_column(ForeignKey("routine_passo.id", ondelete="CASCADE"), primary_key=True)
+    esemplare_id: Mapped[int] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), primary_key=True, index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class RoutineEsito(Base):

@@ -6,7 +6,7 @@ import { catalogoApi } from "../../api/catalogo";
 import { errorText } from "../../api/client";
 import { terreniApi, type TerrenoCaccia } from "../../api/terreni";
 import { conferma } from "../../lib/conferma";
-import { bozzaTerreno, corpoTerreno, specieNuova, testoSpecie, type BozzaSpecie } from "../../lib/terreni";
+import { bozzaTerreno, brancoNuovo, corpoTerreno, specieNuova, testoSpecie, type BozzaBranco, type BozzaSpecie } from "../../lib/terreni";
 import { DurataCampo } from "../missioni/Pezzi";
 import { InlineError, Loading } from "../Status";
 import { RivelaA } from "../visione/RivelaA";
@@ -65,6 +65,7 @@ function Scheda({ t, dati, specie, chiudi, onFatto }: {
   const [errore, setErrore] = useState<string | null>(null);
   const set = (p: Partial<typeof b>) => { setErrore(null); setB((x) => ({ ...x, ...p })); };
   const riga = (k: number, p: Partial<BozzaSpecie>) => set({ specie: b.specie.map((s) => (s.k === k ? { ...s, ...p } : s)) });
+  const compagno = (s: BozzaSpecie, k: number, p: Partial<BozzaBranco>) => riga(s.k, { branco: s.branco.map((x) => (x.k === k ? { ...x, ...p } : x)) });
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     const corpo = corpoTerreno(b);
@@ -104,6 +105,20 @@ function Scheda({ t, dati, specie, chiudi, onFatto }: {
                   <label htmlFor={`tc-${s.k}`}>una ogni</label>
                   <DurataCampo id={`tc-${s.k}`} valore={s.ogni_s ?? null} onChange={(v) => riga(s.k, { ogni_s: v })} />
                 </span>
+                {s.branco.map((x, n) => (
+                  <span key={x.k} className="tc-numeri small">
+                    si presenta con
+                    <input className="input num" inputMode="numeric" aria-label={`Specie ${i + 1}, compagno ${n + 1}: quanti al minimo`} value={x.da} onChange={(e) => compagno(s, x.k, { da: e.target.value })} />
+                    – <input className="input num" inputMode="numeric" aria-label={`Specie ${i + 1}, compagno ${n + 1}: quanti al massimo`} value={x.a} placeholder={x.da} onChange={(e) => compagno(s, x.k, { a: e.target.value })} />
+                    <select className="input" aria-label={`Specie ${i + 1}, compagno ${n + 1}: quale specie`} value={x.specie_id ?? ""} onChange={(e) => compagno(s, x.k, { specie_id: Number(e.target.value) })}>
+                      <option value="" disabled>quale…</option>
+                      {b.specie.filter((y) => y.specie_id != null).map((y) => <option key={y.k} value={y.specie_id!}>{specie.find((o) => o.id === y.specie_id)?.nome ?? "?"}{y.k === s.k ? " (altri)" : ""}</option>)}
+                    </select>
+                    <button type="button" className="btn ghost xs icon" aria-label={`Specie ${i + 1}: togli il compagno ${n + 1}`} onClick={() => riga(s.k, { branco: s.branco.filter((y) => y.k !== x.k) })}>×</button>
+                  </span>
+                ))}
+                {s.specie_id != null && <button type="button" className="btn ghost xs rt-piu" title="Quando la si trova ce ne sono altri con lei. Il loro livello è quello della loro riga"
+                  onClick={() => riga(s.k, { branco: [...s.branco, brancoNuovo()] })}>+ Con chi si presenta</button>}
               </div>
             ))}
             <button type="button" className="btn ghost xs rt-piu" onClick={() => set({ specie: [...b.specie, specieNuova()] })}>+ Specie</button>

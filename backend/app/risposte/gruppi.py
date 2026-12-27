@@ -1,6 +1,8 @@
 """I gruppi (D125)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from .base import Forma, campo, forse
 from .comuni import Breve
 from .tempo import TipoPortatore
@@ -23,6 +25,7 @@ class Gruppo(Forma):
     id: int
     nome: str
     creato_at: str
+    exp_modo: Literal["intera", "divisa"] = campo("D711: come si divide l'EXP di una caccia fra chi partecipa")
     membri: list[MembroGruppo]
     capogruppo: GruppoCapogruppo | None = forse()
 

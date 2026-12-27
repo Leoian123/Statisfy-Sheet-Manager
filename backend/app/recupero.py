@@ -10,6 +10,9 @@ il gioco perso.
   passi non riempiono resta nel contesto della routine; il tempo fra un blocco e l'altro, e quello dopo uno stop, è
   un riposo (il contesto con il flag `riposo`), che toglie gli status del riposo se dura almeno quanto il riposo
   proposto da quel contesto. Il tempo del tavolo non vive le routine: solo il salto (D541).
+- **A caccia insieme** (D711): i compagni che hanno accettato e i pet vivono il blocco accanto al PG (`_compagnia`,
+  `_accanto`). Un PG compagno c'è se il suo presente era quello del PG quando il salto è cominciato: fino al blocco vive il
+  suo tempo, poi il blocco, e resta lì. Ha un esito e un progresso suoi.
 - **Il progresso** (D66, D381): gli usi contati nel salto diventano una richiesta «progresso_routine» per il Master,
   con le volte di ogni abilità; il Master scrive quanti punti dà a ciascuna (`pg_abilita.avanza`, D89) e la accetta
   in blocco.
@@ -27,12 +30,13 @@ from sqlalchemy.orm import Session
 from . import calendario as CAL
 from . import avvisi as AV
 from . import caccia as CA
-from . import catalogo, decisioni, gruppi, oggetti, presenti, risorse, rules, serialize, tempo
+from . import catalogo, creature, decisioni, famigli, gruppi, oggetti, presenti, risorse, rules, serialize, tempo
 from . import engine as E
 from . import gesto as G
 from . import inneschi as IN
 from . import oggetto_insegna as OI
 from . import pg_abilita as PA
+from . import portatore as PT
 from . import portatore_motore as PM
 from . import routine as R
 from . import routine_esiti as RE
@@ -40,7 +44,7 @@ from . import status as STATUS
 from . import status_istanze as SI
 from . import studio as ST
 from . import uso as USO
-from .models import Character, PgAbilita, Routine, Ticket, User
+from .models import Character, CreaturaIstanza, Npc, PgAbilita, Routine, Ticket, User
 
 TIPO = "recupero"
 TIPO_PROGRESSO = "progresso_routine"
@@ -116,8 +120,11 @@ def chiedi(db: Session, user: User, pg: Character, fino_a, motivazione: str = ""
     for tk in db.scalars(select(Ticket).where(Ticket.decisione_tipo == TIPO, Ticket.char_id == pg.id,
                                               Ticket.status.in_(decisioni.APERTE))):
         decisioni.ritira(db, tk, "Superata: c'è una richiesta di recupero nuova.")
+    con = sorted({R.compagno(db, c).name for r, _, _ in blocchi_fra(db, pg, p0, int(fino_a)) for c in r.compagni
+                  if c.risposta == "accettato"})
     testo = (f"{pg.name} è indietro e chiede di saltare in avanti di {_durata(fino_a - p0)}: vive quel tempo "
              "riposando o con le sue routine approvate, e ne ha gli esiti (D541). Il Master può cambiare fin dove."
+             + (f"\n\nA caccia con lui vanno anche {', '.join(con)}: per loro passa lo stesso tempo (D711)." if con else "")
              + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else ""))
     tk = decisioni.proponi(db, TIPO, {"pg_id": pg.id, "fino_a": int(fino_a)}, autore_tipo="giocatore",
                            autore_id=user.id, titolo=f"Recupero: {pg.name}", testo=testo[:5000], char_id=pg.id)
@@ -147,6 +154,89 @@ def blocchi_fra(db: Session, pg: Character, da: int, a: int) -> list[tuple[Routi
             fuori.append((r, ini, fin))
             fine = fin
     return fuori
+
+
+# ---------------------------------------------------------------- chi va a caccia con il PG (D711)
+
+def chi_porta(db: Session, pg: Character) -> dict:
+    """I pet e i compagni che il PG può mettere in una routine: {pet: [{id, nome, livello}], in_campo, compagni: [{portatore_id,
+    nome, png}]}. I compagni sono i PG e i PNG del suo gruppo."""
+    g = gruppi.gruppo_di(db, pg)
+    altri = [p for p in gruppi.membri(db, g) if not isinstance(p, CreaturaIstanza) and p is not pg] if g is not None else []
+    return {"pet": [{"id": e.id, "nome": creature.nome_di(e), "livello": e.livello} for e in famigli.con_padrone(db, pg) if e.viva],
+            "in_campo": int(famigli.in_campo(famigli._ri(pg))),
+            "compagni": [{"portatore_id": p.portatore_id, "nome": PT.volto(p).name, "png": isinstance(p, Npc)} for p in altri]}
+
+
+def _compagnia(db: Session, pg: Character, r: Routine, perche: dict[int, str]) -> CA.Compagnia:
+    """Chi c'è davvero in questo blocco, adesso che il PG è alla sua ora. `perche` riceve, per portatore, il motivo di chi non
+    viene."""
+    g = gruppi.gruppo_di(db, pg)
+    membri = {p.portatore_id for p in gruppi.membri(db, g)} if g is not None else set()
+    p0, fermi, ci_sono = presenti.presente(db, pg), presenti.fermi(db), []
+    for c in r.compagni:
+        p = R.compagno(db, c)
+        if c.risposta != "accettato" or c.portatore_id in perche:
+            continue
+        no = None
+        if c.portatore_id not in membri:
+            no = "non è più nel gruppo"
+        elif isinstance(p, Character) and (presenti.presente(db, p) != p0 or p.id in fermi):
+            no = "non è allo stesso punto del tempo"
+        elif CA.in_sospeso(db, p) is not None:
+            no = "ha uno scontro da finire"
+        elif PM.morto(p) or CA.vita_di(p)[0] <= 0:
+            no = "è a terra"
+        if no is None:
+            ci_sono.append((PT.corpo(p), c.abilita_id))
+        else:
+            perche[c.portatore_id] = f"{PT.volto(p).name} non è andato a caccia: {no}"
+    scelti = {x.esemplare_id for passo in r.passi for x in passo.pet}
+    pet = [e for e in famigli.con_padrone(db, pg) if e.id in scelti]
+    return CA.Compagnia(ci_sono, pet, g.exp_modo if g is not None else rules.EXP_MODES[0], r.pet_giu, r.pet_sotto_pct)
+
+
+def _aspetta_i_compagni(db: Session, user: User, pg: Character, r: Routine, ini: int, insieme: set[int],
+                        perche: dict[int, str]) -> int:
+    """**I PG compagni arrivano all'inizio del blocco** vivendo il loro tempo, con le loro routine (`salta`), se erano allo stesso
+    punto del PG quando il salto è cominciato (`insieme`). Se l'ultimo scontro di uno è finito qualche turno dopo, si aspetta:
+    ritorna l'ora a cui si parte."""
+    ora, pronti = ini, []
+    for c in r.compagni:
+        p = R.compagno(db, c)
+        if c.risposta != "accettato" or not isinstance(p, Character):
+            continue
+        if p.id not in insieme:
+            perche[c.portatore_id] = f"{p.name} non è andato a caccia: non è allo stesso punto del tempo"
+            continue
+        try:
+            if presenti.presente(db, p) < ini:
+                salta(db, user, p, ini, da_solo=True)
+        except RecuperoNonValido as e:
+            perche[c.portatore_id] = f"{p.name} non è andato a caccia: {e}"
+            continue
+        if (arrivato := presenti.presente(db, p)) >= ini:
+            pronti.append(p)
+            ora = max(ora, arrivato)
+    for p in pronti:
+        _riposa(db, p, ora - presenti.presente(db, p), risorse.contesto_riposo(db))
+    return ora
+
+
+def _accanto(db: Session, pg: Character, r: Routine, con: CA.Compagnia, secondi: int) -> dict | None:
+    """Chi è con il PG vive i `secondi` che lui ha appena vissuto. Ritorna ciò che ferma la routine: un pet o un compagno
+    caduto."""
+    ora = presenti.presente(db, pg)
+    if secondi > 0:
+        if con.pgs:
+            tempo.avanza_tempo(db, con.pgs, secondi, r.contesto_id)
+        if con.al_seguito:
+            tempo.avanza_tempo(db, con.al_seguito, secondi, r.contesto_id, accanto=ora)
+    tempo.leggi_al(db, ora)
+    for p, _ in con.compagni:
+        if CA.vita_di(p)[0] <= 0:
+            return {"testo": f"{PT.volto(p).name} è a terra"}
+    return con.fermano_i_pet()
 
 
 def _risorse(db: Session, pg: Character) -> dict[int, dict]:
@@ -261,7 +351,19 @@ def _passa(db: Session, pg: Character, r: Routine, secondi: int, stop: list[dict
     return vissuti, None if SI.con_flag_addosso(db, pg, TRATTIENE) else _sotto(dopo, stop), None
 
 
-def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int) -> dict:
+def _cambiate(prima: dict[int, dict], dopo: dict[int, dict], spese: Counter) -> list[dict]:
+    """[{risorsa_id, spesa, prima, dopo}], solo quelle spese o cambiate (D695)."""
+    return [{"risorsa_id": k, "spesa": spese[k], "prima": float(prima[k]["value"]), "dopo": float(x["value"])}
+            for k, x in dopo.items() if k in prima and (spese[k] or float(x["value"]) != float(prima[k]["value"]))]
+
+
+def _somma_prede(in_: dict[tuple, list], altre: dict[tuple, list]) -> None:
+    for k, (n, e) in altre.items():
+        t = in_.setdefault(k, [0, 0.0])
+        t[0], t[1] = t[0] + n, t[1] + e
+
+
+def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int, con: CA.Compagnia | None = None) -> dict:
     """**Il risolutore dei quanti** (R-2, R-4; D381, D541, D706): il PG ripete i passi della routine finché
     il blocco ha tempo per il passo dopo. Un passo usa la sua abilità con il gesto unico (costi, ricariche, uso
     contato nello storico al presente del PG, D540) e poi fa passare la sua durata nel contesto della routine
@@ -272,10 +374,11 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
     oggetto che il PG ha già finito (D699), la routine non comincia: il progresso arriva dopo il salto, quindi dentro un
     blocco un oggetto non finisce.
     Uno scontro che passa al tavolo (`scontro`) ferma la routine in quell'istante, come una caduta.
+    `con` = chi va con lui (D711): vive lo stesso tempo e combatte; un pet o un compagno a terra può fermare la routine.
     Ritorna {routine_id, nome, giri, vissuto (i secondi vissuti dai passi), usi {istanza_id: volte}, fermata (il
     perché, o None), caduta (`_caduta`, o None), avvisi, fonti {istanza_id: {oggetto_id: secondi di studio}}, stop (ciò che l'ha fermata, o
     None), risorse [{risorsa_id, spesa, prima, dopo}] (solo quelle spese o cambiate, D695), prede (`caccia.Caccia.prede`), bottino
-    {oggetto_id: quantità}, scontro (o None)}. Il tempo che resta del blocco lo fa vivere chi chiama."""
+    {oggetto_id: quantità}, scontro (o None), compagni [(PG, il suo esito, nella stessa forma)]}. Il tempo che resta del blocco lo fa vivere chi chiama."""
     passi = sorted(r.passi, key=lambda p: p.ordine)
     utili = [p for p in passi if p.specie_id is not None or p.durata_s]
     avvisi: list[str] = []
@@ -289,21 +392,34 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
     prima = valori = _risorse(db, pg)
     spese: Counter = Counter()
     caduta = None
+    con = con or CA.Compagnia()
+    suoi = {p.id: CA.Caccia() for p in con.pgs}
+    prima_loro = {p.id: _risorse(db, p) for p in con.pgs}
+
+    def passa(s: int, stop: list[dict], oggetto_id: int | None) -> tuple[int, dict | None, dict | None]:
+        v, fermo, giu = _passa(db, pg, r, s, stop, oggetto_id=oggetto_id)
+        altro = _accanto(db, pg, r, con, v)
+        if giu is not None or SI.con_flag_addosso(db, pg, TRATTIENE):
+            altro = None
+        return v, fermo or altro, giu
     while utili and fermata is None:
         prima_del_giro = restano
         for p in utili:
             if p.specie_id is not None:
                 x = CA.vivi_passo(db, user, pg, p, restano, sotto=lambda v: _sotto(v, list(r.stop or [])),
-                                  passa=lambda s: _passa(db, pg, r, s, list(r.stop or []), oggetto_id=p.oggetto_id))
+                                  passa=lambda s: passa(s, list(r.stop or []), p.oggetto_id), con=con)
                 if x is None:
                     break
                 restano -= x.vissuti
                 usi.update(x.usi)
                 spese.update(x.spese)
                 bottino.update(x.bottino)
-                for k, (n, e) in x.prede.items():
-                    t = prede.setdefault(k, [0, 0.0])
-                    t[0], t[1] = t[0] + n, t[1] + e
+                _somma_prede(prede, x.prede)
+                for pid, y in x.altri.items():
+                    suoi[pid].usi.update(y.usi)
+                    suoi[pid].spese.update(y.spese)
+                    suoi[pid].caduta = suoi[pid].caduta or y.caduta
+                    _somma_prede(suoi[pid].prede, y.prede)
                 avvisi += [a for a in x.avvisi if a not in avvisi]
                 fermata, caduta, scontro = x.fermata, x.caduta, x.scontro
                 valori = _risorse(db, pg)
@@ -328,8 +444,7 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
                     elif perche and perche not in avvisi:
                         avvisi.append(perche)
                 if caduta is None:
-                    vissuti, fermata, caduta = _passa(db, pg, r, int(p.durata_s), list(r.stop or []),
-                                                      oggetto_id=p.oggetto_id)
+                    vissuti, fermata, caduta = passa(int(p.durata_s), list(r.stop or []), p.oggetto_id)
                     restano -= vissuti
                     if ist is not None and p.oggetto_id is not None:
                         fonti.setdefault(ist, Counter())[p.oggetto_id] += vissuti
@@ -345,12 +460,18 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
         avvisi.append(f"«{r.nome}» si è fermata: {fermata['testo']}")
     if caduta is not None:
         avvisi.append(caduta["testo"])
-    return {"routine_id": r.id, "nome": r.nome, "giri": giri, "vissuto": int(secondi) - restano, "usi": dict(usi),
+    loro = []
+    for p in con.pgs:
+        c = suoi[p.id]
+        if c.caduta is None and CA.vita_di(p)[0] <= 0:  # un danno a turno, mentre passava il tempo
+            c.caduta = {"status_id": None, "oggetto_id": None, "testo": f"{p.name} resta a terra"}
+        loro.append((p, {"giri": giri, "vissuto": int(secondi) - restano, "usi": dict(c.usi), "stop": None, "caduta": c.caduta,
+                         "avvisi": [f"A caccia con {pg.name}"], "prede": c.prede, "bottino": {}, "scontro": scontro,
+                         "risorse": _cambiate(prima_loro[p.id], _risorse(db, p), c.spese)}))
+    return {"routine_id": r.id, "nome": r.nome, "giri": giri, "vissuto": int(secondi) - restano, "usi": dict(usi), "compagni": loro,
             "fermata": fermata["testo"] if fermata else None, "avvisi": avvisi, "stop": fermata, "caduta": caduta, "fonti": fonti,
             "prede": prede, "bottino": dict(bottino), "scontro": scontro,
-            "risorse": [{"risorsa_id": k, "spesa": spese[k], "prima": float(prima[k]["value"]),
-                         "dopo": float(x["value"])} for k, x in valori.items()
-                        if k in prima and (spese[k] or float(x["value"]) != float(prima[k]["value"]))]}
+            "risorse": _cambiate(prima, valori, spese)}
 
 
 # ---------------------------------------------------------------- il salto
@@ -400,11 +521,12 @@ def rientra(db: Session, pg: Character) -> None:
     presenti.imposta_conta(db, pg, True)
 
 
-def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
+def salta(db: Session, user: User, pg: Character, fino_a: int, *, da_solo: bool = False) -> dict:
     """**Il salto a forfait** (D541): il PG vive dal suo presente a `fino_a` con le sue routine e riposando. `user` è
     chi lo fa accadere (il Master che approva): agisce per il PG nei passi delle routine.
     **Chi cade durante una routine resta a terra a quell'ora** (D703): il salto si ferma lì, e il Master riceve un avviso.
-    Allo stesso modo si ferma quando **uno scontro passa al tavolo** (D706).
+    Allo stesso modo si ferma quando **uno scontro passa al tavolo** (D706). `da_solo`: è un compagno che vive il suo tempo
+    prima di un blocco altrui (D711), e nelle sue routine non porta nessun altro PG.
     Ritorna {pg_id, da, a, caduta (testo, o None), scontro ({id, nome, attivo}, o None), routine: [esiti di `routine.vivi_blocco` con inizio e fine], riposo_s, tolti (gli status
     tolti dal riposo), avvisi, richiesta_progresso_id}."""
     p0 = _controlla(db, pg, fino_a)
@@ -414,6 +536,9 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
     fonti: dict[int, Counter] = {}
     scritti = []
     caduta = scontro = None
+    insieme = set() if da_solo else {c.pg_id for r, _, _ in blocchi_fra(db, pg, p0, fino_a) for c in r.compagni if c.pg_id is not None
+                                     and presenti.presente(db, db.get(Character, c.pg_id)) == p0}
+    loro: dict[int, dict] = {}  # {PG compagno: {da, usi, esiti}}
     for r, ini, fin in blocchi_fra(db, pg, p0, fino_a):
         ini = max(ini, ora)  # l'ultimo scontro di un blocco può finire qualche turno dopo
         if ini >= fin:
@@ -421,7 +546,16 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
         if ini > ora:
             tolti += _riposa(db, pg, ini - ora, rip)
             riposo += ini - ora
-        e = vivi_blocco(db, user, pg, r, fin - ini)
+        perche: dict[int, str] = {}
+        via = _aspetta_i_compagni(db, user, pg, r, ini, insieme, perche)
+        if ini < via < fin:
+            tolti += _riposa(db, pg, via - ini, rip)
+            riposo, ini = riposo + via - ini, via
+        with tempo.leggendo_al(db, presenti.presente(db, pg)):
+            con = _compagnia(db, pg, r, perche)
+            presenti.tocca(db, pg, [p for p, _ in con.compagni if isinstance(p, Npc)])
+            e = vivi_blocco(db, user, pg, r, fin - ini, con)
+        e["avvisi"] += perche.values()
         resto = fin - ini - e["vissuto"]
         scontro = e["scontro"]
         if e["caduta"] is not None or scontro is not None:
@@ -430,7 +564,9 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
             tolti += _riposa(db, pg, resto, rip)
             riposo += resto
         elif resto > 0:  # i passi non riempiono il blocco: il resto è ancora la routine
-            _, _, e["caduta"] = _passa(db, pg, r, resto, [])
+            v, _, e["caduta"] = _passa(db, pg, r, resto, [])
+            with tempo.leggendo_al(db, presenti.presente(db, pg)):
+                _accanto(db, pg, r, con, v)
             if e["caduta"] is not None:
                 e["avvisi"].append(e["caduta"]["testo"])
         fin_vera = min(fin, presenti.presente(db, pg))  # fermato dallo scarto (D471) o a terra: solo il tempo vissuto davvero
@@ -439,11 +575,13 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
             fin = fin_vera = max(fin_vera, ini + 1)
         if fin_vera > ini:
             scritti.append(RE.registra(db, pg, r, ini, fin_vera, e))
+        for p, x in e["compagni"]:
+            _del_compagno(db, pg, r, p, x, ini, loro)
         usi.update(e["usi"])
         for k, v in e["fonti"].items():
             fonti.setdefault(k, Counter()).update(v)
         avvisi += [a for a in e["avvisi"] if a not in avvisi]
-        esiti.append({**{k: v for k, v in e.items() if k not in ("stop", "risorse", "fonti", "caduta", "prede", "bottino", "scontro")}, "inizio": ini, "fine": fin,
+        esiti.append({**{k: v for k, v in e.items() if k not in ("stop", "risorse", "fonti", "caduta", "prede", "bottino", "scontro", "compagni")}, "inizio": ini, "fine": fin,
                       "usi": [{"istanza_id": k, "volte": v} for k, v in e["usi"].items()]})
         ora = max(fin, presenti.presente(db, pg))
         if caduta is not None or scontro is not None:
@@ -468,14 +606,33 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
                   + (f", {len(esiti)} blocchi di routine" if esiti else "") + "."
                   + (f" {caduta['testo']}." if caduta is not None else "") + _caccia_in_breve(db, scritti))
     tk = _proponi_progresso(db, user, pg, p0, arrivato, usi, fonti) if usi else None
-    for x in scritti:
-        if x.usi:
-            x.richiesta_id = tk.id if tk is not None else None
+    _collega(scritti, tk)
+    for pid, x in loro.items():
+        p = db.get(Character, pid)
+        PM.annota(p, f"A caccia con {pg.name}, con le sue routine." + _caccia_in_breve(db, x["esiti"]))
+        _collega(x["esiti"], _proponi_progresso(db, user, p, x["da"], presenti.presente(db, p), x["usi"], {}) if x["usi"] else None)
     db.flush()
     return {"pg_id": pg.id, "da": p0, "a": arrivato, "caduta": caduta["testo"] if caduta is not None else None,
             "scontro": {"id": scontro.id, "nome": scontro.name, "attivo": bool(scontro.active)} if scontro is not None else None, "routine": esiti, "riposo_s": riposo,
             "tolti": list(dict.fromkeys(tolti)), "avvisi": avvisi,
             "richiesta_progresso_id": tk.id if tk is not None else None}
+
+
+def _collega(esiti: list, tk: Ticket | None) -> None:
+    for x in esiti:
+        if x.usi:
+            x.richiesta_id = tk.id if tk is not None else None
+
+
+def _del_compagno(db: Session, pg: Character, r: Routine, p: Character, e: dict, ini: int, loro: dict[int, dict]) -> None:
+    """Il blocco come l'ha vissuto un PG compagno (D711): il suo esito, i suoi usi per il progresso e, se è a terra, l'avviso."""
+    x = loro.setdefault(p.id, {"da": ini, "usi": Counter(), "esiti": []})
+    x["esiti"].append(RE.registra(db, p, r, ini, max(presenti.presente(db, p), ini + 1), e, compagno=True))
+    x["usi"].update(e["usi"])
+    if e["caduta"] is not None:
+        AV.avvisa_master(db, f"{p.name} è a terra", f"A caccia con {pg.name}, nella routine «{r.nome}»: {e['caduta']['testo']}. "
+                         f"È successo {tempo.calendario(db, presenti.presente(db, p))['testo']}.\n\nDecidi tu: se è una morte, segnala "
+                         "sulla sua scheda; se qualcuno lo soccorre, rimettigli dei punti vita. Poi chiudi questo avviso.", char_id=p.id)
 
 
 def _caccia_in_breve(db: Session, esiti: list) -> str:

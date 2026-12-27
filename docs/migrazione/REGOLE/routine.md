@@ -1,7 +1,7 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0172, passi da R-1 a R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032, 6039–6041, 6042–6048 e 6053–6060 in [DECISIONI.md](../DECISIONI.md).
-I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py`, `backend/tests/test_d699_manuale.py`, `backend/tests/test_d702_studio.py`, `backend/tests/test_d703_trappole.py` e `backend/tests/test_d706_prede.py`; i moduli dello schermo in `frontend/tests/routine.test.ts` e `frontend/tests/terreni.test.ts`.
+Le regole delle routine così come valgono oggi (revisione 0174, passi da R-1 a R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032, 6039–6041, 6042–6048, 6053–6060 e 6066–6072 in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py`, `backend/tests/test_d699_manuale.py`, `backend/tests/test_d702_studio.py`, `backend/tests/test_d703_trappole.py`, `backend/tests/test_d706_prede.py` e `backend/tests/test_d710_branchi.py`; i moduli dello schermo in `frontend/tests/routine.test.ts` e `frontend/tests/terreni.test.ts`.
 
 Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md).
 
@@ -15,7 +15,7 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 
 - Il modello scritto dal giocatore va al Master con una richiesta: accettato (anche ritoccato) è approvato, poi le ripetizioni non chiedono più (D381). — test: `test_routine_modello.py::test_il_giocatore_propone_e_il_master_approva_una_volta`
 - Il Master scrive modelli già approvati. — test: `test_routine_modello.py::test_il_master_scrive_modelli_approvati_e_i_passi_sono_per_id`
-- **Torna in approvazione solo ciò che rende**: contesto, passi e stop. Il nome, l'orario, la ricorrenza e la durata del blocco sono liberi. Una modifica nuova ritira la richiesta di prima (D390). — test: `test_routine_modello.py::test_cambiare_cio_che_rende_rimette_in_approvazione`
+- **Torna in approvazione solo ciò che rende**: contesto, passi, stop, pet e compagni. Il nome, l'orario, la ricorrenza e la durata del blocco sono liberi. Una modifica nuova ritira la richiesta di prima (D390, D711). — test: `test_routine_modello.py::test_cambiare_cio_che_rende_rimette_in_approvazione`
 - Rifiutata, la routine resta ferma finché non la si cambia. — test: `test_routine_modello.py::test_cambiare_cio_che_rende_rimette_in_approvazione`
 - Il giocatore vede e cambia solo le routine dei suoi PG. — test: `test_routine_modello.py::test_il_giocatore_propone_e_il_master_approva_una_volta`
 
@@ -46,11 +46,12 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Un terreno di caccia è il punto da cui nascono i mostri di una zona.** Non è un luogo: può stare nella stessa casella di una miniera o di un villaggio, e chi lo apre legge quali (D707). — test: `test_d706_prede.py::test_un_terreno_sta_nella_casella_di_un_luogo_e_non_e_un_luogo`
 - **Dice quali specie ci nascono, fra che livelli e ogni quanto se ne trova una**; lo scrive il Master. La routine sceglie il terreno e la specie, il livello di ogni esemplare è a caso fra i due (D707). — test: `test_d706_prede.py::test_chi_vince_prende_exp_e_bottino_e_il_tempo_passa`
 - **Un giocatore manda a caccia il suo personaggio solo dove il personaggio sa che si caccia**: lo rivela il Master, o glielo racconta qualcuno (D354, D707). — test: `test_d706_prede.py::test_il_giocatore_caccia_solo_dove_conosce`
+- **Una specie può presentarsi con un branco**: il terreno dice con quali altre specie che nascono lì, e quante. Ognuno ha il suo livello, le sue mosse e la sua fuga (D710). — test: `test_d710_branchi.py::test_una_preda_si_presenta_con_il_suo_branco`, `::test_il_branco_si_vince_tutto_e_ognuno_ha_la_sua_riga`, `::test_ognuno_del_branco_scappa_per_conto_suo`
 - Un terreno in cui una routine caccia non si elimina. — test: `test_d706_prede.py::test_il_giocatore_caccia_solo_dove_conosce`
 
 ## Le prede (R-4)
 
-- **Una preda alla volta**, un esemplare vero della specie, con i dadi del server: il personaggio la cerca per il tempo che dice il terreno, poi si combatte a turni come al tavolo (D381, D706). — test: `test_d706_prede.py::test_chi_vince_prende_exp_e_bottino_e_il_tempo_passa`
+- **Una preda alla volta, con il suo branco se ne ha uno**: esemplari veri della loro specie, con i dadi del server: il personaggio la cerca per il tempo che dice il terreno, poi si combatte a turni come al tavolo (D381, D706). — test: `test_d706_prede.py::test_chi_vince_prende_exp_e_bottino_e_il_tempo_passa`
 - **Con una durata, il passo ne caccia quante ce ne stanno.** Uno scontro cominciato si finisce (D706). — test: `test_d706_prede.py::test_con_una_durata_ne_caccia_quante_ce_ne_stanno`
 - **Il personaggio usa l'abilità del passo**; se non è pronta o non può pagarla, l'attacco base (D706). — test: `test_d706_prede.py::test_il_pg_usa_l_abilita_del_passo_o_l_attacco_base`
 - **La preda usa la mossa con la priorità più alta** fra quelle pronte che può pagare; a parità, quella che ferirebbe di più; se non ne ha, l'attacco base (D706). — test: `test_d706_prede.py::test_la_preda_sceglie_per_priorita_poi_per_danno_poi_attacca`
@@ -60,6 +61,22 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Se «Fermati se…» scatta mentre si combatte, lo scontro continua al tavolo com'era**: vita, status e ricariche di tutti e due. Il tempo del personaggio si ferma lì, e non salta altro finché lo scontro non è chiuso (D706, D707). — test: `test_d706_prede.py::test_lo_stop_a_meta_apre_lo_scontro_al_tavolo_com_era`
 - **Se al tavolo si gioca già un altro scontro, questo aspetta**: il Master lo apre dalla pagina Scontro (D707). — test: `test_d706_prede.py::test_se_al_tavolo_si_gioca_gia_lo_scontro_aspetta`
 - **A forza di vincere può comparire una preda migliore**: stessa specie, stesso livello, una rarità in più. Ogni vittoria in quel terreno la rende più probabile, e quando compare si riparte da zero; lo scontro si gioca al tavolo (D706, D707). — test: `test_d706_prede.py::test_la_preda_migliore_si_avvicina_con_le_vittorie_e_si_gioca_al_tavolo`, `::test_un_esemplare_di_rarita_piu_alta_ha_statistiche_piu_alte`
+
+## A caccia con i pet
+
+- **Il giocatore sceglie per ogni caccia quali pet porta, quanti vuole e in che ordine.** Il personaggio li chiama come al tavolo; se uno va giù entra il successivo (D375, D711). — test: `test_d710_branchi.py::test_quando_un_pet_va_giu_entra_il_successivo`, `::test_il_giocatore_porta_solo_i_suoi_pet_e_solo_a_caccia`
+- **Il pet usa la mossa che il padrone gli ha detto di preferire**, scritta sulla sua scheda; se non è scritta vale quella della specie (D711). — test: `test_d710_branchi.py::test_il_padrone_decide_che_cosa_preferisce_usare_il_pet`
+- **La routine può fermarsi quando vanno giù uno o più pet, o quando la vita di uno scende sotto una percentuale**: lo scontro continua al tavolo (D706, D711). — test: `test_d710_branchi.py::test_la_routine_si_ferma_quando_va_giu_un_pet_e_si_continua_al_tavolo`, `::test_la_routine_si_ferma_sotto_una_vita_dei_pet`
+- Il tempo della caccia passa anche per i pet (D711). — test: `test_d710_branchi.py::test_il_pet_vive_il_tempo_accanto_al_padrone`
+
+## A caccia con i compagni
+
+- **Un compagno è un membro del party**: un PNG, oppure un altro PG se il suo giocatore accetta. Se la routine cambia, glielo si chiede di nuovo (D711). — test: `test_d710_branchi.py::test_un_png_del_gruppo_viene_senza_chiedere_e_non_prende_exp`, `::test_chi_non_ha_accettato_non_c_e`, `::test_se_la_routine_cambia_si_richiede_ai_compagni`
+- **Due PG cacciano insieme solo se sono alla stessa ora**, e il tempo passa per tutti e due; altrimenti chi ha la routine caccia da solo, e l'esito dice perché (D711). — test: `test_d710_branchi.py::test_un_compagno_a_un_altro_punto_del_tempo_non_viene`, `::test_il_compagno_vive_il_suo_tempo_fino_al_blocco_e_torna_a_quello_dopo`
+- **Ognuno combatte con la mossa che ha scelto**, e i suoi usi contano per il suo progresso (D711). — test: `test_d710_branchi.py::test_ognuno_combatte_con_la_sua_mossa_e_ha_il_suo_progresso`
+- **L'EXP è intera o divisa come dice il party**, fra i PG che hanno partecipato; pet e PNG non ne prendono. Il bottino va a chi ha la routine (D347, D711). — test: `test_d710_branchi.py::test_due_pg_cacciano_insieme_e_l_exp_segue_il_party`, `::test_divisa_fra_due_e_la_meta`
+- **Se cade il personaggio, chi è con lui finisce lo scontro**, e lui resta a terra. Un compagno a terra ferma la routine (D703, D711). — test: `test_d710_branchi.py::test_se_cade_il_pg_gli_altri_finiscono_e_lui_resta_a_terra`, `::test_un_compagno_a_terra_ferma_la_routine`
+- **Chi colpiscono**: una preda va su chi perderebbe la parte più grande della vita che gli resta; gli altri sul nemico con meno vita. Una cura va a chi sta peggio (D711). — test: `test_d710_branchi.py::test_una_preda_va_su_chi_perde_di_piu_e_i_pg_su_chi_ha_meno_vita`, `::test_chi_cura_non_spreca_la_cura_e_la_da_a_chi_sta_peggio`
 
 ## Il manuale che finisce (R-5)
 
@@ -95,7 +112,7 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 ## Da fare nel programma
 
 - **Il viaggio di andata e di ritorno verso il terreno** (D709): oggi non costa niente, perché il programma non sa dove si trova un personaggio. Il calcolo dalle distanze fra i luoghi c'è già e aspetta la mappa. — test: `test_d706_prede.py::test_il_viaggio_verso_il_terreno_viene_dalle_distanze_dei_luoghi`
-- **I branchi, e il famiglio o i compagni che cacciano con il personaggio** (D381): oggi è sempre uno contro uno.
+- **L'ecosistema dei terreni di caccia** (D710): i terreni che si influenzano fra loro e cambiano il territorio. Arriva con la mappa; fino ad allora chi compone un branco lo scrive il Master.
 - **Le trappole messe da qualcuno su una copia sola** (D703): aspettano gli status sugli oggetti (D661).
 - **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.
 - Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.

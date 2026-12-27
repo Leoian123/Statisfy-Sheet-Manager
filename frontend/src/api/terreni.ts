@@ -5,7 +5,7 @@ import { request } from "./client";
 export type TerrenoCaccia = Risposte["TerrenoCaccia"];
 export interface CorpoTerreno {
   nome: string; descrizione: string; posizione: { piano_id: number; x: number; y: number } | null;
-  specie: { specie_id: number; livello_da: number; livello_a: number; ogni_s: number }[];
+  specie: { specie_id: number; livello_da: number; livello_a: number; ogni_s: number; branco: { specie_id: number; da: number; a: number }[] }[];
 }
 
 export const terreniApi = {

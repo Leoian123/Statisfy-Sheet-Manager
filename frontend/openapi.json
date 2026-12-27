@@ -3629,6 +3629,22 @@
     }
    }
   },
+  "/api/famigli/pg/{char_id}/{esemplare_id}/mosse": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RispostaFamigli"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/famigli/pg/{char_id}/{esemplare_id}/reclama": {
    "post": {
     "responses": {
@@ -8071,6 +8087,22 @@
     }
    }
   },
+  "/api/routine/con": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoutineConChiEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/routine/contesti": {
    "get": {
     "responses": {
@@ -8087,6 +8119,25 @@
     }
    }
   },
+  "/api/routine/inviti": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/InvitoRoutine"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/routine/{rid}": {
    "patch": {
     "responses": {
@@ -8096,6 +8147,25 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Routine"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/routine/{rid}/invito": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/InvitoRoutine"
+         }
         }
        }
       }
@@ -17985,6 +18055,49 @@
     ],
     "description": "D122: `risultato` null = i due status si tolgono e non nasce nulla."
    },
+   "CompagnoPossibile": {
+    "properties": {
+     "portatore_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "png": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "portatore_id",
+     "nome",
+     "png"
+    ]
+   },
+   "CompagnoRoutine": {
+    "properties": {
+     "portatore_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "png": {
+      "type": "boolean"
+     },
+     "risposta": {
+      "$ref": "#/components/schemas/RispostaCompagno"
+     }
+    },
+    "type": "object",
+    "required": [
+     "portatore_id",
+     "nome",
+     "png",
+     "risposta"
+    ],
+    "description": "D711: chi caccia con il PG; un PNG c'è e basta, per un PG risponde il suo giocatore"
+   },
    "Comparsa": {
     "properties": {
      "dettaglio": {
@@ -22674,6 +22787,12 @@
       },
       "type": "array"
      },
+     "mosse": {
+      "items": {
+       "$ref": "#/components/schemas/EsemplareMossa"
+      },
+      "type": "array"
+     },
      "legame_id": {
       "anyOf": [
        {
@@ -22727,6 +22846,7 @@
      "statistiche",
      "risorse",
      "abilita",
+     "mosse",
      "legame_id",
      "maledizioni"
     ]
@@ -22841,6 +22961,30 @@
      "valore",
      "massimo"
     ]
+   },
+   "EsemplareMossa": {
+    "properties": {
+     "abilita_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "priorita": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita_id",
+     "nome",
+     "descrizione",
+     "priorita"
+    ],
+    "description": "D711: una mossa di un pet; fra quelle pronte usa la priorità più alta"
    },
    "EsemplareRisorse": {
     "properties": {
@@ -26969,6 +27113,14 @@
      "creato_at": {
       "type": "string"
      },
+     "exp_modo": {
+      "type": "string",
+      "enum": [
+       "intera",
+       "divisa"
+      ],
+      "description": "D711: come si divide l'EXP di una caccia fra chi partecipa"
+     },
      "membri": {
       "items": {
        "$ref": "#/components/schemas/MembroGruppo"
@@ -26991,6 +27143,7 @@
      "id",
      "nome",
      "creato_at",
+     "exp_modo",
      "membri"
     ],
     "description": "`capogruppo` (D251): il membro che riceve le ricompense «una sola» di una missione e poi le divide"
@@ -28077,6 +28230,64 @@
      "nome_suggerito",
      "scade_at"
     ]
+   },
+   "InvitoRoutine": {
+    "properties": {
+     "routine_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "di": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "stato": {
+      "$ref": "#/components/schemas/StatoRoutine"
+     },
+     "passi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "quando": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Innesco"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "risposta": {
+      "$ref": "#/components/schemas/RispostaCompagno"
+     },
+     "abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "con che cosa combatte; vuoto = l'attacco base"
+     }
+    },
+    "type": "object",
+    "required": [
+     "routine_id",
+     "nome",
+     "di",
+     "stato",
+     "passi",
+     "quando",
+     "risposta",
+     "abilita_id"
+    ],
+    "description": "D711: la routine di un altro PG in cui questo è un compagno"
    },
    "Issue": {
     "properties": {
@@ -37053,6 +37264,13 @@
        }
       ]
      },
+     "pet": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "D711: i pet che porta a caccia, nell'ordine in cui li chiama"
+     },
      "testo": {
       "type": "string"
      },
@@ -37092,6 +37310,7 @@
      "oggetto_id",
      "oggetto",
      "durata_s",
+     "pet",
      "testo",
      "finito"
     ]
@@ -37251,6 +37470,25 @@
      "viva",
      "cid",
      "in_campo"
+    ]
+   },
+   "PetPortabile": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "livello": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "livello"
     ]
    },
    "Pezzi": {
@@ -44586,6 +44824,14 @@
      "righe"
     ]
    },
+   "RispostaCompagno": {
+    "type": "string",
+    "enum": [
+     "invitato",
+     "accettato",
+     "rifiutato"
+    ]
+   },
    "RispostaFamigli": {
     "properties": {
      "controllo": {
@@ -45198,6 +45444,34 @@
       },
       "type": "array"
      },
+     "pet_giu": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D711: si ferma quando ne sono andati giù tanti; vuoto = mai"
+     },
+     "pet_sotto_pct": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D711: si ferma quando la vita di un pet scende sotto; vuoto = mai"
+     },
+     "compagni": {
+      "items": {
+       "$ref": "#/components/schemas/CompagnoRoutine"
+      },
+      "type": "array"
+     },
      "quando": {
       "anyOf": [
        {
@@ -45231,6 +45505,9 @@
      "contesto",
      "passi",
      "stop",
+     "pet_giu",
+     "pet_sotto_pct",
+     "compagni",
      "quando",
      "richiesta_id"
     ]
@@ -45249,6 +45526,33 @@
     "required": [
      "abilita"
     ]
+   },
+   "RoutineConChiEsito": {
+    "properties": {
+     "pet": {
+      "items": {
+       "$ref": "#/components/schemas/PetPortabile"
+      },
+      "type": "array"
+     },
+     "in_campo": {
+      "type": "integer",
+      "description": "quanti pet tiene in campo insieme (D375); gli altri entrano quando uno va giù"
+     },
+     "compagni": {
+      "items": {
+       "$ref": "#/components/schemas/CompagnoPossibile"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pet",
+     "in_campo",
+     "compagni"
+    ],
+    "description": "D711: chi il PG può portare a caccia"
    },
    "RoutineContestiEsito": {
     "properties": {
@@ -51519,6 +51823,30 @@
     ],
     "description": "---------------------------------------------------------------- risorse, formule, contesti Un termine: una\nstatistica **oppure** il massimo di una risorsa, per id."
    },
+   "TerrenoBranco": {
+    "properties": {
+     "specie_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "da": {
+      "type": "integer"
+     },
+     "a": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "specie_id",
+     "nome",
+     "da",
+     "a"
+    ],
+    "description": "con chi si presenta una specie (D710)"
+   },
    "TerrenoCaccia": {
     "properties": {
      "id": {
@@ -51601,6 +51929,13 @@
      "ogni_s": {
       "type": "integer",
       "description": "ogni quanti secondi di gioco se ne trova un esemplare"
+     },
+     "branco": {
+      "items": {
+       "$ref": "#/components/schemas/TerrenoBranco"
+      },
+      "type": "array",
+      "description": "vuoto: si presenta da sola"
      }
     },
     "type": "object",
@@ -51609,7 +51944,8 @@
      "nome",
      "livello_da",
      "livello_a",
-     "ogni_s"
+     "ogni_s",
+     "branco"
     ],
     "description": "una specie che nasce lì"
    },

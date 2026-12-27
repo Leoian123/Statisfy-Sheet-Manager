@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, righeEsito, stopNuovo, testoFonti, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
+import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, righeEsito, sale, stopNuovo, testoCompagni, testoFonti, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
 
 const CACCIA = { prede: [], bottino: [], scontro: null };
 const ORA = 3600, GIORNO = 86400;
 const studio: CorpoRoutine = { nome: "Studio", contesto_id: 4, stop: [{ risorsa_id: 2, sotto_pct: 40 }],
-  passi: [{ abilita_id: 7, terreno_id: null, specie_id: null, oggetto_id: 9, durata_s: ORA }] };
+  passi: [{ abilita_id: 7, terreno_id: null, specie_id: null, oggetto_id: 9, durata_s: ORA, pet: [] as number[] }], pet_giu: null, pet_sotto_pct: null, compagni: [] as number[] };
 
 test("una routine letta e rimandata senza cambi è la stessa", () => {
   assert.deepEqual(corpoRoutine(bozzaRoutine(studio)), studio);
@@ -23,7 +23,7 @@ test("il modulo dice che cosa manca", () => {
 });
 
 test("un passo con una preda si conserva anche senza durata", () => {
-  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, durata_s: null }] };
+  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, durata_s: null, pet: [5, 4] }], pet_giu: 1, pet_sotto_pct: 20, compagni: [6, 8] };
   assert.deepEqual(corpoRoutine(bozzaRoutine(caccia)), caccia);
   assert.match(quantiGiri(caccia.passi, ORA), /non nasce più/);
   assert.equal(quantiGiri([{ ...caccia.passi[0], cerca_s: 600 }], ORA), "6 giri da 10 min.");
@@ -99,4 +99,18 @@ test("D706: le prede, il bottino, lo scontro che passa al tavolo", () => {
     "Goblin (Raro) di livello 5: 1 al tavolo.", "Bottino: 4 × Cobalto.", "«Kelvin contro Goblin»: si gioca al tavolo."]);
   const caduta = { status_id: null, status: null, oggetto_id: null, oggetto: null, contro: "Goblin di livello 5" };
   assert.equal(righeEsito({ ...e, ...CACCIA, caduta })[1], "Resta a terra contro Goblin di livello 5.");
+});
+
+test("D711: pet e compagni valgono solo a caccia", () => {
+  const caccia = { ...studio, passi: [{ abilita_id: null, terreno_id: 8, specie_id: 3, oggetto_id: null, durata_s: null, pet: [5] }], compagni: [6] };
+  const b = { ...bozzaRoutine(caccia), petGiu: "2" };
+  assert.equal((corpoRoutine(b) as CorpoRoutine).pet_giu, 2);
+  assert.match(corpoRoutine({ ...b, petGiu: "zero" }) as string, /da 1 a 20/);
+  assert.match(corpoRoutine({ ...b, petPct: "100" }) as string, /da 1 a 99/);
+  const senzaPet = corpoRoutine({ ...b, passi: [{ ...b.passi[0], pet: [] }] }) as CorpoRoutine;
+  assert.deepEqual([senzaPet.pet_giu, senzaPet.compagni], [null, [6]]);
+  assert.deepEqual((corpoRoutine({ ...b, passi: bozzaRoutine(studio).passi }) as CorpoRoutine).compagni, []);
+  assert.equal(rende(cambiati(studio, { ...studio, compagni: [6] })), true);
+  assert.deepEqual([sale([1, 2, 3], 2), sale([1, 2], 0)], [[1, 3, 2], [1, 2]]);
+  assert.equal(testoCompagni([{ nome: "Bruna", risposta: "accettato" }, { nome: "Eric", risposta: "invitato" }]), "A caccia con Bruna, Eric (deve ancora rispondere).");
 });

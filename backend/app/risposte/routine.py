@@ -21,6 +21,7 @@ class PassoRoutine(Forma):
     oggetto_id: int | None = campo("la fonte: un oggetto del catalogo, per esempio un manuale")
     oggetto: str | None
     durata_s: int | None
+    pet: list[Breve] = campo("D711: i pet che porta a caccia, nell'ordine in cui li chiama")
     testo: str
     finito: str | None = campo("D699: perché l'oggetto non gli insegna più niente; la routine si ferma")
     capito: int | None = forse("D702: quanta parte capisce dell'oggetto che studia, in %; vuoto se l'oggetto non lo dice")
@@ -34,6 +35,17 @@ class StopRoutine(Forma):
 type StatoRoutine = Literal["proposta", "approvata", "rifiutata"]
 
 
+type RispostaCompagno = Literal["invitato", "accettato", "rifiutato"]
+
+
+class CompagnoRoutine(Forma):
+    """D711: chi caccia con il PG; un PNG c'è e basta, per un PG risponde il suo giocatore"""
+    portatore_id: int
+    nome: str
+    png: bool
+    risposta: RispostaCompagno
+
+
 class Routine(Forma):
     id: int
     pg_id: int
@@ -43,6 +55,9 @@ class Routine(Forma):
     contesto: Breve
     passi: list[PassoRoutine]
     stop: list[StopRoutine]
+    pet_giu: int | None = campo("D711: si ferma quando ne sono andati giù tanti; vuoto = mai")
+    pet_sotto_pct: int | None = campo("D711: si ferma quando la vita di un pet scende sotto; vuoto = mai")
+    compagni: list[CompagnoRoutine]
     quando: Innesco | None = campo("quando si fa; null = non è in programma")
     richiesta_id: int | None = campo("l'ultima richiesta di approvazione; null = l'ha scritta il Master")
 
@@ -57,6 +72,35 @@ class AbilitaDiRoutine(Forma):
 
 class RoutineAbilitaEsito(Forma):
     abilita: list[AbilitaDiRoutine] = campo("ciò che un passo può usare, anche senza meccanica (D693)")
+
+
+class PetPortabile(Breve):
+    livello: int
+
+
+class CompagnoPossibile(Forma):
+    portatore_id: int
+    nome: str
+    png: bool
+
+
+class RoutineConChiEsito(Forma):
+    """D711: chi il PG può portare a caccia"""
+    pet: list[PetPortabile]
+    in_campo: int = campo("quanti pet tiene in campo insieme (D375); gli altri entrano quando uno va giù")
+    compagni: list[CompagnoPossibile]
+
+
+class InvitoRoutine(Forma):
+    """D711: la routine di un altro PG in cui questo è un compagno"""
+    routine_id: int
+    nome: str
+    di: Breve
+    stato: StatoRoutine
+    passi: list[str]
+    quando: Innesco | None
+    risposta: RispostaCompagno
+    abilita_id: int | None = campo("con che cosa combatte; vuoto = l'attacco base")
 
 
 class RoutineContestiEsito(Forma):

@@ -721,3 +721,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D707 | Il terreno di caccia, lo scontro a metà e la preda migliore | [game design](DECISIONI_GAME_DESIGN.md) + D707-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D708 | L'ambizione si legge, non si sceglie | [game design](DECISIONI_GAME_DESIGN.md) + D708-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D709 | Andare a caccia costa il viaggio | [game design](DECISIONI_GAME_DESIGN.md) + D709-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D710 | I branchi nascono dal terreno di caccia | [game design](DECISIONI_GAME_DESIGN.md) + D710-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D711 | A caccia con i pet e con i compagni | [game design](DECISIONI_GAME_DESIGN.md) + D711-T ([tecniche](DECISIONI_TECNICHE.md)) |

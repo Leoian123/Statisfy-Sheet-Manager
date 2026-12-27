@@ -1216,7 +1216,7 @@ def expand_title_bonus(rows: list[dict]) -> dict:
 # Creature (Combat, "Creature" e "Taglia"): Danno = (base + L×passo) × rarità; Vita = (base + L×passo) × rarità ×
 # taglia. I numeri sono regole (D410: `creatura_*`, `taglia_*`); le taglie sono il vocabolario chiuso del database
 # (models._TAGLIE, revisione 0100).
-from .models import _TAGLIE as TAGLIE  # noqa: E402  (una fonte sola: il CHECK del database, B4)
+from .models import _TAGLIE as TAGLIE, MODI_EXP  # noqa: E402  (una fonte sola: il CHECK del database, B4)
 
 
 def sizes() -> list[dict]:
@@ -1357,7 +1357,7 @@ def gain_exp(level: int, exp_pct: Any, pct: Any, regole: dict | None = None) -> 
     return {"level": level + ups, "exp_pct": clean(round(exp, 2)), "ups": ups}
 
 
-EXP_MODES = ["intera", "divisa"]
+EXP_MODES = list(MODI_EXP)
 
 
 def exp_share(full_by_pc: dict, mode: str) -> dict:

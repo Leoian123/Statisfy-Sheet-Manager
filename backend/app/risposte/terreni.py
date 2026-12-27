@@ -11,6 +11,14 @@ class TerrenoPunto(Forma):
     y: float
 
 
+class TerrenoBranco(Forma):
+    """con chi si presenta una specie (D710)"""
+    specie_id: int
+    nome: str
+    da: int
+    a: int
+
+
 class TerrenoSpecie(Forma):
     """una specie che nasce lì"""
     specie_id: int
@@ -18,6 +26,7 @@ class TerrenoSpecie(Forma):
     livello_da: int
     livello_a: int
     ogni_s: int = campo("ogni quanti secondi di gioco se ne trova un esemplare")
+    branco: list[TerrenoBranco] = campo("vuoto: si presenta da sola")
 
 
 class TerrenoCaccia(Forma):

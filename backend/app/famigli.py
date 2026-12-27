@@ -300,6 +300,9 @@ def _derivata(ri: dict, chiave: str) -> float:
     return rules.derivata_esito(d, ri)["valore"] if d is not None else 1
 
 
+PREFISSO_PET = "f"  # l'id nello stato di uno scontro di un pet chiamato in campo: f<id dell'esemplare>
+
+
 def controllo(ri: dict) -> float:
     """Il controllo del PG (D350): la derivata `controllo` della sua scheda, con i suoi modificatori."""
     return _derivata(ri, "controllo")
@@ -408,6 +411,17 @@ def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., liv
         _eventi(db, e)
 
 
+def imposta_mosse(db: Session, e: CreaturaIstanza, righe) -> None:
+    """**Il padrone decide che cosa preferisce usare il suo pet** (D711): [{abilita_id, priorita}], solo abilità sue."""
+    sue = {a["abilita_id"] for a in abilita_di(db, e) if a["tipo"] != "passiva"}
+    if any(r.get("abilita_id") not in sue for r in righe):
+        raise FamiglioNonValido(f"{creature.nome_di(e)} non ha una di queste mosse.")
+    try:
+        creature.imposta_mosse_esemplare(db, e, righe)
+    except creature.CreaturaNonValida as x:
+        raise FamiglioNonValido(str(x)) from None
+
+
 def dai_exp(db: Session, e: CreaturaIstanza, pct) -> dict:
     """D347: l'esemplare riceve esperienza (in %): ogni 100% sale di un livello da sé. {livello, exp_pct, saliti}.
     D452 (come D431 per i PG): l'avanzo oltre il 100% resta, ricontestualizzato al livello nuovo (`rules.gain_exp`), e
@@ -507,12 +521,14 @@ def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = No
     """Un esemplare come lo mostrano la scheda del padrone e il bestiario: {id, nome, specie {id, nome, rarita,
     rarita_nome, cavalcabile, livello_riferimento}, livello, exp_pct, viva, descrizione, statistiche [{statistica_id,
     codice, nome, valore, base, crescita}], risorse [{codice, nome, colore, valore, massimo}], abilita (`abilita_di`),
+    mosse (D711: ciò che può usare, con la priorità: [{abilita_id, nome, descrizione, priorita}]),
     legame_id (l'istanza di «Legame permanente»), maledizioni (D362: `maledizioni.di`, le nascoste solo al Master),
     stalla (D376), legame (D377: `legame_out`; fra le risorse non c'è)}."""
     c = e.creatura
     righe = statistiche_specie(db, [c.voce_id]).get(c.voce_id, [])
     ri = scheda(db, e) if righe else {"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True}
     valori = {r["stat_id"]: rules.stat_total(r) for r in ri["stats"]}
+    abilita, preferite = abilita_di(db, e), creature.mosse_esemplare(db, e)
     massimi, attuali = rules.resource_maxes(ri), rules.resource_values(ri)
     return {
         "id": e.id, "nome": creature.nome_di(e), "nome_proprio": e.nome,
@@ -525,7 +541,10 @@ def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = No
         "risorse": [{"codice": d["code"], "nome": d.get("nome") or d["code"], "colore": d.get("colore") or "",
                      "valore": attuali.get(d["code"]), "massimo": massimi.get(d["code"])} for d in ri["risorse"]
                     if d.get("vista", "risorse") == "risorse"],
-        "abilita": abilita_di(db, e), "legame_id": legame_id,
+        "abilita": abilita, "legame_id": legame_id,
+        "mosse": list({a["abilita_id"]: {"abilita_id": a["abilita_id"], "nome": a["nome"], "descrizione": a["descrizione"],
+                                         "priorita": preferite.get(a["abilita_id"], 0)}
+                       for a in abilita if a["tipo"] != "passiva"}.values()),
         "maledizioni": maledizioni.di(db, e, nascosti=master),
         "stalla": _stalla_breve(db, e.stalla_id),
         "legame": legame_out(db, e, master=master, oss=oss),

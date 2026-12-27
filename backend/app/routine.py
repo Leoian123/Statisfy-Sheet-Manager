@@ -15,6 +15,9 @@
   (`prevale`: «questa» o «altre»). La scelta è un ordine fra le routine del PG (`priorita`): in ogni blocco
   sovrapposto vale la più alta, l'altra salta solo lì. Una una tantum che prevale toglie quindi un solo blocco
   all'altra; una ricorrente che prevale vince su ogni istanza che si sovrappone (lo dice l'avviso del conflitto).
+- **I pet e i compagni** (D711): un passo di caccia dice quali pet il PG porta, in ordine, e la routine quando si ferma per loro
+  (`pet_giu`, `pet_sotto_pct`). I compagni (`RoutineCompagno`) sono del suo gruppo: un PNG c'è e basta, un altro PG se il suo
+  giocatore accetta (`rispondi`); se la routine cambia in ciò che rende, glielo si chiede di nuovo.
 - **L'agenda** (`agenda`): i blocchi di un PG in una finestra, con quelli superati da un'altra routine. Il calendario
   mostra i blocchi come voci «routine» (la fonte degli inneschi), con lo stato «superata».
 
@@ -23,23 +26,26 @@ se la visione gliela dà (partenza nulla, D381). Nessuna funzione qui fa `commit
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import accesso, catalogo, decisioni
+from . import accesso, catalogo, creature, decisioni
 from . import inneschi as IN
 from . import oggetto_insegna as OI
-from .models import (Abilita, Character, Contesto, Innesco, Oggetto, Routine, RoutineEsito, RoutinePasso,
-                     TerrenoCaccia, Ticket, User)
+from .models import (Abilita, Character, Contesto, CreaturaIstanza, Innesco, Npc, Oggetto, Routine, RoutineCompagno, RoutineEsito,
+                     RoutinePasso, RoutinePassoPet, TerrenoCaccia, Ticket, User)
 
 AZIONE = "routine"
 TIPO_DECISIONE = "routine"
 NOME_MAX = 120
 PASSI_MAX = 20
 STOP_MAX = 10
+PET_MAX = 20
+COMPAGNI_MAX = 10
 GIORNO = 86400
 BLOCCO_MAX = 30 * GIORNO      # un blocco dura al più un mese di gioco
 ORIZZONTE = 360 * GIORNO      # quanto avanti si cercano i conflitti di un blocco ricorrente (un anno di gioco)
@@ -64,6 +70,15 @@ class RoutineInConflitto(RoutineNonValida):
 
 # ---------------------------------------------------------------- il modello
 
+@dataclass(frozen=True)
+class Scelte:
+    """Che cosa chi scrive può mettere in una routine: i terreni che il PG conosce (D707; None = tutti, il Master), i suoi pet e,
+    per portatore, chi è nel suo gruppo (D711). Lo dice chi chiama, perché questo modulo sta nel ciclo degli import."""
+    terreni: frozenset[int] | None = frozenset()
+    pet: frozenset[int] = frozenset()
+    compagni: frozenset[int] = frozenset()
+
+
 class PassoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     abilita_id: int | None = None
@@ -71,6 +86,7 @@ class PassoIn(BaseModel):
     specie_id: int | None = None
     oggetto_id: int | None = None
     durata_s: int | None = Field(None, ge=1, le=BLOCCO_MAX)
+    pet: list[int] = Field(default_factory=list, max_length=PET_MAX)
 
 
 class StopIn(BaseModel):
@@ -80,14 +96,17 @@ class StopIn(BaseModel):
 
 
 class ContenutoRoutine(BaseModel):
-    """Il modello che il Master approva (D381): la routine, il nome, il contesto, i passi, gli stop. Accettato
-    ritoccato, il contenuto finale diventa il modello."""
+    """Il modello che il Master approva (D381): la routine, il nome, il contesto, i passi, gli stop, i compagni (per portatore:
+    D711). Accettato ritoccato, il contenuto finale diventa il modello."""
     model_config = ConfigDict(extra="forbid")
     routine_id: int
     nome: str = Field(min_length=1, max_length=NOME_MAX)
     contesto_id: int
     passi: list[PassoIn] = Field(min_length=1, max_length=PASSI_MAX)
     stop: list[StopIn] = Field(default_factory=list, max_length=STOP_MAX)
+    pet_giu: int | None = Field(None, ge=1, le=PET_MAX)
+    pet_sotto_pct: int | None = Field(None, ge=1, le=99)
+    compagni: list[int] = Field(default_factory=list, max_length=COMPAGNI_MAX)
 
 
 def _ora_reale() -> str:
@@ -103,9 +122,9 @@ def _nome(nome) -> str:
     return n
 
 
-def _passi(db: Session, passi, terreni: set[int] | None = None) -> list[PassoIn]:
-    """I passi validati. `terreni`: li scrive un giocatore, che manda a caccia solo dove il suo PG conosce (D707); quali, li
-    dice chi chiama (`terreni.conosciuti`), perché questo modulo sta nel ciclo degli import."""
+def _passi(db: Session, passi, puo: Scelte | None = None) -> list[PassoIn]:
+    """I passi validati. `puo`: che cosa può mettere chi li scrive; None = il Master che approva, e basta che le cose ci siano."""
+    terreni = puo.terreni if puo is not None else None
     try:
         ps = [p if isinstance(p, PassoIn) else PassoIn.model_validate(p) for p in passi or []]
     except ValidationError as e:
@@ -130,7 +149,64 @@ def _passi(db: Session, passi, terreni: set[int] | None = None) -> list[PassoIn]
                 raise RoutineNonValida(f"Passo {n}: quella specie non nasce in «{t.nome}».")
         if p.oggetto_id is not None and db.get(Oggetto, p.oggetto_id) is None:
             raise RoutineNonValida(f"Passo {n}: oggetto non trovato.")
+        if p.pet and p.specie_id is None:
+            raise RoutineNonValida(f"Passo {n}: i pet si portano a caccia, e qui non c'è una preda.")
+        if len(set(p.pet)) != len(p.pet):
+            raise RoutineNonValida(f"Passo {n}: un pet compare due volte.")
+        for e in p.pet:
+            if db.get(CreaturaIstanza, e) is None or puo is not None and e not in puo.pet:
+                raise RoutineNonValida(f"Passo {n}: pet non trovato.")
     return ps
+
+
+def _pet_stop(giu, sotto_pct) -> tuple[int | None, int | None]:
+    """Quando la routine si ferma per i pet (D711): quanti a terra, sotto quale percentuale di vita. Vuoto = mai."""
+    for v, massimo, cosa in ((giu, PET_MAX, "Quanti pet a terra la fermano"), (sotto_pct, 99, "La vita di un pet sotto cui si ferma")):
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= massimo):
+            raise RoutineNonValida(f"{cosa}: da 1 a {massimo}.")
+    return giu, sotto_pct
+
+
+def _giocatore_dice_si(db: Session, r: Routine, p: Character | Npc) -> bool:
+    """Chi non ha bisogno di rispondere a un invito: un PNG, o un PG dello stesso giocatore."""
+    return isinstance(p, Npc) or p.owner_id is not None and p.owner_id == db.get(Character, r.pg_id).owner_id
+
+
+def compagno(db: Session, c: RoutineCompagno) -> Character | Npc | None:
+    """Il PG o il PNG che la riga indica."""
+    return db.get(Character, c.pg_id) if c.pg_id is not None else db.get(Npc, c.npc_id) if c.npc_id is not None else None
+
+
+def _scrivi_compagni(db: Session, r: Routine, ids, puo: Scelte | None) -> None:
+    ids = list(ids or [])
+    if len(ids) > COMPAGNI_MAX or len(set(ids)) != len(ids):
+        raise RoutineNonValida(f"I compagni sono al più {COMPAGNI_MAX}, ognuno una volta sola.")
+    ci_sono = {c.portatore_id: c for c in r.compagni}
+    for c in [c for k, c in ci_sono.items() if k not in ids]:
+        r.compagni.remove(c)
+    for pid in ids:
+        if pid in ci_sono:
+            continue
+        c = RoutineCompagno(portatore_id=pid)
+        with db.no_autoflush:
+            r.compagni.append(c)
+            p = compagno(db, c)
+        if p is None or puo is not None and pid not in puo.compagni:
+            raise RoutineNonValida("Un compagno è un personaggio o un PNG dello stesso gruppo.")
+        c.risposta = "accettato" if _giocatore_dice_si(db, r, p) else "invitato"
+
+
+def _controlla(r: Routine) -> None:
+    if r.compagni and all(p.specie_id is None for p in r.passi):
+        raise RoutineNonValida("I compagni servono a caccia: aggiungi un passo con una preda, o toglili.")
+
+
+def _richiedi_ai_compagni(db: Session, r: Routine, prima: dict, dopo: dict) -> None:
+    """Ciò che un compagno ha accettato è cambiato: glielo si chiede di nuovo."""
+    if any(prima[k] != dopo[k] for k in ("contesto_id", "passi", "stop", "pet_giu", "pet_sotto_pct")):
+        for c in r.compagni:
+            if not _giocatore_dice_si(db, r, compagno(db, c)):
+                c.risposta = "invitato"
 
 
 def _stop(db: Session, stop) -> list[dict]:
@@ -163,14 +239,18 @@ def _contesto(db: Session, cid) -> int:
 def _scrivi_passi(db: Session, r: Routine, passi: list[PassoIn]) -> None:
     r.passi.clear()
     db.flush()  # i passi di prima si tolgono prima dei nuovi (l'ordine è unico per routine)
-    r.passi.extend(RoutinePasso(ordine=n, **p.model_dump()) for n, p in enumerate(passi))
+    r.passi.extend(RoutinePasso(ordine=n, **p.model_dump(exclude={"pet"}),
+                                pet=[RoutinePassoPet(esemplare_id=e, ordine=k) for k, e in enumerate(p.pet)])
+                   for n, p in enumerate(passi))
 
 
 def _contenuto(r: Routine) -> dict:
     return {"routine_id": r.id, "nome": r.nome, "contesto_id": r.contesto_id,
             "passi": [{"abilita_id": p.abilita_id, "terreno_id": p.terreno_id, "specie_id": p.specie_id,
-                       "oggetto_id": p.oggetto_id, "durata_s": p.durata_s} for p in r.passi],
-            "stop": list(r.stop or [])}
+                       "oggetto_id": p.oggetto_id, "durata_s": p.durata_s, "pet": [x.esemplare_id for x in p.pet]}
+                      for p in r.passi],
+            "stop": list(r.stop or []), "pet_giu": r.pet_giu, "pet_sotto_pct": r.pet_sotto_pct,
+            "compagni": sorted(c.portatore_id for c in r.compagni)}
 
 
 def _richiedi(db: Session, user: User, r: Routine, pg: Character, motivazione: str = "") -> None:
@@ -179,7 +259,9 @@ def _richiedi(db: Session, user: User, r: Routine, pg: Character, motivazione: s
     if vecchia is not None and vecchia.status in decisioni.APERTE:
         decisioni.ritira(db, vecchia, "Superata: la routine è cambiata e c'è una richiesta nuova.")
     passi = "; ".join(_testo_passo(db, p) for p in r.passi)
+    con = ", ".join(compagno(db, c).name for c in r.compagni)
     testo = (f"{pg.name} propone la routine «{r.nome}» ({catalogo.nome(db, r.contesto_id) or 'contesto'}): {passi}."
+             + (f"\n\nCon chi: {con}." if con else "")
              + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
              + "\n\nApprovata una volta, si ripete da sola: tempo, risorse, usi, esperienza e bottino si applicano; "
                "il progresso delle abilità resta una proposta (D381).")
@@ -199,6 +281,9 @@ def _testo_passo(db: Session, p: RoutinePasso) -> str:
         parti.append(f"a caccia di {catalogo.nome(db, p.specie_id) or 'una specie'} in «{t.nome if t is not None else '?'}»")
     if p.oggetto_id is not None:
         parti.append(f"con {catalogo.nome(db, p.oggetto_id) or 'un oggetto'}")
+    if p.pet:
+        nomi = [creature.nome_di(e) for x in p.pet if (e := db.get(CreaturaIstanza, x.esemplare_id)) is not None]
+        parti.append("con " + ", poi ".join(nomi))
     if p.durata_s is not None:
         parti.append(f"per {durata_testo(p.durata_s)}")
     return " ".join(parti) or "il tempo che passa"
@@ -212,20 +297,26 @@ def durata_testo(s: int) -> str:
     return " ".join(pezzi) or "0 s"
 
 
-def crea(db: Session, user: User, pg: Character, *, nome, contesto_id, passi, stop=None,
-         motivazione: str = "", terreni: set[int] = frozenset()) -> Routine:
+def crea(db: Session, user: User, pg: Character, *, nome, contesto_id, passi, stop=None, pet_giu=None, pet_sotto_pct=None,
+         compagni=(), motivazione: str = "", puo: Scelte = Scelte()) -> Routine:
     """Un modello nuovo per il PG: del Master già approvato, del giocatore in approvazione (D381)."""
     r = Routine(pg_id=pg.id, nome=_nome(nome), contesto_id=_contesto(db, contesto_id), stop=_stop(db, stop) or None,
                 stato="approvata" if user.role == "master" else "proposta", priorita=0, creato_at=_ora_reale())
-    ps = _passi(db, passi, None if user.role == "master" else terreni)
+    r.pet_giu, r.pet_sotto_pct = _pet_stop(pet_giu, pet_sotto_pct)
+    ps = _passi(db, passi, puo)
     db.add(r)
     db.flush()
     _scrivi_passi(db, r, ps)
+    _scrivi_compagni(db, r, compagni, puo)
+    _controlla(r)
     db.flush()
     if user.role != "master":
         _richiedi(db, user, r, pg, motivazione)
     db.flush()
     return r
+
+
+RENDE = ("contesto_id", "passi", "stop", "pet_giu", "pet_sotto_pct", "compagni")  # cambiati, si riapprova (D390)
 
 
 def routine(db: Session, user: User, rid) -> Routine:
@@ -237,8 +328,8 @@ def routine(db: Session, user: User, rid) -> Routine:
     return r
 
 
-def modifica(db: Session, user: User, rid, *, motivazione: str = "", terreni: set[int] = frozenset(), **campi) -> Routine:
-    """Cambia i campi inviati. Il nome è libero; contesto, passi e stop sono ciò che rende (D390): cambiati da un
+def modifica(db: Session, user: User, rid, *, motivazione: str = "", puo: Scelte = Scelte(), **campi) -> Routine:
+    """Cambia i campi inviati. Il nome è libero; contesto, passi, stop e compagni sono ciò che rende (D390): cambiati da un
     giocatore rimettono il modello in approvazione (il Master li cambia e resta approvato)."""
     r = routine(db, user, rid)
     if "nome" in campi:
@@ -251,10 +342,16 @@ def modifica(db: Session, user: User, rid, *, motivazione: str = "", terreni: se
     if "stop" in campi:
         r.stop = _stop(db, campi["stop"]) or None
     if "passi" in campi:
-        _scrivi_passi(db, r, _passi(db, campi["passi"], None if user.role == "master" else terreni))
+        _scrivi_passi(db, r, _passi(db, campi["passi"], puo))
+    if "pet_giu" in campi or "pet_sotto_pct" in campi:
+        r.pet_giu, r.pet_sotto_pct = _pet_stop(campi.get("pet_giu", r.pet_giu), campi.get("pet_sotto_pct", r.pet_sotto_pct))
+    if "compagni" in campi:
+        _scrivi_compagni(db, r, campi["compagni"], puo)
+    _controlla(r)
     db.flush()
     dopo = _contenuto(r)
-    rende = any(prima[k] != dopo[k] for k in ("contesto_id", "passi", "stop"))
+    rende = any(prima[k] != dopo[k] for k in RENDE)
+    _richiedi_ai_compagni(db, r, prima, dopo)
     if rende and user.role != "master":
         _richiedi(db, user, r, db.get(Character, r.pg_id), motivazione)
     elif rende and r.stato != "approvata":
@@ -298,11 +395,17 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoRoutine) -> dict:
         raise decisioni.DecisioneNonValida("La routine non c'è più.")
     if r.ticket_id != tk.id:
         raise decisioni.DecisioneNonValida("La routine è cambiata dopo questa richiesta: decide l'ultima.")
+    prima = _contenuto(r)
     try:
         r.nome = _nome(c.nome)
         r.contesto_id = _contesto(db, c.contesto_id)
         r.stop = _stop(db, c.stop) or None
+        r.pet_giu, r.pet_sotto_pct = _pet_stop(c.pet_giu, c.pet_sotto_pct)
         _scrivi_passi(db, r, _passi(db, c.passi))
+        _scrivi_compagni(db, r, c.compagni, None)
+        _controlla(r)
+        db.flush()
+        _richiedi_ai_compagni(db, r, prima, _contenuto(r))
     except RoutineNonValida as e:
         raise decisioni.DecisioneNonValida(str(e)) from None
     r.stato = "approvata"
@@ -313,6 +416,36 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoRoutine) -> dict:
 
 
 decisioni.registra(TIPO_DECISIONE, ContenutoRoutine, _esegui)
+
+
+# ---------------------------------------------------------------- gli inviti dei compagni (D711)
+
+def _invito(r: Routine, pg: Character) -> RoutineCompagno | None:
+    return next((c for c in r.compagni if c.portatore_id == pg.portatore_id), None)
+
+
+def inviti(db: Session, pg: Character) -> list[dict]:
+    """Le routine di altri PG in cui questo è un compagno, con la sua risposta."""
+    out = []
+    for r in db.scalars(select(Routine).join(RoutineCompagno).where(RoutineCompagno.portatore_id == pg.portatore_id)
+                        .order_by(Routine.id)):
+        c, i = _invito(r, pg), db.get(Innesco, r.innesco_id) if r.innesco_id is not None else None
+        out.append({"routine_id": r.id, "nome": r.nome, "di": {"id": r.pg_id, "nome": db.get(Character, r.pg_id).name},
+                    "stato": stato(db, r), "passi": [_testo_passo(db, p) for p in r.passi],
+                    "quando": IN.api(db, i) if i is not None else None, "risposta": c.risposta, "abilita_id": c.abilita_id})
+    return out
+
+
+def rispondi(db: Session, pg: Character, rid, *, accetta: bool, abilita_id: int | None = None) -> None:
+    """Il giocatore del compagno accetta o rifiuta, e può cambiare idea quando vuole. `abilita_id` = con che cosa combatte
+    (vuoto: l'attacco base); quali può scegliere lo controlla chi chiama."""
+    r = accesso.per_id(db, Routine, rid)
+    c = _invito(r, pg) if r is not None else None
+    if c is None:
+        raise NonPermesso()
+    c.risposta = "accettato" if accetta else "rifiutato"
+    c.abilita_id = abilita_id if accetta else None
+    db.flush()
 
 
 # ---------------------------------------------------------------- quando si fa: l'innesco «routine» (D358)
@@ -530,9 +663,13 @@ def api(db: Session, r: Routine) -> dict:
                    and (s := db.get(TerrenoCaccia, p.terreno_id).riga(p.specie_id)) is not None else None,
                    "oggetto_id": p.oggetto_id,
                    "oggetto": catalogo.nome(db, p.oggetto_id) if p.oggetto_id is not None else None,
-                   "durata_s": p.durata_s, "testo": _testo_passo(db, p),
+                   "durata_s": p.durata_s,
+                   "pet": [{"id": x.esemplare_id, "nome": creature.nome_di(db.get(CreaturaIstanza, x.esemplare_id))} for x in p.pet],
+                   "testo": _testo_passo(db, p),
                    "finito": (OI.finito(db, pg, p.oggetto_id, p.abilita_id) or {}).get("testo")} for p in r.passi],
-        "stop": list(r.stop or []),
+        "stop": list(r.stop or []), "pet_giu": r.pet_giu, "pet_sotto_pct": r.pet_sotto_pct,
+        "compagni": [{"portatore_id": c.portatore_id, "nome": compagno(db, c).name, "png": c.npc_id is not None, "risposta": c.risposta}
+                     for c in r.compagni],
         "quando": IN.api(db, i) if i is not None else None,
         "richiesta_id": r.ticket_id,
     }

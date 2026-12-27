@@ -8,11 +8,15 @@ miniera di cobalto resta una miniera, e intorno nascono i goblin minatori. Nient
   (un ricordo). Un giocatore manda a caccia il suo PG solo dove conosce.
 - **Le prede vinte** (`TerrenoVinte`, D706): quante di una specie un PG ne ha vinte lì da quando gliene è apparsa una migliore.
 
+- **Il branco** (`branco`, D710): con quali altre specie del terreno si presenta una preda, e quante. È il contratto con
+  l'ecosistema, che verrà con la mappa.
+
 Una casella è un quadrato di lato 1 della mappa. Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
 import math
+import random
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -20,13 +24,14 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, regole, ricordi, viaggi, visione
 from .accesso import per_id
-from .models import (Character, Creatura, Possedimento, PossedimentoPosizione, Ricordo, RoutinePasso, TerrenoCaccia,
+from .models import (Character, Creatura, Possedimento, PossedimentoPosizione, Ricordo, RoutinePasso, TerrenoBranco, TerrenoCaccia,
                      TerrenoSpecie, TerrenoVinte, Voce)
 
 NOME_MAX = 120
 TESTO_MAX = 4000
 SPECIE_MAX = 50
 LIVELLO_MAX = 9999
+BRANCO_MAX = 20  # quante di una specie si presentano insieme, al più
 OGNI_MAX = 30 * 86400  # una preda si trova almeno una volta al mese di gioco
 
 
@@ -74,7 +79,27 @@ def _specie(db: Session, righe) -> list[TerrenoSpecie]:
         if a < da:
             raise TerrenoNonValido(f"«{c.voce.nome}»: il livello più alto non sta sotto il più basso.")
         out.append(TerrenoSpecie(creatura_id=c.voce_id, livello_da=da, livello_a=a,
-                                 ogni_s=_intero(r.get("ogni_s"), 1, OGNI_MAX, f"«{c.voce.nome}»: ogni quanti secondi se ne trova")))
+                                 ogni_s=_intero(r.get("ogni_s"), 1, OGNI_MAX, f"«{c.voce.nome}»: ogni quanti secondi se ne trova"),
+                                 branco=_branco(db, c, r.get("branco"))))
+    for s in out:
+        for b in s.branco:
+            if b.con_id not in visti:
+                raise TerrenoNonValido(f"«{catalogo.nome(db, s.creatura_id)}» si presenta solo con specie che nascono in questo terreno.")
+    return out
+
+
+def _branco(db: Session, c: Creatura, righe) -> list[TerrenoBranco]:
+    out, visti = [], set()
+    for r in righe or ():
+        con = r.get("specie_id")
+        if isinstance(con, bool) or not isinstance(con, int) or con in visti:
+            raise TerrenoNonValido(f"Con chi si presenta «{c.voce.nome}»: ogni specie una volta sola, per id.")
+        visti.add(con)
+        da = _intero(r.get("da"), 0, BRANCO_MAX, f"Con «{c.voce.nome}»: il numero più basso")
+        a = _intero(r.get("a"), 1, BRANCO_MAX, f"Con «{c.voce.nome}»: il numero più alto")
+        if a < da:
+            raise TerrenoNonValido(f"Con «{c.voce.nome}»: il numero più alto non sta sotto il più basso.")
+        out.append(TerrenoBranco(con_id=con, da=da, a=a))
     return out
 
 
@@ -92,7 +117,7 @@ def _posizione(db: Session, pos: dict | None) -> tuple[int | None, float | None,
 
 def scrivi(db: Session, t: TerrenoCaccia | None, campi: dict) -> TerrenoCaccia:
     """Crea (`t` None) o cambia un terreno con i campi inviati: `nome`, `descrizione`, `posizione` ({piano_id, x, y} o
-    vuota: non sta ancora sulla mappa), `specie` [{specie_id, livello_da, livello_a, ogni_s}]."""
+    vuota: non sta ancora sulla mappa), `specie` [{specie_id, livello_da, livello_a, ogni_s, branco: [{specie_id, da, a}]}]."""
     if t is None:
         t = TerrenoCaccia(descrizione="", creato_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
         campi = {"nome": "", **campi}
@@ -159,7 +184,21 @@ def api(db: Session, t: TerrenoCaccia, pg: Character | None = None) -> dict:
             "nella_casella": [{"id": p.id, "nome": p.nome} for p in _nella_casella(db, t)
                               if lettore is None or lettore.grado(p, "dove") >= visione.ESATTO],
             "specie": [{"specie_id": s.creatura_id, "nome": catalogo.nome(db, s.creatura_id) or "", "livello_da": s.livello_da,
-                        "livello_a": s.livello_a, "ogni_s": s.ogni_s} for s in t.specie]}
+                        "livello_a": s.livello_a, "ogni_s": s.ogni_s,
+                        "branco": [{"specie_id": b.con_id, "nome": catalogo.nome(db, b.con_id) or "", "da": b.da, "a": b.a}
+                                   for b in s.branco]} for s in t.specie]}
+
+
+# ---------------------------------------------------------------- il branco (D710): il contratto con l'ecosistema
+
+def branco(db: Session, t: TerrenoCaccia, specie_id: int, caso: random.Random) -> list[tuple[Creatura, int]]:
+    """**Chi si presenta quando si trova quella specie in quel terreno**: [(specie, livello)], per prima quella cercata.
+
+    **Contratto (D710).** Oggi lo dicono le righe scritte dal Master (`TerrenoBranco`). Quando ci sarà l'ecosistema, con i
+    terreni che si influenzano fra loro, sarà lui a rispondere: chi caccia chiede solo qui, e non cambia."""
+    riga = t.riga(specie_id)
+    chi = [riga] + [t.riga(b.con_id) for b in riga.branco for _ in range(caso.randint(b.da, b.a))]
+    return [(db.get(Creatura, s.creatura_id), caso.randint(s.livello_da, s.livello_a)) for s in chi if s is not None]
 
 
 # ---------------------------------------------------------------- il viaggio (D709): il contratto con la mappa
@@ -202,6 +241,7 @@ def segna_vinta(db: Session, pg: Character, s: TerrenoSpecie) -> None:
         r = TerrenoVinte(pg_id=pg.id, terreno_id=s.terreno_id, creatura_id=s.creatura_id, quante=0)
         db.add(r)
     r.quante += 1
+    db.flush()  # in un branco se ne vincono più d'una insieme
 
 
 def azzera(db: Session, pg: Character, s: TerrenoSpecie) -> None:

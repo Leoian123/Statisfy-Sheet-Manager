@@ -24,12 +24,21 @@ pubblico = APIRouter(prefix="/api/terreni", tags=["terreni"])
 router = APIRouter(prefix="/api/terreni", tags=["terreni"], dependencies=[Depends(require_master)])
 
 
+class BrancoIn(BaseModel):
+    """Con chi si presenta la specie (D710): un'altra specie del terreno, o altri della stessa."""
+    model_config = ConfigDict(extra="forbid")
+    specie_id: int
+    da: int = Field(ge=0, le=T.BRANCO_MAX)
+    a: int = Field(ge=1, le=T.BRANCO_MAX)
+
+
 class SpecieIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     specie_id: int
     livello_da: int = Field(ge=1, le=T.LIVELLO_MAX)
     livello_a: int = Field(ge=1, le=T.LIVELLO_MAX)
     ogni_s: int = Field(ge=1, le=T.OGNI_MAX)
+    branco: list[BrancoIn] = Field(default_factory=list, max_length=T.SPECIE_MAX)
 
 
 class PuntoIn(BaseModel):

@@ -22,6 +22,8 @@ export const famigliApi = {
   di: (pg: number) => request<Famigli>("GET", `${F}/${pg}`),
   lega: (pg: number, b: LegaCorpo) => request<RispostaFamigli>("POST", `${F}/${pg}`, b),
   rettifica: (pg: number, e: number, b: RettificaCorpo) => request<RispostaFamigli>("PATCH", `${F}/${pg}/${e}`, b),
+  /** D711: che cosa preferisce usare in una routine; anche il giocatore per i suoi pet. */
+  mosse: (pg: number, e: number, mosse: { abilita_id: number; priorita: number }[]) => request<RispostaFamigli>("PUT", `${F}/${pg}/${e}/mosse`, { mosse }),
   exp: (pg: number, e: number, pct: number) => request<RispostaFamigli>("POST", `${F}/${pg}/${e}/exp`, { pct }),
   sciogli: (pg: number, e: number) => request<RispostaFamigli>("DELETE", `${F}/${pg}/${e}`),
   daiAbilita: (pg: number, e: number, b: { abilita_id: number; grado?: number; pct?: number }) =>

@@ -4,16 +4,17 @@
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { errorText } from "../api/client";
-import { routineApi, type AgendaRoutine, type Routine as Dato } from "../api/routine";
+import { routineApi, type AgendaRoutine, type InvitoRoutine, type Routine as Dato } from "../api/routine";
 import { useAuth } from "../auth/AuthContext";
 import { chiavePreda, ModuloRoutine, useScelteRoutine, type NomiPassi } from "../components/routine/ModuloRoutine";
+import { Inviti } from "../components/routine/Inviti";
 import { Quando } from "../components/routine/Quando";
 import { InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { oraDelMondo, testoBreve } from "../lib/calendario";
 import { conferma } from "../lib/conferma";
-import { bozzaRoutine, cambiati, corpoDi, corpoRoutine, giro, rende, STATO_ROUTINE, testoQuando, type BozzaRoutine } from "../lib/routine";
+import { bozzaRoutine, cambiati, corpoDi, corpoRoutine, giro, rende, STATO_ROUTINE, testoCompagni, testoQuando, type BozzaRoutine } from "../lib/routine";
 import { usePolling } from "../lib/usePolling";
 import "../styles/routine.css";
 
@@ -29,13 +30,14 @@ function RoutinePg({ pgId }: { pgId: number }) {
   const toast = useToast();
   const [lista, setLista] = useState<Dato[] | null>(null);
   const [agenda, setAgenda] = useState<AgendaRoutine | null>(null);
+  const [inviti, setInviti] = useState<InvitoRoutine[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [aperta, setAperta] = useState<Aperta>(null);
   const [busy, setBusy] = useState(false);
   const carica = useCallback(async () => {
     try {
-      const [l, a] = await Promise.all([routineApi.elenco(pgId), routineApi.agenda(pgId)]);
-      setLista(l); setAgenda(a); setErr(null);
+      const [l, a, i] = await Promise.all([routineApi.elenco(pgId), routineApi.agenda(pgId), routineApi.inviti(pgId)]);
+      setLista(l); setAgenda(a); setInviti(i); setErr(null);
     } catch (e) { setErr(errorText(e)); }
   }, [pgId]);
   usePolling(carica, 30000, [carica]);
@@ -68,6 +70,7 @@ function RoutinePg({ pgId }: { pgId: number }) {
                   <span className="small muted">{r.contesto.nome}</span>
                 </div>
                 <span className="small">{testoQuando(r.quando, adesso)}</span>
+                {r.compagni.length > 0 && <span className="small">{testoCompagni(r.compagni)}</span>}
                 {r.passi.map((p, i) => p.capito != null && !p.finito && <span key={`c${i}`} className="small muted">Di «{p.oggetto ?? "ciò che studia"}» capisce il {p.capito}%.</span>)}
                 {[...new Set(r.passi.map((p) => p.finito).filter(Boolean))].map((f) => <span key={f} className="small">Non si fa più: {f}.</span>)}
                 {mia === "modifica" ? <Modulo pgId={pgId} master={master} r={r} onFatto={fatto} onChiudi={() => setAperta(null)} />
@@ -83,6 +86,8 @@ function RoutinePg({ pgId }: { pgId: number }) {
           })}
         </ul>
       </Win>
+      <div className="stack">
+      {inviti.length > 0 && <Inviti pgId={pgId} lista={inviti} adesso={adesso} onRisposta={setInviti} />}
       <Win title="Prossimi sette giorni">
         <p className="xs muted" title="Il presente del personaggio: fin dove ha vissuto">Adesso: {testoBreve(adesso)}</p>
         {agenda.blocchi.length === 0 ? <p className="small muted">Niente in programma.</p> : (
@@ -101,15 +106,18 @@ function RoutinePg({ pgId }: { pgId: number }) {
           </ul>
         )}
       </Win>
+      </div>
     </div>
   );
 }
 
 function nomiDi(r: Dato | undefined): NomiPassi {
-  const n: NomiPassi = { abilita: new Map(), oggetti: new Map(), prede: new Map() };
+  const n: NomiPassi = { abilita: new Map(), oggetti: new Map(), prede: new Map(), pet: new Map(), compagni: new Map() };
+  for (const c of r?.compagni ?? []) n.compagni.set(c.portatore_id, c.nome);
   for (const p of r?.passi ?? []) {
     if (p.abilita_id != null && p.abilita) n.abilita.set(p.abilita_id, p.abilita);
     if (p.terreno_id != null) n.prede.set(chiavePreda(p), `${p.specie ?? "?"} · ${p.terreno ?? "?"}`);
+    for (const x of p.pet) n.pet.set(x.id, x.nome);
     if (p.oggetto_id != null && p.oggetto) n.oggetti.set(p.oggetto_id, p.oggetto);
   }
   return n;

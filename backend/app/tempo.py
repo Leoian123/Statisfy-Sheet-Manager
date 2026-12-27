@@ -50,6 +50,7 @@ stesse regole (`engine.REAZIONI_TURNO`: la rigenerazione calcolata da `risorse.p
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Callable
 
 from sqlalchemy import event, select
@@ -261,7 +262,8 @@ def calendario(db: Session, secondi: int) -> dict:
 
 
 def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
-                 contesto_id: int, *, muove_presente: bool = True, fermati: Fermati | None = None) -> list[dict]:
+                 contesto_id: int, *, muove_presente: bool = True, fermati: Fermati | None = None,
+                 accanto: int | None = None) -> list[dict]:
     """Fa passare `secondi` per i portatori dati (PG, PNG ed esemplari di creature, D15, D29), che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
     cui il tempo passa. Non salva: chi chiama conferma la transazione.
     Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}. L'esito di `durata_status` è
@@ -271,7 +273,9 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     fermo nel tempo (D471) non lo vive (non è fra gli esiti). `muove_presente` falso: il
     turno sulla plancia di un PG, dentro il round che l'orologio del tavolo conta (routers/combat.py).
     **Fermarsi prima (D703)**: con `fermati`, per un portatore solo, il tempo si ferma al primo danno o cura a turno
-    dopo cui è vero, e quello che resta non passa. Allora l'esito ha anche `secondi`: quanti ne sono passati davvero."""
+    dopo cui è vero, e quello che resta non passa. Allora l'esito ha anche `secondi`: quanti ne sono passati davvero.
+    **Accanto a un PG** (D711): `accanto` = il presente a cui è arrivato il PG con cui questi portatori (un pet, un PNG) hanno
+    vissuto il tempo: hanno vissuto fino a lì, non fino all'orologio."""
     if fermati is not None and len(portatori) != 1:
         raise TempoNonValido("Il tempo si ferma a uno scatto solo per un portatore alla volta.")
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
@@ -288,10 +292,11 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     # D388: chi è rimasto indietro vive prima il tempo che gli manca (riposando), poi questo; e lo ha vissuto
     adesso = ora_di_gioco(db)
     for p in portatori:
-        vivi(db, p)
+        if accanto is None:
+            vivi(db, p)
         riga = _riga(db, p)
         if riga is not None:  # D561-T: com'era prima di vivere questo tempo, per chi è indietro
-            istantanee.seme(db, p, riga.ora, max(riga.ora, adesso) + secondi)
+            istantanee.seme(db, p, riga.ora, max(riga.ora, adesso) + secondi if accanto is None else max(riga.ora, accanto))
     from . import fonti_mondo  # D515: chi vive questo tempo è nell'attività, e il contesto concede (se lo dice)
     with fonti_mondo.in_attivita(db, portatori, contesto_id):
         out = _avanza(db, portatori, secondi, contesto_id, fermati)
@@ -300,7 +305,7 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     for p in portatori:
         riga = _riga(db, p)
         if riga is not None:
-            riga.ora = max(riga.ora, adesso) + secondi
+            riga.ora = max(riga.ora, adesso) + secondi if accanto is None else max(riga.ora, accanto)
             _visti(db)[_chiave(p)] = None  # da rileggere: l'orologio di chi chiama si muove dopo
     if muove_presente and pgs:
         presenti.avanza(db, pgs, secondi)
@@ -308,13 +313,13 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     return out
 
 
-def vissuto_altrove(db: Session, pg: Character, secondi: int) -> None:
-    """**Un PG ha vissuto `secondi` senza `avanza_tempo`** (D706: il combattimento di una routine, dove i turni li fa passare il
-    motore): quel tempo non si rivive. Il suo presente lo fa avanzare chi chiama."""
-    riga = _riga(db, pg)
+def vissuto_altrove(db: Session, p: Character | Npc | CreaturaIstanza, secondi: int, *, accanto: int | None = None) -> None:
+    """**Un portatore ha vissuto `secondi` senza `avanza_tempo`** (D706: il combattimento di una routine, dove i turni li fa passare il
+    motore): quel tempo non si rivive. Il presente di un PG lo fa avanzare chi chiama. `accanto`: come in `avanza_tempo`."""
+    riga = _riga(db, p)
     if riga is not None:
-        riga.ora = max(riga.ora, ora_di_gioco(db)) + secondi
-        _visti(db)[_chiave(pg)] = None
+        riga.ora = max(riga.ora, ora_di_gioco(db)) + secondi if accanto is None else max(riga.ora, accanto)
+        _visti(db)[_chiave(p)] = None
 
 
 def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int, fermati: Fermati | None = None) -> list[dict]:
@@ -356,6 +361,17 @@ def leggi_al(db: Session, ora: int | None) -> None:
         db.info.pop(_LETTORE, None)
     else:
         db.info[_LETTORE] = int(ora)
+
+
+@contextmanager
+def leggendo_al(db: Session, ora: int):
+    """Come `leggi_al`, finché dura: poi chi legge torna al presente di prima."""
+    prima = db.info.get(_LETTORE)
+    leggi_al(db, ora)
+    try:
+        yield
+    finally:
+        leggi_al(db, prima)
 
 
 def adesso_di(db: Session) -> int:

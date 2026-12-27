@@ -13,7 +13,7 @@ type MembroIn = { tipo: TipoPortatore; id: number };
 export const gruppiApi = {
   elenco: () => request<Gruppi>("GET", "/gruppi"),
   crea: (nome: string, membri: MembroIn[]) => request<Gruppi>("POST", "/gruppi", { nome, membri }),
-  modifica: (id: number, body: { nome?: string; membri?: MembroIn[]; capogruppo?: MembroIn | null }) => request<Gruppi>("PATCH", `/gruppi/${id}`, body),
+  modifica: (id: number, body: { nome?: string; membri?: MembroIn[]; capogruppo?: MembroIn | null; exp_modo?: Gruppo["exp_modo"] }) => request<Gruppi>("PATCH", `/gruppi/${id}`, body),
   /** D359: sciogliere un gruppo lo archivia (la storia e i membri di allora restano) */
   sciogli: (id: number) => request<Gruppi>("POST", `/gruppi/${id}/sciogli`),
   allinea: (id: number) => request<Gruppi>("POST", `/gruppi/${id}/allinea`),

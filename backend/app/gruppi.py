@@ -35,7 +35,7 @@ from . import portatore as PT
 from . import memo
 from . import engine as E
 from . import organizzazioni as OR
-from . import risorse
+from . import risorse, rules
 from . import status as ST
 from . import status_istanze as SI
 from . import uso as USO
@@ -131,7 +131,7 @@ def insieme(db: Session, a, b, stato=_LEGGI) -> bool:
 def per_api(db: Session, g: Regno) -> dict:
     """{id, nome, creato_at, membri: [{tipo (pg, npc, creatura), id, nome}], capogruppo: {tipo, id, nome} o null}."""
     capo = capogruppo(db, g)
-    return {"id": g.voce_id, "nome": g.voce.nome, "creato_at": g.voce.created_at,
+    return {"id": g.voce_id, "nome": g.voce.nome, "creato_at": g.voce.created_at, "exp_modo": g.exp_modo,
             "membri": [chiave_api(p) for p in OR.membri(db, g)],
             "capogruppo": chiave_api(capo) if capo is not None else None}
 
@@ -223,6 +223,14 @@ def crea(db: Session, nome: str, chi: list | None = None, *, avvisi_tempo: list 
 def rinomina(db: Session, g: Regno, nome: str) -> Regno:
     _fai(OR.modifica, db, g.voce_id, nome=_nome(nome))
     return g
+
+
+def imposta_exp_modo(db: Session, g: Regno, modo: str) -> None:
+    """D711: come il party divide l'EXP di una caccia, fra chi partecipa (`rules.EXP_MODES`)."""
+    if modo not in rules.EXP_MODES:
+        raise GruppoNonValido("L'EXP di un gruppo è intera o divisa.")
+    g.exp_modo = modo
+    db.flush()
 
 
 def imposta_membri(db: Session, g: Regno, chi: list, *, avvisi_tempo: list | None = None) -> list[dict]:

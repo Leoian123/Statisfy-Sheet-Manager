@@ -214,6 +214,8 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
   su una copia sola (D661) e R-4.
 - **R-4 (27/12, revisione 0172): le prede** (D706, D707). I terreni di caccia, lo scontro a turni dentro il salto, la preda che fugge, quella migliore, e lo
   scontro che passa al tavolo com'era. Scelte 6053–6060. Restano i branchi e chi caccia insieme al PG.
+- **R-4, seconda parte (27/12, revisione 0174): i branchi, i pet e i compagni** (D710, D711). Scelte 6066–6072. Restano l'ecosistema fra i terreni e il viaggio, con
+  la mappa (D709, D710), e le trappole su una copia sola (D661).
 
 ## 8. Le prede (R-4): domande per l'autore (27/12) — risposte in D706 e D707
 
@@ -253,7 +255,7 @@ L'autore ha approvato le tre proposte, con una correzione: il terreno di caccia 
    vinta di quella specie in quel terreno, e riparte da zero quando compare. Il salto si ferma e lo scontro si gioca al tavolo. *Alternativa:* la
    routine la combatte da sola come le altre. *Pezzo:* la rarità scritta sull'esemplare, oggi solo sulla specie.
 
-## 10. I branchi e chi caccia insieme (27/12) — aperte
+## 10. I branchi e chi caccia insieme (27/12) — risposte in D710 e D711
 
 Già deciso, e non si richiede: il terreno dice che cosa nasce e a che livello (D707); ogni preda ha le sue mosse e la sua soglia di fuga (D706); i pet in campo
 sono quanti ne ammette la scheda, di partenza uno, e chiamarne uno costa l'azione bonus (D375); un pet a zero punti vita muore e resta legato (D375); chi non è un PG non ha

@@ -1863,6 +1863,18 @@ export interface components {
             b_nome: string | null;
             risultato_nome: string | null;
         };
+        CompagnoPossibile: {
+            portatore_id: number;
+            nome: string;
+            png: boolean;
+        };
+        /** @description D711: chi caccia con il PG; un PNG c'è e basta, per un PG risponde il suo giocatore */
+        CompagnoRoutine: {
+            portatore_id: number;
+            nome: string;
+            png: boolean;
+            risposta: components["schemas"]["RispostaCompagno"];
+        };
         Comparsa: {
             /** @constant */
             dettaglio: "comparsa";
@@ -2915,6 +2927,7 @@ export interface components {
             statistiche: components["schemas"]["EsemplareStatistiche"][];
             risorse: components["schemas"]["EsemplareRisorse"][];
             abilita: components["schemas"]["AbilitaEsemplare"][];
+            mosse: components["schemas"]["EsemplareMossa"][];
             legame_id: number | null;
             /** @description D362: le maledizioni che ha addosso (le nascoste solo al Master), come la tab della scheda */
             maledizioni: components["schemas"]["Maledizione"][];
@@ -2948,6 +2961,13 @@ export interface components {
             massimo: number;
             soglia?: number;
             conta?: boolean;
+        };
+        /** @description D711: una mossa di un pet; fra quelle pronte usa la priorità più alta */
+        EsemplareMossa: {
+            abilita_id: number;
+            nome: string;
+            descrizione: string;
+            priorita: number;
         };
         EsemplareRisorse: {
             codice: string;
@@ -3900,6 +3920,11 @@ export interface components {
             id: number;
             nome: string;
             creato_at: string;
+            /**
+             * @description D711: come si divide l'EXP di una caccia fra chi partecipa
+             * @enum {string}
+             */
+            exp_modo: "intera" | "divisa";
             membri: components["schemas"]["MembroGruppo"][];
             capogruppo?: components["schemas"]["GruppoCapogruppo"] | null;
         };
@@ -4141,6 +4166,18 @@ export interface components {
         InvitoInfo: {
             nome_suggerito: string;
             scade_at: string;
+        };
+        /** @description D711: la routine di un altro PG in cui questo è un compagno */
+        InvitoRoutine: {
+            routine_id: number;
+            nome: string;
+            di: components["schemas"]["Breve"];
+            stato: components["schemas"]["StatoRoutine"];
+            passi: string[];
+            quando: components["schemas"]["Innesco"] | null;
+            risposta: components["schemas"]["RispostaCompagno"];
+            /** @description con che cosa combatte; vuoto = l'attacco base */
+            abilita_id: number | null;
         };
         Issue: {
             id: number;
@@ -6058,6 +6095,8 @@ export interface components {
             oggetto_id: number | null;
             oggetto: string | null;
             durata_s: number | null;
+            /** @description D711: i pet che porta a caccia, nell'ordine in cui li chiama */
+            pet: components["schemas"]["Breve"][];
             testo: string;
             /** @description D699: perché l'oggetto non gli insegna più niente; la routine si ferma */
             finito: string | null;
@@ -6110,6 +6149,11 @@ export interface components {
             viva: boolean;
             cid: string | null;
             in_campo: boolean;
+        };
+        PetPortabile: {
+            id: number;
+            nome: string;
+            livello: number;
         };
         Pezzi: {
             forma_governo: components["schemas"]["Pezzo"][];
@@ -7583,6 +7627,8 @@ export interface components {
             /** @description quante schede ne hanno la riga */
             righe: number;
         };
+        /** @enum {string} */
+        RispostaCompagno: "invitato" | "accettato" | "rifiutato";
         RispostaFamigli: {
             controllo: number;
             in_campo?: number;
@@ -7719,6 +7765,11 @@ export interface components {
             contesto: components["schemas"]["Breve"];
             passi: components["schemas"]["PassoRoutine"][];
             stop: components["schemas"]["StopRoutine"][];
+            /** @description D711: si ferma quando ne sono andati giù tanti; vuoto = mai */
+            pet_giu: number | null;
+            /** @description D711: si ferma quando la vita di un pet scende sotto; vuoto = mai */
+            pet_sotto_pct: number | null;
+            compagni: components["schemas"]["CompagnoRoutine"][];
             /** @description quando si fa; null = non è in programma */
             quando: components["schemas"]["Innesco"] | null;
             /** @description l'ultima richiesta di approvazione; null = l'ha scritta il Master */
@@ -7727,6 +7778,13 @@ export interface components {
         RoutineAbilitaEsito: {
             /** @description ciò che un passo può usare, anche senza meccanica (D693) */
             abilita: components["schemas"]["AbilitaDiRoutine"][];
+        };
+        /** @description D711: chi il PG può portare a caccia */
+        RoutineConChiEsito: {
+            pet: components["schemas"]["PetPortabile"][];
+            /** @description quanti pet tiene in campo insieme (D375); gli altri entrano quando uno va giù */
+            in_campo: number;
+            compagni: components["schemas"]["CompagnoPossibile"][];
         };
         RoutineContestiEsito: {
             contesti: components["schemas"]["Contesto"][];
@@ -9061,6 +9119,13 @@ export interface components {
             molt: number;
             div: number;
         };
+        /** @description con chi si presenta una specie (D710) */
+        TerrenoBranco: {
+            specie_id: number;
+            nome: string;
+            da: number;
+            a: number;
+        };
         TerrenoCaccia: {
             id: number;
             nome: string;
@@ -9084,6 +9149,8 @@ export interface components {
             livello_a: number;
             /** @description ogni quanti secondi di gioco se ne trova un esemplare */
             ogni_s: number;
+            /** @description vuoto: si presenta da sola */
+            branco: components["schemas"]["TerrenoBranco"][];
         };
         /**
          * @description Il tetto di una derivata (D69: critico e blocco): quello che vale adesso, se ha tagliato il valore, chi lo ha

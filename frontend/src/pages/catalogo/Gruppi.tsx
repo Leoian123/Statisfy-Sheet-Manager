@@ -61,6 +61,7 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
   // D251: il capogruppo riceve le ricompense «una sola» di una missione e poi le divide; è uno dei membri
   const capoPrima = gruppo?.capogruppo ? chiave(gruppo.capogruppo.tipo, gruppo.capogruppo.id) : "";
   const [capo, setCapo] = useState(capoPrima);
+  const [exp, setExp] = useState(gruppo?.exp_modo ?? "divisa");
   const nomeDi = (k: string) => {
     const [t, id] = k.split(":");
     return dati.portatori[t as TipoPortatore]?.find((p) => p.id === Number(id))?.nome ?? gruppo?.membri.find((m) => chiave(m.tipo, m.id) === k)?.nome ?? k;
@@ -74,7 +75,7 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
     const corpo = membri.map((k) => ({ tipo: k.split(":")[0] as TipoPortatore, id: Number(k.split(":")[1]) }));
     const capoCorpo = capoValido ? { tipo: capoValido.split(":")[0] as TipoPortatore, id: Number(capoValido.split(":")[1]) } : null;
     const r = await fai(() => (gruppo
-      ? gruppiApi.modifica(gruppo.id, { nome: nome.trim(), membri: corpo, ...(capoValido !== capoPrima ? { capogruppo: capoCorpo } : {}) })
+      ? gruppiApi.modifica(gruppo.id, { nome: nome.trim(), membri: corpo, ...(capoValido !== capoPrima ? { capogruppo: capoCorpo } : {}), ...(exp !== gruppo.exp_modo ? { exp_modo: exp } : {}) })
       : gruppiApi.crea(nome.trim(), corpo)));
     if (!r) return;
     const righe = [gruppo ? `«${nome.trim()}» aggiornato.` : `«${nome.trim()}» creato.`,
@@ -115,6 +116,14 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
             <select className="input" value={capoValido} onChange={(e) => setCapo(e.target.value)}>
               <option value="">Nessuno</option>
               {membri.map((k) => <option key={k} value={k}>{nomeDi(k)}{k.startsWith("pg:") ? "" : " (non è un PG: non incassa)"}</option>)}
+            </select>
+          </Campo>
+        )}
+        {gruppo && (
+          <Campo label="EXP a caccia insieme" title="Quando più personaggi del gruppo cacciano insieme in una routine">
+            <select className="input" value={exp} onChange={(e) => setExp(e.target.value as Gruppo["exp_modo"])}>
+              <option value="divisa">Divisa fra chi partecipa</option>
+              <option value="intera">Intera a ognuno</option>
             </select>
           </Campo>
         )}

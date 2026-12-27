@@ -11,6 +11,8 @@ Il Master:
   legato al suo PG → 403; un PG non suo → 404 (come ogni rotta);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/exp` {pct}: l'esperienza, che fa salire di livello da sé (D347);
 - `GET /api/famigli/fonti/{esemplare_id}`: le classi, i titoli, i talenti e le devozioni di un esemplare (D522);
+- `PUT /api/famigli/pg/{char_id}/{esemplare_id}/mosse` {mosse: [{abilita_id, priorita}]}: che cosa preferisce usare (D711),
+  anche il giocatore per i pet del suo PG;
 - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame (l'esemplare resta nel mondo);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/abilita` {abilita_id, grado?, pct?}: un'abilità sua (D346);
   `PATCH …/abilita/{istanza_id}` {grado?, pct?}; `DELETE …/abilita/{istanza_id}`.
@@ -30,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from .. import famigli as FM
 from .. import risposte as RISP
+from ..creature import PRIORITA_MAX
 from ..accesso import esemplare_esistente, pg_esistente, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -168,6 +171,25 @@ def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, user: User = D
         fai(ERRORI, _rifiuta, "Livello, esperienza, vita e legame non si svuotano.")
     fai(ERRORI, FM.rettifica, db, e, **campi)
     return _risposta(db, pg, id=e.id)
+
+
+class MossaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    abilita_id: int
+    priorita: int = Field(ge=0, le=PRIORITA_MAX)
+
+
+class MosseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mosse: list[MossaIn] = Field(max_length=200)
+
+
+@router.put("/pg/{char_id}/{esemplare_id}/mosse", responses=RISP.forma(RISP.RispostaFamigli))
+def mosse(char_id: int, esemplare_id: int, data: MosseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D711: il giocatore decide che cosa preferisce usare il suo pet; il Master per ognuno."""
+    pg, e = _pet_di(db, user, char_id, esemplare_id)
+    fai(ERRORI, FM.imposta_mosse, db, e, [m.model_dump() for m in data.mosse])
+    return _risposta(db, pg, master=user.role == "master", id=e.id)
 
 
 def _rifiuta(testo: str) -> None:

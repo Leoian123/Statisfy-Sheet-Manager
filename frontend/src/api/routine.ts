@@ -8,10 +8,19 @@ export type AgendaRoutine = Risposte["AgendaRoutine"];
 export type BloccoRoutine = Risposte["BloccoRoutine"];
 export type ContestoRoutine = Risposte["RoutineContestiEsito"]["contesti"][number];
 
+export type ConChi = Risposte["RoutineConChiEsito"];
+export type InvitoRoutine = Risposte["InvitoRoutine"];
+
 export const routineApi = {
   elenco: (pgId: number) => request<Routine[]>("GET", `/routine?pg_id=${pgId}`),
   /** Le abilità che un passo può usare: senza un nemico, anche senza meccanica (D693). */
   abilita: (pgId: number) => request<Risposte["RoutineAbilitaEsito"]>("GET", `/routine/abilita?pg_id=${pgId}`),
+  /** D711: i pet e i compagni che può portare a caccia. */
+  conChi: (pgId: number) => request<ConChi>("GET", `/routine/con?pg_id=${pgId}`),
+  /** D711: le routine di altri in cui è un compagno. */
+  inviti: (pgId: number) => request<InvitoRoutine[]>("GET", `/routine/inviti?pg_id=${pgId}`),
+  rispondi: (id: number, pgId: number, accetta: boolean, abilitaId: number | null) =>
+    request<InvitoRoutine[]>("POST", `/routine/${id}/invito`, { pg_id: pgId, accetta, abilita_id: abilitaId }),
   contesti: () => request<Risposte["RoutineContestiEsito"]>("GET", "/routine/contesti"),
   /** I prossimi sette giorni dal presente del PG. */
   agenda: (pgId: number) => request<AgendaRoutine>("GET", `/routine/agenda?pg_id=${pgId}`),

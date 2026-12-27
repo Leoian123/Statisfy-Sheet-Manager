@@ -26,17 +26,21 @@ from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, Routi
                      RoutineEsitoRisorsa, RoutineEsitoUso, Scontro, Ticket)
 
 
-def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: dict) -> RoutineEsito:
-    """L'esito del blocco [inizio, fine) appena vissuto: `e` è ciò che ritorna `recupero.vivi_blocco`."""
+def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: dict, *, compagno: bool = False) -> RoutineEsito:
+    """L'esito del blocco [inizio, fine) appena vissuto: `e` è ciò che ritorna `recupero.vivi_blocco`. `compagno`: è l'esito di
+    chi è andato con il PG della routine (D711). Non segue la visione dell'innesco: chi conosce la routine di uno non sa per
+    questo come va all'altro."""
     stop, caduta = e["stop"] or {}, e["caduta"] or {}
-    riga = RoutineEsito(pg_id=pg.id, routine_id=r.id, innesco_id=r.innesco_id, nome=r.nome, contesto_id=r.contesto_id,
+    riga = RoutineEsito(pg_id=pg.id, routine_id=r.id, innesco_id=None if compagno else r.innesco_id, nome=r.nome, contesto_id=r.contesto_id,
                         inizio=inizio, fine=fine, giri=e["giri"], vissuto_s=min(e["vissuto"], fine - inizio),
                         stop_risorsa_id=stop.get("risorsa_id"), stop_pct=stop.get("sotto_pct"),
                         stop_oggetto_id=stop.get("oggetto_id"), stop_grado=stop.get("grado"),
                         caduto=bool(caduta), caduto_status_id=caduta.get("status_id"),
                         caduto_oggetto_id=caduta.get("oggetto_id"),
-                        # lo stop e la caduta sono già un dato loro: il loro avviso sarebbe un doppione
-                        avvisi=[a for a in e["avvisi"] if not (stop and a.endswith(stop["testo"]))
+                        # lo stop e la caduta sono già un dato loro: il loro avviso sarebbe un doppione. Quello per un pet o un
+                        # compagno (D711) è solo un testo, e resta
+                        avvisi=[a for a in e["avvisi"] if not ((stop.get("risorsa_id") or stop.get("oggetto_id"))
+                                                               and a.endswith(stop["testo"]))
                                 and a != caduta.get("testo")])
     volte: dict[int, int] = {}
     for iid, n in e["usi"].items():

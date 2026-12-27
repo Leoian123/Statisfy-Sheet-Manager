@@ -150,10 +150,10 @@ def test_chi_cade_resta_a_terra_e_il_salto_si_ferma(client, master):
         assert db.scalar(select(Ticket).where(Ticket.title == "Kelvin è a terra")) is not None
 
 
-def _lotta(db, sid, pid=KELVIN):
+def _lotta(db, sid, pid=KELVIN, abilita_id=None):
     pg = db.get(Character, pid)
     u = db.scalar(select(User).where(User.role == "master"))
-    return caccia._incontra(db, u, pg, db.get(Creatura, sid), 5, None, caccia.Caccia())
+    return caccia._incontra(db, u, pg, [(db.get(Creatura, sid), 5)], caccia.Caccia(), abilita_id=abilita_id)
 
 
 def _mossa(l) -> str:
@@ -162,8 +162,8 @@ def _mossa(l) -> str:
     visti = []
     vera = caccia._usa
     try:
-        caccia._usa = lambda l_, cb, altro, ab: visti.append(ab["nome"]) or True
-        caccia._turno(l, l.cb(l.lei), None)
+        caccia._usa = lambda l_, cb, su, ab: visti.append(ab["nome"]) or True
+        caccia._turno(l, l.cb(l.lei))
     finally:
         caccia._usa = vera
     return visti[0]
@@ -192,16 +192,16 @@ def test_il_pg_usa_l_abilita_del_passo_o_l_attacco_base(client, master, monkeypa
     aid = dai_abilita(client, master, KELVIN, "Colpo di prova", FORTE)["abilita_id"]
     sid = _specie(client, master)
     visti = []
-    monkeypatch.setattr(caccia, "_usa", lambda l, cb, altro, ab: visti.append(ab["nome"]) or True)
+    monkeypatch.setattr(caccia, "_usa", lambda l, cb, su, ab: visti.append(ab["nome"]) or True)
     with SessionLocal() as db:
-        l = _lotta(db, sid)
+        l = _lotta(db, sid, abilita_id=aid)
         io = l.cb(l.io)
         l.state["turno"] = l.state["ordine"].index(l.io)
-        caccia._turno(l, io, aid)
+        caccia._turno(l, io)
         for a in io["abilita"]:
             if a.get("abilita_id") == aid:
                 a["mech"] = {**a["mech"], "costi": [{"risorsa": "MP", "valore": 10 ** 9, "per": "lancio"}]}
-        caccia._turno(l, io, aid)
+        caccia._turno(l, io)
         db.rollback()
     assert visti == ["Colpo di prova", "Attacco"]
 

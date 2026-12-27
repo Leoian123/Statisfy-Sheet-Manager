@@ -6,8 +6,8 @@ import { api, errorText } from "../../api/client";
 import { terreniApi } from "../../api/terreni";
 import { useAuth } from "../../auth/AuthContext";
 import { testoSpecie } from "../../lib/terreni";
-import { routineApi, type ContestoRoutine } from "../../api/routine";
-import { passoNuovo, stopNuovo, type BozzaPasso, type BozzaRoutine, type ContenutoRoutine } from "../../lib/routine";
+import { routineApi, type ConChi, type ContestoRoutine } from "../../api/routine";
+import { passoNuovo, sale, stopNuovo, testoPetStop, type BozzaPasso, type BozzaRoutine, type ContenutoRoutine } from "../../lib/routine";
 import { durataBreve } from "../../lib/missioni";
 import { DurataCampo } from "../missioni/Pezzi";
 import { SceltaRicerca, type Opzione } from "../SceltaRicerca";
@@ -15,7 +15,9 @@ import "../../styles/missioni.css";
 import "../../styles/routine.css";
 
 export interface ScelteRoutine { contesti: ContestoRoutine[]; /** senza una preda, e contro una preda (D706) */
-  abilita: Opzione[]; mosse: Opzione[]; prede: Opzione[]; oggetti: Opzione[]; risorse: { id: number; nome: string }[] }
+  abilita: Opzione[]; mosse: Opzione[]; prede: Opzione[]; oggetti: Opzione[]; risorse: { id: number; nome: string }[];
+  /** D711: i suoi pet e chi è nel suo gruppo */
+  con: ConChi }
 
 /** Che cosa si caccia e dove, in una scelta sola. */
 export const chiavePreda = (p: { terreno_id: number | null; specie_id: number | null }): string => (p.terreno_id == null ? "" : `${p.terreno_id}:${p.specie_id}`);
@@ -28,13 +30,13 @@ export function useScelteRoutine(pgId: number | null): { scelte: ScelteRoutine |
     if (pgId == null) return;
     let vivo = true;
     setScelte(null); setErrore(null);
-    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId), master ? terreniApi.tutti() : terreniApi.delPg(pgId)]).then(([c, a, pg, t]) => {
+    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId), master ? terreniApi.tutti() : terreniApi.delPg(pgId), routineApi.conChi(pgId)]).then(([c, a, pg, t, con]) => {
       const opz = (l: typeof a.abilita): Opzione[] => l.map((x) => ({ value: String(x.id), nome: x.nome, dettaglio: x.descrizione || undefined }));
       if (!vivo) return;
       const og = new Map<number, Opzione>();
       for (const x of pg.oggetti) og.set(x.oggetto_id, { value: String(x.oggetto_id), nome: x.nome, dettaglio: x.descrizione || undefined });
       setScelte({ contesti: c.contesti, abilita: opz(a.abilita.filter((x) => !x.nemico)), mosse: opz(a.abilita.filter((x) => x.preda)),
-        prede: t.flatMap((y) => y.specie.map((s) => ({ value: `${y.id}:${s.specie_id}`, nome: `${s.nome} · ${y.nome}`, dettaglio: testoSpecie(s) }))), oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })) });
+        prede: t.flatMap((y) => y.specie.map((s) => ({ value: `${y.id}:${s.specie_id}`, nome: `${s.nome} · ${y.nome}`, dettaglio: testoSpecie(s) }))), oggetti: [...og.values()], risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })), con });
     }).catch((e) => { if (vivo) setErrore(errorText(e)); });
     return () => { vivo = false; };
   }, [pgId, master]);
@@ -52,7 +54,33 @@ function conScelta(l: Opzione[], id: number | string | null, nome: string | unde
 const NESSUNA = 0;
 const vuoto = (p: BozzaPasso) => p.abilita_id == null && p.specie_id == null && p.oggetto_id == null && p.durata_s == null;
 
-export type NomiPassi = { abilita: Map<number, string>; oggetti: Map<number, string>; prede: Map<string, string> };
+export type NomiPassi = { abilita: Map<number, string>; oggetti: Map<number, string>; prede: Map<string, string>;
+  pet: Map<number, string>; compagni: Map<number, string> };
+
+const FUORI = "non c'è più";
+
+/** I pet di una caccia, nell'ordine in cui li chiama: se uno va giù entra il successivo (D711). */
+function PetDelPasso({ n, pet, con, nomi, set }: { n: number; pet: number[]; con: ConChi; nomi?: NomiPassi; set: (pet: number[]) => void }) {
+  const liberi = con.pet.filter((p) => !pet.includes(p.id));
+  const nome = (id: number) => con.pet.find((p) => p.id === id)?.nome ?? `${nomi?.pet.get(id) ?? "un pet"} (${FUORI})`;
+  if (!con.pet.length && !pet.length) return null;
+  return (
+    <div className="rt-pet">
+      <span className="xs muted" title={`Li chiama in quest'ordine, ${con.in_campo === 1 ? "uno alla volta" : `fino a ${con.in_campo} insieme`}: se uno va giù entra il successivo`}>Pet</span>
+      {pet.map((id, i) => (
+        <span key={id} className="chip rt-pet-uno">{i + 1}. {nome(id)}
+          {i > 0 && <button type="button" className="btn ghost xs icon" aria-label={`Passo ${n}: ${nome(id)} prima`} title="Prima" onClick={() => set(sale(pet, i))}>↑</button>}
+          <button type="button" className="btn ghost xs icon" aria-label={`Passo ${n}: togli ${nome(id)}`} title="Togli" onClick={() => set(pet.filter((x) => x !== id))}>×</button></span>
+      ))}
+      {liberi.length > 0 && (
+        <select className="input" aria-label={`Passo ${n}: aggiungi un pet`} value="" onChange={(e) => set([...pet, Number(e.target.value)])}>
+          <option value="" disabled>+ Pet</option>
+          {liberi.map((p) => <option key={p.id} value={p.id}>{p.nome} (liv. {p.livello})</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
 
 export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
   b: BozzaRoutine; set: (b: BozzaRoutine) => void; scelte: ScelteRoutine; disabled?: boolean; id: string;
@@ -63,6 +91,9 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
   const contesti = scelte.contesti.filter((c) => !c.turno_scontro || c.id === b.contesto_id);
   const contesto = contesti.find((c) => c.id === b.contesto_id);
   const passo = (k: number, p: Partial<BozzaPasso>) => set({ ...b, passi: b.passi.map((x) => (x.k === k ? { ...x, ...p } : x)) });
+  const caccia = b.passi.some((p) => p.specie_id != null), conPet = b.passi.some((p) => p.pet.length > 0);
+  const compagni = [...scelte.con.compagni, ...b.compagni.filter((x) => !scelte.con.compagni.some((c) => c.portatore_id === x))
+    .map((x) => ({ portatore_id: x, nome: `${nomi?.compagni.get(x) ?? "un compagno"} (non è più nel gruppo)`, png: false }))];
   const risorse = useMemo(() => {
     const note = new Set(scelte.risorse.map((r) => r.id));
     return [...scelte.risorse, ...b.stop.filter((s) => s.risorsa_id != null && !note.has(s.risorsa_id)).map((s) => ({ id: s.risorsa_id!, nome: "una risorsa che non ha più" }))];
@@ -94,6 +125,7 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
                   onChange={(v) => passo(p.k, { abilita_id: v ? Number(v) : null })} />
                 <span className="rt-durata" title="Vuoto: finché ne trova e ne affronta una"><label className="xs muted" htmlFor={`${id}-d${p.k}`}>per</label>
                   <DurataCampo id={`${id}-d${p.k}`} valore={p.durata_s ?? null} placeholder="una" onChange={(s) => passo(p.k, { durata_s: s })} /></span>
+                <PetDelPasso n={i + 1} pet={p.pet} con={scelte.con} nomi={nomi} set={(pet) => passo(p.k, { pet })} />
               </>
             ) : <>
               <SceltaRicerca label={`Passo ${i + 1}: abilità`} vuota="Nessuna abilità" value={p.abilita_id == null ? "" : String(p.abilita_id)}
@@ -114,10 +146,21 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
         {scelte.prede.length > 0 && <button type="button" className="btn ghost xs rt-piu" disabled={b.passi.length >= 20} title="Cerca una preda in un terreno di caccia e ci combatte"
           onClick={() => set({ ...b, passi: [...b.passi.filter((p) => !vuoto(p)), passoNuovo({ terreno_id: NESSUNA, specie_id: NESSUNA })] })}>+ Caccia</button>}
       </fieldset>
+      {caccia && compagni.length > 0 && (
+        <fieldset className="rt-gruppo" disabled={disabled}>
+          <legend className="label" title="Chi è nel suo gruppo. A un altro giocatore si chiede; un PNG viene. Un compagno c'è se è allo stesso punto del tempo">Con chi caccia</legend>
+          <div className="row">{compagni.map((c) => (
+            <label key={c.portatore_id} className="lu-check small">
+              <input type="checkbox" checked={b.compagni.includes(c.portatore_id)}
+                onChange={(e) => set({ ...b, compagni: e.target.checked ? [...b.compagni, c.portatore_id] : b.compagni.filter((x) => x !== c.portatore_id) })} /> {c.nome}{c.png ? " (PNG)" : ""}
+            </label>
+          ))}</div>
+        </fieldset>
+      )}
       <fieldset className="rt-gruppo" disabled={disabled}>
         <legend className="label" title="Se una scatta, il resto del blocco è riposo">Si ferma se</legend>
-        {b.stop.length === 0 && <span className="xs muted">Nessuna condizione: va avanti fino alla fine del blocco.</span>}
-        {b.stop.length > 0 && b.passi.some((p) => p.specie_id != null) && <span className="xs muted">Se scatta mentre combatte, lo scontro continua al tavolo.</span>}
+        {b.stop.length === 0 && !conPet && <span className="xs muted">Nessuna condizione: va avanti fino alla fine del blocco.</span>}
+        {(b.stop.length > 0 || conPet) && caccia && <span className="xs muted">Se scatta mentre combatte, lo scontro continua al tavolo.</span>}
         {b.stop.map((s, i) => (
           <div key={s.k} className="row rt-stop">
             <select className="input" aria-label={`Condizione ${i + 1}: risorsa`} value={s.risorsa_id ?? ""}
@@ -132,6 +175,14 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
             <button type="button" className="btn ghost xs icon" aria-label={`Togli la condizione ${i + 1}`} onClick={() => set({ ...b, stop: b.stop.filter((x) => x.k !== s.k) })}>×</button>
           </div>
         ))}
+        {conPet && <>
+          <div className="row rt-stop"><span className="small">vanno giù</span>
+            <input className="input num rt-pct" inputMode="numeric" aria-label="Quanti pet a terra la fermano" placeholder="mai" value={b.petGiu} onChange={(e) => set({ ...b, petGiu: e.target.value })} />
+            <span className="small">pet</span></div>
+          <div className="row rt-stop"><span className="small">un pet scende sotto il</span>
+            <input className="input num rt-pct" inputMode="numeric" aria-label="Vita di un pet sotto cui si ferma" placeholder="mai" value={b.petPct} onChange={(e) => set({ ...b, petPct: e.target.value })} />
+            <span className="small">% della vita</span></div>
+        </>}
         {b.stop.length < Math.min(10, scelte.risorse.length) && <button type="button" className="btn ghost xs rt-piu" onClick={() => set({ ...b, stop: [...b.stop, stopNuovo()] })}>+ Condizione</button>}
       </fieldset>
     </div>
@@ -141,6 +192,7 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
 /** La routine proposta in una richiesta, a parole: i nomi vengono dalle scelte del PG. */
 export function RigheRoutine({ c, scelte }: { c: ContenutoRoutine; scelte: ScelteRoutine | null }) {
   if (!scelte) return <span className="small muted">Lettura della routine…</span>;
+  const ferma = [...c.stop.map((s) => `${scelte.risorse.find((r) => r.id === s.risorsa_id)?.nome ?? "una risorsa"} sotto il ${s.sotto_pct}%`), ...testoPetStop(c)];
   return <>
     <span className="small rq-pre"><span className="muted">Routine</span> {c.nome} · {scelte.contesti.find((x) => x.id === c.contesto_id)?.nome ?? "contesto archiviato"}</span>
     {c.passi.map((p, i) => (
@@ -148,8 +200,10 @@ export function RigheRoutine({ c, scelte }: { c: ContenutoRoutine; scelte: Scelt
         nomeIn(p.terreno_id != null ? scelte.mosse : scelte.abilita, p.abilita_id, "un'abilità che non può usare in una routine"),
         p.terreno_id != null ? `a caccia di ${nomeIn(scelte.prede, chiavePreda(p), "una preda in un terreno che non conosce")}` : "",
         p.oggetto_id != null ? `con ${nomeIn(scelte.oggetti, p.oggetto_id, "un oggetto che non porta con sé")}` : "",
+        p.pet?.length ? `con ${p.pet.map((x) => scelte.con.pet.find((y) => y.id === x)?.nome ?? "un pet che non ha più").join(", poi ")}` : "",
         p.durata_s != null ? `per ${durataBreve(p.durata_s)}` : ""].filter(Boolean).join(" ")}</span>
     ))}
-    {c.stop.length > 0 && <span className="small rq-pre"><span className="muted">Si ferma se</span> {c.stop.map((s) => `${scelte.risorse.find((r) => r.id === s.risorsa_id)?.nome ?? "una risorsa"} sotto il ${s.sotto_pct}%`).join(", ")}</span>}
+    {(c.compagni ?? []).length > 0 && <span className="small rq-pre"><span className="muted">Con chi caccia</span> {c.compagni.map((x) => scelte.con.compagni.find((y) => y.portatore_id === x)?.nome ?? "chi non è più nel gruppo").join(", ")}</span>}
+    {ferma.length > 0 && <span className="small rq-pre"><span className="muted">Si ferma se</span> {ferma.join(", ")}</span>}
   </>;
 }
