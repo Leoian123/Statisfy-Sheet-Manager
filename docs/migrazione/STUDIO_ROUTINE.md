@@ -274,3 +274,22 @@ una frontiera (D470); ogni PG ha il suo presente (D468). I numeri sono valori di
 5. **Come si divide ciò che si vince?** Al tavolo il Master sceglie fra EXP intera a ciascuno ed EXP divisa (D408); i pet non ne prendono da soli (D347). *Proposta:* in
    una routine l'EXP si divide fra i PG che combattono, se no cacciare in tanti rende sempre di più; il pet conta come il suo padrone; il bottino va a chi ha la routine.
    *Alternativa:* EXP intera a ciascuno. *Pezzo:* una regola del Master, «intera» o «divisa».
+
+## 11. Le trappole su una copia sola (27/12) — aperte
+
+Già deciso, e non si richiede: la trappola messa da qualcuno è uno status su quella copia, e la segue se passa di mano (D661, D703); uno status può concedere (D81);
+una concessione può valere mentre si studia e guardare il grado di chi legge (D703); chi se ne accorge lo dice la visione (D354, D703); chi cade resta a terra e
+decide il Master (D703). Quanto dura una trappola e se si consuma lo dice il suo status: non serve una regola.
+
+1. **Come arriva dal libro a chi lo legge?** *Proposta:* lo status sta sul libro e non fa male al libro; ciò che **concede** va a chi studia, indossa o ha quella copia. Una
+   sola regola, che vale anche per una spada maledetta. *Pezzi:* una copia può portare uno status; la concessione di uno status può dire «mentre lo si studia»,
+   «indossato», «posseduto», come quella di un oggetto. L'usura (D661) resta fuori: si appoggerà allo stesso pezzo.
+2. **Chi la mette?** *Proposta:* il Master a mano, e un personaggio con un'abilità che ha per bersaglio un oggetto che ha con sé. *Pezzo:* un bersaglio nuovo delle abilità,
+   «un oggetto», nell'elenco chiuso di chi si può colpire. *Alternativa:* per ora solo il Master, e il giocatore lo racconta.
+3. **Chi se ne accorge?** D372 dice che nessuna percezione scopre uno status nascosto: con quella regola una trappola nascosta la vedrebbe solo il Master.
+   *Proposta:* per gli status sugli oggetti si confrontano la Lettura di chi ha in mano il libro e la Furtività di chi l'ha messa, com'era in quel momento: se la
+   Lettura è pari o più alta, la vede prima di aprirlo. Se l'ha messa il Master a mano, scrive lui il numero, o niente per «non si vede». Precisa D372, che
+   resta com'è per gli status sulle persone. *Alternativa:* si vede solo con un'abilità apposta. *Pezzo:* un numero sullo status, «quanto è nascosto».
+4. **Quale copia si studia?** Oggi la routine dice «questo libro», non «questa copia». *Proposta:* il passo indica una copia che il personaggio ha; se la perde, la routine
+   si ferma e dice perché. Un libro che non ha (una biblioteca, un prestito) si studia ancora come oggi, senza trappole di qualcuno. *Pezzo:* la copia sul passo.
+
