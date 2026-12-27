@@ -50,6 +50,7 @@ from .. import portatore as PT
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
+from .. import studio_al_tavolo as SAT
 from .. import uso as USO
 from .. import risposte as RISP
 from ..accesso import ids_suoi
@@ -324,6 +325,8 @@ def pull(db: Session, state: dict) -> list[PM.Caricato]:
         PM.rileggi(db, state, c)
         cs.append(c)
     state["_tabelle"] = PM.fotografa_tabelle(db, cs)
+    for t in state["_tabelle"]:  # D719: anche ciò che ognuno ha aperto
+        t["studio"] = SAT.fotografa(db, SI.portatore(db, t["portatore"]))
     return cs
 
 
@@ -450,6 +453,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
             "pet": pet_dei_pg(db, state, mine),
             "oggetti": oggetti_da_scegliere(db, state, mine),
+            "studio": studio_di(db, state, mine, user.role == "master"),
             "improvvisati": improvvisati_in_attesa(db, s, mine, user.role == "master"),
             **({"result": result} if result is not None else {})}
 
@@ -525,6 +529,17 @@ def oggetti_da_scegliere(db: Session, state: dict, mine: list[str]) -> dict[str,
     return out
 
 
+def studio_di(db: Session, state: dict, mine: list[str], master: bool) -> dict[str, dict]:
+    """D719: per ogni PG di chi legge, che cosa ha aperto e che cosa può aprire: {cid: {pg_id, aperto, copie, abilita}}."""
+    out = {}
+    for k in mine:
+        cb = (state.get("combattenti") or {}).get(k) or {}
+        pg = _pg_di(db, cb)
+        if pg is not None and not cb.get("uscito"):
+            out[k] = SAT.scelte(db, pg, master=master)
+    return out
+
+
 def _sull_oggetto(db: Session, state: dict, attore: str, abilita: str | None, oggetto: int | None,
                   cs: list[PM.Caricato]) -> dict:
     """La copia su cui si usa l'abilità, come nel gesto (`gesto.sull_oggetto`)."""
@@ -568,6 +583,7 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
         mossi = tempo.ha_vissuto(db, [c.portatore for c in (caricati if caricati is not None
                                                             else PM.caricati_di(db, state))
                                       if PT.e_portatore(c.portatore)], passati)
+    SAT.nello_scontro(db, [c.portatore for c in PM.caricati_di(db, state)], passati)  # D719
     if before is not None:
         hist = list(s.history or [])
         voce = {"stato": before, "tabelle": tabelle} if tabelle is not None else {"stato": before}
@@ -1524,6 +1540,9 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     push(db, state, user.id, ripristino=tabelle is not None)
     staccate = set((s.state or {}).get("staccate") or []) - set(state.get("staccate") or [])
     PM.ripristina_tabelle(db, tabelle or [], staccate)
+    for t in tabelle or []:
+        if t.get("studio") is not None and (p := SI.portatore(db, t["portatore"])) is not None:
+            SAT.ripristina(db, p, t["studio"])
     creature.togli_estranei(db, s.id, {c["creatura_id"] for c in state["combattenti"].values()
                                        if c.get("creatura_id") is not None})
     USO.annulla(db, s.id, state.get("usi_abilita") or [])  # gli usi registrati dopo non sono mai avvenuti
@@ -1669,6 +1688,69 @@ def withdraw_pet(sid: int, data: RitiraIn, user: User = Depends(current_user), d
     _engine(E.ritira_pet, state, data.padrone, data.cid, costo=turno and (not master or bonus > 0))
     _commit(db, s, state, before, user.id, caricati)
     return out(s, user, db)
+
+
+class ApreIn(VersionIn, SAT.ApreCorpo):
+    """D719: che cosa apre chi combatte: una sua copia (`copia_id`) o, solo il Master, un oggetto non suo (`oggetto_id`)."""
+    cid: str = Field(max_length=40)
+
+
+class ChiudeIn(VersionIn):
+    cid: str = Field(max_length=40)
+
+
+def _studio(db: Session, sid: int, data: VersionIn, user: User, gesto: Callable[[Character, bool], str], *, costa: bool) -> dict:
+    """Un PG apre o chiude ciò che studia, nel suo turno; il Master quando vuole, e fuori dal turno senza costo. `gesto` lo fa sulle
+    tabelle e dice la riga del registro."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    state, master = copy.deepcopy(s.state), user.role == "master"
+    pg = _pg_di(db, (state.get("combattenti") or {}).get(data.cid))
+    if pg is None:
+        raise HTTPException(404, "Non è un PG di questo scontro.")
+    turno = (E.current(state) or {}).get("id") == data.cid
+    if not master:
+        _owns(state, user, db, data.cid)
+        if not turno:
+            raise HTTPException(409, f"{pg.name} lo fa solo nel suo turno.")
+    if state.get("in_attesa"):
+        raise HTTPException(409, "C'è una reazione in sospeso: risolvila prima.")
+    before = copy.deepcopy(s.state)
+    cs = pull(db, state)
+    try:
+        riga = gesto(pg, master)
+    except SAT.StudioNonValido as e:
+        raise HTTPException(422, str(e)) from None
+    costo = costa and turno and (not master or int((state["combattenti"][data.cid].get("azioni") or {}).get("principale", 0)) > 0)
+    _engine(E.spende_azione, state, data.cid, riga, costo=costo)
+    for c in cs:  # ciò che l'oggetto concede vale da subito
+        if c.cid == data.cid:
+            PM.rileggi(db, state, c)
+    _commit(db, s, state, before, user.id, cs)
+    return out(s, user, db)
+
+
+@router.post("/{sid}/studio/apri", responses=RISP.forma(RISP.Battle))
+def apre(sid: int, data: ApreIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Aprire un oggetto per studiarlo costa l'azione** (D719). Da lì in poi vale ciò che fa a chi lo studia."""
+    def gesto(pg: Character, master: bool) -> str:
+        if data.copia_id is None and not master:
+            raise SAT.StudioNonValido("Un oggetto non suo lo apre il Master.")
+        SAT.apri(db, pg, copia_id=data.copia_id, oggetto_id=data.oggetto_id, abilita_id=data.abilita_id)
+        return f"apre «{SAT.api(db, pg, master=master)['oggetto']}» e comincia a studiarlo."
+    return _studio(db, sid, data, user, gesto, costa=True)
+
+
+@router.post("/{sid}/studio/chiudi", responses=RISP.forma(RISP.Battle))
+def smette(sid: int, data: ChiudeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Chiuderlo è gratis** (D719), se niente lo trattiene; il Master può sempre."""
+    def gesto(pg: Character, master: bool) -> str:
+        aperto = SAT.api(db, pg, master=master)
+        SAT.chiudi(db, pg, forza=master)
+        return f"chiude «{aperto['oggetto']}»."
+    return _studio(db, sid, data, user, gesto, costa=False)
 
 
 @router.post("/{sid}/mantenuti/smetti", responses=RISP.forma(RISP.Battle))

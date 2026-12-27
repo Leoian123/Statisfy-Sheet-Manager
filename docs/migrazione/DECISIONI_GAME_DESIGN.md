@@ -7450,6 +7450,8 @@ tutte e tre». Precisa D667 e D684.
 
 ## D702 — Quanto si capisce di un libro
 
+> **Precisata da D719.** I punti si propongono anche a chi studia al tavolo.
+
 L'autore (27/12), alla proposta di contare solo le ripetizioni: «Più che una formula dovremmo capire cosa contiene il libro, quanto sia semplice progredire nella
 sua compressione in relazione al grado pregresso dell'abilità del giocatore, dalla sua intelligenza, da eventuali talenti o passive che aumentano la comprensione di
 un libro. Di contro un libro può essere ermetico, difficile da comprendere». Approvata la proposta che segue. Precisa D381 e D699.
@@ -7466,6 +7468,8 @@ un libro. Di contro un libro può essere ermetico, difficile da comprendere». A
 ## D703 — Le trappole nei libri, e chi cade durante una routine
 
 > **Precisata da D714.** La trappola messa da qualcuno sta su una copia sola.
+>
+> **Precisata da D719.** Vale anche per chi studia al tavolo, fuori da una routine.
 
 L'autore (27/12): un libro può avere «alla base delle trappole settate da qualcun altro. Che ne so una roba del tipo: "Se leggi questo libro e hai la sfera
 dell'Anima inferiore a V, allora subisci 1,5% di danno puro alla vita per secondo di lettura"». Sul fatto che uccide in poco più di un minuto: «E' una trappola mica una
@@ -7638,6 +7642,8 @@ e D696.
 > **Precisata da D715.** Uno status su un oggetto segue le regole di ogni status, e un'abilità su un oggetto si usa anche in uno scontro.
 >
 > **Precisata da D716.** L'usura agisce sull'oggetto: è l'eccezione.
+>
+> **Precisata da D719.** Studia quella copia anche chi la apre al tavolo.
 
 L'autore (27/12), sulle quattro proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §11: «Vanno bene tutte». Precisa D372, D661 e D703.
 
@@ -7716,3 +7722,19 @@ L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D645
 - **Una versione nasce lavorando.** Chi ha la ricetta sceglie che cosa migliorare e che cosa peggiorare, poi fa l'oggetto a mano. Se riesce la versione è sua, senza
   chiedere al Master, e può usarla, insegnarla e venderla come l'altra; se va male perde i materiali, e la ricetta di prima resta.
 - **Una voce si sposta al massimo di due passi dall'originale.** Per migliorare senza peggiorare niente serve una scoperta: un progetto nuovo, da proporre al Master.
+
+---
+
+## D719 — Studiare al tavolo: il libro resta aperto
+
+L'autore (27/12), sui sette punti proposti: «Sì, tutti e sette». Precisa D702, D703 e D714, che valevano solo dentro una routine.
+
+- **Il giocatore apre un oggetto fra le sue cose**, e se vuole dice quale abilità ci studia. Uno alla volta. Un libro non suo glielo apre il Master.
+- **Finché è aperto vale tutto ciò che l'oggetto fa a chi lo studia**: le trappole scritte sul libro, quelle messe su quella copia, e anche gli effetti buoni.
+- **Conta tutto il tempo che passa**, fuori e dentro uno scontro. Quando fa passare il tempo il Master vede chi ha un libro aperto e può chiuderglielo, per
+  esempio prima di una notte di sonno.
+- **Al primo danno il tempo si ferma per tutti**, e chi legge decide se chiudere. Se continua, per quella trappola il tempo non si ferma più.
+- **Se la trappola trattiene, il giocatore non può chiudere.** Lo chiude il Master, o finisce quando finisce lo status.
+- **Quando chiude, al Master arriva la proposta dei punti**, dal tempo che ha letto e da quanto ne ha capito, come nelle routine. Chi arriva a zero punti vita cade, e il
+  libro si chiude lì.
+- **In uno scontro aprire costa l'azione**, come usare un oggetto; chiudere è gratis.

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from .. import portatore as PT
 from .. import gruppi, inneschi, presenti, risorse, rules, tempo
 from .. import status_istanze as SI
+from .. import studio_al_tavolo as SAT
 from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
@@ -123,7 +124,7 @@ def contesti(db: Session = Depends(get_db)):
     chi, origine = proposti_al_tavolo(db)
     return {"contesti": out, "turno_secondi": rules.turno_secondi(),
             "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None,
-            "portatori_proposti": [portatore_out(p) for p in chi],
+            "portatori_proposti": [portatore_out(p) for p in chi], "studiano": SAT.aperti(db),
             "proposti": [p.id for p in chi if isinstance(p, Character)], "proposti_origine": origine}
 
 
@@ -186,7 +187,8 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     abilità o le cariche tornate pronte (`pronte`, D39, D166), e le righe di registro che hanno scritto gli inneschi
     delle passive (`registro`, D214). `inneschi` = gli inneschi (D358) scattati in questo passo, che aspettano il
     Master: [{id, azione, scatti, avviso}]. `fermi` = i PG scelti che non hanno vissuto il tempo perché fermi nel
-    tempo (D471): [{tipo, id, nome}]. Il presente di ogni PG che lo vive avanza di `secondi` (D469).
+    tempo (D471): [{tipo, id, nome}]. `secondi` = quanti ne sono passati davvero: meno di quelli chiesti se `fermata`
+    (D719: ciò che un PG sta studiando l'ha colpito per la prima volta). Il presente di ogni PG che lo vive avanza di `secondi` (D469).
     La risposta è per il Master e nomina tutto; la riga nel registro del PG, che legge anche il giocatore, non nomina
     gli status nascosti (D53)."""
     if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):
@@ -197,15 +199,15 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     fe = presenti.fermi(db)  # D471: chi è fermo nel tempo non vive questo tempo
     fermi = [portatore_out(p) for p in chi if isinstance(p, Character) and p.id in fe]
     try:
-        esiti = tempo.avanza_tempo(db, chi, data.secondi, data.contesto_id)
+        esiti, passati, fermata = SAT.passa(db, chi, data.secondi, data.contesto_id)  # D719: si ferma al primo danno di ciò che si studia
         # D261: è il tempo del tavolo; D268: il Master può farlo passare solo per chi ha scelto
-        ora = tempo.avanza_orologio(db, data.secondi) if data.muove_orologio else tempo.ora_di_gioco(db)
+        ora = tempo.avanza_orologio(db, passati) if data.muove_orologio else tempo.ora_di_gioco(db)
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
-    out = [racconta(e, f"Passano {durata(data.secondi)} ({nome})") for e in esiti]
+    out = [racconta(e, f"Passano {durata(passati)} ({nome})") for e in esiti]
     scattati = inneschi.nuovi_scatti(db, prima)
     db.commit()
-    return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out,
+    return {"secondi": passati, "fermata": fermata, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out,
             "ora_gioco": ora, "inneschi": scattati, "fermi": fermi}
 
 

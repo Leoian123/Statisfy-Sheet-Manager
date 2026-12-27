@@ -109,8 +109,8 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int,
     """Rigenerazione e status di chi ha addosso un danno o una cura a turno (D48), intrecciati nel tempo. None se il
     portatore non ne ha: allora le due reazioni si applicano una dopo l'altra, come sempre.
     Con `fermati` (D703) il tempo si ferma al primo scatto dopo il quale è vero.
-    Ritorna {"rigenerazione": …, "durata_status": …}, nella stessa forma delle due reazioni, e `secondi`: quanti ne
-    sono passati."""
+    Ritorna {"rigenerazione": …, "durata_status": …}, nella stessa forma delle due reazioni, `secondi`: quanti ne
+    sono passati, e `caduto_s` (D719): dopo quanti è arrivato a zero punti vita la prima volta, o None."""
     sc = status_istanze.scorrere(db, p)
     if sc is None:
         return None
@@ -122,6 +122,7 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int,
     turno = rules.turno_secondi()
     visto: tuple | None = None  # (momento, situazione, rigenerato fin lì, scatti fin lì) all'ultimo scatto
     t = giri = 0
+    caduto: int | None = None
     while t < secondi:
         prossimo = sc.prossimo()
         pezzo = min(secondi - t, prossimo) if prossimo is not None else secondi - t
@@ -133,6 +134,8 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int,
         for k, g in regen.items():
             g["value"] = valori.get(k, g["value"])
         t += pezzo
+        if caduto is None and valori.get("hp", 1) <= 0:
+            caduto = t
         if prossimo is None or pezzo < prossimo:
             continue  # nessuno scatto in questo pezzo (era l'ultimo)
         if fermati is not None and fermati(valori, sc.cb["status"]):
@@ -165,7 +168,12 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int,
     if cambiati:
         risorse.scrivi(p, cambiati, ri)
     return {"rigenerazione": {k: {**g, "gain": rules.clean(g["gain"])} for k, g in regen.items()},
-            "durata_status": sc.salva(), "secondi": t}
+            "durata_status": sc.salva(), "secondi": t, "caduto_s": caduto}
+
+
+# D719: chi reagisce dopo che il tempo è passato per un portatore e i suoi esiti sono scritti: `fn(db, portatore, secondi, esito,
+# caduto)`, con `caduto` = dopo quanti secondi è arrivato a zero punti vita, o None
+DOPO: list[Callable] = []
 
 
 def registra(nome: str, fn: Callable) -> None:
@@ -331,6 +339,8 @@ def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int, fermat
         esito: dict = {"portatore": p, **({"secondi": passati} if fermati is not None else {})}
         for nome, fn in REAZIONI:
             esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), passati, contesto_id)
+        for fn in DOPO:
+            fn(db, p, passati, esito, intreccio.get("caduto_s"))
         testimoni.segue(db, p)
         out.append(esito)
     return out

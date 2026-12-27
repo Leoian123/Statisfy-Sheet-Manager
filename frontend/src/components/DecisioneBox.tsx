@@ -31,6 +31,7 @@ import type { SceltaOpere } from "../lib/alPosto";
 import { AlPosto } from "./offerte/AlPosto";
 import "../styles/offerte.css";
 import { InlineError } from "./Status";
+import { testoLetto } from "../lib/studio";
 import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti";
 import { erroreRamo, righeRamo } from "../lib/fonti";
 import { regolaTesto } from "../lib/vocabolari";
@@ -41,14 +42,14 @@ import { bozzaRoutine, corpoRoutine, testoFonti, type BozzaRoutine, type Contenu
 import { ModuloRoutine, RigheRoutine, useScelteRoutine } from "./routine/ModuloRoutine";
 
 /** D541, D712: il contenuto di una richiesta «progresso_routine» (app/progresso_proposto.py, ContenutoProgresso); `lavori` = i lavori
-    da artigiano da cui viene, vuoto = le routine di un salto. */
-type ContenutoProgresso = { pg_id: number; da: number; a: number; lavori?: number[];
+    da artigiano da cui viene; `studio_s` = i secondi di studio al tavolo (D719); vuoti = le routine di un salto. */
+type ContenutoProgresso = { pg_id: number; da: number; a: number; lavori?: number[]; studio_s?: number | null;
   righe: { istanza_id: number; abilita_id: number; nome?: string; usi: number; punti: number | null;
     fonti?: { oggetto_id: number; nome: string; grado_max: number | null; capito?: number | null }[] }[] };
 
-/** Quanto si è usata un'abilità: i passaggi di un lavoro, o le volte in una routine. */
-const quantoUsata = (c: Pick<ContenutoProgresso, "lavori">, n: number) =>
-  c.lavori?.length ? `${n} ${n === 1 ? "passaggio" : "passaggi"}` : n === 1 ? "usata una volta" : `usata ${n} volte`;
+/** Quanto si è usata un'abilità: il tempo di studio, i passaggi di un lavoro, o le volte in una routine. */
+const quantoUsata = (c: Pick<ContenutoProgresso, "lavori" | "studio_s">, n: number) =>
+  c.studio_s ? `studiata per ${testoLetto(c.studio_s)}` : c.lavori?.length ? `${n} ${n === 1 ? "passaggio" : "passaggi"}` : n === 1 ? "usata una volta" : `usata ${n} volte`;
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 

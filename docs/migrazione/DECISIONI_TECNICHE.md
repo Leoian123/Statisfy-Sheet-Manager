@@ -4382,3 +4382,25 @@ Realizza **D718**, con D660, D665, D666 e D671; usa D6, D119, D644, D682, D688, 
   vietarlo nella prova, che per chi non è maestro diventerebbe quasi sempre impossibile. Costo del cambio: un controllo in `app/lavoro.py`.
 - **Il Master conferma l'opera della prova come ogni lavoro a mano** (D664); la versione non è una richiesta a parte.
 - *Test.* `tests/test_d718_smontare.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
+## D719-T — Il libro aperto
+
+Realizza **D719**; usa D66, D228, D354, D469, D702-T, D703-T, D714-T, D716-T. Revisione `0181`: `libro_aperto` (una riga per portatore: l'oggetto, la copia, l'abilità, i secondi letti) e
+`libro_aperto_colpo` (gli status che l'hanno già colpito).
+
+- **Aperto vale come il passo di una routine**: ciò che l'oggetto concede «mentre lo si studia» arriva dalle stesse funzioni (`oggetti`, `status_copia`), quindi agisce da sé anche nei round. In una
+  routine comanda il passo, non il libro aperto.
+- **Dove il tempo si ferma si calcola prima di farlo passare**: il prossimo danno a turno che viene dall'oggetto aperto o da uno status su quella copia, e che non ha ancora colpito. Vale per «Il tempo
+  passa» e per il riposo del gruppo; l'orologio del mondo si muove di quanto è passato davvero. Un riposo interrotto non toglie gli status che un riposo toglie.
+- **La caduta conta dal primo istante a zero punti vita**, anche se poi ne recupera: il tempo dopo non è studio.
+- **La proposta è la richiesta di sempre** (`progresso_routine`), con i secondi di studio (`studio_s`). Se i punti sono zero non nasce; se l'oggetto non dice quanto è difficile, li scrive il Master.
+- **Chi ha un oggetto aperto non lavora, non salta avanti nel tempo e non si unisce a chi è avanti**: prima lo chiude. Quel tempo lo vivrebbe altrove.
+- **Chi non ha più quella copia ha smesso di studiarla.** Darla via è quindi una via d'uscita anche quando la trappola trattiene. **Da confermare**: l'alternativa è vietare di dare o buttare la copia
+  finché trattiene. Costo del cambio: un controllo in `app/oggetti.py`.
+- **Un danno che non è uno status** (una passiva con un danno a turno) agisce ma non ferma il tempo: una trappola si scrive come status (D703).
+- **«Annulla» di uno scontro** rimette il libro com'era, con il tempo letto, e ritira la proposta nata chiudendolo se il Master non l'ha ancora decisa.
+- **Il giocatore non vede di essere trattenuto**: lo scopre provando a chiudere (D354).
+- *Rotte.* `/api/characters/{id}/studio`; in uno scontro `/api/scontri/{id}/studio/apri` e `/chiudi`. *Codice.* `app/studio_al_tavolo.py`, `app/libro_aperto.py`.
+- *Test.* `tests/test_d719_studiare_al_tavolo.py`, `frontend/tests/d719.test.ts`.

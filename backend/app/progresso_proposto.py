@@ -1,5 +1,6 @@
 """**Il progresso proposto al Master** (D66, D381): una richiesta con le abilità usate e i punti di ciascuna, che il Master cambia e
-accetta in blocco. La aprono il recupero a forfait (app/recupero.py, D541) e i lavori da artigiano (app/lavoro.py, D712).
+accetta in blocco. La aprono il recupero a forfait (app/recupero.py, D541), i lavori da artigiano (app/lavoro.py, D712) e
+lo studio al tavolo (app/studio_al_tavolo.py, D719).
 
 Quella dei lavori è **una sola aperta per personaggio**: ogni lavoro finito ci si aggiunge, finché il Master non decide; il primo
 dopo ne apre un'altra. Nessuna funzione fa `commit`.
@@ -40,13 +41,14 @@ class RigaProgresso(BaseModel):
 class ContenutoProgresso(BaseModel):
     """Per ogni abilità le volte che il PG l'ha usata, da un'ora all'altra. I punti di ciò che ha studiato (D702) e lavorato (D712)
     li propone il programma; il Master li cambia, scrive gli altri e accetta in blocco. `lavori` = i lavori da artigiano da cui
-    viene; vuoto = le routine di un salto."""
+    viene; `studio_s` = i secondi di studio al tavolo (D719); vuoti tutti e due = le routine di un salto."""
     model_config = ConfigDict(extra="forbid")
     pg_id: int
     da: int
     a: int
     righe: list[RigaProgresso] = Field(min_length=1, max_length=200)
     lavori: list[int] = Field(default_factory=list, max_length=2000)
+    studio_s: int | None = Field(None, ge=1)
 
 
 def _esegui_progresso(db: Session, tk: Ticket, c: ContenutoProgresso) -> dict:
@@ -65,7 +67,7 @@ def _esegui_progresso(db: Session, tk: Ticket, c: ContenutoProgresso) -> dict:
     return {"avanzamenti": out}
 
 
-def _master(db: Session) -> int | None:
+def autore(db: Session) -> int | None:
     """A chi si intesta: il Master che agisce (D151), o il primo."""
     return decisioni.master_che_agisce(db) or db.scalar(select(User.id).where(User.role == "master").order_by(User.id))
 
@@ -85,9 +87,9 @@ def in_attesa(db: Session, pg: Character) -> dict[int, float]:
 def dal_lavoro(db: Session, pg: Character, lavoro: Lavoro, righe: dict[int, tuple[int, float]]) -> Ticket | None:
     """Propone ciò che un lavoro ha insegnato (D712): `righe` = {istanza: (passaggi, punti)}. Si aggiunge alla richiesta aperta;
     se lì i punti di un'abilità non ci stanno più ne apre un'altra, e non se ne perde nessuno (D88)."""
-    autore = _master(db)
+    chi = autore(db)
     righe = {i: (n, p) for i, (n, p) in righe.items() if p > 0 and n > 0}
-    if not righe or autore is None:
+    if not righe or chi is None:
         return None
     tk, gia = _dei_lavori(db, pg), in_attesa(db, pg)
     if any(gia.get(i, 0) + p > PUNTI_MAX for i, (_, p) in righe.items()):
@@ -107,7 +109,7 @@ def dal_lavoro(db: Session, pg: Character, lavoro: Lavoro, righe: dict[int, tupl
     testo = (f"Che cosa hanno insegnato a {pg.name} i lavori finiti ({len(lavori)}). I punti sono una proposta, dalla fatica che ci ha "
              "messo: il Master li accetta così, o li cambia. Finché non decide, i prossimi lavori si aggiungono qui.")
     if tk is None:
-        return decisioni.proponi(db, TIPO, c, autore_tipo="sistema", autore_id=autore, titolo=f"Progresso dai lavori: {pg.name}",
+        return decisioni.proponi(db, TIPO, c, autore_tipo="sistema", autore_id=chi, titolo=f"Progresso dai lavori: {pg.name}",
                                  testo=testo, char_id=pg.id, destinatario_id=pg.owner_id)
     tk.contenuto, tk.body = c, testo
     db.flush()

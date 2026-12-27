@@ -37,6 +37,7 @@ from datetime import datetime, timezone
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from . import libro_aperto as LA
 from . import portatore as PT
 from . import memo, regole, rules
 from .mech import CD_SECONDI
@@ -224,8 +225,9 @@ def allinea_al_gruppo(db: Session, nome: str, restano: list, entrano: list) -> l
                                             ". Resta dov'è: decide il Master (fermarlo, o portare avanti il gruppo)."})
             continue
         riposo = risorse.contesto_riposo(db)
-        if pg.id in fe or riposo is None:
-            perche = "è fermo nel tempo" if pg.id in fe else "manca il contesto del riposo"
+        aperto = LA.riga(db, pg.portatore_id) is not None  # D719: riposando non si studia
+        if pg.id in fe or riposo is None or aperto:
+            perche = "è fermo nel tempo" if pg.id in fe else "ha un oggetto aperto" if aperto else "manca il contesto del riposo"
             avvisi.append({**base, "testo": f"«{nome}»: {pg.name} è indietro rispetto al gruppo di "
                                             f"{_durata(gruppo - t)} ma {perche}: resta dov'è. Decide il Master."})
             continue

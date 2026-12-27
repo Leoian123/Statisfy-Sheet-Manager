@@ -849,6 +849,10 @@ export interface components {
             oggetti?: {
                 [key: string]: components["schemas"]["CopiaDi"][];
             };
+            /** @description D719: per id del combattente, che cosa ha aperto e che cosa può aprire */
+            studio: {
+                [key: string]: components["schemas"]["StudioScelte"];
+            };
             /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
             improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
         };
@@ -7451,6 +7455,8 @@ export interface components {
         RestEsito: {
             rested: components["schemas"]["RestEsitoRested"][];
             secondi: number;
+            /** @description D719: perché il riposo è stato interrotto */
+            fermata: components["schemas"]["TempoFermato"] | null;
             contesto: components["schemas"]["Breve"];
             personaggi: components["schemas"]["RestEsitoPersonaggi"][];
         };
@@ -8286,6 +8292,10 @@ export interface components {
             /** @description D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una). */
             oggetti?: {
                 [key: string]: components["schemas"]["CopiaDi"][];
+            };
+            /** @description D719: per id del combattente, che cosa ha aperto e che cosa può aprire */
+            studio: {
+                [key: string]: components["schemas"]["StudioScelte"];
             };
             /** @description D543: le richieste di incantesimo improvvisato aperte in questo scontro che chi legge vede (il Master tutte, un giocatore le sue). */
             improvvisati?: components["schemas"]["ImprovvisatoInAttesa"][];
@@ -9134,6 +9144,40 @@ export interface components {
             eredita_id?: number | null;
             preset_id?: number | null;
         };
+        /** @description Ciò che qualcuno ha aperto e sta studiando. */
+        StudioAperto: {
+            portatore: components["schemas"]["PortatoreTempo"];
+            oggetto_id: number;
+            oggetto: string;
+            /** @description la copia sua; vuota = un oggetto non suo */
+            copia_id: number | null;
+            /** @description che cosa ci studia; vuota = legge e basta */
+            abilita_id: number | null;
+            abilita: string | null;
+            /** @description i secondi di gioco passati da quando è aperto */
+            letto_s: number;
+            /** @description solo per il Master: qualcosa non lo lascia chiudere */
+            trattenuto: boolean;
+            /** @description D702: quanta parte ne capisce, in %; vuoto se l'oggetto non lo dice */
+            capito: number | null;
+            /** @description D699: perché l'oggetto non gli insegna più niente */
+            finito: string | null;
+        };
+        StudioEsito: {
+            pg_id: number;
+            aperto: components["schemas"]["StudioAperto"] | null;
+            copie: components["schemas"]["CopiaDi"][];
+            /** @description le sue abilità che salgono di grado */
+            abilita: components["schemas"]["Breve"][];
+            note: string[];
+        };
+        StudioScelte: {
+            pg_id: number;
+            aperto: components["schemas"]["StudioAperto"] | null;
+            copie: components["schemas"]["CopiaDi"][];
+            /** @description le sue abilità che salgono di grado */
+            abilita: components["schemas"]["Breve"][];
+        };
         Successione: {
             seggio_id: number;
             seggio: string;
@@ -9221,6 +9265,8 @@ export interface components {
             inneschi?: components["schemas"]["TempoEsitoInneschi"][];
             ora_gioco?: number;
             fermi: components["schemas"]["EntitaNome"][];
+            /** @description D719: perché ne sono passati meno di quelli chiesti */
+            fermata: components["schemas"]["TempoFermato"] | null;
         };
         TempoContestiEsito: {
             contesti: components["schemas"]["Contesto"][];
@@ -9228,6 +9274,8 @@ export interface components {
             riposo?: components["schemas"]["TempoContestiEsitoRiposo"] | null;
             proposti?: number[];
             portatori_proposti?: components["schemas"]["PortatoreTempo"][];
+            /** @description D719: chi ha un oggetto aperto, per cui questo tempo conta come studio */
+            studiano: components["schemas"]["StudioAperto"][];
             /**
              * @description D510: da dove vengono i proposti: la sessione dice chi è al tavolo, oppure chi conta nel tempo (D470)
              * @enum {string}
@@ -9268,6 +9316,12 @@ export interface components {
             scatti: number;
             hp: number;
             nascosto: boolean;
+        };
+        /** @description D719: il tempo si è fermato al primo danno di ciò che qualcuno sta studiando. */
+        TempoFermato: {
+            secondi_chiesti: number;
+            chi: string[];
+            testo: string;
         };
         TempoOrologioScrittoEsito: {
             ora_gioco: number;

@@ -4691,6 +4691,34 @@ class RoutinePasso(Base):
                                                         passive_deletes=True)
 
 
+class LibroAperto(Base):
+    """**L'oggetto che un portatore ha aperto e sta studiando al tavolo** (D719, revisione 0181): al più uno. `sua_copia` e `copia_id`
+    come in un passo di una routine (D714): se la copia non c'è più lo studio finisce. `abilita_id` = ciò che ci studia (vuota: lo
+    legge e basta). `letto_s` = i secondi di gioco passati da quando è aperto, da cui vengono i punti proposti (D702). `da_ora` =
+    l'ora in cui l'ha aperto. Lo scrive solo app/studio_al_tavolo.py."""
+    __tablename__ = "libro_aperto"
+    __table_args__ = (
+        CheckConstraint("sua_copia OR copia_id IS NULL", name="sua_copia"),
+        CheckConstraint("letto_s >= 0", name="letto_s"),
+        CheckConstraint("da_ora >= 0", name="da_ora"))
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    copia_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    sua_copia: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    letto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    da_ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    colpi: Mapped[list["LibroApertoColpo"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+
+
+class LibroApertoColpo(Base):
+    """Gli status dell'oggetto aperto che hanno già colpito chi lo studia (D719): per loro il tempo non si ferma più."""
+    __tablename__ = "libro_aperto_colpo"
+    portatore_id: Mapped[int] = mapped_column(ForeignKey("libro_aperto.portatore_id", ondelete="CASCADE"), primary_key=True)
+    status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), primary_key=True, index=True)
+
+
 class RoutinePassoPet(Base):
     """I pet che il PG porta a caccia in un passo (D711, revisione 0174), nell'ordine in cui li chiama: se uno va giù entra il
     successivo."""

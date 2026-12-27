@@ -116,6 +116,16 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Una trappola può stare su una copia sola**: è uno status messo su quella copia (vedi [oggetti](oggetti.md)), e colpisce solo chi studia quella (D714). — test: `test_d714_status_su_una_copia.py::test_la_trappola_su_una_copia_colpisce_solo_chi_studia_quella`
 - **Il passo dice quale copia si studia**, fra quelle che il personaggio ha. Se non ce l'ha più la routine si ferma e dice perché. Un libro non suo si studia lo stesso, senza le trappole messe da qualcuno (D714). — test: `test_d714_status_su_una_copia.py::test_la_routine_si_ferma_se_la_copia_non_c_e_piu`, `::test_scegliere_un_altra_copia_rimette_la_routine_in_approvazione`
 
+## Studiare al tavolo
+
+- **Un oggetto si apre e resta aperto** finché non lo si chiude: uno alla volta, fra le proprie cose, scegliendo se si vuole che cosa ci si studia. Un oggetto non suo glielo apre il Master (D719). — test: `test_d719_studiare_al_tavolo.py::test_il_giocatore_apre_il_suo_libro_e_chiudendolo_propone_i_punti`, `::test_solo_il_master_apre_cio_che_non_e_suo`
+- **Finché è aperto vale ciò che fa a chi lo studia**, comprese le trappole messe su quella copia, anche mentre la si sta leggendo (D714, D719). — test: `test_d719_studiare_al_tavolo.py::test_la_trappola_su_una_copia_vale_per_chi_apre_quella_e_finisce_se_la_perde`, `::test_messo_mentre_legge_vale_da_subito`
+- **Al primo danno il tempo si ferma per tutti**, una volta sola per ogni trappola (D719). — test: `test_d719_studiare_al_tavolo.py::test_al_primo_danno_il_tempo_si_ferma_per_tutti_una_volta_sola`, `::test_anche_il_riposo_del_gruppo_si_ferma`
+- **Se la trappola trattiene, lo chiude solo il Master** (D703, D719). — test: `test_d719_studiare_al_tavolo.py::test_se_trattiene_lo_chiude_solo_il_master`
+- **Chiudendolo, il programma propone i punti al Master** dal tempo letto; chi arriva a zero punti vita cade, e il libro si chiude lì (D702, D719). — test: `test_d719_studiare_al_tavolo.py::test_chi_cade_ha_finito_di_leggere`
+- **In uno scontro aprire costa l'azione e chiudere è gratis**; la trappola agisce nei turni (D719). — test: `test_d719_studiare_al_tavolo.py::test_in_uno_scontro_aprire_costa_l_azione_e_la_trappola_agisce_nei_turni`, `::test_in_uno_scontro_senza_azione_non_si_apre_e_chi_cade_smette`
+- **Con un oggetto aperto non si salta avanti nel tempo e non si lavora**: prima lo si chiude (D719). — test: `test_d719_studiare_al_tavolo.py::test_con_un_libro_aperto_non_si_salta_nel_tempo`, `::test_con_un_libro_aperto_non_si_lavora`
+
 ## Chi cade durante una routine
 
 - **Chi arriva a zero punti vita resta a terra a quell'ora**, qualunque cosa l'abbia fatto cadere: il salto si ferma lì, e i giorni dopo non si vivono (D703). — test: `test_d703_trappole.py::test_la_trappola_uccide_chi_non_ha_il_grado_e_il_salto_si_ferma_li`, `::test_cade_anche_per_un_veleno_e_uno_status_nascosto_lo_legge_solo_il_master`
@@ -130,4 +140,3 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 
 - **Il viaggio di andata e di ritorno verso il terreno** (D709): oggi non costa niente, perché il programma non sa dove si trova un personaggio. Il calcolo dalle distanze fra i luoghi c'è già e aspetta la mappa. — test: `test_d706_prede.py::test_il_viaggio_verso_il_terreno_viene_dalle_distanze_dei_luoghi`
 - **L'ecosistema dei terreni di caccia** (D710): i terreni che si influenzano fra loro e cambiano il territorio. Arriva con la mappa; fino ad allora chi compone un branco lo scrive il Master.
-- **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.

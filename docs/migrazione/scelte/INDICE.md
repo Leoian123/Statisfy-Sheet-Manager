@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6102: il prossimo comincia da 6103), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6117: il prossimo comincia da 6118), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -159,6 +159,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6086–6096 | 11 | Usura, riparazione e raccolta (D716) (6086–6096) | [6086_usura_riparazione_e_raccolta.md](6086_usura_riparazione_e_raccolta.md) |
 | 6097–6102 | 6 | Scoprire le routine (D717) (6097–6102) | [6097_scoprire_le_routine.md](6097_scoprire_le_routine.md) |
 | 6103–6111 | 9 | Smontare e le versioni di una ricetta (D718) (6103–6111) | [6103_smontare_e_versioni.md](6103_smontare_e_versioni.md) |
+| 6112–6117 | 6 | Studiare al tavolo (D719) (6112–6117) | [6112_studiare_al_tavolo.md](6112_studiare_al_tavolo.md) |
 
 ## I blocchi scritti solo nei file di passo
 

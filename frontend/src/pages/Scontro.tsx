@@ -195,6 +195,7 @@ export function Scontro() {
             run(() => (chiama ? battleApi.chiamaPet(b.id, b.version, actor.id, esemplareId, oltre)
               : battleApi.ritiraPet(b.id, b.version, actor.id, cid ?? "")));
           }}
+          onStudio={(corpo) => { if (actor) run(() => (corpo ? battleApi.apriStudio(b.id, b.version, actor.id, corpo) : battleApi.chiudiStudio(b.id, b.version, actor.id))); }}
           focus={focused ? focused.id : null}
           onFocus={(id) => { setFocus((f) => (f === id && tabOn === "det" ? null : id)); setTab("det"); }}
           reazioni={windows.length ? windows.map((w) => (

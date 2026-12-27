@@ -16,6 +16,7 @@ import { testoPunto } from "../lib/guadagno";
 import { alternativaLibera, dettaglioIstanza, nomeStatus, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, slotTesto, testoUso, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { SchedaOggetto } from "./oggetti/SchedaOggetto";
+import { StudioDi } from "./StudioBox";
 import { useToast } from "./Toast";
 
 const nf = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString("it-IT");
@@ -39,6 +40,7 @@ export function Inventory({ c, onChange, master, onReload }: {
   // per il PG (per gli altri la rotta non risponde, e la riga non c'è)
   const [ricchezza, setRicchezza] = useState<Ricchezza | null>(null);
   const firmaBorsa = oggetti.map((x) => `${x.oggetto_id}:${x.quantita}`).join(",");
+  const firmaCopie = oggetti.map((x) => `${x.id}:${x.quantita}`).join(",");
   useEffect(() => {
     let vivo = true;
     economiaApi.ricchezza({ tipo: "pg", id: c.id }).then((r) => { if (vivo) setRicchezza(r); }, () => { if (vivo) setRicchezza(null); });
@@ -180,6 +182,7 @@ export function Inventory({ c, onChange, master, onReload }: {
           {uso && uso.indossata.length > 0 && pannelloUso(uso)}
         </fieldset>
       )}
+      {onChange && <StudioDi pgId={c.id} master={!!master} ver={firmaCopie} onFatto={() => onReload?.()} />}
       <fieldset className="ab-gruppo">
         <legend className="label">Borsa</legend>
         {borsa.length === 0

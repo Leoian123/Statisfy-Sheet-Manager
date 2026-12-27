@@ -13,7 +13,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import ricariche, risorse, rules, tempo
+from .. import libro_aperto as LA
 from .. import status_istanze as SI
+from .. import studio_al_tavolo as SAT
 from .. import pg_abilita as PA
 from .. import risposte as RISP
 from ..accesso import pg_visibile
@@ -168,6 +170,8 @@ def death(char_id: int, data: DeathIn, user: User = Depends(require_master), db:
         c.exp_pct = p["exp_pct"]
     # D50: chi muore perde gli status che ha addosso, tranne quelli che persistono alla morte; poi, se il livello non
     # è protetto, riceve i due status della morte. «Nuovo scontro» invece non tocca gli status.
+    if LA.riga(db, c.portatore_id) is not None:  # D719: chi muore non studia più
+        SAT.chiudi(db, c, forza=True)
     persi = SI.alla_morte(db, c)
     applicati = [] if p["protected"] else _status_della_morte(db, c, user)
     # I massimi si leggono **dopo**: gli status persi e la penalità appena ricevuta cambiano le statistiche (passo 8),

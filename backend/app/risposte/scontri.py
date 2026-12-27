@@ -10,6 +10,7 @@ from .comuni import Breve, Polarita
 from .mech import MechActionSlot, MechCost, MechDuration, MechKind, MechTarget, MechTiming
 from .pg_abilita import ParadigmTree
 from .scheda import CopiaDi, ResourceLook
+from .studio import StudioScelte
 
 # D506: come è finito un nemico nello scontro.
 type EsitoNemico = Literal[*ricompense.ESITI]
@@ -464,6 +465,7 @@ class Battle(Forma):
                                      "di tutti).")
     oggetti: dict[str, list[CopiaDi]] = forse("D714: per id del combattente, le copie su cui può usare un'abilità che "
                                               "agisce su un oggetto (solo chi ne ha una).")
+    studio: dict[str, StudioScelte] = campo("D719: per id del combattente, che cosa ha aperto e che cosa può aprire")
     improvvisati: list[ImprovvisatoInAttesa] = forse("D543: le richieste di incantesimo improvvisato aperte in questo "
                                                      "scontro che chi legge vede (il Master tutte, un giocatore le "
                                                      "sue).")

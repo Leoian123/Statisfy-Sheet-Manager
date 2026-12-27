@@ -27,6 +27,7 @@ from .png import Combattimento, Comparsa, Composizione, Nota, Scheda
 from .regni import MonetaDiConto, Possedimento, Seggio
 from .reputazione import RigaReputazione
 from .richieste import Ticket
+from .studio import StudioAperto, TempoFermato
 from .scheda import Character, CopiaDi, Maledizione, Npc, Resources
 from .scontri import Battle, RollRequestSpec
 from .talenti import TalentoPosseduto
@@ -167,6 +168,7 @@ class TempoContestiEsito(Forma):
     riposo: TempoContestiEsitoRiposo | None = forse()
     proposti: list[int] = forse()
     portatori_proposti: list[PortatoreTempo] = forse()
+    studiano: list[StudioAperto] = campo("D719: chi ha un oggetto aperto, per cui questo tempo conta come studio")
     proposti_origine: Literal["sessione", "conta"] = forse("D510: da dove vengono i proposti: la sessione dice chi "
                                                            "è al tavolo, oppure chi conta nel tempo (D470)")
 
@@ -174,6 +176,7 @@ class TempoContestiEsito(Forma):
 class TempoAvanzaNuovoEsito(TempoEsito):
     ora_gioco: int = forse()
     fermi: list[EntitaNome]
+    fermata: TempoFermato | None = campo("D719: perché ne sono passati meno di quelli chiesti")
 
 
 class ForgeEntriesNuovoEsito(Forma):

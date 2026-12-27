@@ -229,6 +229,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
     setResting(true);
     try {
       const out = await forgeApi.partyRest([...chi], secondi, altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })), orologio);
+      if (out.fermata) toast("STUDIO", [out.fermata.testo], { bad: true });  // D719
       toast("SISTEMA", [...righeRiposo(out.secondi, out.personaggi), ...(orologio ? [] : ["L'orologio del mondo resta dov'era."])], { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }

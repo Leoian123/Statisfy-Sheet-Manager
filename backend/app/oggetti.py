@@ -58,6 +58,7 @@ from .portatore import e_portatore, Portatore
 from . import portatore as PT
 from . import calcolo, catalogo, catena, concessioni, etichette, memo, registro, rules, status
 from . import lettura_opere as LO
+from . import libro_aperto as LA
 from . import status as ST
 from . import status_copia as SC
 from . import status_istanze as SI
@@ -1129,6 +1130,8 @@ def _stati(db: Session, p: Portatore, *oggetti: int) -> set[tuple[int, str]]:
         out.add((oid, POSSEDUTO))
         if alt is not None:
             out.add((oid, INDOSSATO))
+    if (studio := _studia(db, p)) is not None:
+        out.add((studio, STUDIATO))
     return out | {(f["voce_id"], s) for f in SC.fonti(db, p) for s in f["stati"]}
 
 
@@ -1148,7 +1151,7 @@ def _cambio(db: Session, p: Portatore, prima: set[tuple[int, str]], *oggetti: in
                 note += concessioni.acquisita(db, p, fonte, stato=stato)
     if prima - dopo:
         note += concessioni.persa(db, p)
-    return note
+    return note + LA.se_perso(db, p)
 
 
 def _fonti(db: Session, p: Portatore) -> list[dict]:
@@ -1168,18 +1171,27 @@ def _fonti(db: Session, p: Portatore) -> list[dict]:
                                  "stati": {POSSEDUTO}})
         if alt is not None:
             f["stati"].add(INDOSSATO)
-    studio = _STUDIO.get()
-    if studio is not None and studio[0] == p.portatore_id:  # D703
-        per.setdefault(studio[1], {"voce_id": studio[1], "tipo": TIPO_FONTE, "nome": catalogo.nome(db, studio[1]) or "",
+    studio = _studia(db, p)
+    if studio is not None:
+        per.setdefault(studio, {"voce_id": studio, "tipo": TIPO_FONTE, "nome": catalogo.nome(db, studio) or "",
                                    "acquisito_at": "", "stati": set()})["stati"].add(STUDIATO)
     return [{**f, "stati": tuple(sorted(f["stati"]))} for f in per.values()]
 
 
+def _studia(db: Session, p: Portatore) -> int | None:
+    """L'oggetto che il portatore sta studiando adesso: nel passo di una routine (D703), o aperto al tavolo (D719)."""
+    studio = _STUDIO.get()
+    if studio is not None and studio[0] == p.portatore_id:
+        return studio[1]
+    a = LA.di(db, p.portatore_id)
+    return a.oggetto_id if a is not None else None
+
+
 def _detentori_in(db: Session, oggetto_id: int, stato: str | None = None) -> list:
-    """I PG e i PNG che hanno una copia dell'oggetto (`stato` = `indossato`: una copia indossata; `studiato`: nessuno,
-    si studia solo dentro una routine e ciò che allora vale lo decide `mentre_studia`)."""
+    """I PG e i PNG che hanno una copia dell'oggetto (`stato` = `indossato`: una copia indossata; `studiato`: chi l'ha aperto al
+    tavolo, D719; ciò che vale nel passo di una routine lo decide `mentre_studia`)."""
     if stato == STUDIATO:
-        return []
+        return [PT.entita(db, i) for i in LA.chi(db, oggetto_id=oggetto_id)]
     out: list = []
     for modello, col in ((Character, OggettoIstanza.pg_id), (Npc, OggettoIstanza.npc_id)):
         q = select(col).where(OggettoIstanza.oggetto_id == oggetto_id, col.is_not(None))

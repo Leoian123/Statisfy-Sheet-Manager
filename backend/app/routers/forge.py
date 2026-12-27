@@ -21,6 +21,7 @@ from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # Forg
 from ..png import archivio
 from .. import png_nomi, preset, registro
 from .. import risposte as RISP
+from .. import studio_al_tavolo as SAT
 from ..serialize import bearer_input, maxes_of, npc_input, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
 
@@ -603,24 +604,24 @@ def party_rest(data: RestIn, db: Session = Depends(get_db)):
                                  "il contesto.")
     secondi = data.secondi or ctx["secondi"]
     try:
-        esiti = tempo.avanza_tempo(db, chars, secondi, ctx["id"])
+        esiti, passati, fermata = SAT.passa(db, chars, secondi, ctx["id"])  # D719
         if data.muove_orologio:  # D261: il riposo è tempo del tavolo; D268: il Master può fermare il mondo
-            tempo.avanza_orologio(db, secondi)
+            tempo.avanza_orologio(db, passati)
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     personaggi = []
     for e in esiti:
         c = e["portatore"]
-        tolti = status_istanze.dopo_riposo(db, c)
+        tolti = status_istanze.dopo_riposo(db, c) if fermata is None else []  # interrotto: non è stato un riposo
         visti = [x["nome"] for x in tolti if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
-        voce = rotte_tempo.racconta(e, f"Riposo di {rotte_tempo.durata(secondi)}",
+        voce = rotte_tempo.racconta(e, f"Riposo di {rotte_tempo.durata(passati)}",
                                     ["tolti dal riposo: " + ", ".join(visti)] if visti else None, sempre=True)
         if isinstance(c, Character):  # la plancia e l'esito della morte sono di un PG
             c.combat = {**(c.combat or {}), "turn": 1}
             c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
         personaggi.append({**voce, "tolti": [x["nome"] for x in tolti]})
     db.commit()
-    return {"rested": [{"tipo": p["tipo"], "id": p["id"], "name": p["name"]} for p in personaggi], "secondi": secondi,
+    return {"rested": [{"tipo": p["tipo"], "id": p["id"], "name": p["name"]} for p in personaggi], "secondi": passati, "fermata": fermata,
             "contesto": {"id": ctx["id"], "nome": ctx["nome"]}, "personaggi": personaggi}
 
 

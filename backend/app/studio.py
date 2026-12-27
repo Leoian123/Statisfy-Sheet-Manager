@@ -14,7 +14,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from . import oggetto_insegna as OI
-from . import rules, visione
+from . import catalogo, rules, visione
 from .models import Character
 from .quadro import regola
 
@@ -46,3 +46,16 @@ def punti(db: Session, pg: Character, oggetto_id: int, abilita_id: int, secondi:
         return None
     n = nuovo(OI.grado_di(db, pg, abilita_id), OI.riga(db, oggetto_id, abilita_id).grado_max)
     return secondi / 3600 * regola("studio_punti_ora") * c * n
+
+
+def da_proporre(db: Session, pg: Character, abilita_id: int, fonti: dict[int, int]) -> tuple[list[dict], float | None]:
+    """Ciò che il Master legge e decide dopo uno studio: ([{oggetto_id, nome, grado_max, capito}], i punti), da `fonti` = {oggetto:
+    secondi}. Punti None se nessun oggetto dice quanto è difficile."""
+    out, tot = [], []
+    for o, secondi in sorted(fonti.items()):
+        x, c = OI.riga(db, o, abilita_id), capito(db, pg, o, abilita_id)
+        out.append({"oggetto_id": o, "nome": catalogo.nome(db, o) or "", "grado_max": x.grado_max if x is not None else None,
+                    "capito": round(c * 100) if c is not None else None})
+        if (p := punti(db, pg, o, abilita_id, secondi)) is not None:
+            tot.append(p)
+    return out, sum(tot) if tot else None

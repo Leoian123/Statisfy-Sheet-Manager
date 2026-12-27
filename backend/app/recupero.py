@@ -35,6 +35,7 @@ from . import engine as E
 from . import gesto as G
 from . import inneschi as IN
 from . import lavoro as LV
+from . import libro_aperto as LA
 from . import oggetto_insegna as OI
 from . import pg_abilita as PA
 from . import portatore as PT
@@ -74,6 +75,8 @@ def _controlla(db: Session, pg: Character, fino_a) -> int:
         raise RecuperoNonValido(f"{pg.name} è già a quell'ora: si recupera solo in avanti.")
     if pg.id in presenti.fermi(db):
         raise RecuperoNonValido(f"{pg.name} è fermo nel tempo: il Master lo sblocca prima del salto.")
+    if LA.riga(db, pg.portatore_id) is not None:  # D719: quel tempo lo vive con le sue routine
+        raise RecuperoNonValido(f"{pg.name} ha un oggetto aperto: prima lo chiude.")
     if (s := CA.in_sospeso(db, pg)) is not None:  # D706: prima si finisce, poi si vive il resto
         raise RecuperoNonValido(f"{pg.name} è in uno scontro («{s.name}»): prima si finisce di giocarlo al tavolo.")
     if risorse.contesto_riposo(db) is None:
@@ -651,15 +654,9 @@ def _proponi_progresso(db: Session, user: User, pg: Character, da: int, a: int, 
         r = db.get(PgAbilita, iid)
         if r is None:
             continue
-        studiati, proposti = [], []
-        for o, secondi in sorted(fonti.get(iid, {}).items()):
-            x, c = OI.riga(db, o, r.abilita_id), ST.capito(db, pg, o, r.abilita_id)
-            studiati.append({"oggetto_id": o, "nome": catalogo.nome(db, o) or "",
-                             "grado_max": x.grado_max if x is not None else None,
-                             "capito": round(c * 100) if c is not None else None})
-            proposti.append(ST.punti(db, pg, o, r.abilita_id, secondi) or 0.0)
+        studiati, punti = ST.da_proporre(db, pg, r.abilita_id, fonti.get(iid, {}))
         righe.append({"istanza_id": iid, "abilita_id": r.abilita_id, "nome": catalogo.nome(db, r.abilita_id) or "",
-                      "usi": int(volte), "punti": min(PP.PUNTI_MAX, round(sum(proposti), 2)) or None, "fonti": studiati})
+                      "usi": int(volte), "punti": min(PP.PUNTI_MAX, round(punti or 0.0, 2)) or None, "fonti": studiati})
     elenco = "; ".join(f"«{x['nome'] or 'abilità'}» {x['usi']} volte" for x in righe)
     testo = (f"Nel recupero di {pg.name} ({_durata(a - da)}) le routine hanno usato: {elenco}. "
              + ("I punti scritti sono una proposta, da quanto ha capito di ciò che ha studiato (D702): accettali così, o con "

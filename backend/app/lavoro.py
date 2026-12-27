@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 
 from . import (abilita as AB, al_posto, basi as BA, classi, concessioni, conoscenza as CO, conti_lavoro as C, guadagno, lavoro_mezzi as MZ, maestria as MA, mappa, materiali as MT, oggetti, opere, pezzi as PZ, pg_abilita as PA, portatore as PT, prezzi,
                png_nomi, presenti, progresso_proposto as PP, qualita as QU, registro, risorse, rules, statistiche_fonte as SF, status_istanze as SI, studio, tempo, versioni as VE, visione)
+from . import libro_aperto as LA
 from .lavoro_mezzi import Mezzi
 from .models import (_STATI_LAVORO, Character, Contesto, Lavoro, LavoroForza, LavoroPezzo, Movimento, Oggetto, OggettoIstanza, Opera,
                      OperaPezzo, Passaggio, Pezzo, Possedimento, Progetto, ProgettoPezzo, Statistica, Voce, VoceFlag)
@@ -530,6 +531,8 @@ def _libero(db: Session, chi: Portatore) -> None:
         raise LavoroNonValido(f"{chi.name} è in uno scontro: non può lavorare.")
     if isinstance(chi, Character) and chi.id in presenti.fermi(db):
         raise LavoroNonValido(f"{chi.name} è fermo nel tempo: non può lavorare.")
+    if LA.riga(db, PT.corpo(chi).portatore_id) is not None:  # D719
+        raise LavoroNonValido(f"{chi.name} ha un oggetto aperto: prima lo chiude.")
 
 
 def _ora(db: Session, chi: Portatore) -> int:

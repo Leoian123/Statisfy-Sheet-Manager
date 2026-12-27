@@ -10,7 +10,9 @@ import { orologioApi } from "../api/missioni";
 import { useAppData } from "../auth/AppData";
 import { n, nDelta, nRes } from "../lib/format";
 import { testoOrologio } from "../lib/missioni";
+import { studioApi, type StudioAperto } from "../api/studio";
 import { InlineError } from "./Status";
+import { RigaAperto } from "./StudioBox";
 import { useToast } from "./Toast";
 import { ViaggioProposta } from "./ViaggioProposta";
 import { Win } from "./Win";
@@ -59,13 +61,16 @@ export function TempoWin() {
   // D510: chi è al tavolo (dalla sessione, o chi conta nel tempo): la scelta di partenza, da riprendere con «Al tavolo»
   const [proposti, setProposti] = useState<number[]>([]);
   const [origine, setOrigine] = useState<"sessione" | "conta" | null>(null);
+  // D719: chi ha un oggetto aperto: per loro questo tempo conta come studio
+  const [studiano, setStudiano] = useState<StudioAperto[]>([]);
+  const rileggiStudio = () => tempoApi.contesti().then((r) => setStudiano(r.studiano)).catch(() => { /* resta l'elenco di prima */ });
 
   useEffect(() => {
     let alive = true;
     tempoApi.contesti()
       .then((r) => {
         if (!alive) return;
-        setContesti(r.contesti); setTurno(r.turno_secondi);
+        setContesti(r.contesti); setTurno(r.turno_secondi); setStudiano(r.studiano);
         // di partenza il primo contesto che non è quello del turno di scontro: qui il tempo passa fuori dagli scontri
         setCtx((r.contesti.find((c) => !c.turno_scontro) ?? r.contesti[0])?.id ?? null);
         // D125, D510: si propongono i PG al tavolo; il Master aggiunge e toglie gli altri
@@ -92,6 +97,15 @@ export function TempoWin() {
     setChi((prev) => { const s = new Set(prev); if (s.has(id)) s.delete(id); else s.add(id); return s; });
   }
 
+  async function chiudiStudio(a: StudioAperto) {
+    setBusy(true); setError(null);
+    try {
+      const r = await studioApi.chiudi(a.portatore.id);
+      toast("STUDIO", [`${a.portatore.nome} chiude «${a.oggetto}».`, ...r.note]);
+      await rileggiStudio(); refreshChars();
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  }
+
   async function avanza() {
     if (!valido || ctx == null) return;
     setBusy(true); setError(null);
@@ -102,6 +116,8 @@ export function TempoWin() {
       if (out.ora_gioco != null) setOra(out.ora_gioco);
       const mossi = out.personaggi.filter((p) => Object.keys(p.recuperato).length).length;
       const a_terra = out.personaggi.filter((p) => p.a_terra).map((p) => p.name);
+      rileggiStudio();
+      if (out.fermata) toast("STUDIO", [out.fermata.testo], { bad: true });
       toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} ${out.personaggi.length === 1 ? "portatore" : "portatori"} (${out.contesto.nome}).`,
         mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare.",
         ...(a_terra.length ? [`HP a zero: ${a_terra.join(", ")}.`] : []),
@@ -168,6 +184,12 @@ export function TempoWin() {
             <button type="button" className="btn primary" disabled={busy || !valido} onClick={avanza}
               title={chi.size ? undefined : "Scegli almeno un personaggio"}>{busy ? "Passa…" : "Fai passare il tempo"}</button>
           </div>
+          {studiano.length > 0 && (
+            <div className="stack scroll-y" role="group" aria-label="Chi sta studiando" title="Il tempo che passa per loro conta come studio" style={{ gap: 4, ["--scroll-max" as string]: "120px" }}>
+              {studiano.map((a) => <RigaAperto key={`${a.portatore.tipo}:${a.portatore.id}`} a={a} nome={a.portatore.nome} busy={busy} onChiudi={() => chiudiStudio(a)} />)}
+            </div>
+          )}
+          {esito?.fermata && <p className="small bad" role="status">{esito.fermata.testo}</p>}
           <ViaggioProposta disabled={busy} onOre={(h) => { setQuanto(String(h)); setUnita("h"); }} />
           {scelto && (
             <p className="footnote" title={regole(scelto, turno)}>

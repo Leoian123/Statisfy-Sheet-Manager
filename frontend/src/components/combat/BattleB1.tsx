@@ -11,6 +11,8 @@ import { battleApi, vitaPct, vitaTesto, type Battle, type BattlePreview, type Co
 import { blocked, colpiInPiu, costText, maxTargets, targetPool } from "./ActionPanel";
 import { ComponiImprovvisato } from "./ComponiImprovvisato";
 import { ParadigmPicker } from "./ParadigmPicker";
+import { StudioBox } from "../StudioBox";
+import type { ApreCorpo } from "../../api/studio";
 import { gradoScelto, puoFrazionare } from "../../lib/lancio";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
@@ -19,8 +21,8 @@ import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { durataChip, ni, shieldOf, statusTip } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
-type Cmd = "attacca" | "magia" | "abilita" | "oggetti" | "mantieni" | "pet" | "improvvisa";
-const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", oggetti: "Oggetti", mantieni: "Mantenuti", pet: "Pet", improvvisa: "Improvvisa" };
+type Cmd = "attacca" | "magia" | "abilita" | "oggetti" | "mantieni" | "pet" | "studia" | "improvvisa";
+const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", oggetti: "Oggetti", mantieni: "Mantenuti", pet: "Pet", studia: "Studia", improvvisa: "Improvvisa" };
 // D506: l'uso di un oggetto sta solo sotto «Oggetti» (costa l'azione e la copia, non il Mana)
 const ofCmd = (a: CombatAbility, c: Cmd) =>
   c === "oggetti" ? !!a.oggetto
@@ -51,6 +53,8 @@ interface Props {
   onEndTurn: () => void;
   /** D375: chiama in campo (`esemplareId`) o ritira (`cid`) un pet di chi agisce */
   onPet: (chiama: boolean, esemplareId: number, cid: string | null, oltre: boolean) => void;
+  /** D719: apre un oggetto per studiarlo; null = chiude quello aperto */
+  onStudio: (corpo: ApreCorpo | null) => void;
   canEnd: boolean;
   /** Un combattente toccato fuori dalla mira: la pagina ne mostra la scheda nel pannello laterale (scelta 5833) */
   onFocus: (id: string) => void;
@@ -62,7 +66,7 @@ interface Props {
   ultimo?: ReactNode;
 }
 
-export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onChiediImp, onEndTurn, onPet, canEnd, onFocus, focus, reazioni, ultimo }: Props) {
+export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onChiediImp, onEndTurn, onPet, onStudio, canEnd, onFocus, focus, reazioni, ultimo }: Props) {
   const st = battle.state;
   const curId = st.ordine[st.turno];
   const [cmd, setCmd] = useState<Cmd | null>(null);
@@ -206,6 +210,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   if (actor?.mantenuti.length) cmds.push("mantieni");
   const pets = actor ? battle.pet?.[actor.id] : undefined;
   if (pets) cmds.push("pet");
+  const studio = actor ? battle.studio[actor.id] : undefined;
+  if (studio && (studio.aperto || studio.copie.length || battle.master)) cmds.push("studia");
   if (pgImp != null) cmds.push("improvvisa");
   const bonus = (actor?.azioni.bonus ?? 0) > 0;
   // D506: la probabilità di colpire, per bersaglio, sempre accanto al danno
@@ -268,7 +274,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                 <small className="muted" title="Vengono dagli «Attacchi per turno» della scheda: la parte che avanza si somma al turno dopo">{colpiInPiu(actor)}</small>)}</span>
               <div className="b1-cmd-list scroll-y">
                 {cmds.map((c) => {
-                  const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" ? 1 : usable.filter((a) => ofCmd(a, c)).length;
+                  const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" || c === "studia" ? 1 : usable.filter((a) => ofCmd(a, c)).length;
                   return (
                     <button key={c} type="button" role="menuitem" className={`b1-ci${cmd === c ? " on" : ""}`} disabled={!n || !!reazioni}
                       title={!n ? `${actor.nome} non ha nulla da usare con «${CMD_LABEL[c]}».` : undefined}
@@ -316,13 +322,21 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
               })}
             </>
           )}
+          {cmd === "studia" && studio && actor && (
+            <>
+              <span className="xs muted" title="Finché resta aperto vale, turno per turno, ciò che l'oggetto fa a chi lo studia">Aprire costa l'azione, chiudere è gratis.</span>
+              <StudioBox key={actor.id} s={studio} master={battle.master} busy={busy} onApri={onStudio} onChiudi={() => onStudio(null)}
+                no={battle.master ? undefined : !myTurn ? { apri: "Solo nel suo turno.", chiudi: "Solo nel suo turno." }
+                  : { apri: (actor.azioni.principale ?? 0) > 0 ? null : "L'azione è già usata in questo turno." }} />
+            </>
+          )}
           {cmd === "improvvisa" && (
             <>
               <span className="xs muted">Un incantesimo dato al momento: sfere, meccanica e livello richiesto. Nessuna abilità nasce; il livello lo conferma il Master, che lo applica.</span>
               {attesa && !battle.master && <span className="xs" style={{ color: "var(--gold)" }} role="status">In attesa del Master: «{attesa.nome}». Chiederne un altro sostituisce questa richiesta.</span>}
             </>
           )}
-          {cmd && cmd !== "mantieni" && cmd !== "pet" && cmd !== "improvvisa" && list.map((a) => {
+          {cmd && cmd !== "mantieni" && cmd !== "pet" && cmd !== "studia" && cmd !== "improvvisa" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
             const cd = actor?.cooldown?.[chiaveUso(a)];
             const scorre = !!cd || !!actor?.ricarica_lunga?.[chiaveUso(a)];

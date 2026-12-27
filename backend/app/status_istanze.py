@@ -88,6 +88,7 @@ cambiato qualcosa che può farla finire (un'abilità o un portatore tolti, un gr
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from sqlalchemy import event, inspect, select
@@ -1423,6 +1424,17 @@ def scorrere(db: Session, p: Portatore) -> Scorrere | None:
         return None
     sc = Scorrere(db, p)
     return sc if sc.a_scatti() else None
+
+
+def prossimi_danni(db: Session, p: Portatore, da: Callable[[int | None], bool]) -> dict[int, int]:
+    """{status: fra quanti secondi} dei danni a turno addosso al portatore la cui origine (una voce del catalogo) è fra quelle di
+    `da` (D719)."""
+    out: dict[int, int] = {}
+    for st in _stato_di(db, p, ST.per_scontro(db))[1]["status"]:
+        s = _prossimo_scatto(st) if (st.get("mod") or {}).get("tick_danno") and da(st.get("origine")) else None
+        if s is not None:
+            out[st["status_id"]] = min(s, out.get(st["status_id"], s))
+    return out
 
 
 def racconto(esito: dict, tutti: bool = False) -> list[str]:

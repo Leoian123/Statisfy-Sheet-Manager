@@ -9,6 +9,7 @@ from .catalogo import ElencoVoce, SpecieProposta
 from .comuni import Breve, Polarita
 from .mech import MechVocabulary
 from .scheda import Npc, Resources, SlotDef
+from .studio import TempoFermato
 from .tempo import TipoPortatore
 
 
@@ -480,7 +481,7 @@ class RestEsitoRested(Forma):
 class RestEsitoPersonaggiScatti(Forma):
     nome: str
     scatti: int
-    hp: int
+    hp: float
     nascosto: bool
 
 
@@ -503,5 +504,6 @@ class RestEsito(Forma):
     """Esito del «Riposo del gruppo» (D56): come «Il tempo passa», più gli status che il riposo ha tolto a ognuno."""
     rested: list[RestEsitoRested]
     secondi: int
+    fermata: TempoFermato | None = campo("D719: perché il riposo è stato interrotto")
     contesto: Breve
     personaggi: list[RestEsitoPersonaggi]

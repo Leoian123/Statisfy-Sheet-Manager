@@ -2830,6 +2830,50 @@
     }
    }
   },
+  "/api/characters/{char_id}/studio": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StudioScelte"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StudioEsito"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StudioEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/classi": {
    "get": {
     "responses": {
@@ -8703,6 +8747,38 @@
     }
    }
   },
+  "/api/scontri/{sid}/studio/apri": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Battle"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/scontri/{sid}/studio/chiudi": {
+   "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Battle"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/status": {
    "get": {
     "responses": {
@@ -13749,6 +13825,13 @@
       "type": "object",
       "description": "D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una)."
      },
+     "studio": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/StudioScelte"
+      },
+      "type": "object",
+      "description": "D719: per id del combattente, che cosa ha aperto e che cosa può aprire"
+     },
      "improvvisati": {
       "items": {
        "$ref": "#/components/schemas/ImprovvisatoInAttesa"
@@ -13768,7 +13851,8 @@
      "mine",
      "master",
      "can_undo",
-     "tiri_a_mano"
+     "tiri_a_mano",
+     "studio"
     ]
    },
    "BattleCandidates": {
@@ -44138,6 +44222,17 @@
      "secondi": {
       "type": "integer"
      },
+     "fermata": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TempoFermato"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D719: perché il riposo è stato interrotto"
+     },
      "contesto": {
       "$ref": "#/components/schemas/Breve"
      },
@@ -44152,6 +44247,7 @@
     "required": [
      "rested",
      "secondi",
+     "fermata",
      "contesto",
      "personaggi"
     ],
@@ -44238,7 +44334,7 @@
       "type": "integer"
      },
      "hp": {
-      "type": "integer"
+      "type": "number"
      },
      "nascosto": {
       "type": "boolean"
@@ -47995,6 +48091,13 @@
       "type": "object",
       "description": "D714: per id del combattente, le copie su cui può usare un'abilità che agisce su un oggetto (solo chi ne ha una)."
      },
+     "studio": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/StudioScelte"
+      },
+      "type": "object",
+      "description": "D719: per id del combattente, che cosa ha aperto e che cosa può aprire"
+     },
      "improvvisati": {
       "items": {
        "$ref": "#/components/schemas/ImprovvisatoInAttesa"
@@ -48024,6 +48127,7 @@
      "master",
      "can_undo",
      "tiri_a_mano",
+     "studio",
      "npc_id",
      "note"
     ]
@@ -51995,6 +52099,176 @@
     ],
     "description": "Uno strato fra cui scegliere, per id (D515, P-6): `chiave` = il segno del motore, `nome` = come si legge."
    },
+   "StudioAperto": {
+    "properties": {
+     "portatore": {
+      "$ref": "#/components/schemas/PortatoreTempo"
+     },
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "oggetto": {
+      "type": "string"
+     },
+     "copia_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la copia sua; vuota = un oggetto non suo"
+     },
+     "abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "che cosa ci studia; vuota = legge e basta"
+     },
+     "abilita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "letto_s": {
+      "type": "integer",
+      "description": "i secondi di gioco passati da quando è aperto"
+     },
+     "trattenuto": {
+      "type": "boolean",
+      "description": "solo per il Master: qualcosa non lo lascia chiudere"
+     },
+     "capito": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D702: quanta parte ne capisce, in %; vuoto se l'oggetto non lo dice"
+     },
+     "finito": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D699: perché l'oggetto non gli insegna più niente"
+     }
+    },
+    "type": "object",
+    "required": [
+     "portatore",
+     "oggetto_id",
+     "oggetto",
+     "copia_id",
+     "abilita_id",
+     "abilita",
+     "letto_s",
+     "trattenuto",
+     "capito",
+     "finito"
+    ],
+    "description": "Ciò che qualcuno ha aperto e sta studiando."
+   },
+   "StudioEsito": {
+    "properties": {
+     "pg_id": {
+      "type": "integer"
+     },
+     "aperto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StudioAperto"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "copie": {
+      "items": {
+       "$ref": "#/components/schemas/CopiaDi"
+      },
+      "type": "array"
+     },
+     "abilita": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "le sue abilità che salgono di grado"
+     },
+     "note": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pg_id",
+     "aperto",
+     "copie",
+     "abilita",
+     "note"
+    ]
+   },
+   "StudioScelte": {
+    "properties": {
+     "pg_id": {
+      "type": "integer"
+     },
+     "aperto": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StudioAperto"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "copie": {
+      "items": {
+       "$ref": "#/components/schemas/CopiaDi"
+      },
+      "type": "array"
+     },
+     "abilita": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array",
+      "description": "le sue abilità che salgono di grado"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pg_id",
+     "aperto",
+     "copie",
+     "abilita"
+    ]
+   },
    "Successione": {
     "properties": {
      "seggio_id": {
@@ -52397,6 +52671,17 @@
        "$ref": "#/components/schemas/EntitaNome"
       },
       "type": "array"
+     },
+     "fermata": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TempoFermato"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D719: perché ne sono passati meno di quelli chiesti"
      }
     },
     "type": "object",
@@ -52404,7 +52689,8 @@
      "secondi",
      "contesto",
      "personaggi",
-     "fermi"
+     "fermi",
+     "fermata"
     ]
    },
    "TempoContestiEsito": {
@@ -52440,6 +52726,13 @@
       },
       "type": "array"
      },
+     "studiano": {
+      "items": {
+       "$ref": "#/components/schemas/StudioAperto"
+      },
+      "type": "array",
+      "description": "D719: chi ha un oggetto aperto, per cui questo tempo conta come studio"
+     },
      "proposti_origine": {
       "type": "string",
       "enum": [
@@ -52452,7 +52745,8 @@
     "type": "object",
     "required": [
      "contesti",
-     "turno_secondi"
+     "turno_secondi",
+     "studiano"
     ]
    },
    "TempoContestiEsitoRiposo": {
@@ -52584,6 +52878,29 @@
      "hp",
      "nascosto"
     ]
+   },
+   "TempoFermato": {
+    "properties": {
+     "secondi_chiesti": {
+      "type": "integer"
+     },
+     "chi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "testo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "secondi_chiesti",
+     "chi",
+     "testo"
+    ],
+    "description": "D719: il tempo si è fermato al primo danno di ciò che qualcuno sta studiando."
    },
    "TempoOrologioScrittoEsito": {
     "properties": {

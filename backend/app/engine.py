@@ -2132,6 +2132,21 @@ def _bonus(padrone: dict) -> None:
     az["bonus"] = int(az["bonus"]) - 1
 
 
+def spende_azione(state: dict, cid: str, che: str, *, costo: bool = True) -> dict:
+    """Un gesto che non è un'abilità e costa l'azione (D719: aprire un oggetto per studiarlo): `che` = la riga del registro, dopo il
+    nome di chi lo fa."""
+    c = C(state, cid)
+    if not c.get("vivo", True) or c.get("uscito"):
+        raise EngineError(f"{c['nome']} non è in campo.")
+    if costo:
+        az = c.setdefault("azioni", {})
+        if int(az.get("principale", 0)) <= 0:
+            raise EngineError(f"{c['nome']} ha già usato l'azione in questo turno.")
+        az["principale"] = int(az["principale"]) - 1
+    Ctx(state, None, None).log(f"{c['nome']} {che}", "azione")
+    return {"esito": "ok"}
+
+
 def chiama_pet(state: dict, padrone_id: str, cb: dict | None = None, cid: str | None = None, *,
                costo: bool = True) -> dict:
     """**Il padrone chiama in campo un suo pet** (D348, D375): `cb` = il combattente di un pet che entra per la prima

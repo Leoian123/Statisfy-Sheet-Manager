@@ -57,6 +57,7 @@ from .scheda import *
 from .ricordi import *
 from .scontri import *
 from .status import *
+from .studio import *
 from .talenti import *
 from .tavolo import *
 from .tempo import *

@@ -18,6 +18,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from . import catena
+from . import libro_aperto as LA
 from . import portatore as PT
 from .models import _VALE_SE, OggettoIstanza, StatusIstanza, Voce, VoceFlag
 
@@ -81,10 +82,11 @@ def fonti(db: Session, p) -> list[dict]:
     righe = _sue(db, p)
     if not righe:
         return []
-    genitori, in_studio = catena.genitori(db), IN_STUDIO.get()
+    aperto = LA.di(db, p.portatore_id)
+    genitori, in_studio = catena.genitori(db), {IN_STUDIO.get(), aperto.copia_id if aperto is not None else None}
     per: dict[int, dict] = {}
     for r, copia, alt in righe:
-        stati = {POSSEDUTO} | ({INDOSSATO} if alt is not None else set()) | ({STUDIATO} if copia == in_studio else set())
+        stati = {POSSEDUTO} | ({INDOSSATO} if alt is not None else set()) | ({STUDIATO} if copia in in_studio else set())
         for a in catena.catena_di(genitori, r.status_id):
             f = per.setdefault(a, {"voce_id": a, "tipo": "status", "nome": "", "acquisito_at": r.applicata_at or "",
                                    "stati": set(), "addosso": False})
@@ -106,10 +108,8 @@ def unite(addosso: list[dict], sulle_copie: list[dict]) -> list[dict]:
 
 
 def detentori_in(db: Session, status_id: int, stato: str | None = None) -> list:
-    """Chi ha una copia con quello status, o con uno che ne deriva (`indossato`: chi la indossa; `studiato`: nessuno, si
-    studia solo dentro una routine e ciò che allora vale lo decide `oggetti.mentre_studia`)."""
-    if stato == STUDIATO:
-        return []
+    """Chi ha una copia con quello status, o con uno che ne deriva (`indossato`: chi la indossa; `studiato`: chi l'ha
+    aperta al tavolo, D719; ciò che vale nel passo di una routine lo decide `oggetti.mentre_studia`)."""
     genitori = catena.genitori(db)
     ids = [i for i in genitori if status_id in catena.catena_di(genitori, i)]
     if not ids:
@@ -117,6 +117,9 @@ def detentori_in(db: Session, status_id: int, stato: str | None = None) -> list:
     dove = [OggettoIstanza.suo_portatore_id.in_(select(StatusIstanza.portatore_id).where(StatusIstanza.status_id.in_(ids)))]
     if stato == INDOSSATO:
         dove.append(OggettoIstanza.alternativa.is_not(None))
+    if stato == STUDIATO:
+        copie = set(db.scalars(select(OggettoIstanza.id).where(*dove)))
+        return [PT.entita(db, i) for i in LA.chi(db, copie=copie)]
     return PT.detentori(db, OggettoIstanza, *dove)
 
 

@@ -3,6 +3,7 @@ import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { ResourceLook } from "./types";
 import type { Definizione } from "./improvvisati";
+import type { ApreCorpo } from "./studio";
 
 export type Side = Risposte["Side"];
 export type ActiveStatus = Risposte["ActiveStatus"];
@@ -154,6 +155,11 @@ export const battleApi = {
   /** D375: ritirare un pet dal campo (si può richiamare) */
   ritiraPet: (id: number, version: number, padrone: string, cid: string) =>
     request<Battle>("POST", `/scontri/${enc(id)}/pet/ritira`, { version, padrone, cid }),
+  /** D719: aprire un oggetto per studiarlo (costa l'azione) e chiuderlo (gratis) */
+  apriStudio: (id: number, version: number, cid: string, corpo: ApreCorpo) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/studio/apri`, { version, cid, ...corpo }),
+  chiudiStudio: (id: number, version: number, cid: string) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/studio/chiudi`, { version, cid }),
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
   adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),
