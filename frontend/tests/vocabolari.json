@@ -542,6 +542,38 @@
     "nome": "Requisito, % in meno"
    }
   ],
+  "righe_materiale": [
+   {
+    "v": "danno",
+    "nome": "Danno base",
+    "con_statistica": false
+   },
+   {
+    "v": "durabilita",
+    "nome": "Durabilità",
+    "con_statistica": false
+   },
+   {
+    "v": "requisito",
+    "nome": "Requisito",
+    "con_statistica": true
+   },
+   {
+    "v": "statistica",
+    "nome": "Statistica",
+    "con_statistica": true
+   },
+   {
+    "v": "valore",
+    "nome": "Valore",
+    "con_statistica": false
+   },
+   {
+    "v": "valore_percento",
+    "nome": "Valore, in %",
+    "con_statistica": false
+   }
+  ],
   "legami": [
    {
     "v": "gemelle",

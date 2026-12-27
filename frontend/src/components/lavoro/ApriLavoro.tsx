@@ -11,9 +11,10 @@ import { Finestra, ScegliPortatore, usePortatori } from "../oggetti/GestioneOgge
 import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
+import { Luogo, type LuogoLavoro } from "./Luogo";
 import { Materiali } from "./Materiali";
 
-export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = [], chiudi, onAperto }: { chi?: RifPortatore; progetti: SezLavori["progetti"]; fisso?: number; bottone?: boolean; materiali?: MaterialeDaAvere[]; chiudi: () => void; onAperto: (id: number) => void }) {
+export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = [], luogo: dove = null, chiudi, onAperto }: { chi?: RifPortatore; progetti: SezLavori["progetti"]; fisso?: number; bottone?: boolean; materiali?: MaterialeDaAvere[]; luogo?: number | null; chiudi: () => void; onAperto: (id: number) => void }) {
   const toast = useToast();
   const { tutti } = usePortatori();
   const [k, setK] = useState(chi ? chiavePortatore(chi) : "");
@@ -21,6 +22,8 @@ export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = 
   const [copia, setCopia] = useState("");
   const [borsa, setBorsa] = useState<IstanzeDi | null>(null);
   const [scelta, setScelta] = useState<SceltaMateriali>({});
+  const [luogo, setLuogo] = useState<number | null>(dove);
+  const [luoghi, setLuoghi] = useState<LuogoLavoro[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const progetto = progetti.find((p) => String(p.id) === pr);
@@ -33,13 +36,20 @@ export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = 
     oggettiApi.istanze(p.tipo, p.id).then((r) => { if (vivo) setBorsa(r); }).catch((e) => { if (vivo) setErr(errorText(e)); });
     return () => { vivo = false; };
   }, [k, rielabora]);
+  useEffect(() => {
+    const p = daChiave(k);
+    if (!p) return;
+    let vivo = true;
+    lavoroApi.saFare(p).then((r) => { if (vivo) setLuoghi(r.luoghi); }).catch((e) => { if (vivo) setErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [k]);
   const guasto = !k ? "Scegli chi lavora." : !progetto ? "Scegli il progetto." : rielabora && !copia ? "Scegli l'oggetto da rielaborare." : mancanoAncora(materiali, scelta);
   async function apri() {
     const p = daChiave(k);
     if (guasto || !p) return;
     setBusy(true); setErr(null);
     try {
-      const r = await lavoroApi.apri({ portatore: p, progetto_id: Number(pr), istanza_id: rielabora ? Number(copia) : null, bottone, copie: copieMateriali(scelta) });
+      const r = await lavoroApi.apri({ portatore: p, progetto_id: Number(pr), istanza_id: rielabora ? Number(copia) : null, possedimento_id: luogo, bottone, copie: copieMateriali(scelta) });
       toast("LAVORO", [bottone ? `Fatto: «${r.lavoro.opera_nome}».` : `«${r.lavoro.nome}» è sul banco di ${r.lavoro.chi.nome}.`, ...r.note]);
       onAperto(r.lavoro.id);
       chiudi();
@@ -61,6 +71,7 @@ export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = 
           <option value="">— scegli —</option>
           {(borsa?.istanze ?? []).map((i) => <option key={i.id} value={i.id}>{i.nome}{i.quantita > 1 ? ` × ${i.quantita}` : ""}</option>)}
         </select></div>}
+      <Luogo luoghi={luoghi} value={luogo} onChange={setLuogo} />
       <Materiali righe={materiali} scelta={scelta} onScelta={setScelta} />
       {progetto && !rielabora && <p className="small muted">I materiali della base escono subito dalla borsa di chi lavora.</p>}
       <InlineError message={err} />

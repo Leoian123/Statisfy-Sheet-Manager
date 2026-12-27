@@ -1,7 +1,7 @@
 # Crafting
 
-Le regole del lavoro d'artigiano così come valgono oggi (revisione 0168). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012, 6021–6022, 6026–6029 e 6033–6038.
-I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py`, `test_maestria.py` e `test_contenuti_di_partenza.py`.
+Le regole del lavoro d'artigiano così come valgono oggi (revisione 0171). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012, 6021–6022, 6026–6029, 6033–6038 e 6049–6052.
+I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py`, `test_maestria.py`, `test_bottega_e_materiali.py` e `test_contenuti_di_partenza.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
 
@@ -46,6 +46,23 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Li scontano anche abilità, talenti, status ed equipaggiamento, con **Velocità nel lavoro** e **Tenuta nel lavoro**; la statistica del pezzo dà velocità (D696). — test: `test_maestria.py::test_tools_save_time_and_tiredness_apart`
 - Chi è più veloce che resistente finisce prima la giornata, e il mattino arriva lo stesso (D696). — test: `test_maestria.py::test_a_fast_worker_still_waits_for_the_morning`
 
+## Attrezzi, tecniche e bottega
+
+- Un attrezzo, una tecnica o uno status aiuta **mentre si usa l'abilità che nomina**: un martello da forgia non aiuta a cucire (D704). — test: `test_bottega_e_materiali.py::test_a_tool_helps_only_the_craft_it_is_for`, `test_bottega_e_materiali.py::test_the_flaw_too_is_read_while_using_the_craft`
+- Una tecnica può abbassare il **Sovrappiù nel lavoro**, cioè quanto pesa fare un oggetto sopra la portata di chi lo userà. La base la affronta solo la maestria (D659, D704). — test: `test_bottega_e_materiali.py::test_a_technique_lowers_only_what_is_beyond_the_wearer`
+- Chi comincia **dice dove lavora**, se vuole: finché è lì gli vale ciò che quel luogo, o il suo tipo, dà a chi ci si trova. Non lo riceve (D704). — test: `test_bottega_e_materiali.py::test_the_workshop_counts_while_you_work_there_and_gives_nothing`, `test_bottega_e_materiali.py::test_the_kind_of_place_counts_too_and_who_lives_there_does_not`
+- Il giocatore sceglie fra i luoghi che il suo personaggio conosce; solo il Master cambia il luogo a lavoro cominciato (D704). — test: `test_bottega_e_materiali.py::test_the_player_picks_only_a_place_they_know`
+- La bottega vale anche per il bottone della ricetta (D704). — test: `test_bottega_e_materiali.py::test_a_recipe_is_faster_in_a_workshop`
+
+## Che cosa portano i materiali
+
+- Un materiale può **portare** danno, durabilità, requisiti, valore e statistiche, in più o in meno: lo scrive il Master nella scheda dell'oggetto (D705). — test: `test_bottega_e_materiali.py::test_what_a_material_can_bring_is_checked`
+- **Se il pezzo riesce si sommano**, una volta per ogni unità usata, dopo i numeri dei pezzi e fuori dal limite dell'ambizione (D677, D705). — test: `test_bottega_e_materiali.py::test_the_rows_add_up_once_per_unit`, `test_bottega_e_materiali.py::test_a_recipe_carries_the_rows_even_with_plain_pieces`
+- Un oggetto senza danno o senza durabilità non li riceve da un materiale (D6, D705). — test: `test_bottega_e_materiali.py::test_what_is_not_there_does_not_appear`
+- Se dal lavoro escono più copie, il materiale si divide fra loro (D705-T). — test: `test_bottega_e_materiali.py::test_many_copies_share_the_material`
+- **Il programma le applica sempre; il giocatore le legge solo dopo esserci riuscito.** Prima, nemmeno la difficoltà le lascia capire (D705). — test: `test_bottega_e_materiali.py::test_the_system_uses_the_rows_and_the_player_reads_them_only_after_succeeding`, `test_bottega_e_materiali.py::test_who_fails_learns_nothing`
+- Il Master può dire a un personaggio che cosa porta un materiale, e toglierglielo (D705). — test: `test_bottega_e_materiali.py::test_the_master_can_tell_and_take_back`
+
 ## Che cosa ne esce
 
 - Il programma propone com'è riuscita ogni promessa e il **Master conferma**, cambiando ciò che vuole: solo allora l'opera nasce (D13, D664). — test: `test_lavoro.py::test_the_master_confirms_and_the_work_is_born_with_its_cost`
@@ -87,11 +104,13 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Se la forza si somma anche a quella che l'oggetto ha già**, quando lo si rielabora, e fra due pezzi sulla stessa statistica. Oggi con l'oggetto di prima
   vale il più alto, e i punti alle statistiche si sommano come sono (D701-T).
 - **Se il dono conta nella rarità dell'oggetto.** Oggi no (D698-T).
+- **Se ciò che portano i materiali pesa nel limite dell'ambizione**, e se la difficoltà deve guardarlo. Oggi no a tutte e due (D705-T).
+- **Se il materiale si divide fra le copie** di uno stesso lavoro. Oggi sì (D705-T).
 
 ## Da fare nel programma
 
 - **Le versioni** di una ricetta (D671) e lo scomporre (D665).
-- **Mezzi migliori**: bottega, tecniche e materiali che scontano la difficoltà o alzano la potenza (D659, A7, A21); le passive dei materiali (D672–D678).
+- **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
 - **Quanto insegna un lavoro** (D670, A17), gli **influssi** (D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).
 

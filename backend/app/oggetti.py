@@ -55,7 +55,7 @@ from .portatore import e_portatore, Portatore
 from . import portatore as PT
 from . import calcolo, catalogo, concessioni, etichette, memo, registro, rules
 from . import lettura_opere as LO
-from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
+from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character, MaterialeRiga,
                      Npc, Oggetto, OggettoCategoria, OggettoInsegna, OggettoIstanza, OggettoRequisito, OggettoSlot,
                      Opera,
                      Slot, Statistica, Voce, VoceEtichetta, VoceFlag)
@@ -408,7 +408,7 @@ def copia_per_opera(db: Session, da: Oggetto, nome: str, *, descrizione: str | N
     o = Oggetto(voce_id=voce.id, voce=voce, **{k: getattr(da, k) for k in _COLONNE_COPIATE})
     db.add(o)
     db.flush()
-    for tabella in (OggettoCategoria, OggettoSlot, OggettoRequisito, OggettoInsegna):
+    for tabella in (OggettoCategoria, OggettoSlot, OggettoRequisito, OggettoInsegna, MaterialeRiga):
         colonne = [c.key for c in tabella.__table__.columns if c.key not in ("id", "oggetto_id")]
         for r in db.scalars(select(tabella).where(tabella.oggetto_id == da.voce_id)):
             db.add(tabella(oggetto_id=o.voce_id, **{k: getattr(r, k) for k in colonne}))

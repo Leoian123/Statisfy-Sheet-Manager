@@ -1,5 +1,10 @@
 {
- "nota": "I pezzi e i progetti d'esempio di un DB nuovo (D645, D692): li semina `app/pezzi.semina`. Ogni voce è indicata per nome, e il catalogo del seme deve averla. È la fonte: si modifica qui.",
+ "nota": "I pezzi e i progetti d'esempio di un DB nuovo (D645, D692): li semina `app/pezzi.semina`. Ogni voce è indicata per nome, e il catalogo del seme deve averla. `mezzi` = attrezzi e tecniche d'esempio (D704): nascono dal catalogo del seme, qui sono solo nominati. È la fonte: si modifica qui.",
+ "mezzi": [
+  {"tipo": "oggetto", "sottotipo": "", "nome": "Martello da forgia"},
+  {"tipo": "oggetto", "sottotipo": "", "nome": "Aghi da sellaio"},
+  {"tipo": "abilita", "sottotipo": "passiva", "nome": "Tempra in olio"}
+ ],
  "pezzi": [
   {"nome": "Lama ben battuta", "descrizione": "Battuta finché il ferro non suona pieno.", "abilita": "Forgia", "statistica": "Forza", "ausiliarie": [], "difetto": "Troppo pesante in mano", "effetti": [{"cosa": "danno"}], "materiali": {"Barra di ferro": 2}},
   {"nome": "Lama ben battuta, in acciaio", "descrizione": "Come quella di ferro, ma l'acciaio non perdona.", "abilita": "Forgia", "statistica": "Forza", "ausiliarie": [], "difetto": "Troppo pesante in mano", "effetti": [{"cosa": "danno"}], "materiali": {"Barra di acciaio": 2}, "deriva_da": "Lama ben battuta"},

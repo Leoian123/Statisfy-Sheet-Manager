@@ -87,6 +87,8 @@ ORIGINI_STATUS = ("status", "istanza_status")
 # (`engine.stat(src, …)` con i valori dell'azione) e, da D117, il Bonus Fortuna, che entra nei tiri di chi agisce.
 # È un'informazione, non una regola: nulla è rifiutato (D112).
 DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag", "bonusFortuna")
+# D704: quelle che il lavoro dell'artigiano legge usando l'abilità del pezzo (app/lavoro_mezzi.py)
+DERIVATE_DEL_LAVORO = ("velocita_lavoro", "tenuta_lavoro", "malus_stanchezza", "rischio_difetto", "sovrappiu_lavoro")
 
 # D112: **i valori che un'azione legge per chi agisce**, come informazione (nulla è rifiutato). Le derivate sono
 # `DERIVATE_DI_AZIONE`; le statistiche entrano nelle formule di quelle derivate; potenza, usi, costo e intensità di
@@ -183,7 +185,7 @@ def letto_in_azione(m: Mapping) -> bool:
     """Quel modificatore cambia un valore che un'azione legge per chi agisce (D112)? Serve solo all'avviso
     dell'editor: una riga che non lo è, su un'abilità passiva con una condizione d'uso, non avrebbe mai effetto."""
     b = m.get("bersaglio_tipo")
-    return b in BERSAGLI_LETTI_IN_AZIONE or (b == "derivata" and m.get("derivata") in DERIVATE_DI_AZIONE)
+    return b in BERSAGLI_LETTI_IN_AZIONE or (b == "derivata" and m.get("derivata") in (*DERIVATE_DI_AZIONE, *DERIVATE_DEL_LAVORO))
 
 
 def motivo_condizione(nome: Any) -> str:

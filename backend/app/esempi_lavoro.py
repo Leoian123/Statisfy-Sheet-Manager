@@ -62,9 +62,9 @@ def carica(db: Session, *, applica: bool, master_id: int | None = None) -> dict:
     def c_e(v: dict) -> bool:
         return bool(trova(v["tipo"], v.get("sottotipo") or "", v["nome"]))
     voci, mondo = _scelta(seme["voci"], lavoro, c_e)
+    mancano = [v for v in mondo if not c_e(v)]  # prima dell'import, che di una voce indicata e mancante fa un abbozzo
 
     def poi(imp) -> None:
-        mancano = [v for v in mondo if not imp.ix.trova(*_chiave(v))]
         if mancano:
             imp.errori.extend(f"Nel catalogo manca «{v['nome']}» ({v['tipo']}). Se ha un altro nome, aggiungi questo fra i "
                               "suoi altri nomi." for v in mancano)

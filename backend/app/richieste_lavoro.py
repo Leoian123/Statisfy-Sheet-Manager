@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita as AB, al_posto, catalogo, conoscenza as CO, conti_lavoro as C, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
+from . import abilita as AB, al_posto, catalogo, conoscenza as CO, conti_lavoro as C, decisioni, lavoro as LV, lavoro_mezzi, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
 from .models import Character, Lavoro, Opera, Progetto, Ticket, User, Voce
 
 LAVORO, RICETTA = "lavoro", "ricetta"
@@ -404,7 +404,7 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
                  f"aiutano {aiuti}" if aiuti else "", *(e["testo"] for e in x["effetti"]),
                  "consuma " + ", ".join(f"{m['quantita']} {m['nome']}" for m in x["materiali"]) if x["materiali"] else ""]
         if master and pg is not None and x["abilita_id"] is not None and c.rarita_id in {r["id"] for r in C.scala()}:
-            d = x["difficolta"] if x["difficolta"] is not None else C.difficolta(C.gradino(c.rarita_id), fascia)
+            d = lavoro_mezzi.difficolta(db, pg, x, C.gradino(c.rarita_id), fascia)
             g = PA.grado_proprio(db, pg, x["abilita_id"])
             parti.append(f"difficoltà {PZ.n(d)}; {pg.name} è al grado {g}: riesce {round(100 * LV.riuscita(db, pg, x, d))} volte su 100")
         righe.append(("Pezzo che c'è già" if p.pezzo_id is not None else "Promessa", " · ".join([f"«{x['nome']}»", *filter(None, parti)])))

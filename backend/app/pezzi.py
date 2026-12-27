@@ -494,8 +494,9 @@ def modifica_progetto(db: Session, progetto_id: int, **campi) -> Progetto:
 
 
 def voci_indicate(dati: dict) -> set[tuple[str, str, str]]:
-    """Le voci che i pezzi e i progetti d'esempio indicano, tranne i pezzi: (tipo, sottotipo, nome)."""
-    out: set[tuple[str, str, str]] = set()
+    """Le voci che i pezzi e i progetti d'esempio indicano, tranne i pezzi, e gli attrezzi e le tecniche (`mezzi`):
+    (tipo, sottotipo, nome)."""
+    out: set[tuple[str, str, str]] = {(m["tipo"], m["sottotipo"], m["nome"]) for m in dati.get("mezzi", ())}
     for d in dati["pezzi"]:
         out |= {("abilita", "skill", x) for x in (d["abilita"], *d["ausiliarie"])}
         out |= {("statistica", "", d["statistica"]), ("abilita", "passiva", d["difetto"])}

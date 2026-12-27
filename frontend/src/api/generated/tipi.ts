@@ -4240,6 +4240,8 @@ export interface components {
             progetto_id: number;
             descrizione: string;
             istanza_id: number | null;
+            /** @description D704: dove si lavora */
+            luogo: components["schemas"]["VoceBreve"] | null;
             base: string | null;
             ambizione_id: number;
             ambizione: string;
@@ -4466,6 +4468,21 @@ export interface components {
             oggetto_id: number;
             nome: string;
             quantita: number;
+        };
+        MaterialePortato: {
+            oggetto_id: number;
+            nome: string;
+            /** @description quanto ne finisce in ogni copia */
+            quantita: number;
+            righe: string[];
+        };
+        MaterialeSaputo: {
+            conoscenza_id: number;
+            id: number;
+            nome: string;
+            da: string | null;
+            dal_lavoro_id: number | null;
+            righe: string[];
         };
         Mech: {
             /** @constant */
@@ -6492,6 +6509,8 @@ export interface components {
             limite: number;
             rarita_id: number | null;
             costo: number | null;
+            /** @description D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa */
+            materiali: components["schemas"]["MaterialePortato"][];
         };
         PropostaViaggio: {
             da: components["schemas"]["Breve"];
@@ -7396,6 +7415,21 @@ export interface components {
             parti: string[];
             bonus_exp: number;
         };
+        RigaMateriale: {
+            /** @enum {string} */
+            cosa: "danno" | "durabilita" | "requisito" | "statistica" | "valore" | "valore_percento";
+            statistica_id: number | null;
+            /** @description la statistica; vuoto se non ne ha una */
+            nome: string;
+            /** @description con il segno */
+            valore: number;
+            testo: string;
+        };
+        RigaMaterialeOpzione: {
+            v: string;
+            nome: string;
+            con_statistica: boolean;
+        };
         /**
          * @description Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),
          *     che cosa dice e il totale dopo di lei, se lo dice.
@@ -7459,6 +7493,10 @@ export interface components {
             etichetta: string;
             unita: string;
             formula: components["schemas"]["FormulaDef"];
+        };
+        RigheMateriale: {
+            oggetto_id: number;
+            righe: components["schemas"]["RigaMateriale"][];
         };
         RisorsaDef: {
             id: number;
@@ -7668,6 +7706,10 @@ export interface components {
         SaFare: {
             progetti: components["schemas"]["ProgettoSaputo"][];
             pezzi: components["schemas"]["PezzoSaputo"][];
+            /** @description D705: quelli con cui è riuscito, e che cosa portano */
+            materiali: components["schemas"]["MaterialeSaputo"][];
+            /** @description D704: dove può dire di lavorare */
+            luoghi: components["schemas"]["VoceBreve"][];
         };
         /** @description Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi. */
         Scadenza: {
@@ -9416,6 +9458,8 @@ export interface components {
          */
         VocabolariLavoro: {
             effetti: components["schemas"]["Opzione"][];
+            /** @description D705: che cosa può portare un materiale */
+            righe_materiale: components["schemas"]["RigaMaterialeOpzione"][];
             legami: components["schemas"]["Opzione"][];
             stati: components["schemas"]["Opzione"][];
             come: components["schemas"]["Opzione"][];

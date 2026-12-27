@@ -1863,6 +1863,36 @@
     }
    }
   },
+  "/api/catalogo/oggetti/{oggetto_id}/materiale": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RigheMateriale"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RigheMateriale"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalogo/oggetti/{oggetto_id}/parti": {
    "get": {
     "responses": {
@@ -4609,6 +4639,22 @@
   },
   "/api/lavori/{lavoro_id}/finisci": {
    "post": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LavoroEsito"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/lavori/{lavoro_id}/luogo": {
+   "put": {
     "responses": {
      "200": {
       "description": "",
@@ -28400,6 +28446,17 @@
        }
       ]
      },
+     "luogo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoceBreve"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D704: dove si lavora"
+     },
      "base": {
       "anyOf": [
        {
@@ -28517,6 +28574,7 @@
      "progetto_id",
      "descrizione",
      "istanza_id",
+     "luogo",
      "base",
      "ambizione_id",
      "ambizione",
@@ -29450,6 +29508,81 @@
      "oggetto_id",
      "nome",
      "quantita"
+    ]
+   },
+   "MaterialePortato": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "quantita": {
+      "type": "number",
+      "description": "quanto ne finisce in ogni copia"
+     },
+     "righe": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "nome",
+     "quantita",
+     "righe"
+    ]
+   },
+   "MaterialeSaputo": {
+    "properties": {
+     "conoscenza_id": {
+      "type": "integer"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "da": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "dal_lavoro_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "righe": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conoscenza_id",
+     "id",
+     "nome",
+     "da",
+     "dal_lavoro_id",
+     "righe"
     ]
    },
    "Mech": {
@@ -39158,6 +39291,13 @@
         "type": "null"
        }
       ]
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialePortato"
+      },
+      "type": "array",
+      "description": "D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa"
      }
     },
     "type": "object",
@@ -39166,7 +39306,8 @@
      "somma",
      "limite",
      "rarita_id",
-     "costo"
+     "costo",
+     "materiali"
     ]
    },
    "PropostaViaggio": {
@@ -43579,6 +43720,69 @@
     ],
     "description": "D408: una riga dell'EXP che la chiusura dà a un PG (ricalcolata sul suo livello)."
    },
+   "RigaMateriale": {
+    "properties": {
+     "cosa": {
+      "type": "string",
+      "enum": [
+       "danno",
+       "durabilita",
+       "requisito",
+       "statistica",
+       "valore",
+       "valore_percento"
+      ]
+     },
+     "statistica_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "nome": {
+      "type": "string",
+      "description": "la statistica; vuoto se non ne ha una"
+     },
+     "valore": {
+      "type": "number",
+      "description": "con il segno"
+     },
+     "testo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cosa",
+     "statistica_id",
+     "nome",
+     "valore",
+     "testo"
+    ]
+   },
+   "RigaMaterialeOpzione": {
+    "properties": {
+     "v": {
+      "type": "string"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "con_statistica": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "v",
+     "nome",
+     "con_statistica"
+    ]
+   },
    "RigaPrezzo": {
     "properties": {
      "passo": {
@@ -43859,6 +44063,24 @@
      "etichetta",
      "unita",
      "formula"
+    ]
+   },
+   "RigheMateriale": {
+    "properties": {
+     "oggetto_id": {
+      "type": "integer"
+     },
+     "righe": {
+      "items": {
+       "$ref": "#/components/schemas/RigaMateriale"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "oggetto_id",
+     "righe"
     ]
    },
    "RisorsaDef": {
@@ -44792,12 +45014,28 @@
        "$ref": "#/components/schemas/PezzoSaputo"
       },
       "type": "array"
+     },
+     "materiali": {
+      "items": {
+       "$ref": "#/components/schemas/MaterialeSaputo"
+      },
+      "type": "array",
+      "description": "D705: quelli con cui è riuscito, e che cosa portano"
+     },
+     "luoghi": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array",
+      "description": "D704: dove può dire di lavorare"
      }
     },
     "type": "object",
     "required": [
      "progetti",
-     "pezzi"
+     "pezzi",
+     "materiali",
+     "luoghi"
     ]
    },
    "Scadenza": {
@@ -53006,6 +53244,13 @@
       },
       "type": "array"
      },
+     "righe_materiale": {
+      "items": {
+       "$ref": "#/components/schemas/RigaMaterialeOpzione"
+      },
+      "type": "array",
+      "description": "D705: che cosa può portare un materiale"
+     },
      "legami": {
       "items": {
        "$ref": "#/components/schemas/Opzione"
@@ -53040,6 +53285,7 @@
     "type": "object",
     "required": [
      "effetti",
+     "righe_materiale",
      "legami",
      "stati",
      "come",

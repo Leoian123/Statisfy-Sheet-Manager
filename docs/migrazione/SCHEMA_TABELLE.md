@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `conoscenza`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_insegna`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_esito`, `routine_esito_risorsa`, `routine_esito_uso`, `routine_passo`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
+Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `ambiente`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_bottino`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `conoscenza`, `consegna`, `contatto_tempo`, `contesto`, `costo_medio`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `incontro_bottino`, `innesco`, `innesco_mercato`, `innesco_misura`, `insight`, `invito`, `issues`, `istantanea`, `journal_entries`, `lavoro`, `lavoro_pezzo`, `legami`, `mappa_disposizioni`, `mappa_persone`, `mappa_posizione`, `materiale_richiesto`, `materiale_riga`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `modo_acquisizione`, `movimento`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_dono`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_insegna`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `opera`, `opera_pezzo`, `particolarita`, `passaggio`, `passiva_spesa`, `pezzo`, `pezzo_ausiliaria`, `pezzo_effetto`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `png_incontrato`, `portatore`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `pressione`, `pressione_ritocco`, `progetto`, `progetto_pezzo`, `progetto_requisito`, `qualita`, `rango`, `rapporto_razze`, `rarita`, `razza`, `razza_evento`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `ricordo`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_esito`, `routine_esito_risorsa`, `routine_esito_uso`, `routine_passo`, `scala_reputazione`, `scambio`, `scambio_riga`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `talento_livello`, `tempo_vissuto`, `tickets`, `tipo_legame`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`, `voce_guadagno`.
 
 ## `abilita`
 
@@ -371,6 +371,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `progetto_id` | INTEGER | sì |  | → `progetto.voce_id` |
 | `pezzo_id` | INTEGER | sì |  | → `pezzo.voce_id` |
+| `materiale_id` | INTEGER | sì |  | → `oggetto.voce_id` ON DELETE CASCADE |
 | `come` | VARCHAR(10) | sì |  |  |
 | `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
 | `lavoro_id` | INTEGER | sì |  | → `lavoro.id` ON DELETE SET NULL |
@@ -379,12 +380,14 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 
 - CHECK `ck_conoscenza_come`: `come IN ('preset', 'ricetta')`
 - CHECK `ck_conoscenza_come_del_progetto`: `(progetto_id IS NULL) = (come IS NULL)`
-- CHECK `ck_conoscenza_di_che`: `(progetto_id IS NULL) <> (pezzo_id IS NULL)`
+- CHECK `ck_conoscenza_di_che`: `(progetto_id IS NOT NULL) + (pezzo_id IS NOT NULL) + (materiale_id IS NOT NULL) = 1`
 - CHECK `ck_conoscenza_rarita`: `rarita_id IS NULL OR pezzo_id IS NOT NULL`
+- UNIQUE `uq_conoscenza_portatore_id_materiale_id`: `portatore_id`, `materiale_id`
 - UNIQUE `uq_conoscenza_portatore_id_pezzo_id`: `portatore_id`, `pezzo_id`
 - UNIQUE `uq_conoscenza_portatore_id_progetto_id`: `portatore_id`, `progetto_id`
 - INDEX `ix_conoscenza_da_id`: `da_id`
 - INDEX `ix_conoscenza_lavoro_id`: `lavoro_id`
+- INDEX `ix_conoscenza_materiale_id`: `materiale_id`
 - INDEX `ix_conoscenza_pezzo_id`: `pezzo_id`
 - INDEX `ix_conoscenza_portatore_id`: `portatore_id`
 - INDEX `ix_conoscenza_progetto_id`: `progetto_id`
@@ -941,6 +944,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `inizio_ora` | INTEGER | sì |  |  |
 | `fine_ora` | INTEGER | sì |  |  |
 | `pagato` | FLOAT | no | 0 |  |
+| `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 | `creato_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
 | `created_at` | DATETIME | sì | '' |  |
 
@@ -948,6 +952,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - CHECK `ck_lavoro_stato`: `stato IN ('in_corso', 'da_confermare', 'concluso', 'perso', 'annullato')`
 - INDEX `ix_lavoro_istanza_id`: `istanza_id`
 - INDEX `ix_lavoro_portatore_id`: `portatore_id`
+- INDEX `ix_lavoro_possedimento_id`: `possedimento_id`
 - INDEX `ix_lavoro_progetto_id`: `progetto_id`
 
 ## `lavoro_pezzo`
@@ -1070,6 +1075,22 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_materiale_richiesto_oggetto_id`: `oggetto_id`
 - INDEX `ix_materiale_richiesto_pezzo_id`: `pezzo_id`
 - INDEX `ix_materiale_richiesto_progetto_id`: `progetto_id`
+
+## `materiale_riga`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `oggetto_id` | INTEGER | no |  | → `oggetto.voce_id` ON DELETE CASCADE |
+| `cosa` | VARCHAR(16) | no |  |  |
+| `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
+| `valore` | FLOAT | no |  |  |
+
+- CHECK `ck_materiale_riga_cosa`: `cosa IN ('danno', 'durabilita', 'requisito', 'statistica', 'valore', 'valore_percento')`
+- CHECK `ck_materiale_riga_statistica`: `(cosa IN ('requisito', 'statistica')) = (statistica_id IS NOT NULL)`
+- CHECK `ck_materiale_riga_valore`: `valore <> 0`
+- INDEX `ix_materiale_riga_oggetto_id`: `oggetto_id`
+- INDEX `ix_materiale_riga_statistica_id`: `statistica_id`
 
 ## `mezzo_viaggio`
 

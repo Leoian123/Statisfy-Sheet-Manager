@@ -1,4 +1,4 @@
-"""**Che cosa un portatore sa fare** (D644, D645, D666, D670): i progetti che conosce, come preset o come ricetta, e i pezzi.
+"""**Che cosa un portatore sa fare** (D644, D645, D666, D670): i progetti che conosce, come preset o come ricetta, i pezzi, e i materiali di cui legge che cosa portano (D705).
 È il solo modulo che scrive `conoscenza`; che cosa se ne può fare al banco lo dice app/lavoro.py.
 
 Una conoscenza nasce da un lavoro riuscito (chi mantiene una promessa ha la ricetta di quel pezzo, D670), da chi la insegna o la
@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import oggetti
-from .models import _COME_SI_CONOSCE, Conoscenza, Lavoro, Pezzo, Progetto
+from .models import _COME_SI_CONOSCE, Conoscenza, Lavoro, Oggetto, Pezzo, Progetto
 from .portatore import Portatore
 
 COME: tuple[str, ...] = _COME_SI_CONOSCE
@@ -75,6 +75,24 @@ def impara_pezzo(db: Session, p: Portatore, pezzo_id: int, *, rarita_id: int | N
     _da_dove(k, lavoro, da)
     db.flush()
     return k
+
+
+def del_materiale(db: Session, p: Portatore, oggetto_id: int) -> Conoscenza | None:
+    return db.scalar(select(Conoscenza).where(Conoscenza.portatore_id == p.portatore_id, Conoscenza.materiale_id == oggetto_id))
+
+
+def impara_materiale(db: Session, p: Portatore, oggetto_id: int, *, lavoro: Lavoro | None = None,
+                     da: Portatore | None = None) -> bool:
+    """D705: chi riesce con un materiale ne legge le righe. Vero se è la prima volta."""
+    if db.get(Oggetto, oggetto_id) is None:
+        raise ConoscenzaNonValida("Materiale non trovato.")
+    if del_materiale(db, p, oggetto_id) is not None:
+        return False
+    k = Conoscenza(portatore_id=p.portatore_id, materiale_id=oggetto_id)
+    _da_dove(k, lavoro, da)
+    db.add(k)
+    db.flush()
+    return True
 
 
 def _da_dove(k: Conoscenza, lavoro: Lavoro | None, da: Portatore | None) -> None:

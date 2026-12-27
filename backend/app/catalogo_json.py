@@ -93,6 +93,7 @@ SATELLITI = {
     "oggetto_slot": "oggetto_id",
     "oggetto_requisito": "oggetto_id",
     "oggetto_insegna": "oggetto_id",  # D699 (revisione 0167)
+    "materiale_riga": "oggetto_id",  # D705 (revisione 0171)
     "oggetto_parte": "oggetto_id",  # D507 (revisione 0122): le parti del testo di un oggetto
     "incantesimo_sfera": "abilita_id",
     "abilita_genitore": "abilita_id",

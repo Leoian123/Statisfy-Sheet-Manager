@@ -6,12 +6,14 @@ Il Master scrive ciò che si sa fare:
   `PATCH /api/catalogo/progetti/{id}`; `PUT /api/catalogo/compatibilita` {righe}: l'elenco intero.
 Al banco:
 - `GET /api/lavori` (`?tipo=&id=` = quelli di un portatore): il giocatore vede quelli del suo PG;
-- `GET /api/lavori/conoscenza?tipo=&id=`: che cosa sa fare un portatore; `POST` {portatore, progetto_id e come, oppure
-  pezzo_id, da} e `DELETE /api/lavori/conoscenza/{id}`: solo Master;
-- `POST /api/lavori` {portatore, progetto_id, istanza_id, bottone}: il giocatore solo con un progetto che il suo PG conosce e
+- `GET /api/lavori/conoscenza?tipo=&id=&luogo=`: che cosa sa fare un portatore; `POST` {portatore, progetto_id e come, oppure
+  pezzo_id o materiale_id, da} e `DELETE /api/lavori/conoscenza/{id}`: solo Master;
+- `POST /api/lavori` {portatore, progetto_id, istanza_id, bottone, possedimento_id}: il giocatore solo con un progetto che il suo PG conosce e
   può usare, `bottone` = con la ricetta (D644); il Master sempre. `GET /api/lavori/{id}`;
 - `POST /api/lavori/{id}/pezzi/{pezzo_id}/comincia` {altro, senza_tirare} e `…/passa` {stop, modo}: chi lavora, o il Master;
 - `POST /api/lavori/{id}/finisci` e `…/annulla`: chi lavora, o il Master;
+- `PUT /api/lavori/{id}/luogo` {possedimento_id}: solo Master, dove si lavora (D704);
+- `GET`/`PUT /api/catalogo/oggetti/{id}/materiale` {righe}: solo Master, che cosa porta un materiale (D705);
 - `POST /api/lavori/{id}/riprendi` e `…/concludi`: solo Master (D664).
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, oggetti, opere, pezzi as PZ, png_nomi, portatore as PT, qualita as QU
+from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, materiali as MT, oggetti, opere, pezzi as PZ, png_nomi, portatore as PT, qualita as QU
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -91,6 +93,16 @@ class ProgettoIn(ProgettoModifica):
     rarita_id: int
 
 
+class RigaMaterialeIn(Corpo):
+    cosa: Literal[MT.COSE]
+    statistica_id: int | None = None
+    valore: float = Field(ge=-MT.NUMERO_MAX, le=MT.NUMERO_MAX, allow_inf_nan=False)
+
+
+class RigheMaterialeIn(Corpo):
+    righe: list[RigaMaterialeIn] = Field(max_length=MT.RIGHE_MAX)
+
+
 class LegameIn(Corpo):
     abilita_id: int
     altra_id: int
@@ -106,6 +118,7 @@ class ApriIn(Corpo):
     progetto_id: int
     istanza_id: int | None = None
     bottone: bool = False
+    possedimento_id: int | None = None  # D704: dove si lavora
     copie: list[al_posto.CopiaIn] = Field([], max_length=al_posto.SCELTE_MAX)  # D683: le opere date al posto dei materiali
 
 
@@ -114,7 +127,12 @@ class InsegnaIn(Corpo):
     progetto_id: int | None = None
     come: Literal[CO.COME] | None = None
     pezzo_id: int | None = None
+    materiale_id: int | None = None
     da: PortatoreIn | None = None
+
+
+class LuogoIn(Corpo):
+    possedimento_id: int | None
 
 
 class CominciaIn(Corpo):
@@ -210,6 +228,18 @@ def compatibilita(data: LegamiIn, db: Session = Depends(get_db)):
     return _sezione(db)
 
 
+@catalogo.get("/oggetti/{oggetto_id}/materiale", responses=RISP.forma(RISP.RigheMateriale))
+def materiale(oggetto_id: int, db: Session = Depends(get_db)):
+    return _fai(MT.per_editor, db, oggetto_id)
+
+
+@catalogo.put("/oggetti/{oggetto_id}/materiale", responses=RISP.forma(RISP.RigheMateriale))
+def imposta_materiale(oggetto_id: int, data: RigheMaterialeIn, db: Session = Depends(get_db)):
+    _fai(MT.imposta, db, oggetto_id, [r.model_dump() for r in data.righe])
+    db.commit()
+    return MT.per_editor(db, oggetto_id)
+
+
 # ---------------------------------------------------------------- al banco
 
 def _master(user: User) -> bool:
@@ -262,25 +292,39 @@ def _visto(db: Session, user: User, rif: PortatoreIn):
 
 
 @router.get("/conoscenza", responses=RISP.forma(RISP.SaFare))
-def conoscenza(tipo: Tipo = Query(), id: int = Query(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+def conoscenza(tipo: Tipo = Query(), id: int = Query(), luogo: int | None = Query(None), user: User = Depends(current_user),
+               db: Session = Depends(get_db)):
     chi = _visto(db, user, PortatoreIn(tipo=tipo, id=id))
+    _luogo_noto(db, user, chi, luogo)
+    return _sa_fare(db, user, chi, luogo)
+
+
+def _luogo_noto(db: Session, user: User, chi, luogo: int | None) -> None:
+    if luogo is not None and luogo not in {x["id"] for x in LV.luoghi(db, chi, master=_master(user))}:
+        raise HTTPException(404, "Luogo non trovato.")
+
+
+def _sa_fare(db: Session, user: User, chi, luogo: int | None = None) -> dict:
+    dove = {"luoghi": LV.luoghi(db, chi, master=_master(user))}
     if _master(user):
-        return LV.sa_fare(db, chi)
+        return LV.sa_fare(db, chi, luogo_id=luogo) | dove
     noti = png_nomi.Nomi(db, chi if isinstance(chi, Character) else None)  # D508: il PNG con il nome che il PG conosce
-    return LV.sa_fare(db, chi, lambda x: noti(x) if isinstance(x, Npc) else x.name)
+    return LV.sa_fare(db, chi, lambda x: noti(x) if isinstance(x, Npc) else x.name, luogo) | dove
 
 
 @router.post("/conoscenza", status_code=201, responses=RISP.forma(RISP.SaFare, 201), dependencies=[Depends(require_master)])
-def insegna(data: InsegnaIn, db: Session = Depends(get_db)):
-    if (data.progetto_id is None) == (data.pezzo_id is None):
-        raise HTTPException(422, "Scegli un progetto, oppure un pezzo.")
+def insegna(data: InsegnaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if sum(x is not None for x in (data.progetto_id, data.pezzo_id, data.materiale_id)) != 1:
+        raise HTTPException(422, "Scegli un progetto, un pezzo o un materiale.")
     chi, da = _portatore(db, data.portatore), _portatore(db, data.da) if data.da is not None else None
     if data.progetto_id is not None:
         _fai(CO.impara_progetto, db, chi, data.progetto_id, data.come, da=da)
-    else:
+    elif data.pezzo_id is not None:
         _fai(CO.impara_pezzo, db, chi, data.pezzo_id, da=da)
+    else:
+        _fai(CO.impara_materiale, db, chi, data.materiale_id, da=da)
     db.commit()
-    return LV.sa_fare(db, chi)
+    return _sa_fare(db, user, chi)
 
 
 @router.delete("/conoscenza/{conoscenza_id}", status_code=204, dependencies=[Depends(require_master)])
@@ -292,7 +336,9 @@ def dimentica(conoscenza_id: int, db: Session = Depends(get_db)):
 @router.post("", status_code=201, responses=RISP.forma(RISP.LavoroEsito, 201))
 def apri(data: ApriIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     note: list[str] = []
-    r = _fai(LV.usa_ricetta if data.bottone else LV.apri, db, _visto(db, user, data.portatore), data.progetto_id,
+    chi = _visto(db, user, data.portatore)
+    _luogo_noto(db, user, chi, data.possedimento_id)
+    r = _fai(LV.usa_ricetta if data.bottone else LV.apri, db, chi, data.progetto_id, luogo_id=data.possedimento_id,
              istanza_id=data.istanza_id, utente=user.id, eccezione=_master(user), note=note, copie=data.copie)
     return _esito(db, user, r, note)
 
@@ -338,6 +384,13 @@ def annulla(lavoro_id: int, user: User = Depends(current_user), db: Session = De
     note: list[str] = []
     _fai(LV.annulla, db, r, utente=user.id, note=note)
     return _esito(db, user, r, note)
+
+
+@router.put("/{lavoro_id}/luogo", responses=RISP.forma(RISP.LavoroEsito), dependencies=[Depends(require_master)])
+def luogo(lavoro_id: int, data: LuogoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(LV.esistente, db, lavoro_id)
+    _fai(LV.sposta, db, r, data.possedimento_id)
+    return _esito(db, user, r, [])
 
 
 @router.post("/{lavoro_id}/riprendi", responses=RISP.forma(RISP.LavoroEsito), dependencies=[Depends(require_master)])

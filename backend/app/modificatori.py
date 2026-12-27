@@ -156,7 +156,7 @@ def vocabolario() -> dict:
             "contributo": {"parametri": [{"nome": "fattore", "predefinito": 1},
                                          {"nome": "divisore", "predefinito": None}]},
             "in_azione": {"bersagli": list(calcolo.BERSAGLI_LETTI_IN_AZIONE),
-                          "derivate": list(calcolo.DERIVATE_DI_AZIONE)},
+                          "derivate": [*calcolo.DERIVATE_DI_AZIONE, *calcolo.DERIVATE_DEL_LAVORO]},
             "derivate": [{"chiave": k, "nome": d["label"],
                           "parametri": [{"nome": n, "predefinito": v} for n, v in d["parametri"].items()]}
                          for k, d in rules.derivate_vocabolario().items()]}

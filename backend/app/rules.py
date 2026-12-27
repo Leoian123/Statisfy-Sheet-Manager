@@ -515,6 +515,7 @@ def _da_riga(r: dict) -> dict:
 MALUS_STANCHEZZA = "malus_stanchezza"  # D646: quanto toglie al tiro ogni punto di fatica oltre la giornata
 RISCHIO_DIFETTO = "rischio_difetto"  # D647: la possibilità del difetto, per chi lavora
 VELOCITA_LAVORO = "velocita_lavoro"  # D696: in quanto tempo si lavora, in percentuale (200 = la metà)
+SOVRAPPIU_LAVORO = "sovrappiu_lavoro"  # D704: quanto pesa ogni gradino oltre la fascia di chi userà l'oggetto (A21)
 COMPRENSIONE = "comprensione"  # D702: quanto si capisce di ciò che si studia, senza il grado nell'abilità
 TENUTA_LAVORO = "tenuta_lavoro"  # D696: con quanta fatica si lavora, in percentuale (200 = la metà)
 QUOTA_REQUISITI = calcolo.QUOTA_REQUISITI  # D649: quanto conta un requisito degli oggetti, in percentuale
@@ -523,7 +524,8 @@ ATTACCHI = "attacchi"  # la derivata «Attacchi per turno» (D679)
 # il numero scritto nel catalogo
 PARAMETRI_DA_REGOLA = {ATTACCHI: {"divisore": "scontro_attacchi_destrezza"},
                        MALUS_STANCHEZZA: {"base": "lavoro_malus_stanchezza"},
-                       RISCHIO_DIFETTO: {"base": "lavoro_rischio_difetto"}}
+                       RISCHIO_DIFETTO: {"base": "lavoro_rischio_difetto"},
+                       SOVRAPPIU_LAVORO: {"base": "lavoro_difficolta_fascia"}}
 _DERIVATE_FATTE: tuple = (None, None, [])
 
 

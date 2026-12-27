@@ -6870,6 +6870,7 @@ fare bene quello che fa nella sua fascia di requisiti». Precisa D645 e D649.
 
 ## D659 — La maestria e i mezzi non competono
 
+> **Precisata da D704.** Il luogo in cui si lavora lo sceglie chi comincia.
 > **Precisata da D672.** Quanto un materiale rende dipende da come lo si bilancia.
 
 L'autore (24/12), sullo sconto di D658: il TRIZ «ti dirà di staccare le due cose e di non farle competere». Alle tre
@@ -7148,6 +7149,7 @@ L'autore (25/12), sul «VI» di «Tossina VI»: «Sì, è il grado». Precisa D6
 
 ## D677 — I segreti sono le passive del materiale, e il crafting ha i suoi inneschi
 
+> **Precisata da D705.** Le righe le legge solo chi è riuscito con quel materiale.
 > **Precisata da D678.** Nessun tetto alle parti: danni e requisiti sono ancorati, e la passiva non è piatta.
 
 L'autore (25/12). Precisa D672 e D675, e «non sovrascrive cosa ci siamo detti prima, al contrario cerca di metterlo a terra».
@@ -7434,5 +7436,30 @@ passeggiata di piacere». Su chi cade in una routine, con la proposta che resti 
 - **Chi cade durante una routine resta a terra a quell'ora**, che sia per un libro o per una preda: il salto si ferma lì e i giorni dopo non si vivono.
 - **Il Master riceve subito un avviso e decide lui** se il PG è morto o se qualcuno lo trova in tempo. L'esito nel calendario dice che è caduto e perché, e gli
   altri lo sanno solo se hanno modo di saperlo (D695).
+
+---
+
+## D704 — Attrezzi, tecniche e il luogo in cui si lavora
+
+L'autore (27/12), alla domanda su come una bottega entra nel lavoro: «Si sceglie il luogo». Precisa D659 e D696.
+
+- **Chi comincia un lavoro dice dove lo fa**, fra i luoghi che il suo personaggio conosce. Senza luogo si lavora come prima.
+- **Finché lavora lì, gli vale ciò che quel luogo dà a chi ci si trova.** Vale per chi ha aperto il lavoro, per chi lo aiuta e per chi preme il bottone della
+  ricetta. Non lo riceve: finito il lavoro non ce l'ha più.
+- **Il Master vede il luogo e lo può cambiare.**
+
+---
+
+## D705 — Che cosa porta un materiale, e chi lo legge
+
+L'autore (27/12), sulla proposta di dare a ogni materiale delle righe che si sommano quando il pezzo riesce, una volta per ogni unità usata: «Sì ma quelli sono righe
+del materiale che solo chi riesce può leggerle non in generale, funzionano nel crafting certo però fa attenzione a non confondere lettura del giocatore con lettura del
+sistema». Realizza la prima parte di D677.
+
+- **Un materiale ha delle righe, e le scrive il Master**: quanto cambia danno, durabilità, requisiti, valore e statistiche dell'oggetto in cui finisce, in più o in meno.
+- **Se il pezzo riesce si sommano**, una volta per ogni unità usata.
+- **Il programma le applica sempre**, che chi lavora le conosca o no.
+- **Il giocatore le legge solo dopo esserci riuscito** con quel materiale, e il Master può dirgliele.
+- Restano allo studio dei materiali: condizioni, veleni, leghe perfette, e gli inneschi del crafting (D677, D678).
 
 ---

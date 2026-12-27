@@ -219,7 +219,8 @@ def test_a_cost_row_and_a_status_intensity_row_are_saved_and_read_back_with_name
     assert {"v": "costo", "nome": "Costo dell'azione"} in v["bersagli"]
     assert {"v": "intensita_status", "nome": "Intensità di uno status applicato"} in v["bersagli"]
     assert v["in_azione"] == {"bersagli": ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status", "contributo", "rischio_backlash", "tempo_lancio"],
-                              "derivate": ["precisione", "critico", "moltFis", "moltMag", "bonusFortuna"]}  # D113 §7.1, D117
+                              "derivate": ["precisione", "critico", "moltFis", "moltMag", "bonusFortuna",
+                                           "velocita_lavoro", "tenuta_lavoro", "malus_stanchezza", "rischio_difetto", "sovrappiu_lavoro"]}  # D113 §7.1, D117, D704
     # le righe per il calcolo portano risorsa, status e condizione
     dai(client, master, aid)
     with SessionLocal() as db:

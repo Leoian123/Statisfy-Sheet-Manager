@@ -7,6 +7,7 @@ from .base import Forma, campo, forse
 from .offerte import OperaAlPosto
 from .tempo import TipoPortatore
 
+CosaMateriale = Literal["danno", "durabilita", "requisito", "statistica", "valore", "valore_percento"]
 CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce"]
 LegameAbilita = Literal["gemelle", "compatibili", "diverse"]
 StatoLavoro = Literal["in_corso", "da_confermare", "concluso", "perso", "annullato"]
@@ -26,6 +27,19 @@ class MaterialeLavoro(Forma):
 class MaterialeDaAvere(MaterialeLavoro):
     ha: int = campo("quante copie comuni ne ha chi lavora")
     opere: list[OperaAlPosto] = campo("D683: le opere che può dare al suo posto, se le sceglie")
+
+
+class RigaMateriale(Forma):
+    cosa: CosaMateriale
+    statistica_id: int | None
+    nome: str = campo("la statistica; vuoto se non ne ha una")
+    valore: float = campo("con il segno")
+    testo: str
+
+
+class RigheMateriale(Forma):
+    oggetto_id: int
+    righe: list[RigaMateriale]
 
 
 class EffettoPezzo(Forma):
@@ -212,18 +226,25 @@ class PezzoProposto(Forma):
     difetto_id: int | None
 
 
+class MaterialePortato(MaterialeLavoro):
+    quantita: float = campo("quanto ne finisce in ogni copia")
+    righe: list[str]
+
+
 class PropostaLavoro(Forma):
     pezzi: list[PezzoProposto]
     somma: float
     limite: float
     rarita_id: int | None
     costo: float | None
+    materiali: list[MaterialePortato] = campo("D705: che cosa portano i materiali dei pezzi riusciti; solo quelli che portano qualcosa")
 
 
 class LavoroIntero(LavoroBreve):
     progetto_id: int
     descrizione: str
     istanza_id: int | None
+    luogo: VoceBreve | None = campo("D704: dove si lavora")
     base: str | None
     ambizione_id: int
     ambizione: str
@@ -279,9 +300,20 @@ class PezzoSaputo(SaFareComune):
     opere: int = campo("quanti lavori conclusi l'hanno fatta")
 
 
+class MaterialeSaputo(Forma):
+    conoscenza_id: int
+    id: int
+    nome: str
+    da: str | None
+    dal_lavoro_id: int | None
+    righe: list[str]
+
+
 class SaFare(Forma):
     progetti: list[ProgettoSaputo]
     pezzi: list[PezzoSaputo]
+    materiali: list[MaterialeSaputo] = campo("D705: quelli con cui è riuscito, e che cosa portano")
+    luoghi: list[VoceBreve] = campo("D704: dove può dire di lavorare")
 
 
 class PezzoNoto(VoceBreve):

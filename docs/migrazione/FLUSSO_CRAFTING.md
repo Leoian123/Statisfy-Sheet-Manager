@@ -196,7 +196,8 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
 ### Passo 5. Stancarsi
 
 - La Vitalità dice quanti passaggi si reggono in un giorno; l'artigiano combatte la stanchezza oltre al tempo **[A]**.
-- **Una buona bottega fa fare più passaggi al giorno [A]** (D659): il lavoro non diventa più facile, finisce prima.
+- **Una buona bottega fa fare più passaggi al giorno [A]** (D659): il lavoro non diventa più facile, finisce prima. Chi comincia
+  dice dove lavora, e finché è lì gli vale ciò che quel luogo dà **[A]** (D704).
 - Oltre il limite si può insistere, con un malus che si somma; un talento o una statistica, come una futura Forza di
   volontà, lo riducono **[A]** (ALGORITMI, A13). La stanchezza è uno status che il riposo toglie
   (D56) **[I]**.

@@ -1,9 +1,10 @@
 /* Che cosa sa fare chi lavora (D644, D666, D670): i progetti che conosce, come preset o come ricetta, e i pezzi che sa già
-   mettere senza tirare. Con la ricetta si preme un bottone; con il preset, o senza essere del mestiere, si lavora a mano.
+   mettere senza tirare, e che cosa portano i materiali con cui è riuscito (D705). Con la ricetta si preme un bottone; con il preset, o senza essere del mestiere, si lavora a mano.
    Il Master insegna e toglie; il giocatore propone un progetto suo, o chiede la ricetta di uno che gli è riuscito (D645). Che cosa si può fare, e perché no, lo dice il server. */
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi, type LavoroEsito, type SaFare as Sapere, type SezPezzi } from "../../api/lavoro";
+import { oggettiApi } from "../../api/oggetti";
 import { conferma } from "../../lib/conferma";
 import { mancano, nomeCome, tempoRicetta, testoMaestria } from "../../lib/lavoro";
 import type { RifPortatore } from "../../lib/portatori";
@@ -14,6 +15,7 @@ import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
 import { ApriLavoro } from "./ApriLavoro";
+import { Luogo } from "./Luogo";
 import { ChiediRicetta, ProponiProgetto, useScelteProposta } from "./Proposta";
 import { Togli, opzioni } from "./Righe";
 
@@ -26,11 +28,12 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copia, setCopia] = useState<{ p: Progetto; bottone: boolean } | null>(null);
+  const [luogo, setLuogo] = useState<number | null>(null);
   const [insegna, setInsegna] = useState(false);
   const [proponi, setProponi] = useState(false);
   const [ricetta, setRicetta] = useState<Progetto | null>(null);
   const [scelte, rileggiScelte] = useScelteProposta(!master && tipo === "pg" ? id : null, versione);
-  const leggi = useCallback(() => lavoroApi.saFare({ tipo, id }).then(setS).catch((e) => setErr(errorText(e))), [tipo, id]);
+  const leggi = useCallback(() => lavoroApi.saFare({ tipo, id }, luogo).then(setS).catch((e) => setErr(errorText(e))), [tipo, id, luogo]);
   useEffect(() => { void leggi(); }, [leggi, versione]);
   if (!s) return <InlineError message={err} />;
   const fatto = (r: LavoroEsito) => {
@@ -41,18 +44,19 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
     if (p.rielabora || (bottone && p.materiali.some((m) => m.opere.length > 0))) { setCopia({ p, bottone }); return; }
     if (bottone && !(await conferma(`Fare «${p.nome}» con la ricetta? Ci vogliono ${tempoRicetta(p.secondi ?? 0)} e i materiali escono subito.`))) return;
     setBusy(true); setErr(null);
-    try { fatto(await lavoroApi.apri({ portatore: chi, progetto_id: p.id, bottone })); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+    try { fatto(await lavoroApi.apri({ portatore: chi, progetto_id: p.id, possedimento_id: luogo, bottone })); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
   async function togli(kid: number, nome: string) {
     if (!(await conferma(`Togliere «${nome}» da ciò che sa fare?`))) return;
     try { await lavoroApi.dimentica(kid); await leggi(); } catch (e) { setErr(errorText(e)); }
   }
-  const vuoto = !s.progetti.length && !s.pezzi.length;
+  const vuoto = !s.progetti.length && !s.pezzi.length && !s.materiali.length;
   if (vuoto && !master && !scelte) return null;
   return (
     <section className="stack" aria-label="Che cosa sa fare">
       <span className="label">Che cosa sa fare</span>
       {vuoto && <p className="small muted">{master ? "Ancora niente: insegna una ricetta, oppure si impara lavorando." : "Ancora niente: proponi un progetto al Master, oppure si impara lavorando."}</p>}
+      {s.progetti.length > 0 && <Luogo luoghi={s.luoghi} value={luogo} onChange={setLuogo} disabled={busy} />}
       {s.progetti.length > 0 && (
         <div className="lv-sa scroll-y" style={altezza("260px")}>
           {s.progetti.map((p) => {
@@ -89,19 +93,29 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
           ))}
         </div>
       )}
+      {s.materiali.length > 0 && <>
+        <span className="label" title="Si impara riuscendoci: vale per ogni unità usata">Materiali che conosce</span>
+        <div className="scroll-y" style={altezza("120px")}>
+          {s.materiali.map((m) => (
+            <div key={m.conoscenza_id} className="small" title={m.da ? `Glielo ha detto ${m.da}` : undefined}><b>{m.nome}</b> <span className="muted">{m.righe.join(" · ")}</span>
+              {master && <button type="button" className="lv-togli" aria-label={`Togli ${m.nome}`} onClick={() => togli(m.conoscenza_id, m.nome)}>✕</button>}</div>
+          ))}
+        </div>
+      </>}
       {master && <div className="row"><button type="button" className="btn" onClick={() => setInsegna(true)}>Insegna</button></div>}
       {scelte && <div className="row"><button type="button" className="btn" onClick={() => setProponi(true)}>Proponi un progetto</button></div>}
       <InlineError message={err} />
       {proponi && scelte && <ProponiProgetto pg={id} scelte={scelte} chiudi={() => setProponi(false)} fatto={() => setProponi(false)} />}
       {ricetta && <ChiediRicetta pg={id} progetto={ricetta} chiudi={() => setRicetta(null)} fatto={() => { setRicetta(null); rileggiScelte(); }} />}
-      {copia && <ApriLavoro chi={chi} progetti={[copia.p]} fisso={copia.p.id} bottone={copia.bottone} materiali={copia.bottone ? copia.p.materiali : []} chiudi={() => setCopia(null)} onAperto={onAperto} />}
-      {insegna && <Insegna chi={chi} chiudi={() => setInsegna(false)} fatto={setS} />}
+      {copia && <ApriLavoro chi={chi} progetti={[copia.p]} fisso={copia.p.id} bottone={copia.bottone} materiali={copia.bottone ? copia.p.materiali : []} luogo={luogo} chiudi={() => setCopia(null)} onAperto={onAperto} />}
+      {insegna && <Insegna chi={chi} chiudi={() => setInsegna(false)} fatto={() => void leggi()} />}
     </section>
   );
 }
 
-function Insegna({ chi, chiudi, fatto }: { chi: RifPortatore; chiudi: () => void; fatto: (s: Sapere) => void }) {
+function Insegna({ chi, chiudi, fatto }: { chi: RifPortatore; chiudi: () => void; fatto: () => void }) {
   const [cat, setCat] = useState<SezPezzi | null>(null);
+  const [oggetti, setOggetti] = useState<{ id: number; nome: string; archiviato: boolean }[]>([]);
   const [che, setChe] = useState("ricetta");
   const [quale, setQuale] = useState("");
   const [busy, setBusy] = useState(false);
@@ -109,13 +123,15 @@ function Insegna({ chi, chiudi, fatto }: { chi: RifPortatore; chiudi: () => void
   useEffect(() => {
     let vivo = true;
     lavoroApi.sezione().then((r) => { if (vivo) setCat(r); }).catch((e) => { if (vivo) setErr(errorText(e)); });
+    oggettiApi.sezione().then((r) => { if (vivo) setOggetti(r.oggetti.map((o) => ({ id: o.id, nome: o.nome, archiviato: o.archiviata }))); }).catch((e) => { if (vivo) setErr(errorText(e)); });
     return () => { vivo = false; };
   }, []);
-  const scelte = ((che === "pezzo" ? cat?.pezzi : cat?.progetti) ?? []).filter((x) => !x.archiviato);
+  const scelte = (che === "materiale" ? oggetti : (che === "pezzo" ? cat?.pezzi : cat?.progetti) ?? []).filter((x) => !x.archiviato);
   async function ok() {
     setBusy(true); setErr(null);
     try {
-      fatto(await lavoroApi.insegna(che === "pezzo" ? { portatore: chi, pezzo_id: Number(quale) } : { portatore: chi, progetto_id: Number(quale), come: che }));
+      await lavoroApi.insegna(che === "pezzo" ? { portatore: chi, pezzo_id: Number(quale) } : che === "materiale" ? { portatore: chi, materiale_id: Number(quale) } : { portatore: chi, progetto_id: Number(quale), come: che });
+      fatto();
       chiudi();
     } catch (e) { setErr(errorText(e)); setBusy(false); }
   }
@@ -129,10 +145,11 @@ function Insegna({ chi, chiudi, fatto }: { chi: RifPortatore; chiudi: () => void
           <option value="ricetta">Una ricetta: la rifà con un bottone</option>
           <option value="preset">Un preset: lo lavora a mano</option>
           <option value="pezzo">Un pezzo solo</option>
+          <option value="materiale">Che cosa porta un materiale</option>
         </select></div>
       <div className="field"><span className="label">Quale</span>
         <SceltaRicerca label="Quale" opzioni={opzioni(scelte)} value={quale} placeholder="Scegli…" onChange={setQuale} /></div>
-      {cat && scelte.length === 0 && <p className="small muted">Nel catalogo non c'è ancora niente: si scrive in Catalogo → Pezzi e Progetti.</p>}
+      {cat && che !== "materiale" && scelte.length === 0 && <p className="small muted">Nel catalogo non c'è ancora niente: si scrive in Catalogo → Pezzi e Progetti.</p>}
       <InlineError message={err} />
     </Finestra>
   );

@@ -1419,6 +1419,27 @@ class OggettoRequisito(Base):
     valore: Mapped[float] = mapped_column(Float, nullable=False)
 
 
+# Che cosa può portare un materiale all'oggetto in cui finisce (D677, D705): grammatica, app/materiali.py ha un conto per ognuna
+_RIGHE_MATERIALE = ("danno", "durabilita", "requisito", "statistica", "valore", "valore_percento")
+
+
+class MaterialeRiga(Base):
+    """**Che cosa un materiale porta all'oggetto in cui finisce** (D677, D705, revisione 0171): un numero con il segno, sommato una
+    volta per ogni unità usata se il pezzo riesce. `statistica_id` per un requisito o una statistica; `valore_percento` = quanto
+    sale il valore dell'oggetto, in percentuale. È del catalogo; chi gioca le legge solo quando c'è riuscito
+    (`conoscenza.materiale_id`). La scrive solo app/materiali.py (e app/oggetti.py la copia su un'opera)."""
+    __tablename__ = "materiale_riga"
+    __table_args__ = (CheckConstraint(_in("cosa", _RIGHE_MATERIALE), name="cosa"),
+                      CheckConstraint("(cosa IN ('requisito', 'statistica')) = (statistica_id IS NOT NULL)", name="statistica"),
+                      CheckConstraint("valore <> 0", name="valore"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), index=True)
+    cosa: Mapped[str] = mapped_column(String(16), nullable=False)
+    statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None, index=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class OggettoInsegna(Base):
     """**Che cosa insegna un oggetto** (D699, revisione 0167): un'abilità e il grado a cui l'oggetto, per chi lo studia, è
     finito. È del catalogo: vale per ogni copia e per chiunque. Nessuna riga = non detto. La scrive solo
@@ -1711,6 +1732,8 @@ class Lavoro(Base):
       concluso; perso (si è rotta la copia che si rielaborava); annullato (prima di cominciare).
     - `inizio_ora`, `fine_ora`: l'ora di gioco; `pagato`: quanto si è dato ad altri per farlo (D656).
     - `bottone`: fatto con la ricetta, senza passaggi e senza conferma (D644).
+    - `possedimento_id`: dove si lavora (D704, revisione 0171): finché dura valgono le passive che quel luogo dà a chi ci si
+      trova. Vuoto = da nessuna parte in particolare.
     Solo app/lavoro.py la scrive."""
     __tablename__ = "lavoro"
     __table_args__ = (CheckConstraint(_in("stato", _STATI_LAVORO), name="stato"),
@@ -1727,21 +1750,26 @@ class Lavoro(Base):
     inizio_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     fine_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     pagato: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
     creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
     created_at: Mapped[str] = istante()
 
 
 class Conoscenza(Base):
-    """**Che cosa un portatore sa fare** (D644, D666, D670): un progetto, oppure un pezzo.
+    """**Che cosa un portatore sa fare** (D644, D666, D670): un progetto, un pezzo, oppure un materiale.
     - `come`: di un progetto si ha il preset (si lavora a mano) o la ricetta (anche col bottone); vuoto per un pezzo.
     - `rarita_id`: di un pezzo, l'ambizione a cui chi lo sa l'ha risolto con le sue mani; vuota se gliel'ha insegnato
       qualcuno.
+    - `materiale_id` (D705, revisione 0171): un materiale con cui è riuscito, e di cui legge che cosa porta.
     - `lavoro_id`, `da_id`: il lavoro, o chi, da cui viene; vuoti = l'ha dato il Master.
     Solo app/conoscenza.py la scrive."""
     __tablename__ = "conoscenza"
     __table_args__ = (UniqueConstraint("portatore_id", "progetto_id"), UniqueConstraint("portatore_id", "pezzo_id"),
-                      CheckConstraint("(progetto_id IS NULL) <> (pezzo_id IS NULL)", name="di_che"),
+                      UniqueConstraint("portatore_id", "materiale_id"),
+                      CheckConstraint("(progetto_id IS NOT NULL) + (pezzo_id IS NOT NULL) + (materiale_id IS NOT NULL) = 1",
+                                      name="di_che"),
                       CheckConstraint("(progetto_id IS NULL) = (come IS NULL)", name="come_del_progetto"),
                       CheckConstraint(_in("come", _COME_SI_CONOSCE), name="come"),
                       CheckConstraint("rarita_id IS NULL OR pezzo_id IS NOT NULL", name="rarita"),
@@ -1750,6 +1778,8 @@ class Conoscenza(Base):
     portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
     progetto_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id"), nullable=True, default=None, index=True)
     pezzo_id: Mapped[int | None] = mapped_column(ForeignKey("pezzo.voce_id"), nullable=True, default=None, index=True)
+    materiale_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), nullable=True,
+                                                     default=None, index=True)
     come: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.voce_id"), nullable=True, default=None, index=True)
     lavoro_id: Mapped[int | None] = mapped_column(ForeignKey("lavoro.id", ondelete="SET NULL"), nullable=True, default=None,

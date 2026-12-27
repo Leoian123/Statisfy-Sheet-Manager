@@ -118,10 +118,11 @@ def fascia(livello: int | None, requisiti) -> float:
     return gradino_livello(max(livello or 1, livello_dei_requisiti(requisiti)))
 
 
-def difficolta(ambizione: int, fascia: float) -> float:
-    """A3 e A21: l'ambizione, più quanto chi userà l'oggetto sta più in basso di lei."""
+def difficolta(ambizione: int, fascia: float, peso: float | None = None) -> float:
+    """A3 e A21: l'ambizione, più quanto chi userà l'oggetto sta più in basso di lei. `peso` = quanto conta ogni gradino di
+    sovrappiù per chi lavora (D704); vuoto = quello della regola."""
     return (_r("lavoro_difficolta_base") + _r("lavoro_difficolta_gradino") * ambizione
-            + _r("lavoro_difficolta_fascia") * max(0.0, ambizione - fascia))
+            + (_r("lavoro_difficolta_fascia") if peso is None else peso) * max(0.0, ambizione - fascia))
 
 
 def sconto_tentativi(persi: int) -> float:

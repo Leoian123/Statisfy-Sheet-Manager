@@ -24,6 +24,7 @@ import { Win } from "../Win";
 import { ApriLavoro } from "./ApriLavoro";
 import { ConcludiLavoro } from "./ConcludiLavoro";
 import { Materiali } from "./Materiali";
+import { Luogo, type LuogoLavoro } from "./Luogo";
 import { SaFare } from "./SaFare";
 import "../../styles/abilita.css";
 import "../../styles/lavoro.css";
@@ -114,11 +115,12 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
     <div className="stack">
       <div className="lv-testa">
         <b>{l.nome}</b>
-        <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.ambizione, l.quanti > 1 ? `ne escono ${l.quanti}` : ""].filter(Boolean).join(" · ")}</span>
+        <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.ambizione, l.quanti > 1 ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
         <span className="chip muted" title={[l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : "", l.fine_ora != null ? `Finito il ${testoBreve(l.fine_ora)}` : ""].filter(Boolean).join("\n") || undefined}>{nomeStato(l.stato)}</span>
       </div>
       {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
       {l.materiali.length > 0 && <p className="small muted">Per la base: {l.materiali.map((m) => `${m.quantita} ${m.nome}`).join(", ")}.</p>}
+      {master && aperto && <LuogoDelLavoro l={l} busy={busy} cambia={(x) => fai(() => lavoroApi.luogo(l.id, x))} />}
       {l.giornata && <Giornata g={l.giornata} />}
       {l.stato === "perso" && <p className="hint bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
       {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}
@@ -141,6 +143,18 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
       {master && l.stato === "concluso" && l.costo != null && <p className="small muted">È costato {n(l.costo)} corone{l.pagato ? `, di cui ${n(l.pagato)} di lavoro pagato` : ""}.</p>}
     </div>
   );
+}
+
+/** Il Master sposta il lavoro in un altro luogo (D704): vale dal prossimo passaggio. */
+function LuogoDelLavoro({ l, busy, cambia }: { l: LavoroIntero; busy: boolean; cambia: (id: number | null) => void }) {
+  const [luoghi, setLuoghi] = useState<LuogoLavoro[]>([]);
+  const { tipo, id } = l.chi;
+  useEffect(() => {
+    let vivo = true;
+    lavoroApi.saFare({ tipo, id }).then((r) => { if (vivo) setLuoghi(r.luoghi); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [tipo, id]);
+  return <Luogo luoghi={luoghi} value={l.luogo?.id ?? null} onChange={cambia} disabled={busy} />;
 }
 
 /** Ciò che ne è uscito: la sua scheda si apre se chi ha lavorato l'ha ancora con sé. */

@@ -568,6 +568,7 @@ ABILITA_PRESET += ("Intaglio", "Cuoio e cucito", "Cucina", "Alchimia", "Mangiare
                    "Filo che si sbecca", "Sbilanciata in punta", "Troppo pesante in mano", "Manico che balla", "Doghe che non chiudono",
                    "Sottile in un punto", "Cuciture che tirano", "Rigido alle giunture", "Beve l'acqua", "Scricchiola",
                    "Odore che si sente da lontano")
+ABILITA_PRESET += ("Martello a misura", "Punto da sellaio", "Tempra in olio")  # attrezzi e tecniche d'esempio (D704)
 # D459: il kit comune che ogni PG riceve alla nascita, oltre alla dotazione della classe (D527: «Dotazione comune»)
 KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria",
               "Buono per una notte alla locanda")  # D521 (revisione 0130)

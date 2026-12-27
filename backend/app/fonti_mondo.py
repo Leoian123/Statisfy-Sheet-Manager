@@ -170,6 +170,20 @@ def _luoghi(db: Session, p: Any) -> dict[str, list[int]]:
     return out
 
 
+def di_chi_si_trova(db: Session, pid: int) -> list[dict]:
+    """Ciò che quel luogo, e il suo tipo, concedono **a chi ci si trova**: le concessioni con i nomi. Lo legge chi ci lavora (D704),
+    senza riceverle."""
+    p = db.get(Possedimento, pid)
+    if p is None:
+        return []
+    righe = []
+    if pid in CN.esterne_che_concedono(db, POSSEDIMENTO):
+        righe += CN.di_esterna(db, CN.fonte_esterna(db, POSSEDIMENTO, pid))
+    if p.tipo_id in _voci_che_concedono(db, TIPO_POSSEDIMENTO):
+        righe += CN.di_fonti(db, [p.tipo_id]).get(p.tipo_id, [])
+    return [r for r in righe if r["vale_se"] == SI_TROVA]
+
+
 def _pos_detenute(db: Session, p: Any) -> list[dict]:
     luoghi = _luoghi(db, p)
     ids = CN.esterne_che_concedono(db, POSSEDIMENTO) if luoghi else None

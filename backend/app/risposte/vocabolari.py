@@ -83,10 +83,15 @@ class VocabolariPortatori(Forma):
     plurale: str
 
 
+class RigaMaterialeOpzione(Opzione):
+    con_statistica: bool
+
+
 class VocabolariLavoro(Forma):
     """Il lavoro dell'artigiano: che cosa cambia un pezzo, quanto due abilità si aiutano, lo stato di un lavoro, che cosa
     fa chi è stanco."""
     effetti: list[Opzione]
+    righe_materiale: list[RigaMaterialeOpzione] = campo("D705: che cosa può portare un materiale")
     legami: list[Opzione]
     stati: list[Opzione]
     come: list[Opzione]

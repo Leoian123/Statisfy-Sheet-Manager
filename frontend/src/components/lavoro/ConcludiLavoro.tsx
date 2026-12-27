@@ -59,6 +59,8 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
         ))}
       </div>
       <p className={`hint ${troppo ? "bad" : ""}`}>Potenza delle promesse: {n(somma)}, sotto {n(l.limite)} per un'opera {l.ambizione}.</p>
+      {(l.proposta?.materiali ?? []).length > 0 && <p className="hint" title="Si sommano ai numeri dell'oggetto, una volta per ogni unità in ogni copia. Se cambi quali pezzi riescono, si rifà il conto alla conferma. Chi ha lavorato li leggerà da adesso.">
+        I materiali portano: {l.proposta?.materiali.map((x) => `${n(x.quantita)} ${x.nome} (${x.righe.join(", ")})`).join("; ")}.</p>}
       {siRompe && <p className="hint bad">Un pezzo si rompe, e con lui {l.base ? `«${l.base}»` : "l'oggetto"}: confermando va perso.</p>}
       {nessuno && !siRompe && <p className="hint warn">Nessuna promessa è riuscita: esce {l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}.</p>}
       {l.difetti_di_prima.map((d) => (

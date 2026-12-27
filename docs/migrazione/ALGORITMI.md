@@ -125,7 +125,8 @@ flowchart LR
 `malus al tiro = (passaggi oltre il limite) × malus di stanchezza`, dove `malus di stanchezza = 10`, modificabile
 
 - La Vitalità decide i passaggi, si può insistere oltre il limite con un malus che cresce **[A]**; la curva e il 10 **[I]**. Vitalità 10 → 4, 100 → circa 11, 1.000 → circa 17.
-- La bottega dà tempo e non facilità **[A]** (D659); i suoi valori **[I]**. Vitalità 100: 11 passaggi, 16 in una bottega eccellente.
+- La bottega dà tempo e non facilità **[A]** (D659). Nel programma non è un fattore a parte: è ciò che il luogo dà a chi ci lavora, di solito Velocità e Tenuta
+  nel lavoro (D704, A34). I valori **[I]**. Vitalità 100: 11 passaggi, 16 in una bottega eccellente.
 - **Il 10 si tratta con un talento o con una statistica [A].** È un valore derivato del catalogo, come la precisione
   (D412): i talenti lo cambiano con i modificatori (D17), e una statistica entra nella sua formula come dato, senza codice
   **[I]**.
@@ -337,7 +338,8 @@ flowchart LR
 - Che la difficoltà guardi alla fascia di chi lo userà è **[A]** (D658); la formula e i numeri **[I]**. Chi sta più in alto non
   rende il lavoro più facile: c'è solo il sovrappiù.
 - **Lo sconto [A]**: tecnica, materiale e processo migliori tolgono 2 al peso ciascuno, quindi da 20 fino a 14 **[I]**. Sconta
-  solo il sovrappiù: la base la affronta la maestria **[A]** (D659). È un valore modificabile da passive e attive (D17), come il malus di A13.
+  solo il sovrappiù: la base la affronta la maestria **[A]** (D659). È un valore modificabile da passive e attive (D17), come il malus di A13:
+  nel programma è la derivata «Sovrappiù nel lavoro» (D704).
 - Il «livello del requisito» qui è quello suggerito da A12 (circa il 40% dei punti liberi) **[I]**, non il primo possibile.
 
 | Opera | Per chi | Difficoltà | Con tutti gli sconti | Chi ci riesce |
@@ -597,6 +599,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 |---|---|---|
 | 27/12/2026 | A35 | nuova: quanto si impara studiando (D702) |
 | 27/12/2026 | A8, A22, A33, A21 | i pezzi sullo stesso numero sommano la potenza (D701); un pezzo può togliere una parte di un requisito (D700) |
+| 27/12/2026 | A13, A21 | nel programma: il peso del sovrappiù è una derivata, la bottega è ciò che il luogo dà (D704) |
 | 27/12/2026 | A34, A26, A11 | nuova: gli sconti di tempo e fatica (D696); un passaggio costa secondo la forza del pezzo, e un'abilità ha un posto fisso (D697) |
 | 27/12/2026 | A33 | nuova: quanto fa un oggetto quando lo si usa (D694) |
 | 26/12/2026 | A4, A6, A11 | sei qualità, da −2 punti; sotto scadente si rompe; un difetto toglie un gradino di rarità invece di dimezzare la potenza (D687) |

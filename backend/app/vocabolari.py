@@ -14,7 +14,7 @@ from . import portatore as PT
 from . import abilita, catalogo, dati_comportamento as DC, forge, mech, organizzazioni as OR, quadro, regole
 from . import richieste_abilita as RA, rules
 from . import tipi_danno as TD
-from . import conoscenza as CO, lavoro as LV, luoghi as LU, pezzi as PZ, voci_nuove as VN
+from . import conoscenza as CO, lavoro as LV, luoghi as LU, materiali as MT, pezzi as PZ, voci_nuove as VN
 from . import visione as V
 from .engine import SI_CONSUMANO
 from .models import _GRADI_VISIONE
@@ -83,6 +83,7 @@ def statici() -> dict:
         "diario": dict(LIMITI_DIARIO),
         "lavoro": {  # il lavoro dell'artigiano (app/pezzi.py, app/lavoro.py)
             "effetti": [{"v": k, "nome": n} for k, n in PZ.NOMI_EFFETTI.items()],
+            "righe_materiale": [{"v": k, "nome": n, "con_statistica": k in MT.CON_STATISTICA} for k, n in MT.NOMI_COSE.items()],
             "legami": [{"v": k, "nome": n} for k, n in PZ.NOMI_LEGAMI.items()],
             "stati": [{"v": k, "nome": n} for k, n in LV.NOMI_STATI.items()],
             "come": [{"v": k, "nome": n} for k, n in CO.NOMI_COME.items()],

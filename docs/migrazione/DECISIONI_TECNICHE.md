@@ -4103,3 +4103,35 @@ Realizza **D703** per ciò che sta scritto sul libro; usa D48, D164, D515-T, D69
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.
 
 Le domande sulle regole del gioco sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md). Quelle rimaste solo fra le scelte tecniche (5422, 5430, 5431, 5462, 5540, 5772) e in D460 sono copiate nella sua ultima sezione, «Dal riordino del 10/12/2026». D521 risponde a 5422, 5431, 5462, 5540 (D460) e 5772 (5780–5792); resta aperta 5430 e, da D521, la fonte comune del kit (D521-T).
+
+## D704-T — I mezzi si leggono mentre si usa quell'abilità
+
+Realizza **D704**; usa D17, D121, D412, D515, D696. Revisione `0171`: `lavoro.possedimento_id` e la derivata `sovrappiu_lavoro`.
+
+- **Un modulo solo** (`app/lavoro_mezzi.py`) legge velocità, tenuta, malus di stanchezza, rischio di difetto, peso del sovrappiù e statistiche di chi fa **quel** pezzo, mentre
+  usa la sua abilità, la maestria di quella promessa e ciò da cui derivano. Un martello da forgia non aiuta a cucire, e non serve codice per dirlo: lo dice la passiva.
+- **Quanto pesa il sovrappiù è una derivata** («Sovrappiù nel lavoro», A21): parte dalla regola `lavoro_difficolta_fascia` e non scende sotto zero, così la base resta intera
+  (D659). Prima era un numero solo per tutti, che niente poteva scontare.
+- **Il luogo si legge, non si riceve.** Contano le passive che il luogo scritto, o il suo tipo, dà «a chi ci si trova». Chi ne ha già una non la conta due volte. Il luogo che lo
+  contiene non conta (D525).
+- **Quanta fatica si regge in un giorno** resta quella del personaggio: non dipende dal pezzo.
+- *Test.* `tests/test_bottega_e_materiali.py`.
+
+---
+
+## D705-T — Le righe dei materiali
+
+Realizza **D705**; usa D6, D263, D457, D683, D684. Revisione `0171`: tabella `materiale_riga`, `conoscenza.materiale_id`.
+
+- **Un modulo solo** (`app/materiali.py`) le scrive e le applica. Che cosa può cambiare è un vocabolario chiuso: danno, durabilità, requisito, statistica, valore, valore in
+  percentuale («× 5» si scrive +400%).
+- **Le due letture stanno in due posti.** Il lavoro applica le righe senza guardare chi le conosce; `conoscenza.materiale_id` dice solo chi le legge. Al giocatore un materiale non
+  ancora riuscito non dice nulla, neanche che porta qualcosa.
+- **Si sommano dopo i numeri dei pezzi**, fuori dal limite dell'opera e dalla rarità. **Da confermare**: l'alternativa è farle pesare nel limite; costa poco, si cambia in un punto.
+- **La difficoltà non le guarda.** Un requisito alzato dal ferro non abbassa la difficoltà mostrata, e così il numero non le svela a chi non le ha lette. **Da confermare.**
+- **Se dal lavoro escono più copie il materiale si divide**: quattro anelli da una barra ne hanno un quarto ciascuno. **Da confermare.**
+- **Ciò che l'oggetto non ha resta non detto** (D6): una borsa con una fibbia di ferro non diventa un'arma. Un requisito nasce solo da una riga che aggiunge, e non scende sotto 1.
+- Un valore che il Master scrive alla conferma è quello finale. Un'opera già nata tiene i suoi numeri se le righe cambiano (D263).
+- *Test.* `tests/test_bottega_e_materiali.py`.
+
+---

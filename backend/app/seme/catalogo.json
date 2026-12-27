@@ -971,6 +971,26 @@
    "coda_formula": "",
    "coda_spiegazione": "",
    "nota": "Quanto si capisce di ciò che si studia. Si aggiunge il grado nell'abilità di cui parla il libro, e si confronta con la sua difficoltà (D702)."
+  },
+  {
+   "chiave": "sovrappiu_lavoro",
+   "nome": "Sovrappiù nel lavoro",
+   "formato": "int",
+   "fonte": "Regole (D704)",
+   "ordine": 27,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "base": 20
+   },
+   "tetto": null,
+   "formula": {
+    "parametro": "base"
+   },
+   "testo": null,
+   "coda_formula": "",
+   "coda_spiegazione": "",
+   "nota": "Quanto diventa più difficile un lavoro per ogni gradino fra la sua ambizione e chi userà l'oggetto. Tecniche e attrezzi lo abbassano (D659, D704)."
   }
  ],
  "tabelle": [
@@ -4297,6 +4317,61 @@
   {
    "tipo": "abilita",
    "sottotipo": "passiva",
+   "nome": "Martello a misura",
+   "id": 924,
+   "descrizione": "Il manico è della lunghezza giusta: alla forgia si va più svelti del 10%.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": {
+     "tipo": "abilita",
+     "sottotipo": "skill",
+     "nome": "Forgia",
+     "id": 429
+    },
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 10.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "velocita_lavoro"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
    "nome": "Mazza Benedetta",
    "id": 297,
    "descrizione": "Bonus di «Mazza Benedetta».",
@@ -4532,6 +4607,61 @@
       "fattore_intensita": -1.0,
       "contro_etichetta_id": null,
       "derivata": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Punto da sellaio",
+   "id": 925,
+   "descrizione": "Due aghi, un filo solo: a cucire il cuoio ci si stanca il 10% in meno.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": {
+     "tipo": "abilita",
+     "sottotipo": "skill",
+     "nome": "Cuoio e cucito",
+     "id": 887
+    },
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": 10.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "tenuta_lavoro"
      }
     ]
    }
@@ -4858,6 +4988,61 @@
       "fattore_intensita": null,
       "contro_etichetta_id": null,
       "derivata": "difesa"
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "passiva",
+   "nome": "Tempra in olio",
+   "id": 926,
+   "descrizione": "Raffredda piano e non cricca: alla forgia un lavoro sopra la portata di chi lo userà pesa 2 in meno per gradino.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": {
+     "tipo": "abilita",
+     "sottotipo": "skill",
+     "nome": "Forgia",
+     "id": 429
+    },
+    "variante_di_id": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   },
+   "righe": {
+    "modificatore": [
+     {
+      "bersaglio_tipo": "derivata",
+      "abilita_id": null,
+      "statistica_id": null,
+      "risorsa_id": null,
+      "status_id": null,
+      "parametro": null,
+      "tipo": "somma",
+      "valore": -2.0,
+      "fattore_intensita": null,
+      "contro_etichetta_id": null,
+      "derivata": "sovrappiu_lavoro"
      }
     ]
    }
@@ -12752,6 +12937,66 @@
   },
   {
    "tipo": "oggetto",
+   "nome": "Aghi da sellaio",
+   "id": 928,
+   "descrizione": "Un paio, in un rotolo di cuoio.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 12.0,
+    "peso": null,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Punto da sellaio",
+       "id": 925
+      },
+      "vincolata": true,
+      "parametri": null,
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": "posseduto",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
+     }
+    ],
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Strumenti di lavorazione",
+       "id": 175
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
    "nome": "Armatura di Cuoio Morbido",
    "id": 232,
    "descrizione": "+10% Evasione",
@@ -12921,6 +13166,22 @@
     "uso_costo": false
    },
    "righe": {
+    "materiale_riga": [
+     {
+      "cosa": "durabilita",
+      "statistica_id": null,
+      "valore": 2.0
+     },
+     {
+      "cosa": "requisito",
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza",
+       "id": 1
+      },
+      "valore": -4.0
+     }
+    ],
     "oggetto_categoria": [
      {
       "categoria_id": {
@@ -13001,6 +13262,27 @@
     "uso_costo": false
    },
    "righe": {
+    "materiale_riga": [
+     {
+      "cosa": "danno",
+      "statistica_id": null,
+      "valore": 8.0
+     },
+     {
+      "cosa": "durabilita",
+      "statistica_id": null,
+      "valore": 3.0
+     },
+     {
+      "cosa": "requisito",
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza",
+       "id": 1
+      },
+      "valore": 12.0
+     }
+    ],
     "oggetto_categoria": [
      {
       "categoria_id": {
@@ -13043,6 +13325,22 @@
     "uso_costo": false
    },
    "righe": {
+    "materiale_riga": [
+     {
+      "cosa": "danno",
+      "statistica_id": null,
+      "valore": 5.0
+     },
+     {
+      "cosa": "requisito",
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Forza",
+       "id": 1
+      },
+      "valore": 10.0
+     }
+    ],
     "oggetto_categoria": [
      {
       "categoria_id": {
@@ -13411,6 +13709,22 @@
     "uso_costo": false
    },
    "righe": {
+    "materiale_riga": [
+     {
+      "cosa": "durabilita",
+      "statistica_id": null,
+      "valore": 3.0
+     },
+     {
+      "cosa": "requisito",
+      "statistica_id": {
+       "tipo": "statistica",
+       "nome": "Destrezza",
+       "id": 2
+      },
+      "valore": 1.0
+     }
+    ],
     "oggetto_categoria": [
      {
       "categoria_id": {
@@ -13908,6 +14222,66 @@
   },
   {
    "tipo": "oggetto",
+   "nome": "Martello da forgia",
+   "id": 927,
+   "descrizione": "Testa pesante, manico in frassino.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 25.0,
+    "peso": null,
+    "durabilita_max": 60,
+    "impilabile": false,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "concessione": [
+     {
+      "oggetto_id": {
+       "tipo": "abilita",
+       "sottotipo": "passiva",
+       "nome": "Martello a misura",
+       "id": 924
+      },
+      "vincolata": true,
+      "parametri": null,
+      "rarita_id": null,
+      "limite_consegne": null,
+      "vale_se": "posseduto",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
+     }
+    ],
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Strumenti di lavorazione",
+       "id": 175
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
    "nome": "Mazza Benedetta",
    "id": 234,
    "descrizione": "Una mano · Base 20 · +10% vs non-morti",
@@ -14026,6 +14400,13 @@
     "uso_costo": false
    },
    "righe": {
+    "materiale_riga": [
+     {
+      "cosa": "durabilita",
+      "statistica_id": null,
+      "valore": 1.0
+     }
+    ],
     "oggetto_categoria": [
      {
       "categoria_id": {
@@ -14634,6 +15015,13 @@
     "uso_costo": false
    },
    "righe": {
+    "materiale_riga": [
+     {
+      "cosa": "durabilita",
+      "statistica_id": null,
+      "valore": 2.0
+     }
+    ],
     "oggetto_categoria": [
      {
       "categoria_id": {
