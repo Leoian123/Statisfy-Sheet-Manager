@@ -127,7 +127,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Se nessuno sa di che cosa è fatto un oggetto, non torna niente (D6). — test: `test_d718_smontare.py::test_the_base_is_one_rarity_below_without_the_merits`
 - **La base è quella di una rarità sotto, senza abilità né statistiche** (D665, A25). Un oggetto Comune e semplice è già la sua base. — test: `test_d718_smontare.py::test_the_base_is_one_rarity_below_without_the_merits`, `::test_a_learned_base_starts_a_project_once_the_grade_is_there`
 - Da una base si fa partire un progetto quando si ha il grado che chiede; prima la si possiede e basta (D666). — test: `test_d718_smontare.py::test_the_base_is_one_rarity_below_without_the_merits`, `::test_a_learned_base_starts_a_project_once_the_grade_is_there`
-- Solo una **base nuova, o più pregevole** di quella che si sa, insegna tanto; altrimenti quanto un passaggio (D666, D718, A17). — test: `test_d718_smontare.py::test_only_a_new_base_teaches_a_lot`
+- Solo una **base nuova, o più pregevole** di quella che si sa, insegna tanto; altrimenti quanto un passaggio (D666, D718, A17). Di ciò che insegna, il 10% va al mestiere, come in ogni lavoro. — test: `test_d718_smontare.py::test_only_a_new_base_teaches_a_lot`
 
 ## Le versioni di una ricetta
 
@@ -159,7 +159,6 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Se ciò che portano i materiali conta nella rarità finale.** Oggi no; nella difficoltà mai, perché svelerebbe quelli che non si conoscono (D705-T, D708).
 - **Se il freno su una promessa si scrive nel progetto** invece che nel lavoro. Oggi nel lavoro (D708-T).
 - **Se durante la prova di una versione si può dare meno forza a una promessa**, che la rende più facile. Oggi sì (D718-T).
-- **Se una base nuova deve insegnare tutto al mestiere.** Oggi il 10%, come ogni lavoro (D718-T).
 - **Se ciò che si trova si scrive luogo per luogo.** Oggi vale il regno intero (D716-T).
 - **Se il materiale si divide fra le copie** di uno stesso lavoro. Oggi sì (D705-T).
 

@@ -7703,6 +7703,8 @@ D588 e D695.
 
 ## D718 — Smontare un oggetto, e le versioni di una ricetta
 
+> **Precisata dall'autore il 27/12**: «Lascia il 10%». Ciò che insegna una base nuova si divide come ogni lavoro: il 10% al mestiere, il resto alla promessa.
+
 L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D645, D660, D665, D666 e D671.
 
 - **Smontare è una ricetta scritta dal Master**, per una categoria di oggetti, come riparare. L'oggetto si perde sempre e la base si impara sempre. Il tiro decide solo

@@ -4362,6 +4362,8 @@ Realizza **D717**; usa D354, D372, D587-T, D595, D596, D695-T. Revisione `0179`.
 
 ## D718-T — Smontare e le versioni di una ricetta
 
+> **Confermato dall'autore il 27/12**: una base nuova dà al mestiere il 10%, come ogni lavoro (D718). Resta da confermare solo la forza durante la prova di una versione.
+
 Realizza **D718**, con D660, D665, D666 e D671; usa D6, D119, D644, D682, D688, D712, D716-T. Revisione `0180`. Numeri: ALGORITMI, A17, A23, A25 e A29.
 
 - **`smonta` è un effetto nuovo dei pezzi**, senza valore. Un progetto che smonta fa solo quello, e non ha un oggetto di base. Il lavoro finisce concluso anche quando il pezzo si rompe:
