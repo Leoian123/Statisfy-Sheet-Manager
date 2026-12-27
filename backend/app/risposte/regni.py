@@ -174,6 +174,7 @@ class Possedimento(Forma):
     posizioni: list[Posizione] = forse("solo nel dettaglio")
     storia: list[Evento] = forse()
     contiene: list[Breve] = forse()
+    mercato: list[RegnoMercato] = forse("D724: ciò che il luogo produce o cerca al posto del suo regno")
     abitanti: list[PossedimentoAbitanti] = forse("D496: i PNG che ci vivono")
 
 

@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from . import portatore as PT
 from . import missioni as MS
-from . import al_posto, conoscenza as CO, oggetti, registro
+from . import al_posto, conoscenza as CO, materiali as MT, oggetti, registro
 from .accesso import e_suo, ids_suoi
 from . import catalogo
 from . import richieste_catalogo as RC
@@ -96,10 +96,11 @@ class VoceProposta:
 
 class DonoIn(BaseModel):
     """D554: una voce del catalogo che non è un oggetto (razza, titolo, talento, status…), per id; `durata_s` per
-    uno status (vuota = la durata suggerita)."""
+    uno status (vuota = la durata suggerita). `sapere` (D724) = la voce è un materiale, e si dà ciò che se ne sa."""
     model_config = ConfigDict(extra="forbid")
     voce_id: int
     durata_s: int | None = Field(None, ge=1)
+    sapere: bool = False
 
 
 class RitoccoIn(BaseModel):
@@ -232,7 +233,7 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
         db.add(OffertaVoce(offerta_id=o.id, lato=v.lato, oggetto_id=v.oggetto_id, quantita=v.quantita,
                            dal_catalogo=v.dal_catalogo))
     for d in dati.doni:
-        db.add(OffertaDono(offerta_id=o.id, voce_id=d.voce_id, durata_s=d.durata_s))
+        db.add(OffertaDono(offerta_id=o.id, voce_id=d.voce_id, durata_s=d.durata_s, sapere=d.sapere))
     db.flush()
     return o
 
@@ -251,14 +252,33 @@ def _insegna_ricetta(db: Session, da: PT.Portatore, a: PT.Portatore, v: Voce) ->
     return f"{_nome(a)} ha imparato la ricetta «{v.nome}»."
 
 
+def _dice_un_materiale(db: Session, da: PT.Portatore, a: PT.Portatore, v: Voce) -> str:
+    """D724: chi accetta legge di quel materiale ciò che ne legge chi offre, che lo sa ancora."""
+    sa = CO.righe_a_parte(db, da)
+    if v.id not in sa:
+        raise OffertaNonValida(f"{_nome(da)} non sa più che cosa porta «{v.nome}».")
+    prima, nuove = CO.impara_materiale(db, a, v.id, a_parte=sa[v.id], da=da)
+    if not prima and not nuove:
+        raise OffertaNonValida(f"{_nome(a)} sa già che cosa porta «{v.nome}».")
+    legge = MT.lette(MT.di(db, [v.id]).get(v.id, []), sa[v.id])
+    return f"{_nome(a)} ora sa che cosa porta «{v.nome}»: {', '.join(r['testo'] for r in legge)}."
+
+
 def _controlla_doni(db: Session, user: User, da: PT.Portatore, a: PT.Portatore, doni: list[DonoIn]) -> None:
     """D554: i doni li offre il Master, a un PG; ogni voce c'è, non è archiviata, si dà a un personaggio e non è un
-    oggetto (gli oggetti sono le voci con la quantità). La durata solo per un tipo che dura. D691: una ricetta la offre chi
-    la sa, a chiunque."""
-    ricette = {d.voce_id for d in doni if _e_ricetta(db.get(Voce, d.voce_id)) and CO.ha_ricetta(db, da, d.voce_id)}
+    oggetto (gli oggetti sono le voci con la quantità). La durata solo per un tipo che dura. D691, D724: una ricetta, o ciò che si
+    sa di un materiale, la offre chi la sa, a chiunque."""
+    ricette = {d.voce_id for d in doni if not d.sapere and _e_ricetta(db.get(Voce, d.voce_id)) and CO.ha_ricetta(db, da, d.voce_id)}
+    if any(d.sapere for d in doni):
+        letti = CO.righe_a_parte(db, da)
+        for d in (d for d in doni if d.sapere):
+            # un materiale che non porta niente di ciò che chi offre legge: dirlo qui è dirgli solo ciò che vede già
+            if not MT.lette(MT.di(db, [d.voce_id]).get(d.voce_id, []) if d.voce_id in letti else [], letti.get(d.voce_id, ())):
+                raise OffertaNonValida(f"{_nome(da)} non sa che cosa porta «{_nome_voce(db, d.voce_id)}».")
+            ricette.add(d.voce_id)
     altri = [d for d in doni if d.voce_id not in ricette]
     if altri and user.role != "master":
-        raise OffertaNonPermessa("Si offrono solo le ricette che si sanno; una razza, un titolo o un'altra voce del catalogo "
+        raise OffertaNonPermessa("Si offrono solo le ricette e i materiali che si conoscono; una razza, un titolo o un'altra voce del catalogo "
                                  "la offre il Master.")
     if altri and not isinstance(a, Character):
         raise OffertaNonValida("Una voce del catalogo si offre a un PG.")
@@ -409,8 +429,8 @@ def _accetta(db: Session, user: User, o: Offerta, da: PT.Portatore, a: PT.Portat
             _passa(db, chi, verso, v, note, causa, _in_cambio(v.lato, righe, regali, False))
     for d in doni(db, o):  # D691: la ricetta la insegna chi offre. D554: il resto con il `dai` del tipo di voce; un errore annulla tutto (chi chiama)
         v = db.get(Voce, d.voce_id)
-        if _e_ricetta(v):
-            note.append(_insegna_ricetta(db, da, a, v))
+        if d.sapere or _e_ricetta(v):
+            note.append((_dice_un_materiale if d.sapere else _insegna_ricetta)(db, da, a, v))
             continue
         try:
             with registro.per(db, causa):
@@ -487,8 +507,8 @@ def out(db: Session, user: User, o: Offerta) -> dict:
     regali = []
     for d in doni(db, o):
         tipo = db.scalar(select(Voce.tipo).where(Voce.id == d.voce_id)) or ""
-        regali.append({"id": d.id, "voce_id": d.voce_id, "nome": _nome_voce(db, d.voce_id), "durata_s": d.durata_s,
-                       "tipo": tipo, "tipo_nome": CO.NOMI_COME[CO.RICETTA] if tipo == "progetto"
+        regali.append({"id": d.id, "voce_id": d.voce_id, "nome": _nome_voce(db, d.voce_id), "durata_s": d.durata_s, "sapere": bool(d.sapere),
+                       "tipo": tipo, "tipo_nome": "Che cosa porta" if d.sapere else CO.NOMI_COME[CO.RICETTA] if tipo == "progetto"
                        else catalogo.NOMI_TIPI_VOCE.get(tipo, tipo)})
     return {"id": o.id, "da": _parte_out(da), "a": _parte_out(a), "voci": righe, "doni": regali,
             "rimandata_at": o.rimandata_at, "al_prezzo": bool(o.al_prezzo), "luogo": _luogo_out(db, o),

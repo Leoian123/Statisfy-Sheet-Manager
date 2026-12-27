@@ -18,7 +18,8 @@ Al banco:
 - `POST /api/lavori/{id}/paga` {a, importo, resto_mancante_accettato}: chi l'ha aperto, o il Master, paga chi ha aiutato (D720); 409 = manca
   del resto, e chi paga conferma (D615);
 - `PUT /api/lavori/{id}/luogo` {possedimento_id}: solo Master, dove si lavora (D704);
-- `GET`/`PUT /api/catalogo/oggetti/{id}/materiale` {righe}: solo Master, che cosa porta un materiale (D705);
+- `GET`/`PUT /api/catalogo/oggetti/{id}/materiale` {righe}: solo Master, che cosa porta un materiale (D705, D724), e
+  `DELETE /api/catalogo/oggetti/{id}/passa/{abilita_id}`: un'opera non passa più quell'effetto a chi la usa;
 - `POST /api/lavori/{id}/riprendi` e `…/concludi`: solo Master (D664).
 """
 from __future__ import annotations
@@ -102,6 +103,9 @@ class RigaMaterialeIn(Corpo):
     cosa: Literal[MT.COSE]
     statistica_id: int | None = None
     valore: float = Field(ge=-MT.NUMERO_MAX, le=MT.NUMERO_MAX, allow_inf_nan=False)
+    abilita_id: int | None = None
+    con_materiale_id: int | None = None
+    abilita_minimo: int | None = Field(None, ge=1, le=oggetti.GRADO_USO_MAX)
 
 
 class RigheMaterialeIn(Corpo):
@@ -263,6 +267,13 @@ def imposta_materiale(oggetto_id: int, data: RigheMaterialeIn, db: Session = Dep
     return MT.per_editor(db, oggetto_id)
 
 
+@catalogo.delete("/oggetti/{oggetto_id}/passa/{abilita_id}", responses=RISP.forma(RISP.RigheMateriale))
+def togli_effetto(oggetto_id: int, abilita_id: int, db: Session = Depends(get_db)):
+    _fai(MT.togli_effetto, db, oggetto_id, abilita_id)
+    db.commit()
+    return MT.per_editor(db, oggetto_id)
+
+
 # ---------------------------------------------------------------- al banco
 
 def _master(user: User) -> bool:
@@ -354,7 +365,9 @@ def insegna(data: InsegnaIn, user: User = Depends(current_user), db: Session = D
     elif data.pezzo_id is not None:
         _fai(CO.impara_pezzo, db, chi, data.pezzo_id, da=da)
     else:
-        _fai(CO.impara_materiale, db, chi, data.materiale_id, da=da)
+        # il Master dice tutto ciò che porta, anche ciò che non si scopre lavorando (D724)
+        righe = MT.di(db, [data.materiale_id]).get(data.materiale_id, [])
+        _fai(CO.impara_materiale, db, chi, data.materiale_id, a_parte=[r["id"] for r in righe if r["a_parte"]], da=da)
     db.commit()
     return _sa_fare(db, user, chi)
 

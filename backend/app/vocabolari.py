@@ -83,7 +83,7 @@ def statici() -> dict:
         "diario": dict(LIMITI_DIARIO),
         "lavoro": {  # il lavoro dell'artigiano (app/pezzi.py, app/lavoro.py)
             "effetti": [{"v": k, "nome": n} for k, n in PZ.NOMI_EFFETTI.items()],
-            "righe_materiale": [{"v": k, "nome": n, "con_statistica": k in MT.CON_STATISTICA} for k, n in MT.NOMI_COSE.items()],
+            "righe_materiale": [{"v": k, "nome": n, "con_statistica": k in MT.CON_STATISTICA, "con_abilita": k == MT.EFFETTO} for k, n in MT.NOMI_COSE.items()],
             "legami": [{"v": k, "nome": n} for k, n in PZ.NOMI_LEGAMI.items()],
             "stati": [{"v": k, "nome": n} for k, n in LV.NOMI_STATI.items()],
             "come": [{"v": k, "nome": n} for k, n in CO.NOMI_COME.items()],

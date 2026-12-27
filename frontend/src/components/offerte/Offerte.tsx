@@ -7,14 +7,14 @@
  * - Master: offre a nome di un PNG o di un PG, dal catalogo e con una missione; decide per i PNG.
  * - D554: il Master può offrire a un PG anche voci del catalogo che non sono oggetti (una razza, un titolo…), e il
  *   destinatario può rimandare: l'offerta resta aperta.
- * - D691: chi sa una ricetta la insegna con un'offerta, a un PG o a un PNG; chi la dà la sa ancora.
+ * - D691, D724: chi sa una ricetta, o che cosa porta un materiale, lo insegna con un'offerta, a un PG o a un PNG; chi lo dà lo sa ancora.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import { lavoroApi } from "../../api/lavoro";
 import { missioniApi } from "../../api/missioni";
 import { offerteApi, type DestinatariOfferta, type AccettaCorpo, type EsitoOfferta, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
-import { aggiungiDono, doniTesto, opzioniDoni, ricetteDaDare, togliDono, type DonoScelto, type VoceDono } from "../../lib/offerteDoni";
+import { aggiungiDono, doniTesto, opzioniDoni, saperiDaDare, togliDono, type DonoScelto, type VoceDono } from "../../lib/offerteDoni";
 import { conQualita, copieScelte, testoAlPosto, type SceltaOpere } from "../../lib/alPosto";
 import { SceltaRicerca } from "../SceltaRicerca";
 import { AlPosto } from "./AlPosto";
@@ -111,7 +111,7 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
   const [missioni, setMissioni] = useState<Scelta[]>([]);
   const [vociDono, setVociDono] = useState<VoceDono[]>([]);  // D554: le voci del catalogo che si danno e non sono oggetti
   const [doni, setDoni] = useState<DonoScelto[]>([]);
-  const [sa, setSa] = useState<VoceDono[]>([]);  // D691: le ricette che chi offre può insegnare
+  const [sa, setSa] = useState<VoceDono[]>([]);  // D691, D724: le ricette e i materiali che chi offre può insegnare
   const [ricette, setRicette] = useState<DonoScelto[]>([]);
   const [aperta, setAperta] = useState(false);
   const [da, setDa] = useState("");
@@ -158,7 +158,7 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
     setSa([]); setRicette([]);
     if (!aperta || !daTipo || daId == null) return;
     let vivo = true;
-    lavoroApi.saFare({ tipo: daTipo, id: daId }).then((s) => { if (vivo) setSa(ricetteDaDare(s.progetti)); }).catch(() => undefined);  // senza, si offre il resto
+    lavoroApi.saFare({ tipo: daTipo, id: daId }).then((s) => { if (vivo) setSa(saperiDaDare(s)); }).catch(() => undefined);  // senza, si offre il resto
     return () => { vivo = false; };
   }, [aperta, daTipo, daId]);
   const sceltaDai = master ? catalogo : mie;
@@ -174,7 +174,7 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
       const o = await offerteApi.crea({ da: daParte, a: aParte, nota: nota.trim(),
         voci: [...dai, ...chiedi].map((v) => ({ lato: v.lato, oggetto_id: v.oggetto_id, quantita: v.quantita,
           dal_catalogo: v.lato === "dai" && daParte.tipo === "npc" && !!v.dal_catalogo })),
-        ...(dati.length ? { doni: dati.map((d) => ({ voce_id: d.voce_id })) } : {}),
+        ...(dati.length ? { doni: dati.map((d) => ({ voce_id: d.voce_id, ...(d.sapere ? { sapere: true } : {}) })) } : {}),
         ...(missione ? { missione_id: Number(missione) } : {}) });
       toast("OFFERTA", [`${o.da.nome} → ${o.a.nome}: inviata.`, o.a.tipo === "npc" ? "Per un PNG decide il Master." : "La vede sulla sua plancia."], { gold: true });
       setDai([]); setChiedi([]); setDoni([]); setRicette([]); setMissione(""); setNota(""); setAperta(false);
@@ -219,13 +219,13 @@ export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boo
           <Righe titolo={master ? "Chiede in cambio" : "Chiede in cambio (valute)"} lato="chiedi" righe={chiedi} scelte={sceltaChiedi} setRighe={setChiedi} />
           {sa.length > 0 && (
             <div className="off-lato">
-              <span className="label" title="Accettando, la impara chi la riceve; chi la dà la sa ancora">Insegna una ricetta</span>
+              <span className="label" title="Accettando, lo impara chi lo riceve; chi lo dà lo sa ancora. Di un materiale passa ciò che chi offre ne legge">Insegna ciò che sa</span>
               {ricette.map((d) => (
                 <div key={d.voce_id} className="off-voce">
-                  <span className="small off-voce-n">{d.nome}</span>
+                  <span className="small off-voce-n">{d.nome} <span className="muted">· {d.tipo_nome.toLowerCase()}</span></span>
                   <button type="button" className="btn ghost icon" aria-label={`Togli ${d.nome}`} onClick={() => setRicette(togliDono(ricette, d.voce_id))}>✕</button>
                 </div>))}
-              {ricette.length < sa.length && <SceltaRicerca opzioni={opzioniDoni(sa, ricette)} value="" label="Aggiungi una ricetta" placeholder="Scegli una ricetta…"
+              {ricette.length < sa.length && <SceltaRicerca opzioni={opzioniDoni(sa, ricette)} value="" label="Aggiungi ciò che insegna" placeholder="Una ricetta o un materiale…"
                 onChange={(v) => setRicette(aggiungiDono(ricette, sa, v))} />}
             </div>)}
           {master && aParte?.tipo === "pg" && (

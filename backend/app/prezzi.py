@@ -4,7 +4,7 @@ Non esiste un listino: il prezzo di un oggetto si calcola quando serve, e ogni p
 
 1. **Il valore di mercato** (`valore_di_mercato`). La base è il valore dell'oggetto, scritto o della sua rarità
    (`oggetti.derivati`, D457). Poi il calcolo di sempre (`calcolo.calcola`, D17, D395) con una riga per ogni dato che
-   c'è: il regno del luogo produce o cerca l'oggetto o una sua categoria (`RegnoMercato`, D299), il livello dei
+   c'è: il luogo, o il suo regno, produce o cerca l'oggetto o una sua categoria (`_elenco`, D299, D724), il livello dei
    prezzi del luogo (una misura con il flag `prezzi`, D618), ciò che un evento che dura fa cercare, produrre o
    cambiare in quel luogo (D641, app/eventi_luoghi.py), il ritocco del Master con il suo motivo. **Se manca un dato, la riga non c'è** (D6); senza la base non c'è un valore (`None`), e lo
    scambio va al prezzo scritto dalle parti.
@@ -35,6 +35,7 @@ Qui non si scrive nulla. I conti del prezzo sono frazioni esatte, come in app/va
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Iterable
 from fractions import Fraction
 
 from sqlalchemy import select
@@ -43,7 +44,7 @@ from sqlalchemy.orm import Session
 from . import calcolo, catalogo, eventi_luoghi, mercato, oggetti, regole, rules
 from . import portatore as PT
 from .models import (_PASSI_PREZZO, Campaign, CategoriaOggetto, Npc, Oggetto, OggettoCategoria, Possedimento,
-                     PossedimentoMisura, RegnoCambio, RegnoMercato, Voce)
+                     PossedimentoMercato, PossedimentoMisura, RegnoCambio, RegnoMercato, Voce)
 from .valute import frazione, testo
 
 FLAG_COMMERCIO = "commercio"  # D606: la statistica del Commercio (`catalogo.FLAGS`)
@@ -205,50 +206,79 @@ def _categorie(db: Session, o: Oggetto) -> set[int]:
     return out
 
 
-def _riga_del_regno(db: Session, regno_id: int, o: Oggetto, verso: str, cat: set[int]) -> RegnoMercato | None:
-    righe = list(db.scalars(select(RegnoMercato).where(RegnoMercato.regno_id == regno_id,
-                                                       RegnoMercato.verso == verso).order_by(RegnoMercato.id)))
+@dataclass(frozen=True)
+class _Elenco:
+    """Ciò che si produce o si cerca in un luogo, e chi lo dice: il luogo stesso, uno che lo contiene, o il regno."""
+    tipo: str
+    id: int
+    nome: str
+    righe: tuple[RegnoMercato | PossedimentoMercato, ...]
+
+
+def _elenco(db: Session, luogo: Possedimento | None, verso: str) -> _Elenco | None:
+    """**In un verso vale l'elenco del luogo più vicino che ne ha uno** (D724): il luogo, poi quelli che lo contengono finché non
+    si passa a un altro regno; se nessuno ne ha uno, quello del regno (D299)."""
+    visti: set[int] = set()
+    c, rid = luogo, None
+    while c is not None and c.id not in visti:
+        if c.regno_id is not None and rid is not None and c.regno_id != rid:
+            break
+        rid = rid if rid is not None else c.regno_id
+        righe = tuple(db.scalars(select(PossedimentoMercato).where(PossedimentoMercato.possedimento_id == c.id, PossedimentoMercato.verso == verso)
+                                 .order_by(PossedimentoMercato.id)))
+        if righe:
+            return _Elenco("possedimento", c.id, c.nome, righe)
+        visti.add(c.id)
+        c = db.get(Possedimento, c.contenitore_id) if c.contenitore_id else None
+    if rid is None:
+        return None
+    return _Elenco("regno", rid, catalogo.nome(db, rid), tuple(db.scalars(
+        select(RegnoMercato).where(RegnoMercato.regno_id == rid, RegnoMercato.verso == verso).order_by(RegnoMercato.id))))
+
+
+def _riga(e: _Elenco | None, o: Oggetto, cat: set[int]) -> RegnoMercato | PossedimentoMercato | None:
+    """La riga dell'oggetto se l'elenco lo nomina, altrimenti di una sua categoria."""
+    righe = e.righe if e is not None else ()
     return next((r for r in righe if r.oggetto_id == o.voce_id), None) or next((r for r in righe if r.categoria_id in cat), None)
 
 
 def produce(db: Session, luogo: Possedimento | None, o: Oggetto) -> bool:
-    """Il regno di quel luogo produce l'oggetto, o una sua categoria (D299): lì si può raccogliere (D716)."""
-    rid = regno_del_luogo(db, luogo)
-    return rid is not None and _riga_del_regno(db, rid, o, PRODUCE, _categorie(db, o)) is not None
+    """In quel luogo si produce l'oggetto, o una sua categoria (D299, D724): lì si può raccogliere (D716)."""
+    return _riga(_elenco(db, luogo, PRODUCE), o, _categorie(db, o)) is not None
 
 
-def prodotti(db: Session, regni_ids: set[int]) -> dict[int, list[int]]:
-    """{regno: gli oggetti del catalogo che produce, nominati o per categoria (D299)}."""
-    out: dict[int, list[int]] = {r: [] for r in regni_ids}
-    righe = list(db.scalars(select(RegnoMercato).where(RegnoMercato.regno_id.in_(regni_ids), RegnoMercato.verso == PRODUCE)))
-    if not righe:
-        return out
+def prodotti(db: Session, luoghi: Iterable[Possedimento]) -> dict[int, list[int]]:
+    """{luogo: gli oggetti del catalogo che vi si producono, nominati o per categoria (D299, D724)}."""
+    per_luogo = {p.id: _elenco(db, p, PRODUCE) for p in luoghi}
+    elenchi = {(e.tipo, e.id): e for e in per_luogo.values() if e is not None and e.righe}
+    if not elenchi:
+        return {i: [] for i in per_luogo}
     genitori, per = {}, {}
     for oid, cid in db.execute(select(OggettoCategoria.oggetto_id, OggettoCategoria.categoria_id)):
         if cid not in genitori:
             genitori[cid] = {cid} | oggetti.antenati(db, cid)
         per.setdefault(oid, set()).update(genitori[cid])
-    for r in regni_ids:
-        nominati = {x.oggetto_id for x in righe if x.regno_id == r and x.oggetto_id is not None}
-        cat = {x.categoria_id for x in righe if x.regno_id == r and x.categoria_id is not None}
-        out[r] = sorted(nominati | {o for o, c in per.items() if c & cat})
-    return out
+    fatti = {}
+    for k, e in elenchi.items():
+        nominati = {x.oggetto_id for x in e.righe if x.oggetto_id is not None}
+        cat = {x.categoria_id for x in e.righe if x.categoria_id is not None}
+        fatti[k] = sorted(nominati | {o for o, c in per.items() if c & cat})
+    return {i: fatti.get((e.tipo, e.id), []) if e is not None else [] for i, e in per_luogo.items()}
 
 
-def _del_regno(db: Session, regno_id: int, o: Oggetto) -> list[dict]:
-    """Le righe di ciò che il regno produce o cerca (D299): al più una per verso, dell'oggetto se il regno lo nomina,
-    altrimenti di una sua categoria."""
+def _produce_o_cerca(db: Session, luogo: Possedimento | None, o: Oggetto) -> list[dict]:
+    """Le righe di ciò che nel luogo si produce o si cerca (D299, D724): al più una per verso."""
     cat = _categorie(db, o)
-    regno = catalogo.nome(db, regno_id)
     out = []
     for verso in (PRODUCE, CERCA):
-        m = _riga_del_regno(db, regno_id, o, verso, cat)
+        e = _elenco(db, luogo, verso)
+        m = _riga(e, o, cat)
         if m is None:
             continue
         che = o.voce.nome if m.oggetto_id is not None else db.get(CategoriaOggetto, m.categoria_id).voce.nome
         out.append({"tipo": "aumenta", "effetto": calcolo.PERMANENTE,
                     "valore": _REGOLA_DEL_VERSO[verso][1] * regole.valore(db, _REGOLA_DEL_VERSO[verso][0]),
-                    "origine": {"tipo": "regno", "id": regno_id, "nome": f"{regno} {verso} «{che}»"}})
+                    "origine": {"tipo": e.tipo, "id": e.id, "nome": f"{e.nome} {verso} «{che}»"}})
     return out
 
 
@@ -367,10 +397,7 @@ def valore_di_mercato(db: Session, o: Oggetto, luogo: Possedimento | None = None
         return None
     base = frazione(v)
     prima = Riga(VALORE, f"Base: «{nome}»", f"valore {testo(base)}", base)
-    mods: list[dict] = []
-    rid = regno_del_luogo(db, luogo)
-    if rid is not None:
-        mods += _del_regno(db, rid, o)
+    mods: list[dict] = _produce_o_cerca(db, luogo, o)
     mods += _del_luogo(db, luogo)
     mods += eventi_luoghi.righe_mercato(db, luogo, o, _categorie(db, o))
     if not _da_solo:

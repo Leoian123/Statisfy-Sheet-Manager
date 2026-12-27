@@ -165,6 +165,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6124–6126 | 3 | Un oggetto lega chi lo ha (D722) (6124–6126) | [6124_lega_chi_lo_ha.md](6124_lega_chi_lo_ha.md) |
 | 6127–6130 | 4 | Gli influssi (D723) (6127–6130) | [6127_gli_influssi.md](6127_gli_influssi.md) |
 | 6131–6132 | 2 | Le etichette di chi entra in scontro (D477) (6131–6132) | [6131_etichette_in_scontro.md](6131_etichette_in_scontro.md) |
+| 6133–6139 | 7 | I materiali che reagiscono (D724) (6133–6139) | [6133_materiali_che_reagiscono.md](6133_materiali_che_reagiscono.md) |
 
 ## I blocchi scritti solo nei file di passo
 

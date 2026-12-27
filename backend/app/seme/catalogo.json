@@ -13574,7 +13574,10 @@
      {
       "cosa": "durabilita",
       "statistica_id": null,
-      "valore": 2.0
+      "valore": 2.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      },
      {
       "cosa": "requisito",
@@ -13583,7 +13586,10 @@
        "nome": "Forza",
        "id": 1
       },
-      "valore": -4.0
+      "valore": -4.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      }
     ],
     "oggetto_categoria": [
@@ -13670,12 +13676,18 @@
      {
       "cosa": "danno",
       "statistica_id": null,
-      "valore": 8.0
+      "valore": 8.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      },
      {
       "cosa": "durabilita",
       "statistica_id": null,
-      "valore": 3.0
+      "valore": 3.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      },
      {
       "cosa": "requisito",
@@ -13684,7 +13696,10 @@
        "nome": "Forza",
        "id": 1
       },
-      "valore": 12.0
+      "valore": 12.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      }
     ],
     "oggetto_categoria": [
@@ -13733,7 +13748,10 @@
      {
       "cosa": "danno",
       "statistica_id": null,
-      "valore": 5.0
+      "valore": 5.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      },
      {
       "cosa": "requisito",
@@ -13742,7 +13760,10 @@
        "nome": "Forza",
        "id": 1
       },
-      "valore": 10.0
+      "valore": 10.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      }
     ],
     "oggetto_categoria": [
@@ -14117,7 +14138,10 @@
      {
       "cosa": "durabilita",
       "statistica_id": null,
-      "valore": 3.0
+      "valore": 3.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      },
      {
       "cosa": "requisito",
@@ -14126,7 +14150,10 @@
        "nome": "Destrezza",
        "id": 2
       },
-      "valore": 1.0
+      "valore": 1.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      }
     ],
     "oggetto_categoria": [
@@ -14850,7 +14877,10 @@
      {
       "cosa": "durabilita",
       "statistica_id": null,
-      "valore": 1.0
+      "valore": 1.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      }
     ],
     "oggetto_categoria": [
@@ -15465,7 +15495,10 @@
      {
       "cosa": "durabilita",
       "statistica_id": null,
-      "valore": 2.0
+      "valore": 2.0,
+      "abilita_id": null,
+      "con_materiale_id": null,
+      "abilita_minimo": null
      }
     ],
     "oggetto_categoria": [

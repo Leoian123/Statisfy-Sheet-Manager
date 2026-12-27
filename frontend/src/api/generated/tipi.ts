@@ -323,7 +323,8 @@ export interface components {
             usata_da?: components["schemas"]["ActiveStatusUsataDa"];
         };
         ActiveStatusAbilita: {
-            istanza: number;
+            /** @description vuota se viene dall'uso di un oggetto */
+            istanza: number | null;
             voce: number | null;
         };
         ActiveStatusAggiunte: {
@@ -2770,6 +2771,8 @@ export interface components {
             tipo: string;
             tipo_nome: string;
             durata_s: number | null;
+            /** @description D724: non il materiale, ma ciò che chi offre ne sa */
+            sapere: boolean;
         };
         /**
          * @description ---------------------------------------------------------------- dotazioni (D527) Una dotazione: ciò che ogni PG
@@ -2837,6 +2840,11 @@ export interface components {
         };
         /** @enum {string} */
         EffettoMod: "permanente" | "in_corso";
+        EffettoPassato: {
+            abilita_id: number;
+            nome: string;
+            grado: number;
+        };
         EffettoPezzo: {
             /** @enum {string} */
             cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito" | "uso" | "alleggerisce" | "toglie" | "smonta";
@@ -6512,6 +6520,8 @@ export interface components {
             posizioni?: components["schemas"]["Posizione"][];
             storia?: components["schemas"]["Evento"][];
             contiene?: components["schemas"]["Breve"][];
+            /** @description D724: ciò che il luogo produce o cerca al posto del suo regno */
+            mercato?: components["schemas"]["RegnoMercato"][];
             /** @description D496: i PNG che ci vivono */
             abitanti?: components["schemas"]["PossedimentoAbitanti"][];
         };
@@ -7134,6 +7144,8 @@ export interface components {
             posizioni?: components["schemas"]["Posizione"][];
             storia?: components["schemas"]["Evento"][];
             contiene?: components["schemas"]["Breve"][];
+            /** @description D724: ciò che il luogo produce o cerca al posto del suo regno */
+            mercato?: components["schemas"]["RegnoMercato"][];
             /** @description D496: i PNG che ci vivono */
             abitanti?: components["schemas"]["PossedimentoAbitanti"][];
             note?: string[];
@@ -7676,18 +7688,27 @@ export interface components {
         };
         RigaMateriale: {
             /** @enum {string} */
-            cosa: "danno" | "durabilita" | "requisito" | "statistica" | "valore" | "valore_percento";
+            cosa: "danno" | "durabilita" | "requisito" | "statistica" | "valore" | "valore_percento" | "effetto";
             statistica_id: number | null;
-            /** @description la statistica; vuoto se non ne ha una */
+            /** @description D724: quale effetto arriva a chi usa l'oggetto */
+            abilita_id: number | null;
+            /** @description la statistica o l'abilità; vuoto se non ne ha una */
             nome: string;
-            /** @description con il segno */
+            /** @description con il segno; di un effetto, il grado */
             valore: number;
+            /** @description D724: solo se nello stesso pezzo c'è anche questo */
+            con_materiale_id: number | null;
+            con_nome: string | null;
+            /** @description D724: solo se chi fa il pezzo ha almeno questo grado nella sua abilità */
+            abilita_minimo: number | null;
             testo: string;
         };
         RigaMaterialeOpzione: {
             v: string;
             nome: string;
             con_statistica: boolean;
+            /** @description D724: vuole un'abilità e il suo grado */
+            con_abilita: boolean;
         };
         /**
          * @description Una riga del prezzo (D605): a quale passo appartiene, di quale oggetto parla (vuoto = di tutto lo scambio),
@@ -7756,6 +7777,8 @@ export interface components {
         RigheMateriale: {
             oggetto_id: number;
             righe: components["schemas"]["RigaMateriale"][];
+            /** @description D724: gli effetti venuti dai materiali di quest'opera, per chi la usa */
+            passa: components["schemas"]["EffettoPassato"][];
         };
         RisorsaDef: {
             id: number;

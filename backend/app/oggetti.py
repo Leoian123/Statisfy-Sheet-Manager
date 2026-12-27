@@ -66,7 +66,7 @@ from .applicazione import MAX_SECONDI
 from .mech import agisce_su_oggetto
 from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character, MaterialeRiga,
                      Npc, Oggetto, OggettoCategoria, OggettoInsegna, OggettoIstanza, OggettoRequisito, OggettoSlot,
-                     Opera, Slot, Statistica, Status, StatusIstanza, Voce, VoceEtichetta, VoceFlag)
+                     Opera, OperaPassa, Slot, Statistica, Status, StatusIstanza, Voce, VoceEtichetta, VoceFlag)
 
 TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
 QUANTITA_MAX = 10 ** 9
@@ -416,7 +416,7 @@ def copia_per_opera(db: Session, da: Oggetto, nome: str, *, descrizione: str | N
     o = Oggetto(voce_id=voce.id, voce=voce, **{k: getattr(da, k) for k in _COLONNE_COPIATE})
     db.add(o)
     db.flush()
-    for tabella in (OggettoCategoria, OggettoSlot, OggettoRequisito, OggettoInsegna, MaterialeRiga):
+    for tabella in (OggettoCategoria, OggettoSlot, OggettoRequisito, OggettoInsegna, MaterialeRiga, OperaPassa):
         colonne = [c.key for c in tabella.__table__.columns if c.key not in ("id", "oggetto_id")]
         for r in db.scalars(select(tabella).where(tabella.oggetto_id == da.voce_id)):
             db.add(tabella(oggetto_id=o.voce_id, **{k: getattr(r, k) for k in colonne}))
@@ -1576,13 +1576,22 @@ def istanza_di_chiave(testo) -> int | None:
     return int(resto) if resto.isdigit() else None
 
 
+def _passano(db: Session, oggetti_ids: Iterable[int]) -> dict[int, list[tuple[Abilita, int]]]:
+    """{opera: [(abilità, grado)]}: ciò che i suoi materiali passano a chi l'uso raggiunge (D724)."""
+    out: dict[int, list[tuple[Abilita, int]]] = {}
+    for r in db.scalars(select(OperaPassa).where(OperaPassa.oggetto_id.in_(set(oggetti_ids))).order_by(OperaPassa.abilita_id)):
+        out.setdefault(r.oggetto_id, []).append((db.get(Abilita, r.abilita_id), r.grado))
+    return out
+
+
 def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     """**Gli usi degli oggetti del portatore, per il motore** (D165, D166), nella forma delle abilità che riceve
     (engine.py, «Abilità»): uno per istanza che si può usare adesso (indossata, se l'uso vale «mentre indossato»), con
     la meccanica dell'abilità indicata dalla definizione, al grado scritto sull'oggetto (D174). `id` = «ogg:<id
     dell'istanza>»: due spade sono due attacchi. Ricarica e usi sono dell'abilità (D86, D176: `abilita_id`), come per
     ogni sua istanza: due oggetti con lo stesso uso vanno in ricarica insieme. Il nome è quello dell'oggetto (con
-    l'abilità, se si chiama diversamente)."""
+    l'abilità, se si chiama diversamente). `passa` (D724) = gli effetti venuti dai materiali di un'opera, nella stessa forma: il
+    motore li dà a chi l'uso ha raggiunto, e `engine.public` non li manda a nessuno."""
     if not e_portatore(p):
         return []
     rotte = SC.rotte(db, p.portatore_id)
@@ -1599,6 +1608,24 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     tutti = MOD.del_portatore(db, p)
     fissi, fede = calcolo.senza_vivi(tutti), None
     totali: dict[str, float] | None = None  # D193: le statistiche di chi usa, solo se una formula ne legge una
+
+    def lette(mech: dict) -> dict:
+        nonlocal totali
+        ids = [TD.voce_di(x) for x in MECH.statistiche_citate(mech) if TD.voce_di(x) is not None]
+        if ids and totali is None:
+            totali = PA.statistiche_di(db, p, tutti)
+        return {"statistiche": {str(i): (totali or {}).get(str(i), 0) for i in ids}} if ids else {}
+
+    def passato(a: Abilita, grado: int) -> dict | None:
+        grezza, sfere = dict(AB.mech_letta(db, a)), [s.sfera_id for s in a.sfere]
+        grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []), *(TD.rif_voce(s) for s in sfere)]))[:12]
+        m, errori = MECH.parse(grezza)
+        if m is None or errori:
+            return None
+        return {"id": f"passa:{a.voce_id}", "abilita_id": a.voce_id, "nome": a.voce.nome, "grado": grado,
+                "efficacia": a.efficacia or grado, "mech": (salvata := MECH.dump(m)), **lette(salvata),
+                **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {})}
+    passano = _passano(db, {r.oggetto_id for r in righe})
     quante: dict[int, int] = {}
     for r in righe:
         quante[r.oggetto_id] = quante.get(r.oggetto_id, 0) + 1
@@ -1640,9 +1667,6 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
             continue
         salvata = MECH.dump(m)
         nomi = AB.mech_con_nomi(tab, salvata) or {}
-        lette = [TD.voce_di(x) for x in MECH.statistiche_citate(salvata) if TD.voce_di(x) is not None]  # D193
-        if lette and totali is None:
-            totali = PA.statistiche_di(db, p, tutti)
         visti[o.voce_id] = visti.get(o.voce_id, 0) + 1
         nome = o.voce.nome if catalogo.norm(a.voce.nome) == o.voce.nome_norm else f"{o.voce.nome}: {a.voce.nome}"
         if quante[o.voce_id] > 1:
@@ -1664,7 +1688,8 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     # D456: l'attacco di un'arma colpisce con il suo danno base (scritto, o dalla sua rarità); senza,
                     # la formula «arma» legge l'arma di chi la usa
                     **({"arma": arma} if (arma := _arma_dell_uso(o, salvata)) is not None else {}),
-                    **({"statistiche": {str(i): (totali or {}).get(str(i), 0) for i in lette}} if lette else {}),
+                    **lette(salvata),  # D193
+                    **({"passa": pp} if (pp := [x for y in passano.get(o.voce_id, []) if (x := passato(*y)) is not None]) else {}),
                     **USO.guadagni_per_motore(db, p, salvata),  # D634
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),

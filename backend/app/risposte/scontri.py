@@ -144,7 +144,7 @@ class ActiveStatusFincheOrigine(Forma):
 
 
 class ActiveStatusAbilita(Forma):
-    istanza: int
+    istanza: int | None = campo("vuota se viene dall'uso di un oggetto")
     voce: int | None
 
 

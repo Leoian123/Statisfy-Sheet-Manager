@@ -143,7 +143,7 @@ FUORI = frozenset((
     "missione", "missione_allegato", "missione_partecipazione", "missione_membro", "missione_obiettivo",
     "missione_finale", "missione_condizione", "missione_ricompensa", "missione_offerta",
     "missione_report", "missione_reputazione",
-    "regno", "regno_popolo", "regno_culto", "regno_mercato", "regno_cambio", "regno_relazione", "possedimento",
+    "regno", "regno_popolo", "regno_culto", "regno_mercato", "possedimento_mercato", "regno_cambio", "regno_relazione", "possedimento",
     "possedimento_misura", "possedimento_posizione", "vassallaggio", "seggio", "seggio_elettore", "rango",
     "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto", "istantanea",
     "sessione_tavolo", "routine", "routine_passo", "routine_esito", "esemplare_mossa", "routine_compagno", "routine_passo_pet", "libro_aperto", "libro_aperto_colpo", "routine_esito_uso", "routine_esito_risorsa", "routine_esito_preda", "routine_esito_bottino", "slot_grimorio", "incantesimo_visto",
@@ -164,10 +164,10 @@ FUORI = frozenset((
     "pressione", "pressione_ritocco",  # D607 (revisione 0153): la pressione dei mercati e le sue correzioni
     "costo_medio",  # D610 (revisione 0154): il costo di ciò che ognuno ha, una memoria del registro
     "innesco_mercato", "innesco_misura",  # D641 (revisione 0156): ciò che un evento concede ai luoghi, come l'innesco
-    "opera", "opera_pezzo",  # D682 (revisione 0158): ciò che si crea al tavolo; le loro voci non si esportano
+    "opera", "opera_pezzo", "opera_passa",  # D682 (revisione 0158): ciò che si crea al tavolo; le loro voci non si esportano
     # D643–D671 (revisione 0159): i pezzi e i progetti del tavolo, e i lavori
     "pezzo", "pezzo_ausiliaria", "pezzo_effetto", "progetto", "progetto_pezzo", "progetto_requisito", "progetto_versione",
-    "materiale_richiesto", "lavoro", "lavoro_pezzo", "lavoro_forza", "lavoro_influsso", "passaggio", "conoscenza",
+    "materiale_richiesto", "lavoro", "lavoro_pezzo", "lavoro_forza", "lavoro_influsso", "passaggio", "conoscenza", "conoscenza_riga",
     "movimento", "scambio",  # D609 (revisione 0149): il registro dei movimenti e gli scambi avvenuti, stato del tavolo
 ))
 

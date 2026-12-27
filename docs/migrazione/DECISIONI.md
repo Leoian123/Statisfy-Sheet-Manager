@@ -735,3 +735,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D721 | «Non si può vendere» è un pezzo del motore | [game design](DECISIONI_GAME_DESIGN.md) + D721-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D722 | Un oggetto può legare chi lo ha, che non può cederlo | [game design](DECISIONI_GAME_DESIGN.md) + D722-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D723 | Un influsso è un dono che non arriva sempre | [game design](DECISIONI_GAME_DESIGN.md) + D723-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D724 | I materiali reagiscono, passano un effetto, nascono in un luogo, e ciò che se ne sa si vende | [game design](DECISIONI_GAME_DESIGN.md) + D724-T ([tecniche](DECISIONI_TECNICHE.md)) |

@@ -14,6 +14,7 @@ import { QuoteEditor, Riga, SceltaId, Storia, pezziDi, useAzione, vociDi, type D
 import { Inneschi } from "./Inneschi";
 import { DominioVista } from "./Possedimenti";
 import { Seggi } from "./Seggi";
+import { VociMercato, erroreVoci, vociCorpo, vociDaRighe, type VoceM } from "./VociMercato";
 import { RivelaA } from "../visione/RivelaA";
 import { IconaClasse, ICONE_DISEGNATE } from "../IconaClasse";
 import { ACCESSI, type AccessoRegno } from "../../lib/regniPartenza";
@@ -250,20 +251,16 @@ function Governo({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; bu
 }
 
 /* ---------------- mercato ---------------- */
-interface VoceM { verso: "produce" | "cerca"; cosa: string; nota: string }
 interface CambioM { moneta: number | null; in_moneta: number | null; tasso: string }
 function Mercato({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; busy: boolean; onSalva: (b: Parameters<typeof regniApi.mercato>[1]) => Promise<boolean> }) {
-  const [voci, setVoci] = useState<VoceM[]>(r.mercato.map((m) => ({ verso: m.verso, cosa: m.oggetto_id != null ? `o:${m.oggetto_id}` : `c:${m.categoria_id}`, nota: m.nota })));
+  const [voci, setVoci] = useState<VoceM[]>(vociDaRighe(r.mercato));
   const [cambi, setCambi] = useState<CambioM[]>(r.cambi.map((c) => ({ moneta: c.moneta_id, in_moneta: c.in_moneta_id, tasso: String(c.tasso) })));
-  const oggetti = vociDi(dati, "oggetto"), categorie = vociDi(dati, "categoria_oggetto");
-  const errV = voci.findIndex((v) => !v.cosa);
   const errC = cambi.findIndex((c) => c.moneta == null || c.in_moneta == null || !numero(c.tasso) || (numero(c.tasso) ?? 0) <= 0);
-  const errore = errV >= 0 ? `Voce ${errV + 1}: scegli un oggetto o una categoria.` : errC >= 0 ? `Cambio ${errC + 1}: due valute e un tasso maggiore di zero.` : "";
-  const cv = (i: number, x: Partial<VoceM>) => setVoci((xs) => xs.map((v, j) => (j === i ? { ...v, ...x } : v)));
+  const errore = erroreVoci(voci) ? erroreVoci(voci) : errC >= 0 ? `Cambio ${errC + 1}: due valute e un tasso maggiore di zero.` : "";
   const cc = (i: number, x: Partial<CambioM>) => setCambi((xs) => xs.map((v, j) => (j === i ? { ...v, ...x } : v)));
   function salva() {
     onSalva({
-      voci: voci.map((v) => ({ verso: v.verso, oggetto_id: v.cosa.startsWith("o:") ? Number(v.cosa.slice(2)) : null, categoria_id: v.cosa.startsWith("c:") ? Number(v.cosa.slice(2)) : null, nota: v.nota.trim() })),
+      voci: vociCorpo(voci),
       cambi: cambi.map((c) => ({ moneta_id: c.moneta as number, in_moneta_id: c.in_moneta as number, tasso: numero(c.tasso) as number })),
     });
   }
@@ -271,22 +268,7 @@ function Mercato({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; bu
     <>
       <div className="mi-blocco">
         <span className="label">Che cosa produce e che cosa cerca</span>
-        {voci.length === 0 && <p className="small muted">Nessuna voce.</p>}
-        {voci.map((v, i) => (
-          <div key={i} className="rg-riga-mod">
-            <select className="input rg-corto" aria-label="Verso" value={v.verso} disabled={busy} onChange={(e) => cv(i, { verso: e.target.value as VoceM["verso"] })}>
-              <option value="produce">produce</option><option value="cerca">cerca</option>
-            </select>
-            <select className="input" aria-label="Oggetto o categoria" value={v.cosa} disabled={busy} onChange={(e) => cv(i, { cosa: e.target.value })}>
-              <option value="" disabled>Oggetto o categoria…</option>
-              <optgroup label="Categorie">{categorie.map((o) => <option key={o.id} value={`c:${o.id}`}>{o.nome}</option>)}</optgroup>
-              <optgroup label="Oggetti">{oggetti.map((o) => <option key={o.id} value={`o:${o.id}`}>{o.nome}</option>)}</optgroup>
-            </select>
-            <input className="input" aria-label="Nota" placeholder="nota" maxLength={300} value={v.nota} disabled={busy} onChange={(e) => cv(i, { nota: e.target.value })} />
-            <button type="button" className="btn ghost icon" aria-label="Togli" title="Togli" disabled={busy} onClick={() => setVoci((xs) => xs.filter((_, j) => j !== i))}>✕</button>
-          </div>
-        ))}
-        <div><button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setVoci((xs) => [...xs, { verso: "produce", cosa: "", nota: "" }])}>+ Voce</button></div>
+        <VociMercato voci={voci} setVoci={setVoci} dati={dati} busy={busy} vuoto="Nessuna voce." />
       </div>
       <div className="mi-blocco">
         <span className="label" title="Una moneta vale «tasso» dell'altra (l'aurum 1,1 corone); tutte e due valute di Valori">Cambi</span>

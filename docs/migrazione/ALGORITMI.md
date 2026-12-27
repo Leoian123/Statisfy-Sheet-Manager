@@ -510,9 +510,9 @@ Chi lavora poi lo divide con A34.
 - Un grado peggiorato vale per tutti, anche per chi ha trovato il pezzo **[I]**.
 - **Nel programma** (D718): regole `lavoro_versione_*`. Peggiorare è il contrario esatto di migliorare. Si arrotonda all'intero, e un passo che non cambia nessun numero non si può fare.
 
-### A30. Resa di una lega (proposta)
+### A30. Resa di una lega (caduta)
 
-Se passa A32, questa cade: il lavoro dei due assi lo fanno le righe dei materiali.
+Caduta con D724: il lavoro dei due assi lo fanno le righe dei materiali (D705). Resta come storia.
 
 `squilibrio = |tempra media − quella voluta| + |peso medio − quello voluto|`, in media sulle parti della lega
 
@@ -552,7 +552,10 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 - In linea retta il grado I farebbe già 150 a turno, e ucciderebbe chi ha 400 Vita in 3 turni.
 - Oggi il motore fa crescere un effetto con il grado solo in linea retta: per la curva manca l'esponente.
 
-### A32. Le righe dei materiali (proposta)
+### A32. Le righe dei materiali (superata)
+
+**Nel programma** (D705, D724): una riga semplice conta `valore × unità ÷ copie`, una con un «solo se» `valore ÷ copie` per ogni pezzo in cui scatta; si sommano dopo i numeri
+dei pezzi. Le percentuali valgono solo per il prezzo. Ciò che segue era la proposta con la forbice.
 
 `proprietà = (base + somma delle righe «somma») × (1 + somma delle righe «aumenta»)`, su tutte le parti del pezzo
 
@@ -630,6 +633,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 28/12/2026 | A30, A32 | cade la resa di una lega; una riga con un «solo se» conta una volta per pezzo (D724) |
 | 27/12/2026 | A14 | possibilità, volte e statistica minima si scrivono su ogni influsso (D723) |
 | 27/12/2026 | A7 | la maestria in una promessa la rende più forte (D712) |
 | 27/12/2026 | A17 | punti secondo la fatica, fra promessa e mestiere; la promessa si esaurisce; un anno e mezzo almeno per il X (D712) |

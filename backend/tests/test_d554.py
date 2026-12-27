@@ -31,7 +31,7 @@ def test_d554_un_offerta_da_una_razza_e_il_cambio_lascia_storia(client, master, 
     assert elfo and prima != elfo
     off = _ok(_offri(client, master, [{"voce_id": elfo}], nota="Il patto del bosco"), 201)
     assert off["doni"] == [{"id": off["doni"][0]["id"], "voce_id": elfo, "nome": "Elfo", "tipo": "razza", "tipo_nome": "Razza",
-                          "durata_s": None}]
+                          "durata_s": None, "sapere": False}]
     _ok(client.post(f"{O}/{off['id']}", headers=p1, json={"esito": "accetta"}))
     assert _razza_di(KELVIN) == elfo
     storia = _ok(client.get(f"/api/characters/{KELVIN}", headers=p1))["razza_storia"]

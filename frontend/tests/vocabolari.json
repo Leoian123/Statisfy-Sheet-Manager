@@ -563,32 +563,44 @@
    {
     "v": "danno",
     "nome": "Danno base",
-    "con_statistica": false
+    "con_statistica": false,
+    "con_abilita": false
    },
    {
     "v": "durabilita",
     "nome": "Durabilità",
-    "con_statistica": false
+    "con_statistica": false,
+    "con_abilita": false
    },
    {
     "v": "requisito",
     "nome": "Requisito",
-    "con_statistica": true
+    "con_statistica": true,
+    "con_abilita": false
    },
    {
     "v": "statistica",
     "nome": "Statistica",
-    "con_statistica": true
+    "con_statistica": true,
+    "con_abilita": false
    },
    {
     "v": "valore",
     "nome": "Valore",
-    "con_statistica": false
+    "con_statistica": false,
+    "con_abilita": false
    },
    {
     "v": "valore_percento",
     "nome": "Valore, in %",
-    "con_statistica": false
+    "con_statistica": false,
+    "con_abilita": false
+   },
+   {
+    "v": "effetto",
+    "nome": "Effetto su chi lo usa",
+    "con_statistica": false,
+    "con_abilita": true
    }
   ],
   "legami": [

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../src/api/lavoro.ts";
-import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
+import { aggiungiDono, saperiDaDare } from "../src/lib/offerteDoni.ts";
 import { testoPaghe, bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoMaestria, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche, testoTornano, mancaVersione, vociVersione } from "../src/lib/lavoro.ts";
 import { activeSection, sections } from "../src/layout/nav.ts";
 
@@ -144,7 +144,10 @@ test("la ricetta: il Master ne cambia i requisiti; si insegnano solo le ricette 
   assert.deepEqual(corpoRicetta({ ...bozzaRicetta(c), grado: "", classe: "6" }, c), { ...c, grado_richiesto: null, classe_id: 6 });
   assert.match(corpoRicetta({ ...bozzaRicetta(c), grado: "x" }, c) as string, /grado/);
   assert.match(testoAccettata("ricetta", { nome: "Spada", pg: "Eric" }), /^Eric sa la ricetta «Spada»/);
-  assert.deepEqual(ricetteDaDare([{ id: 1, nome: "Spada", come: "ricetta" }, { id: 2, nome: "Elmo", come: "preset" }]).map((x) => x.id), [1]);
+  const s = saperiDaDare({ progetti: [{ id: 1, nome: "Spada", come: "ricetta" }, { id: 2, nome: "Elmo", come: "preset" }], materiali: [{ id: 3, nome: "Ferro" }] });
+  assert.deepEqual(s.map((x) => [x.id, x.tipo_nome]), [[1, "Ricetta"], [3, "Che cosa porta"]]);  // D724: anche ciò che si legge di un materiale
+  assert.deepEqual(aggiungiDono([], s, "1")[0].sapere, undefined);
+  assert.equal(aggiungiDono([], s, "3")[0].sapere, true);
 });
 
 test("nell'elenco dei lavori viene prima ciò che aspetta qualcuno", () => {

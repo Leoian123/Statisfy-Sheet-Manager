@@ -1,6 +1,7 @@
 # Studio — i materiali: segreti, leghe, equilibrio (25/12)
 
-Stato: **aperto**. I principi sono in D672–D678; il modello è una proposta. Nessun codice. **[A]** l'ha detto l'autore il 25/12, **[I]** è
+Stato: **chiuso il 28/12** con D724: righe, «solo se», effetti, luoghi e vendita del sapere sono nel programma; tempra, peso, indizio e misura
+della forbice non si fanno. Resta come storia. **[A]** l'ha detto l'autore il 25/12, **[I]** è
 un'ipotesi. La formula è A30 in [ALGORITMI.md](ALGORITMI.md).
 
 ## Che cosa ha chiesto l'autore

@@ -6,11 +6,13 @@ vende, o dal Master. Comprare una ricetta è una riga in più: il progetto resta
 """
 from __future__ import annotations
 
+from typing import Iterable
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import oggetti
-from .models import _COME_SI_CONOSCE, Conoscenza, Lavoro, Oggetto, Pezzo, Progetto
+from .models import _COME_SI_CONOSCE, Conoscenza, ConoscenzaRiga, Lavoro, Oggetto, Pezzo, Progetto
 from .portatore import Portatore
 
 COME: tuple[str, ...] = _COME_SI_CONOSCE
@@ -81,18 +83,33 @@ def del_materiale(db: Session, p: Portatore, oggetto_id: int) -> Conoscenza | No
     return db.scalar(select(Conoscenza).where(Conoscenza.portatore_id == p.portatore_id, Conoscenza.materiale_id == oggetto_id))
 
 
-def impara_materiale(db: Session, p: Portatore, oggetto_id: int, *, lavoro: Lavoro | None = None,
-                     da: Portatore | None = None) -> bool:
-    """D705: chi riesce con un materiale ne legge le righe. Vero se è la prima volta."""
+def righe_a_parte(db: Session, p: Portatore) -> dict[int, set[int]]:
+    """{materiale che conosce: le righe a parte che ne legge (D724)}: di un materiale che non è qui non legge niente."""
+    out: dict[int, set[int]] = {}
+    for m, r in db.execute(select(Conoscenza.materiale_id, ConoscenzaRiga.riga_id)
+                           .outerjoin(ConoscenzaRiga, ConoscenzaRiga.conoscenza_id == Conoscenza.id)
+                           .where(Conoscenza.portatore_id == p.portatore_id, Conoscenza.materiale_id.is_not(None))):
+        out.setdefault(m, set()).update(() if r is None else (r,))
+    return out
+
+
+def impara_materiale(db: Session, p: Portatore, oggetto_id: int, *, a_parte: Iterable[int] = (), lavoro: Lavoro | None = None,
+                     da: Portatore | None = None) -> tuple[bool, set[int]]:
+    """D705: chi riesce con un materiale ne legge le righe; `a_parte` = quelle a parte che legge da adesso (D724). Ritorna (è la
+    prima volta, le righe a parte che prima non leggeva)."""
     if db.get(Oggetto, oggetto_id) is None:
         raise ConoscenzaNonValida("Materiale non trovato.")
-    if del_materiale(db, p, oggetto_id) is not None:
-        return False
-    k = Conoscenza(portatore_id=p.portatore_id, materiale_id=oggetto_id)
-    _da_dove(k, lavoro, da)
-    db.add(k)
+    k = del_materiale(db, p, oggetto_id)
+    prima = k is None
+    if k is None:
+        k = Conoscenza(portatore_id=p.portatore_id, materiale_id=oggetto_id)
+        _da_dove(k, lavoro, da)
+        db.add(k)
+        db.flush()
+    nuove = set(a_parte) - set(db.scalars(select(ConoscenzaRiga.riga_id).where(ConoscenzaRiga.conoscenza_id == k.id)))
+    db.add_all(ConoscenzaRiga(conoscenza_id=k.id, riga_id=r) for r in sorted(nuove))
     db.flush()
-    return True
+    return prima, nuove
 
 
 def impara_base(db: Session, p: Portatore, oggetto_id: int, *, lavoro: Lavoro | None = None) -> bool:

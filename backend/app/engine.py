@@ -190,6 +190,9 @@ class Ctx:
         self.turni_mantenuto = 0
         self.totals: dict[str, dict] = {}  # per anteprima: {bers: {danno, cura, scudo}}
         self.window: dict | None = None  # finestra di reazione in corso (reagisci)
+        # D724: chi gli effetti dell'azione raggiungono, (lato dell'effetto, id); None = non si segna (`passa_effetti`)
+        self.raggiunti: list[tuple[str, str]] | None = None
+        self.percorso = ""  # quello degli effetti propri dell'azione: non dei loro figli né di ciò che si aggiunge
         self.nascosto = False  # D53: ciò che si scrive ora nel registro riguarda uno status nascosto (solo Master)
         # D55: l'abilità i cui effetti si stanno applicando, cioè l'origine di uno status: {istanza, voce} per id
         # (vuoti per ciò che non è un'istanza del catalogo). None = nessuna abilità
@@ -1101,6 +1104,32 @@ def effetti_aggiunti(ctx: "Ctx", actor: dict, ab: dict, chosen: list[str], roll_
         if effs:
             ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
             run_effects(ctx, actor, effs, chosen, con_miracolo(other, om, ab), "agg." + kid(other), roll_hit)
+
+
+def passa_effetti(ctx: "Ctx", actor: dict, ab: dict, m: Mech, chosen: list[str]) -> None:
+    """**Ciò che i materiali di un'opera passano a chi il suo uso ha raggiunto** (D724): il fungo nella zuppa agisce su chi la
+    mangia, quello sulla freccia su chi viene colpito. Chi è mancato non riceve niente. Se l'uso agisce sia su altri sia su chi lo
+    fa, vale per gli altri. **Nessuno lo sa prima**: l'anteprima tace, e i passi e i tiri non lo dicono; il registro lo dice al
+    Master, e a tutti dice soltanto che cosa succede."""
+    raggiunti, ctx.raggiunti = ctx.raggiunti, None
+    passa = (_oggetto_usato(actor, ab, m) or {}).get("passa")
+    if raggiunti is None or not passa:
+        return
+    if not m.effetti:  # un uso che da sé non fa niente
+        raggiunti = [("qualsiasi", x) for x in chosen] or [("se", actor["id"])]
+    chi = list(dict.fromkeys(t for lato, t in raggiunti if lato != "se")) or list(dict.fromkeys(t for _, t in raggiunti))
+    detto = len(ctx.steps), len(ctx.requests)
+    for x in passa:
+        effs = [e.model_copy(update={"bersaglio": e.bersaglio.model_copy(update={"forma": "singolo", "lato": "qualsiasi"})})
+                for e in mech_of(x).effetti if e.trigger.evento == "al_lancio" and e.bersaglio.lato not in ("pet", SU_OGGETTO)]
+        for t in (ctx.s["combattenti"].get(i) for i in chi):
+            if t is None or not t.get("vivo", True):
+                continue
+            ctx.log(f"«{ab['nome']}» passa «{x['nome']}» a {t['nome']}: viene dai suoi materiali.", "trigger", "master")
+            run_effects(ctx, actor, effs, [t["id"]], {**x, "_m": mech_of(x)}, f"passa.{kid(x)}", False, ev_target=t)
+    del ctx.steps[detto[0]:]
+    del ctx.requests[detto[1]:]
+    ctx.steps_vista = {i: v for i, v in ctx.steps_vista.items() if i < detto[0]}
 
 
 def senza_valori(w: dict) -> dict:
@@ -2433,6 +2462,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                         ctx.log(f"{src['nome']} manca {tgt['nome']}.", "colpo")
                 if not ctx.hit[tgt["id"]]:
                     continue
+            if ctx.raggiunti is not None and path == ctx.percorso:
+                ctx.raggiunti.append((eff.bersaglio.lato, tgt["id"]))
             apply_op(ctx, src, tgt, eff, ab, tk, calo)
             if eff.figli and tgt.get("vivo", True) or eff.figli and eff.azione.op in ("danno", "esegui_sotto"):
                 run_effects(ctx, src, eff.figli, [tgt["id"]], ab, p + ".f", False, only_event=None, ev_target=tgt)
@@ -3009,15 +3040,33 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
         _cast(ctx, actor, ab, m, chosen, reaction, force)
 
 
+def _oggetto_usato(actor: dict, ab: dict, m: Mech) -> dict | None:
+    """L'uso dell'oggetto che lavora in questa azione: `ab` stessa, o quello dell'arma pronta se la formula la legge."""
+    if ab.get("oggetto_istanza_id") is not None:
+        return ab
+    if any(e.formula is not None and e.formula.base == "arma" for e in tutti_gli_effetti(m)):
+        return next((x for x in actor.get("abilita") or [] if x.get("oggetto_istanza_id") is not None and x.get("arma")), None)
+    return None
+
+
 def _usa_oggetto(s: dict, actor: dict, ab: dict, m: Mech) -> None:
-    """D716: quale copia si usa in questa azione: quella dell'uso, o l'arma pronta se la formula la legge. La consuma chi salva
-    (app/portatore_motore.py)."""
-    usata = ab.get("oggetto_istanza_id")
-    if usata is None and any(e.formula is not None and e.formula.base == "arma" for e in tutti_gli_effetti(m)):
-        usata = next((x["oggetto_istanza_id"] for x in actor.get("abilita") or []
-                      if x.get("oggetto_istanza_id") is not None and x.get("arma")), None)
-    if usata is not None:
-        s.setdefault("logorio", {}).setdefault(actor["id"], []).append(usata)
+    """D716: quale copia si usa in questa azione. La consuma chi salva (app/portatore_motore.py)."""
+    usato = _oggetto_usato(actor, ab, m)
+    if usato is not None:
+        s.setdefault("logorio", {}).setdefault(actor["id"], []).append(usato["oggetto_istanza_id"])
+
+
+def _agisci(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], path: str, roll_hit: bool,
+            only_event: str | None = "al_lancio") -> None:
+    """Gli effetti dell'azione che si compie adesso, ciò che l'oggetto usato passa (D724), e quelli che aggiungono le passive di chi
+    agisce (D112)."""
+    ctx.raggiunti, ctx.percorso = [] if ctx.mode == "real" else None, path
+    try:
+        run_effects(ctx, actor, m.effetti, chosen, {**ab, "_m": m}, path, roll_hit, only_event)
+        passa_effetti(ctx, actor, ab, m, chosen)
+    finally:
+        ctx.raggiunti = None
+    effetti_aggiunti(ctx, actor, ab, chosen, roll_hit)
 
 
 def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: bool, force: bool):
@@ -3088,8 +3137,7 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         actor["mantenuti"].append({"abilita": kid(ab), "nome": ab["nome"], "uso": uso_di(ab), "turni": 0,
                                    "bersagli": list(chosen),
                                    "resta": m.durata.turni if m.durata.tipo == "turni" else 0})
-    run_effects(ctx, actor, effs, chosen, ab, "a", m.tiro_colpire and not reaction)
-    effetti_aggiunti(ctx, actor, ab, chosen, m.tiro_colpire and not reaction)  # D112
+    _agisci(ctx, actor, ab, m, chosen, "a", m.tiro_colpire and not reaction)
     # Interazioni: combo con un'abilità usata poco prima
     for it in m.interazioni:
         prev = [h for h in history(actor, "lancio", it.entro_turni, s.get("round", 1), it.dopo)
@@ -3237,8 +3285,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
             # D395: chi reagisce tira il backlash come in ogni lancio, con la stessa funzione
             rab = lancio_dopo_backlash(ctx, r, rab, backlash_al_lancio(ctx, r, rab, rm))
             if rab is not None:
-                run_effects(ctx, r, rm.effetti, targets, {**rab, "_m": rm}, "rea", False, only_event=None)
-                effetti_aggiunti(ctx, r, rab, targets, False)
+                _agisci(ctx, r, rab, rm, targets, "rea", False, None)
             drain(ctx)
         reveal(ctx, r, hidden_r)
     actor = state["combattenti"].get(w["attore"])
@@ -3509,9 +3556,7 @@ def start_turn(ctx: Ctx, c: dict):
                 ctx.log(f"{c['nome']} completa {ab['nome']}.", "azione")
                 ctx.oggetto = w.get("oggetto")
                 with ctx.agisce(c, ab):
-                    run_effects(ctx, c, mech_of(ab).effetti, w.get("bersagli") or [], {**ab, "_m": mech_of(ab)}, "can",
-                                True)
-                    effetti_aggiunti(ctx, c, ab, w.get("bersagli") or [], True)  # D112: l'azione si compie adesso
+                    _agisci(ctx, c, ab, mech_of(ab), w.get("bersagli") or [], "can", True)  # l'azione si compie adesso
         else:
             e = Mech.model_validate({"effetti": [w["effetto"]]}).effetti[0].model_copy(update={"ritardo": 0})
             ctx.log(f"{w.get('nome') or w.get('abilita') or 'Bomba'} esplode!", "trigger")
@@ -3535,8 +3580,7 @@ def completa_lancio(ctx: Ctx, c: dict, w: dict) -> None:
         return
     ctx.log(f"{c['nome']} completa {ab['nome']}.", "azione")
     with ctx.agisce(c, ab):
-        run_effects(ctx, c, mech_of(ab).effetti, w.get("bersagli") or [], {**ab, "_m": mech_of(ab)}, "can", True)
-        effetti_aggiunti(ctx, c, ab, w.get("bersagli") or [], True)  # D112: l'azione si compie adesso
+        _agisci(ctx, c, ab, mech_of(ab), w.get("bersagli") or [], "can", True)  # l'azione si compie adesso
 
 
 def lanci_in_corso(s: dict, c: dict) -> list[dict]:

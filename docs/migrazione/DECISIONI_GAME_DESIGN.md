@@ -3159,6 +3159,7 @@ Disegno dei regni con l'autore (02/12). I regni del mondo: Valeria (regno feudal
 ---
 
 ## D299 — Mercato: i dati adesso, la simulazione dopo
+> **Precisata da D724.** Produce e cerca anche un luogo solo.
 
 - Un regno elenca cosa produce e cosa cerca (oggetti o categorie del catalogo) e i cambi fra monete (il solare 1:1 con la corona, l'aurum un po' di più, il baratto delle Frostland). **Contratto**: la simulazione del mercato e dei prezzi.
 
@@ -7139,7 +7140,8 @@ L'autore (25/12). Precisa D645 e D659; le formule sono in prova ([STUDIO_MATERIA
 ---
 
 ## D673 — I segreti stanno su tutto ciò che si usa nel crafting, e possono uccidere
-
+> **Precisata da D724.** Un veleno passa a chi usa l'oggetto, qualunque cosa sappia chi l'ha fatto.
+>
 > **Precisata da D675.** Un segreto si scrive con i pezzi del gioco, non con una frase.
 >
 > **Precisata da D674.** Contro un segreto mortale non c'è nessun avviso: ci si difende sapendo.
@@ -7189,7 +7191,8 @@ L'autore (25/12), sul «VI» di «Tossina VI»: «Sì, è il grado». Precisa D6
 ---
 
 ## D677 — I segreti sono le passive del materiale, e il crafting ha i suoi inneschi
-
+> **Precisata da D724.** Le condizioni di una riga sono due: un altro materiale nello stesso pezzo, il grado di chi lavora.
+>
 > **Precisata da D705.** Le righe le legge solo chi è riuscito con quel materiale.
 > **Precisata da D678.** Nessun tetto alle parti: danni e requisiti sono ancorati, e la passiva non è piatta.
 
@@ -7314,6 +7317,7 @@ L'autore (26/12), su tre domande. Precisa D644, D663, D669 e D670.
 ---
 
 ## D691 — Una ricetta si vende e si insegna con un'offerta
+> **Precisata da D724.** Anche ciò che si sa di un materiale si mette in un'offerta.
 
 L'autore (26/12), su due domande. Precisa D644 e D670.
 
@@ -7506,7 +7510,8 @@ L'autore (27/12), alla domanda su come una bottega entra nel lavoro: «Si scegli
 ---
 
 ## D705 — Che cosa porta un materiale, e chi lo legge
-
+> **Precisata da D724.** Una riga può avere un «solo se», e allora conta una volta per pezzo.
+>
 > **Precisata da D708.** I materiali che si conoscono entrano nella stima di chi lavora; gli altri sono un'incognita.
 
 L'autore (27/12), sulla proposta di dare a ogni materiale delle righe che si sommano quando il pezzo riesce, una volta per ogni unità usata: «Sì ma quelli sono righe
@@ -7683,6 +7688,7 @@ pulisce»; «Rileggi come funzionano gli status, invece di creare regole a caso�
 ---
 
 ## D716 — Le cose si consumano, si aggiustano e si raccolgono
+> **Precisata da D724.** Si può scrivere anche che cosa produce un luogo solo.
 
 L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D163, D644, D660, D661 e D714.
 
@@ -7802,3 +7808,14 @@ L'autore (27/12), alle quattro proposte: «Sì, tutte e quattro». Precisa D650.
 - **Il giocatore non vede né l'influsso né il tiro.** I punti a una statistica si sommano agli altri numeri dell'oggetto; un'abilità in più si legge sull'oggetto, senza la sua origine.
 - **Il Master vede tutto quando conferma l'opera**, e può togliere un influsso o farlo arrivare lo stesso.
 - **Non alza la rarità da solo**: la può alzare il Master.
+## D724 — I materiali reagiscono, passano un effetto, nascono in un luogo, e ciò che se ne sa si vende
+
+L'autore (28/12), alle quattro proposte: «Sì, tutte e quattro». Precisa D299, D673, D677, D691, D705 e D716.
+
+- **Una riga di un materiale può avere un «solo se»**: nello stesso pezzo c'è un altro materiale, chi lavora ha almeno un certo grado nell'abilità del pezzo, o tutte e due le cose. Il ferro con il carbone dà +20 alla durabilità. Una riga così conta una volta per pezzo, non per ogni unità.
+- **Il giocatore la legge solo dopo che è scattata** in un suo lavoro riuscito. Se il carbone mancava, niente gli dice che c'era altro da scoprire.
+- **Un materiale può passare un effetto a chi usa l'oggetto**: un'abilità e il suo grado, scritti dal Master. Il fungo grigio porta «Tossina VI», e chi mangia la zuppa la subisce, chiunque l'abbia cucinata. Su un'arma agisce su chi viene colpito.
+- **Nessuno avvisa il giocatore** (D674): vede che cosa gli succede, non quale ingrediente è stato. Il Master lo legge quando conferma l'opera, e può toglierlo.
+- **Un luogo può produrre e cercare**, non solo un regno: una miniera, un bosco. Vale per ciò che si raccoglie e per il prezzo. Un luogo senza niente di scritto fa come il suo regno. Il tesoro resta fuori.
+- **Ciò che si sa di un materiale si mette in un'offerta**, come una ricetta (D691): regalato o a un prezzo, senza l'ok del Master. Chi accetta legge le stesse righe che legge chi offre, che le sa ancora. Ciò che passa così è vero; per mentire c'è il racconto (D591).
+- **Non si fanno**: tempra e peso di una lega, l'indizio «troppo molle», la misura della forbice. Le righe e la difficoltà delle promesse (D705, D708) fanno già il loro lavoro.

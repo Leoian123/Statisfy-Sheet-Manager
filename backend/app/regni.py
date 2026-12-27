@@ -56,7 +56,7 @@ from .accesso import per_id
 from .png import archivio
 from .models import ACCESSI_REGNO as ACCESSI
 from .models import (CategoriaOggetto, Character, Dio, Innesco, Missione, MisuraModificatore, Npc,
-                     Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
+                     Oggetto, Possedimento, PossedimentoMercato, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
                      RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Reputazione, Seggio,
                      SeggioElettore,
                      Titolo, TipoPossedimento, Vassallaggio, Voce)
@@ -550,30 +550,51 @@ def _valuta(db: Session, oid) -> None:
         raise RegnoNonValido(str(e)) from None
 
 
+def _voci_del_mercato(db: Session, voci: list[dict]) -> list[dict]:
+    """Le voci {verso (produce, cerca), oggetto_id o categoria_id, nota} di un regno o di un luogo, controllate."""
+    out, viste = [], set()
+    for x in voci:
+        if x.get("verso") not in ("produce", "cerca"):
+            raise RegnoNonValido("Una voce del mercato si produce o si cerca.")
+        og, cat = x.get("oggetto_id"), x.get("categoria_id")
+        if (og is None) == (cat is None):
+            raise RegnoNonValido("Una voce del mercato è un oggetto oppure una categoria.")
+        if og is not None and per_id(db, Oggetto, og) is None:
+            raise RegnoNonValido("Oggetto non trovato.")
+        if cat is not None and per_id(db, CategoriaOggetto, cat) is None:
+            raise RegnoNonValido("Categoria non trovata.")
+        k = (x["verso"], og, cat)
+        if k in viste:
+            raise RegnoNonValido("Una voce del mercato compare una volta sola per verso.")
+        viste.add(k)
+        out.append({"verso": x["verso"], "oggetto_id": og, "categoria_id": cat, "nota": _testo(x.get("nota"), 300, "La nota")})
+    return out
+
+
+def _mercato_api(db: Session, tabella, colonna, di: int) -> list[dict]:
+    return [{"id": m.id, "verso": m.verso, "oggetto_id": m.oggetto_id, "categoria_id": m.categoria_id,
+             "nome": nome_regno(db, m.oggetto_id or m.categoria_id), "nota": m.nota}
+            for m in db.scalars(select(tabella).where(colonna == di).order_by(tabella.verso, tabella.id))]
+
+
+def imposta_mercato_del_luogo(db: Session, pid, voci: list[dict]) -> Possedimento:
+    """Che cosa produce o cerca un singolo luogo (D724), l'elenco intero: in un verso vale al posto di quello del regno
+    (`prezzi._elenco`); vuoto = si torna al regno."""
+    p, righe = possedimento(db, pid), _voci_del_mercato(db, voci)
+    db.execute(delete(PossedimentoMercato).where(PossedimentoMercato.possedimento_id == p.id))
+    db.add_all(PossedimentoMercato(possedimento_id=p.id, **x) for x in righe)
+    db.flush()
+    return p
+
+
 def imposta_mercato(db: Session, rid, voci: list[dict] | None = None, cambi: list[dict] | None = None) -> Regno:
     """Il mercato del regno (D299): `voci` [{verso (produce, cerca), oggetto_id o categoria_id, nota}] e `cambi`
     [{moneta_id, in_moneta_id, tasso}], ognuno l'elenco intero se indicato. La simulazione è un contratto."""
     r = regno(db, rid)
     if voci is not None:
-        nuove, viste = [], set()
-        for x in voci:
-            if x.get("verso") not in ("produce", "cerca"):
-                raise RegnoNonValido("Una voce del mercato si produce o si cerca.")
-            og, cat = x.get("oggetto_id"), x.get("categoria_id")
-            if (og is None) == (cat is None):
-                raise RegnoNonValido("Una voce del mercato è un oggetto oppure una categoria.")
-            if og is not None and per_id(db, Oggetto, og) is None:
-                raise RegnoNonValido("Oggetto non trovato.")
-            if cat is not None and per_id(db, CategoriaOggetto, cat) is None:
-                raise RegnoNonValido("Categoria non trovata.")
-            k = (x["verso"], og, cat)
-            if k in viste:
-                raise RegnoNonValido("Una voce del mercato compare una volta sola per verso.")
-            viste.add(k)
-            nuove.append(RegnoMercato(regno_id=r.voce_id, verso=x["verso"], oggetto_id=og, categoria_id=cat,
-                                      nota=_testo(x.get("nota"), 300, "La nota")))
+        righe = _voci_del_mercato(db, voci)
         db.execute(delete(RegnoMercato).where(RegnoMercato.regno_id == r.voce_id))
-        db.add_all(nuove)
+        db.add_all(RegnoMercato(regno_id=r.voce_id, **x) for x in righe)
     if cambi is not None:
         nuovi, visti = [], set()
         for x in cambi:
@@ -695,10 +716,7 @@ def regno_api(db: Session, r: Regno) -> dict:
         **moneta_api(db, r),
         "capitale": {"id": cap.id, "nome": cap.nome} if cap else None,
         "popoli": _popoli(db, rid),
-        "mercato": [{"id": m.id, "verso": m.verso, "oggetto_id": m.oggetto_id, "categoria_id": m.categoria_id,
-                     "nome": nome_regno(db, m.oggetto_id or m.categoria_id), "nota": m.nota}
-                    for m in db.scalars(select(RegnoMercato).where(RegnoMercato.regno_id == rid)
-                                        .order_by(RegnoMercato.verso, RegnoMercato.id))],
+        "mercato": _mercato_api(db, RegnoMercato, RegnoMercato.regno_id, rid),
         "cambi": [{"id": c.id, "moneta_id": c.moneta_id, "moneta": nome_regno(db, c.moneta_id),
                    "in_moneta_id": c.in_moneta_id, "in_moneta": nome_regno(db, c.in_moneta_id), "tasso": c.tasso}
                   for c in db.scalars(select(RegnoCambio).where(RegnoCambio.regno_id == rid).order_by(RegnoCambio.id))],
@@ -1059,6 +1077,7 @@ def possedimento_api(db: Session, p: Possedimento, *, storia_: bool = False, mis
         d["storia"] = storia(db, possedimento_id=p.id)
         d["contiene"] = [{"id": x.id, "nome": x.nome} for x in db.scalars(
             select(Possedimento).where(Possedimento.contenitore_id == p.id).order_by(Possedimento.nome))]
+        d["mercato"] = _mercato_api(db, PossedimentoMercato, PossedimentoMercato.possedimento_id, p.id)
         # D496: chi ci vive (i PNG che stanno in questo possedimento, per id)
         d["abitanti"] = [{"id": n.id, "nome": n.name, "ruolo": n.role} for n in db.scalars(
             select(Npc).where(Npc.possedimento_id == p.id).order_by(Npc.name, Npc.id))]

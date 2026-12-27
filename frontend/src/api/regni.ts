@@ -113,6 +113,9 @@ export const regniApi = {
 
   // dominio (D292) e storia (D296, D301)
   dominio: (tipo: TipoTitolare, id: number) => request<Dominio>("GET", `${R}/dominio?tipo=${enc(tipo)}&id=${enc(id)}`),
+  /** D724: ciò che produce o cerca questo luogo, al posto del suo regno; vuoto = quello del regno. */
+  mercatoDelLuogo: (pid: number, voci: { verso: "produce" | "cerca"; oggetto_id: number | null; categoria_id: number | null; nota: string }[]) =>
+    request<Possedimento>("PUT", `${R}/possedimenti/${enc(pid)}/mercato`, { voci }),
   storia: (f: { regno_id?: number; possedimento_id?: number; seggio_id?: number } = {}) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v != null) q.set(k, String(v));

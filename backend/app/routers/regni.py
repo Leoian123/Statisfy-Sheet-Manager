@@ -253,6 +253,19 @@ def possedimento(pid: int, db: Session = Depends(get_db)):
     return RG.possedimento_api(db, _fai(RG.possedimento, db, pid), storia_=True)
 
 
+class VoceMercatoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    verso: Literal["produce", "cerca"]
+    oggetto_id: int | None = None
+    categoria_id: int | None = None
+    nota: str = Field("", max_length=300)
+
+
+class MercatoLuogoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    voci: list[VoceMercatoIn] = Field(max_length=200)
+
+
 class InBlocco(BaseModel):
     """D495: le righe scelte e i campi da dare a tutte."""
     model_config = ConfigDict(extra="forbid")
@@ -285,6 +298,14 @@ def modifica_possedimento(pid: int, data: PossedimentoModifica, db: Session = De
 @router.post("/possedimenti/{pid}/passaggio", responses=RISP.forma(RISP.Possedimento))
 def passaggio(pid: int, data: PassaggioIn, db: Session = Depends(get_db)):
     p = _fai(RG.passa_di_mano, db, pid, _chi(data.titolare), motivo=data.motivo)
+    db.commit()
+    return RG.possedimento_api(db, p, storia_=True)
+
+
+@router.put("/possedimenti/{pid}/mercato", responses=RISP.forma(RISP.Possedimento))
+def mercato_del_luogo(pid: int, data: MercatoLuogoIn, db: Session = Depends(get_db)):
+    """D724: che cosa produce o cerca questo luogo, al posto del suo regno."""
+    p = _fai(RG.imposta_mercato_del_luogo, db, pid, [x.model_dump() for x in data.voci])
     db.commit()
     return RG.possedimento_api(db, p, storia_=True)
 
@@ -497,14 +518,6 @@ class CultoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dio_id: int
     quota: int
-
-
-class VoceMercatoIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    verso: Literal["produce", "cerca"]
-    oggetto_id: int | None = None
-    categoria_id: int | None = None
-    nota: str = Field("", max_length=300)
 
 
 class CambioIn(BaseModel):

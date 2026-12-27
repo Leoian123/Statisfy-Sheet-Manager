@@ -334,7 +334,7 @@ Deciso in D660, a patto che siano **regole e non grammatica [A]**: contenuti che
 
 | Regola | Con quali pezzi si scrive | Che cosa manca |
 |---|---|---|
-| Raccogliere | un lavoro senza materiali in entrata; che cosa si trova lo dice ciò che il luogo «produce» (D299) | niente oltre al lavoro (§10) |
+| Raccogliere | un lavoro senza materiali in entrata; che cosa si trova lo dice ciò che il luogo, o il suo regno, «produce» (D299, D724) | niente oltre al lavoro (§10) |
 | Il materiale speciale | il bottino di una creatura (D553), un luogo, uno scambio | niente: è contenuto |
 | Smontare | un lavoro in cui entra l'oggetto ed escono materiali e preset | niente: è nel programma (D718) |
 | Consumarsi a ogni scontro | gli status «In uso» e «Usura» (sotto) | niente: è nel programma (D716) |

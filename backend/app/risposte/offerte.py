@@ -77,6 +77,7 @@ class DonoOfferta(Forma):
     tipo: str
     tipo_nome: str
     durata_s: int | None
+    sapere: bool = campo("D724: non il materiale, ma ciò che chi offre ne sa")
 
 
 class RitoccoOfferta(Forma):

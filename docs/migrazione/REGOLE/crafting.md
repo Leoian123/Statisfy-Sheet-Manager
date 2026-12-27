@@ -1,7 +1,7 @@
 # Crafting
 
 Le regole del lavoro d'artigiano così come valgono oggi (revisione 0173). Fra parentesi la decisione da cui vengono; le formule sono in [ALGORITMI](../ALGORITMI.md), le scelte tecniche sono 5969–5989, 6000–6004, 6010–6012, 6021–6022, 6026–6029, 6033–6038, 6049–6052 e 6061–6063.
-I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py`, `test_maestria.py`, `test_bottega_e_materiali.py`, `test_ambizione.py` e `test_contenuti_di_partenza.py`.
+I test sono in `backend/tests/test_lavoro.py`, `test_ricette.py`, `test_richieste_lavoro.py`, `test_maestria.py`, `test_bottega_e_materiali.py`, `test_ambizione.py`, `test_d724_materiali.py` e `test_contenuti_di_partenza.py`.
 
 Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipaggiare → [oggetti](oggetti.md); il quadro intero, con ciò che manca → [flusso del crafting](../FLUSSO_CRAFTING.md).
 
@@ -72,6 +72,13 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Se dal lavoro escono più copie, il materiale si divide fra loro (D705-T). — test: `test_bottega_e_materiali.py::test_many_copies_share_the_material`
 - **Il programma le applica sempre; il giocatore le legge solo dopo esserci riuscito.** Prima, nemmeno la difficoltà le lascia capire (D705). — test: `test_bottega_e_materiali.py::test_the_system_uses_the_rows_and_the_player_reads_them_only_after_succeeding`, `test_bottega_e_materiali.py::test_who_fails_learns_nothing`
 - Il Master può dire a un personaggio che cosa porta un materiale, e toglierglielo (D705). — test: `test_bottega_e_materiali.py::test_the_master_can_tell_and_take_back`
+- Una riga può valere **solo se** nello stesso pezzo c'è un altro materiale, o da un certo grado di chi lo fa. Conta una volta per pezzo (D724). — test: `test_d724_materiali.py::test_con_un_altro_materiale_conta_una_volta_per_pezzo`, `::test_dal_grado_di_chi_fa_il_pezzo`, `::test_il_solo_se_si_controlla`
+- Con la ricetta vale il grado che la ricetta chiede, così ogni copia è uguale (D724-T). — test: `test_d724_materiali.py::test_dalla_ricetta_conta_il_grado_che_la_ricetta_chiede`
+- **Una riga con un «solo se» si legge solo dopo che è scattata**, e niente dice che c'era altro da scoprire (D724). — test: `test_d724_materiali.py::test_si_legge_solo_cio_che_e_scattato_e_nessuno_dice_che_c_era_altro`
+- Un materiale può **passare un effetto** a chi usa l'oggetto; su un'arma, a chi viene colpito (D724). — test: `test_d724_materiali.py::test_chi_mangia_la_zuppa_si_avvelena_e_prima_nessuno_glielo_dice`, `::test_su_un_arma_agisce_su_chi_viene_colpito_e_non_su_chi_la_impugna`, `::test_un_effetto_deve_poter_fare_qualcosa`
+- L'effetto lo vede solo il Master, che può toglierlo dall'opera. Il giocatore non ne è avvisato e non lo scopre lavorando: glielo dice il Master, o chi lo sa (D674, D724). — test: `test_d724_materiali.py::test_il_master_lo_toglie_dall_opera`, `::test_il_master_puo_dire_anche_cio_che_non_si_scopre`
+- Lo stesso effetto da due materiali resta uno, al grado più alto (D724-T). — test: `test_d724_materiali.py::test_lo_stesso_effetto_due_volte_resta_al_grado_piu_alto_e_si_porta_dietro`
+- **Ciò che si sa di un materiale si vende o si regala con un'offerta**: chi accetta legge ciò che legge chi offre, che lo sa ancora (D724). — test: `test_d724_materiali.py::test_chi_compra_legge_cio_che_legge_chi_vende`
 
 ## Che cosa ne esce
 
@@ -120,7 +127,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 - **Raccogliere è un progetto in cui non entra niente**: nessun materiale, e pezzi che non promettono niente. Esce l'oggetto del catalogo com'è, senza qualità né difetti (D660, D716). — test: `test_d716_raccolta.py::test_a_mano_quanto_si_trova_lo_dicono_i_punti`, `::test_l_esempio_si_cava_e_diventa_una_barra`
 - **Quanto se ne trova lo dicono i punti** (A23): sopra zero sempre qualcosa, sotto zero niente. Col bottone si trova quanto dà la qualità di base (D716). — test: `test_d716_raccolta.py::test_a_mano_quanto_si_trova_lo_dicono_i_punti`
-- **Si raccoglie solo dove c'è**: nei luoghi di un regno che produce quell'oggetto o la sua categoria (D299, D716). — test: `test_d716_raccolta.py::test_si_raccoglie_solo_dove_c_e`
+- **Si raccoglie solo dove c'è**: in un luogo che produce quell'oggetto o la sua categoria, o che non ha niente di scritto e sta in un regno che lo produce (D299, D716, D724). — test: `test_d716_raccolta.py::test_si_raccoglie_solo_dove_c_e`, `test_d724_materiali.py::test_le_righe_di_un_luogo_valgono_al_posto_di_quelle_del_regno`
 - **Nei tempi morti è un passo di una routine**, con la ricetta e il luogo: si raccoglie finché si regge la giornata (D716). — test: `test_d716_raccolta.py::test_la_routine_raccoglie_finche_regge`, `::test_chi_gioca_mette_solo_cio_che_sa_e_conosce`
 
 ## Smontare
@@ -171,12 +178,12 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Se ciò che portano i materiali conta nella rarità finale.** Oggi no; nella difficoltà mai, perché svelerebbe quelli che non si conoscono (D705-T, D708).
 - **Se il freno su una promessa si scrive nel progetto** invece che nel lavoro. Oggi nel lavoro (D708-T).
 - **Se durante la prova di una versione si può dare meno forza a una promessa**, che la rende più facile. Oggi sì (D718-T).
-- **Se ciò che si trova si scrive luogo per luogo.** Oggi vale il regno intero (D716-T).
+- **Con la ricetta, se il «solo se» sul grado guarda chi preme il bottone.** Oggi guarda il grado che la ricetta chiede (D724-T).
 - **Se il materiale si divide fra le copie** di uno stesso lavoro. Oggi sì (D705-T).
 
 ## Da fare nel programma
 
-- **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
+- Nessuna, per ciò che è deciso.
 
 ## Regole senza test
 

@@ -85,6 +85,7 @@ class VocabolariPortatori(Forma):
 
 class RigaMaterialeOpzione(Opzione):
     con_statistica: bool
+    con_abilita: bool = campo("D724: vuole un'abilità e il suo grado")
 
 
 class VocabolariLavoro(Forma):

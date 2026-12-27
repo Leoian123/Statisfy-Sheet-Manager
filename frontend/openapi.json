@@ -1923,6 +1923,22 @@
     }
    }
   },
+  "/api/catalogo/oggetti/{oggetto_id}/passa/{abilita_id}": {
+   "delete": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RigheMateriale"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalogo/oggetti/{oggetto_id}/ripristina": {
    "post": {
     "responses": {
@@ -7276,6 +7292,22 @@
     }
    }
   },
+  "/api/regni/possedimenti/{pid}/mercato": {
+   "put": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Possedimento"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/regni/possedimenti/{pid}/passaggio": {
    "post": {
     "responses": {
@@ -11475,7 +11507,15 @@
    "ActiveStatusAbilita": {
     "properties": {
      "istanza": {
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "vuota se viene dall'uso di un oggetto"
      },
      "voce": {
       "anyOf": [
@@ -22291,6 +22331,10 @@
         "type": "null"
        }
       ]
+     },
+     "sapere": {
+      "type": "boolean",
+      "description": "D724: non il materiale, ma ciò che chi offre ne sa"
      }
     },
     "type": "object",
@@ -22300,7 +22344,8 @@
      "nome",
      "tipo",
      "tipo_nome",
-     "durata_s"
+     "durata_s",
+     "sapere"
     ],
     "description": "D554: una voce del catalogo che l'offerta dà, oltre agli oggetti (razza, titolo, talento, status…)."
    },
@@ -22554,6 +22599,25 @@
     "enum": [
      "permanente",
      "in_corso"
+    ]
+   },
+   "EffettoPassato": {
+    "properties": {
+     "abilita_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "grado": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita_id",
+     "nome",
+     "grado"
     ]
    },
    "EffettoPezzo": {
@@ -39460,6 +39524,13 @@
       },
       "type": "array"
      },
+     "mercato": {
+      "items": {
+       "$ref": "#/components/schemas/RegnoMercato"
+      },
+      "type": "array",
+      "description": "D724: ciò che il luogo produce o cerca al posto del suo regno"
+     },
      "abitanti": {
       "items": {
        "$ref": "#/components/schemas/PossedimentoAbitanti"
@@ -42695,6 +42766,13 @@
       },
       "type": "array"
      },
+     "mercato": {
+      "items": {
+       "$ref": "#/components/schemas/RegnoMercato"
+      },
+      "type": "array",
+      "description": "D724: ciò che il luogo produce o cerca al posto del suo regno"
+     },
      "abitanti": {
       "items": {
        "$ref": "#/components/schemas/PossedimentoAbitanti"
@@ -45252,7 +45330,8 @@
        "requisito",
        "statistica",
        "valore",
-       "valore_percento"
+       "valore_percento",
+       "effetto"
       ]
      },
      "statistica_id": {
@@ -45265,13 +45344,56 @@
        }
       ]
      },
+     "abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D724: quale effetto arriva a chi usa l'oggetto"
+     },
      "nome": {
       "type": "string",
-      "description": "la statistica; vuoto se non ne ha una"
+      "description": "la statistica o l'abilità; vuoto se non ne ha una"
      },
      "valore": {
       "type": "number",
-      "description": "con il segno"
+      "description": "con il segno; di un effetto, il grado"
+     },
+     "con_materiale_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D724: solo se nello stesso pezzo c'è anche questo"
+     },
+     "con_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "abilita_minimo": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D724: solo se chi fa il pezzo ha almeno questo grado nella sua abilità"
      },
      "testo": {
       "type": "string"
@@ -45281,8 +45403,12 @@
     "required": [
      "cosa",
      "statistica_id",
+     "abilita_id",
      "nome",
      "valore",
+     "con_materiale_id",
+     "con_nome",
+     "abilita_minimo",
      "testo"
     ]
    },
@@ -45296,13 +45422,18 @@
      },
      "con_statistica": {
       "type": "boolean"
+     },
+     "con_abilita": {
+      "type": "boolean",
+      "description": "D724: vuole un'abilità e il suo grado"
      }
     },
     "type": "object",
     "required": [
      "v",
      "nome",
-     "con_statistica"
+     "con_statistica",
+     "con_abilita"
     ]
    },
    "RigaPrezzo": {
@@ -45597,12 +45728,20 @@
        "$ref": "#/components/schemas/RigaMateriale"
       },
       "type": "array"
+     },
+     "passa": {
+      "items": {
+       "$ref": "#/components/schemas/EffettoPassato"
+      },
+      "type": "array",
+      "description": "D724: gli effetti venuti dai materiali di quest'opera, per chi la usa"
      }
     },
     "type": "object",
     "required": [
      "oggetto_id",
-     "righe"
+     "righe",
+     "passa"
     ]
    },
    "RisorsaDef": {

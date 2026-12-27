@@ -16,7 +16,7 @@ libero solo quando ha risposta.
 
 | | Che cosa | Dove |
 |---|---|---|
-| 1 | Il crafting e le professioni (D643–D678): la misura della forbice; i materiali e l'equilibrio delle leghe; poi la prova su carta | [flusso](FLUSSO_CRAFTING.md) §11, [materiali](STUDIO_MATERIALI.md) |
+| 1 | Il crafting e le professioni (D643–D678): la prova al tavolo con persone vere | [flusso](FLUSSO_CRAFTING.md) §11 |
 | 2 | L'ereditarietà fra talenti («Mente ampia: Amplificata»), se servirà | D548 |
 | 3 | La mappa, quando si farà | la tabella qui sotto |
 | 4 | Dopo l'MVP del crafting: di che cosa è fatto un mestiere (lo studio per limitare i tuttologi) e come nasce un bottino modificato (contratto di D662) | [flusso](FLUSSO_CRAFTING.md) §11 |
@@ -42,7 +42,7 @@ lo stato: così una domanda è scritta in un posto solo. Quando l'autore rispond
 | [Forbice](STUDIO_FORBICE.md) | — | Ricerca del 24/12; la domanda sulla misura è fra quelle dei materiali |
 | [Prove di scontro](STUDIO_SCONTRI.md) §7 | 1 | **Aperta** (25/12): se il gradino dei nemici al livello 25 è voluto |
 | [Primi contenuti del crafting](PROPOSTA_CONTENUTI_CRAFTING.md) §7 | 5 | **Risposte tutte** (27/12): D692, D694, D697, D700, D701; i contenuti sono nel seme come esempi |
-| [Materiali](STUDIO_MATERIALI.md) | 6 | **Aperte** (25/12): la misura della forbice, gli inneschi del crafting, gli assi, la zona, vendere un'informazione, l'indizio |
+| [Materiali](STUDIO_MATERIALI.md) | 0 | **Chiuse** (28/12) con D724: tre fatte, tre superate |
 | [Mappa](STUDIO_MAPPA.md) §7 | le scelte di modello da approvare | **Aperte**, quando si farà la mappa |
 | [Denaro](STUDIO_DENARO.md) §4 | — | Chiuse: D605–D613 (21/12), schema A011. Le due domande nate dal mercato che si muove (D631), in fondo a questo file, hanno avuto risposta (D640, D641) |
 | [Tempo asincrono](../STUDIO_TEMPO_ASINCRONO.md) §7, §8.2, §11.5 | — | Chiuse: D468–D474, D480–D484, D540–D542, D561–D567. Il viaggio nel futuro (§11.5) continua nella spec |

@@ -14,6 +14,7 @@ import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
 import { ChiLoConosce } from "./ChiLoConosce";
 import { Distanze } from "./Distanze";
+import { VociMercato, erroreVoci, vociCorpo, vociDaRighe, type VoceMCorpo } from "./VociMercato";
 import { ConcessioniFonte } from "../ConcessioniFonte";
 import { conferma } from "../../lib/conferma";
 
@@ -131,6 +132,9 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
       <Win title="Posizione" className="mi-sez" right={<span className="chip muted" title="Un'orda, una nave si muovono; ogni spostamento resta">cambia nel tempo</span>}>
         <PosizioneBox key={`p${p.posizione?.da_ora ?? "n"}`} p={p} dati={dati} busy={busy} onSposta={(b) => aggiorna(() => regniApi.posizione(p.id, b), "Spostato.")} />
       </Win>
+      <Win title="Che cosa produce e che cosa cerca" className="mi-sez" right={<span className="chip muted" title="Vale per il prezzo e per ciò che ci si raccoglie, qui e nei luoghi che contiene. Senza voci vale ciò che dice il suo regno">{p.mercato?.length ? "al posto del regno" : "come il suo regno"}</span>}>
+        <MercatoDelLuogo key={`m${JSON.stringify(p.mercato)}`} p={p} dati={dati} busy={busy} onSalva={(voci) => aggiorna(() => regniApi.mercatoDelLuogo(p.id, voci), "Mercato del luogo salvato.")} />
+      </Win>
       {(p.contiene ?? []).length > 0 && (
         <Win title="Contiene" className="mi-sez">
           <ul className="rg-righe scroll-y">{(p.contiene ?? []).map((x) => <Riga key={x.id} titolo={x.nome} dettaglio={x.nome} />)}</ul>
@@ -157,6 +161,22 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
             const ok = await run(async () => { await regniApi.eliminaPossedimento(p.id); return true; });
             if (ok) { toast("REGNI", [`«${p.nome}» eliminato.`]); onEliminato(); }
           }}>Elimina il possedimento</button>
+      </div>
+    </>
+  );
+}
+
+/** D724: le righe di un luogo solo (una miniera), al posto di quelle del suo regno. */
+function MercatoDelLuogo({ p, dati, busy, onSalva }: { p: Possedimento; dati: Dati; busy: boolean; onSalva: (voci: VoceMCorpo[]) => Promise<boolean> }) {
+  const [voci, setVoci] = useState(() => vociDaRighe(p.mercato ?? []));
+  const errore = erroreVoci(voci);
+  return (
+    <>
+      <VociMercato voci={voci} setVoci={setVoci} dati={dati} busy={busy} vuoto="Vale ciò che dice il suo regno." />
+      <div className="row">
+        <span className="spacer" />
+        {errore && <span className="hint bad" role="alert">{errore}</span>}
+        <button type="button" className="btn primary rg-mini" disabled={busy || !!errore} onClick={() => void onSalva(vociCorpo(voci))}>Salva</button>
       </div>
     </>
   );

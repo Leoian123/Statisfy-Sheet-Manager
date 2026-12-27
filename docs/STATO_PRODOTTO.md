@@ -96,7 +96,8 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 
 **Da fare, con uno studio già scritto**
 - Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), D643–D678): portano il
-  costo di ciò che si forgia (D632, D656), poi l'incantamento (D163). Gli influssi ci sono (D723).
+  costo di ciò che si forgia (D632, D656), poi l'incantamento (D163). Gli influssi ci sono (D723), e i materiali
+  che reagiscono o passano un effetto (D724).
   Usura, riparazione e raccolta ci sono (D716), e così lo scomporre e le versioni delle ricette (D718).
 - La mappa dei luoghi e dei regni ([STUDIO_MAPPA.md](migrazione/STUDIO_MAPPA.md)).
 

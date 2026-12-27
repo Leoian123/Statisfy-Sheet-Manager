@@ -19,7 +19,7 @@ export type Offerta = Risposte["Offerta"];
 export type DestinatariOfferta = Risposte["DestinatariOfferta"];
 export type DonoOfferta = Risposte["DonoOfferta"];
 /** D554: una voce del catalogo che non è un oggetto, per id; `durata_s` per uno status */
-export interface DonoCorpo { voce_id: number; durata_s?: number | null }
+export interface DonoCorpo { voce_id: number; durata_s?: number | null; /** D724: ciò che si sa del materiale, non il materiale */ sapere?: boolean }
 /** D605: il ritocco del Master al valore di mercato, con il suo motivo */
 export interface RitoccoCorpo { tipo?: string; valore: number; motivo: string }
 export interface OffertaCorpo {

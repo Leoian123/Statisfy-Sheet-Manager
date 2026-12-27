@@ -4329,7 +4329,7 @@ Realizza **D716**, con D660 e D661; usa D119, D299, D381, D541, D644, D682, D714
   progetto che rielabora può dire per quale categoria vale (`progetto.categoria_id`).
 - **Una copia rotta si aggiusta a mano, tirando**, anche per chi ha la ricetta; col bottone solo il Master, come eccezione.
 - **Raccoglie** il progetto con un oggetto di base, senza materiali, requisiti né livello, e con pezzi che non promettono niente: non serve un tipo nuovo. Il luogo lo permette se il
-  regno in cui sta «produce» quell'oggetto o la sua categoria (D299). **Da confermare**: l'alternativa è scrivere ciò che si trova luogo per luogo; una tabella in più.
+  regno in cui sta «produce» quell'oggetto o la sua categoria (D299). Precisato da D724-T: si può scrivere anche luogo per luogo.
 - **Il passo di raccolta di una routine** dice ricetta e luogo (`routine_passo.progetto_id`, `possedimento_id`). Raccoglie finché il personaggio regge la giornata (D696); se la
   ricetta non c'è più o lì non si trova più, la routine si ferma e dice perché.
 - *Test.* `tests/test_d716_usura.py`, `tests/test_d716_raccolta.py`, `frontend/tests/lavoro.test.ts`, `frontend/tests/routine.test.ts`.
@@ -4467,3 +4467,15 @@ Realizza **D723**, con D650, D698, D704. Revisione 0182.
 - **`concludi` accetta `influssi`**, gli id delle passive che valgono; assente = quelli riusciti.
 - **Il segreto**: `influssi.maschera` toglie quelle passive dalla scheda che legge il giocatore, dalla scelta della classe, dagli allegati del diario e dai vocabolari della proposta d'incanto; la consegna non scrive note; le scelte di una proposta non le elencano. Una passiva che è un influsso è nascosta per intero, anche se fa altro; ma ciò che fa in uno scontro si vede lì.
 - *Test.* `tests/test_d723_influssi.py`, `frontend/tests/abilita.test.ts`.
+## D724-T — I materiali che reagiscono
+
+Realizza **D724**, con D299, D691-T, D705-T e D716-T. Revisione 0183.
+
+- **`materiale_riga`** ha tre colonne in più: `con_materiale_id`, `abilita_minimo` (il «solo se») e `abilita_id`, obbligatoria con la cosa nuova `effetto`, il cui valore è il grado. Le righe hanno un id che resta quando il Master le corregge.
+- **Le condizioni si leggono pezzo per pezzo** (`materiali.usati`): i materiali della base fanno gruppo fra loro. Il grado è quello di chi ha fatto quel pezzo; con la ricetta è quello che la ricetta chiede, così ogni copia resta uguale (D688-T). **Da confermare**: l'alternativa è il grado di chi preme il bottone, e due copie della stessa ricetta potrebbero essere diverse.
+- **Che cosa si sa**: `conoscenza` dice che si conosce un materiale e basta per le righe semplici; `conoscenza_riga` elenca quelle con un «solo se» e gli effetti che si conoscono. Un effetto non si impara riuscendo: lo dice il Master, o chi lo vende.
+- **`opera_passa`** tiene gli effetti di un'opera, uno per abilità, al grado più alto. Il motore li esegue dopo l'uso, solo quando si applica davvero (`engine.passa_effetti`): non compaiono nella stima, nei passi né nei tiri; nel registro la riga è per il Master.
+- **Su chi**: chi l'uso ha raggiunto; se colpisce altri e fa qualcosa anche a chi agisce, valgono gli altri. Un oggetto che non si usa non passa niente.
+- **`possedimento_mercato`** ha la forma di `regno_mercato`. Vale il luogo più vicino con una riga in quel verso, salendo per i contenitori finché non cambia regno; poi il regno.
+- **`offerta_dono.sapere`** distingue il sapere dalla cosa: `voce_id` è il materiale. Alla consegna passa ciò che chi offre legge in quel momento.
+- *Test.* `tests/test_d724_materiali.py`, `frontend/tests/lavoro.test.ts`.

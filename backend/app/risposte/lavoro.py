@@ -7,7 +7,7 @@ from .base import Forma, campo, forse
 from .offerte import OperaAlPosto
 from .tempo import TipoPortatore
 
-CosaMateriale = Literal["danno", "durabilita", "requisito", "statistica", "valore", "valore_percento"]
+CosaMateriale = Literal["danno", "durabilita", "requisito", "statistica", "valore", "valore_percento", "effetto"]
 CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce", "toglie", "smonta"]
 VoceVersione = Literal["tempo", "materiali", "grado", "requisiti", "qualita"]
 LegameAbilita = Literal["gemelle", "compatibili", "diverse"]
@@ -33,14 +33,25 @@ class MaterialeDaAvere(MaterialeLavoro):
 class RigaMateriale(Forma):
     cosa: CosaMateriale
     statistica_id: int | None
-    nome: str = campo("la statistica; vuoto se non ne ha una")
-    valore: float = campo("con il segno")
+    abilita_id: int | None = campo("D724: quale effetto arriva a chi usa l'oggetto")
+    nome: str = campo("la statistica o l'abilità; vuoto se non ne ha una")
+    valore: float = campo("con il segno; di un effetto, il grado")
+    con_materiale_id: int | None = campo("D724: solo se nello stesso pezzo c'è anche questo")
+    con_nome: str | None
+    abilita_minimo: int | None = campo("D724: solo se chi fa il pezzo ha almeno questo grado nella sua abilità")
     testo: str
+
+
+class EffettoPassato(Forma):
+    abilita_id: int
+    nome: str
+    grado: int
 
 
 class RigheMateriale(Forma):
     oggetto_id: int
     righe: list[RigaMateriale]
+    passa: list[EffettoPassato] = campo("D724: gli effetti venuti dai materiali di quest'opera, per chi la usa")
 
 
 class EffettoPezzo(Forma):

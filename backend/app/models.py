@@ -1467,24 +1467,46 @@ class OggettoRequisito(Base):
 
 
 # Che cosa può portare un materiale all'oggetto in cui finisce (D677, D705): grammatica, app/materiali.py ha un conto per ognuna
-_RIGHE_MATERIALE = ("danno", "durabilita", "requisito", "statistica", "valore", "valore_percento")
+_RIGHE_MATERIALE = ("danno", "durabilita", "requisito", "statistica", "valore", "valore_percento", "effetto")
 
 
 class MaterialeRiga(Base):
     """**Che cosa un materiale porta all'oggetto in cui finisce** (D677, D705, revisione 0171): un numero con il segno, sommato una
     volta per ogni unità usata se il pezzo riesce. `statistica_id` per un requisito o una statistica; `valore_percento` = quanto
-    sale il valore dell'oggetto, in percentuale. È del catalogo; chi gioca le legge solo quando c'è riuscito
-    (`conoscenza.materiale_id`). La scrive solo app/materiali.py (e app/oggetti.py la copia su un'opera)."""
+    sale il valore dell'oggetto, in percentuale; `effetto` (D724) = l'abilità `abilita_id`, al grado `valore`, che arriva a chi
+    l'uso dell'oggetto raggiunge. Il «solo se» (D724): `con_materiale_id` = nello stesso pezzo c'è anche quel materiale,
+    `abilita_minimo` = chi lo fa ha almeno quel grado nell'abilità del pezzo; una riga con un «solo se» conta una volta per pezzo.
+    È del catalogo; chi gioca le legge solo quando c'è riuscito (`conoscenza.materiale_id`, e per queste ultime
+    `conoscenza_riga`). La scrive solo app/materiali.py (e app/oggetti.py la copia su un'opera)."""
     __tablename__ = "materiale_riga"
     __table_args__ = (CheckConstraint(_in("cosa", _RIGHE_MATERIALE), name="cosa"),
                       CheckConstraint("(cosa IN ('requisito', 'statistica')) = (statistica_id IS NOT NULL)", name="statistica"),
                       CheckConstraint("valore <> 0", name="valore"),
+                      CheckConstraint("(cosa = 'effetto') = (abilita_id IS NOT NULL)", name="abilita"),
+                      CheckConstraint("cosa <> 'effetto' OR valore >= 1", name="grado"),
+                      CheckConstraint("abilita_minimo IS NULL OR abilita_minimo >= 1", name="abilita_minimo"),
+                      CheckConstraint("con_materiale_id IS NULL OR con_materiale_id <> oggetto_id", name="con_materiale"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), index=True)
     cosa: Mapped[str] = mapped_column(String(16), nullable=False)
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None, index=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    con_materiale_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), nullable=True,
+                                                         default=None, index=True)
+    abilita_minimo: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class OperaPassa(Base):
+    """**Che cosa un'opera passa a chi l'uso raggiunge** (D724, revisione 0183): l'abilità venuta da un suo materiale e il grado.
+    Nasce con l'opera e si aggiunge all'uso che l'oggetto ha già; la legge solo il Master. La scrive solo app/materiali.py
+    (e app/oggetti.py la copia su un'opera nata da questa)."""
+    __tablename__ = "opera_passa"
+    __table_args__ = (CheckConstraint("grado >= 1", name="grado"),)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    grado: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class OggettoInsegna(Base):
@@ -1856,6 +1878,15 @@ class Conoscenza(Base):
     da_id: Mapped[int | None] = mapped_column(ForeignKey("portatore.id", ondelete="SET NULL"), nullable=True, default=None,
                                               index=True)
     created_at: Mapped[str] = istante()
+
+
+class ConoscenzaRiga(Base):
+    """**Una riga di un materiale che non si legge con le altre** (D724, revisione 0183): quella con un «solo se», che si legge
+    quando è scattata in un proprio lavoro, e quella che passa un effetto, che si legge solo se qualcuno la dice. `conoscenza_id` =
+    ciò che si sa del materiale. La scrive solo app/conoscenza.py."""
+    __tablename__ = "conoscenza_riga"
+    conoscenza_id: Mapped[int] = mapped_column(ForeignKey("conoscenza.id", ondelete="CASCADE"), primary_key=True)
+    riga_id: Mapped[int] = mapped_column(ForeignKey("materiale_riga.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 class LavoroPezzo(Base):
@@ -3553,6 +3584,23 @@ class RegnoMercato(Base):
     nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
 
 
+class PossedimentoMercato(Base):
+    """Che cosa un singolo luogo produce o cerca (D724, revisione 0183), come `regno_mercato`: in un verso, le righe di un luogo
+    valgono al posto di quelle del suo regno."""
+    __tablename__ = "possedimento_mercato"
+    __table_args__ = (UniqueConstraint("possedimento_id", "verso", "oggetto_id"),
+                      UniqueConstraint("possedimento_id", "verso", "categoria_id"),
+                      CheckConstraint(_in("verso", _VERSI_MERCATO), name="verso"),
+                      CheckConstraint("(oggetto_id IS NOT NULL) + (categoria_id IS NOT NULL) = 1", name="voce"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    possedimento_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    verso: Mapped[str] = mapped_column(String(10), nullable=False)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None)
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categoria_oggetto.voce_id"), nullable=True, default=None)
+    nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+
+
 class RegnoCambio(Base):
     """Un cambio fra monete che un regno pratica (D299): una `moneta_id` vale `tasso` di `in_moneta_id` (il solare 1:1
     con la corona). Le monete sono oggetti del catalogo (D161)."""
@@ -5002,7 +5050,8 @@ class OffertaDono(Base):
     """**Ciò che un'offerta dà dal catalogo, oltre agli oggetti** (D554, revisione 0140): una voce del catalogo per id
     (una razza, un titolo, un talento, uno status…), che il destinatario, un PG, riceve accettando con il `dai` del suo
     tipo di voce (`richieste_catalogo.dai_voce`), come le ricompense di una missione. `durata_s`: per uno status,
-    quanto dura (vuota = la durata suggerita). La offre il Master. Solo app/offerte.py la scrive."""
+    quanto dura (vuota = la durata suggerita). La offre il Master. `sapere` (D724, revisione 0183): non la voce, che è un
+    materiale, ma ciò che chi offre ne sa. Solo app/offerte.py la scrive."""
     __tablename__ = "offerta_dono"
     __table_args__ = (
         CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata_s"),
@@ -5012,6 +5061,7 @@ class OffertaDono(Base):
     offerta_id: Mapped[int] = mapped_column(ForeignKey("offerta.id", ondelete="CASCADE"), index=True)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    sapere: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
 # ---------- Il registro dei movimenti (D609, D605-T, revisione 0149) ----------
