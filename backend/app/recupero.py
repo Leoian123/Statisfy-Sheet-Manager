@@ -31,6 +31,7 @@ from . import inneschi as IN
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import routine as R
+from . import routine_esiti as RE
 from . import status_istanze as SI
 from . import uso as USO
 from .models import Character, PgAbilita, Routine, Ticket, User
@@ -129,15 +130,17 @@ def blocchi_fra(db: Session, pg: Character, da: int, a: int) -> list[tuple[Routi
     return fuori
 
 
-def _sotto(db: Session, pg: Character, stop: list[dict]) -> str | None:
-    """La prima condizione di stop che scatta (D381): il nome della risorsa scesa sotto la sua percentuale."""
-    if not stop:
-        return None
-    valori = {x["id"]: x for x in risorse.pubbliche(db, serialize.bearer_input(pg))}
+def _risorse(db: Session, pg: Character) -> dict[int, dict]:
+    return {x["id"]: x for x in risorse.pubbliche(db, serialize.bearer_input(pg))}
+
+
+def _sotto(valori: dict[int, dict], stop: list[dict]) -> dict | None:
+    """La prima condizione di stop che scatta (D381): {risorsa_id, sotto_pct, testo}."""
     for s in stop:
         x = valori.get(s["risorsa_id"])
         if x is not None and x["max"] and float(x["value"]) * 100 < float(x["max"]) * s["sotto_pct"]:
-            return f"{x['name']} sotto il {s['sotto_pct']}%"
+            return {"risorsa_id": s["risorsa_id"], "sotto_pct": s["sotto_pct"],
+                    "testo": f"{x['name']} sotto il {s['sotto_pct']}%"}
     return None
 
 
@@ -196,7 +199,8 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
     (`tempo.avanza_tempo`: rigenerazione, status, ricariche). Un passo con una preda aspetta R-4: salta, con un avviso.
     Dopo ogni passo si guardano le condizioni di stop: se una scatta la routine si ferma lì.
     Ritorna {routine_id, nome, giri, vissuto (i secondi vissuti dai passi), usi {istanza_id: volte}, fermata (il
-    perché, o None), avvisi}. Il tempo che resta del blocco lo fa vivere chi chiama."""
+    perché, o None), avvisi, stop (la condizione scattata, o None), risorse [{risorsa_id, spesa, prima, dopo}] (solo
+    quelle spese o cambiate, D695)}. Il tempo che resta del blocco lo fa vivere chi chiama."""
     passi = sorted(r.passi, key=lambda p: p.ordine)
     utili = [p for p in passi if p.specie_id is None and p.durata_s]
     avvisi: list[str] = []
@@ -204,6 +208,8 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
         avvisi.append(f"«{r.nome}»: i passi con una preda aspettano il combattimento delle routine (R-4) e sono saltati")
     usi: Counter = Counter()
     restano, giri, fermata = int(secondi), 0, None
+    prima = valori = _risorse(db, pg)
+    spese: Counter = Counter()
     while utili and fermata is None:
         for p in utili:
             if int(p.durata_s) > restano:
@@ -212,21 +218,27 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
                 ist, perche = _usa(db, user, pg, p.abilita_id)
                 if ist is not None:
                     usi[ist] += 1
+                    for k, x in _risorse(db, pg).items():
+                        if k in valori:
+                            spese[k] += max(0.0, float(valori[k]["value"]) - float(x["value"]))
                 elif perche and perche not in avvisi:
                     avvisi.append(perche)
             tempo.avanza_tempo(db, [pg], int(p.durata_s), r.contesto_id)
             restano -= int(p.durata_s)
-            fermata = _sotto(db, pg, list(r.stop or []))
+            valori = _risorse(db, pg)
+            fermata = _sotto(valori, list(r.stop or []))
             if fermata is not None:
-                avvisi.append(f"«{r.nome}» si è fermata: {fermata}")
+                avvisi.append(f"«{r.nome}» si è fermata: {fermata['testo']}")
                 break
         else:  # un giro intero: si ricomincia
             giri += 1
             continue
         break  # il passo dopo non entra nel blocco, o la routine si è fermata
     return {"routine_id": r.id, "nome": r.nome, "giri": giri, "vissuto": int(secondi) - restano, "usi": dict(usi),
-            "fermata": fermata, "avvisi": avvisi}
-
+            "fermata": fermata["testo"] if fermata else None, "avvisi": avvisi, "stop": fermata,
+            "risorse": [{"risorsa_id": k, "spesa": spese[k], "prima": float(prima[k]["value"]),
+                         "dopo": float(x["value"])} for k, x in valori.items()
+                        if k in prima and (spese[k] or float(x["value"]) != float(prima[k]["value"]))]}
 
 
 # ---------------------------------------------------------------- il salto
@@ -285,6 +297,7 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
     rip = risorse.contesto_riposo(db)
     ora, riposo, tolti, esiti, avvisi = p0, 0, [], [], []
     usi: Counter = Counter()
+    scritti = []
     for r, ini, fin in blocchi_fra(db, pg, p0, fino_a):
         if ini > ora:
             tolti += _riposa(db, pg, ini - ora, rip)
@@ -296,9 +309,13 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
             riposo += resto
         elif resto > 0:  # i passi non riempiono il blocco: il resto è ancora la routine
             tempo.avanza_tempo(db, [pg], resto, r.contesto_id)
+        fin_vera = min(fin, presenti.presente(db, pg))  # fermato dallo scarto (D471): solo il tempo vissuto davvero
+        if fin_vera > ini:
+            scritti.append(RE.registra(db, pg, r, ini, fin_vera, e))
         usi.update(e["usi"])
         avvisi += [a for a in e["avvisi"] if a not in avvisi]
-        esiti.append({**e, "inizio": ini, "fine": fin, "usi": [{"istanza_id": k, "volte": v} for k, v in e["usi"].items()]})
+        esiti.append({**{k: v for k, v in e.items() if k not in ("stop", "risorse")}, "inizio": ini, "fine": fin,
+                      "usi": [{"istanza_id": k, "volte": v} for k, v in e["usi"].items()]})
         ora = fin
     if fino_a > ora:
         tolti += _riposa(db, pg, fino_a - ora, rip)
@@ -309,6 +326,9 @@ def salta(db: Session, user: User, pg: Character, fino_a: int) -> dict:
     PM.annota(pg, f"Recupero a forfait: {_durata(arrivato - p0)} vissuti"
                   + (f", {len(esiti)} blocchi di routine" if esiti else "") + ".")
     tk = _proponi_progresso(db, user, pg, p0, arrivato, usi) if usi else None
+    for x in scritti:
+        if x.usi:
+            x.richiesta_id = tk.id if tk is not None else None
     db.flush()
     return {"pg_id": pg.id, "da": p0, "a": arrivato, "routine": esiti, "riposo_s": riposo,
             "tolti": list(dict.fromkeys(tolti)), "avvisi": avvisi,

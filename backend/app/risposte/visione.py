@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .. import visione
-from .base import Forma, campo
+from .base import Forma, campo, forse
 
 type TipoOss = Literal[*visione.OSSERVATORI]
 
@@ -54,6 +54,7 @@ class ScelteDati(Forma):
     tipo: TipoDatoVisione
     id: int
     nome: str
+    esiti: bool = forse("D695: una routine, di cui si può sapere anche com'è andata (grado intero)")
 
 
 class Scelte(Forma):

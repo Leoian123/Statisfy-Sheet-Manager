@@ -1,9 +1,9 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0137, passi R-1, R-2 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829 e 6013–6020 in [DECISIONI.md](../DECISIONI.md).
-I test sono in `backend/tests/test_routine_modello.py` e `backend/tests/test_d541_recupero.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
+Le regole delle routine così come valgono oggi (revisione 0165, passi R-1, R-2, R-3 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020 e 6023–6025 in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py` e `backend/tests/test_routine_esiti.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
 
-Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4), l'esito (R-3), il rendimento che cala sulla fonte e la fonte con un tetto (R-5).
+Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4), il rendimento che cala sulla fonte e la fonte con un tetto (R-5).
 
 ## Il modello
 
@@ -34,3 +34,14 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - Una condizione di stop ferma la routine: il resto del blocco è riposo (D381). — test: `test_d541_recupero.py::test_d541_la_preda_aspetta_r4_e_lo_stop_ferma_la_routine`
 - Gli usi diventano una richiesta di progresso per il Master: elenca le volte di ogni abilità, il Master scrive quanto progresso danno e accetta tutto insieme (D541, D89). — test: `test_d541_recupero.py::test_d541_nel_salto_si_vivono_le_routine_e_il_master_scrive_il_progresso`
 - **Un'abilità senza meccanica si conta**: l'uso si registra senza costi né effetti, e il progresso si propone come per le altre. Una passiva non si usa (D693). — test: `test_d541_recupero.py::test_d693_un_abilita_senza_meccanica_si_conta`
+
+## L'esito (R-3)
+
+- **Ogni blocco vissuto lascia un esito nel calendario**: i giri, le abilità usate e quante volte, le risorse spese, lo stop che l'ha fermato. Vale anche se il salto lo fa il Master (D695). — test: `test_routine_esiti.py::test_l_esito_resta_nel_calendario_anche_se_il_salto_lo_fa_il_master`, `::test_lo_stop_e_un_dato_dell_esito`
+- **L'esito è storia**: rinominare, spostare o togliere la routine non lo tocca (D695). — test: `test_routine_esiti.py::test_l_esito_resta_nel_calendario_anche_se_il_salto_lo_fa_il_master`
+- **Un altro PG vede ciò che sa della routine**: di partenza niente; se la conosce, che l'ha fatta e quando; solo con il grado più alto anche com'è andata. Gli avvisi e il progresso li vedono solo il suo giocatore e il Master (D695). — test: `test_routine_esiti.py::test_un_altro_pg_vede_solo_cio_che_sa_della_routine`
+- Chi è indietro nel tempo non legge un blocco che per lui non è ancora successo (D472, D695). — test: `test_routine_esiti.py::test_chi_e_indietro_non_legge_un_blocco_che_per_lui_non_e_successo`
+
+## Da fare nel programma
+
+- Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.

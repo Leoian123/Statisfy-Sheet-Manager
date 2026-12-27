@@ -1,0 +1,103 @@
+"""**L'esito di un blocco di routine** (D695, D695-T; revisione 0165; passo R-3 dello studio delle routine).
+
+Ogni blocco che un PG ha vissuto lascia una riga (`RoutineEsito`): quando, quanti giri, quante volte ha usato ogni
+abilità, che cosa ha speso, che cosa l'ha fermato. La scrive solo il salto (`recupero.salta`), e resta com'è: il
+nome della routine è quello di allora (D263), e cambiare, spostare o togliere la routine non la tocca.
+
+**Nel calendario** (`_voci`, la fonte «esiti»): una voce «routine» con lo stato «vissuta», al posto del blocco che era
+in programma (`routine._vissuti` dice alla fonte degli inneschi quali tacere). Questo modulo sta sopra il ciclo degli
+import: lo importa solo `recupero`, con le rotte, e la fonte si registra allora (come i pagamenti, scelta 5911).
+**Chi vede che cosa** lo dice la visione dell'innesco della routine (D381, D695): saperla (esatto) dà il nome e l'orario; saperla per intero dà anche com'è
+andata. Il giocatore del PG e il Master hanno tutto, con gli avvisi e il progresso, che sono solo loro. Chi è indietro
+nel tempo non legge un blocco che per lui non è ancora successo (D472).
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import calendario as CAL
+from . import catalogo
+from . import visione as V
+from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, RoutineEsitoRisorsa, RoutineEsitoUso,
+                     Ticket)
+
+
+def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: dict) -> RoutineEsito:
+    """L'esito del blocco [inizio, fine) appena vissuto: `e` è ciò che ritorna `recupero.vivi_blocco`."""
+    stop = e["stop"] or {}
+    riga = RoutineEsito(pg_id=pg.id, routine_id=r.id, innesco_id=r.innesco_id, nome=r.nome, contesto_id=r.contesto_id,
+                        inizio=inizio, fine=fine, giri=e["giri"], vissuto_s=min(e["vissuto"], fine - inizio),
+                        stop_risorsa_id=stop.get("risorsa_id"), stop_pct=stop.get("sotto_pct"),
+                        # lo stop è già un dato suo: il suo avviso sarebbe un doppione
+                        avvisi=[a for a in e["avvisi"] if not (stop and a.endswith(stop["testo"]))])
+    volte: dict[int, int] = {}
+    for iid, n in e["usi"].items():
+        ist = db.get(PgAbilita, iid)
+        if ist is not None:
+            volte[ist.abilita_id] = volte.get(ist.abilita_id, 0) + n
+    riga.usi = [RoutineEsitoUso(abilita_id=a, volte=n) for a, n in sorted(volte.items())]
+    riga.risorse = [RoutineEsitoRisorsa(**x) for x in e["risorse"]]
+    db.add(riga)
+    db.flush()
+    return riga
+
+
+def _suo(lettore, e: RoutineEsito) -> bool:
+    oss = getattr(lettore, "oss", None)
+    return bool(getattr(lettore, "master", False)) or (isinstance(oss, Character) and oss.id == e.pg_id)
+
+
+def _legge(db: Session, lettore, e: RoutineEsito, adesso: int) -> int:
+    """Il grado con cui chi guarda conosce l'esito (la scala della visione)."""
+    if _suo(lettore, e):
+        return V.INTERO
+    i = db.get(Innesco, e.innesco_id) if e.innesco_id is not None else None
+    return lettore.grado(i) if i is not None and e.fine <= adesso else V.NULLA
+
+
+def _progresso(db: Session, e: RoutineEsito) -> dict | None:
+    tk = db.get(Ticket, e.richiesta_id) if e.richiesta_id is not None else None
+    if tk is None:
+        return None
+    stato = {"risolta": "dato", "respinta": "rifiutato", "ritirata": "rifiutato"}.get(tk.status, "in_attesa")
+    return {"richiesta_id": tk.id, "stato": stato}
+
+
+def api(db: Session, e: RoutineEsito, *, suo: bool) -> dict:
+    """Com'è andata. `suo`: chi legge è il giocatore del PG o il Master, e ha anche gli avvisi e il progresso."""
+    nome = lambda vid: catalogo.nome(db, vid) or ""  # noqa: E731
+    out = {"id": e.id, "giri": e.giri, "vissuto_s": e.vissuto_s,
+           "contesto": {"id": e.contesto_id, "nome": nome(e.contesto_id)},
+           "usi": [{"abilita_id": u.abilita_id, "nome": nome(u.abilita_id), "volte": u.volte} for u in e.usi],
+           "risorse": [{"risorsa_id": x.risorsa_id, "nome": nome(x.risorsa_id), "spesa": x.spesa, "prima": x.prima,
+                        "dopo": x.dopo} for x in e.risorse],
+           "stop": None if e.stop_risorsa_id is None else
+           {"risorsa_id": e.stop_risorsa_id, "nome": nome(e.stop_risorsa_id), "sotto_pct": e.stop_pct}}
+    if suo:
+        out |= {"avvisi": list(e.avvisi), "progresso": _progresso(db, e)}
+    return out
+
+
+def _voci(db: Session, f: CAL.Finestra, lettore) -> list[dict]:
+    """La fonte del calendario: i blocchi vissuti che toccano la finestra, secondo ciò che chi guarda ne sa."""
+    out = []
+    for e in db.scalars(select(RoutineEsito).where(RoutineEsito.inizio <= f.a, RoutineEsito.fine >= f.da)
+                        .order_by(RoutineEsito.inizio, RoutineEsito.id)):
+        g = _legge(db, lettore, e, f.adesso)
+        if g < V.ESATTO:
+            continue
+        pg = db.get(Character, e.pg_id)
+        v = CAL.voce(db, e.inizio, "routine", testo=f"{pg.name}: {e.nome}", stato="vissuta", fine=e.fine,
+                     dato=("innesco", e.innesco_id) if e.innesco_id is not None else ("esito_routine", e.id),
+                     entita=[{"tipo": "pg", "id": pg.id, "nome": pg.name}])
+        v["chiave"] = f"esito_routine:{e.id}:{e.inizio}"  # un blocco vissuto in due salti dà due voci
+        if g >= V.INTERO:
+            v["esito"] = api(db, e, suo=_suo(lettore, e))
+        out.append(v)
+    return out
+
+
+CAL.registra_fonte("esiti_routine", _voci)

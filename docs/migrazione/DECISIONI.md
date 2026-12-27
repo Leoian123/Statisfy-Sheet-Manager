@@ -706,3 +706,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D692 | I mestieri nascono giocando | [game design](DECISIONI_GAME_DESIGN.md) + D692-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D693 | In una routine conta anche un'abilità senza meccanica | [game design](DECISIONI_GAME_DESIGN.md) |
 | D694 | La bravura conta anche quando l'oggetto si usa | [game design](DECISIONI_GAME_DESIGN.md) + D694-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D695 | L'esito di una routine resta, e conoscerlo si conquista | [game design](DECISIONI_GAME_DESIGN.md) + D695-T ([tecniche](DECISIONI_TECNICHE.md)) |

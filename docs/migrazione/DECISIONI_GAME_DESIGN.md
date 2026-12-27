@@ -3667,6 +3667,7 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 ## D381 — Le routine: abitudini che occupano il tempo e lo fanno contare
 
 > **Precisata da D693.** Conta anche l'uso di un'abilità senza meccanica.
+> **Precisata da D695.** L'esito resta nel calendario; sapere della routine non è sapere com'è andata.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -6049,6 +6050,8 @@ L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel 
 
 ## D596 — Sapere che qualcosa c'è, senza sapere che cosa
 
+> **Precisata da D695.** Di una routine c'è un grado in più: sapere anche com'è andata.
+
 L'autore (20/12: «Confermo tutte»), domanda M7 dello studio sulla visione nel tempo. Precisa D373:
 
 - **Di ciò che finora si sapeva o non si sapeva** (un segreto, una missione, una relazione e gli altri) **si può anche sapere
@@ -7293,5 +7296,19 @@ L'autore (27/12), alla domanda se la bravura di chi cucina deve contare quando s
 - **Un pezzo può cambiare una sesta cosa**: quanto fa l'oggetto quando lo si usa. Lo stufato di chi è più bravo cura di più.
 - **Vale per ogni oggetto che si usa**, non solo per cibo e pozioni: niente regole per tipo (D112).
 - **Che cosa succede a usarlo lo dice l'oggetto**, non il pezzo: il pezzo cambia solo quanto.
+
+---
+
+## D695 — L'esito di una routine resta, e conoscerlo si conquista
+
+L'autore (27/12), sul passo R-3 delle routine. Alla domanda dove conservare l'esito di un blocco: «Un'entità nuova: l'esito». Alla domanda
+che cosa ne vede un altro PG che sa della routine: «Ciò che sa della routine, non dargli la possibilità di default di sapere tutto rende
+simmetrica la nozione e noi vogliamo che sapere il ritmo di progressione di un altro pg sia intel». Precisa D381 e D596.
+
+- **Ogni blocco vissuto lascia un esito nel calendario**: quanti giri, quali abilità e quante volte, che cosa ha speso, che cosa l'ha fermato.
+- **L'esito è storia**: spostare, cambiare o togliere la routine non lo cancella.
+- **Sapere di una routine ha tre gradi**: che ce n'è una; quale e quando; anche com'è andata ogni volta.
+- **Il ritmo di un altro PG è un'informazione da conquistare**: di partenza non si sa niente, e sapere quale routine fa non dice com'è andata.
+- **Il giocatore del PG e il Master sanno tutto.**
 
 ---

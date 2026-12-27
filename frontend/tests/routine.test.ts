@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, stopNuovo, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
+import { bozzaRoutine, cambiati, corpoQuando, corpoRoutine, passoNuovo, quantiGiri, rende, righeEsito, stopNuovo, testoQuando, type CorpoRoutine } from "../src/lib/routine.ts";
 
 const ORA = 3600, GIORNO = 86400;
 const studio: CorpoRoutine = { nome: "Studio", contesto_id: 4, stop: [{ risorsa_id: 2, sotto_pct: 40 }],
@@ -57,4 +57,16 @@ test("di una ricorrente si dice la prossima volta dal presente del PG", () => {
   assert.match(testoQuando(q, 2 * GIORNO + 8 * ORA), /Giorno 3 · 07:00/);
   assert.match(testoQuando({ ...q, ogni_s: null }, GIORNO), /\(passata\)/);
   assert.equal(testoQuando(null, 0), "Non è in programma");
+});
+
+test("D695: l'esito si legge una riga per cosa, con le risorse arrotondate e lo stop", () => {
+  const e = {
+    id: 1, giri: 1, vissuto_s: 3600, contesto: { id: 1, nome: "Studio" }, usi: [{ abilita_id: 2, nome: "Vis", volte: 3 }],
+    risorse: [{ risorsa_id: 3, nome: "MP", spesa: 12.54, prima: 40, dopo: 30.25 }, { risorsa_id: 4, nome: "HP", spesa: 0, prima: 5, dopo: 8 }],
+    stop: { risorsa_id: 3, nome: "MP", sotto_pct: 40 },
+  };
+  const r = righeEsito(e);
+  assert.match(r[0], /^Studio: 1 giro intero, .* di passi\.$/);
+  assert.deepEqual(r.slice(1), ["«Vis»: 3 volte.", "MP: spesi 12,5, da 40 a 30,3.", "HP: da 5 a 8.", "Si è fermata: MP sotto il 40%."]);
+  assert.equal(righeEsito({ ...e, usi: [], risorse: [], stop: null, vissuto_s: 0, giri: 0 })[0], "Studio: 0 giri interi.");
 });

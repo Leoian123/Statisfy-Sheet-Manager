@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6020: il prossimo comincia da 6021), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6025: il prossimo comincia da 6026), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -142,6 +142,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6013–6018 | 6 | Le schermate delle routine (6013–6018) | [6013_le_schermate_delle_routine.md](6013_le_schermate_delle_routine.md) |
 | 6019–6020 | 2 | Le abilità senza meccanica nelle routine (D693) (6019–6020) | [6019_abilita_senza_meccanica_nelle_routine.md](6019_abilita_senza_meccanica_nelle_routine.md) |
 | 6021–6022 | 2 | Quanto fa un oggetto quando lo si usa (D694) (6021–6022) | [6021_quanto_fa_quando_si_usa.md](6021_quanto_fa_quando_si_usa.md) |
+| 6023–6025 | 3 | L'esito delle routine nel calendario (D695) (6023–6025) | [6023_esito_delle_routine.md](6023_esito_delle_routine.md) |
 
 ## I blocchi scritti solo nei file di passo
 

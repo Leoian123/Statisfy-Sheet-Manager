@@ -3080,6 +3080,45 @@ export interface components {
             nome: string;
             creatura_id: number;
         };
+        /** @description D695: com'è andato un blocco di routine */
+        EsitoRoutine: {
+            id: number;
+            giri: number;
+            vissuto_s: number;
+            contesto: components["schemas"]["Breve"];
+            usi: components["schemas"]["EsitoRoutineUso"][];
+            risorse: components["schemas"]["EsitoRoutineRisorsa"][];
+            /** @description la condizione che l'ha fermata */
+            stop: components["schemas"]["EsitoRoutineStop"] | null;
+            /** @description solo al giocatore del PG e al Master */
+            avvisi?: string[];
+            /** @description solo al giocatore del PG e al Master: la richiesta di progresso */
+            progresso?: components["schemas"]["EsitoRoutineProgresso"] | null;
+        };
+        EsitoRoutineProgresso: {
+            richiesta_id: number;
+            /** @enum {string} */
+            stato: "in_attesa" | "dato" | "rifiutato";
+        };
+        EsitoRoutineRisorsa: {
+            risorsa_id: number;
+            nome: string;
+            /** @description quanto ne hanno speso le abilità */
+            spesa: number;
+            prima: number;
+            /** @description alla fine dei passi, con ciò che ha ripreso col tempo */
+            dopo: number;
+        };
+        EsitoRoutineStop: {
+            risorsa_id: number;
+            nome: string;
+            sotto_pct: number;
+        };
+        EsitoRoutineUso: {
+            abilita_id: number;
+            nome: string;
+            volte: number;
+        };
         /** @description `creata` = la voce è nata adesso, come abbozzo, dal nome scritto (creazione al volo). */
         EsitoScheda: {
             character: components["schemas"]["Character"];
@@ -7715,6 +7754,8 @@ export interface components {
             tipo: components["schemas"]["TipoDatoVisione"];
             id: number;
             nome: string;
+            /** @description D695: una routine, di cui si può sapere anche com'è andata (grado intero) */
+            esiti?: boolean;
         };
         ScelteLavoro: {
             abilita: components["schemas"]["VoceBreve"][];
@@ -9548,6 +9589,8 @@ export interface components {
             quando: "passato" | "in_corso" | "futuro";
             data: components["schemas"]["DataLetta"];
             data_fine: components["schemas"]["DataLetta"] | null;
+            /** @description D695: com'è andato un blocco di routine vissuto, se chi guarda lo sa */
+            esito?: components["schemas"]["EsitoRoutine"];
         };
         VoceCalendarioDato: {
             tipo: string;

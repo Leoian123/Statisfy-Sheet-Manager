@@ -20,7 +20,7 @@ import "../../styles/visione.css";
 /** Il grado come lo legge il Master: di ciò che si sa o no (D373, D596) «lo sa», «sa che c'è, non che cosa», «non lo sa»;
  *  di un luogo (D595) che cosa ne sa. */
 export function testoGrado(dato: TipoDatoVisione, g: number, campo = ""): string {
-  const gradi = gradiDi(dato, campo);
+  const gradi = gradiDi(dato, campo, dato === "innesco");
   const nome = gradi.filter((x) => x.g <= g).pop()?.nome ?? String(g);
   return nome.charAt(0).toLowerCase() + nome.slice(1);
 }
@@ -55,7 +55,7 @@ const daChiave = <T extends string>(k: string): Rif<T> | null => {
 /** Il modulo: permesso o notizia, chi guarda, (il dato, se non è fissato), il campo, il grado; e «Perché?». Di un permesso
  *  una nota e, se serve, da che giorno vale; di una notizia chi la dice, le parole e il giorno. */
 export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
-  dato?: Rif<TipoDatoVisione> | null; scelte: Scelte; onScritta: () => void;
+  dato?: (Rif<TipoDatoVisione> & { esiti?: boolean }) | null; scelte: Scelte; onScritta: () => void;
 }) {
   const [oss, setOss] = useState("");
   const [dat, setDat] = useState(fisso ? chiave(fisso) : "");
@@ -74,13 +74,14 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
   const datoRif = fisso ?? daChiave<TipoDatoVisione>(dat);
   const ossRif = daChiave<TipoOss>(oss);
   const campi = datoRif ? campiDi(datoRif.tipo) : [];
-  const gradi = datoRif ? gradiDi(datoRif.tipo, campo).filter((x) => modo === "permesso" || x.g > 0) : [];
+  const esiti = modo === "permesso" && !!(fisso?.esiti ?? scelte.dati.find((x) => x.tipo === datoRif?.tipo && x.id === datoRif?.id)?.esiti);
+  const gradi = datoRif ? gradiDi(datoRif.tipo, campo, esiti).filter((x) => modo === "permesso" || x.g > 0) : [];
   useEffect(() => { setPerche(null); }, [oss, dat, campo]);
   useEffect(() => { setDetto(false); }, [oss, dat, campo, modo]);
   useEffect(() => {
     if (gradi.length && !gradi.some((x) => x.g === grado)) setGrado(3);
     if (!campi.some((c) => c.v === campo)) setCampo("");
-  }, [datoRif?.tipo, modo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [datoRif?.tipo, modo, esiti]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const perTipo = <T extends { tipo: string }>(xs: T[]) => {
     const g = new Map<string, T[]>();
@@ -248,7 +249,7 @@ export function RigheVisione({ righe, onTolta, vuoto }: { righe: Visione[]; onTo
 }
 
 /** La finestra su un dato: le sue righe e il modulo. */
-export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDatoVisione> & { nome?: string }; chiudi: () => void }) {
+export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDatoVisione> & { nome?: string; esiti?: boolean }; chiudi: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { scelte, errore } = useScelte();
   const [righe, setRighe] = useState<Visione[] | null>(null);
@@ -283,7 +284,7 @@ export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDatoVisione> &
 
 /** Il pulsante «Rivela a…» accanto a una cosa (solo il Master lo mostra). */
 export function RivelaA({ dato, etichetta = "Rivela a…", className = "btn ghost tv-mini" }: {
-  dato: Rif<TipoDatoVisione> & { nome?: string }; etichetta?: string; className?: string;
+  dato: Rif<TipoDatoVisione> & { nome?: string; esiti?: boolean }; etichetta?: string; className?: string;
 }) {
   const [aperta, setAperta] = useState(false);
   return (

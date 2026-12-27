@@ -10,6 +10,7 @@ export type GenereVoce = Risposte["GenereVoce"];
 export type EntitaVoce = Risposte["EntitaVoce"];
 export type DeltaVoce = Risposte["DeltaVoce"];
 export type VoceCalendario = Risposte["VoceCalendario"];
+export type EsitoRoutine = Risposte["EsitoRoutine"];
 export type LetturaCalendario = Risposte["LetturaCalendario"];
 
 /** D383: un evento personale di un PG (scritto dal giocatore) */

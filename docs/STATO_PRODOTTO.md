@@ -29,7 +29,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **La visione** | chi vede che cosa e perché: scontro e gesto come li vede il PG, percepire, celare, Analisi, legami, missioni, regni | D354, D370–D374 |
 | **Dadi del tavolo** | i giocatori danno i propri tiri solo se il Master lo permette | D369 |
 | **Il calendario** | calendari come dato (Aethermoor, il mondo reale); lettura unica di ciò che è datato con la visione; eventi del Master, personali e proposti; vista mese, settimana, agenda; cicli che concedono; porzioni e confronto; il tempo pigro di PNG ed esemplari; le sessioni del tavolo con l'ora di gioco; il diario datato | D379–D389 |
-| **Le routine, passo R-1** | il modello di un'abitudine del PG, l'approvazione del Master una volta, quando si fa (un innesco), i blocchi che si sovrappongono con la scelta di chi prevale | D381, D390 |
+| **Le routine, passi R-1, R-2, R-3 e R-6** | il modello di un'abitudine del PG, l'approvazione del Master una volta, quando si fa (un innesco), i blocchi che si sovrappongono con la scelta di chi prevale; si vivono nel recupero di chi è indietro; l'esito di ogni blocco resta nel calendario, e un altro PG ne legge quanto ne sa (revisione 0165); le schermate | D381, D390, D541, D693, D695 |
 | **La magia libera e il backlash dai dati** | il livello richiesto e lo scarto; probabilità e gravità del backlash dagli stessi punti, con pesi e soglie come regole; i fattori della situazione come modificatori di status e passive; il d100 al lancio; le fasce come status; incantesimi con quante sfere si vuole; lo status Apoteosi | D391–D394 |
 | **La serata al tavolo** | chi è al tavolo in ogni sessione (le azioni di gruppo toccano solo i presenti); le abilità di partenza di Guerriero, Ladro e Chierico e il bestiario della Valle con ciò che lascia; lo scontro chiuso dà l'EXP (regola del canone, numeri come dati) e il bottino ai presenti; il racconto della sessione, filtrato dalla visione (revisione 0100) | D406–D409 |
 | **Le regole come dati** | i numeri del gioco che erano nel codice (magia, miracoli, morte, creazione, level up, creature, taglie, Forgia, motore) sono regole che il Master cambia; le derivate della scheda sono un catalogo con la formula come dato; le rarità sono un catalogo; il catalogo di partenza è un file JSON solo (`backend/app/seme/catalogo.json`); il frontend parla solo con il backend (via il mock); il piano per l'hosting (revisione unica, portatore unico) (revisione 0101) | D410–D415 |
@@ -91,9 +91,8 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
   paradosso (D574–D585, D594, D597–D604). Le domande della
   [spec](SPEC_VIAGGIO_NEL_TEMPO.md) sono chiuse; restano da confermare le tre ipotesi segnate nel suo testo.
 
-- **Le routine, passi R-3–R-6**: l'esito accettato in blocco, i blocchi con una preda (R-4), l'abitudine e la fonte
-  che finisce, l'interfaccia ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)). R-2 fatto il 13/12, dentro il
-  recupero di chi è indietro (D541).
+- **Le routine, passi R-4 e R-5**: i blocchi con una preda, l'abitudine e la fonte che finisce
+  ([STUDIO_ROUTINE.md](migrazione/STUDIO_ROUTINE.md)).
 
 **Da fare, con uno studio già scritto**
 - Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), D643–D678): portano il

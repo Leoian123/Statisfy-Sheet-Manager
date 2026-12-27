@@ -18,6 +18,8 @@ import {
   stessoGiorno, titolo, type Giorno, type Modo, type NelGiorno,
 } from "../../lib/vistaCalendario";
 import { InlineError, Loading } from "../Status";
+import { RivelaA } from "../visione/RivelaA";
+import { EsitoRoutine } from "./EsitoRoutine";
 import { ConcessioniEvento, EventoGiocatore, EventoMaster, LuoghiEvento, type Scelta } from "./Eventi";
 import "../../styles/calendario.css";
 import { conferma } from "../../lib/conferma";
@@ -246,6 +248,7 @@ export function VistaCalendario({ master, pgIniziale, nuovoDi, onNuovoAperto }: 
         {aperta.data.date.length > 1 && <ul className="cl-date xs muted">{aperta.data.date.slice(1).map((d) => <li key={d.calendario_id}>{calendari().find((c) => c.id === d.calendario_id)?.nome}: {d.testo}</li>)}</ul>}
         <p className="small muted">{aperta.quando === "in_corso" ? "In corso" : fraQuanto(aperta.ora, adesso)}{aperta.stato ? ` · ${aperta.stato}` : ""}</p>
         {aperta.entita.length > 0 && <p className="small">Tocca: {aperta.entita.map((e) => e.nome).join(", ")}</p>}
+        {aperta.esito && <EsitoRoutine e={aperta.esito} />}
         {ev && (
           <p className="small muted">
             {ev.ogni_s ? `Ogni ${testoDurata(ev.ogni_s, "")}. ` : ""}{ev.pubblico ? "Pubblico. " : ""}{master && ev.avvisa ? "Ti avvisa. " : ""}
@@ -256,6 +259,7 @@ export function VistaCalendario({ master, pgIniziale, nuovoDi, onNuovoAperto }: 
         <div className="cl-azioni">
           {ev && <button type="button" className="btn" onClick={() => setModulo({ evento: ev, ora: ev.prossima_ora })}>Cambia</button>}
           {ev && <button type="button" className="btn ghost" onClick={() => elimina(ev)}>Elimina</button>}
+          {master && aperta.genere === "routine" && aperta.dato.tipo === "innesco" && <RivelaA key={aperta.dato.id} className="btn ghost" dato={{ tipo: "innesco", id: aperta.dato.id, nome: aperta.testo, esiti: true }} />}
           {master && <Link className="btn ghost" to="/master/visione" title="Chi lo sa: rivelalo a un PG">Visione</Link>}
         </div>
       </div>

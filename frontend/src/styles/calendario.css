@@ -70,6 +70,7 @@
 
 .cl-lato { position: sticky; top: 8px; }
 .cl-dett p { margin: 0 0 6px; }
+.cl-esito { margin: 0 0 6px; padding-left: 18px; overflow-wrap: anywhere; }
 .cl-date { margin: 0 0 6px; padding-left: 1em; }
 .cl-modulo { display: flex; flex-direction: column; gap: 8px; }
 .cl-modulo > .sr { flex: 0 0 auto; }  /* in colonna la scelta con ricerca non si allunga */

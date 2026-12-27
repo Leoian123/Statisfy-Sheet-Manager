@@ -113,3 +113,19 @@ export const STATO_ROUTINE: Record<Routine["stato"], { nome: string; chip: strin
   proposta: { nome: "aspetta il Master", chip: "warn", aiuto: "Finché il Master non la approva non si vive" },
   rifiutata: { nome: "rifiutata", chip: "bad", aiuto: "Resta ferma finché non la cambi: la risposta è nelle Richieste" },
 };
+
+/** «12», «12,5»: una quantità di risorsa. */
+const quanta = (x: number): string => String(Math.round(x * 10) / 10).replace(".", ",");
+
+/** D695: com'è andato un blocco vissuto, una riga per cosa. Le risorse spese e quelle cambiate col tempo. */
+export function righeEsito(e: Omit<Risposte["EsitoRoutine"], "avvisi" | "progresso">): string[] {
+  const righe = [`${e.contesto.nome}: ${e.giri} ${e.giri === 1 ? "giro intero" : "giri interi"}${e.vissuto_s ? `, ${durataBreve(e.vissuto_s)} di passi` : ""}.`];
+  for (const u of e.usi) righe.push(`«${u.nome}»: ${u.volte} ${u.volte === 1 ? "volta" : "volte"}.`);
+  for (const r of e.risorse) righe.push(`${r.nome}: ${r.spesa ? `spesi ${quanta(r.spesa)}, ` : ""}da ${quanta(r.prima)} a ${quanta(r.dopo)}.`);
+  if (e.stop) righe.push(`Si è fermata: ${e.stop.nome} sotto il ${e.stop.sotto_pct}%.`);
+  return righe;
+}
+
+export const PROGRESSO_ROUTINE: Record<"in_attesa" | "dato" | "rifiutato", string> = {
+  in_attesa: "Il progresso aspetta il Master.", dato: "Il Master ha dato il progresso.", rifiutato: "Il Master non ha dato progresso.",
+};

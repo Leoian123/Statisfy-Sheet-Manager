@@ -34,7 +34,7 @@ ricorre finisce). «Il tempo passa» dice quali inneschi sono scattati in quel p
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import Any, Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -154,6 +154,8 @@ class Azione:
     chi_tocca: Callable[[Session, Innesco], list] | None = None
     # D390: lo stato di una sua voce del calendario all'ora data (una routine superata da un'altra), se l'azione lo dice
     stato: Callable[[Session, Innesco, int], str] | None = None
+    # D695: gli intervalli che il calendario racconta già con un esito (un blocco di routine vissuto)
+    vissuti: Callable[[Session, Innesco, Any], list[tuple[int, int]]] | None = None
     # D617, D627: l'adesso a cui scatta, se l'azione ne ha uno suo (il presente del PG che paga); vuoto = come gli altri
     adesso: Callable[[Session, Innesco], int | None] | None = None
 
@@ -639,7 +641,10 @@ def _voci_calendario(db: Session, f, lettore) -> list[dict]:
         testo = i.testo or a.nome if pt == MONDO else f"{nome_entita(db, pt, pid)}: {i.testo or a.nome}"
         dur = i.durata_s or 0
         da = CAL.Finestra(max(0, f.da - dur), f.a, f.adesso)  # un evento cominciato prima che dura ancora
+        vissuti = a.vissuti(db, i, f) if a.vissuti is not None else []
         for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, da):
+            if ora + dur <= f.adesso and any(x < ora + dur and y > ora for x, y in vissuti):
+                continue  # D695: quel blocco lo racconta il suo esito
             stato = ("scattato" if ora <= f.adesso and i.avvisa else
                      "ricorre" if ora > f.adesso and i.ogni_s else "")
             if a.stato is not None:

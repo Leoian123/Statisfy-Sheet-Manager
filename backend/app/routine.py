@@ -31,7 +31,8 @@ from sqlalchemy.orm import Session
 
 from . import accesso, catalogo, decisioni
 from . import inneschi as IN
-from .models import Abilita, Character, Contesto, Creatura, Innesco, Oggetto, Routine, RoutinePasso, Ticket, User
+from .models import (Abilita, Character, Contesto, Creatura, Innesco, Oggetto, Routine, RoutineEsito, RoutinePasso,
+                     Ticket, User)
 
 AZIONE = "routine"
 TIPO_DECISIONE = "routine"
@@ -263,8 +264,7 @@ def elimina(db: Session, user: User, rid) -> None:
     tk = db.get(Ticket, r.ticket_id) if r.ticket_id is not None else None
     if tk is not None and tk.status in decisioni.APERTE:
         decisioni.ritira(db, tk, "La routine è stata tolta.")
-    if r.innesco_id is not None:
-        IN.elimina(db, r.innesco_id)
+    _smetti(db, r)
     db.delete(r)
     db.flush()
 
@@ -339,8 +339,27 @@ def _stato_voce(db: Session, i: Innesco, ora: int) -> str:
     return "superata" if _superata_da(db, r, ora, ora + int(i.durata_s or 0)) is not None else ""
 
 
+def _vissuti(db: Session, i: Innesco, f) -> list[tuple[int, int]]:
+    """Gli intervalli che un esito racconta già (D695): lì il calendario mostra l'esito, non il blocco in programma."""
+    return [(a, b) for a, b in db.execute(select(RoutineEsito.inizio, RoutineEsito.fine).where(
+        RoutineEsito.innesco_id == i.id, RoutineEsito.inizio <= f.a, RoutineEsito.fine >= f.da))]
+
+
+def _smetti(db: Session, r: Routine) -> None:
+    """La routine esce dal programma. Se ha già degli esiti il suo innesco resta, spento: su di lui sta ciò che gli altri
+    ne sanno (D695), e toglierla dal programma non glielo fa dimenticare."""
+    iid, r.innesco_id = r.innesco_id, None
+    db.flush()
+    if iid is None:
+        return
+    if db.scalar(select(RoutineEsito.id).where(RoutineEsito.innesco_id == iid).limit(1)) is not None:
+        IN.modifica(db, iid, attivo=False)
+    else:
+        IN.elimina(db, iid)
+
+
 IN.nuova_azione(IN.Azione(AZIONE, ("pg",), ("durata_s",), _valida_innesco, _avviso, _registra, avvisa=False,
-                          genere="routine", stato=_stato_voce))
+                          genere="routine", stato=_stato_voce, vissuti=_vissuti))
 
 
 def _sovrapposto(inizio: int, fine: int, prossima: int, ogni: int | None, durata: int) -> int | None:
@@ -454,9 +473,7 @@ def pianifica(db: Session, user: User, rid, *, prossima_ora=None, tra_s=None, og
 def togli_pianificazione(db: Session, user: User, rid) -> Routine:
     """La routine non si fa più (il modello resta)."""
     r = routine(db, user, rid)
-    if r.innesco_id is not None:
-        IN.elimina(db, r.innesco_id)
-        r.innesco_id = None
+    _smetti(db, r)
     db.flush()
     return r
 

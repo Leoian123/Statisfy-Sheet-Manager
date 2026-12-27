@@ -13,7 +13,7 @@ un'istanza di status (campo sempre `""`), oppure un **luogo** (D595, revisione 0
 (`CAMPI_LUOGO`; ognuna ha il suo grado: una riga sul luogo in sé non vale per le altre; che cosa passa a ogni grado lo
 dice app/luoghi.py), oppure un dato del **narrativo** (D373, revisione 0083): un legame, un
 segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni, un regno
-(D489). Del narrativo si sa nulla, che esiste (D596: che c'è, non che cosa) o tutto (esatto); campo sempre `""`: il
+(D489). Di una routine (D695) si sa anche com'è andata: grado intero, sul suo innesco. Del narrativo si sa nulla, che esiste (D596: che c'è, non che cosa) o tutto (esatto); campo sempre `""`: il
 Master lo rivela o lo nega con una riga; chi ne è parte e il grado di partenza li dice il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py), chi conosce una missione per la
 regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
 né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
@@ -137,6 +137,13 @@ NOMI_DATI = {**PT.NOMI, "status": "Status", "luogo": "Luogo", "legame": "Legame"
 PORTATORI = PT.TIPI  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
 GRADI_NARRATIVO = (NULLA, ESISTE, ESATTO)  # D596: in mezzo, sapere che c'è ma non che cosa
+
+
+def con_esiti(x) -> bool:
+    """D695: di una routine si può sapere anche **com'è andata** (grado intero), non solo che la fa e quando."""
+    return isinstance(x, Innesco) and x.azione == "routine"
+
+
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
              OggettoParte, PngAlias, Identita)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
@@ -543,7 +550,7 @@ def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
         perche = (reputazione.parte_di(db, oss, dat) if isinstance(dat, ReputazioneEvento)
                   else regni.parte_di(db, oss, dat))
         if perche:
-            out.append(_Fonte("parte", ESATTO, f"{perche} (D382)."))
+            out.append(_Fonte("parte", INTERO if con_esiti(dat) else ESATTO, f"{perche} (D382)."))
     if not out:
         out.append(_Fonte("partenza", NULLA, "Il grado di partenza: nessuno lo sa."))
     return out
@@ -668,8 +675,9 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, nota: str = "", dal: in
         raise VisioneNonValida("Chi guarda è un PG, un PNG, un esemplare o un'organizzazione.")
     if isinstance(g, bool) or not isinstance(g, int) or not NULLA <= g <= INTERO:
         raise VisioneNonValida(f"Il grado va da {NULLA} ({GRADI[NULLA]}) a {INTERO} ({GRADI[INTERO]}).")
-    if isinstance(dat, NARRATIVO) and g not in GRADI_NARRATIVO:
-        raise VisioneNonValida("Del narrativo: grado 0 (non lo sa), 1 (sa che c'è, non che cosa) o 3 (lo sa).")
+    if isinstance(dat, NARRATIVO) and g not in GRADI_NARRATIVO and not (g == INTERO and con_esiti(dat)):
+        raise VisioneNonValida("Del narrativo: grado 0 (non lo sa), 1 (sa che c'è, non che cosa) o 3 (lo sa); 4 (sa "
+                               "anche com'è andata) solo di una routine.")
     nota = str(nota or "").strip()
     if len(nota) > NOTA_MAX:
         raise VisioneNonValida(f"La nota è lunga al massimo {NOTA_MAX} caratteri.")
@@ -757,7 +765,8 @@ def scelte(db: Session) -> dict:
     for e in db.scalars(select(CreaturaIstanza).order_by(CreaturaIstanza.id)):
         dati.append(chiave_api(db, e, dato_=True))
     for m in (Legame, SegretoLegame, Missione, RegnoRelazione, *TEMPO):
-        dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(m).order_by(m.id))]
+        dati += [chiave_api(db, x, dato_=True) | ({"esiti": True} if con_esiti(x) else {})
+                 for x in db.scalars(select(m).order_by(m.id))]
     for m in (MissioneObiettivo, MissioneFinale):
         for x in db.scalars(select(m).order_by(m.id)):
             mid = x.missione_id

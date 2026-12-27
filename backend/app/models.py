@@ -4421,6 +4421,64 @@ class RoutinePasso(Base):
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+class RoutineEsito(Base):
+    """**Com'è andato un blocco di routine** (D695, revisione 0165): quando il PG l'ha vissuto, quanti giri interi, i
+    secondi vissuti dai passi, la condizione di stop che l'ha fermato, gli avvisi. Con le abilità usate
+    (`RoutineEsitoUso`) e le risorse (`RoutineEsitoRisorsa`). È storia: `nome` è quello di allora (D263), e resta se la
+    routine o il suo innesco non ci sono più. `innesco_id` = quando era in programma: su di lui sta la visione di chi la
+    conosce. `richiesta_id` = la richiesta di progresso del salto. Solo app/routine_esiti.py la scrive."""
+    __tablename__ = "routine_esito"
+    __table_args__ = (
+        CheckConstraint("inizio >= 0 AND fine > inizio", name="periodo"),
+        CheckConstraint("giri >= 0 AND vissuto_s >= 0", name="quanto"),
+        CheckConstraint("(stop_risorsa_id IS NULL) = (stop_pct IS NULL)", name="stop"),
+        Index("ix_routine_esito_pg_id_inizio", "pg_id", "inizio"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"))
+    routine_id: Mapped[int | None] = mapped_column(ForeignKey("routine.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    richiesta_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    contesto_id: Mapped[int] = mapped_column(ForeignKey("contesto.voce_id"), index=True)
+    inizio: Mapped[int] = mapped_column(Integer, nullable=False)
+    fine: Mapped[int] = mapped_column(Integer, nullable=False)
+    giri: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    vissuto_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    stop_risorsa_id: Mapped[int | None] = mapped_column(ForeignKey("risorsa.voce_id"), nullable=True, default=None,
+                                                        index=True)
+    stop_pct: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    avvisi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    usi: Mapped[list["RoutineEsitoUso"]] = relationship(order_by="RoutineEsitoUso.abilita_id",
+                                                        cascade="all, delete-orphan", passive_deletes=True)
+    risorse: Mapped[list["RoutineEsitoRisorsa"]] = relationship(order_by="RoutineEsitoRisorsa.risorsa_id",
+                                                                cascade="all, delete-orphan", passive_deletes=True)
+
+
+class RoutineEsitoUso(Base):
+    """Quante volte il PG ha usato un'abilità in un blocco di routine (D695, revisione 0165)."""
+    __tablename__ = "routine_esito_uso"
+    __table_args__ = (CheckConstraint("volte >= 1", name="volte"),)
+    esito_id: Mapped[int] = mapped_column(ForeignKey("routine_esito.id", ondelete="CASCADE"), primary_key=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
+    volte: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class RoutineEsitoRisorsa(Base):
+    """Una risorsa in un blocco di routine (D695, revisione 0165): quanta ne hanno spesa le abilità (`spesa`), quanta il
+    PG ne aveva all'inizio e alla fine dei passi. Fra i due c'è anche ciò che ha ripreso col tempo."""
+    __tablename__ = "routine_esito_risorsa"
+    __table_args__ = (CheckConstraint("spesa >= 0", name="spesa"),)
+    esito_id: Mapped[int] = mapped_column(ForeignKey("routine_esito.id", ondelete="CASCADE"), primary_key=True)
+    risorsa_id: Mapped[int] = mapped_column(ForeignKey("risorsa.voce_id"), primary_key=True, index=True)
+    spesa: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    prima: Mapped[float] = mapped_column(Float, nullable=False)
+    dopo: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class NovitaVista(Base):
     """**Ciò che il giocatore ha già visto di un suo PG** (D497, revisione 0116; tavolo simulato del 7 dicembre: oggetti
     ricevuti, livello, missioni chiuse e reputazione cambiata arrivavano senza un avviso). L'istantanea è la scheda e le

@@ -3964,6 +3964,24 @@ Realizza **D694**; precisa D684 e usa D506. Revisione `0164`: un valore in più,
 
 ---
 
+## D695-T — L'esito delle routine e chi lo legge
+
+Realizza **D695**; precisa D541-T e usa D382, D472 e D592. Revisione `0165`: tre tabelle nuove, `routine_esito`, `routine_esito_uso` e
+`routine_esito_risorsa`.
+
+- **Lo scrive il salto** (`recupero.salta`), un esito per blocco vissuto, anche quando salta il Master. Le abilità, le risorse e lo stop sono per id; il
+  nome della routine è quello di allora (D263). `app/routine_esiti.py` è l'unico che lo scrive e lo legge.
+- **Nel calendario è una fonte sua**: la voce «vissuta» prende il posto del blocco in programma. Due salti dentro un blocco danno due esiti.
+- **La visione non ha un tipo di dato nuovo**: il grado «intero», che la scala aveva già, vale sull'innesco di una routine e apre l'esito.
+- **La routine tolta dal programma lascia il suo innesco spento**, se ha già degli esiti: su di lui stanno i permessi di chi la conosce.
+- **Chi è indietro nel tempo** non legge un blocco che per lui non è ancora successo (D472).
+- **La spesa è ciò che le abilità hanno tolto**; accanto c'è quanto il PG aveva prima e dopo, con ciò che ha ripreso col tempo.
+- *Limiti.* I salti fatti prima della revisione non hanno un esito (D59). Oggi il grado lo dà solo il Master: percepire una routine con un'abilità
+  (D381) non c'è ancora. Programmata di nuovo dopo essere stata tolta, la routine ha un innesco nuovo, e chi la conosceva sa solo i blocchi di prima.
+- *Test.* `tests/test_routine_esiti.py`, `frontend/tests/routine.test.ts`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

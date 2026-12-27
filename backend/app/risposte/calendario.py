@@ -65,6 +65,44 @@ class DeltaVoce(Forma):
     valore: int
 
 
+class EsitoRoutineUso(Forma):
+    abilita_id: int
+    nome: str
+    volte: int
+
+
+class EsitoRoutineRisorsa(Forma):
+    risorsa_id: int
+    nome: str
+    spesa: float = campo("quanto ne hanno speso le abilità")
+    prima: float
+    dopo: float = campo("alla fine dei passi, con ciò che ha ripreso col tempo")
+
+
+class EsitoRoutineStop(Forma):
+    risorsa_id: int
+    nome: str
+    sotto_pct: int
+
+
+class EsitoRoutineProgresso(Forma):
+    richiesta_id: int
+    stato: Literal["in_attesa", "dato", "rifiutato"]
+
+
+class EsitoRoutine(Forma):
+    """D695: com'è andato un blocco di routine"""
+    id: int
+    giri: int
+    vissuto_s: int
+    contesto: Breve
+    usi: list[EsitoRoutineUso]
+    risorse: list[EsitoRoutineRisorsa]
+    stop: EsitoRoutineStop | None = campo("la condizione che l'ha fermata")
+    avvisi: list[str] = forse("solo al giocatore del PG e al Master")
+    progresso: EsitoRoutineProgresso | None = forse("solo al giocatore del PG e al Master: la richiesta di progresso")
+
+
 class VoceCalendario(Forma):
     chiave: str
     ora: int
@@ -78,6 +116,7 @@ class VoceCalendario(Forma):
     quando: Literal["passato", "in_corso", "futuro"]
     data: DataLetta
     data_fine: DataLetta | None
+    esito: EsitoRoutine = forse("D695: com'è andato un blocco di routine vissuto, se chi guarda lo sa")
 
 
 class LetturaCalendario(Forma):

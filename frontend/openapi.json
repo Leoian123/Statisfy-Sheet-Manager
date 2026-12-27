@@ -23173,6 +23173,161 @@
      "creatura_id"
     ]
    },
+   "EsitoRoutine": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "giri": {
+      "type": "integer"
+     },
+     "vissuto_s": {
+      "type": "integer"
+     },
+     "contesto": {
+      "$ref": "#/components/schemas/Breve"
+     },
+     "usi": {
+      "items": {
+       "$ref": "#/components/schemas/EsitoRoutineUso"
+      },
+      "type": "array"
+     },
+     "risorse": {
+      "items": {
+       "$ref": "#/components/schemas/EsitoRoutineRisorsa"
+      },
+      "type": "array"
+     },
+     "stop": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EsitoRoutineStop"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "la condizione che l'ha fermata"
+     },
+     "avvisi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "description": "solo al giocatore del PG e al Master"
+     },
+     "progresso": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EsitoRoutineProgresso"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "solo al giocatore del PG e al Master: la richiesta di progresso"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "giri",
+     "vissuto_s",
+     "contesto",
+     "usi",
+     "risorse",
+     "stop"
+    ],
+    "description": "D695: com'è andato un blocco di routine"
+   },
+   "EsitoRoutineProgresso": {
+    "properties": {
+     "richiesta_id": {
+      "type": "integer"
+     },
+     "stato": {
+      "type": "string",
+      "enum": [
+       "in_attesa",
+       "dato",
+       "rifiutato"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "richiesta_id",
+     "stato"
+    ]
+   },
+   "EsitoRoutineRisorsa": {
+    "properties": {
+     "risorsa_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "spesa": {
+      "type": "number",
+      "description": "quanto ne hanno speso le abilità"
+     },
+     "prima": {
+      "type": "number"
+     },
+     "dopo": {
+      "type": "number",
+      "description": "alla fine dei passi, con ciò che ha ripreso col tempo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "risorsa_id",
+     "nome",
+     "spesa",
+     "prima",
+     "dopo"
+    ]
+   },
+   "EsitoRoutineStop": {
+    "properties": {
+     "risorsa_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "sotto_pct": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "risorsa_id",
+     "nome",
+     "sotto_pct"
+    ]
+   },
+   "EsitoRoutineUso": {
+    "properties": {
+     "abilita_id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "volte": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "abilita_id",
+     "nome",
+     "volte"
+    ]
+   },
    "EsitoScheda": {
     "properties": {
      "character": {
@@ -44976,6 +45131,10 @@
      },
      "nome": {
       "type": "string"
+     },
+     "esiti": {
+      "type": "boolean",
+      "description": "D695: una routine, di cui si può sapere anche com'è andata (grado intero)"
      }
     },
     "type": "object",
@@ -53481,6 +53640,10 @@
         "type": "null"
        }
       ]
+     },
+     "esito": {
+      "$ref": "#/components/schemas/EsitoRoutine",
+      "description": "D695: com'è andato un blocco di routine vissuto, se chi guarda lo sa"
      }
     },
     "type": "object",
