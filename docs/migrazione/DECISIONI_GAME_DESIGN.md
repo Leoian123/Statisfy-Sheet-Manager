@@ -3671,6 +3671,7 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 > **Precisata da D699.** Un manuale insegna fino a un grado, poi è finito.
 > **Precisata da D702.** Per un libro il rendimento cala con quanto gli resta da insegnare, non con le ripetizioni.
 > **Precisata da D703.** Chi cade durante una routine resta a terra a quell'ora.
+> **Precisata da D706.** Una specie ripetuta rende meno per la differenza di livello, non per quante se ne sono vinte.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -7463,3 +7464,23 @@ sistema». Realizza la prima parte di D677.
 - Restano allo studio dei materiali: condizioni, veleni, leghe perfette, e gli inneschi del crafting (D677, D678).
 
 ---
+
+## D706 — Le prede nelle routine
+
+L'autore (27/12), sulle sei domande delle prede ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §8): «1. dipende dal terreno di caccia 2. proposta ok, direi priorità di mosse
+3. Vai 4. ci sta, non tutti fungono 5. No, si riprende dallo scontro a metà 6. Dovrebbe essere lo scaling del livello a renderla obsoleta, inoltre c'è la possibilità che
+dopo tot farm ne appaia uno migliore con stats migliori come per lo scaling di rarità». Precisa D381.
+
+- **Quanto passa fra una preda e l'altra lo dice il terreno di caccia**, non la routine.
+- **Le mosse di una specie hanno una priorità.** Nel suo turno la preda usa quella con la priorità più alta fra le mosse pronte che può pagare; a parità, quella
+  che ferirebbe di più. Se non ne ha, l'attacco base.
+- **Se l'abilità del passo non è pronta o il PG non può pagarla**, il PG usa l'attacco base.
+- **Una specie può dire sotto quanta vita fugge.** Non tutte fuggono: se non è scritto, combatte fino alla fine. Chi fugge non lascia EXP né bottino.
+- **«Fermati se…» non fa uscire da un combattimento cominciato**: lo scontro si riprende da dov'era.
+- **Una preda diventa inutile perché il PG sale di livello** (D408), non perché ne ha già vinte tante: nessun conto a parte.
+- **A forza di cacciare può comparirne una migliore**, con statistiche più alte come quelle di una rarità superiore.
+
+*Da precisare con l'autore:* come è fatto un terreno di caccia, come si riprende lo scontro, che cosa succede quando compare la preda migliore.
+
+---
+

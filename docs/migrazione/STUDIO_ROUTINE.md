@@ -213,7 +213,7 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
   il suo grado; chi cade resta a terra a quell'ora, il salto si ferma e il Master riceve un avviso. Scelte 6042–6048. Restano le trappole messe
   su una copia sola (D661) e R-4.
 
-## 8. Le prede (R-4): domande per l'autore (27/12) — aperte
+## 8. Le prede (R-4): domande per l'autore (27/12) — risposte in D706, tre da precisare (§9)
 
 Già deciso, e non si richiede: una preda alla volta, esemplare vero della sua specie al livello scritto nella routine, dadi del server,
 EXP e bottino quando è sconfitta, risorse che restano spese (D381, D390); la preda usa le abilità della sua specie (D400, D546) e lascia ciò
@@ -237,3 +237,14 @@ I numeri qui sotto sono valori di partenza che il Master cambia (D26).
    prede vinte al tavolo danno EXP piena e non contano.
 
 Fuori da R-4: i branchi, e il famiglio o i compagni che cacciano insieme al PG.
+
+## 9. Le prede: tre punti da precisare (27/12) — aperti
+
+1. **Il terreno di caccia.** *Proposta:* è un luogo del mondo, come quelli che ci sono già, con l'elenco di ciò che ci vive: la specie, da che livello a che
+   livello, ogni quanto se ne trova una. La routine sceglie il luogo e la specie; livello e tempo vengono da lì (completa D390, che faceva
+   scrivere il livello alla routine finché non c'era un luogo). *Pezzo:* un elenco nuovo sul luogo, e il luogo sul passo.
+2. **«Si riprende dallo scontro a metà».** *Letta così:* il salto si ferma a quell'ora e lo scontro si apre al tavolo com'era, con la vita, gli status e
+   le ricariche di tutti e due. *Altra lettura:* il PG riposa, e nel blocco dopo ritrova la stessa preda ferita.
+3. **La preda migliore.** *Proposta:* stessa specie e stesso livello, una rarità in più, quindi statistiche ed EXP più alte. La probabilità cresce a ogni preda
+   vinta di quella specie in quel terreno, e riparte da zero quando compare. Il salto si ferma e lo scontro si gioca al tavolo. *Alternativa:* la
+   routine la combatte da sola come le altre. *Pezzo:* la rarità scritta sull'esemplare, oggi solo sulla specie.

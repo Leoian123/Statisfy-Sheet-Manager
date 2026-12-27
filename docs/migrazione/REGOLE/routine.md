@@ -71,11 +71,13 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 
 ## Non deciso
 
-- **Quanto cala il rendimento di una specie di preda ripetuta** (D381): la regola c'è, i numeri no. Si decide con R-4.
-- **Che cosa fa la preda nel suo turno** (R-4).
+- **Come è fatto un terreno di caccia**, che dice quanto passa fra una preda e l'altra (D706, R-4).
+- **Come si riprende uno scontro lasciato a metà** da «Fermati se…» (D706, R-4).
+- **Che cosa succede quando compare una preda migliore**, e ogni quanto (D706, R-4).
 
 ## Da fare nel programma
 
+- **I combattimenti con le prede** (D706, R-4): le mosse con la priorità, l'attacco base di riserva, la specie che fugge. Oggi il passo salta con un avviso.
 - **Le trappole messe da qualcuno su una copia sola** (D703): aspettano gli status sugli oggetti (D661).
 - **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.
 - Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.
