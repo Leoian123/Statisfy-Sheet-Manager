@@ -313,8 +313,8 @@ Le percentuali qui sotto sono calcolate prima di D687, quando sotto i 3 punti la
   precisione), «filo più sottile» può lasciarla fragile **[I]**. Toglierlo è un altro lavoro, e l'oggetto
   risale di un gradino **[A]**, fino alla qualità che aveva prima del difetto **[A]** (D665).
 - **Lavorare fa crescere il mestiere come una routine [A]**: il programma conta i lavori e propone il progresso, il Master
-  lo accetta in blocco (D66, D381). Vale quindi anche il rendimento decrescente delle routine, contato sulla fonte: qui
-  la fonte è la ricetta o il tipo di opera **[A]** (D666). Mille chiodi insegnano sempre meno; cambiare opera lo ripristina.
+  lo accetta in blocco (D66, D381). Si impara secondo la fatica, quasi tutto nella promessa e un poco nel mestiere **[A]** (D712).
+  La promessa si esaurisce: mille chiodi insegnano sempre meno (D666), cambiare promessa fa tornare a imparare.
 - **La ricetta insegna quanto un solo passaggio; a mano insegna ogni passaggio [A]** (ALGORITMI, A17).
 - **Un oggetto può portare scritto «si dona, non si vende» [A]**: il vincolo di cessione, un pezzo nuovo. Blocca la vendita
   e il baratto, lascia passare il dono; lo mette il Master o l'opera **[A]** (D666).

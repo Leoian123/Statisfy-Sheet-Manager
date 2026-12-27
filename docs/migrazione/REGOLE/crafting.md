@@ -51,7 +51,8 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 ## Tempo, fatica e maestria
 
 - **Ogni promessa ha il suo grado**, personaggio per personaggio: è una skill come le altre, si riceve al I riuscendo nel pezzo e la alza il Master (D66, D696). — test: `test_maestria.py::test_every_promise_has_its_own_grade`
-- **Il grado divide tempo e fatica**: al X un decimo. Non rende il lavoro più facile né l'oggetto più forte (D659, D696). — test: `test_maestria.py::test_grade_x_takes_a_tenth_of_the_time`
+- **Il grado divide tempo e fatica**: al X un decimo. Non rende il lavoro più facile (D659, D696). — test: `test_maestria.py::test_grade_x_takes_a_tenth_of_the_time`
+- **Il grado rende anche la promessa più forte**: +5% per ogni grado sopra il I, senza alzare difficoltà e fatica (D712). — test: `test_maestria.py::test_a_master_of_the_promise_gets_more_out_of_it`
 - Li scontano anche abilità, talenti, status ed equipaggiamento, con **Velocità nel lavoro** e **Tenuta nel lavoro**; la statistica del pezzo dà velocità (D696). — test: `test_maestria.py::test_tools_save_time_and_tiredness_apart`
 - Chi è più veloce che resistente finisce prima la giornata, e il mattino arriva lo stesso (D696). — test: `test_maestria.py::test_a_fast_worker_still_waits_for_the_morning`
 
@@ -106,8 +107,21 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Farne una ricetta** è una richiesta: la fa chi ha già concluso quel progetto a mano. Il Master dice grado, classe e qualità; il programma propone il grado, mai sopra quello di chi la inventa (D644). — test: `test_richieste_lavoro.py::test_a_creation_becomes_a_recipe_when_the_master_agrees`, `test_richieste_lavoro.py::test_the_starting_grade_never_shuts_out_who_made_it`
 - Una ricetta **si vende e si insegna con un'offerta**, a un PG o a un PNG, senza il Master: chi la dà la sa ancora, chi la riceve la può insegnare a sua volta (D691). — test: `test_richieste_lavoro.py::test_a_recipe_is_sold_with_an_offer_and_can_be_passed_on`, `test_richieste_lavoro.py::test_who_no_longer_knows_a_recipe_cannot_deliver_it`
 
+## Che cosa insegna un lavoro
+
+- Si impara secondo la **fatica** che ci si mette: quasi tutto va alla promessa, un poco al mestiere (D712, A17). — test: `test_crescita_lavoro.py::test_a_promise_gives_most_to_itself_and_less_and_less`
+- Il programma propone i punti e il Master li dà. Per ogni personaggio c'è **una sola richiesta aperta**, a cui si aggiungono i lavori finiti (D66, D712). — test: `test_crescita_lavoro.py::test_a_work_proposes_what_it_taught_and_the_master_gives_it`, `test_crescita_lavoro.py::test_works_gather_in_one_request_until_the_master_decides`
+- Una promessa **si esaurisce**: più la si padroneggia meno insegna, e al X niente, nemmeno al mestiere. Una promessa diversa insegna di nuovo tutto (D666, D712). — test: `test_crescita_lavoro.py::test_a_promise_runs_dry_and_a_new_one_teaches_again`
+- Ciò che attende il Master conta come già imparato (D712-T). — test: `test_crescita_lavoro.py::test_waiting_for_the_master_does_not_teach_more`
+- La prima volta che una promessa riesce a mano, il **mestiere** impara di più (D712). — test: `test_crescita_lavoro.py::test_works_gather_in_one_request_until_the_master_decides`
+- Anche un pezzo che si rompe insegna; se quella promessa non è mai riuscita, impara solo il mestiere (D712, D712-T). — test: `test_crescita_lavoro.py::test_a_piece_that_breaks_teaches_the_trade_but_no_promise_never_mastered`
+- Il **bottone** insegna quanto un passaggio solo (D644, D652). — test: `test_crescita_lavoro.py::test_the_button_teaches_like_a_single_pass`
+- Un mestiere al X vuole **almeno un anno e mezzo** di gioco, lavorando ogni giorno (D712). — test: `test_crescita_lavoro.py::test_a_trade_takes_at_least_a_year_and_a_half_even_for_who_tires_least`
+
 ## Non deciso
 
+- **Se la fatica di ogni passaggio si scrive** quando la si spende. Oggi si conta a lavoro finito, con i mezzi di quel momento (D712-T).
+- **Se tentare basta** per avere un grado in una promessa. Oggi bisogna riuscirci (D712-T).
 - **Se si può insegnare un pezzo solo**, senza la ricetta intera. Oggi con un'offerta passa solo la ricetta di un progetto (D691-T).
 - **Chi fissa i numeri di una ricetta scritta dal Master.** Oggi il primo che preme il bottone; poi ogni copia è uguale (D688-T).
 - **Se la forza si somma anche a quella che l'oggetto ha già**, quando lo si rielabora, e fra due pezzi sulla stessa statistica. Oggi con l'oggetto di prima
@@ -121,7 +135,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 - **Le versioni** di una ricetta (D671) e lo scomporre (D665).
 - **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
-- **Quanto insegna un lavoro** (D670, A17), gli **influssi** (D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
+- Gli **influssi** (D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).
 
 ## Regole senza test

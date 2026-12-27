@@ -40,10 +40,15 @@ import { ModuloArtigiano, type BozzaArtigiano } from "./lavoro/ModuloArtigiano";
 import { bozzaRoutine, corpoRoutine, testoFonti, type BozzaRoutine, type ContenutoRoutine } from "../lib/routine";
 import { ModuloRoutine, RigheRoutine, useScelteRoutine } from "./routine/ModuloRoutine";
 
-/** D541: il contenuto di una richiesta «progresso_routine» (app/recupero.py, ContenutoProgresso). */
-type ContenutoProgresso = { pg_id: number; da: number; a: number;
+/** D541, D712: il contenuto di una richiesta «progresso_routine» (app/progresso_proposto.py, ContenutoProgresso); `lavori` = i lavori
+    da artigiano da cui viene, vuoto = le routine di un salto. */
+type ContenutoProgresso = { pg_id: number; da: number; a: number; lavori?: number[];
   righe: { istanza_id: number; abilita_id: number; nome?: string; usi: number; punti: number | null;
     fonti?: { oggetto_id: number; nome: string; grado_max: number | null; capito?: number | null }[] }[] };
+
+/** Quanto si è usata un'abilità: i passaggi di un lavoro, o le volte in una routine. */
+const quantoUsata = (c: Pick<ContenutoProgresso, "lavori">, n: number) =>
+  c.lavori?.length ? `${n} ${n === 1 ? "passaggio" : "passaggi"}` : n === 1 ? "usata una volta" : `usata ${n} volte`;
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 
@@ -61,7 +66,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   // D515 (blocco 3): un ramo d'abilità proposto per una fonte si legge e si ritocca come un modulo, con i nomi accanto agli id
   const ramo = tipo === "ramo";
   const combinazione = tipo === "combinazione_status";
-  // D541: il progresso che le routine di un salto a forfait propongono; il Master scrive i punti di ogni abilità
+  // D541, D712: il progresso che le routine di un salto o i lavori da artigiano propongono; il Master scrive i punti di ogni abilità
   const progresso = tipo === "progresso_routine";
   // D381: il modello di una routine; il Master lo ritocca con lo stesso modulo della pagina Routine
   const routine = tipo === "routine";
@@ -265,7 +270,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {combinazione && <RigheCombinazione c={(t.contenuto ?? {}) as unknown as ContenutoCombinazione} cat={statusCat} />}
         {progresso && ((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.map((x) => (
-          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}{x.punti != null ? ` · ${x.punti.toLocaleString("it-IT")} punti` : ""}</span>
+          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> {quantoUsata((t.contenuto ?? {}) as unknown as ContenutoProgresso, x.usi)}{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}{x.punti != null ? ` · ${x.punti.toLocaleString("it-IT")} punti` : ""}</span>
         ))}
         {routine && <RigheRoutine c={t.contenuto as unknown as ContenutoRoutine} scelte={scelteRt} />}
         {improvvisato && defImp && <>
@@ -366,7 +371,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
           {modifica && progresso && moduloP && (
             <div className="stack rq-dec-mod">
               {moduloP.righe.map((x, i) => (
-                <div key={x.istanza_id} className="field"><label className="label" htmlFor={`rq-dec-p${i}`}>{x.nome || "Abilità"} ({x.usi} usi{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}): punti di progresso</label>
+                <div key={x.istanza_id} className="field"><label className="label" htmlFor={`rq-dec-p${i}`}>{x.nome || "Abilità"} ({quantoUsata(moduloP, x.usi)}{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}): punti di progresso</label>
                   <input className="input num" id={`rq-dec-p${i}`} type="number" min={0} step="any" value={x.punti ?? ""}
                     onChange={(e) => { const v = e.target.value.trim().replace(",", "."); const n = v === "" ? null : Number(v);
                       setModuloP({ ...moduloP, righe: moduloP.righe.map((y, j) => j === i ? { ...y, punti: n != null && Number.isFinite(n) ? n : y.punti } : y) }); }} /></div>

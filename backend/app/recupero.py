@@ -38,6 +38,7 @@ from . import oggetto_insegna as OI
 from . import pg_abilita as PA
 from . import portatore as PT
 from . import portatore_motore as PM
+from . import progresso_proposto as PP
 from . import routine as R
 from . import routine_esiti as RE
 from . import status as STATUS
@@ -47,8 +48,6 @@ from . import uso as USO
 from .models import Character, CreaturaIstanza, Npc, PgAbilita, Routine, Ticket, User
 
 TIPO = "recupero"
-TIPO_PROGRESSO = "progresso_routine"
-PUNTI_MAX = 1000.0
 
 
 class RecuperoNonValido(ValueError):
@@ -60,36 +59,6 @@ class ContenutoRecupero(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pg_id: int
     fino_a: int = Field(ge=0)
-
-
-class FonteProgresso(BaseModel):
-    """L'oggetto con cui la routine ha usato l'abilità, fino a che grado la insegna (D699) e quanta parte ne capisce il PG,
-    in percentuale (D702); vuoto = l'oggetto non lo dice."""
-    model_config = ConfigDict(extra="forbid")
-    oggetto_id: int
-    nome: str = Field("", max_length=200)  # solo per mostrarlo (D1)
-    grado_max: int | None = None
-    capito: int | None = None
-
-
-class RigaProgresso(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    istanza_id: int
-    abilita_id: int
-    nome: str = Field("", max_length=200)  # solo per mostrarla (D1): vale l'id
-    usi: int = Field(ge=1)
-    fonti: list[FonteProgresso] = Field(default_factory=list, max_length=100)
-    punti: float | None = Field(None, ge=0, le=PUNTI_MAX)
-
-
-class ContenutoProgresso(BaseModel):
-    """Il progresso che le routine del salto propongono: per ogni abilità le volte che il PG l'ha usata. I punti di ciò che ha
-    studiato li propone il programma (D702); il Master li cambia, scrive gli altri e accetta in blocco."""
-    model_config = ConfigDict(extra="forbid")
-    pg_id: int
-    da: int
-    a: int
-    righe: list[RigaProgresso] = Field(min_length=1, max_length=200)
 
 
 def _durata(s: int) -> str:
@@ -657,13 +626,13 @@ def _proponi_progresso(db: Session, user: User, pg: Character, da: int, a: int, 
                              "capito": round(c * 100) if c is not None else None})
             proposti.append(ST.punti(db, pg, o, r.abilita_id, secondi) or 0.0)
         righe.append({"istanza_id": iid, "abilita_id": r.abilita_id, "nome": catalogo.nome(db, r.abilita_id) or "",
-                      "usi": int(volte), "punti": min(PUNTI_MAX, round(sum(proposti), 2)) or None, "fonti": studiati})
+                      "usi": int(volte), "punti": min(PP.PUNTI_MAX, round(sum(proposti), 2)) or None, "fonti": studiati})
     elenco = "; ".join(f"«{x['nome'] or 'abilità'}» {x['usi']} volte" for x in righe)
     testo = (f"Nel recupero di {pg.name} ({_durata(a - da)}) le routine hanno usato: {elenco}. "
              + ("I punti scritti sono una proposta, da quanto ha capito di ciò che ha studiato (D702): accettali così, o con "
                 "«Accetta con modifiche» cambiali e scrivi quelli che mancano." if any(x["punti"] for x in righe) else
                 "Scrivi i punti di progresso di ciascuna (accetta con modifiche) e accetta tutto insieme (D66, D381)."))
-    return decisioni.proponi(db, TIPO_PROGRESSO, {"pg_id": pg.id, "da": da, "a": a, "righe": righe},
+    return decisioni.proponi(db, PP.TIPO, {"pg_id": pg.id, "da": da, "a": a, "righe": righe},
                              autore_tipo="sistema", autore_id=user.id, titolo=f"Progresso dalle routine: {pg.name}",
                              testo=testo[:5000], char_id=pg.id, destinatario_id=pg.owner_id)
 
@@ -685,21 +654,4 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoRecupero) -> dict:
         raise decisioni.DecisioneNonValida(str(e)) from None
 
 
-def _esegui_progresso(db: Session, tk: Ticket, c: ContenutoProgresso) -> dict:
-    date = [x for x in c.righe if x.punti]
-    if not date:
-        raise decisioni.DecisioneNonValida("Scrivi i punti di almeno un'abilità, o rifiuta la richiesta.")
-    out = []
-    for x in date:
-        r = db.get(PgAbilita, x.istanza_id)
-        if r is None or r.pg_id != c.pg_id or r.abilita_id != x.abilita_id:
-            raise decisioni.DecisioneNonValida("Un'abilità della richiesta non è più del personaggio.")
-        try:
-            out.append(PA.avanza(db, r, x.punti))
-        except PA.IstanzaNonValida as e:
-            raise decisioni.DecisioneNonValida(str(e)) from None
-    return {"avanzamenti": out}
-
-
 decisioni.registra(TIPO, ContenutoRecupero, _esegui)
-decisioni.registra(TIPO_PROGRESSO, ContenutoProgresso, _esegui_progresso)

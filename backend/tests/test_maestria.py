@@ -9,6 +9,7 @@ from app.models import Abilita, Conoscenza, Opera, Pezzo, PgAbilita
 from test_lavoro import CAT, LAV, banco, caso, fa, finito, rarita, regge  # noqa: F401 (le fixture)
 from test_oggetti_b import passiva
 from test_passo7b import dai
+from test_richieste_lavoro import RL, proposta
 
 
 def maestria_di(pezzo: int) -> int:
@@ -58,6 +59,39 @@ def test_grade_x_takes_a_tenth_of_the_time(client, master, banco, caso):
         assert ora["fatica"] == pytest.approx(uno["fatica"] / g, abs=0.01)
         assert ora["secondi"] == pytest.approx(uno["secondi"] / g, abs=1)
         assert ora["riesce"] == uno["riesce"] and ora["difficolta"] == uno["difficolta"]  # non rende più facile
+
+
+def test_a_master_of_the_promise_gets_more_out_of_it(client, master, banco, caso):
+    """D712: più forte, non più difficile né più faticoso; e solo in quella promessa."""
+    p, altra = banco.pezzo(), banco.pezzo("Filo che non cede")
+    pr = banco.progetto(p, altra)
+    lav = finito(banco, caso, pr, p, altra)
+    prima = {x["pezzo_id"]: x["potenza"] for x in lav["proposta"]["pezzi"]}
+    banco.azione(lav["id"], "concludi")
+    x = banco.apri(pr)
+    uno = {s["pezzo_id"]: s for s in x["stima"]["promesse"]}
+    assert uno[p]["rende"] == uno[p]["forza"]  # al grado I non cambia niente
+    grado(client, master, istanza(p, banco.pid), 10)
+    s = fa(client, master, "get", f"{LAV}/{x['id']}")["stima"]
+    ora = {y["pezzo_id"]: y for y in s["promesse"]}
+    per = 1 + 9 * rules.regola("lavoro_maestria_forza") / 100
+    assert C.resa(10) == per > 1
+    assert ora[p]["rende"] == pytest.approx(uno[p]["rende"] * per, abs=0.1) and ora[altra] == uno[altra]
+    assert {k: ora[p][k] for k in ("forza", "difficolta", "riesce")} == {k: uno[p][k] for k in ("forza", "difficolta", "riesce")}
+    assert s["forza"] == pytest.approx(ora[p]["rende"] + ora[altra]["rende"], abs=0.1)
+    banco.azione(x["id"], "annulla")
+    dopo = {y["pezzo_id"]: y["potenza"] for y in finito(banco, caso, pr, p, altra)["proposta"]["pezzi"]}
+    assert dopo[p] == pytest.approx(prima[p] * per, abs=0.2) and dopo[altra] == prima[altra]
+
+
+def test_a_draft_knows_the_mastery_of_a_promise_already_made(client, master, banco, caso):
+    p = banco.pezzo()
+    lav = finito(banco, caso, banco.progetto(p), p)
+    banco.azione(lav["id"], "concludi")
+    grado(client, master, istanza(p, banco.pid), 5)
+    corpo = {**proposta(client, master, banco), "pezzi": [{"pezzo_id": p}]}
+    (s,) = fa(client, master, "post", f"{RL}/stima", **corpo)["promesse"]
+    assert s["rende"] == pytest.approx(s["forza"] * C.resa(5), abs=0.1) and s["rende"] > s["forza"]
 
 
 def test_every_promise_has_its_own_grade(client, master, banco, caso):

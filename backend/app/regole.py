@@ -548,6 +548,17 @@ LAVORO: dict[str, tuple] = {
                             "Quante volte danno, durabilità, punti ed effetto d'uso crescono da una rarità alla successiva (A8, A22, A33)"),
     "lavoro_danno_per_punto": (6.0, 0.01, 1e6, "Lavoro: danno che vale un punto",
                                "Quanto danno vale un punto a una statistica (A10)"),
+    "lavoro_maestria_forza": (5.0, 0.0, 1000.0, "Lavoro: forza per grado di maestria",
+                              "Quanto rende di più una promessa, in percentuale, per ogni grado sopra il I di chi la fa. Non la rende più "
+                              "difficile né più faticosa (A7)"),
+    "lavoro_impara_fatica": (0.9, 0.0, 1000.0, "Lavoro: quanto insegna la fatica",
+                             "Quanti punti di progresso si propongono per ogni punto di fatica, a chi fa una promessa che è tutta da "
+                             "imparare (A17)"),
+    "lavoro_impara_mestiere": (10.0, 0.0, 100.0, "Lavoro: quanto va al mestiere",
+                               "Che parte di ciò che si impara va al mestiere, in percentuale; il resto va alla promessa (A17)"),
+    "lavoro_impara_nuovo": (50.0, 0.0, 1e4, "Lavoro: premio per una promessa nuova",
+                            "Quanto impara in più il mestiere, in percentuale, dal lavoro in cui riesce una promessa mai riuscita "
+                            "prima con le proprie mani (A17)"),
 }
 
 # D702 (A35): quanto si impara studiando. (seme, minimo, massimo, nome, descrizione)

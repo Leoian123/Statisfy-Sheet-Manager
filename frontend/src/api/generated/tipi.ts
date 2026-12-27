@@ -6600,6 +6600,8 @@ export interface components {
             forza: number | null;
             /** @description tutta quella che chi lavora sa dare */
             massima: number | null;
+            /** @description quella che ne esce a qualità di base, con la maestria di chi lavora (D712) */
+            rende: number | null;
             /** @description la forza oltre cui chi lavora non vuole andare; vuoto = nessun freno */
             tetto: number | null;
             /** @description la sua forza viene da chi lavora */

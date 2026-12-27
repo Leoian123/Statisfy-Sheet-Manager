@@ -39852,6 +39852,17 @@
       ],
       "description": "tutta quella che chi lavora sa dare"
      },
+     "rende": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "quella che ne esce a qualità di base, con la maestria di chi lavora (D712)"
+     },
      "tetto": {
       "anyOf": [
        {
@@ -39896,6 +39907,7 @@
      "manca",
      "forza",
      "massima",
+     "rende",
      "tetto",
      "si_abbassa",
      "difficolta",

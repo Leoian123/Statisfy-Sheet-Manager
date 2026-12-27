@@ -723,3 +723,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D709 | Andare a caccia costa il viaggio | [game design](DECISIONI_GAME_DESIGN.md) + D709-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D710 | I branchi nascono dal terreno di caccia | [game design](DECISIONI_GAME_DESIGN.md) + D710-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D711 | A caccia con i pet e con i compagni | [game design](DECISIONI_GAME_DESIGN.md) + D711-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D712 | Lavorando si impara: la promessa in profondità, il mestiere in larghezza | [game design](DECISIONI_GAME_DESIGN.md) + D712-T ([tecniche](DECISIONI_TECNICHE.md)) |

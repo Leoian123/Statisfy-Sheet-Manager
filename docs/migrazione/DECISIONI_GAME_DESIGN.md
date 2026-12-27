@@ -6804,6 +6804,8 @@ L'autore (24/12): «meglio attenerci ai classici».
 
 ## D652 — Lavorare fa crescere il mestiere come una routine
 
+> **Precisata da D712.** Che cosa cresce, quanto, e in quanto tempo.
+>
 > **Precisata da D666.** Anche scomporre fa crescere; ripetere lo stesso lavoro insegna sempre meno.
 
 - Vale D381: i lavori si contano, e il progresso è una proposta che il Master accetta (D66).
@@ -7001,6 +7003,8 @@ L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D645, D647 e D648.
 ## D666 — Che cosa resta dopo un lavoro
 
 > **Precisata da D670.** Un pezzo risolto ha già la sua ricetta.
+>
+> **Precisata da D712.** Ripetere insegna meno perché la promessa si esaurisce: non c'è un conto delle ripetizioni.
 
 L'autore (24/12), rileggendo le ipotesi del flusso. Precisa D644, D645, D650, D652, D653 e D665.
 
@@ -7344,6 +7348,8 @@ simmetrica la nozione e noi vogliamo che sapere il ritmo di progressione di un a
 
 ## D696 — Di una singola promessa si diventa maestri
 
+> **Precisata da D712.** La maestria cresce lavorando, secondo la fatica, e rende anche l'oggetto più forte.
+
 L'autore (27/12): «Immagina la promesse al pari di un'abilità». Alla domanda se vale per la famiglia o per la promessa sola: «Il singolo
 passaggio. […] se qualcuno vuole giocarsi il fabbro leggendario di katane che forgia solo quello, dobbiamo permettergli di distinguersi senza
 generalizzare. […] Ciò che al livello I lo fai in tot tempo(t) al livello X lo fai in 1/10*t». Precisa D66, D668 e D670.
@@ -7583,3 +7589,21 @@ deciso dalle impostazioni di party per chi è coinvolto nella caccia». Precisa 
 - **L'EXP si divide come dicono le impostazioni del party**, fra chi partecipa alla caccia.
 
 ---
+
+## D712 — Lavorando si impara: la promessa in profondità, il mestiere in larghezza
+
+L'autore (27/12): «Immagina la progressione del crafting come se su un asse cartesiano avessimo diversi grafici di progressione. 1. Il grafico di progressione del mestiere
+a tutto tondo o anche orizzontalità 2. I grafici di progressione delle singole promesse, quindi dei singoli passaggi, detto anche verticalità». E: «L'orizzontalità si fa con la
+pratica, con l'esaustivo esercizio del mestiere e l'accumulo di competenze specifiche e trasversali che ti rendono più completo. L'innovazione è un plus certo, ma impatta in
+maniera generalizzata. La verticalità invece si fa con la competenza di un singolo processo fino all'esaustività del singolo componente». Che cosa cresce: «Mestiere in minima
+parte e promessa in parte maggiore». I tempi: «un mestiere ad X dovrebbe volere almeno un anno e mezzo di gioco». E chiesto se un maestro di una promessa fa anche oggetti più forti: «Sì, anche più forti». Precisa D652, D666
+e D696.
+
+- **Ciò che si paga sempre è il tempo.** Si impara secondo la fatica che ci si mette, qualunque cosa si faccia, anche quando il pezzo si rompe.
+- **Quasi tutto va alla promessa, un poco al mestiere.**
+- **Una promessa si esaurisce**: più la si padroneggia meno insegna, e al grado X non insegna più niente, nemmeno al mestiere.
+- **Il mestiere cresce portando avanti promesse diverse.** Chi fa solo katane diventa maestro di katane e resta un fabbro di basso grado; per fare lance ricomincia da ciò che non sa.
+- **Un maestro di una promessa la fa anche più forte**, non solo più in fretta: a parità di mestiere, la katana di chi ha fatto solo katane è la migliore.
+- **Riuscire in una promessa nuova premia il mestiere**, non la promessa.
+- **Un mestiere al X vuole almeno un anno e mezzo di gioco**, di lavoro tutti i giorni.
+- Il programma propone quanto, il Master lo dà (D66).

@@ -235,6 +235,7 @@ class PromessaStimata(Forma):
     manca: bool = campo("non si sa ancora con quale abilità o statistica si fa: non è contata")
     forza: float | None = campo("a qualità di base; vuota se la promessa non ne ha una")
     massima: float | None = campo("tutta quella che chi lavora sa dare")
+    rende: float | None = campo("quella che ne esce a qualità di base, con la maestria di chi lavora (D712)")
     tetto: float | None = campo("la forza oltre cui chi lavora non vuole andare; vuoto = nessun freno")
     si_abbassa: bool = campo("la sua forza viene da chi lavora")
     difficolta: float | None

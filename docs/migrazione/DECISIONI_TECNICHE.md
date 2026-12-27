@@ -4234,3 +4234,24 @@ Realizza **D708**; usa D6, D13, D645, D697, D705. Revisione `0173`: via `progett
 - **Lo sconto dei tentativi persi vale per lo stesso pezzo dello stesso progetto**: prima valeva alla stessa ambizione. **Il grado consigliato** di una ricetta guarda alla rarità di ciò
   che ne è uscito, ed è vuoto finché non ne è uscito niente. **Da confermare** tutt'e due; si cambiano in un punto.
 - **Una proposta mandata prima di D708** si legge ancora: la sua ambizione non conta più.
+
+---
+
+## D712-T — Il progresso dai lavori
+
+Realizza **D712**; usa D66, D88, D381, D541, D644, D696. Nessuna revisione: nessuna tabella e nessun tipo di richiesta nuovi. Formula: ALGORITMI, A17.
+
+- **È la stessa richiesta del progresso delle routine** (`progresso_routine`), con i lavori da cui viene. La scrive `app/progresso_proposto.py`, che la esegue per tutt'e due.
+- **Una sola aperta per personaggio**: i lavori finiti ci si aggiungono finché il Master non decide. Se i punti di un'abilità non ci stanno più se ne apre un'altra, e non se ne perde
+  nessuno.
+- **Nasce quando il lavoro è chiuso**: alla conferma del Master, col bottone, o quando si rompe l'oggetto che si rielaborava. Il bottone vale un passaggio per pezzo.
+- **Ciò che attende il Master conta come già imparato** nel calcolare quanto resta: aspettare non insegna di più.
+- **Una promessa mai riuscita non ha ancora un grado**: se il pezzo si rompe impara solo il mestiere. **Da confermare**: l'alternativa è dare il grado al primo tentativo.
+- **La fatica si conta a lavoro finito**, passaggi per il costo di quel momento: chi cambia attrezzi o grado a metà ha un conto un po' diverso da ciò che ha speso. **Da confermare**:
+  l'alternativa è scriverla su ogni passaggio, una colonna in più.
+- **Il premio della promessa nuova segue il lavoro fatto**, non è un numero fisso: così non accorcia i tempi. **Da confermare.**
+- **La maestria moltiplica ciò che esce, come la qualità** (`conti_lavoro.resa`): regola `lavoro_maestria_forza`, +5% per ogni grado sopra il I. La stima la conta nella rarità;
+  difficoltà e fatica no, o chi diventa maestro rischierebbe di più. **Da confermare**: l'alternativa è farla contare anche lì; si cambia in un punto.
+- **Una promessa con i numeri già scritti non cambia**, e nemmeno il posto di un'abilità (D697).
+- **Un PNG non riceve la proposta**: lo cresce il Master.
+- *Test.* `tests/test_crescita_lavoro.py`, `tests/test_maestria.py`.

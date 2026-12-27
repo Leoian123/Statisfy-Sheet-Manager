@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6072: il prossimo comincia da 6073; 6064 e 6065 sono presi da un lavoro parallelo), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6072: il prossimo comincia da 6073), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -152,6 +152,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6049–6052 | 4 | Attrezzi, bottega e materiali (D704, D705) (6049–6052) | [6049_attrezzi_bottega_e_materiali.md](6049_attrezzi_bottega_e_materiali.md) |
 | 6053–6060 | 8 | Le prede nelle routine (D706, D707) (6053–6060) | [6053_le_prede_nelle_routine.md](6053_le_prede_nelle_routine.md) |
 | 6061–6063 | 3 | L'ambizione è una stima (D708) (6061–6063) | [6061_l_ambizione_e_una_stima.md](6061_l_ambizione_e_una_stima.md) |
+| 6064–6065 | 2 | La crescita lavorando (D712) (6064–6065) | [6064_la_crescita_lavorando.md](6064_la_crescita_lavorando.md) |
 | 6066–6072 | 7 | Branchi, pet e compagni a caccia (D710, D711) (6066–6072) | [6066_branchi_pet_e_compagni.md](6066_branchi_pet_e_compagni.md) |
 
 ## I blocchi scritti solo nei file di passo

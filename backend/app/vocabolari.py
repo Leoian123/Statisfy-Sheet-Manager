@@ -38,7 +38,7 @@ REGOLE_PER_IL_CLIENT = (
     "morte_rinascita_sul_posto", "livello_aumento_automatico", "livello_punti_liberi",
     "tiro_sopra_critico", "tiro_sopra_supercritico", "tiro_sotto_critico", "tiro_sotto_supercritico",
     "iniziativa_dado", "resurrezione_vita", "legame_danno_diviso", "doma_vita_massima", "danno_cura_quota",
-    "skill_arma_precisione", "skill_arma_danno", "png_affinita_scala", regole.ESPONENTE_RARITA,
+    "skill_arma_precisione", "skill_arma_danno", "png_affinita_scala", "lavoro_maestria_forza", regole.ESPONENTE_RARITA,
     *(k for k in regole.REGOLE if k.startswith(("lavoro_legame_", "exp_", "difficolta_", "creatura_", "taglia_", "bottino_"))),
 )
 

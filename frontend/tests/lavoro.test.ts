@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LavoroIntero, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../src/api/lavoro.ts";
 import { ricetteDaDare } from "../src/lib/offerteDoni.ts";
-import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
+import { bozzaConcludi, bozzaPezzo, bozzaProgetto, bozzaProposta, bozzaRicetta, campiRicetta, corpoConcludi, corpoPezzo, corpoProgetto, corpoProposta, corpoRicetta, corpoStima, dettaglioStima, forzaScritta, testoMaestria, testoStima, nuoveUsate, promessaDa, promessaNuova, voceNuova, propostaDa, testoAccettata, copieMateriali, durataLavoro, mancano, mancanoAncora, nomeStato, potenzaDiPrima, primaGliAperti, sommaPotenze, tempoRicetta, testoPerche } from "../src/lib/lavoro.ts";
 import { activeSection, sections } from "../src/layout/nav.ts";
 
 const pezzo = {
@@ -159,14 +159,17 @@ test("ciò che il catalogo non ha si nomina nella proposta (D692)", () => {
 });
 
 test("l'ambizione si legge: una riga, il dettaglio, e quanta forza dare (D708)", () => {
-  const p = { pezzo_id: 1, nome: "Lama", manca: false, forza: 60, massima: 600, tetto: 60, si_abbassa: true, difficolta: 72, riesce: 80 };
+  const p = { pezzo_id: 1, nome: "Lama", manca: false, forza: 60, massima: 600, rende: 72, tetto: 60, si_abbassa: true, difficolta: 72, riesce: 80 };
   const s = { rarita_id: 2, rarita: "Non comune", forza: 60, riesce: 80, promesse: [p], si_cambia: true, incognite: [],
     materiali: [{ oggetto_id: 5, nome: "Ferro", quantita: 2, righe: ["Danno +1"] }] } as unknown as StimaLavoro;
   assert.equal(testoStima(s), "Non comune · riesce 80 volte su 100");
   assert.equal(testoStima({ ...s, promesse: [p, p] }), "Non comune · riescono tutte 80 volte su 100");
   assert.equal(testoStima({ ...s, rarita: null, riesce: null }), "nessuna rarità");
-  assert.equal(dettaglioStima(s), "Lama: 80 su 100, forza 60\nFerro × 2 porta Danno +1");
+  assert.equal(dettaglioStima(s), "Lama: 80 su 100, forza 72\nFerro × 2 porta Danno +1");
   assert.deepEqual(["", " ", "600", "900", "60,5", "0", "x"].map((v) => forzaScritta(v, 600)), [null, null, null, null, 60.5, undefined, undefined]);
+  // D712: chi è maestro di una promessa la rende più forte, e il tooltip lo dice con il numero del Master
+  assert.match(testoMaestria({ maestria: 10 }), /^Maestria X · tempo e fatica divisi per 10 · rende il 45% in più$/);
+  assert.equal(testoMaestria({ maestria: 1 }), "Maestria I");
   // mentre si compone i nomi possono mancare; il resto no
   const m = { ...bozzaProposta(null), promesse: [promessaNuova(), promessaDa("9")] };
   const c = corpoStima(m, 1);

@@ -4,11 +4,12 @@ import { esitoScelta, type SceltaOpere } from "./alPosto.ts";
 import type { CompatibilitaAbilita, LavoroEsito, LavoroIntero, PezzoAlBanco, PezzoDef, ProgettoDef, ScelteProposta, StimaLavoro } from "../api/lavoro.ts";
 import { numero, testoNumero } from "./catalogo.ts";
 import { n as nn } from "./format.ts";
-import { romano, voc } from "./vocabolari.ts";
+import { regola, romano, voc } from "./vocabolari.ts";
 
 /** D696: a che punto è chi lavora in una promessa. Il grado lo alza il Master: quante opere l'hanno fatta glielo dice qui. */
 export const testoMaestria = (p: { maestria: number; opere?: number }) =>
-  [`Maestria ${romano(p.maestria)}`, p.maestria > 1 ? `tempo e fatica divisi per ${p.maestria}` : "", p.opere ? `${p.opere} ${p.opere === 1 ? "opera fatta" : "opere fatte"}` : ""].filter(Boolean).join(" · ");
+  [`Maestria ${romano(p.maestria)}`, p.maestria > 1 ? `tempo e fatica divisi per ${p.maestria}` : "",
+    p.maestria > 1 && regola("lavoro_maestria_forza") > 0 ? `rende il ${nn((p.maestria - 1) * regola("lavoro_maestria_forza"))}% in più` : "", p.opere ? `${p.opere} ${p.opere === 1 ? "opera fatta" : "opere fatte"}` : ""].filter(Boolean).join(" · ");
 
 export type CosaPezzo = PezzoDef["effetti"][number]["cosa"];
 export interface RigaMateriale { oggetto_id: string; quantita: string }
@@ -236,7 +237,7 @@ export function testoStima(s: StimaLavoro): string {
 }
 /** Il resto, per il tooltip: ogni promessa, e che cosa portano i materiali che si conoscono. */
 export const dettaglioStima = (s: StimaLavoro): string => [
-  ...s.promesse.map((p) => (p.manca ? `${p.nome}: non si sa ancora come si fa` : `${p.nome}: ${p.riesce} su 100${p.forza != null ? `, forza ${nn(p.forza)}` : ""}`)),
+  ...s.promesse.map((p) => (p.manca ? `${p.nome}: non si sa ancora come si fa` : `${p.nome}: ${p.riesce} su 100${p.rende != null ? `, forza ${nn(p.rende)}` : ""}`)),
   ...s.materiali.map((x) => `${x.nome} × ${nn(x.quantita)} porta ${x.righe.join(", ")}`)].join("\n");
 
 /** La forza scritta a mano per una promessa: vuota, o tutta quella che sa dare, = nessun freno; `undefined` = non si legge. */

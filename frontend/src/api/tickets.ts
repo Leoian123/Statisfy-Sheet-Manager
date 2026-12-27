@@ -16,7 +16,7 @@ export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
   combinazione_status: "Combinazione di status", evoluzione: "Evoluzione di una skill", variante: "Variante",
   specializzazione: "Specializzazione di fine ciclo", voce_catalogo: "Voce del catalogo", miracolo: "Miracolo", class_up: "Cambio di classe",
   incantesimo: "Incantesimo", missione: "Missione proposta", evento: "Evento proposto", routine: "Routine",
-  ramo: "Ramo d'abilità", recupero: "Recupero a forfait", progresso_routine: "Progresso dalle routine",
+  ramo: "Ramo d'abilità", recupero: "Recupero a forfait", progresso_routine: "Progresso proposto",
   improvvisato: "Incantesimo improvvisato", passo_missione: "Passo di una missione fatto",
   pagamento: "Pagamento non avvenuto", lavoro: "Progetto da approvare", ricetta: "Ricetta da approvare",
 };

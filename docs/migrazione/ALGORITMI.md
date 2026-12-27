@@ -156,10 +156,12 @@ Quante volte su 100 una promessa sola riesce a mano, insistendo, per chi userà 
 
 ### A7. Potenza di una promessa
 
-`P = M × statistica × materiale × qualità`; la somma delle P di un'opera dà l'ambizione (A3) e la rarità (A11)
+`P = M × statistica × materiale × qualità × (1 + 0,05 × (grado nella promessa − 1))`; la somma delle P di un'opera dà l'ambizione (A3) e la rarità (A11)
 
 - Materiale, cioè quanto è potente (la lavorabilità sta in A21): comune × 1, buono × 1,5, raro × 3. Il dono di un talento non conta nell'ambizione **[I]**; alzare di una rarità
   vale × 5 **[I]**, ed è roba da talenti Unici in su **[A]**.
+- Che la maestria in quella promessa la renda più forte è **[A]** (D712); il 5% per grado **[I]**, regola `lavoro_maestria_forza`. Al X è × 1,45: il danno sale di circa il 17% (A8). Come la
+  qualità, conta in ciò che esce e nella rarità, non nella difficoltà (A3) né nella fatica (A26) **[I]**.
 - Una potenza per promessa, statistica senza tetto **[A]**; il prodotto **[I]**, sul modello dei miracoli (D67).
 - Esempio: M 6, statistica 250, capolavoro, materiale comune → 2.250.
 - Se cambia: A8, A9, A10, A11, e il giro dell'artigiano che indossa le sue opere.
@@ -253,10 +255,24 @@ Quante volte su 100 una promessa sola riesce a mano, insistendo, per chi userà 
 
 ### A17. Quanto insegna un lavoro
 
-`esperienza = 1 passaggio con la ricetta; tutti i passaggi fatti, a mano`, prima del rendimento decrescente delle routine (D381)
+`punti = fatica × 0,9 × (10 − grado nella promessa) ÷ 9`: il 90% alla promessa, il 10% al mestiere, che nel lavoro in cui una promessa
+riesce per la prima volta ne prende una volta e mezza
 
+- Che si impari secondo il tempo e la fatica, quasi tutto la promessa e un poco il mestiere, che la promessa si esaurisca e che una nuova premi il mestiere è
+  **[A]** (D712); i numeri **[I]**, regole `lavoro_impara_*`. La fatica è quella pagata, dopo gli sconti (A34): per questo né gli attrezzi né la maestria accorciano i giorni
+  qui sotto, solo la giornata più lunga di chi regge di più (A13). Nessun conto delle ripetizioni.
+- Giorni pieni di lavoro, senza il premio (un anno di gioco ne ha 360). «Largo» = 81 promesse portate al II, la strada più corta; «stretto» = 9 promesse portate al X.
+
+| Chi | Promessa al II | al V | al X | Mestiere al X, largo | stretto |
+|---|---|---|---|---|---|
+| Vitalità 10 (4 di fatica al giorno) | 31 | 151 | 786 | 2.500 | 7.072 |
+| Kelvin (12) | 10 | 50 | 262 | 833 | 2.358 |
+| Vitalità 1000 (17) | 8 | 36 | 184 | 588 | 1.664 |
+
+- **Almeno un anno e mezzo [A]** (D712), 540 giorni. Con un premio in ogni singolo lavoro, cioè solo promesse mai fatte, Kelvin ne impiega 555; solo chi ha Vitalità
+  1000 scenderebbe sotto, a 392.
 - La ricetta insegna quanto un solo passaggio **[A]**. «Ricetta» qui è il bottone: chi rifà a mano un'opera di cui ha la
-  ricetta impara da ogni passaggio, perché è un lavoro a mano **[A]** (D663). Il decrescente si conta sulla ricetta o sul tipo di opera **[A]** (D666).
+  ricetta impara da ogni passaggio, perché è un lavoro a mano **[A]** (D663).
 - `scomporre = 10 × 2^(gradino della rarità − 1) passaggi`: Comune 10, Raro 40, Leggendario 320, Divino 1.280. Che un capolavoro
   scomposto faccia fare un balzo è **[A]** (D666); la curva **[I]**. Un Leggendario vale circa un mese di lavoro a mano di chi ha
   Vitalità 100 (A13).
@@ -607,6 +623,8 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A7 | la maestria in una promessa la rende più forte (D712) |
+| 27/12/2026 | A17 | punti secondo la fatica, fra promessa e mestiere; la promessa si esaurisce; un anno e mezzo almeno per il X (D712) |
 | 27/12/2026 | A3, A7, A16, A26, A27 | l'ambizione si calcola dalla forza delle promesse, la difficoltà la segue, il limite non c'è più (D708) |
 | 27/12/2026 | A35 | nuova: quanto si impara studiando (D702) |
 | 27/12/2026 | A8, A22, A33, A21 | i pezzi sullo stesso numero sommano la potenza (D701); un pezzo può togliere una parte di un requisito (D700) |

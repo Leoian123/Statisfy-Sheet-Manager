@@ -205,6 +205,12 @@ def regge(vitalita: float) -> float:
                + _r("lavoro_giornata_raddoppio") * math.log2(max(vitalita, 1e-9) / rif))
 
 
+def insegna(fatica_: float, nuovo: float, prima_volta: bool) -> tuple[float, float]:
+    """A17: (punti alla promessa, punti al mestiere) per quella fatica. `nuovo` = quanta parte della promessa resta da imparare."""
+    tutto, quota = fatica_ * nuovo * _r("lavoro_impara_fatica"), _r("lavoro_impara_mestiere") / 100
+    return tutto * (1 - quota), tutto * quota * (1 + (_r("lavoro_impara_nuovo") / 100 if prima_volta else 0))
+
+
 def secondi(fatica_: float, regge_: float) -> int:
     """Quanto dura quella fatica: chi regge di più, nella stessa giornata fa di più."""
     return max(1, round(fatica_ / regge_ * _r("lavoro_giornata_ore") * 3600))
@@ -237,6 +243,11 @@ def velocita(percento: float, statistica: float) -> float:
 
 def potenza(m: float, statistica: float, qualita: float) -> float:
     return max(1.0, m) * max(0.0, statistica) * qualita
+
+
+def resa(grado: int) -> float:
+    """A7: per quanto si moltiplica la potenza di una promessa fatta da chi ne ha quel grado di maestria."""
+    return 1 + _r("lavoro_maestria_forza") / 100 * max(0, grado - 1)
 
 
 def _cresce(p: float) -> float:
