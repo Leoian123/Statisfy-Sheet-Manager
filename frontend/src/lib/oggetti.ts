@@ -63,6 +63,12 @@ export function occultaDa(modo: "tutti" | "lettura" | "nessuno", n: string): num
 export const testoOcculta = (s: { occulta?: number | null; vista?: boolean }): string =>
   s.occulta === 0 ? "lo vedono tutti" : `${s.occulta == null ? "non lo vede nessuno" : `se ne accorge chi ha Lettura ${s.occulta}`}${s.vista ? " · chi ce l'ha lo vede" : " · chi ce l'ha non lo sa"}`;
 
+/** «Veleno × 3»: quanti accumuli, se più d'uno. */
+export const nomeStatus = (s: { nome: string; stack: number }): string => (s.stack > 1 ? `${s.nome} × ${s.stack}` : s.nome);
+/** «18 / 30», «Rotto»: quanto regge ancora (D716); vuoto se non si consuma. */
+export const testoDurabilita = (x: Pick<IstanzaOggetto, "rotta" | "durabilita" | "durabilita_max">): string =>
+  x.rotta ? "Rotto: finché non lo si aggiusta non si usa e non dà niente" : x.durabilita == null ? "" : `${x.durabilita} / ${x.durabilita_max}`;
+
 export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): string {
   const req = requisitiMancantiTesto(x);
   return [
@@ -73,11 +79,11 @@ export function dettaglioIstanza(x: IstanzaOggetto, slot: SlotDef[] = []): strin
     req ? `Non si può equipaggiare: ${req}` : "",
     quotaRequisitiTesto(x),
     ...(x.concede ?? []).map((t) => `Dà: ${t}`),
-    ...(x.status ?? []).map((s) => `Ha sopra: ${s.nome}`),
+    ...(x.status ?? []).filter((s) => !s.usura).map((s) => `Ha sopra: ${nomeStatus(s)}`),
     x.uso ? `Uso: ${testoUso(x.uso)}` : "",
     x.peso != null ? `Peso ${nf(x.peso)} kg` : "",
     x.valore != null ? `Valore ${nf(x.valore)} corone` : "",
-    x.durabilita != null ? `Durabilità ${x.durabilita}${x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}` : "",
+    testoDurabilita(x) ? `Durabilità: ${testoDurabilita(x)}` : "",
     x.archiviato ? "Archiviato nel catalogo" : "",
     `Copia n. ${x.id}`,
   ].filter(Boolean).join("\n");

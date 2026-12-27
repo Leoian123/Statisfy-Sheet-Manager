@@ -62,7 +62,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Gli status su una copia
 
-- **Uno status può stare su una copia sola.** Ciò che concede va a chi quella copia la ha, la indossa o la studia (D714). — test: `test_d714_status_su_una_copia.py::test_una_spada_maledetta_vale_mentre_e_indossata_e_passa_con_la_copia`, `::test_la_trappola_su_una_copia_colpisce_solo_chi_studia_quella`
+- **Uno status può stare su una copia sola.** All'oggetto non fa nulla, tranne l'usura (sotto, «Durabilità e peso»): ciò che concede va a chi quella copia la ha, la indossa o la studia (D714). — test: `test_d714_status_su_una_copia.py::test_una_spada_maledetta_vale_mentre_e_indossata_e_passa_con_la_copia`, `::test_la_trappola_su_una_copia_colpisce_solo_chi_studia_quella`
 - **Valgono le regole di ogni status**: gli accumuli si sommano fino al massimo, resta la durata più lunga, alla soglia si trasforma, due status che si combinano aprono una richiesta, alla scadenza può arrivarne un altro sulla stessa copia (D715). Vedi [status](status.md). — test: `test_d715_la_copia_porta_status.py::test_come_su_una_persona`, `::test_una_tossina_si_somma_e_alla_soglia_diventa_altro`, `::test_due_status_che_si_combinano_aprono_una_richiesta`, `::test_alla_scadenza_arriva_sulla_stessa_copia`
 - La concessione dice quando vale; senza dirlo vale per chi ha addosso lo status, e da una copia non fa niente (D714). — test: `test_d714_status_su_una_copia.py::test_lo_stesso_status_addosso_e_su_una_copia_sono_due_cose`, `::test_senza_nulla_da_dare_lo_dice`
 - La copia porta lo status con sé quando passa di mano. Di una pila se ne segna una, che da lì sta per conto suo (D714). — test: `test_d714_status_su_una_copia.py::test_di_una_pila_si_segna_una_copia_sola_e_sta_per_conto_suo`
@@ -100,8 +100,11 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Durabilità e peso
 
-- La durabilità è un dato mostrato: massima sulla definizione, attuale sull'istanza; una copia nuova nasce con la massima (D163, D167). — test: `test_oggetti_a.py::test_non_stackable_items_give_one_instance_per_copy_with_full_durability`
-- Quando la durabilità scende e che cosa succede a zero è deciso e non ancora nel programma (D660, D661): si consuma a ogni scontro con lo status «Usura», e a zero è rotta e non si usa. Oggi nessuno la abbassa. — test: nessuno
+- Ogni oggetto può avere una durabilità massima, sulla definizione. Quella di una copia è la massima meno l'usura che ha addosso; una copia nuova è intera (D163, D716). — test: `test_oggetti_a.py::test_non_stackable_items_give_one_instance_per_copy_with_full_durability`, `test_d716_usura.py::test_quanto_ci_si_consuma_non_dipende_da_quanti_colpi_ne_da_come_passa_il_tempo`
+- **In uno scontro si consuma l'oggetto usato, e ciò che indossa chi viene colpito**, se ha una durabilità scritta e non si finisce usandolo (D660, D716). — test: `test_d716_usura.py::test_chi_attacca_consuma_l_arma_e_chi_e_colpito_cio_che_indossa`, `::test_non_si_consuma_chi_non_ha_una_durabilita_ne_cio_che_si_finisce_usandolo`
+- Quanto ci si consuma lo dicono gli status del Master: nel seme «In uso» per 10 minuti, poi 4 «Usura», e alla durabilità dell'oggetto «Rotta». Conta lo scontro, non il numero di colpi; due scontri senza tempo in mezzo contano come uno, e l'oggetto si rompe quando «In uso» scade (D661, D716-T, A22). — test: `test_d716_usura.py::test_quanto_ci_si_consuma_non_dipende_da_quanti_colpi_ne_da_come_passa_il_tempo`, `::test_senza_lo_status_nel_catalogo_niente_si_consuma`
+- **Un oggetto rotto resta dov'è e non dà più niente**: né difesa, né bonus, né abilità, né uso. Gli status messi sulla copia valgono ancora. Aggiustato torna com'era (D714, D716). — test: `test_d716_usura.py::test_un_oggetto_rotto_resta_addosso_ma_non_da_niente_finche_non_lo_si_toglie`, `::test_un_arma_rotta_non_si_usa`
+- Come si ripara: vedi [crafting](crafting.md).
 - Il peso è un dato della definizione; la regola del carico si decide in seguito (D167, solo contratto). — test: `test_oggetti_a.py::test_definition_holds_slots_requirements_and_numbers` (solo il dato)
 
 ## Dare e spostare
@@ -277,7 +280,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - I libri abilità restano il contratto dei talenti (D18, D169).
 - L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163); è anche il bottino modificato, dopo l'MVP (D662).
 - Il valore non si legge: niente totali, resto o pagamenti (D161).
-- Durabilità che scende e regola del carico (D167).
+- Regola del carico (D167).
 - Bottino tirato e negozi (D168, D662).
 
 ### Criterio, nessun test diretto

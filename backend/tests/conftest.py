@@ -538,7 +538,7 @@ STATUS_D508 = ("In custodia", "In arresto", "Fuggito")
 # D559: buttato a terra, senza toccare la vita
 STATUS_D559 = ("A terra",)
 # gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096, 0108)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506 + STATUS_D508 + STATUS_D559 + ("Stanchezza",)
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506 + STATUS_D508 + STATUS_D559 + ("Stanchezza", "In uso", "Usura", "Rotta")
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
@@ -568,6 +568,7 @@ ABILITA_PRESET += ("Intaglio", "Cuoio e cucito", "Cucina", "Alchimia", "Mangiare
                    "Filo che si sbecca", "Sbilanciata in punta", "Troppo pesante in mano", "Manico che balla", "Doghe che non chiudono",
                    "Sottile in un punto", "Cuciture che tirano", "Rigido alle giunture", "Beve l'acqua", "Scricchiola",
                    "Odore che si sente da lontano")
+ABILITA_PRESET += ("Estrazione",)  # la raccolta (D716)
 ABILITA_PRESET += ("Martello a misura", "Punto da sellaio", "Tempra in olio")  # attrezzi e tecniche d'esempio (D704)
 # D459: il kit comune che ogni PG riceve alla nascita, oltre alla dotazione della classe (D527: «Dotazione comune»)
 KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria",

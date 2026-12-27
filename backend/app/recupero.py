@@ -34,6 +34,7 @@ from . import catalogo, creature, decisioni, famigli, gruppi, oggetti, presenti,
 from . import engine as E
 from . import gesto as G
 from . import inneschi as IN
+from . import lavoro as LV
 from . import oggetto_insegna as OI
 from . import pg_abilita as PA
 from . import portatore as PT
@@ -320,6 +321,13 @@ def _passa(db: Session, pg: Character, r: Routine, secondi: int, stop: list[dict
     return vissuti, None if SI.con_flag_addosso(db, pg, TRATTIENE) else _sotto(dopo, stop), None
 
 
+def _in_borsa(db: Session, pg: Character) -> Counter:
+    out: Counter = Counter()
+    for x in oggetti.di(db, pg):
+        out[x["oggetto_id"]] += x["quantita"]
+    return out
+
+
 def _cambiate(prima: dict[int, dict], dopo: dict[int, dict], spese: Counter) -> list[dict]:
     """[{risorsa_id, spesa, prima, dopo}], solo quelle spese o cambiate (D695)."""
     return [{"risorsa_id": k, "spesa": spese[k], "prima": float(prima[k]["value"]), "dopo": float(x["value"])}
@@ -400,6 +408,28 @@ def vivi_blocco(db: Session, user: User, pg: Character, r: Routine, secondi: int
                 continue
             if int(p.durata_s) > restano:
                 break
+            if p.progetto_id is not None:  # D716: raccoglie finché regge, poi il passo finisce senza lavorare
+                quanto = LV.raccolta(db, pg, p.progetto_id, p.possedimento_id, int(p.durata_s))
+                if quanto["perche"] is not None:
+                    fermata = {"testo": quanto["perche"]}
+                    break
+                s = quanto["volte"] * quanto["una"]
+                vissuti = 0
+                if s:
+                    vissuti, fermata, caduta = passa(s, list(r.stop or []), None)
+                    volte = vissuti // quanto["una"]
+                    if volte:
+                        ha = _in_borsa(db, pg)
+                        LV.usa_ricetta(db, pg, p.progetto_id, utente=user.id, luogo_id=p.possedimento_id, volte=volte, vissuto=True)
+                        bottino.update(_in_borsa(db, pg) - ha)
+                if fermata is None and caduta is None and vissuti < p.durata_s:
+                    altri, fermata, caduta = passa(int(p.durata_s) - vissuti, list(r.stop or []), None)
+                    vissuti += altri
+                restano -= vissuti
+                valori = _risorse(db, pg)
+                if fermata is not None or caduta is not None:
+                    break
+                continue
             ist = None
             with oggetti.mentre_studia(db, pg, p.oggetto_id, p.copia_id):
                 if p.abilita_id is not None:

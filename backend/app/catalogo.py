@@ -129,6 +129,10 @@ FLAGS = {
     # D646, D668 (revisione 0159): letti da app/lavoro.py
     "lavoro": "Contesto di chi lavora a un'opera: il tempo dei suoi passaggi passa così (D668)",
     "stanchezza": "È la stanchezza di chi lavora: l'intensità è la fatica di oggi (D646)",
+    # D660, D661, D716 (revisione 0178): l'usura. Li legge app/oggetti.py su una copia; addosso a una persona non fanno niente
+    "in_uso": "È lo status che prende un oggetto con una durabilità quando lo si usa, o quando chi lo indossa viene colpito (D716)",
+    "soglia_durabilita": "Su un oggetto la sua soglia è la durabilità dell'oggetto, e quanto se n'è accumulato è quanto manca (D716)",
+    "rotto": "L'oggetto che ce l'ha non si usa e non dà niente, finché non lo si toglie (D716)",
     # D703: letto da app/recupero.py
     "trattiene": "Chi lo porta non può smettere: «Fermati se…» della sua routine non vale (D703)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce

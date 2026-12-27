@@ -545,6 +545,10 @@
    {
     "v": "alleggerisce",
     "nome": "Requisito, % in meno"
+   },
+   {
+    "v": "toglie",
+    "nome": "Toglie uno status dall'oggetto"
    }
   ],
   "righe_materiale": [

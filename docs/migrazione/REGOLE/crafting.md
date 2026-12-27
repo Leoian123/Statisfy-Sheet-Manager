@@ -107,6 +107,19 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Farne una ricetta** è una richiesta: la fa chi ha già concluso quel progetto a mano. Il Master dice grado, classe e qualità; il programma propone il grado, mai sopra quello di chi la inventa (D644). — test: `test_richieste_lavoro.py::test_a_creation_becomes_a_recipe_when_the_master_agrees`, `test_richieste_lavoro.py::test_the_starting_grade_never_shuts_out_who_made_it`
 - Una ricetta **si vende e si insegna con un'offerta**, a un PG o a un PNG, senza il Master: chi la dà la sa ancora, chi la riceve la può insegnare a sua volta (D691). — test: `test_richieste_lavoro.py::test_a_recipe_is_sold_with_an_offer_and_can_be_passed_on`, `test_richieste_lavoro.py::test_who_no_longer_knows_a_recipe_cannot_deliver_it`
 
+## Riparare
+
+- **Riparare è un progetto con pezzi che tolgono uno status** dall'oggetto («Usura», «Rotta») e nient'altro. L'oggetto resta quello: nessuna opera nuova, nessuna firma, nessun materiale che gli porta qualcosa (D716). — test: `test_d716_usura.py::test_con_la_ricetta_l_usura_se_ne_va_e_l_oggetto_resta_quello`, `::test_un_pezzo_che_toglie_non_serve_a_creare`
+- Un progetto che rielabora può valere per una **categoria** sola di oggetti (D716). — test: `test_d716_usura.py::test_con_la_ricetta_l_usura_se_ne_va_e_l_oggetto_resta_quello`
+- Chi ha la ricetta ripara senza tirare. **Un oggetto già rotto si aggiusta a mano, tirando**, anche per chi sa farlo; se va male rischia come ogni rielaborazione (D644, D716). — test: `test_d716_usura.py::test_un_oggetto_rotto_si_aggiusta_a_mano_e_si_rischia`, `::test_il_bottone_non_aggiusta_un_oggetto_rotto`
+
+## Raccogliere
+
+- **Raccogliere è un progetto in cui non entra niente**: nessun materiale, e pezzi che non promettono niente. Esce l'oggetto del catalogo com'è, senza qualità né difetti (D660, D716). — test: `test_d716_raccolta.py::test_a_mano_quanto_si_trova_lo_dicono_i_punti`, `::test_l_esempio_si_cava_e_diventa_una_barra`
+- **Quanto se ne trova lo dicono i punti** (A23): sopra zero sempre qualcosa, sotto zero niente. Col bottone si trova quanto dà la qualità di base (D716). — test: `test_d716_raccolta.py::test_a_mano_quanto_si_trova_lo_dicono_i_punti`
+- **Si raccoglie solo dove c'è**: nei luoghi di un regno che produce quell'oggetto o la sua categoria (D299, D716). — test: `test_d716_raccolta.py::test_si_raccoglie_solo_dove_c_e`
+- **Nei tempi morti è un passo di una routine**, con la ricetta e il luogo: si raccoglie finché si regge la giornata (D716). — test: `test_d716_raccolta.py::test_la_routine_raccoglie_finche_regge`, `::test_chi_gioca_mette_solo_cio_che_sa_e_conosce`
+
 ## Che cosa insegna un lavoro
 
 - Si impara secondo la **fatica** che ci si mette: quasi tutto va alla promessa, un poco al mestiere (D712, A17). — test: `test_crescita_lavoro.py::test_a_promise_gives_most_to_itself_and_less_and_less`
@@ -129,13 +142,14 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Se il dono conta nella rarità dell'oggetto.** Oggi no (D698-T).
 - **Se ciò che portano i materiali conta nella rarità finale.** Oggi no; nella difficoltà mai, perché svelerebbe quelli che non si conoscono (D705-T, D708).
 - **Se il freno su una promessa si scrive nel progetto** invece che nel lavoro. Oggi nel lavoro (D708-T).
+- **Se ciò che si trova si scrive luogo per luogo.** Oggi vale il regno intero (D716-T).
 - **Se il materiale si divide fra le copie** di uno stesso lavoro. Oggi sì (D705-T).
 
 ## Da fare nel programma
 
 - **Le versioni** di una ricetta (D671) e lo scomporre (D665).
 - **I materiali oltre le righe**: condizioni, veleni, leghe, gli inneschi del crafting (D672–D678).
-- Gli **influssi** (D650), usura e raccolta (D660, D661), «si dona, non si vende» (D653).
+- Gli **influssi** (D650), «si dona, non si vende» (D653).
 - **Il denaro del lavoro pagato** entra nel costo ma non passa di mano: lo si paga a parte (D656).
 
 ## Regole senza test

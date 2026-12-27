@@ -3,7 +3,7 @@
    decide il Master, e ciò che resta vuoto lo sceglie lui. */
 import type { ReactNode } from "react";
 import type { ProgettoDef, SezPezzi } from "../../api/lavoro";
-import { conStatistica, type BozzaPezzo, type BozzaProgetto, type BozzaRicetta, type CosaPezzo, type RigaEffetto } from "../../lib/lavoro";
+import { conStatistica, senzaValore, type BozzaPezzo, type BozzaProgetto, type BozzaRicetta, type CosaPezzo, type RigaEffetto } from "../../lib/lavoro";
 import { voc } from "../../lib/vocabolari";
 import { Campo } from "../catalogo/Comuni";
 import { SceltaRicerca, type Crea } from "../SceltaRicerca";
@@ -15,6 +15,8 @@ type Voci = { id: number; nome: string }[];
 /** Fra che cosa si sceglie: tutto il catalogo per il Master, ciò che il personaggio conosce o ha per un giocatore. */
 export interface ScelteCampi {
   abilita: Voci; statistiche: Voci; oggetti: Voci; passive?: Voci;
+  /** D716: gli status che un pezzo può togliere, e le categorie di oggetti che un progetto rielabora */
+  stati: Voci; categorie: Voci;
   /** le abilità che un pezzo può dare, se non sono le stesse con cui si fa */
   concede?: Voci;
   /** D692: ciò che si può nominare anche se il catalogo non ce l'ha */
@@ -49,7 +51,8 @@ export function CampiPezzo({ m, set, scelte: s, fermo = false, parole = false }:
             {(conStatistica(e.cosa) || e.cosa === "abilita") && (
               <SceltaRicerca label={conStatistica(e.cosa) ? "Statistica" : "Abilità che dà"} opzioni={opzioni(conStatistica(e.cosa) ? s.statistiche : s.concede ?? s.abilita)} value={e.rif}
                              disabled={fermo} crea={!conStatistica(e.cosa) && s.crea ? [s.crea.passiva, s.crea.attiva] : undefined} onChange={(rif) => effetto(i, { rif })} />)}
-            {e.cosa !== "abilita" && <input className="input num" inputMode="decimal" value={e.valore} aria-label="Valore" placeholder={{ requisito: "valore", alleggerisce: "% in meno" }[e.cosa as string] ?? "dalla potenza"}
+            {e.cosa === "toglie" && <SceltaRicerca label="Status da togliere" opzioni={opzioni(s.stati)} value={e.rif} disabled={fermo} placeholder="Quale status…" onChange={(rif) => effetto(i, { rif })} />}
+            {!senzaValore(e.cosa) && <input className="input num" inputMode="decimal" value={e.valore} aria-label="Valore" placeholder={{ requisito: "valore", alleggerisce: "% in meno" }[e.cosa as string] ?? "dalla potenza"}
                                             title={e.cosa === "alleggerisce" ? "Quanto toglie al requisito dell'oggetto, su cento. Se l'oggetto non lo chiede, non cambia niente" : undefined}
                                             onChange={(x) => effetto(i, { valore: x.target.value })} />}
           </div>
@@ -72,6 +75,8 @@ export function CampiProgetto({ m, set, scelte: s, fermo = false, parole = false
       {!m.rielabora && <div className="field ab-largo"><span className="label">Oggetto di base</span>
         <SceltaRicerca label="Oggetto di base" opzioni={opzioni(s.oggetti)} value={m.oggetto} disabled={fermo} vuota={parole ? "lo sceglie il Master" : undefined}
                        placeholder={parole ? "lo sceglie il Master" : "Scegli l'oggetto…"} crea={s.crea?.oggetto} onChange={(oggetto) => set({ oggetto })} /></div>}
+      {m.rielabora && <div className="field ab-largo"><span className="label" title="Vale per ogni oggetto di questa categoria, e di quelle sotto">Quali oggetti</span>
+        <SceltaRicerca label="Categoria di oggetti" opzioni={opzioni(s.categorie)} value={m.categoria} disabled={fermo} vuota="qualunque oggetto" placeholder="qualunque oggetto" onChange={(categoria) => set({ categoria })} /></div>}
       {!m.rielabora && <Campo label="Quanti ne escono"><input className="input num" inputMode="numeric" value={m.quanti} onChange={(e) => set({ quanti: e.target.value })} /></Campo>}
       <Campo label="Livello richiesto" title="Vuoto = quello dell'oggetto di base">
         <input className="input num" inputMode="numeric" value={m.livello} placeholder="dalla base" onChange={(e) => set({ livello: e.target.value })} /></Campo>

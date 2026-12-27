@@ -11,6 +11,8 @@ export interface PassoCorpo {
   abilita_id: number | null; terreno_id: number | null; specie_id: number | null; oggetto_id: number | null; durata_s: number | null;
   /** D714: quale delle sue copie studia; null = una non sua */
   copia_id: number | null;
+  /** D716: la ricetta con cui raccoglie, e dove */
+  progetto_id: number | null; possedimento_id: number | null;
   /** D711: i pet che porta a caccia, nell'ordine in cui li chiama */
   pet: number[];
 }
@@ -32,12 +34,12 @@ export interface BozzaRoutine { nome: string; contesto_id: number | null; passi:
 
 let prossima = 1;
 export const passoNuovo = (p: Partial<PassoCorpo> = {}): BozzaPasso =>
-  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, copia_id: null, durata_s: null, pet: [], ...p });
+  ({ k: prossima++, abilita_id: null, terreno_id: null, specie_id: null, oggetto_id: null, copia_id: null, progetto_id: null, possedimento_id: null, durata_s: null, pet: [], ...p });
 export const stopNuovo = (s?: StopCorpo): BozzaStop =>
   ({ k: prossima++, risorsa_id: s?.risorsa_id ?? null, pct: s ? String(s.sotto_pct) : "" });
 
 const soloPasso = (p: PassoCorpo): PassoCorpo =>
-  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, copia_id: p.copia_id ?? null, durata_s: p.durata_s, pet: [...(p.pet ?? [])] });
+  ({ abilita_id: p.abilita_id, terreno_id: p.terreno_id, specie_id: p.specie_id, oggetto_id: p.oggetto_id, copia_id: p.copia_id ?? null, progetto_id: p.progetto_id ?? null, possedimento_id: p.possedimento_id ?? null, durata_s: p.durata_s, pet: [...(p.pet ?? [])] });
 
 /** Ciò che una routine salvata è, come si manda. */
 export const corpoDi = (r: Routine): CorpoRoutine =>
@@ -68,6 +70,8 @@ export function corpoRoutine(b: BozzaRoutine): CorpoRoutine | string {
   for (const [i, p] of b.passi.entries()) {
     if (p.durata_s === undefined) return `Passo ${i + 1}: la durata non è scritta bene.`;
     if (p.terreno_id === 0) return `Passo ${i + 1}: scegli che cosa caccia.`;
+    if (p.progetto_id === 0) return `Passo ${i + 1}: scegli che cosa raccoglie.`;
+    if (p.progetto_id != null && p.possedimento_id == null) return `Passo ${i + 1}: scegli dove raccoglie.`;
     if (p.durata_s === null && p.specie_id == null) return `Passo ${i + 1}: scrivi quanto dura.`;
     passi.push(soloPasso({ ...p, durata_s: p.durata_s }));
   }

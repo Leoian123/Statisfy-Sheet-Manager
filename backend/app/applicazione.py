@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 # I limiti di un'istanza di status (app/status_istanze.py li usa da qui)
 MAX_SECONDI = 366 * 24 * 3600
 STACK_MAX = 99
+STACK_ISTANZA_MAX = 1_000_000  # D716: l'usura di un oggetto arriva alla sua durabilità, che supera 99
 VALORE_MAX = 1e9
 
 

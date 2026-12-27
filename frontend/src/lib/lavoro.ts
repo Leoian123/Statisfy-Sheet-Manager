@@ -19,7 +19,7 @@ export interface BozzaPezzo {
   deriva: string; effetti: RigaEffetto[]; materiali: RigaMateriale[];
 }
 export interface BozzaProgetto {
-  nome: string; descrizione: string; rielabora: boolean; oggetto: string; livello: string; quanti: string; deriva: string;
+  nome: string; descrizione: string; rielabora: boolean; oggetto: string; categoria: string; livello: string; quanti: string; deriva: string;
   pezzi: string[]; requisiti: { statistica_id: string; valore: string }[]; materiali: RigaMateriale[];
   qualita: string; opera: string; grado: string; classe: string;
 }
@@ -29,10 +29,10 @@ type PezzoParziale = Omit<CorpoPezzo, "abilita_id" | "statistica_id"> & { abilit
 export interface CorpoPezzo {
   nome: string; descrizione: string | null; abilita_id: number; statistica_id: number; ausiliarie: number[]; difficolta: number | null;
   difetto_id: number | null; deriva_da_id: number | null;
-  effetti: { cosa: CosaPezzo; statistica_id: number | null; abilita_id: number | null; valore: number | null }[]; materiali: Materiale[];
+  effetti: { cosa: CosaPezzo; statistica_id: number | null; abilita_id: number | null; status_id: number | null; valore: number | null }[]; materiali: Materiale[];
 }
 export interface CorpoProgetto {
-  nome: string; descrizione: string | null; oggetto_id: number | null; livello_richiesto: number | null; quanti: number;
+  nome: string; descrizione: string | null; oggetto_id: number | null; categoria_id: number | null; livello_richiesto: number | null; quanti: number;
   deriva_da_id: number | null; pezzi: number[]; requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[];
   qualita_id: number | null; opera_id?: number | null; grado_richiesto: number | null; classe_id: number | null;
 }
@@ -41,16 +41,18 @@ const idDi = (v: string) => (v ? Number(v) : null);
 const testoId = (v: number | null | undefined) => (v == null ? "" : String(v));
 const righeMateriali = (m: { oggetto_id: number; quantita: number }[]) => m.map((x) => ({ oggetto_id: String(x.oggetto_id), quantita: testoNumero(x.quantita) }));
 export const conStatistica = (c: CosaPezzo) => c === "statistica" || c === "requisito" || c === "alleggerisce";
+/** Un pezzo che dà un'abilità o toglie uno status non ha un numero (D716). */
+export const senzaValore = (c: CosaPezzo) => c === "abilita" || c === "toglie";
 
 export const bozzaPezzo = (p: PezzoDef | null): BozzaPezzo => ({
   nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", abilita: testoId(p?.abilita_id), statistica: testoId(p?.statistica_id),
   ausiliarie: (p?.ausiliarie ?? []).map((a) => String(a.id)), difficolta: testoNumero(p?.difficolta), difetto: testoId(p?.difetto_id),
-  deriva: testoId(p?.deriva_da_id), effetti: (p?.effetti ?? []).map((e) => ({ cosa: e.cosa, rif: testoId(e.statistica_id ?? e.abilita_id), valore: testoNumero(e.valore) })),
+  deriva: testoId(p?.deriva_da_id), effetti: (p?.effetti ?? []).map((e) => ({ cosa: e.cosa, rif: testoId(e.statistica_id ?? e.abilita_id ?? e.status_id), valore: testoNumero(e.valore) })),
   materiali: righeMateriali(p?.materiali ?? []),
 });
 
 export const bozzaProgetto = (p: ProgettoDef | null): BozzaProgetto => ({
-  nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", rielabora: !!p && p.oggetto_id == null, oggetto: testoId(p?.oggetto_id),
+  nome: p?.nome ?? "", descrizione: p?.descrizione ?? "", rielabora: !!p && p.oggetto_id == null, oggetto: testoId(p?.oggetto_id), categoria: testoId(p?.categoria_id),
   livello: testoNumero(p?.livello_richiesto), quanti: testoNumero(p?.quanti ?? 1), deriva: testoId(p?.deriva_da_id),
   pezzi: (p?.pezzi ?? []).map((x) => String(x.id)),
   requisiti: (p?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNumero(r.valore) })),
@@ -90,8 +92,8 @@ function leggiPezzo(m: BozzaPezzo): PezzoParziale | string {
   if (d != null && !(d >= 0)) return "La difficoltà è un numero da 0 in su, oppure vuota.";
   for (const e of m.effetti) {
     const v = numero(e.valore);
-    if ((conStatistica(e.cosa) || e.cosa === "abilita") && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
-    if (e.cosa !== "abilita" && v != null && !(v > 0)) return "Il valore è un numero maggiore di 0, oppure vuoto.";
+    if ((conStatistica(e.cosa) || senzaValore(e.cosa)) && !e.rif) return "Scegli che cosa cambia in ogni riga, o toglila.";
+    if (!senzaValore(e.cosa) && v != null && !(v > 0)) return "Il valore è un numero maggiore di 0, oppure vuoto.";
     if (e.cosa === "requisito" && v == null) return "Scrivi il valore del requisito.";
     if (e.cosa === "alleggerisce" && !(v != null && v < 100)) return "Scrivi di quanto scende il requisito, da 1 a 99 su cento.";
   }
@@ -101,7 +103,7 @@ function leggiPezzo(m: BozzaPezzo): PezzoParziale | string {
     nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, abilita_id: idDi(m.abilita), statistica_id: idDi(m.statistica),
     ausiliarie: m.ausiliarie.map(Number), difficolta: d, difetto_id: idDi(m.difetto), deriva_da_id: idDi(m.deriva),
     effetti: m.effetti.map((e) => ({ cosa: e.cosa, statistica_id: conStatistica(e.cosa) ? idDi(e.rif) : null,
-      abilita_id: e.cosa === "abilita" ? idDi(e.rif) : null, valore: e.cosa === "abilita" ? null : numero(e.valore) })),
+      abilita_id: e.cosa === "abilita" ? idDi(e.rif) : null, status_id: e.cosa === "toglie" ? idDi(e.rif) : null, valore: senzaValore(e.cosa) ? null : numero(e.valore) })),
     materiali: mat,
   };
 }
@@ -130,7 +132,7 @@ function leggiProgetto(m: BozzaProgetto): Omit<CorpoProgetto, "pezzi"> | string 
   const mat = materiali(m.materiali);
   if (typeof mat === "string") return mat;
   return {
-    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : idDi(m.oggetto),
+    nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, oggetto_id: m.rielabora ? null : idDi(m.oggetto), categoria_id: m.rielabora ? idDi(m.categoria) : null,
     livello_richiesto: livello, quanti, deriva_da_id: idDi(m.deriva),
     requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })), materiali: mat,
     qualita_id: idDi(m.qualita), opera_id: idDi(m.opera), grado_richiesto: grado, classe_id: idDi(m.classe),
@@ -176,7 +178,7 @@ function leggiNuove(m: BozzaProposta): VoceNuova[] | string {
 export type PromessaProposta = { pezzo_id: number } | (Omit<PezzoParziale, "descrizione"> & { descrizione: string });
 /** Il contenuto di una richiesta «lavoro» (app/richieste_lavoro.py, ContenutoLavoro). */
 export interface ContenutoLavoro {
-  pg_id: number; nome: string; descrizione: string; rielabora: boolean; oggetto_id: number | null; livello_richiesto: number | null;
+  pg_id: number; nome: string; descrizione: string; rielabora: boolean; oggetto_id: number | null; categoria_id: number | null; livello_richiesto: number | null;
   quanti: number; grado_richiesto: number | null; deriva_da_id: number | null; pezzi: PromessaProposta[];
   requisiti: { statistica_id: number; valore: number }[]; materiali: Materiale[]; nuove?: VoceNuova[];
 }
@@ -220,7 +222,7 @@ export function corpoProposta(m: BozzaProposta, pg_id: number, master = false): 
   const chiavi = m.promesse.map((p) => p.pezzoId || p.nome.trim().toLowerCase());
   if (new Set(chiavi).size !== chiavi.length) return "La stessa promessa c'è due volte.";
   return {
-    pg_id, nome: c.nome, descrizione: c.descrizione ?? "", rielabora: m.rielabora, oggetto_id: c.oggetto_id,
+    pg_id, nome: c.nome, descrizione: c.descrizione ?? "", rielabora: m.rielabora, oggetto_id: c.oggetto_id, categoria_id: c.categoria_id,
     livello_richiesto: c.livello_richiesto, quanti: c.quanti, grado_richiesto: c.grado_richiesto, deriva_da_id: c.deriva_da_id, pezzi,
     requisiti: c.requisiti, materiali: c.materiali, nuove,
   };
@@ -233,7 +235,7 @@ export const corpoStima = (m: BozzaProposta, pg_id: number) => corpoProposta({ .
 /** «Raro · riescono tutte 72 volte su 100»: dove si arriverebbe, in una riga. */
 export function testoStima(s: StimaLavoro): string {
   const una = s.promesse.length === 1;
-  return [s.rarita ?? "nessuna rarità", s.riesce == null ? "" : `${una ? "riesce" : "riescono tutte"} ${s.riesce} volte su 100`].filter(Boolean).join(" · ");
+  return [s.semplice ? "" : s.rarita ?? "nessuna rarità", s.riesce == null ? "" : `${una ? "riesce" : "riescono tutte"} ${s.riesce} volte su 100`].filter(Boolean).join(" · ");
 }
 /** Il resto, per il tooltip: ogni promessa, e che cosa portano i materiali che si conoscono. */
 export const dettaglioStima = (s: StimaLavoro): string => [

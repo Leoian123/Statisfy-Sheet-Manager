@@ -51,6 +51,7 @@ from . import mech as MECH
 from . import pg_abilita as PA
 from . import richieste_abilita as RA
 from . import sfere as SF
+from . import status_copia as SC
 from . import tipi_danno as TD
 from . import uso as USO
 from .models import (Character, CreaturaIstanza, IncantesimoVisto, Npc, Oggetto, OggettoIstanza, PgAbilita,
@@ -597,10 +598,12 @@ def grimori_di(db: Session, p) -> list[dict]:
     """Le copie che il portatore ha di un oggetto con slot per gli incantesimi: [{oggetto_istanza_id, oggetto_id,
     nome, slot, liberi, in_attesa, scritti [{abilita_id, nome, uso_id, scritto_at}]}]. `liberi` non conta gli slot
     tenuti dalle richieste in attesa (D447)."""
-    out = []
+    out, rotti = [], SC.rotte(db, p.portatore_id)
     for ist in db.scalars(select(OggettoIstanza).join(Oggetto, Oggetto.voce_id == OggettoIstanza.oggetto_id)
                           .where(OggettoIstanza.portatore_id == p.portatore_id,
                                  Oggetto.slot_incantesimi.is_not(None)).order_by(OggettoIstanza.id)):
+        if ist.id in rotti:
+            continue  # D716: finché non lo si aggiusta non dà niente
         scritti = list(db.scalars(select(SlotGrimorio).where(SlotGrimorio.oggetto_istanza_id == ist.id)
                                   .order_by(SlotGrimorio.id)))
         n = _slot_di(ist.oggetto)
@@ -619,6 +622,8 @@ def _copia_del_grimorio(db: Session, pg: Character, oggetto_istanza_id) -> Ogget
         raise ImprovvisatoNonValido(f"{pg.name} non ha questa copia.")
     if _slot_di(ist.oggetto) <= 0:
         raise ImprovvisatoNonValido(f"«{ist.oggetto.voce.nome}» non ha slot per gli incantesimi.")
+    if ist.id in SC.rotte(db, ist.portatore_id):
+        raise ImprovvisatoNonValido(f"«{ist.oggetto.voce.nome}» si è rotto: prima va aggiustato (D716).")
     return ist
 
 

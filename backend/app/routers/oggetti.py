@@ -367,15 +367,16 @@ class StatusSuCopiaIn(Corpo):
     """D714: `durata_s` vuota = finché non viene tolto. `occulta`: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno."""
     status_id: int
     durata_s: int | None = Field(None, ge=1, le=MAX_SECONDI)
-    stack: int = Field(1, ge=1, le=SI.STACK_MAX)
+    stack: int = Field(1, ge=1, le=SI.STACK_ISTANZA_MAX)
     valore: float = 0
     occulta: int | None = Field(None, ge=0, le=oggetti.NUMERO_MAX)
+    stack: int = Field(1, ge=1, le=oggetti.QUANTITA_MAX)
 
 
 class CambiaStatusIn(Corpo):
     """Solo i campi indicati cambiano; `durata_s` vuota = finché non viene tolto."""
     durata_s: int | None = Field(None, ge=1, le=MAX_SECONDI)
-    stack: int = Field(1, ge=1, le=SI.STACK_MAX)
+    stack: int = Field(1, ge=1, le=SI.STACK_ISTANZA_MAX)
     valore: float = 0
     occulta: int | None = Field(None, ge=0, le=oggetti.NUMERO_MAX)
 

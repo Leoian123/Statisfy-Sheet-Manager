@@ -96,8 +96,8 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 
 **Da fare, con uno studio già scritto**
 - Il crafting e le professioni ([FLUSSO_CRAFTING.md](migrazione/FLUSSO_CRAFTING.md), D643–D678): portano il
-  costo di ciò che si forgia (D632, D656), poi la riparazione e la durabilità (D660, D661), le ricette, la qualità e
-  l'incantamento (D163).
+  costo di ciò che si forgia (D632, D656), poi lo scomporre (D660), gli influssi, le versioni delle
+  ricette e l'incantamento (D163). Usura, riparazione e raccolta ci sono (D716).
 - La mappa dei luoghi e dei regni ([STUDIO_MAPPA.md](migrazione/STUDIO_MAPPA.md)).
 
 **Da fare, ancora senza studio**
@@ -108,8 +108,8 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 - Che cosa cambia per un periodo quanto gira una categoria è rimandato (D630).
 
 **Contratti ancora senza codice**
-- D209, i miracoli analoghi fra dei diversi; il PNG immortale; la missione segreta che si apre a un'ora; la
-  durabilità degli oggetti (D167).
+- D209, i miracoli analoghi fra dei diversi; il PNG immortale; la missione segreta che si apre a un'ora; il
+  carico degli oggetti (D167).
 - Il modello linguistico (D14): verrà quando l'autore lo dirà.
 
 Dettagli punto per punto: [DA_RIVEDERE.md](migrazione/DA_RIVEDERE.md).

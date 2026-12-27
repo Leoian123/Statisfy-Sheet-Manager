@@ -113,12 +113,14 @@ function RoutinePg({ pgId }: { pgId: number }) {
 }
 
 function nomiDi(r: Dato | undefined): NomiPassi {
-  const n: NomiPassi = { abilita: new Map(), oggetti: new Map(), prede: new Map(), pet: new Map(), compagni: new Map() };
+  const n: NomiPassi = { abilita: new Map(), oggetti: new Map(), prede: new Map(), progetti: new Map(), luoghi: new Map(), pet: new Map(), compagni: new Map() };
   for (const c of r?.compagni ?? []) n.compagni.set(c.portatore_id, c.nome);
   for (const p of r?.passi ?? []) {
     if (p.abilita_id != null && p.abilita) n.abilita.set(p.abilita_id, p.abilita);
     if (p.terreno_id != null) n.prede.set(chiavePreda(p), `${p.specie ?? "?"} · ${p.terreno ?? "?"}`);
     for (const x of p.pet) n.pet.set(x.id, x.nome);
+    if (p.progetto_id != null && p.progetto) n.progetti.set(p.progetto_id, p.progetto);
+    if (p.possedimento_id != null && p.luogo) n.luoghi.set(p.possedimento_id, p.luogo);
     if (p.oggetto_id != null && p.oggetto) n.oggetti.set(p.oggetto_id, p.oggetto);
   }
   return n;

@@ -9,14 +9,14 @@ import { activeSection, sections } from "../src/layout/nav.ts";
 const pezzo = {
   id: 9, nome: "Lama più leggera", descrizione: "", abilita_id: 1, abilita_nome: "Forgia", statistica_id: 2, statistica_nome: "Forza", ausiliarie: [{ id: 3, nome: "Affilatura" }],
   difficolta: null, difetto_id: null, difetto_nome: null, deriva_da_id: null, deriva_da_nome: null, usato: false, archiviato: false,
-  effetti: [{ cosa: "requisito", statistica_id: 2, abilita_id: null, valore: 8, nome: "Forza", testo: "Chiede Forza 8" }],
+  effetti: [{ cosa: "requisito", statistica_id: 2, abilita_id: null, status_id: null, valore: 8, nome: "Forza", testo: "Chiede Forza 8" }],
   materiali: [{ oggetto_id: 5, nome: "Acciaio", quantita: 2 }],
 } as PezzoDef;
 
 test("un pezzo riaperto e salvato senza toccarlo resta uguale, per id", () => {
   assert.deepEqual(corpoPezzo(bozzaPezzo(pezzo)), {
     nome: "Lama più leggera", descrizione: null, abilita_id: 1, statistica_id: 2, ausiliarie: [3], difficolta: null, difetto_id: null, deriva_da_id: null,
-    effetti: [{ cosa: "requisito", statistica_id: 2, abilita_id: null, valore: 8 }], materiali: [{ oggetto_id: 5, quantita: 2 }],
+    effetti: [{ cosa: "requisito", statistica_id: 2, abilita_id: null, status_id: null, valore: 8 }], materiali: [{ oggetto_id: 5, quantita: 2 }],
   });
 });
 
@@ -27,11 +27,15 @@ test("un pezzo dice che cosa manca", () => {
   assert.match(corpoPezzo({ ...m, effetti: [{ cosa: "requisito", rif: "2", valore: "" }] }) as string, /requisito/);
   for (const valore of ["", "100"]) assert.match(corpoPezzo({ ...m, effetti: [{ cosa: "alleggerisce", rif: "2", valore }] }) as string, /su cento/); // D700
   const meno = corpoPezzo({ ...m, effetti: [{ cosa: "alleggerisce", rif: "2", valore: "20" }] });
-  assert.deepEqual(typeof meno === "object" && meno.effetti, [{ cosa: "alleggerisce", statistica_id: 2, abilita_id: null, valore: 20 }]);
+  assert.deepEqual(typeof meno === "object" && meno.effetti, [{ cosa: "alleggerisce", statistica_id: 2, abilita_id: null, status_id: null, valore: 20 }]);
   assert.match(corpoPezzo({ ...m, materiali: [{ oggetto_id: "5", quantita: "0" }] }) as string, /quantità/);
   assert.equal(typeof corpoPezzo({ ...m, effetti: [{ cosa: "danno", rif: "", valore: "" }] }), "object");
   const uso = corpoPezzo({ ...m, effetti: [{ cosa: "uso", rif: "", valore: "" }] }); // D694: quanto fa quando lo si usa, senza indicare altro
-  assert.deepEqual(typeof uso === "object" && uso.effetti, [{ cosa: "uso", statistica_id: null, abilita_id: null, valore: null }]);
+  assert.deepEqual(typeof uso === "object" && uso.effetti, [{ cosa: "uso", statistica_id: null, abilita_id: null, status_id: null, valore: null }]);
+  // D716: chi toglie dice quale status, e non ha un numero
+  assert.match(corpoPezzo({ ...m, effetti: [{ cosa: "toglie", rif: "", valore: "" }] }) as string, /ogni riga/);
+  const via = corpoPezzo({ ...m, effetti: [{ cosa: "toglie", rif: "7", valore: "3" }] });
+  assert.deepEqual(typeof via === "object" && via.effetti, [{ cosa: "toglie", statistica_id: null, abilita_id: null, status_id: 7, valore: null }]);
 });
 
 test("un progetto senza oggetto di base rielabora una copia sola", () => {
@@ -165,6 +169,7 @@ test("l'ambizione si legge: una riga, il dettaglio, e quanta forza dare (D708)",
   assert.equal(testoStima(s), "Non comune · riesce 80 volte su 100");
   assert.equal(testoStima({ ...s, promesse: [p, p] }), "Non comune · riescono tutte 80 volte su 100");
   assert.equal(testoStima({ ...s, rarita: null, riesce: null }), "nessuna rarità");
+  assert.equal(testoStima({ ...s, semplice: true }), "riesce 80 volte su 100"); // D716: chi raccoglie o aggiusta
   assert.equal(dettaglioStima(s), "Lama: 80 su 100, forza 72\nFerro × 2 porta Danno +1");
   assert.deepEqual(["", " ", "600", "900", "60,5", "0", "x"].map((v) => forzaScritta(v, 600)), [null, null, null, null, 60.5, undefined, undefined]);
   // D712: chi è maestro di una promessa la rende più forte, e il tooltip lo dice con il numero del Master

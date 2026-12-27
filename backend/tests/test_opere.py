@@ -8,7 +8,8 @@
 - la revisione 0158 avanti e indietro."""
 from sqlalchemy import func, select
 
-from app import catalogo, catalogo_json, qualita as QU, registro
+from app import catalogo, catalogo_json, oggetti, qualita as QU, registro
+from app import status_copia as SC
 from app.db import SessionLocal
 from app.models import DonoStatistica, Movimento, Oggetto, OggettoIstanza, Opera, Voce
 from test_oggetti_a import CAT, dai, istanze, nuovo, sezione
@@ -220,7 +221,7 @@ def test_the_durability_follows_the_new_maximum(client, master):
     assert copia(client, master, pid, rielabora(client, master, iid, durabilita_max=60)["id"])["durabilita"] == 60
     iid = next(x["id"] for x in istanze(client, master, "pg", pid) if x["durabilita_max"] == 60)
     with SessionLocal() as db:
-        db.get(OggettoIstanza, iid).durabilita = 30
+        oggetti.metti_status(db, iid, min(SC.con_flag(db, "soglia_durabilita")), stack=30)
         db.commit()
     r = rielabora(client, master, iid, durabilita_max=20)
     assert copia(client, master, pid, r["id"])["durabilita"] == 20

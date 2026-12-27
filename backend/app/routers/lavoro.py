@@ -30,7 +30,7 @@ from .. import accesso, al_posto, conoscenza as CO, conti_lavoro, lavoro as LV, 
 from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Abilita, Character, Classe, Npc, Oggetto, Opera, Statistica, User, Voce
+from ..models import Abilita, CategoriaOggetto, Character, Classe, Npc, Oggetto, Opera, Statistica, Status, User, Voce
 from .oggetti import Corpo, Numero, PortatoreIn, RequisitoIn, Testo, Tipo, _fai, _portatore
 
 catalogo = APIRouter(prefix="/api/catalogo", tags=["lavoro"], dependencies=[Depends(require_master)])
@@ -48,6 +48,7 @@ class EffettoIn(Corpo):
     cosa: Literal[PZ.EFFETTI]
     statistica_id: int | None = None
     abilita_id: int | None = None
+    status_id: int | None = None
     valore: float | None = Field(None, gt=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
 
 
@@ -75,6 +76,7 @@ class ProgettoModifica(Corpo):
     nome: str | None = Nome
     descrizione: str | None = Testo
     oggetto_id: int | None = None
+    categoria_id: int | None = None
     livello_richiesto: int | None = Field(None, ge=1, le=9999)
     quanti: int = Field(1, ge=1, le=PZ.COPIE_MAX)
     deriva_da_id: int | None = None
@@ -183,6 +185,7 @@ def _sezione(db: Session, **extra) -> dict:
             "scelte": {"abilita": _voci(db, Abilita), "passive": _voci(db, Abilita, Abilita.sottotipo == "passiva"),
                        "statistiche": _voci(db, Statistica),
                        "oggetti": _voci(db, Oggetto, Voce.id.not_in(monete), Voce.id.not_in(select(Opera.oggetto_id))),
+                       "stati": _voci(db, Status), "categorie": _voci(db, CategoriaOggetto),
                        "rarita": [{"id": r["id"], "nome": r["nome"]} for r in conti_lavoro.scala()],
                        "classi": _voci(db, Classe), "qualita": [{"id": q["id"], "nome": q["nome"]} for q in QU.definizioni(db) if not q["archiviata"]]}}
 

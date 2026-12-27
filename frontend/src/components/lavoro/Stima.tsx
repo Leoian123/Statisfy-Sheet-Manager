@@ -12,8 +12,8 @@ export function Stima({ s, busy = false, frena }: { s: StimaLavoro; busy?: boole
   const si = s.si_cambia && frena ? s.promesse.filter((p) => p.si_abbassa) : [];
   return (
     <div className="lv-stima small" aria-label="Dove arriverebbe">
-      <span title={dettaglioStima(s) || undefined}><span className="muted">Arriverebbe a</span> <b>{testoStima(s)}</b></span>
-      {s.incognite.length > 0 && <span className="muted" title={`Non sai ancora che cosa portano: ${s.incognite.join(", ")}. Si scopre riuscendoci`}>più qualcosa che non conosci</span>}
+      <span title={dettaglioStima(s) || undefined}>{!s.semplice && <span className="muted">Arriverebbe a</span>} <b>{testoStima(s)}</b></span>
+      {!s.semplice && s.incognite.length > 0 && <span className="muted" title={`Non sai ancora che cosa portano: ${s.incognite.join(", ")}. Si scopre riuscendoci`}>più qualcosa che non conosci</span>}
       {si.length > 0 && <div className="lv-forze">
         <span className="label" title="Vuota = tutta quella che chi lavora sa dare. Meno forza: più facile, e rende meno. Dal primo pezzo in poi non si cambia">Quanta forza dare</span>
         {si.map((p) => <Forza key={`${p.pezzo_id}-${p.tetto ?? ""}`} p={p} busy={busy} frena={(v) => frena?.(p.pezzo_id, v)} />)}

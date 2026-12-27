@@ -9,7 +9,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
 - **[A]** l'ha detto l'autore (D643–D678); **[I]** è un'ipotesi. Tutti i **valori** sono [I] e, nel programma, dati che il Master cambia
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
-- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27, A28, A33 e A34: stanno in
+- **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A23 (non il recupero smontando), A26, A27, A28, A33 e A34: stanno in
   `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. C'è anche A35, in `backend/app/studio.py` con le regole `studio_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
   rarità. Oggi il materiale vale sempre 1 in A7, e gli sconti di A21 non ci sono. Le altre voci non sono nel programma.
 - Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
@@ -394,6 +394,7 @@ riesce per la prima volta ne prende una volta e mezza
 | Durabilità | 60 | 120 | 240 | 480 | 960 | 1.920 | 3.840 | 7.680 |
 | Scontri | 15 | 30 | 60 | 120 | 240 | 480 | 960 | 1.920 |
 
+- **Nel programma** (D716): i 4 accumuli li scrive lo status «In uso», non una regola.
 - L'usura è lo status «Usura», 4 accumuli a scontro, e la durabilità è la sua soglia **[A]** (D661; il giro è nel flusso, fine
   del §2).
 - Che si consumi a scontro e che venga dalla tenuta è **[A]** (D660). 60 e 15 scontri vengono da `statisfy/claude/Zona_Alba_Chiara.txt`; la curva,
@@ -405,6 +406,7 @@ riesce per la prima volta ne prende una volta e mezza
 
 `pezzi raccolti = punti ÷ 3`, con la difficoltà di A3 secondo la rarità del materiale; `recuperato smontando = 50% dei materiali`
 
+- **Nel programma** (D716): `trovati = max(1, somma dei punti ÷ lavoro_raccolta_punti)` per difetto, per quanti ne dà il progetto; la regola vale 3. Con somma zero non si trova niente.
 - Che i punti dicano quanto si trova, e che smontando torni solo una parte, è **[A]** (D660); i numeri **[I]**.
 
 ### A24. Il tesoro tirato a sorte
@@ -648,6 +650,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 | 24/12/2026 | A25 | nuova: la base che si impara scomponendo |
 | 24/12/2026 | A5 | un difetto per ogni promessa andata male, non uno per lavoro |
 | 24/12/2026 | A24 | nuova: il tesoro tirato a sorte |
+| 27/12/2026 | A22, A23 | nel programma: usura e raccolta (D716) |
 | 24/12/2026 | A22, A23 | nuove: durabilità, usura, raccolta e recupero |
 | 24/12/2026 | A7, A13, A21 | separati la maestria e i mezzi: sconto solo sul sovrappiù, bottega sul tempo, materiale potente o lavorabile |
 | 24/12/2026 | A21, A3 | nuova: la difficoltà guarda alla fascia di chi userà l'oggetto |

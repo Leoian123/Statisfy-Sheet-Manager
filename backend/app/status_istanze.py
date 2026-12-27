@@ -96,7 +96,7 @@ from sqlalchemy.orm import Session
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
 from . import attori, avvisi, creature, memo, rules
-from .applicazione import MAX_SECONDI, STACK_MAX  # i limiti di un'istanza (D4: la forma dell'applicazione)
+from .applicazione import MAX_SECONDI, STACK_ISTANZA_MAX, STACK_MAX  # i limiti di un'istanza (D4: la forma dell'applicazione)
 from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
@@ -166,9 +166,10 @@ def _durata(durata_s) -> int | None:
     return durata_s
 
 
-def _stack(stack) -> int:
-    if isinstance(stack, bool) or not isinstance(stack, int) or not 1 <= stack <= STACK_MAX:
-        raise IstanzaNonValida(f"Gli stack sono un numero intero da 1 a {STACK_MAX}.")
+def _stack(stack, su_copia: bool = False) -> int:
+    massimo = STACK_ISTANZA_MAX if su_copia else STACK_MAX
+    if isinstance(stack, bool) or not isinstance(stack, int) or not 1 <= stack <= massimo:
+        raise IstanzaNonValida(f"Gli stack sono un numero intero da 1 a {massimo}.")
     return stack
 
 
@@ -219,7 +220,7 @@ def applica(db: Session, p: Portatore, status_id: int, *, durata_s: int | None =
         durata_s = None
     prima = _fonti_prima(db, p)
     chi = {"portatore_id": attori.di_una_copia(db, p.ist)} if isinstance(p, PT.Copia) else chiave_di(p)
-    r = StatusIstanza(**chi, occulta=_occulta(occulta) if not visibile else None, status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack),
+    r = StatusIstanza(**chi, occulta=_occulta(occulta) if not visibile else None, status_id=status_id, durata_s=_durata(durata_s), stack=_stack(stack, isinstance(p, PT.Copia)),
                       valore=_valore(valore), etichetta=(str(etichetta)[:120] or None) if etichetta else None,
                       chiave=(str(chiave)[:40] or None) if chiave else None, polarita=polarita,
                       tipo_danno_voce_id=tipo_danno_voce_id, statistica_id=statistica_id,
@@ -465,7 +466,7 @@ def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, 
     if durata_s is not _STESSO and not r.finche_origine:
         r.durata_s = _durata(durata_s)
     if stack is not _STESSO:
-        r.stack = _stack(stack)
+        r.stack = _stack(stack, isinstance(portatore_di(db, r), PT.Copia))
     if valore is not _STESSO:
         r.valore = _valore(valore)
     db.flush()
@@ -703,7 +704,7 @@ def _aggiunte_di(st: dict) -> list[tuple]:
             if a.get("status_id") is not None]
 
 
-def _campi(tab: dict, st: dict) -> dict:
+def _campi(tab: dict, st: dict, su_copia: bool = False) -> dict:
     """Ciò che di un'istanza dello stato si salva sulla riga."""
     d = ST.definizione(tab, st.get("status_id"))
     pol = st.get("polarita")
@@ -720,7 +721,7 @@ def _campi(tab: dict, st: dict) -> dict:
     statistica = voce if voce is not None and not di_danno else None
     mantenuto = bool(st.get("finche_origine")) and not st["finche_origine"].get("solo_scontro")
     return {"durata_s": min(MAX_SECONDI, durata) if durata and not mantenuto else None, "finche_origine": mantenuto,
-            "stack": max(1, min(STACK_MAX, int(rules.num(st.get("stack")) or 1))),
+            "stack": max(1, min(STACK_ISTANZA_MAX if su_copia else STACK_MAX, int(rules.num(st.get("stack")) or 1))),
             "valore": max(-1e9, min(1e9, float(rules.num(st.get("valore"))))),
             "etichetta": st.get("nome") if st.get("nome") and st.get("nome") != d.get("nome") else None,
             "chiave": (stat[:40] or None) if voce is None else None, "tipo_danno_voce_id": tipo_voce,
@@ -826,7 +827,7 @@ def sincronizza(db: Session, p: Portatore, lista: list[dict], tab: dict, applica
             continue
         if st.get("tratto") is not None:  # posseduto come tratto: non diventa mai una riga
             continue
-        campi = _campi(tab, st)
+        campi = _campi(tab, st, isinstance(p, PT.Copia))
         r = righe.get(st.get("istanza"))
         if r is not None and _tolta(r):  # tolta nel frattempo da ciò che un'altra è arrivata a fare (D81, D203)
             st.pop("istanza", None)
@@ -1076,7 +1077,7 @@ def applica_con_regole(db: Session, p: Portatore, rif, *, durata_s: int | None =
         raise IstanzaNonValida(f"«{rif}» non è uno status del catalogo.")
     if db.get(Status, sid).voce.stato == "archiviata":
         raise IstanzaNonValida("Questo status è archiviato: non si applica più.")
-    _durata(durata_s), _stack(stack), _valore(valore), _occulta(occulta)
+    _durata(durata_s), _stack(stack, isinstance(p, PT.Copia)), _valore(valore), _occulta(occulta)
     state, cb, caricato = _stato_di(db, p, tab)
     if isinstance(p, PT.Copia):
         cb["occulta"] = 0 if visibile else occulta

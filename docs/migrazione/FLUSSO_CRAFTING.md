@@ -339,8 +339,8 @@ Deciso in D660, a patto che siano **regole e non grammatica [A]**: contenuti che
 | Raccogliere | un lavoro senza materiali in entrata; che cosa si trova lo dice ciò che il luogo «produce» (D299) | niente oltre al lavoro (§10) |
 | Il materiale speciale | il bottino di una creatura (D553), un luogo, uno scambio | niente: è contenuto |
 | Smontare | un lavoro in cui entra l'oggetto ed escono materiali e preset | niente oltre al lavoro; quanta parte torna è una regola |
-| Consumarsi a ogni scontro | gli status «In uso» e «Usura» (sotto) | che un oggetto possa avere addosso uno status |
-| Riparare prima di zero | una ricetta che toglie «Usura»: riesce sempre (D644) | la stessa cosa |
+| Consumarsi a ogni scontro | gli status «In uso» e «Usura» (sotto) | niente: è nel programma (D716) |
+| Riparare prima di zero | una ricetta che toglie «Usura»: riesce sempre (D644) | niente: è nel programma (D716) |
 | A zero non si usa | un requisito dell'oggetto (D649): «non ha lo status Rotta» | i requisiti che vietano (§10), capaci di leggere questa condizione |
 
 **Il giro dell'usura [A]** (D661), tutto contenuto del Master:
@@ -359,8 +359,7 @@ scontro, con uno o con dieci colpi; con 960 al 240º. Che cosa ha insegnato la p
 - ciò che nasce da una soglia dura un turno (regola `soglia_stack_turni`). «Rotta» resta se alla scadenza applica sé stessa,
   senza fine: si può già scrivere (D119, D131).
 
-**Da costruire:** lo status sulla copia dell'oggetto, l'effetto che ha per bersaglio l'oggetto che lo porta, e la soglia letta
-dalla durabilità della copia.
+**Costruito** (D716, D716-T). «Rotta» non dura un turno: sulla copia resta finché non la si aggiusta.
 
 ## 3. Che cosa regge tutto
 
@@ -408,7 +407,7 @@ non è scritto sulla scheda.
 |---|---|---|
 | Nome, descrizione, tipo, due mani, peso, rarità | **c'è** | campi dell'oggetto; una lancia unica può essere una voce sua del catalogo |
 | Attacco 310 | **c'è**, a mano | danno base scritto (D456); manca chi lo calcola |
-| Durabilità 890 | **a metà** | il numero c'è, ma niente la fa scendere (D167) |
+| Durabilità 890 | **sì** | il numero c'è, e l'uso la fa scendere (D716) |
 | Qualità masterwork | **manca** | non c'è dove scriverla |
 | Sigillo di Thanatos: Danno Vero sotto il 15% | **c'è**, provato | danno «puro», che ignora difesa e resistenze, con la condizione «vita sotto %» |
 | Eco di Eros: primo attacco +40% | **c'è**, provato, ma scomodo | servono due status d'appoggio. La via naturale, «un uso per scontro» su una passiva che scatta quando colpisci, oggi **non viene rispettata**: scatta a ogni colpo |
@@ -458,7 +457,7 @@ Trovati montando i pezzi insieme, che finora erano stati provati separatamente.
    cresciuto cresce due volte. I passi vanno provati sulle opere più grandi.
 9. **Il tempo del Master.** Difficoltà, abilità e traduzione per ogni pezzo nuovo: va cronometrato. I pezzi già risolti non
    chiedono nulla (D669).
-10. **Materiali e usura: decisi** (D660). I numeri non sono provati al tavolo.
+10. **Materiali e usura: decisi e nel programma** (D660, D716), tranne lo scomporre. I numeri non sono provati al tavolo.
 
 ## 8. A lungo termine: le tensioni con ciò che esiste
 
@@ -565,7 +564,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
     suoi requisiti (D177);
   - **c'è già il requisito di quella copia sola**: chi rielabora una spada ne fa un'opera, con i suoi requisiti e i suoi
     difetti (D682).
-- **Il danno non ha ancora un effetto**: la durabilità è un numero che non fa scattare nulla. Le regole ci sono (D660, D661), il programma no.
+- **Il danno ha un effetto**: la durabilità scende con l'uso, e l'oggetto si rompe (D660, D661, D716).
 - **Nome, rarità, qualità e difetti di un'opera** stanno in un oggetto nuovo (D682); mancano la qualità e il legame con la base. Se lo stesso pezzo
   servirà al bottino modificato, dopo l'MVP, non è deciso (D662).
 

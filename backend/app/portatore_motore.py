@@ -339,7 +339,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
 def _carica_copia(db: Session, p: PT.Copia, cid: str, tab: dict) -> dict:
     """La copia di un oggetto nella forma del motore (D715): porta i suoi status e nient'altro."""
     cb = E.combatant(cid, p.name, "alleati", 1, stat_vals={}, arma=[0, 0], abilita=[], attacco_base=False, rif="", tipo="copia")
-    cb.update(portatore=PT.campi(p), status=[])
+    cb.update(portatore=PT.campi(p), status=[], durabilita=p.ist.oggetto.durabilita_max)
     SI.carica_su(db, p, cb, tab)
     return cb
 
@@ -634,6 +634,12 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
             SI.carica_su(db, c.portatore, state["combattenti"][c.cid], tab)
     for c in copie:  # dopo chi le ha: ciò che i loro status gli consegnano si scrive su di lui adesso
         _salva_copia(db, state, c, tab, utente, veicolo, fonti)
+    logorio = state.pop("logorio", None) or {}
+    for c in caricati:  # D716: ciò che si è usato, e ciò che indossa chi è stato colpito
+        if c.cid in logorio:
+            staccate = oggetti.logora(db, c.portatore, [i for i in logorio[c.cid] if i is not None], colpito=None in logorio[c.cid])
+            if staccate:
+                state["staccate"] = [*(state.get("staccate") or []), *staccate]
     richieste = status.proponi_combinazioni(db, scontro_id, state)
     SI.avvisa_scadenze(db, state)
     if "oggetti" in state:  # resta solo la copia che un'azione non ancora compiuta aspetta

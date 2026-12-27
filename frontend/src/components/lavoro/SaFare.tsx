@@ -41,9 +41,10 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
     toast("LAVORO", [r.lavoro.bottone ? `Fatto: «${r.lavoro.opera_nome}»${r.lavoro.quanti > 1 ? ` × ${r.lavoro.quanti}` : ""}.` : `«${r.lavoro.nome}» è sul banco.`, ...r.note]);
     onAperto(r.lavoro.id);
   };
+  const dove = (p: Progetto) => s.luoghi.filter((x) => p.base_id != null && x.produce.includes(p.base_id));
   async function vai(p: Progetto, bottone: boolean) {
-    if (p.rielabora || (bottone && p.materiali.some((m) => m.opere.length > 0))) { setCopia({ p, bottone }); return; }
-    if (bottone && !(await conferma(`Fare «${p.nome}» con la ricetta? Ci vogliono ${tempoRicetta(p.secondi ?? 0)} e i materiali escono subito.`))) return;
+    if (p.rielabora || (p.raccoglie && !dove(p).some((x) => x.id === luogo)) || (bottone && p.materiali.some((m) => m.opere.length > 0))) { setCopia({ p, bottone }); return; }
+    if (bottone && !(await conferma(`Fare «${p.nome}» con la ricetta? Ci vogliono ${tempoRicetta(p.secondi ?? 0)}${p.raccoglie ? "" : " e i materiali escono subito"}.`))) return;
     setBusy(true); setErr(null);
     try { fatto(await lavoroApi.apri({ portatore: chi, progetto_id: p.id, possedimento_id: luogo, bottone })); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
@@ -63,21 +64,24 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
           {s.progetti.map((p) => {
             const manca = mancano(p);
             const senza = p.manca ?? p.senza_bottone;
+            // D716: su che cosa, e dove
+            const niente = p.rielabora && !p.copie.length ? `Niente da lavorare: non ha ${p.categoria ? `un oggetto di «${p.categoria}»` : "un oggetto"} a cui serve` : p.raccoglie && !dove(p).length ? "Non conosce un luogo dove si trova" : "";
             return (
               <div key={p.conoscenza_id} className="lv-riga-sa">
                 <div className="lv-testa">
                   <b title={[p.descrizione, `Pezzi: ${p.pezzi.join(", ")}`, p.da ? `Insegnato da ${p.da}` : ""].filter(Boolean).join("\n")}>{p.nome}</b>
                   <span className={`chip ${p.come === "ricetta" ? "gold" : "muted"}`}>{nomeCome(p.come)}</span>
                   <span className="small muted" title={p.materiali.map((m) => `${m.nome} ${m.ha}/${m.quantita}`).join("\n") || undefined}>
-                    {[p.quanti > 1 ? `ne escono ${p.quanti}` : "", p.secondi != null && !senza ? tempoRicetta(p.secondi) : ""].filter(Boolean).join(" · ")}</span>
+                    {[p.raccoglie ? "si raccoglie" : "", p.quanti > 1 && !p.raccoglie ? `ne escono ${p.quanti}` : "", p.secondi != null && !senza ? tempoRicetta(p.secondi) : ""].filter(Boolean).join(" · ")}</span>
                 </div>
                 <Stima s={p.stima} />
                 {senza && <span className="hint warn">{p.manca ? `Non ancora: ${p.manca}` : `Ricetta: ${p.senza_bottone}`}</span>}
+                {!senza && niente && <span className="hint">{niente}.</span>}
                 <div className="lv-comandi">
                   <span className="spacer" />
-                  {p.come === "ricetta" && (!senza || master) && <button type="button" className={`btn ${senza ? "" : "primary"}`} disabled={busy || manca.length > 0} title={manca.length ? `Mancano: ${manca.join(", ")}` : senza ? "Un'eccezione del Master" : undefined} onClick={() => vai(p, true)}>Usa la ricetta</button>}
+                  {p.come === "ricetta" && (!senza || master) && <button type="button" className={`btn ${senza ? "" : "primary"}`} disabled={busy || manca.length > 0 || !!niente} title={manca.length ? `Mancano: ${manca.join(", ")}` : senza ? "Un'eccezione del Master" : undefined} onClick={() => vai(p, true)}>Usa la ricetta</button>}
                   {scelte?.ricette.includes(p.id) && <button type="button" className="btn" disabled={busy} title="Ti è riuscito a mano: puoi chiedere al Master di farne una ricetta" onClick={() => setRicetta(p)}>Chiedi la ricetta</button>}
-                  <button type="button" className="btn" disabled={busy || (!!p.manca && !master)} onClick={() => vai(p, false)}>Lavora a mano</button>
+                  <button type="button" className="btn" disabled={busy || !!niente || (!!p.manca && !master)} onClick={() => vai(p, false)}>Lavora a mano</button>
                   {master && <Togli che={p.nome} onClick={() => togli(p.conoscenza_id, p.nome)} />}
                 </div>
               </div>
@@ -109,7 +113,7 @@ export function SaFare({ chi, master, versione, onAperto }: { chi: RifPortatore;
       <InlineError message={err} />
       {proponi && scelte && <ProponiProgetto pg={id} scelte={scelte} chiudi={() => setProponi(false)} fatto={() => setProponi(false)} />}
       {ricetta && <ChiediRicetta pg={id} progetto={ricetta} chiudi={() => setRicetta(null)} fatto={() => { setRicetta(null); rileggiScelte(); }} />}
-      {copia && <ApriLavoro chi={chi} progetti={[copia.p]} fisso={copia.p.id} bottone={copia.bottone} materiali={copia.bottone ? copia.p.materiali : []} luogo={luogo} chiudi={() => setCopia(null)} onAperto={onAperto} />}
+      {copia && <ApriLavoro chi={chi} progetti={[copia.p]} fisso={copia.p.id} bottone={copia.bottone} materiali={copia.bottone ? copia.p.materiali : []} copie={copia.p.copie} cerca={copia.p.raccoglie ? copia.p.base_id : null} luogo={luogo} chiudi={() => setCopia(null)} onAperto={onAperto} />}
       {insegna && <Insegna chi={chi} chiudi={() => setInsegna(false)} fatto={() => void leggi()} />}
     </section>
   );

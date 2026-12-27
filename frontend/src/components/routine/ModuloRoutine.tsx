@@ -6,7 +6,7 @@ import { api, errorText } from "../../api/client";
 import { terreniApi } from "../../api/terreni";
 import { useAuth } from "../../auth/AuthContext";
 import { testoSpecie } from "../../lib/terreni";
-import { routineApi, type ConChi, type ContestoRoutine } from "../../api/routine";
+import { routineApi, type ConChi, type ContestoRoutine, type RaccoltaPossibile } from "../../api/routine";
 import { passoNuovo, sale, stopNuovo, testoPetStop, type BozzaPasso, type BozzaRoutine, type ContenutoRoutine } from "../../lib/routine";
 import { durataBreve } from "../../lib/missioni";
 import { DurataCampo } from "../missioni/Pezzi";
@@ -17,7 +17,9 @@ import "../../styles/routine.css";
 export interface ScelteRoutine { contesti: ContestoRoutine[]; /** senza una preda, e contro una preda (D706) */
   abilita: Opzione[]; mosse: Opzione[]; prede: Opzione[]; oggetti: Opzione[]; /** D714: le sue copie, per scegliere quale studia */ copie: Copia[]; risorse: { id: number; nome: string }[];
   /** D711: i suoi pet e chi è nel suo gruppo */
-  con: ConChi }
+  con: ConChi;
+  /** D716: le ricette con cui raccoglie, e dove */
+  raccolte: RaccoltaPossibile[] }
 
 /** Una copia che ha con sé; `segni` = gli status di cui si accorge. */
 export interface Copia { id: number; oggetto_id: number; segni: string[] }
@@ -34,14 +36,14 @@ export function useScelteRoutine(pgId: number | null): { scelte: ScelteRoutine |
     if (pgId == null) return;
     let vivo = true;
     setScelte(null); setErrore(null);
-    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId), master ? terreniApi.tutti() : terreniApi.delPg(pgId), routineApi.conChi(pgId)]).then(([c, a, pg, t, con]) => {
+    Promise.all([routineApi.contesti(), routineApi.abilita(pgId), api.character(pgId), master ? terreniApi.tutti() : terreniApi.delPg(pgId), routineApi.conChi(pgId), routineApi.raccolte(pgId)]).then(([c, a, pg, t, con, raccolte]) => {
       const opz = (l: typeof a.abilita): Opzione[] => l.map((x) => ({ value: String(x.id), nome: x.nome, dettaglio: x.descrizione || undefined }));
       if (!vivo) return;
       const og = new Map<number, Opzione>();
       for (const x of pg.oggetti) og.set(x.oggetto_id, { value: String(x.oggetto_id), nome: x.nome, dettaglio: x.descrizione || undefined });
       setScelte({ contesti: c.contesti, abilita: opz(a.abilita.filter((x) => !x.nemico)), mosse: opz(a.abilita.filter((x) => x.preda)),
         prede: t.flatMap((y) => y.specie.map((s) => ({ value: `${y.id}:${s.specie_id}`, nome: `${s.nome} · ${y.nome}`, dettaglio: testoSpecie(s) }))), oggetti: [...og.values()],
-        copie: pg.oggetti.map((x) => ({ id: x.id, oggetto_id: x.oggetto_id, segni: (x.status ?? []).map((s) => s.nome) })), risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })), con });
+        copie: pg.oggetti.map((x) => ({ id: x.id, oggetto_id: x.oggetto_id, segni: (x.status ?? []).map((s) => s.nome) })), risorse: pg.risorse.map((r) => ({ id: r.id, nome: r.name })), con, raccolte });
     }).catch((e) => { if (vivo) setErrore(errorText(e)); });
     return () => { vivo = false; };
   }, [pgId, master]);
@@ -57,9 +59,10 @@ function conScelta(l: Opzione[], id: number | string | null, nome: string | unde
 
 /** Una caccia appena aggiunta, senza ancora la preda. */
 const NESSUNA = 0;
-const vuoto = (p: BozzaPasso) => p.abilita_id == null && p.specie_id == null && p.oggetto_id == null && p.durata_s == null;
+const vuoto = (p: BozzaPasso) => p.abilita_id == null && p.specie_id == null && p.oggetto_id == null && p.progetto_id == null && p.durata_s == null;
 
 export type NomiPassi = { abilita: Map<number, string>; oggetti: Map<number, string>; prede: Map<string, string>;
+  progetti: Map<number, string>; luoghi: Map<number, string>;
   pet: Map<number, string>; compagni: Map<number, string> };
 
 const FUORI = "non c'è più";
@@ -100,6 +103,21 @@ function CopiaDelPasso({ n, p, copie, set }: { n: number; p: BozzaPasso; copie: 
       <option value="">una copia non sua</option>
     </select>
   );
+}
+
+/** Con quale ricetta raccoglie, e dove (D716). Lavora finché regge la giornata: il resto del passo è tempo che passa. */
+function RaccoltaDelPasso({ n, p, raccolte, nomi, set }: { n: number; p: BozzaPasso; raccolte: RaccoltaPossibile[]; nomi?: NomiPassi; set: (x: Partial<BozzaPasso>) => void }) {
+  const opz = (l: { id: number; nome: string }[]): Opzione[] => l.map((x) => ({ value: String(x.id), nome: x.nome }));
+  const luoghi = raccolte.find((r) => r.id === p.progetto_id)?.luoghi ?? [];
+  const scelta = p.progetto_id || null;
+  return <>
+    <SceltaRicerca label={`Passo ${n}: che cosa raccoglie`} placeholder="Che cosa raccoglie…" value={scelta == null ? "" : String(scelta)}
+      opzioni={conScelta(opz(raccolte), scelta, scelta == null ? undefined : nomi?.progetti.get(scelta), "Una ricetta che non ha più")}
+      onChange={(v) => { const suoi = raccolte.find((r) => String(r.id) === v)?.luoghi ?? []; set({ progetto_id: Number(v), possedimento_id: suoi.length === 1 ? suoi[0].id : suoi.find((x) => x.id === p.possedimento_id)?.id ?? null }); }} />
+    <SceltaRicerca label={`Passo ${n}: dove raccoglie`} placeholder="Dove…" value={p.possedimento_id == null ? "" : String(p.possedimento_id)} disabled={scelta == null}
+      opzioni={conScelta(opz(luoghi), p.possedimento_id, p.possedimento_id == null ? undefined : nomi?.luoghi.get(p.possedimento_id), "Lì non si trova più")}
+      onChange={(v) => set({ possedimento_id: v ? Number(v) : null })} />
+  </>;
 }
 
 export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
@@ -147,7 +165,11 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
                   <DurataCampo id={`${id}-d${p.k}`} valore={p.durata_s ?? null} placeholder="una" onChange={(s) => passo(p.k, { durata_s: s })} /></span>
                 <PetDelPasso n={i + 1} pet={p.pet} con={scelte.con} nomi={nomi} set={(pet) => passo(p.k, { pet })} />
               </>
-            ) : <>
+            ) : p.progetto_id != null ? <>
+              <RaccoltaDelPasso n={i + 1} p={p} raccolte={scelte.raccolte} nomi={nomi} set={(x) => passo(p.k, x)} />
+              <span className="rt-durata" title="Raccoglie finché regge la giornata: se il passo dura di più, il resto è tempo che passa"><label className="xs muted" htmlFor={`${id}-d${p.k}`}>per</label>
+                <DurataCampo id={`${id}-d${p.k}`} valore={p.durata_s ?? null} onChange={(s) => passo(p.k, { durata_s: s })} /></span>
+            </> : <>
               <SceltaRicerca label={`Passo ${i + 1}: abilità`} vuota="Nessuna abilità" value={p.abilita_id == null ? "" : String(p.abilita_id)}
                 opzioni={conScelta(scelte.abilita, p.abilita_id, p.abilita_id == null ? undefined : nomi?.abilita.get(p.abilita_id), "Non la può usare in una routine")}
                 onChange={(v) => passo(p.k, { abilita_id: v ? Number(v) : null })} />
@@ -166,6 +188,8 @@ export function ModuloRoutine({ b, set, scelte, nomi, disabled, id }: {
         <button type="button" className="btn ghost xs rt-piu" disabled={b.passi.length >= 20} onClick={() => set({ ...b, passi: [...b.passi, passoNuovo()] })}>+ Passo</button>
         {scelte.prede.length > 0 && <button type="button" className="btn ghost xs rt-piu" disabled={b.passi.length >= 20} title="Cerca una preda in un terreno di caccia e ci combatte"
           onClick={() => set({ ...b, passi: [...b.passi.filter((p) => !vuoto(p)), passoNuovo({ terreno_id: NESSUNA, specie_id: NESSUNA })] })}>+ Caccia</button>}
+        {scelte.raccolte.some((r) => r.luoghi.length > 0) && <button type="button" className="btn ghost xs rt-piu" disabled={b.passi.length >= 20} title="Raccoglie con una ricetta che ha, in un luogo che conosce dove si trova"
+          onClick={() => set({ ...b, passi: [...b.passi.filter((p) => !vuoto(p)), passoNuovo({ progetto_id: NESSUNA })] })}>+ Raccolta</button>}
       </fieldset>
       {caccia && compagni.length > 0 && (
         <fieldset className="rt-gruppo" disabled={disabled}>
@@ -220,6 +244,7 @@ export function RigheRoutine({ c, scelte }: { c: ContenutoRoutine; scelte: Scelt
       <span key={i} className="small rq-pre"><span className="muted">Passo {i + 1}</span> {[
         nomeIn(p.terreno_id != null ? scelte.mosse : scelte.abilita, p.abilita_id, "un'abilità che non può usare in una routine"),
         p.terreno_id != null ? `a caccia di ${nomeIn(scelte.prede, chiavePreda(p), "una preda in un terreno che non conosce")}` : "",
+        p.progetto_id != null ? `${scelte.raccolte.find((r) => r.id === p.progetto_id)?.nome ?? "una ricetta che non ha"} (${scelte.raccolte.find((r) => r.id === p.progetto_id)?.luoghi.find((x) => x.id === p.possedimento_id)?.nome ?? "un luogo dove non si trova"})` : "",
         p.oggetto_id != null ? `con ${nomeIn(scelte.oggetti, p.oggetto_id, "un oggetto che non porta con sé")}${p.copia_id != null ? (scelte.copie.some((x) => x.id === p.copia_id) ? " (la sua copia)" : " (una copia che non ha più)") : ""}` : "",
         p.pet?.length ? `con ${p.pet.map((x) => scelte.con.pet.find((y) => y.id === x)?.nome ?? "un pet che non ha più").join(", poi ")}` : "",
         p.durata_s != null ? `per ${durataBreve(p.durata_s)}` : ""].filter(Boolean).join(" ")}</span>

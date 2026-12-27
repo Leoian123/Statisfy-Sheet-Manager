@@ -9,6 +9,7 @@ export type BloccoRoutine = Risposte["BloccoRoutine"];
 export type ContestoRoutine = Risposte["RoutineContestiEsito"]["contesti"][number];
 
 export type ConChi = Risposte["RoutineConChiEsito"];
+export type RaccoltaPossibile = Risposte["RaccoltaPossibile"];
 export type InvitoRoutine = Risposte["InvitoRoutine"];
 
 export const routineApi = {
@@ -17,6 +18,8 @@ export const routineApi = {
   abilita: (pgId: number) => request<Risposte["RoutineAbilitaEsito"]>("GET", `/routine/abilita?pg_id=${pgId}`),
   /** D711: i pet e i compagni che può portare a caccia. */
   conChi: (pgId: number) => request<ConChi>("GET", `/routine/con?pg_id=${pgId}`),
+  /** D716: le ricette con cui può raccogliere, e dove. */
+  raccolte: (pgId: number) => request<RaccoltaPossibile[]>("GET", `/routine/raccolte?pg_id=${pgId}`),
   /** D711: le routine di altri in cui è un compagno. */
   inviti: (pgId: number) => request<InvitoRoutine[]>("GET", `/routine/inviti?pg_id=${pgId}`),
   rispondi: (id: number, pgId: number, accetta: boolean, abilitaId: number | null) =>

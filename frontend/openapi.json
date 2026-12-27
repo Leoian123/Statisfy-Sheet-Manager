@@ -8184,6 +8184,25 @@
     }
    }
   },
+  "/api/routine/raccolte": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RaccoltaPossibile"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/routine/{rid}": {
    "patch": {
     "responses": {
@@ -22318,7 +22337,8 @@
        "abilita",
        "requisito",
        "uso",
-       "alleggerisce"
+       "alleggerisce",
+       "toglie"
       ]
      },
      "statistica_id": {
@@ -22340,6 +22360,17 @@
         "type": "null"
        }
       ]
+     },
+     "status_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D716: quale status toglie dall'oggetto"
      },
      "valore": {
       "anyOf": [
@@ -22385,6 +22416,7 @@
      "cosa",
      "statistica_id",
      "abilita_id",
+     "status_id",
      "valore",
      "nome",
      "rarita_id",
@@ -28452,7 +28484,8 @@
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "quanto regge ancora: la massima meno l'usura; 0 = è rotta (D716)"
      },
      "durabilita_max": {
       "anyOf": [
@@ -28463,6 +28496,10 @@
         "type": "null"
        }
       ]
+     },
+     "rotta": {
+      "type": "boolean",
+      "description": "D716: non si usa e non dà niente, finché non la si aggiusta"
      },
      "alternativa": {
       "anyOf": [
@@ -28627,6 +28664,7 @@
      "quantita",
      "durabilita",
      "durabilita_max",
+     "rotta",
      "alternativa",
      "indossata",
      "impilabile",
@@ -29038,6 +29076,18 @@
        }
       ]
      },
+     "ripara": {
+      "type": "boolean",
+      "description": "D716: toglie soltanto, l'oggetto resta lo stesso: nessuna opera nuova"
+     },
+     "raccoglie": {
+      "type": "boolean",
+      "description": "D716: non entra niente, e ciò che esce lo si trova"
+     },
+     "rotta": {
+      "type": "boolean",
+      "description": "D716: la copia che si rielabora è rotta, e ogni pezzo si tira"
+     },
      "progetto_id": {
       "type": "integer"
      },
@@ -29181,6 +29231,9 @@
      "bottone",
      "inizio_ora",
      "fine_ora",
+     "ripara",
+     "raccoglie",
+     "rotta",
      "progetto_id",
      "descrizione",
      "istanza_id",
@@ -29571,6 +29624,29 @@
      "indice",
      "nome",
      "frazione"
+    ]
+   },
+   "LuogoLavoro": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "produce": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "description": "D716: gli oggetti che ci si possono raccogliere, fra quelli che sa raccogliere"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "produce"
     ]
    },
    "LuogoNoto": {
@@ -37411,6 +37487,48 @@
       ],
       "description": "D714: perché la copia scelta non c'è più; la routine si ferma"
      },
+     "progetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D716: la ricetta con cui raccoglie"
+     },
+     "progetto": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "possedimento_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D716: dove raccoglie; vuoto = il luogo non c'è più, e la routine si ferma"
+     },
+     "luogo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "durata_s": {
       "anyOf": [
        {
@@ -37468,6 +37586,10 @@
      "oggetto",
      "copia_id",
      "copia_persa",
+     "progetto_id",
+     "progetto",
+     "possedimento_id",
+     "luogo",
      "durata_s",
      "pet",
      "testo",
@@ -39553,6 +39675,27 @@
        }
       ]
      },
+     "categoria_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D716: se rielabora, quali oggetti; vuota = qualunque"
+     },
+     "categoria_nome": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "livello_richiesto": {
       "anyOf": [
        {
@@ -39718,6 +39861,8 @@
      "descrizione",
      "oggetto_id",
      "oggetto_nome",
+     "categoria_id",
+     "categoria_nome",
      "livello_richiesto",
      "quanti",
      "deriva_da_id",
@@ -39748,6 +39893,16 @@
       "type": "string"
      },
      "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "categoria_id": {
       "anyOf": [
        {
         "type": "integer"
@@ -39794,6 +39949,7 @@
      "id",
      "nome",
      "oggetto_id",
+     "categoria_id",
      "livello_richiesto",
      "quanti",
      "pezzi",
@@ -39853,8 +40009,50 @@
        }
       ]
      },
+     "base_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "rielabora": {
       "type": "boolean"
+     },
+     "categoria_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D716: se rielabora, quali oggetti; vuota = qualunque"
+     },
+     "categoria": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "copie": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "description": "D716: se rielabora, le sue copie su cui si può usare"
+     },
+     "raccoglie": {
+      "type": "boolean",
+      "description": "D716: non ci entra niente: si trova, dove c'è"
      },
      "stima": {
       "$ref": "#/components/schemas/StimaLavoro"
@@ -39919,7 +40117,12 @@
      "dal_lavoro_id",
      "come",
      "base",
+     "base_id",
      "rielabora",
+     "categoria_id",
+     "categoria",
+     "copie",
+     "raccoglie",
      "stima",
      "quanti",
      "pezzi",
@@ -40081,6 +40284,17 @@
       },
       "type": "array"
      },
+     "trovati": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D716: quanto si è raccolto; vuoto se il lavoro fa un oggetto"
+     },
      "somma": {
       "type": "number"
      },
@@ -40115,6 +40329,7 @@
     "type": "object",
     "required": [
      "pezzi",
+     "trovati",
      "somma",
      "rarita_id",
      "costo",
@@ -40552,6 +40767,29 @@
      "perche"
     ],
     "description": "D649: quanto contano i requisiti di un oggetto per chi lo porta, se non contano per intero."
+   },
+   "RaccoltaPossibile": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "luoghi": {
+      "items": {
+       "$ref": "#/components/schemas/Breve"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "luoghi"
+    ],
+    "description": "D716: una ricetta del PG in cui non entra niente, e i luoghi che conosce dove si trova ciò che cerca"
    },
    "RaccontoSessione": {
     "properties": {
@@ -45936,7 +46174,7 @@
      },
      "luoghi": {
       "items": {
-       "$ref": "#/components/schemas/VoceBreve"
+       "$ref": "#/components/schemas/LuogoLavoro"
       },
       "type": "array",
       "description": "D704: dove può dire di lavorare"
@@ -46710,6 +46948,19 @@
       },
       "type": "array"
      },
+     "stati": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array",
+      "description": "D716: gli status che un pezzo può togliere"
+     },
+     "categorie": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
      "rarita": {
       "items": {
        "$ref": "#/components/schemas/VoceBreve"
@@ -46735,6 +46986,8 @@
      "passive",
      "statistiche",
      "oggetti",
+     "stati",
+     "categorie",
      "rarita",
      "classi",
      "qualita"
@@ -46779,6 +47032,19 @@
       },
       "type": "array"
      },
+     "stati": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array",
+      "description": "D716: l'usura e la rottura, e ciò che tolgono i pezzi che conosce"
+     },
+     "categorie": {
+      "items": {
+       "$ref": "#/components/schemas/VoceBreve"
+      },
+      "type": "array"
+     },
      "pezzi": {
       "items": {
        "$ref": "#/components/schemas/PezzoNoto"
@@ -46804,6 +47070,8 @@
      "abilita",
      "statistiche",
      "oggetti",
+     "stati",
+     "categorie",
      "pezzi",
      "progetti",
      "ricette"
@@ -50657,6 +50925,10 @@
       "type": "boolean",
       "description": "D124: dura finché chi l'ha messo lo mantiene"
      },
+     "usura": {
+      "type": "boolean",
+      "description": "D716: viene dall'uso (in uso, usura, rotto): la scheda lo dice già con la durabilità"
+     },
      "occulta": {
       "anyOf": [
        {
@@ -50693,7 +50965,8 @@
      "durata_s",
      "stack",
      "valore",
-     "finche_origine"
+     "finche_origine",
+     "usura"
     ],
     "description": "Uno status messo su una copia (D714)."
    },
@@ -51234,6 +51507,10 @@
    },
    "StimaLavoro": {
     "properties": {
+     "semplice": {
+      "type": "boolean",
+      "description": "D716: raccoglie o aggiusta: conta solo se riesce, non che cosa ne esce"
+     },
      "rarita_id": {
       "anyOf": [
        {
@@ -51295,6 +51572,7 @@
     },
     "type": "object",
     "required": [
+     "semplice",
      "rarita_id",
      "rarita",
      "forza",

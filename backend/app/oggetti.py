@@ -39,7 +39,9 @@ e ciò che un oggetto fa (pacchetto B).
   Il motore la riceve fra le azioni del portatore (`usi_per_motore`) e la esegue come ogni abilità. Se l'uso
   consuma (`uso_consuma`), usarlo toglie una copia (`consuma`): a zero l'istanza sparisce. L'arma è un oggetto il cui
   uso è un attacco: chi ne impugna due ha due attacchi; senza, resta l'attacco base (D165).
-Il valore lo leggono il registro (app/registro.py) e i pagamenti (app/valute.py, D605); peso e durabilità si mostrano soltanto (D167).
+Il valore lo leggono il registro (app/registro.py) e i pagamenti (app/valute.py, D605); il peso si mostra soltanto (D167).
+- **Usare un oggetto lo consuma** (D660, D661, D716): `logora` mette sulla copia lo status «in uso» del catalogo; il resto (quanto ci si
+  consuma, a quanto si rompe) lo dicono gli status che il Master ha scritto.
 """
 from __future__ import annotations
 
@@ -49,13 +51,14 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
 from . import calcolo, catalogo, catena, concessioni, etichette, memo, registro, rules, status
 from . import lettura_opere as LO
+from . import status as ST
 from . import status_copia as SC
 from . import status_istanze as SI
 from .applicazione import MAX_SECONDI
@@ -622,6 +625,8 @@ def cariche_di(ist: OggettoIstanza) -> dict | None:
 def puo_usare(db: Session, istanza_id: int) -> None:
     """Una copia con le cariche finite non si usa finché non tornano (D166). Dice perché, oppure niente."""
     ist = istanza(db, istanza_id)
+    if ist is not None and ist.id in SC.rotte(db, ist.portatore_id):
+        raise OggettoNonValido(f"«{ist.oggetto.voce.nome}» si è rotto: finché non lo si aggiusta non si usa (D716).")
     c = cariche_di(ist) if ist is not None else None
     if c is not None and c["disponibili"] <= 0:
         quando = (f": tornano fra {_durata(c['ricarica_s'])} di tempo di gioco" if c["ricarica_s"]
@@ -691,7 +696,59 @@ def stacca(db: Session, ist: OggettoIstanza) -> OggettoIstanza:
     if ist.quantita <= 1:
         return ist
     ist.quantita -= 1
-    return _nuova(db, portatore_di(db, ist), ist.oggetto_id, 1, ist.durabilita)
+    return _nuova(db, portatore_di(db, ist), ist.oggetto_id, 1)
+
+
+def logora(db: Session, p: Portatore, usate: Iterable[int] = (), *, colpito: bool = False) -> list[int]:
+    """**Usare un oggetto lo consuma** (D660, D716): la copia usata, e se il portatore è stato colpito tutto ciò che indossa,
+    prende lo status «in uso» del catalogo, con le regole di ogni status. Conta solo chi ha una durabilità scritta e non è già
+    rotto. Quanto ci si consuma lo dice quello status, con ciò che applica alla scadenza. Ritorna le copie uscite da una pila."""
+    # ciò che si finisce usandolo (un pasto, una pozione) non si consuma due volte
+    dove = [and_(OggettoIstanza.id.in_(set(usate)), Oggetto.uso_consuma.is_(False))]
+    if colpito:
+        dove.append(OggettoIstanza.alternativa.is_not(None))
+    copie_ = list(db.scalars(select(OggettoIstanza).join(Oggetto, Oggetto.voce_id == OggettoIstanza.oggetto_id)
+                             .where(OggettoIstanza.portatore_id == p.portatore_id, Oggetto.durabilita_max.is_not(None), or_(*dove))
+                             .order_by(OggettoIstanza.id)))
+    if not copie_:
+        return []
+    tab = status.per_scontro(db)
+    sid = tab["base"].get("in_uso")
+    if sid is None:
+        return []
+    d = status.definizione(tab, sid)
+    rotte, sopra = SC.rotte(db, p.portatore_id), SC.di(db, [i.id for i in copie_])
+    staccate = []
+    for ist in copie_:
+        if ist.id in rotte or any(r.status_id == sid and r.durata_s == d.get("durata_suggerita_s") and r.stack >= (d.get("stack_max") or 99)
+                                  for r in sopra.get(ist.id, [])):
+            continue  # è rotta, o l'ha appena preso: un altro colpo nello stesso istante non cambia niente
+        sua = stacca(db, ist)
+        if sua is not ist:
+            staccate.append(sua.id)
+        SI.applica_con_regole(db, PT.Copia(sua), sid, durata_s=d.get("durata_suggerita_s"), veicolo="sistema", occulta=None)
+    return staccate
+
+
+def da_togliere(db: Session, copia_id: int, status_ids: Iterable[int]) -> list[StatusIstanza]:
+    """Gli status di una copia che sono uno di quelli, o ne derivano (D716)."""
+    vuole, genitori = set(status_ids), catena.genitori(db)
+    return [r for r in SC.di(db, [copia_id]).get(copia_id, []) if vuole & {r.status_id, *catena.catena_di(genitori, r.status_id)}]
+
+
+def rotta(db: Session, copia_id: int) -> bool:
+    return copia_id in SC.rotte(db)
+
+
+def durabilita_di(o: Oggetto, righe: Iterable[StatusIstanza], usura: set[int], rotti: set[int]) -> int | None:
+    """Quanto regge ancora una copia (D716): la durabilità dell'oggetto meno l'usura che ha addosso; zero se è rotta, vuota se
+    l'oggetto non ne ha una."""
+    if o.durabilita_max is None:
+        return None
+    righe = list(righe)
+    if any(r.status_id in rotti for r in righe):
+        return 0
+    return max(0, o.durabilita_max - sum(r.stack for r in righe if r.status_id in usura))
 
 
 def _su_una_copia(db: Session, fn, copia: PT.Copia, *args, note: list[str] | None = None, **kw):
@@ -715,7 +772,8 @@ def metti_status(db: Session, istanza_id: int, status_id: int, *, durata_s: int 
                       visibile=occulta == 0, occulta=occulta or None, applicata_da=applicata_da, note=note)
     _annota(note, r["registro"])
     d = status.definizione(status.per_scontro(db), status_id)
-    if not (concessioni.da_una_copia(db, status_id) or d.get("soglia") or d.get("alla_scadenza")):
+    if not (concessioni.da_una_copia(db, status_id) or d.get("soglia") or d.get("alla_scadenza")
+            or SULL_OGGETTO & set(d.get("flags") or ())):
         _annota(note, [f"«{d['nome']}» non concede nulla a chi ha, indossa o studia una copia: da solo, qui, non fa niente."])
     return copia.id
 
@@ -726,6 +784,9 @@ def status_di_copia(db: Session, riga_id: int) -> tuple[PT.Copia, StatusIstanza]
     if not isinstance(copia, PT.Copia):
         raise OggettoNonValido("Status su una copia non trovato.")
     return copia, r
+
+
+SULL_OGGETTO = {"in_uso", "soglia_durabilita", "rotto"}  # D716: ciò che uno status fa all'oggetto che lo porta
 
 
 def cambia_status(db: Session, riga_id: int, *, occulta=_MANCA, note: list[str] | None = None, **campi) -> int:
@@ -781,22 +842,19 @@ def _quantita(v) -> int:
     return v
 
 
-def _pila(db: Session, p: Portatore, oggetto_id: int, durabilita: int | None,
-          tranne: int | None = None) -> OggettoIstanza | None:
-    """La pila dello stesso oggetto impilabile che il portatore ha già nella borsa, con la stessa durabilità (scelta
-    3022): le copie arrivate si uniscono a lei. Una copia con uno status sta per conto suo (D714). Un oggetto con le cariche sull'istanza non si impila (D204): non ha
+def _pila(db: Session, p: Portatore, oggetto_id: int, tranne: int | None = None) -> OggettoIstanza | None:
+    """La pila dello stesso oggetto impilabile che il portatore ha già nella borsa (scelta 3022): le copie arrivate si uniscono a lei. Una copia con uno status sta per conto suo (D714). Un oggetto con le cariche sull'istanza non si impila (D204): non ha
     pile, e le sue copie non arrivano qui."""
     q = select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id,
                                      OggettoIstanza.oggetto_id == oggetto_id,
                                      OggettoIstanza.alternativa.is_(None), SC.senza_status())
-    q = q.where(OggettoIstanza.durabilita.is_(None) if durabilita is None else OggettoIstanza.durabilita == durabilita)
     if tranne is not None:
         q = q.where(OggettoIstanza.id != tranne)
     return db.scalars(q.order_by(OggettoIstanza.id)).first()
 
 
-def _nuova(db: Session, p: Portatore, oggetto_id: int, quantita: int, durabilita: int | None) -> OggettoIstanza:
-    ist = OggettoIstanza(oggetto_id=oggetto_id, quantita=quantita, durabilita=durabilita, created_at=_ora())
+def _nuova(db: Session, p: Portatore, oggetto_id: int, quantita: int) -> OggettoIstanza:
+    ist = OggettoIstanza(oggetto_id=oggetto_id, quantita=quantita, created_at=_ora())
     _metti(ist, p)
     db.add(ist)
     db.flush()
@@ -807,27 +865,26 @@ def dai(db: Session, p: Portatore, oggetto_id: int, quantita: int = 1, *, causa:
         note: list[str] | None = None) -> list[OggettoIstanza]:
     """**Il Master dà un oggetto del catalogo** a un portatore (D168), nella borsa. Un oggetto impilabile si unisce
     alla pila che il portatore ha già (una sola istanza con la quantità); uno che non si impila dà `quantita` istanze
-    da 1. La durabilità attuale parte dalla massima della definizione (vuota se non è definita). Chi non lo
+    da 1. Chi non lo
     possedeva lo riceve come fonte (D164): in `note` ciò che gli è stato consegnato.
     Le copie nascono dal mondo: il registro lo scrive con la `causa` (D609). Ritorna le istanze toccate."""
     o = _oggetto(db, oggetto_id)
     if o.voce.stato == "archiviata":
         raise OggettoNonValido(f"«{o.voce.nome}» è archiviato: riportalo nel catalogo per darlo.")
     quantita = _quantita(quantita)
-    dur = o.durabilita_max
     prima = _stati(db, p, o.voce_id)
     if o.impilabile:
-        pila = _pila(db, p, o.voce_id, dur)
+        pila = _pila(db, p, o.voce_id)
         if pila is not None:
             pila.quantita = _quantita(pila.quantita + quantita)
             db.flush()
             toccate = [pila]
         else:
-            toccate = [_nuova(db, p, o.voce_id, quantita, dur)]
+            toccate = [_nuova(db, p, o.voce_id, quantita)]
     else:
         if quantita > COPIE_MAX:
             raise OggettoNonValido(f"«{o.voce.nome}» non si impila: se ne danno al più {COPIE_MAX} copie per volta.")
-        toccate = [_nuova(db, p, o.voce_id, 1, dur) for _ in range(quantita)]
+        toccate = [_nuova(db, p, o.voce_id, 1) for _ in range(quantita)]
     registro.scrivi(db, o.voce_id, quantita, None, p.portatore_id, causa)
     _annota(note, _cambio(db, p, prima, o.voce_id))
     return toccate
@@ -848,7 +905,7 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
         raise OggettoNonValido("L'istanza è già di questo portatore.")
     oid = ist.oggetto_id
     prima_da, prima_verso = _stati(db, da, oid), _stati(db, verso, oid)
-    pila = _pila(db, verso, ist.oggetto_id, ist.durabilita, tranne=ist.id) \
+    pila = _pila(db, verso, ist.oggetto_id, tranne=ist.id) \
         if ist.oggetto.impilabile and not SC.di(db, [ist.id]) else None
     if q == ist.quantita:
         if pila is not None:
@@ -868,7 +925,7 @@ def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None 
             db.flush()
             arrivata = pila
         else:
-            arrivata = _nuova(db, verso, ist.oggetto_id, q, ist.durabilita)
+            arrivata = _nuova(db, verso, ist.oggetto_id, q)
     registro.scrivi(db, oid, q, da.portatore_id, verso.portatore_id, causa)
     _annota(note, _cambio(db, da, prima_da, oid))
     _annota(note, _cambio(db, verso, prima_verso, oid))
@@ -976,17 +1033,20 @@ def di(db: Session, p: Portatore) -> list[dict]:
     su_oggetto = {a.voce_id for a in db.scalars(select(Abilita).where(Abilita.voce_id.in_(usi)))
                   if agisce_su_oggetto(a.mech)} if usi else set()  # D714
     nomi_cat = {v.id: v.nome for v in db.scalars(select(Voce).where(Voce.id.in_({c for cs in cat.values() for c in cs})))}         if cat else {}
-    out = []
+    out, sopra = [], SC.di(db, [r.id for r in righe])
+    usura, rotti = (SC.con_flag(db, "soglia_durabilita"), SC.con_flag(db, "rotto")) if sopra else (set(), set())
     for r in righe:
         o = r.oggetto
+        rotta = any(s.status_id in rotti for s in sopra.get(r.id, []))
         alts = alt.get(o.voce_id, [])
         uso = _uso_out(o, usi)
         if uso is not None:
-            uso["usabile"] = o.uso_vale_se != INDOSSATO or r.alternativa is not None
+            uso["usabile"] = not rotta and (o.uso_vale_se != INDOSSATO or r.alternativa is not None)
             uso["cariche_istanza"] = cariche_di(r)  # D166: le cariche di questa copia
             uso["su_oggetto"] = o.uso_id in su_oggetto
         out.append({"id": r.id, "oggetto_id": o.voce_id, "nome": o.voce.nome, "descrizione": o.voce.descrizione or "",
-                    "quantita": r.quantita, "durabilita": r.durabilita, "durabilita_max": o.durabilita_max,
+                    "quantita": r.quantita, "durabilita": durabilita_di(o, sopra.get(r.id, []), usura, rotti),
+                    "durabilita_max": o.durabilita_max, "rotta": rotta,
                     "alternativa": r.alternativa,
                     "indossata": alts[r.alternativa - 1] if r.alternativa and r.alternativa <= len(alts) else [],
                     "slot": alts,
@@ -1006,7 +1066,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
 
 # ---------------------------------------------------------------- l'oggetto come fonte (D113, D164)
 
-_CAMPI_COPIA = ("oggetto_id", "quantita", "durabilita", "alternativa", "cariche_spese", "ricarica_s", "created_at")
+_CAMPI_COPIA = ("oggetto_id", "quantita", "alternativa", "cariche_spese", "ricarica_s", "created_at")
 
 
 def fotografa(db: Session, p: Portatore) -> list[dict]:
@@ -1051,6 +1111,7 @@ def ripristina(db: Session, p: Portatore, foto: list[dict], staccate: Iterable[i
     return _cambio(db, p, prima, *sorted(toccati))
 
 
+
 def _annota(note: list[str] | None, altre: list[str]) -> None:
     if note is not None:
         note.extend(altre)
@@ -1058,10 +1119,13 @@ def _annota(note: list[str] | None, altre: list[str]) -> None:
 
 def _stati(db: Session, p: Portatore, *oggetti: int) -> set[tuple[int, str]]:
     """Gli stati in cui il portatore detiene quegli oggetti come fonti (D164), {(oggetto, stato)}: `posseduto` se ne ha una
-    copia, e in più `indossato` se una copia è indossata. Con gli status messi sulle sue copie, di qualunque oggetto (D714)."""
+    copia, e in più `indossato` se una copia è indossata; una copia rotta non conta (D716). Con gli status messi sulle sue copie, di qualunque oggetto (D714)."""
     out: set[tuple[int, str]] = set()
-    for oid, alt in db.execute(select(OggettoIstanza.oggetto_id, OggettoIstanza.alternativa)
-                               .where(OggettoIstanza.portatore_id == p.portatore_id, OggettoIstanza.oggetto_id.in_(oggetti))):
+    rotte = SC.rotte(db, p.portatore_id)
+    for iid, oid, alt in db.execute(select(OggettoIstanza.id, OggettoIstanza.oggetto_id, OggettoIstanza.alternativa)
+                                    .where(OggettoIstanza.portatore_id == p.portatore_id, OggettoIstanza.oggetto_id.in_(oggetti))):
+        if iid in rotte:
+            continue
         out.add((oid, POSSEDUTO))
         if alt is not None:
             out.add((oid, INDOSSATO))
@@ -1090,13 +1154,16 @@ def _cambio(db: Session, p: Portatore, prima: set[tuple[int, str]], *oggetti: in
 def _fonti(db: Session, p: Portatore) -> list[dict]:
     """Gli oggetti che il portatore detiene, come fonti (app/concessioni.py): uno per definizione, anche con più
     copie (la stessa abilità da più copie è una sola istanza), con gli stati in cui lo detiene adesso (D164) e, come
-    data, l'arrivo della copia più vecchia."""
+    data, l'arrivo della copia più vecchia. Una copia rotta non dà niente (D716)."""
     if not e_portatore(p):
         return []
     per: dict[int, dict] = {}
-    for oid, alt, quando, nome in db.execute(
-            select(OggettoIstanza.oggetto_id, OggettoIstanza.alternativa, OggettoIstanza.created_at, Voce.nome)
+    rotte = SC.rotte(db, p.portatore_id)
+    for iid, oid, alt, quando, nome in db.execute(
+            select(OggettoIstanza.id, OggettoIstanza.oggetto_id, OggettoIstanza.alternativa, OggettoIstanza.created_at, Voce.nome)
             .join(Voce, Voce.id == OggettoIstanza.oggetto_id).where(OggettoIstanza.portatore_id == p.portatore_id).order_by(OggettoIstanza.id)):
+        if iid in rotte:
+            continue
         f = per.setdefault(oid, {"voce_id": oid, "tipo": TIPO_FONTE, "nome": nome, "acquisito_at": quando or "",
                                  "stati": {POSSEDUTO}})
         if alt is not None:
@@ -1269,7 +1336,7 @@ def _dividi_pile(db: Session, o: Oggetto, note: list[str] | None = None) -> int:
                                                             OggettoIstanza.quantita > 1).order_by(OggettoIstanza.id))):
         p = portatore_di(db, ist)
         for _ in range(ist.quantita - 1):
-            nuova = _nuova(db, p, o.voce_id, 1, ist.durabilita)
+            nuova = _nuova(db, p, o.voce_id, 1)
             nuova.cariche_spese, nuova.ricarica_s = 0, None  # D218: piena
             nate += 1
         ist.quantita, ist.cariche_spese, ist.ricarica_s = 1, 0, None
@@ -1370,8 +1437,8 @@ def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.C
               note: list[str] | None = None) -> OggettoIstanza:
     """**Una copia diventa un'altra definizione** (D682, D651): quella copia sola, il resto della pila resta com'è. Tiene
     il suo posto e, se era indossata, resta addosso se gli slot sono gli stessi e chi la porta ha i nuovi requisiti;
-    altrimenti torna nella borsa. La durabilità attuale non supera la nuova massima; chi l'aveva piena la ha piena. Il
-    registro scrive che quella di prima
+    altrimenti torna nella borsa. Gli status che ha sopra restano; ciò che regge ancora non supera la nuova durabilità, ma cambiarla
+    non la rompe. Il registro scrive che quella di prima
     esce e la nuova entra (`entra` = la sua causa, se è un'altra). La usa solo app/opere.py. Ritorna la copia nuova."""
     ist = istanza_esistente(db, istanza_id)
     p, vecchio = portatore_di(db, ist), ist.oggetto
@@ -1379,11 +1446,16 @@ def trasforma(db: Session, istanza_id: int, nuovo: Oggetto, *, causa: registro.C
     dove = _se_uguali(db, ist, nuovo.voce_id) if ist.alternativa is not None else None
     if ist.quantita > 1:
         ist.quantita -= 1
-        ist = _nuova(db, p, vecchio.voce_id, 1, ist.durabilita)
-    piena = ist.durabilita is None or ist.durabilita == vecchio.durabilita_max
+        ist = _nuova(db, p, vecchio.voce_id, 1)
+    sopra, usura = SC.di(db, [ist.id]).get(ist.id, []), SC.con_flag(db, "soglia_durabilita")
+    regge = durabilita_di(vecchio, sopra, usura, set())
     ist.oggetto_id, ist.oggetto, ist.alternativa = nuovo.voce_id, nuovo, None
-    ist.durabilita = nuovo.durabilita_max if piena or nuovo.durabilita_max is None \
-        else min(ist.durabilita, nuovo.durabilita_max)
+    if regge is not None and nuovo.durabilita_max is not None:
+        consumata = nuovo.durabilita_max - max(1, min(regge, nuovo.durabilita_max))
+        for r in (r for r in sopra if r.status_id in usura):
+            r.stack, consumata = min(r.stack, consumata), max(0, consumata - r.stack)
+            if r.stack == 0:
+                db.delete(r)
     if not nuovo.uso_cariche:
         ist.cariche_spese, ist.ricarica_s = 0, None
     db.flush()
@@ -1501,9 +1573,10 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     l'abilità, se si chiama diversamente)."""
     if not e_portatore(p):
         return []
+    rotte = SC.rotte(db, p.portatore_id)
     righe = [r for r in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
                                    .order_by(OggettoIstanza.id))
-             if r.oggetto.uso_id is not None and (r.oggetto.uso_vale_se != INDOSSATO or r.alternativa is not None)]
+             if r.oggetto.uso_id is not None and r.id not in rotte and (r.oggetto.uso_vale_se != INDOSSATO or r.alternativa is not None)]
     if not righe:
         return []
     from . import abilita as AB, mech as MECH, tipi_danno as TD, uso as USO  # import locale: il motore e le abilità
@@ -1687,7 +1760,7 @@ def moneta_di_conto(db: Session) -> int | None:
     return memo.di_sessione(db, "oggetti.moneta_di_conto", calcola, copia=False)
 
 
-def _in_categoria(db: Session, o: Oggetto, categoria_id: int) -> bool:
+def in_categoria(db: Session, o: Oggetto, categoria_id: int) -> bool:
     """L'oggetto sta nella categoria o in una sua sotto categoria (D160: per ogni via)."""
     genitori = _genitori_di(db)
     mie = set(db.scalars(select(OggettoCategoria.categoria_id).where(OggettoCategoria.oggetto_id == o.voce_id)))
@@ -1702,7 +1775,7 @@ def assicura_valuta(db: Session, oggetto_id) -> None:
     if c is None or c.categoria_monete_id is None:
         return
     o = _oggetto(db, oggetto_id)
-    if not _in_categoria(db, o, c.categoria_monete_id):
+    if not in_categoria(db, o, c.categoria_monete_id):
         raise OggettoNonValido(f"«{o.voce.nome}» non è una valuta: una valuta è un oggetto della categoria "
                                f"«{catalogo.nome(db, c.categoria_monete_id)}» o di una sua sotto categoria (D325).")
 
@@ -1722,7 +1795,7 @@ def valute(db: Session) -> list[dict]:
     (D325), per nome. Senza una categoria scelta ogni oggetto può fare da valuta."""
     c = _campagna(db)
     tutti = db.scalars(select(Oggetto)).all()
-    scelte = [o for o in tutti if o.voce.stato != "archiviata" and (c is None or c.categoria_monete_id is None or _in_categoria(db, o, c.categoria_monete_id))]
+    scelte = [o for o in tutti if o.voce.stato != "archiviata" and (c is None or c.categoria_monete_id is None or in_categoria(db, o, c.categoria_monete_id))]
     return sorted(({"id": o.voce_id, "nome": o.voce.nome, "valore": _pulito(o.valore)} for o in scelte),
                   key=lambda v: v["nome"].casefold())
 
@@ -1770,7 +1843,7 @@ def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> l
     if cat_id is None:
         raise OggettoNonValido("Scegli prima la categoria delle monete (D323).")
     nuova = _oggetto(db, moneta_id)
-    if not _in_categoria(db, nuova, cat_id):
+    if not in_categoria(db, nuova, cat_id):
         raise OggettoNonValido(f"«{nuova.voce.nome}» non è una moneta: la moneta di conto è un oggetto della "
                                f"categoria «{catalogo.nome(db, cat_id)}» (D323).")
     note: list[str] = []

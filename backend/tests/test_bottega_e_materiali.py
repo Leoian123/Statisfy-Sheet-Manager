@@ -153,7 +153,7 @@ def test_the_player_picks_only_a_place_they_know(client, master, p1, banco):
     with SessionLocal() as db:
         visione.rivela(db, db.get(Character, banco.pid), db.get(Possedimento, fucina), "", 1)
         db.commit()
-    assert {"id": fucina, "nome": "Fucina di Bram"} in sa(client, p1, banco)["luoghi"]
+    assert {"id": fucina, "nome": "Fucina di Bram", "produce": []} in sa(client, p1, banco)["luoghi"]
     assert banco.apri(pr, h=p1, possedimento_id=fucina)["luogo"]["nome"] == "Fucina di Bram"
 
 

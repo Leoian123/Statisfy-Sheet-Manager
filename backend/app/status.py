@@ -105,7 +105,7 @@ COMPORTAMENTI = catalogo.COMPORTAMENTI
 # `malus_morte` e `bonus_morte` (D50): i due status che la morte di un PG applica dopo la pulizia.
 # D391: le fasce del backlash (`FLAG_FASCE_BACKLASH`): lo status di base del flag è quello che il lancio applica.
 FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod", "malus_morte", "bonus_morte",
-                "fermo_nel_tempo", "privo_di_sensi", "stanchezza", *FLAG_FASCE_BACKLASH)
+                "fermo_nel_tempo", "privo_di_sensi", "stanchezza", "in_uso", *FLAG_FASCE_BACKLASH)
 
 
 class StatusNonValido(ValueError):

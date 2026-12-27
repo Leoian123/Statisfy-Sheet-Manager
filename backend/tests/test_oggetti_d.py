@@ -13,10 +13,11 @@
 import pytest
 from sqlalchemy import select
 
-from app import consegne as CG
+from app import consegne as CG, oggetti
+from app import status_copia as SC
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, Concessione, OggettoIstanza
+from app.models import Character, Concessione
 from app.routers.scontri import pg_combatant
 from test_oggetti_a import O, dai, istanze, nuovo, sezione, sposta
 from test_oggetti_b import PG, comportamenti, copia, indossa, passiva, possiede, togli, una
@@ -250,23 +251,23 @@ def test_what_an_item_already_delivered_for_good_counts_for_its_requirements(cli
 
 # ---------------------------------------------------------------- D179
 
-def test_copies_with_different_durability_stay_in_separate_stacks(client, master):
-    """D179 (scelta 3022): copie di un oggetto impilabile con durabilità attuale diversa non si uniscono, né quando
-    se ne danno altre né quando passano a chi ha già una pila."""
+def test_a_worn_copy_stays_out_of_the_stack(client, master):
+    """D179 (scelta 3022), D716: una copia consumata non si unisce alle altre, né quando se ne danno altre né quando passa a chi
+    ha già una pila."""
     kel, cor = pg_id(client, master, "Kelvin"), pg_id(client, master, "Corax")
     oid = nuovo(client, master, nome="Torcia D179", impilabile=True, durabilita_max=10)["id"]
-    usurata = dai(client, master, oid, "pg", kel, 2)["ids"][0]
+    usurata = dai(client, master, oid, "pg", kel, 1)["ids"][0]
     with SessionLocal() as db:
-        db.get(OggettoIstanza, usurata).durabilita = 4
+        oggetti.metti_status(db, usurata, min(SC.con_flag(db, "soglia_durabilita")), stack=6)
         db.commit()
     nuova_ = dai(client, master, oid, "pg", kel, 3)["ids"][0]
     assert nuova_ != usurata
     assert sorted((x["quantita"], x["durabilita"]) for x in istanze(client, master, "pg", kel)
-                  if x["oggetto_id"] == oid) == [(2, 4), (3, 10)]
+                  if x["oggetto_id"] == oid) == [(1, 4), (3, 10)]
     dai(client, master, oid, "pg", cor, 1)
     r = sposta(client, master, usurata, "pg", cor)
     assert sorted((x["quantita"], x["durabilita"]) for x in r["a"]["istanze"] if x["oggetto_id"] == oid) == \
-        [(1, 10), (2, 4)]
+        [(1, 4), (1, 10)]
 
 
 # ---------------------------------------------------------------- D180

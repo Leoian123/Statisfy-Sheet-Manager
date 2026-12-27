@@ -49,6 +49,11 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Una specie può presentarsi con un branco**: il terreno dice con quali altre specie che nascono lì, e quante. Ognuno ha il suo livello, le sue mosse e la sua fuga (D710). — test: `test_d710_branchi.py::test_una_preda_si_presenta_con_il_suo_branco`, `::test_il_branco_si_vince_tutto_e_ognuno_ha_la_sua_riga`, `::test_ognuno_del_branco_scappa_per_conto_suo`
 - Un terreno in cui una routine caccia non si elimina. — test: `test_d706_prede.py::test_il_giocatore_caccia_solo_dove_conosce`
 
+## Raccogliere
+
+- Un passo può **raccogliere** con una ricetta in un luogo, invece di studiare o cacciare. Si raccoglie finché il personaggio regge la giornata; il resto del passo è tempo che passa (D716). — test: `test_d716_raccolta.py::test_la_routine_raccoglie_finche_regge`
+- Se non ha più la ricetta, o lì non si trova più, **la routine si ferma e dice perché** (D716). — test: `test_d716_raccolta.py::test_la_routine_raccoglie_finche_regge`
+
 ## Le prede (R-4)
 
 - **Una preda alla volta, con il suo branco se ne ha uno**: esemplari veri della loro specie, con i dadi del server: il personaggio la cerca per il tempo che dice il terreno, poi si combatte a turni come al tavolo (D381, D706). — test: `test_d706_prede.py::test_chi_vince_prende_exp_e_bottino_e_il_tempo_passa`

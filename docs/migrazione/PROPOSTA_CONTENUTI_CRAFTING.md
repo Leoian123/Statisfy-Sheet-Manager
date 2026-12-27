@@ -114,7 +114,7 @@ Per la spada Rara serve una seconda versione del pezzo 1, **«Lama ben battuta, 
 **Da sapere leggendo i pezzi:**
 - **Un pezzo senza effetto** si tira e consuma materiali come gli altri, ma non occupa posto e non compare fra le promesse dell'opera, salvo che
   prenda un difetto.
-- **La durabilità oggi è solo un numero**: l'usura (D660, D661) non è ancora nel programma. I pezzi che danno solo durabilità si sentiranno solo dopo.
+- **La durabilità conta** (D716): un oggetto si consuma usandolo, e a zero è rotto. I pezzi che danno solo durabilità lo fanno reggere di più.
 - **La durabilità di cibo e pozioni è fissa**: due pezzi «secondo la potenza» insieme supererebbero il limite di un'opera Comune già per chi impara.
 - **Due pezzi sullo stesso numero sommano la forza** (D701): Lama ben battuta e Punta stretta insieme, fatte da un grado V in un'opera Rara, danno 109 e non 81.
 

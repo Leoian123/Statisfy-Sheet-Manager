@@ -142,7 +142,7 @@ Character = {
   power_rank: string; next_talent_level: int | null;  // D570: null dopo l'ultimo livello della scala
 }
 IstanzaOggetto = { id: int; oggetto_id: int; nome; descrizione;   // nome e dati letti adesso dalla definizione (D1)
-                   quantita: int; durabilita: int|null; durabilita_max: int|null;
+                   quantita: int; durabilita: int|null; durabilita_max: int|null;   // durabilita = massima meno l'usura della copia, 0 se è rotta (D716)
                    alternativa: int|null;     // l'alternativa di slot in cui è indossata; null = nella borsa
                    indossata: string[];       // gli slot che occupa adesso ([] = nella borsa)
                    impilabile: bool; peso: number|null; valore: number|null;   // valore in corone: contratto (D161)
@@ -519,6 +519,9 @@ Il passo R-1: il modello, l'approvazione, quando si fa (`app/routine.py`). Una r
 - `GET /api/routine/contesti` (anche il giocatore) → `{contesti: [{id, nome, turno_scontro, riposo, rigenerazioni:
   [{risorsa, ogni_secondi, formula}]}]}`: i contesti fra cui si sceglie `contesto_id`, senza i portatori proposti di
   `GET /api/tempo/contesti` (che resta del Master).
+
+- **Un passo che raccoglie** (D716, revisione 0178) ha `progetto_id` (la ricetta) e `possedimento_id` (il luogo), con `durata_s`: i soli due campi oltre alla
+  durata. `GET /api/routine/raccolte?pg_id=` dà le ricette con cui il PG raccoglie e i luoghi in cui quella cosa si trova, fra quelli che chi chiede conosce.
 
 ## Improvvisati, visti, grimori (`/api/improvvisati`, D401–D405, revisione 0099)
 

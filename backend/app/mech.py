@@ -549,6 +549,10 @@ def _walk(effs: list[Effetto]):
         yield from _walk(e.figli)
 
 
+def tutti_gli_effetti(m: Mech) -> list[Effetto]:
+    return list(_walk(m.effetti))
+
+
 def parse(data: Any) -> tuple[Mech | None, list[str]]:
     """Valida un dict `mech`. Restituisce (Mech, []) oppure (None, errori leggibili)."""
     try:

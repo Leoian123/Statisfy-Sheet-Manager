@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from .. import accesso, decisioni, presenti
 from .. import inneschi as IN
+from .. import lavoro as LV
 from .. import recupero as RC
 from .. import risposte as RISP
 from .. import routine as RT
@@ -99,9 +100,11 @@ def _fai(db: Session, fn, *args, **kw):
 def _puo(db: Session, user: User, pg) -> RT.Scelte:
     """Che cosa chi scrive può mettere nella routine: i terreni che il PG conosce (D707; il Master tutti), i suoi pet e chi è nel
     suo gruppo (D711)."""
-    con = RC.chi_porta(db, pg)
-    return RT.Scelte(None if user.role == "master" else frozenset(t.id for t in terreni.conosciuti(db, pg)),
-                     frozenset(x["id"] for x in con["pet"]), frozenset(x["portatore_id"] for x in con["compagni"]))
+    con, master = RC.chi_porta(db, pg), user.role == "master"
+    return RT.Scelte(None if master else frozenset(t.id for t in terreni.conosciuti(db, pg)),
+                     frozenset(x["id"] for x in con["pet"]), frozenset(x["portatore_id"] for x in con["compagni"]),
+                     None if master else frozenset(x["id"] for x in LV.luoghi(db, pg, master=False)),
+                     frozenset(x["id"] for x in LV.raccolte(db, pg)))
 
 
 def _api(db: Session, r) -> dict:
@@ -134,6 +137,15 @@ def abilita(pg_id: int, user: User = Depends(current_user), db: Session = Depend
 @router.get("/con", responses=RISP.forma(RISP.RoutineConChiEsito))
 def con_chi(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return RC.chi_porta(db, _pg(db, user, pg_id))
+
+
+@router.get("/raccolte", responses=RISP.forma(list[RISP.RaccoltaPossibile]))
+def raccolte(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pg = _pg(db, user, pg_id)
+    luoghi = LV.luoghi(db, pg, master=user.role == "master")
+    return [{"id": r["id"], "nome": r["nome"],
+             "luoghi": [{"id": x["id"], "nome": x["nome"]} for x in luoghi if r["oggetto_id"] in x["produce"]]}
+            for r in LV.raccolte(db, pg)]
 
 
 @router.get("/inviti", responses=RISP.forma(list[RISP.InvitoRoutine]))

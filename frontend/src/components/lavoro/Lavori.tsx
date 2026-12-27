@@ -116,7 +116,7 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
     <div className="stack">
       <div className="lv-testa">
         <b>{l.nome}</b>
-        <span className="small muted">{[l.chi.nome, l.base ? `${l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.quanti > 1 ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
+        <span className="small muted">{[l.chi.nome, l.base ? `${l.ripara ? "aggiusta" : l.raccoglie ? "raccoglie" : l.rielabora ? "rielabora" : "da"} ${l.base}` : "", l.rotta ? "era rotto" : "", l.quanti > 1 && !l.raccoglie ? `ne escono ${l.quanti}` : "", l.luogo?.nome ?? ""].filter(Boolean).join(" · ")}</span>
         <span className="chip muted" title={[l.inizio_ora != null ? `Cominciato il ${testoBreve(l.inizio_ora)}` : "", l.fine_ora != null ? `Finito il ${testoBreve(l.fine_ora)}` : ""].filter(Boolean).join("\n") || undefined}>{nomeStato(l.stato)}</span>
       </div>
       {l.descrizione && <p className="small ogg-testo">{l.descrizione}</p>}
@@ -127,6 +127,7 @@ function Banco({ id, master, oggetti, onCambio }: { id: number; master: boolean;
       {l.stato === "perso" && <p className="hint bad">L'oggetto si è rotto mentre lo si rielaborava.</p>}
       {l.stato === "da_confermare" && !master && <p className="small">Il lavoro è finito: ora lo guarda il Master.</p>}
       {l.opera_nome && l.stato === "concluso" && <Uscita l={l} oggetti={oggetti} master={master} />}
+      {l.raccoglie && l.stato === "concluso" && !l.quanti && <p className="small muted">Non ha trovato niente.</p>}
       {l.bottone ? <p className="small muted">Fatto con la ricetta: {l.pezzi.map((p) => p.nome).join(", ")}.</p> : <div className="lv-pezzi">
         {l.pezzi.map((p) => <Pezzo key={p.pezzo_id} l={l} p={p} aperto={aperto} master={master} busy={busy} fai={fai}
                                    detto={detto?.pezzo === p.pezzo_id ? detto : null} />)}
@@ -174,7 +175,7 @@ function Uscita({ l, oggetti, master }: { l: LavoroIntero; oggetti?: IstanzaOgge
     } catch (e) { setDetto(errorText(e)); }
   };
   return (
-    <div className="small">Ne è uscito {oggetti || master ? <button type="button" className="lv-link" title="Apri la sua scheda" onClick={apri}>«{l.opera_nome}»</button> : `«${l.opera_nome}»`}
+    <div className="small">{l.ripara ? "È di nuovo a posto" : l.raccoglie ? "Ha trovato" : "Ne è uscito"} {oggetti || master ? <button type="button" className="lv-link" title="Apri la sua scheda" onClick={apri}>«{l.opera_nome}»</button> : `«${l.opera_nome}»`}
       {l.quanti > 1 ? ` × ${l.quanti}` : ""}.{detto && <span className="muted" role="status"> {detto}</span>}
       {x && <SchedaOggetto x={x} slot={rules?.slots ?? []} chiudi={() => setX(null)} />}</div>
   );
@@ -213,9 +214,9 @@ function Pezzo({ l, p, aperto, master, busy, fai, detto }: {
         {p.maestria > 1 && <span className="chip muted" title={testoMaestria(p)}>{romano(p.maestria)}</span>}
         <span className="spacer" />
         {p.cominciato && <span className="lv-punti num" title="Punti fatti finora">{p.punti}</span>}
-        {p.qualita && <span className={`chip ${p.punti < 0 ? "bad" : "good"}`}>{p.qualita}</span>}
+        {p.qualita && !l.raccoglie && !l.ripara && <span className={`chip ${p.punti < 0 ? "bad" : "good"}`}>{p.qualita}</span>}
         {p.pronto && p.cominciato && <span className="chip muted" title="Chi lavora lo sapeva già fare">già pronto</span>}
-        {p.sotto_zero && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto, che toglie un gradino">a rischio</span>}
+        {p.sotto_zero && !l.raccoglie && <span className="chip warn" title="È stato sotto zero: a fine lavoro può restarci un difetto, che toglie un gradino">a rischio</span>}
         {p.persi > 0 && <span className="chip muted" title="Da ogni tentativo perso si impara qualcosa">{p.persi} {p.persi === 1 ? "perso" : "persi"}</span>}
       </div>
       {p.effetti.length > 0 && <span className="small">{p.effetti.join(" · ")}</span>}

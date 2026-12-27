@@ -2812,9 +2812,11 @@ export interface components {
         EffettoMod: "permanente" | "in_corso";
         EffettoPezzo: {
             /** @enum {string} */
-            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito" | "uso" | "alleggerisce";
+            cosa: "danno" | "durabilita" | "statistica" | "abilita" | "requisito" | "uso" | "alleggerisce" | "toglie";
             statistica_id: number | null;
             abilita_id: number | null;
+            /** @description D716: quale status toglie dall'oggetto */
+            status_id: number | null;
             /** @description vuoto = lo dice la potenza */
             valore: number | null;
             nome: string;
@@ -4213,8 +4215,11 @@ export interface components {
             nome: string;
             descrizione: string;
             quantita: number;
+            /** @description quanto regge ancora: la massima meno l'usura; 0 = è rotta (D716) */
             durabilita: number | null;
             durabilita_max: number | null;
+            /** @description D716: non si usa e non dà niente, finché non la si aggiusta */
+            rotta: boolean;
             /** @description l'alternativa di slot in cui è indossata; null = nella borsa */
             alternativa: number | null;
             /** @description gli slot che occupa adesso; vuoto = nella borsa */
@@ -4333,6 +4338,12 @@ export interface components {
             bottone: boolean;
             inizio_ora: number | null;
             fine_ora: number | null;
+            /** @description D716: toglie soltanto, l'oggetto resta lo stesso: nessuna opera nuova */
+            ripara: boolean;
+            /** @description D716: non entra niente, e ciò che esce lo si trova */
+            raccoglie: boolean;
+            /** @description D716: la copia che si rielabora è rotta, e ogni pezzo si tira */
+            rotta: boolean;
             progetto_id: number;
             descrizione: string;
             istanza_id: number | null;
@@ -4445,6 +4456,12 @@ export interface components {
             indice: number;
             nome: string;
             frazione: number;
+        };
+        LuogoLavoro: {
+            id: number;
+            nome: string;
+            /** @description D716: gli oggetti che ci si possono raccogliere, fra quelli che sa raccogliere */
+            produce: number[];
         };
         LuogoNoto: {
             /** @description null = ne ha solo sentito dire, e non sa di quale luogo si parlasse */
@@ -6126,6 +6143,12 @@ export interface components {
             copia_id: number | null;
             /** @description D714: perché la copia scelta non c'è più; la routine si ferma */
             copia_persa: string | null;
+            /** @description D716: la ricetta con cui raccoglie */
+            progetto_id: number | null;
+            progetto: string | null;
+            /** @description D716: dove raccoglie; vuoto = il luogo non c'è più, e la routine si ferma */
+            possedimento_id: number | null;
+            luogo: string | null;
             durata_s: number | null;
             /** @description D711: i pet che porta a caccia, nell'ordine in cui li chiama */
             pet: components["schemas"]["Breve"][];
@@ -6554,6 +6577,9 @@ export interface components {
             /** @description l'oggetto di base; vuoto = rielabora una copia */
             oggetto_id: number | null;
             oggetto_nome: string | null;
+            /** @description D716: se rielabora, quali oggetti; vuota = qualunque */
+            categoria_id: number | null;
+            categoria_nome: string | null;
             livello_richiesto: number | null;
             quanti: number;
             deriva_da_id: number | null;
@@ -6582,6 +6608,7 @@ export interface components {
             id: number;
             nome: string;
             oggetto_id: number | null;
+            categoria_id: number | null;
             livello_richiesto: number | null;
             quanti: number;
             pezzi: components["schemas"]["VoceBreve"][];
@@ -6599,7 +6626,15 @@ export interface components {
             /** @enum {string} */
             come: "preset" | "ricetta";
             base: string | null;
+            base_id: number | null;
             rielabora: boolean;
+            /** @description D716: se rielabora, quali oggetti; vuota = qualunque */
+            categoria_id: number | null;
+            categoria: string | null;
+            /** @description D716: se rielabora, le sue copie su cui si può usare */
+            copie: number[];
+            /** @description D716: non ci entra niente: si trova, dove c'è */
+            raccoglie: boolean;
             stima: components["schemas"]["StimaLavoro"];
             quanti: number;
             pezzi: string[];
@@ -6644,6 +6679,8 @@ export interface components {
         };
         PropostaLavoro: {
             pezzi: components["schemas"]["PezzoProposto"][];
+            /** @description D716: quanto si è raccolto; vuoto se il lavoro fa un oggetto */
+            trovati: number | null;
             somma: number;
             rarita_id: number | null;
             costo: number | null;
@@ -6747,6 +6784,12 @@ export interface components {
             valore: number;
             /** @description chi la cambia, da leggere: «Dono del fabbro −20» */
             perche: string[];
+        };
+        /** @description D716: una ricetta del PG in cui non entra niente, e i luoghi che conosce dove si trova ciò che cerca */
+        RaccoltaPossibile: {
+            id: number;
+            nome: string;
+            luoghi: components["schemas"]["Breve"][];
         };
         /** @description D409: il racconto di una sessione. «qualcuno» = chi il PG che guarda non sa che esiste. */
         RaccontoSessione: {
@@ -7870,7 +7913,7 @@ export interface components {
             /** @description D705: quelli con cui è riuscito, e che cosa portano */
             materiali: components["schemas"]["MaterialeSaputo"][];
             /** @description D704: dove può dire di lavorare */
-            luoghi: components["schemas"]["VoceBreve"][];
+            luoghi: components["schemas"]["LuogoLavoro"][];
         };
         /** @description Un pagamento che scatta sull'orologio (D612): paga, debito, tributo, affitto sono questo, con dati diversi. */
         Scadenza: {
@@ -8027,6 +8070,9 @@ export interface components {
             passive: components["schemas"]["VoceBreve"][];
             statistiche: components["schemas"]["VoceBreve"][];
             oggetti: components["schemas"]["VoceBreve"][];
+            /** @description D716: gli status che un pezzo può togliere */
+            stati: components["schemas"]["VoceBreve"][];
+            categorie: components["schemas"]["VoceBreve"][];
             rarita: components["schemas"]["VoceBreve"][];
             classi: components["schemas"]["VoceBreve"][];
             qualita: components["schemas"]["VoceBreve"][];
@@ -8041,6 +8087,9 @@ export interface components {
             abilita: components["schemas"]["VoceBreve"][];
             statistiche: components["schemas"]["VoceBreve"][];
             oggetti: components["schemas"]["VoceBreve"][];
+            /** @description D716: l'usura e la rottura, e ciò che tolgono i pezzi che conosce */
+            stati: components["schemas"]["VoceBreve"][];
+            categorie: components["schemas"]["VoceBreve"][];
             pezzi: components["schemas"]["PezzoNoto"][];
             progetti: components["schemas"]["ProgettoNoto"][];
             /** @description D644: i progetti di cui può chiedere la ricetta adesso */
@@ -8872,6 +8921,8 @@ export interface components {
             valore: number;
             /** @description D124: dura finché chi l'ha messo lo mantiene */
             finche_origine: boolean;
+            /** @description D716: viene dall'uso (in uso, usura, rotto): la scheda lo dice già con la durabilità */
+            usura: boolean;
             /** @description solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno */
             occulta?: number | null;
             /** @description solo al Master: chi ha la copia se ne accorge */
@@ -8989,6 +9040,8 @@ export interface components {
         };
         /** @description D708, l'ambizione: dove si arriverebbe con quelle promesse, letta da chi lavora. */
         StimaLavoro: {
+            /** @description D716: raccoglie o aggiusta: conta solo se riesce, non che cosa ne esce */
+            semplice: boolean;
             rarita_id: number | null;
             rarita: string | null;
             forza: number;

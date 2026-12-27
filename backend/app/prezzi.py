@@ -205,6 +205,36 @@ def _categorie(db: Session, o: Oggetto) -> set[int]:
     return out
 
 
+def _riga_del_regno(db: Session, regno_id: int, o: Oggetto, verso: str, cat: set[int]) -> RegnoMercato | None:
+    righe = list(db.scalars(select(RegnoMercato).where(RegnoMercato.regno_id == regno_id,
+                                                       RegnoMercato.verso == verso).order_by(RegnoMercato.id)))
+    return next((r for r in righe if r.oggetto_id == o.voce_id), None) or next((r for r in righe if r.categoria_id in cat), None)
+
+
+def produce(db: Session, luogo: Possedimento | None, o: Oggetto) -> bool:
+    """Il regno di quel luogo produce l'oggetto, o una sua categoria (D299): lì si può raccogliere (D716)."""
+    rid = regno_del_luogo(db, luogo)
+    return rid is not None and _riga_del_regno(db, rid, o, PRODUCE, _categorie(db, o)) is not None
+
+
+def prodotti(db: Session, regni_ids: set[int]) -> dict[int, list[int]]:
+    """{regno: gli oggetti del catalogo che produce, nominati o per categoria (D299)}."""
+    out: dict[int, list[int]] = {r: [] for r in regni_ids}
+    righe = list(db.scalars(select(RegnoMercato).where(RegnoMercato.regno_id.in_(regni_ids), RegnoMercato.verso == PRODUCE)))
+    if not righe:
+        return out
+    genitori, per = {}, {}
+    for oid, cid in db.execute(select(OggettoCategoria.oggetto_id, OggettoCategoria.categoria_id)):
+        if cid not in genitori:
+            genitori[cid] = {cid} | oggetti.antenati(db, cid)
+        per.setdefault(oid, set()).update(genitori[cid])
+    for r in regni_ids:
+        nominati = {x.oggetto_id for x in righe if x.regno_id == r and x.oggetto_id is not None}
+        cat = {x.categoria_id for x in righe if x.regno_id == r and x.categoria_id is not None}
+        out[r] = sorted(nominati | {o for o, c in per.items() if c & cat})
+    return out
+
+
 def _del_regno(db: Session, regno_id: int, o: Oggetto) -> list[dict]:
     """Le righe di ciò che il regno produce o cerca (D299): al più una per verso, dell'oggetto se il regno lo nomina,
     altrimenti di una sua categoria."""
@@ -212,10 +242,7 @@ def _del_regno(db: Session, regno_id: int, o: Oggetto) -> list[dict]:
     regno = catalogo.nome(db, regno_id)
     out = []
     for verso in (PRODUCE, CERCA):
-        righe = list(db.scalars(select(RegnoMercato).where(RegnoMercato.regno_id == regno_id,
-                                                           RegnoMercato.verso == verso).order_by(RegnoMercato.id)))
-        m = next((r for r in righe if r.oggetto_id == o.voce_id), None) \
-            or next((r for r in righe if r.categoria_id in cat), None)
+        m = _riga_del_regno(db, regno_id, o, verso, cat)
         if m is None:
             continue
         che = o.voce.nome if m.oggetto_id is not None else db.get(CategoriaOggetto, m.categoria_id).voce.nome

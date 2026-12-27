@@ -1614,7 +1614,7 @@ class OperaPezzo(Base):
 
 # Che cosa può cambiare un pezzo (D684): grammatica, il motore ha un conto per ognuna (app/conti_lavoro.py)
 _EFFETTI_PEZZO = ("danno", "durabilita", "statistica", "abilita", "requisito", "uso",  # «uso»: D694, revisione 0164
-                  "alleggerisce")  # D700, revisione 0168
+                  "alleggerisce", "toglie")  # D700, revisione 0168; D716, revisione 0178
 # Quanto passa da un'abilità all'altra (D643, D664): i numeri sono regole
 _LEGAMI_ABILITA = ("gemelle", "compatibili", "diverse")
 _STATI_LAVORO = ("in_corso", "da_confermare", "concluso", "perso", "annullato")
@@ -1669,13 +1669,15 @@ class PezzoEffetto(Base):
     """**Che cosa un pezzo cambia nell'oggetto** (D684, D694). `valore` vuoto = lo dice la potenza; scritto = vale quello.
     `statistica_id` per una statistica o un requisito; `alleggerisce` = quanti punti su cento il pezzo toglie al requisito
     che l'oggetto avrebbe (D700); `abilita_id` per un'abilità passiva o attiva; `uso` = quanto fa
-    l'oggetto quando lo si usa (`oggetto.uso_valore`, D506). Un pezzo senza
+    l'oggetto quando lo si usa (`oggetto.uso_valore`, D506); `toglie` = quale status (con ciò che ne deriva) leva dalla copia
+    che si rielabora (D716). Un pezzo senza
     effetti non promette niente: non ha potenza e non prende posto."""
     __tablename__ = "pezzo_effetto"
     __table_args__ = (
         CheckConstraint(_in("cosa", _EFFETTI_PEZZO), name="cosa"),
         CheckConstraint("(cosa IN ('statistica', 'requisito', 'alleggerisce')) = (statistica_id IS NOT NULL)", name="statistica"),
         CheckConstraint("(cosa = 'abilita') = (abilita_id IS NOT NULL)", name="abilita"),
+        CheckConstraint("(cosa = 'toglie') = (status_id IS NOT NULL)", name="toglie"),
         CheckConstraint("valore IS NULL OR valore > 0", name="valore"),
         CheckConstraint("cosa <> 'requisito' OR valore IS NOT NULL", name="requisito"),
         CheckConstraint("cosa <> 'alleggerisce' OR (valore IS NOT NULL AND valore < 100)", name="alleggerisce"),
@@ -1687,12 +1689,14 @@ class PezzoEffetto(Base):
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None,
                                                       index=True)
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None, index=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class Progetto(Base):
     """**Un progetto**: quali pezzi, su quale base, per chi (D645, D658, D669).
     - `oggetto_id`: l'oggetto di base; vuoto = si rielabora la copia che si porta (D651).
+    - `categoria_id`: se rielabora, solo le copie di quella categoria o di una sua sotto categoria (D716); vuota = qualunque.
     - `livello_richiesto` e le righe di `progetto_requisito`: l'obiettivo per chi userà l'oggetto; vuoti = quelli della
       base.
     - `quanti`: quante copie ne escono.
@@ -1705,9 +1709,12 @@ class Progetto(Base):
     __table_args__ = (CheckConstraint("livello_richiesto IS NULL OR livello_richiesto >= 1", name="livello_richiesto"),
                       CheckConstraint("quanti >= 1", name="quanti"),
                       CheckConstraint("grado_richiesto IS NULL OR grado_richiesto >= 1", name="grado_richiesto"),
+                      CheckConstraint("categoria_id IS NULL OR oggetto_id IS NULL", name="categoria"),
                       CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None, index=True)
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categoria_oggetto.voce_id"), nullable=True, default=None,
+                                                     index=True)
     livello_richiesto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     quanti: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     deriva_da_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id"), nullable=True, default=None,
@@ -1878,7 +1885,7 @@ class OggettoIstanza(Base):
     """**La copia di un oggetto** che un portatore ha (D163): esattamente uno fra PG, PNG ed esemplare di creatura,
     come `status_istanza` e `gruppo_membro`. Indica la definizione per id e non ne copia nulla.
     - `quantita` ≥ 1: le copie di un oggetto impilabile stanno in una sola istanza (D163); a zero l'istanza sparisce.
-    - `durabilita`: la durabilità attuale; vuota = non definita (D167).
+    - quanto regge ancora non è un campo: è la durabilità massima meno l'usura che ha addosso (D716, `oggetti.durabilita_di`).
     - `alternativa`: se è indossata, quale alternativa di slot della definizione occupa (`oggetto_slot.alternativa`);
       vuota = nella borsa. Indossare un'alternativa toglie dalla persona le copie che ne occupano uno slot
       (app/oggetti.py `indossa`: uno slot, un'istanza).
@@ -1886,7 +1893,6 @@ class OggettoIstanza(Base):
     __tablename__ = "oggetto_istanza"
     __table_args__ = (
         CheckConstraint("quantita >= 1", name="quantita"),
-        CheckConstraint("durabilita IS NULL OR durabilita >= 0", name="durabilita"),
         CheckConstraint("alternativa IS NULL OR alternativa >= 1", name="alternativa"),
         CheckConstraint("cariche_spese >= 0", name="cariche_spese"),
         CheckConstraint("ricarica_s IS NULL OR ricarica_s > 0", name="ricarica_s"),
@@ -1899,7 +1905,6 @@ class OggettoIstanza(Base):
     npc_id = attore("npc_id", "npc")
     creatura_id = attore("creatura_id", "creatura")
     quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    durabilita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     alternativa: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     # D166 (revisione 0056): le cariche che questa copia ha speso da quando la sua ricarica è partita, e i secondi di
     # tempo di gioco che mancano perché tornino tutte (vuoto = nessuna ricarica che scorre). Le scrive solo
@@ -4617,7 +4622,8 @@ class RoutinePasso(Base):
     dice il livello e ogni quanto se ne trova (D707); `oggetto_id` = la fonte (un manuale); `durata_s` = quanto dura il
     passo (senza preda è obbligatoria: con una preda è per quanto si caccia, e vuota vuol dire una preda sola).
     `sua_copia` (D714, revisione 0176) = il PG studia una copia sua, `copia_id`; se la copia non c'è più `copia_id` resta
-    vuoto e la routine si ferma. Falso = una copia non sua, com'è scritta nel catalogo."""
+    vuoto e la routine si ferma. Falso = una copia non sua, com'è scritta nel catalogo.
+    `progetto_id` e `possedimento_id` (D716, revisione 0178) = la ricetta con cui raccoglie, e dove."""
     __tablename__ = "routine_passo"
     __table_args__ = (
         UniqueConstraint("routine_id", "ordine"),
@@ -4626,6 +4632,8 @@ class RoutinePasso(Base):
         CheckConstraint("durata_s IS NULL OR durata_s > 0", name="durata_s"),
         CheckConstraint("durata_s IS NOT NULL OR specie_id IS NOT NULL", name="quanto_dura"),
         CheckConstraint("sua_copia OR copia_id IS NULL", name="sua_copia"),
+        CheckConstraint("progetto_id IS NOT NULL OR possedimento_id IS NULL", name="dove"),
+        CheckConstraint("progetto_id IS NULL OR (abilita_id IS NULL AND specie_id IS NULL AND oggetto_id IS NULL)", name="raccolta"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     routine_id: Mapped[int] = mapped_column(ForeignKey("routine.id", ondelete="CASCADE"), index=True)
@@ -4642,6 +4650,9 @@ class RoutinePasso(Base):
     copia_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="SET NULL"), nullable=True,
                                                  default=None, index=True)
     sua_copia: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    progetto_id: Mapped[int | None] = mapped_column(ForeignKey("progetto.voce_id"), nullable=True, default=None, index=True)
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"), nullable=True,
+                                                        default=None, index=True)
     pet: Mapped[list["RoutinePassoPet"]] = relationship(order_by="RoutinePassoPet.ordine", cascade="all, delete-orphan",
                                                         passive_deletes=True)
 

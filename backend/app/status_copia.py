@@ -4,6 +4,10 @@ La copia è un portatore di status (`portatore.Copia`): le istanze stanno con tu
 app/status_istanze.py, con le stesse regole. Qui c'è solo ciò che una copia ha di suo: a chi va ciò che lo status concede.
 Ogni concessione di uno status dice per chi vale (`concessione.vale_se`): vuoto = per chi lo ha addosso; `posseduto`,
 `indossato`, `studiato` = per chi ha, indossa o studia la copia su cui è messo. Nessuna funzione qui scrive.
+
+**L'usura è l'eccezione** (D660, D661, D716): tre flag di uno status agiscono sull'oggetto. `in_uso` = lo prende chi viene usato;
+`soglia_durabilita` = quanto se n'è accumulato è quanto l'oggetto ha perso; `rotto` = la copia non dà più niente e non si usa.
+Quali status li abbiano, e che cosa succede dall'uno all'altro, lo scrive il Master.
 """
 from __future__ import annotations
 
@@ -15,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import catena
 from . import portatore as PT
-from .models import _VALE_SE, OggettoIstanza, StatusIstanza, Voce
+from .models import _VALE_SE, OggettoIstanza, StatusIstanza, Voce, VoceFlag
 
 INDOSSATO, POSSEDUTO = _VALE_SE
 STUDIATO = "studiato"  # D703: mentre il portatore lo studia
@@ -35,6 +39,26 @@ def di(db: Session, copie: Iterable[int]) -> dict[int, list[StatusIstanza]]:
                                .where(OggettoIstanza.id.in_(ids)).order_by(StatusIstanza.id)):
             out.setdefault(i, []).append(r)
     return out
+
+
+def con_flag(db: Session, flag: str) -> set[int]:
+    """Gli status con quel flag, anche ereditato."""
+    radici = set(db.scalars(select(VoceFlag.voce_id).where(VoceFlag.flag == flag)))
+    if not radici:
+        return set()
+    genitori = catena.genitori(db)
+    return radici | {i for i in genitori if radici & set(catena.catena_di(genitori, i))}
+
+
+def rotte(db: Session, portatore_id: int | None = None) -> set[int]:
+    """Le copie rotte (D716), tutte o quelle di un portatore: non danno niente e non si usano."""
+    ids = con_flag(db, "rotto")
+    if not ids:
+        return set()
+    q = select(OggettoIstanza.id).join(StatusIstanza, _SUOI).where(StatusIstanza.status_id.in_(ids))
+    if portatore_id is not None:
+        q = q.where(OggettoIstanza.portatore_id == portatore_id)
+    return set(db.scalars(q))
 
 
 def senza_status():
@@ -114,6 +138,7 @@ def leggi(db: Session, istanze: list[dict], *, master: bool, vede: Callable[[Sta
     if not per:
         return istanze
     voci = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({r.status_id for rs in per.values() for r in rs})))}
+    segni = {f: con_flag(db, f) for f in ("in_uso", "soglia_durabilita", "rotto")}
     for x in istanze:
         out = []
         for r in per.get(x["id"], []):
@@ -122,7 +147,8 @@ def leggi(db: Session, istanze: list[dict], *, master: bool, vede: Callable[[Sta
                 continue
             v = voci[r.status_id]
             y = {"id": r.id, "status_id": r.status_id, "nome": r.etichetta or v.nome, "descrizione": v.descrizione or "",
-                 "durata_s": r.durata_s, "stack": r.stack, "valore": r.valore, "finche_origine": bool(r.finche_origine)}
+                 "durata_s": r.durata_s, "stack": r.stack, "valore": r.valore, "finche_origine": bool(r.finche_origine),
+                 "usura": any(r.status_id in ids for ids in segni.values())}
             if master:
                 chi = PT.entita(db, r.usata_da_portatore_id)
                 y.update(occulta=0 if r.visibile_al_giocatore else r.occulta, vista=vista,

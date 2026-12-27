@@ -4274,6 +4274,8 @@ L'autore (27/12), alla proposta di un campo per segnarla: «Sì, aggiungilo». P
 ## D714-T — Gli status sulle copie, le abilità su un oggetto, la copia nel passo
 
 > **Superata in parte da D715-T**: la tabella a parte, il rifiuto in uno scontro e «alla scadenza non vale» non ci sono più. Il resto vale.
+>
+> **Precisata da D716-T.** Tre flag di uno status agiscono sull'oggetto.
 
 Realizza **D714**; usa D81, D164, D224, D354, D390, D515-T, D703-T. Revisione `0176`.
 
@@ -4306,3 +4308,26 @@ Realizza **D715**; usa D4, D12, D53, D131, D228, D354, D522-T, D561-T, D661. Rev
 - **Chi vede uno status su un oggetto lo decide la visione** (`app/visione.py`), come ogni altra cosa: visibile a tutti, messo da lui, Lettura che basta, o rivelato dal Master.
 - **Leggere il passato di un PNG** (D561-T) rimette anche gli status delle sue copie. Una istantanea presa prima della 0177 non li ha.
 - *Test.* `tests/test_d715_la_copia_porta_status.py`, `tests/test_d714_status_su_una_copia.py`.
+
+---
+
+## D716-T — Usura, riparazione e raccolta
+
+Realizza **D716**, con D660 e D661; usa D119, D299, D381, D541, D644, D682, D714-T, D716-T. Revisione `0178`. Numeri: ALGORITMI, A22 e A23.
+
+- **L'usura è uno status sulla copia, come ogni altro** (`status_istanza`, D716-T): accumuli, soglia e scadenza passano dallo stesso codice. La durabilità attuale non è più un numero scritto: è la massima meno l'usura. Ciò che le copie
+  avevano già perso diventa usura.
+- **Tre flag di uno status agiscono sull'oggetto** (`catalogo.FLAGS`): `in_uso` lo prende chi viene usato, `soglia_durabilita` fa della durabilità dell'oggetto la soglia a cui lo
+  status diventa un altro, `rotto` spegne la copia. Il resto lo scrive il Master: quanto ci si consuma, dopo quanto, che cosa diventa. È l'eccezione a «all'oggetto non fa nulla» (D714).
+- **Due cose sono sue**: con `soglia_durabilita` gli accumuli superano il massimo di 99 quando la durabilità è più alta, e ciò in cui si trasforma non scade: resta rotto
+  finché non lo si aggiusta, invece di durare i turni di `soglia_stack_turni`.
+- **Il giro del seme**: «In uso» (10 minuti, uno solo) → alla scadenza 4 «Usura» → alla durabilità dell'oggetto, «Rotta». Quindi un oggetto **si rompe quando «In uso» scade**, di solito
+  dopo lo scontro, e due scontri senza tempo in mezzo contano come uno. **Da confermare**: l'alternativa è contare alla chiusura di ogni scontro; vuole una regola nel motore.
+- **`toglie` è un effetto nuovo dei pezzi**, con lo status per id. Un progetto i cui pezzi tolgono soltanto **ripara**: la copia resta lo stesso oggetto e nessuna opera nasce. Un
+  progetto che rielabora può dire per quale categoria vale (`progetto.categoria_id`).
+- **Una copia rotta si aggiusta a mano, tirando**, anche per chi ha la ricetta; col bottone solo il Master, come eccezione.
+- **Raccoglie** il progetto con un oggetto di base, senza materiali, requisiti né livello, e con pezzi che non promettono niente: non serve un tipo nuovo. Il luogo lo permette se il
+  regno in cui sta «produce» quell'oggetto o la sua categoria (D299). **Da confermare**: l'alternativa è scrivere ciò che si trova luogo per luogo; una tabella in più.
+- **Il passo di raccolta di una routine** dice ricetta e luogo (`routine_passo.progetto_id`, `possedimento_id`). Raccoglie finché il personaggio regge la giornata (D696); se la
+  ricetta non c'è più o lì non si trova più, la routine si ferma e dice perché.
+- *Test.* `tests/test_d716_usura.py`, `tests/test_d716_raccolta.py`, `frontend/tests/lavoro.test.ts`, `frontend/tests/routine.test.ts`.

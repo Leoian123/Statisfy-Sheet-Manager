@@ -8,7 +8,7 @@ from .offerte import OperaAlPosto
 from .tempo import TipoPortatore
 
 CosaMateriale = Literal["danno", "durabilita", "requisito", "statistica", "valore", "valore_percento"]
-CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce"]
+CosaPezzo = Literal["danno", "durabilita", "statistica", "abilita", "requisito", "uso", "alleggerisce", "toglie"]
 LegameAbilita = Literal["gemelle", "compatibili", "diverse"]
 StatoLavoro = Literal["in_corso", "da_confermare", "concluso", "perso", "annullato"]
 
@@ -46,6 +46,7 @@ class EffettoPezzo(Forma):
     cosa: CosaPezzo
     statistica_id: int | None
     abilita_id: int | None
+    status_id: int | None = campo("D716: quale status toglie dall'oggetto")
     valore: float | None = campo("vuoto = lo dice la potenza")
     nome: str
     rarita_id: int | None = campo("D697: di un'abilità, a quale rarità vale; vuota = pesa quanto chi la fa")
@@ -87,6 +88,8 @@ class ProgettoDef(Forma):
     descrizione: str
     oggetto_id: int | None = campo("l'oggetto di base; vuoto = rielabora una copia")
     oggetto_nome: str | None
+    categoria_id: int | None = campo("D716: se rielabora, quali oggetti; vuota = qualunque")
+    categoria_nome: str | None
     livello_richiesto: int | None
     quanti: int
     deriva_da_id: int | None
@@ -121,6 +124,8 @@ class ScelteLavoro(Forma):
     passive: list[VoceBreve]
     statistiche: list[VoceBreve]
     oggetti: list[VoceBreve]
+    stati: list[VoceBreve] = campo("D716: gli status che un pezzo può togliere")
+    categorie: list[VoceBreve]
     rarita: list[VoceBreve]
     classi: list[VoceBreve]
     qualita: list[VoceBreve]
@@ -244,6 +249,7 @@ class PromessaStimata(Forma):
 
 class StimaLavoro(Forma):
     """D708, l'ambizione: dove si arriverebbe con quelle promesse, letta da chi lavora."""
+    semplice: bool = campo("D716: raccoglie o aggiusta: conta solo se riesce, non che cosa ne esce")
     rarita_id: int | None
     rarita: str | None
     forza: float
@@ -254,8 +260,15 @@ class StimaLavoro(Forma):
     incognite: list[str] = campo("i materiali di cui non sa che cosa portano, che portino qualcosa o no")
 
 
+class LuogoLavoro(Forma):
+    id: int
+    nome: str
+    produce: list[int] = campo("D716: gli oggetti che ci si possono raccogliere, fra quelli che sa raccogliere")
+
+
 class PropostaLavoro(Forma):
     pezzi: list[PezzoProposto]
+    trovati: int | None = campo("D716: quanto si è raccolto; vuoto se il lavoro fa un oggetto")
     somma: float
     rarita_id: int | None
     costo: float | None
@@ -263,6 +276,9 @@ class PropostaLavoro(Forma):
 
 
 class LavoroIntero(LavoroBreve):
+    ripara: bool = campo("D716: toglie soltanto, l'oggetto resta lo stesso: nessuna opera nuova")
+    raccoglie: bool = campo("D716: non entra niente, e ciò che esce lo si trova")
+    rotta: bool = campo("D716: la copia che si rielabora è rotta, e ogni pezzo si tira")
     progetto_id: int
     descrizione: str
     istanza_id: int | None
@@ -300,7 +316,12 @@ class SaFareComune(Forma):
 class ProgettoSaputo(SaFareComune):
     come: Literal["preset", "ricetta"]
     base: str | None
+    base_id: int | None
     rielabora: bool
+    categoria_id: int | None = campo("D716: se rielabora, quali oggetti; vuota = qualunque")
+    categoria: str | None
+    copie: list[int] = campo("D716: se rielabora, le sue copie su cui si può usare")
+    raccoglie: bool = campo("D716: non ci entra niente: si trova, dove c'è")
     stima: StimaLavoro
     quanti: int
     pezzi: list[str]
@@ -333,7 +354,7 @@ class SaFare(Forma):
     progetti: list[ProgettoSaputo]
     pezzi: list[PezzoSaputo]
     materiali: list[MaterialeSaputo] = campo("D705: quelli con cui è riuscito, e che cosa portano")
-    luoghi: list[VoceBreve] = campo("D704: dove può dire di lavorare")
+    luoghi: list[LuogoLavoro] = campo("D704: dove può dire di lavorare")
 
 
 class PezzoNoto(VoceBreve):
@@ -342,6 +363,7 @@ class PezzoNoto(VoceBreve):
 
 class ProgettoNoto(VoceBreve):
     oggetto_id: int | None
+    categoria_id: int | None
     livello_richiesto: int | None
     quanti: int
     pezzi: list[VoceBreve]
@@ -354,6 +376,8 @@ class ScelteProposta(Forma):
     abilita: list[VoceBreve]
     statistiche: list[VoceBreve]
     oggetti: list[VoceBreve]
+    stati: list[VoceBreve] = campo("D716: l'usura e la rottura, e ciò che tolgono i pezzi che conosce")
+    categorie: list[VoceBreve]
     pezzi: list[PezzoNoto]
     progetti: list[ProgettoNoto]
     ricette: list[int] = campo("D644: i progetti di cui può chiedere la ricetta adesso")

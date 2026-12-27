@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import type { IstanzaOggetto, SlotDef } from "../../api/types";
 import { rarityKey } from "../../lib/format";
 import { NOMI_MODO, type ParteLetta } from "../../api/oggettoParti";
-import { quotaRequisitiTesto, requisitiMancantiTesto, slotTesto, testoOcculta, testoUso } from "../../lib/oggetti";
+import { nomeStatus, quotaRequisitiTesto, requisitiMancantiTesto, slotTesto, testoDurabilita, testoOcculta, testoUso } from "../../lib/oggetti";
 import { durataBreve } from "../../lib/missioni";
 import { testoPromessa } from "../../lib/opere";
 import { RivelaA } from "../visione/RivelaA";
@@ -102,7 +102,7 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
               <section>
                 <h4 className="so-sez" title="Gli status messi su questa copia sola: le altre copie non li hanno">Su questa copia</h4>
                 <ul className="so-lista">{x.status.map((s) => (
-                  <li key={s.id}>{s.nome}{s.durata_s != null ? ` · ancora ${durataBreve(s.durata_s)}` : ""}{s.occulta !== undefined && <span className="xs muted"> · {testoOcculta(s)}</span>}
+                  <li key={s.id}>{nomeStatus(s)}{s.durata_s != null ? ` · ancora ${durataBreve(s.durata_s)}` : ""}{s.occulta !== undefined && <span className="xs muted"> · {testoOcculta(s)}</span>}
                     {s.descrizione && <p className="so-descr">{s.descrizione}</p>}</li>
                 ))}</ul>
               </section>
@@ -129,7 +129,7 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
               {x.slot && x.slot.length > 0 && <Riga k="Si indossa">{slotTesto(x.slot, slot)}</Riga>}
               <Riga k="Peso">{x.peso != null ? `${nf(x.peso)} kg` : "non noto"}</Riga>
               <Riga k="Valore">{x.valore != null ? `${nf(x.valore)} corone` : "non noto"}</Riga>
-              {x.durabilita != null && <Riga k="Durabilità">{x.durabilita}{x.durabilita_max != null ? ` / ${x.durabilita_max}` : ""}</Riga>}
+              {testoDurabilita(x) && <Riga k="Durabilità">{x.rotta ? <span className="bad">{testoDurabilita(x)}</span> : testoDurabilita(x)}</Riga>}
             </section>
           </>
         )}

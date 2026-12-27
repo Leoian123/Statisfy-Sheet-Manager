@@ -542,6 +542,8 @@ LAVORO: dict[str, tuple] = {
     "lavoro_danno_base": (15.0, 0.0, 1e6, "Lavoro: danno alla prima rarità", "Il danno della potenza più bassa (A8)"),
     "lavoro_durabilita_base": (60.0, 0.0, 1e6, "Lavoro: durabilità alla prima rarità",
                                "La durabilità della potenza più bassa (A22)"),
+    "lavoro_raccolta_punti": (3.0, 0.1, 1000.0, "Lavoro: punti per ogni cosa raccolta",
+                              "Quanti punti servono, raccogliendo, per trovarne una (A23)"),
     "lavoro_uso_base": (30.0, 0.0, 1e6, "Lavoro: effetto d'uso alla prima rarità",
                         "Quanto fa, quando lo si usa, un oggetto della potenza più bassa: quanto cura una pozione (A33)"),
     "lavoro_numero_passo": (2.0, 1.0, 1000.0, "Lavoro: crescita fra una rarità e l'altra",

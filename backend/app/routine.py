@@ -36,7 +36,8 @@ from sqlalchemy.orm import Session
 from . import accesso, catalogo, creature, decisioni
 from . import inneschi as IN
 from . import oggetto_insegna as OI
-from .models import (Abilita, Character, Contesto, CreaturaIstanza, Innesco, Npc, Oggetto, OggettoIstanza, Routine, RoutineCompagno, RoutineEsito,
+from .models import (Abilita, Character, Contesto, CreaturaIstanza, Innesco, Npc, Oggetto, OggettoIstanza, Possedimento, Progetto, Routine,
+                     RoutineCompagno, RoutineEsito,
                      RoutinePasso, RoutinePassoPet, TerrenoCaccia, Ticket, User)
 
 AZIONE = "routine"
@@ -77,6 +78,8 @@ class Scelte:
     terreni: frozenset[int] | None = frozenset()
     pet: frozenset[int] = frozenset()
     compagni: frozenset[int] = frozenset()
+    luoghi: frozenset[int] | None = frozenset()  # dove può raccogliere (D716; None = ovunque, il Master)
+    raccolte: frozenset[int] = frozenset()  # le ricette del PG in cui non entra niente (D716)
 
 
 class PassoIn(BaseModel):
@@ -86,6 +89,8 @@ class PassoIn(BaseModel):
     specie_id: int | None = None
     oggetto_id: int | None = None
     copia_id: int | None = None  # D714: quale delle sue copie studia; vuota = una non sua
+    progetto_id: int | None = None  # D716: la ricetta con cui raccoglie
+    possedimento_id: int | None = None  # e dove
     durata_s: int | None = Field(None, ge=1, le=BLOCCO_MAX)
     pet: list[int] = Field(default_factory=list, max_length=PET_MAX)
 
@@ -142,6 +147,16 @@ def _passi(db: Session, pg: Character, passi, puo: Scelte | None = None) -> list
             raise RoutineNonValida(f"Passo {n}: senza una preda serve quanto dura.")
         if p.abilita_id is not None and db.get(Abilita, p.abilita_id) is None:
             raise RoutineNonValida(f"Passo {n}: abilità non trovata.")
+        if (p.progetto_id is None) != (p.possedimento_id is None):
+            raise RoutineNonValida(f"Passo {n}: per raccogliere servono una ricetta e un luogo.")
+        if p.progetto_id is not None:
+            if p.abilita_id is not None or p.specie_id is not None or p.oggetto_id is not None:
+                raise RoutineNonValida(f"Passo {n}: chi raccoglie fa solo quello. Il resto va in un altro passo.")
+            if db.get(Progetto, p.progetto_id) is None or puo is not None and p.progetto_id not in puo.raccolte:
+                raise RoutineNonValida(f"Passo {n}: {pg.name} non ha questa ricetta per raccogliere.")
+            if db.get(Possedimento, p.possedimento_id) is None or puo is not None and puo.luoghi is not None \
+                    and p.possedimento_id not in puo.luoghi:
+                raise RoutineNonValida(f"Passo {n}: luogo non trovato.")
         if p.terreno_id is not None:
             t = accesso.per_id(db, TerrenoCaccia, p.terreno_id)
             if t is None or terreni is not None and t.id not in terreni:
@@ -252,7 +267,8 @@ def _scrivi_passi(db: Session, r: Routine, passi: list[PassoIn]) -> None:
 def _contenuto(r: Routine) -> dict:
     return {"routine_id": r.id, "nome": r.nome, "contesto_id": r.contesto_id,
             "passi": [{"abilita_id": p.abilita_id, "terreno_id": p.terreno_id, "specie_id": p.specie_id,
-                       "oggetto_id": p.oggetto_id, "copia_id": p.copia_id, "durata_s": p.durata_s, "pet": [x.esemplare_id for x in p.pet]}
+                       "oggetto_id": p.oggetto_id, "copia_id": p.copia_id, "progetto_id": p.progetto_id,
+                       "possedimento_id": p.possedimento_id, "durata_s": p.durata_s, "pet": [x.esemplare_id for x in p.pet]}
                       for p in r.passi],
             "stop": list(r.stop or []), "pet_giu": r.pet_giu, "pet_sotto_pct": r.pet_sotto_pct,
             "compagni": sorted(c.portatore_id for c in r.compagni)}
@@ -286,6 +302,9 @@ def _testo_passo(db: Session, p: RoutinePasso) -> str:
         parti.append(f"a caccia di {catalogo.nome(db, p.specie_id) or 'una specie'} in «{t.nome if t is not None else '?'}»")
     if p.oggetto_id is not None:
         parti.append(f"con {catalogo.nome(db, p.oggetto_id) or 'un oggetto'}" + (" (la sua copia)" if p.sua_copia else ""))
+    if p.progetto_id is not None:
+        dove = db.get(Possedimento, p.possedimento_id) if p.possedimento_id is not None else None
+        parti.append(f"{catalogo.nome(db, p.progetto_id)} ({dove.nome if dove is not None else 'un luogo che non c’è più'})")
     if p.pet:
         nomi = [creature.nome_di(e) for x in p.pet if (e := db.get(CreaturaIstanza, x.esemplare_id)) is not None]
         parti.append("con " + ", poi ".join(nomi))
@@ -680,6 +699,10 @@ def api(db: Session, r: Routine) -> dict:
                    "oggetto_id": p.oggetto_id,
                    "oggetto": catalogo.nome(db, p.oggetto_id) if p.oggetto_id is not None else None,
                    "copia_id": p.copia_id, "copia_persa": copia_persa(db, pg, p),
+                   "progetto_id": p.progetto_id,
+                   "progetto": catalogo.nome(db, p.progetto_id) if p.progetto_id is not None else None,
+                   "possedimento_id": p.possedimento_id,
+                   "luogo": db.get(Possedimento, p.possedimento_id).nome if p.possedimento_id is not None else None,
                    "durata_s": p.durata_s,
                    "pet": [{"id": x.esemplare_id, "nome": creature.nome_di(db.get(CreaturaIstanza, x.esemplare_id))} for x in p.pet],
                    "testo": _testo_passo(db, p),

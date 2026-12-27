@@ -250,6 +250,7 @@ class StatusCopia(Forma):
     stack: int
     valore: float
     finche_origine: bool = campo("D124: dura finché chi l'ha messo lo mantiene")
+    usura: bool = campo("D716: viene dall'uso (in uso, usura, rotto): la scheda lo dice già con la durabilità")
     occulta: int | None = forse("solo al Master: 0 = lo vedono tutti, n = chi ha almeno quella Lettura, vuoto = nessuno")
     vista: bool = forse("solo al Master: chi ha la copia se ne accorge")
     messo_da: str | None = forse("solo al Master: chi l'ha messo; vuoto = il Master")
@@ -262,8 +263,9 @@ class IstanzaOggetto(Forma):
     nome: str
     descrizione: str
     quantita: int
-    durabilita: int | None
+    durabilita: int | None = campo("quanto regge ancora: la massima meno l'usura; 0 = è rotta (D716)")
     durabilita_max: int | None
+    rotta: bool = campo("D716: non si usa e non dà niente, finché non la si aggiusta")
     alternativa: int | None = campo("l'alternativa di slot in cui è indossata; null = nella borsa")
     indossata: list[SlotKey] = campo("gli slot che occupa adesso; vuoto = nella borsa")
     impilabile: bool

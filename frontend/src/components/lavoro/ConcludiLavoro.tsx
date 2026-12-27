@@ -28,6 +28,7 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
   const corpo = corpoConcludi(m, dati.opere.qualita);
   const siRompe = l.rielabora && m.righe.some((r) => r.esito === "rotto");
   const guasto = typeof corpo === "string" ? corpo : "";
+  const semplice = l.raccoglie || l.ripara;  // D716: non nasce niente di nuovo
   const nessuno = m.righe.every((r) => r.esito !== "riuscito");
   const toccate = JSON.stringify([m.righe, m.togli]) !== JSON.stringify([bozzaConcludi(l).righe, []]);
   const rarita = toccate ? "Calcolata alla conferma" : `Proposta: ${dati.rarita.find((r) => r.id === l.proposta?.rarita_id)?.nome ?? "nessuna"}`;
@@ -49,24 +50,25 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
               <label className="field"><span className="label">Qualità</span>
                 <select className="input" value={r.qualita} onChange={(e) => riga(i, { qualita: e.target.value })}>
                   <option value="">— scegli —</option>{dati.opere.qualita.filter((q) => !q.archiviata || String(q.id) === r.qualita).map((q) => <option key={q.id} value={q.id}>{q.nome}</option>)}</select></label>
-              <label className="field"><span className="label" title="Quanto pesa la promessa: dice i numeri che cambiano">Potenza</span>
-                <input className="input num" inputMode="decimal" value={r.potenza} placeholder="—" onChange={(e) => riga(i, { potenza: e.target.value })} /></label>
+              {!semplice && <label className="field"><span className="label" title="Quanto pesa la promessa: dice i numeri che cambiano">Potenza</span>
+                <input className="input num" inputMode="decimal" value={r.potenza} placeholder="—" onChange={(e) => riga(i, { potenza: e.target.value })} /></label>}
             </>}
             {r.esito === "riuscito" && r.difetto && <div className="field"><span className="label">Quale difetto</span>
               <SceltaRicerca label={`Difetto di ${r.nome}`} opzioni={passive} value={r.difettoId} placeholder="Scegli…" onChange={(difettoId) => riga(i, { difettoId })} /></div>}
           </div>
         ))}
       </div>
-      <p className="hint" title="Da questa viene la rarità">Potenza delle promesse: {n(somma)}.</p>
+      {l.raccoglie ? <p className="hint" title="Lo dicono i punti di ogni pezzo riuscito">Ha trovato {n(l.proposta?.trovati ?? 0)} × «{l.base}»{toccate ? ": si rifà il conto con i pezzi che lasci riusciti" : ""}.</p>
+        : !l.ripara && <p className="hint" title="Da questa viene la rarità">Potenza delle promesse: {n(somma)}.</p>}
       {(l.proposta?.materiali ?? []).length > 0 && <p className="hint" title="Si sommano ai numeri dell'oggetto, una volta per ogni unità in ogni copia. Se cambi quali pezzi riescono, si rifà il conto alla conferma. Chi ha lavorato li leggerà da adesso.">
         I materiali portano: {l.proposta?.materiali.map((x) => `${n(x.quantita)} ${x.nome} (${x.righe.join(", ")})`).join("; ")}.</p>}
       {siRompe && <p className="hint bad">Un pezzo si rompe, e con lui {l.base ? `«${l.base}»` : "l'oggetto"}: confermando va perso.</p>}
-      {nessuno && !siRompe && <p className="hint warn">Nessuna promessa è riuscita: esce {l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}.</p>}
+      {nessuno && !siRompe && <p className="hint warn">Nessuna promessa è riuscita: {l.raccoglie ? "non ha trovato niente" : l.ripara ? "l'oggetto resta com'era" : `esce ${l.rielabora ? "l'oggetto di prima" : "un oggetto come quello di partenza"}`}.</p>}
       {l.difetti_di_prima.map((d) => (
         <label key={d.id} className="row small"><input type="checkbox" checked={m.togli.includes(d.id)}
           onChange={(e) => set({ togli: e.target.checked ? [...m.togli, d.id] : m.togli.filter((x) => x !== d.id) })} /> Questo lavoro ha tolto «{d.nome}»</label>
       ))}
-      <div className="lv-campi">
+      {!semplice && <div className="lv-campi">
         <label className="field"><span className="label">Nome</span><input className="input" value={m.nome} maxLength={120} placeholder={l.rielabora ? l.base ?? "" : l.nome} onChange={(e) => set({ nome: e.target.value })} /></label>
         <label className="field"><span className="label" title="Dalla potenza delle promesse, meno un gradino per difetto">Rarità</span>
           <select className="input" value={m.rarita} onChange={(e) => set({ rarita: e.target.value })}>
@@ -74,7 +76,7 @@ export function ConcludiLavoro({ l, busy, concludi, riprendi }: {
         <label className="field"><span className="label" title="Vuoto = quello della sua rarità">Valore (corone)</span><input className="input num" inputMode="decimal" value={m.valore} placeholder="dalla rarità" onChange={(e) => set({ valore: e.target.value })} /></label>
         <label className="field"><span className="label" title="Il lavoro pagato ad altri: entra nel costo dell'opera, non sposta denaro">Lavoro pagato</span><input className="input num" inputMode="decimal" value={m.pagato} onChange={(e) => set({ pagato: e.target.value })} /></label>
         <label className="field ab-largo"><span className="label">Descrizione</span><textarea className="input" rows={2} maxLength={4000} value={m.descrizione} placeholder="quella dell'oggetto di partenza" onChange={(e) => set({ descrizione: e.target.value })} /></label>
-      </div>
+      </div>}
       <div className="row">
         <span className="small muted">{l.costo != null ? `Materiali e lavoro: ${n(l.costo)} corone` : "Di qualche materiale non si sa il costo"}</span>
         <span className="spacer" />

@@ -22,6 +22,10 @@ class PassoRoutine(Forma):
     oggetto: str | None
     copia_id: int | None = campo("D714: quale copia del PG studia; vuota = una non sua, o quella che studiava non c'è più")
     copia_persa: str | None = campo("D714: perché la copia scelta non c'è più; la routine si ferma")
+    progetto_id: int | None = campo("D716: la ricetta con cui raccoglie")
+    progetto: str | None
+    possedimento_id: int | None = campo("D716: dove raccoglie; vuoto = il luogo non c'è più, e la routine si ferma")
+    luogo: str | None
     durata_s: int | None
     pet: list[Breve] = campo("D711: i pet che porta a caccia, nell'ordine in cui li chiama")
     testo: str
@@ -84,6 +88,13 @@ class CompagnoPossibile(Forma):
     portatore_id: int
     nome: str
     png: bool
+
+
+class RaccoltaPossibile(Forma):
+    """D716: una ricetta del PG in cui non entra niente, e i luoghi che conosce dove si trova ciò che cerca"""
+    id: int
+    nome: str
+    luoghi: list[Breve]
 
 
 class RoutineConChiEsito(Forma):

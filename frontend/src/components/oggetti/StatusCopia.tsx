@@ -1,5 +1,5 @@
 /* Gli status messi su una copia sola (D714, D715), solo Master: una trappola fra le pagine di quel libro, la maledizione di
-   quella spada. Valgono le regole di ogni status (accumuli, soglia, combinazioni). Ciò che concedono va a chi quella copia la
+   quella spada. Valgono le regole di ogni status (accumuli, soglia, combinazioni), e l'usura è uno di loro (D716). Ciò che concedono va a chi quella copia la
    ha, la indossa o la studia, e lo si scrive in Catalogo → Status. Qui si dice anche quanto sono nascosti. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
@@ -52,7 +52,7 @@ export function StatusCopia({ istanza, chiudi, onFatto }: { istanza: IstanzaOgge
     return () => { vivo = false; };
   }, []);
   // prima quelli che da una copia fanno qualcosa
-  const daCopia = (s: Def) => [...s.concessioni, ...s.concessioni_ereditate].some((c) => c.vale_se) || !!s.soglia || !!s.alla_scadenza;
+  const daCopia = (s: Def) => [...s.concessioni, ...s.concessioni_ereditate].some((c) => c.vale_se) || !!s.soglia || !!s.alla_scadenza || s.flags.includes("rotto");
   const opzioni = useMemo(() => (defs ?? []).map((s) => ({ value: String(s.id), nome: s.nome, dettaglio: s.descrizione || undefined, gruppo: daCopia(s) ? "Fanno qualcosa da un oggetto" : "Gli altri" }))
     .sort((a, b) => a.gruppo.localeCompare(b.gruppo) || a.nome.localeCompare(b.nome, "it")), [defs]);
   const def = defs?.find((s) => String(s.id) === status);

@@ -147,8 +147,8 @@ un'abilità (D645).
 | Dopo | Dove andrà |
 |---|---|
 | Passive e segreti dei materiali (D672–D678) | concessioni dell'oggetto che valgono «mentre lo si lavora», accanto a «indossato» e «posseduto». Il nucleo chiama **una sola funzione** che dice quanto conta il materiale, e per ora risponde 1: si sostituisce lì |
-| Status su un oggetto, usura (D661) | una copia porta status come ogni portatore (`oggetto_istanza.suo_portatore_id`, D715-T), con accumuli e soglia: resta da dire come consumano la durabilità |
-| Scomporre, raccogliere, riparare (D660) | un lavoro senza materiali in entrata, o con un oggetto in entrata |
+| Status su un oggetto, usura (D661) | **fatto** (D716-T, D716-T): una copia porta status come ogni portatore (`oggetto_istanza.suo_portatore_id`), e tre flag agiscono sull'oggetto |
+| Scomporre (D660) | un lavoro con un oggetto in entrata. Raccogliere e riparare sono **fatti** (D716-T) |
 | Doni e influssi (D648, D650) | modificatori con un bersaglio nuovo; leggono `passaggio` |
 | «Si dona, non si vende» (D653) | una colonna su `oggetto` |
 | Evolutivi, bottino modificato (D655, D662) | un'altra strada per far nascere un'opera |

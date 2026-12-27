@@ -6904,6 +6904,7 @@ separazioni proposte ha risposto: «Sì, registra tutte e tre».
 ## D660 — Materiali e usura
 
 > **Precisata da D661.** L'usura è uno status addosso all'oggetto.
+> **Precisata da D716.** Che cosa si consuma, chi ripara e dove si raccoglie.
 
 L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole e non grammatica». Precisa D167.
 
@@ -6924,6 +6925,7 @@ L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole 
 
 > **Precisata da D703.** Uno status su un libro può essere una trappola per chi lo studia.
 > **Precisata da D714.** Ciò che lo status concede va a chi ha, indossa o studia quella copia.
+> **Precisata da D716.** Che cosa si consuma, e che cosa fa un oggetto rotto.
 
 L'autore (24/12), dopo aver chiesto «possiamo riutilizzare il sistema degli status?»: «Sì, approvo, registralo». Precisa D660
 ed estende D4 e D522.
@@ -7618,6 +7620,8 @@ e D696.
 ## D714 — Uno status su una copia sola: trappole e maledizioni sugli oggetti
 
 > **Precisata da D715.** Uno status su un oggetto segue le regole di ogni status, e un'abilità su un oggetto si usa anche in uno scontro.
+>
+> **Precisata da D716.** L'usura agisce sull'oggetto: è l'eccezione.
 
 L'autore (27/12), sulle quattro proposte di [STUDIO_ROUTINE.md](STUDIO_ROUTINE.md) §11: «Vanno bene tutte». Precisa D372, D661 e D703.
 
@@ -7647,3 +7651,17 @@ pulisce»; «Rileggi come funzionano gli status, invece di creare regole a caso�
 - **Un'abilità può mettere, togliere, consumare o dissolvere** gli status di un oggetto.
 - **Chi l'ha messo lo vede sempre**, anche quando l'oggetto passa ad altri. Chi sa che c'è vede che cosa fa.
 - Ciò che lo status concede va sempre a chi ha, indossa o studia l'oggetto (D714).
+
+---
+
+## D716 — Le cose si consumano, si aggiustano e si raccolgono
+
+L'autore (27/12), sulle quattro proposte: «Sì, tutte e quattro». Precisa D163, D644, D660, D661 e D714.
+
+- **In uno scontro si consuma ciò che lavora**: chi agisce consuma l'oggetto che usa; chi viene colpito consuma tutto ciò che indossa. Vale solo per ciò che ha una
+  durabilità scritta.
+- **Un oggetto rotto resta dov'è, ma smette di dare qualsiasi cosa**: difesa, bonus, abilità, uso. Riparato torna com'era.
+- **Riparare è una ricetta scritta dal Master**, valida per una categoria di oggetti. La usa chi ha il mestiere, senza tiro, con un po' di materiale e di tempo. Se
+  l'oggetto è già rotto è una rielaborazione, con i suoi rischi. Il pezzo nuovo è una promessa che **toglie uno status dall'oggetto**.
+- **Raccogliere è una ricetta senza materiali in entrata** («Cavare ferro»): dice quale abilità serve; il luogo dice se lì c'è; i punti dicono quanto ne esce. Nei tempi
+  morti si fa come routine.

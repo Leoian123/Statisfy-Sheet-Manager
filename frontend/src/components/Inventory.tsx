@@ -13,7 +13,7 @@ import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { testoRicchezza } from "../lib/economia";
 import { testoPunto } from "../lib/guadagno";
-import { alternativaLibera, dettaglioIstanza, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, slotTesto, testoUso, tolteIndossando } from "../lib/oggetti";
+import { alternativaLibera, dettaglioIstanza, nomeStatus, quotaRequisitiTesto, requisitiMancantiTesto, slotOccupati, slotTesto, testoUso, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
 import { SchedaOggetto } from "./oggetti/SchedaOggetto";
 import { useToast } from "./Toast";
@@ -92,12 +92,15 @@ export function Inventory({ c, onChange, master, onReload }: {
   // scheda (il polling della plancia ogni 5 s: tavolo del 7 dicembre, turni 126, 127, 138)
   function azioni(x: IstanzaOggetto) {
     const alt = x.slot ?? [];
+    const altri = (x.status ?? []).filter((s) => !s.usura);
     const manca = requisitiMancantiTesto(x);
     const req = manca && [manca, quotaRequisitiTesto(x)].filter(Boolean).join(" — ");
     return (
       <span className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
         {req && <span className="chip warn" title={x.indossata.length ? `Non li raggiungi più: ${req}. Se lo togli, non puoi rimetterlo.` : `Non puoi ancora equipaggiarlo: ${req}`}>requisiti</span>}
-        {(x.status ?? []).length > 0 && <span className="chip warn" title={`Su questa copia: ${x.status!.map((s) => s.nome).join(", ")}`}>{x.status!.length === 1 ? x.status![0].nome : `${x.status!.length} status`}</span>}
+        {x.rotta && <span className="chip bad" title="Non si usa e non dà niente, finché chi ha il mestiere non lo aggiusta">rotto</span>}
+        {!x.rotta && x.durabilita != null && x.durabilita_max != null && x.durabilita * 4 <= x.durabilita_max && <span className="chip warn" title={`Regge ancora ${x.durabilita} su ${x.durabilita_max}: poi si rompe`}>consumato</span>}
+        {altri.length > 0 && <span className="chip warn" title={`Su questa copia: ${altri.map(nomeStatus).join(", ")}`}>{altri.length === 1 ? nomeStatus(altri[0]) : `${altri.length} status`}</span>}
         {x.quantita > 1 && <span className="small muted">×{x.quantita}</span>}
         {x.indossata.length > 0
           ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} aria-label={`Togli ${x.nome}`} title="Torna nella borsa">Togli</button>
@@ -119,7 +122,7 @@ export function Inventory({ c, onChange, master, onReload }: {
             )}
         {x.uso && (
           <button type="button" className="btn tv-mini" disabled={!pronto || !x.uso.usabile || x.uso.cariche_istanza?.disponibili === 0} onClick={() => setUso(x)}
-                  title={!x.uso.usabile ? "Si usa mentre è indossato: indossalo prima"
+                  title={x.rotta ? "È rotto: prima va aggiustato" : !x.uso.usabile ? "Si usa mentre è indossato: indossalo prima"
                     : x.uso.cariche_istanza?.disponibili === 0 ? `Cariche finite${x.uso.cariche_istanza.ricarica_s ? `: tornano fra ${Math.ceil(x.uso.cariche_istanza.ricarica_s / 60)} min di gioco` : ": non tornano con il tempo"}`
                     : testoUso(x.uso)}>
             Usa{x.uso.consuma ? " (−1)" : ""}{x.uso.cariche_istanza ? ` · ${x.uso.cariche_istanza.disponibili}/${x.uso.cariche_istanza.max}` : ""}

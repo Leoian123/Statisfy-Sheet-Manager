@@ -156,6 +156,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6066–6072 | 7 | Branchi, pet e compagni a caccia (D710, D711) (6066–6072) | [6066_branchi_pet_e_compagni.md](6066_branchi_pet_e_compagni.md) |
 | 6073–6078 | 6 | Gli status su una copia (D714) (6073–6078) | [6073_status_su_una_copia.md](6073_status_su_una_copia.md) |
 | 6079–6085 | 7 | La copia porta status (D715) (6079–6085) | [6079_la_copia_porta_status.md](6079_la_copia_porta_status.md) |
+| 6086–6096 | 11 | Usura, riparazione e raccolta (D716) (6086–6096) | [6086_usura_riparazione_e_raccolta.md](6086_usura_riparazione_e_raccolta.md) |
 
 ## I blocchi scritti solo nei file di passo
 

@@ -1687,7 +1687,6 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `oggetto_id` | INTEGER | no |  | → `oggetto.voce_id` |
 | `portatore_id` | INTEGER | no |  | → `portatore.id` ON DELETE CASCADE |
 | `quantita` | INTEGER | no | 1 |  |
-| `durabilita` | INTEGER | sì |  |  |
 | `alternativa` | INTEGER | sì |  |  |
 | `cariche_spese` | INTEGER | no | 0 |  |
 | `ricarica_s` | FLOAT | sì |  |  |
@@ -1696,7 +1695,6 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 
 - CHECK `ck_oggetto_istanza_alternativa`: `alternativa IS NULL OR alternativa >= 1`
 - CHECK `ck_oggetto_istanza_cariche_spese`: `cariche_spese >= 0`
-- CHECK `ck_oggetto_istanza_durabilita`: `durabilita IS NULL OR durabilita >= 0`
 - CHECK `ck_oggetto_istanza_quantita`: `quantita >= 1`
 - CHECK `ck_oggetto_istanza_ricarica_s`: `ricarica_s IS NULL OR ricarica_s > 0`
 - UNIQUE `uq_oggetto_istanza_suo_portatore_id`: `suo_portatore_id`
@@ -1876,17 +1874,20 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `cosa` | VARCHAR(12) | no |  |  |
 | `statistica_id` | INTEGER | sì |  | → `statistica.voce_id` |
 | `abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `status_id` | INTEGER | sì |  | → `status.voce_id` |
 | `valore` | FLOAT | sì |  |  |
 
 - CHECK `ck_pezzo_effetto_abilita`: `(cosa = 'abilita') = (abilita_id IS NOT NULL)`
 - CHECK `ck_pezzo_effetto_alleggerisce`: `cosa <> 'alleggerisce' OR (valore IS NOT NULL AND valore < 100)`
-- CHECK `ck_pezzo_effetto_cosa`: `cosa IN ('danno', 'durabilita', 'statistica', 'abilita', 'requisito', 'uso', 'alleggerisce')`
+- CHECK `ck_pezzo_effetto_cosa`: `cosa IN ('danno', 'durabilita', 'statistica', 'abilita', 'requisito', 'uso', 'alleggerisce', 'toglie')`
 - CHECK `ck_pezzo_effetto_requisito`: `cosa <> 'requisito' OR valore IS NOT NULL`
 - CHECK `ck_pezzo_effetto_statistica`: `(cosa IN ('statistica', 'requisito', 'alleggerisce')) = (statistica_id IS NOT NULL)`
+- CHECK `ck_pezzo_effetto_toglie`: `(cosa = 'toglie') = (status_id IS NOT NULL)`
 - CHECK `ck_pezzo_effetto_valore`: `valore IS NULL OR valore > 0`
 - INDEX `ix_pezzo_effetto_abilita_id`: `abilita_id`
 - INDEX `ix_pezzo_effetto_pezzo_id`: `pezzo_id`
 - INDEX `ix_pezzo_effetto_statistica_id`: `statistica_id`
+- INDEX `ix_pezzo_effetto_status_id`: `status_id`
 
 ## `pg_abilita`
 
@@ -2206,6 +2207,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
+| `categoria_id` | INTEGER | sì |  | → `categoria_oggetto.voce_id` |
 | `livello_richiesto` | INTEGER | sì |  |  |
 | `quanti` | INTEGER | no | 1 |  |
 | `deriva_da_id` | INTEGER | sì |  | → `progetto.voce_id` |
@@ -2214,10 +2216,12 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `grado_richiesto` | INTEGER | sì |  |  |
 | `classe_id` | INTEGER | sì |  | → `classe.voce_id` |
 
+- CHECK `ck_progetto_categoria`: `categoria_id IS NULL OR oggetto_id IS NULL`
 - CHECK `ck_progetto_deriva`: `deriva_da_id IS NULL OR deriva_da_id <> voce_id`
 - CHECK `ck_progetto_grado_richiesto`: `grado_richiesto IS NULL OR grado_richiesto >= 1`
 - CHECK `ck_progetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
 - CHECK `ck_progetto_quanti`: `quanti >= 1`
+- INDEX `ix_progetto_categoria_id`: `categoria_id`
 - INDEX `ix_progetto_classe_id`: `classe_id`
 - INDEX `ix_progetto_deriva_da_id`: `deriva_da_id`
 - INDEX `ix_progetto_oggetto_id`: `oggetto_id`
@@ -2989,16 +2993,22 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `durata_s` | INTEGER | sì |  |  |
 | `copia_id` | INTEGER | sì |  | → `oggetto_istanza.id` ON DELETE SET NULL |
 | `sua_copia` | BOOLEAN | no | 0 |  |
+| `progetto_id` | INTEGER | sì |  | → `progetto.voce_id` |
+| `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 
+- CHECK `ck_routine_passo_dove`: `progetto_id IS NOT NULL OR possedimento_id IS NULL`
 - CHECK `ck_routine_passo_durata_s`: `durata_s IS NULL OR durata_s > 0`
 - CHECK `ck_routine_passo_ordine`: `ordine >= 0`
 - CHECK `ck_routine_passo_preda`: `(specie_id IS NULL) = (terreno_id IS NULL)`
 - CHECK `ck_routine_passo_quanto_dura`: `durata_s IS NOT NULL OR specie_id IS NOT NULL`
+- CHECK `ck_routine_passo_raccolta`: `progetto_id IS NULL OR (abilita_id IS NULL AND specie_id IS NULL AND oggetto_id IS NULL)`
 - CHECK `ck_routine_passo_sua_copia`: `sua_copia OR copia_id IS NULL`
 - UNIQUE `uq_routine_passo_routine_id_ordine`: `routine_id`, `ordine`
 - INDEX `ix_routine_passo_abilita_id`: `abilita_id`
 - INDEX `ix_routine_passo_copia_id`: `copia_id`
 - INDEX `ix_routine_passo_oggetto_id`: `oggetto_id`
+- INDEX `ix_routine_passo_possedimento_id`: `possedimento_id`
+- INDEX `ix_routine_passo_progetto_id`: `progetto_id`
 - INDEX `ix_routine_passo_routine_id`: `routine_id`
 - INDEX `ix_routine_passo_specie_id`: `specie_id`
 - INDEX `ix_routine_passo_terreno_id`: `terreno_id`

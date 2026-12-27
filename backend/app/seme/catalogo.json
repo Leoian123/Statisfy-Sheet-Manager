@@ -111,6 +111,7 @@
   "lavoro_potenza_soglia": 10.0,
   "lavoro_punti_massimi": 3.0,
   "lavoro_punto_ogni": 20.0,
+  "lavoro_raccolta_punti": 3.0,
   "lavoro_requisito_quota": 40.0,
   "lavoro_ricetta_riuscita": 85.0,
   "lavoro_rischio_difetto": 100.0,
@@ -5746,6 +5747,39 @@
   {
    "tipo": "abilita",
    "sottotipo": "skill",
+   "nome": "Estrazione",
+   "id": 932,
+   "descrizione": "Trovare la vena, puntellare la galleria e cavare senza farsela cadere addosso.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": {
+     "tipo": "categoria_skill",
+     "nome": "Raccolta",
+     "id": 76
+    },
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
    "nome": "Forgia",
    "id": 429,
    "descrizione": "Lavorare il metallo alla forgia: riparare, affilare, forgiare armi e attrezzi (statistica artigianale, Progressione §1).",
@@ -7395,6 +7429,53 @@
   },
   {
    "tipo": "status",
+   "nome": "In uso",
+   "id": 931,
+   "descrizione": "Lo si è usato da poco. Quando passa, resta un po' di usura.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": null,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": 600,
+    "durata_suggerita_origine": null,
+    "stack_max": 1,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "status_alla_scadenza": [
+     {
+      "applica_status_id": {
+       "tipo": "status",
+       "nome": "Usura",
+       "id": 930
+      },
+      "durata_s": null,
+      "perenne": true,
+      "finche_origine": false,
+      "stack": 4,
+      "valore": 0.0,
+      "probabilita": 100.0
+     }
+    ],
+    "voce_flag": [
+     {
+      "flag": "in_uso",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
    "nome": "Inafferrabile",
    "id": 46,
    "descrizione": "Non bersagliabile.",
@@ -8019,6 +8100,38 @@
   },
   {
    "tipo": "status",
+   "nome": "Rotta",
+   "id": 929,
+   "descrizione": "Finché non lo si aggiusta non si usa e non dà niente.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": null,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": null,
+    "durata_suggerita_origine": null,
+    "stack_max": 1,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "rotto",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
    "nome": "Salvavita",
    "id": 59,
    "descrizione": "Resta a 1 HP invece di morire.",
@@ -8431,6 +8544,42 @@
       "fattore_intensita": null,
       "contro_etichetta_id": null,
       "derivata": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Usura",
+   "id": 930,
+   "descrizione": "I segni dell'uso. Quando sono quanti ne regge l'oggetto, si rompe.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": null,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": null,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": 60,
+    "diventa_id": {
+     "tipo": "status",
+     "nome": "Rotta",
+     "id": 929
+    },
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "soglia_durabilita",
+      "valore": null
      }
     ]
    }
@@ -13912,6 +14061,48 @@
        "tipo": "categoria_oggetto",
        "nome": "Reagenti",
        "id": 167
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "oggetto",
+   "nome": "Ferro grezzo",
+   "id": 933,
+   "descrizione": "Minerale di ferro, con la sua terra ancora addosso.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "valore": 0.5,
+    "peso": null,
+    "durabilita_max": null,
+    "impilabile": true,
+    "livello_richiesto": null,
+    "uso_id": null,
+    "uso_consuma": false,
+    "uso_vale_se": null,
+    "uso_grado": null,
+    "uso_cariche": null,
+    "uso_ricarica_s": null,
+    "slot_incantesimi": null,
+    "rarita_id": {
+     "tipo": "rarita",
+     "nome": "Comune",
+     "id": 817
+    },
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
+   },
+   "righe": {
+    "oggetto_categoria": [
+     {
+      "categoria_id": {
+       "tipo": "categoria_oggetto",
+       "nome": "Risorse grezze",
+       "id": 163
       }
      }
     ]

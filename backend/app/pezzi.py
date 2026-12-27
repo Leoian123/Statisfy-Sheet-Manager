@@ -14,17 +14,18 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from . import catalogo, conti_lavoro as C, maestria, oggetti, qualita as QU, rules
-from .models import (_EFFETTI_PEZZO, _LEGAMI_ABILITA, Abilita, AbilitaCompatibilita, Classe, Lavoro, LavoroPezzo, MaterialeRichiesto,
+from .models import (_EFFETTI_PEZZO, _LEGAMI_ABILITA, Abilita, AbilitaCompatibilita, CategoriaOggetto, Classe, Lavoro, LavoroPezzo, MaterialeRichiesto,
                      Oggetto, OggettoRequisito, Opera, Pezzo, PezzoAusiliaria, PezzoEffetto, Progetto, ProgettoPezzo,
-                     ProgettoRequisito, Qualita, Statistica, Voce)
+                     ProgettoRequisito, Qualita, Statistica, Status, Voce)
 
 EFFETTI: tuple[str, ...] = _EFFETTI_PEZZO
 LEGAMI: tuple[str, ...] = _LEGAMI_ABILITA
 # i nomi che il client mostra (app/vocabolari.py)
 NOMI_EFFETTI = {"danno": "Danno base", "durabilita": "Durabilità", "statistica": "Statistica", "abilita": "Abilità",
                 "requisito": "Requisito", "uso": "Quanto fa quando lo si usa",
-                "alleggerisce": "Requisito, % in meno"}
+                "alleggerisce": "Requisito, % in meno", "toglie": "Toglie uno status dall'oggetto"}
 NOMI_LEGAMI = {"gemelle": "Gemelle", "compatibili": "Compatibili", "diverse": "Diverse"}
+SENZA_VALORE = ("abilita", "toglie")
 CON_STATISTICA = ("statistica", "requisito", "alleggerisce")
 CALCOLATI = ("danno", "durabilita", "statistica", "uso")  # senza un valore scritto li dice la potenza
 AUSILIARIE_MAX, EFFETTI_MAX, PEZZI_MAX, MATERIALI_MAX = 3, 10, 20, 20
@@ -59,7 +60,20 @@ def testo_effetto(e: dict) -> str:
     vale = f" ({e['rarita_nome']})" if e.get("rarita_nome") else ""
     return {"danno": f"Danno: {v}", "durabilita": f"Durabilità: {v}", "statistica": f"{e['nome']}: {v}",
             "abilita": f"Dà «{e['nome']}»{vale}", "requisito": f"Chiede {e['nome']} {v}",
-            "uso": f"Quando lo si usa: {v}", "alleggerisce": f"Chiede {e['nome']}: {v}% in meno"}[e["cosa"]]
+            "toglie": f"Toglie «{e['nome']}» dall'oggetto", "uso": f"Quando lo si usa: {v}", "alleggerisce": f"Chiede {e['nome']}: {v}% in meno"}[e["cosa"]]
+
+
+def che_toglie(pezzi: Iterable[dict]) -> set[int]:
+    """Gli status che quei pezzi levano dall'oggetto (D716)."""
+    return {e["status_id"] for p in pezzi for e in p["effetti"] if e["cosa"] == "toglie"}
+
+
+def raccoglie(pr: dict, pezzi: Iterable[dict]) -> bool:
+    """**Un lavoro in cui non entra niente** (D660, D716): nessun materiale, e i pezzi non cambiano l'oggetto. Quello che esce lo
+    si è trovato, non fatto."""
+    pezzi = list(pezzi)
+    return pr.get("oggetto_id") is not None and bool(pezzi) and not pr["materiali"] and not pr.get("requisiti") \
+        and pr.get("livello_richiesto") is None and not any(p["effetti"] or p["materiali"] for p in pezzi)
 
 
 def _materiali(righe, nomi) -> list[dict]:
@@ -84,12 +98,12 @@ def pezzi(db: Session, ids=None) -> list[dict]:
     nomi = _nomi(db, [x for r in righe for x in (r.abilita_id, r.statistica_id, r.difetto_id, r.deriva_da_id, r.maestria_id)]
                  + list(vale.values())
                  + [x.abilita_id for v in aus.values() for x in v]
-                 + [x for v in eff.values() for e in v for x in (e.statistica_id, e.abilita_id)]
+                 + [x for v in eff.values() for e in v for x in (e.statistica_id, e.abilita_id, e.status_id)]
                  + [x.oggetto_id for v in mat.values() for x in v])
     out = []
     for r in righe:
-        effetti = [{"cosa": e.cosa, "statistica_id": e.statistica_id, "abilita_id": e.abilita_id, "valore": e.valore,
-                    "nome": nomi.get(e.statistica_id or e.abilita_id, ""), "rarita_id": vale.get(e.abilita_id),
+        effetti = [{"cosa": e.cosa, "statistica_id": e.statistica_id, "abilita_id": e.abilita_id, "status_id": e.status_id, "valore": e.valore,
+                    "nome": nomi.get(e.statistica_id or e.abilita_id or e.status_id, ""), "rarita_id": vale.get(e.abilita_id),
                     "rarita_nome": nomi.get(vale.get(e.abilita_id))} for e in eff.get(r.voce_id, [])]
         out.append({
             "id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
@@ -129,12 +143,13 @@ def progetti(db: Session, ids=None) -> list[dict]:
     mestiere = {pid: con[v[0].pezzo_id] for pid, v in pz.items()}  # il primo pezzo è la base (D669)
     valori = dict(db.execute(select(Oggetto.voce_id, Oggetto.valore)
                              .where(Oggetto.voce_id.in_({r.oggetto_id for r in righe if r.oggetto_id}))).all())
-    nomi = _nomi(db, [x for r in righe for x in (r.oggetto_id, r.deriva_da_id, r.qualita_id, r.classe_id)]
+    nomi = _nomi(db, [x for r in righe for x in (r.oggetto_id, r.categoria_id, r.deriva_da_id, r.qualita_id, r.classe_id)]
                  + [x for v in fatte.values() for x in v] + list(mestiere.values())
                  + [x.pezzo_id for v in pz.values() for x in v] + [x.statistica_id for v in req.values() for x in v]
                  + [x.oggetto_id for v in mat.values() for x in v])
     out = [{"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
             "oggetto_id": r.oggetto_id, "oggetto_nome": nomi.get(r.oggetto_id),
+            "categoria_id": r.categoria_id, "categoria_nome": nomi.get(r.categoria_id),
             "livello_richiesto": r.livello_richiesto,
             "quanti": r.quanti, "deriva_da_id": r.deriva_da_id, "deriva_da_nome": nomi.get(r.deriva_da_id),
             "pezzi": [{"id": x.pezzo_id, "nome": nomi[x.pezzo_id]} for x in pz.get(r.voce_id, [])],
@@ -248,18 +263,20 @@ def _effetti_validi(db: Session, righe) -> list[dict]:
             raise PezzoNonValido(f"Che cosa cambia: uno fra {', '.join(EFFETTI)}.")
         sid = _voce_di(db, Statistica, g.get("statistica_id"), "Statistica").voce_id \
             if cosa in CON_STATISTICA else None
-        aid = None
+        aid, st = None, None
+        if cosa == "toglie":
+            st = _voce_di(db, Status, g.get("status_id"), "Status che toglie").voce_id
         if cosa == "abilita":
             a = _voce_di(db, Abilita, g.get("abilita_id"), "Abilità")
             aid = a.voce_id
-        valore = _numero(g.get("valore"), "Valore", vuoto=cosa not in ("requisito", "alleggerisce")) if cosa != "abilita" else None
+        valore = _numero(g.get("valore"), "Valore", vuoto=cosa not in ("requisito", "alleggerisce")) if cosa not in SENZA_VALORE else None
         if cosa == "alleggerisce" and valore >= 100:
             raise PezzoNonValido("Un requisito si abbassa di una parte: meno di 100 su cento.")
-        chiave = (cosa, sid, aid)
+        chiave = (cosa, sid, aid, st)
         if chiave in visti:
             raise PezzoNonValido("Che cosa cambia: la stessa cosa c'è due volte.")
         visti.add(chiave)
-        out.append({"cosa": cosa, "statistica_id": sid, "abilita_id": aid, "valore": valore})
+        out.append({"cosa": cosa, "statistica_id": sid, "abilita_id": aid, "status_id": st, "valore": valore})
     if sum(1 for e in out if e["cosa"] in CALCOLATI and e["valore"] is None) > 1:
         raise PezzoNonValido("Un pezzo ha una potenza sola: al massimo un numero lo dice lei, agli altri scrivi il valore. "
                              "Oppure fanne due pezzi.")
@@ -410,6 +427,11 @@ def _campi_progetto(db: Session, r: Progetto, c: dict) -> None:
             if o.voce_id in {x.voce_id for x in oggetti.oggetti_valuta(db)}:
                 raise PezzoNonValido(f"«{o.voce.nome}» è una moneta: non si lavora.")
         r.oggetto_id = c["oggetto_id"]
+    if "categoria_id" in c:
+        r.categoria_id = None if c["categoria_id"] is None \
+            else _voce_di(db, CategoriaOggetto, c["categoria_id"], "Che cosa si rielabora").voce_id
+    if r.categoria_id is not None and r.oggetto_id is not None:
+        raise PezzoNonValido("La categoria dice quali oggetti si rielaborano: con un oggetto di base non serve.")
     if "livello_richiesto" in c:
         v = c["livello_richiesto"]
         if v is not None and (not _intero(v) or not 1 <= v <= 9999):
@@ -449,6 +471,9 @@ def _righe_progetto(db: Session, r: Progetto, c: dict) -> None:
             raise PezzoNonValido("Un progetto ha almeno un pezzo.")
         _unici(ids, "Pezzi")
         db.execute(delete(ProgettoPezzo).where(ProgettoPezzo.progetto_id == pid))
+        if r.oggetto_id is not None and db.scalar(select(PezzoEffetto.id).where(PezzoEffetto.pezzo_id.in_(ids),
+                                                                                PezzoEffetto.cosa == "toglie").limit(1)) is not None:
+            raise PezzoNonValido("Un pezzo di questi toglie uno status: serve a un progetto che rielabora un oggetto, non a uno che lo crea.")
         db.add_all(ProgettoPezzo(progetto_id=pid, pezzo_id=x, ordine=i) for i, x in enumerate(ids))
     if "requisiti" in c:
         righe = _requisiti_validi(db, c["requisiti"])
@@ -503,8 +528,9 @@ def voci_indicate(dati: dict) -> set[tuple[str, str, str]]:
         out |= {("statistica", "", d["statistica"]), ("abilita", "passiva", d["difetto"])}
         out |= {("abilita", "passiva", e["abilita"]) for e in d["effetti"] if e.get("abilita")}
         out |= {("statistica", "", e["statistica"]) for e in d["effetti"] if e.get("statistica")}
+        out |= {("status", "", e["status"]) for e in d["effetti"] if e.get("status")}
     for d in dati["progetti"]:
-        out |= {("oggetto", "", d["oggetto"])} | {("statistica", "", k) for k in d["requisiti"]}
+        out |= {("oggetto", "", d["oggetto"]), ("categoria_oggetto", "", d.get("categoria"))} | {("statistica", "", k) for k in d["requisiti"]}
     out |= {("oggetto", "", k) for d in (*dati["pezzi"], *dati["progetti"]) for k in d["materiali"]}
     return {k for k in out if k[2] is not None}  # un progetto senza base, un pezzo senza difetto tipico
 
@@ -544,12 +570,14 @@ def semina(db: Session, dati: dict, trova: Callable[[str, str | None, str], list
                    ausiliarie=[id_di("abilita", x, "skill") for x in d["ausiliarie"]],
                    difetto_id=id_di("abilita", d["difetto"], "passiva"), deriva_da_id=id_di("pezzo", d.get("deriva_da")),
                    effetti=[{"cosa": e["cosa"], "statistica_id": id_di("statistica", e.get("statistica")),
-                             "abilita_id": id_di("abilita", e.get("abilita"), "passiva", "attiva"), "valore": e.get("valore")}
+                             "abilita_id": id_di("abilita", e.get("abilita"), "passiva", "attiva"),
+                             "status_id": id_di("status", e.get("status")), "valore": e.get("valore")}
                             for e in d["effetti"]], materiali=materiali(d))
     for d in dati["progetti"]:
         if c_e_gia("progetto", d["nome"]):
             continue
         crea_progetto(db, d["nome"], descrizione=d["descrizione"], oggetto_id=id_di("oggetto", d["oggetto"]),
+                      categoria_id=id_di("categoria_oggetto", d.get("categoria")),
                       quanti=d["quanti"], pezzi=[id_di("pezzo", x) for x in d["pezzi"]],
                       requisiti=[{"statistica_id": id_di("statistica", k), "valore": v} for k, v in d["requisiti"].items()],
                       materiali=materiali(d))

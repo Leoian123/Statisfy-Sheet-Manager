@@ -242,7 +242,7 @@ def _vista(stato: dict, nomi: dict) -> dict:
     for r in t["ricarica"]:
         v[f"ricarica {r['abilita_id']}"] = r["secondi"]
     for r in t["oggetto_istanza"]:
-        v[f"oggetto {r['oggetto_id']} #{r['id']}"] = (r["quantita"], r["durabilita"], r["cariche_spese"])
+        v[f"oggetto {r['oggetto_id']} #{r['id']}"] = (r["quantita"], r.get("durabilita"), r["cariche_spese"])  # la colonna c'è solo prima della 0178
     for k, x in stato["entita"].items():
         v[f"entità {k}"] = json.dumps(x, sort_keys=True)
     return v

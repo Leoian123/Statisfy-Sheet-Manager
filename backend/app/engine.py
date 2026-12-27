@@ -101,7 +101,7 @@ from . import applicazione as AP
 from .models import _CAMPI_VISIONE, _GRADI_VISIONE
 from .mech import STAT_COMBATTIMENTO, STAT_DIFESE
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, SU_OGGETTO, VOCE_GUADAGNO, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
-from .mech import ricarica_di, usi_al_giorno
+from .mech import ricarica_di, tutti_gli_effetti, usi_al_giorno
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
 from .rules import ATTACCHI, DISTANZE, regola, soglia_colpire, tetti as rules_tetti
@@ -1606,6 +1606,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if taken > 0 and colpo:
         tgt["status"] = [x for x in tgt.get("status") or [] if not (x.get("mod") or {}).get("si_rompe_colpito")]
         remember(ctx.s, tgt, "colpito", da=src["id"], n=rnd(taken))
+        ctx.s.setdefault("logorio", {}).setdefault(tgt["id"], []).append(None)  # D716: si consuma ciò che indossa
         if autore:  # D220: senza un autore nessuno ha colpito
             remember(ctx.s, src, "colpisce", a=tgt["id"], n=rnd(taken))
             ls = sum(num(x.get("valore")) for x in statuses(src, "furto_vita"))
@@ -1842,7 +1843,9 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
                 and (stessa_origine(x, nuova) if fo else not x.get("finche_origine"))), None)
     if cur and fo:  # D124: è già mantenuto da questa origine, con questa abilità
         return cur
-    smax = int(d.get("stack_max") or 99)
+    usura = "soglia_durabilita" in flags and "durabilita" in tgt  # D716: su un oggetto la soglia è quanto regge
+    soglia = tgt["durabilita"] if usura else d.get("soglia")
+    smax = int(d.get("stack_max") or (soglia if usura else None) or 99)
     if cur:
         cur["stack"] = min(smax, cur["stack"] + stack)
         resta = ST.durata_di(cur) or 0  # la più lunga fra le due; una durata non allunga né accorcia un perenne
@@ -1890,13 +1893,13 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
     ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
                    + (f" ({ST.durata_leggibile(secondi)})" if turni else "") + ".", None)  # D503: l'unità della plancia
     remember(ctx.s, tgt, "status", nome=nome)
-    soglia = d.get("soglia")
     if soglia and st["stack"] >= soglia:
         tgt["status"].remove(st)
         nxt = d.get("diventa_id")
         if nxt is not None:
             ctx.log_status([st], f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", None)
-            add_status(ctx, src, tgt, nxt, turni=int(regola("soglia_stack_turni")), origine=sid,
+            # ciò che si rompe resta rotto finché non lo si aggiusta (D716)
+            add_status(ctx, src, tgt, nxt, turni=0 if usura else int(regola("soglia_stack_turni")), origine=sid,
                        nascosto=bool(st.get("nascosto")))
     elif sid is not None:
         proponi_combinazione(ctx, tgt, st)
@@ -2991,8 +2994,20 @@ def cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: 
         _cast(ctx, actor, ab, m, chosen, reaction, force)
 
 
+def _usa_oggetto(s: dict, actor: dict, ab: dict, m: Mech) -> None:
+    """D716: quale copia si usa in questa azione: quella dell'uso, o l'arma pronta se la formula la legge. La consuma chi salva
+    (app/portatore_motore.py)."""
+    usata = ab.get("oggetto_istanza_id")
+    if usata is None and any(e.formula is not None and e.formula.base == "arma" for e in tutti_gli_effetti(m)):
+        usata = next((x["oggetto_istanza_id"] for x in actor.get("abilita") or []
+                      if x.get("oggetto_istanza_id") is not None and x.get("arma")), None)
+    if usata is not None:
+        s.setdefault("logorio", {}).setdefault(actor["id"], []).append(usata)
+
+
 def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction: bool, force: bool):
     s = ctx.s
+    _usa_oggetto(s, actor, ab, m)
     ab = {**ab, "_m": m}
     hidden = list(statuses(actor, "si_rompe_agisce"))
     bonus_lv = 0

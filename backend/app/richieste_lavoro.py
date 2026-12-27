@@ -21,7 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB, al_posto, catalogo, conoscenza as CO, decisioni, lavoro as LV, oggetti, pezzi as PZ, pg_abilita as PA, voci_nuove as VN
-from .models import Abilita, Character, Lavoro, Opera, Progetto, Ticket, User, Voce
+from . import status_copia as SC
+from .models import Abilita, CategoriaOggetto, Character, Lavoro, Movimento, OggettoIstanza, Opera, Progetto, Ticket, User, Voce
 
 LAVORO, RICETTA = "lavoro", "ricetta"
 Testo = Field("", max_length=4000)
@@ -50,6 +51,7 @@ class EffettoProposto(_Corpo):
     cosa: Literal[PZ.EFFETTI]
     statistica_id: int | None = None
     abilita_id: int | None = None
+    status_id: int | None = None
     valore: float | None = Field(None, gt=0, le=PZ.NUMERO_MAX, allow_inf_nan=False)
 
 
@@ -93,6 +95,7 @@ class ContenutoLavoro(_Corpo):
     descrizione: str = Testo
     rielabora: bool = False
     oggetto_id: int | None = None  # vuoto, se non rielabora = lo dice il Master
+    categoria_id: int | None = None  # se rielabora: quali oggetti (D716); vuota = qualunque
     livello_richiesto: int | None = Field(None, ge=1, le=9999)
     quanti: int = Field(1, ge=1, le=PZ.COPIE_MAX)
     grado_richiesto: int | None = Field(None, ge=1, le=PZ.GRADO_MAX)
@@ -115,6 +118,8 @@ class ContenutoLavoro(_Corpo):
             raise ValueError("dai un nome al progetto")
         if self.rielabora and (self.oggetto_id is not None or self.quanti != 1):
             raise ValueError("chi rielabora parte da una copia che ha già, una sola")
+        if self.categoria_id is not None and not self.rielabora:
+            raise ValueError("la categoria dice quali oggetti si rielaborano")
         nomi = [catalogo.norm(p.nome) for p in self.pezzi if p.pezzo_id is None]
         if len(set(nomi)) != len(nomi):
             raise ValueError("due promesse nuove hanno lo stesso nome")
@@ -131,7 +136,7 @@ class ContenutoLavoro(_Corpo):
             *((e.abilita_id, da) for p in nuovi for e in p.effetti), *((p.difetto_id, difetto) for p in nuovi)]
 
     def campi(self) -> dict:
-        return self.model_dump(include={"oggetto_id", "livello_richiesto", "quanti", "grado_richiesto",
+        return self.model_dump(include={"oggetto_id", "categoria_id", "livello_richiesto", "quanti", "grado_richiesto",
                                         "deriva_da_id", "requisiti", "materiali"})
 
 
@@ -183,8 +188,11 @@ def scelte(db: Session, user: User, pg_id: int) -> dict:
             "statistiche": _voci(db, [int(s) for s in PA.statistiche_di(db, pg)] + [p["statistica_id"] for p in pz]
                                  + [r["statistica_id"] for p in prog for r in p["requisiti"]]),
             "oggetti": _voci(db, cose),
+            "stati": _voci(db, [*(e["status_id"] for p in pz for e in p["effetti"]), *SC.con_flag(db, "soglia_durabilita"),
+                                *SC.con_flag(db, "rotto")]),
+            "categorie": _voci(db, db.scalars(select(CategoriaOggetto.voce_id))),
             "pezzi": [{"id": p["id"], "nome": p["nome"], "effetti": [e["testo"] for e in p["effetti"]]} for p in pz],
-            "progetti": [{k: p[k] for k in ("id", "nome", "oggetto_id", "livello_richiesto", "quanti", "pezzi",
+            "progetti": [{k: p[k] for k in ("id", "nome", "oggetto_id", "categoria_id", "livello_richiesto", "quanti", "pezzi",
                                             "requisiti", "materiali")} for p in prog],
             "ricette": sorted(da_chiedere(db, pg))}
 
@@ -197,6 +205,7 @@ def _solo_cio_che_sa(db: Session, user: User, c: ContenutoLavoro) -> None:
              "abilita": [x for p in c.pezzi for x in (p.abilita_id, *p.ausiliarie, *(e.abilita_id for e in p.effetti))],
              "statistiche": [*(r.statistica_id for r in c.requisiti),
                              *(x for p in c.pezzi for x in (p.statistica_id, *(e.statistica_id for e in p.effetti)))],
+             "stati": [e.status_id for p in c.pezzi for e in p.effetti], "categorie": [c.categoria_id],
              "pezzi": [x for p in c.pezzi for x in (p.pezzo_id, p.deriva_da_id)], "progetti": [c.deriva_da_id]}
     if any(v.somiglia for v in c.nuove):
         raise RichiestaNonValida("A quali mestieri somiglia uno nuovo lo dice il Master.")
@@ -286,10 +295,19 @@ def _esegui_lavoro(db: Session, tk: Ticket, c: ContenutoLavoro) -> dict:
 # ---------------------------------------------------------------- `ricetta`: la creazione che diventa una ricetta
 
 def _fatto_a_mano(db: Session, pg: Character, progetto_id: int) -> list[int]:
-    """Gli oggetti usciti dai lavori a mano di quel personaggio con quel progetto, confermati dal Master."""
-    return list(db.scalars(select(Opera.oggetto_id).join(Lavoro, Lavoro.id == Opera.lavoro_id)
+    """Gli oggetti usciti dai lavori a mano di quel personaggio con quel progetto, confermati dal Master. Se il progetto aggiusta
+    soltanto non nasce niente di nuovo: sono quelli aggiustati (D716)."""
+    fatti = list(db.scalars(select(Opera.oggetto_id).join(Lavoro, Lavoro.id == Opera.lavoro_id)
                            .where(Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id,
                                   Lavoro.stato == "concluso", Lavoro.bottone.is_(False)).order_by(Opera.oggetto_id)))
+    if not fatti:  # ciò che si è raccolto è l'oggetto del catalogo, com'è
+        fatti = sorted(set(db.scalars(select(Movimento.oggetto_id).join(Lavoro, Lavoro.id == Movimento.lavoro_id).where(
+            Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.stato == "concluso",
+            Lavoro.bottone.is_(False), Lavoro.rielabora.is_(False), Movimento.a_portatore_id.is_not(None)))))
+    return fatti or sorted(set(db.scalars(
+        select(OggettoIstanza.oggetto_id).join(Lavoro, Lavoro.istanza_id == OggettoIstanza.id)
+        .where(Lavoro.portatore_id == pg.portatore_id, Lavoro.progetto_id == progetto_id, Lavoro.rielabora.is_(True),
+               Lavoro.stato == "concluso", Lavoro.bottone.is_(False)))))
 
 
 def _aperta(db: Session, pg_id: int, progetto_id: int) -> bool:
@@ -362,7 +380,7 @@ def _nomi_di(db: Session, c: ContenutoLavoro) -> dict[int, str]:
     for x in (c, *c.pezzi):
         ids += [m.oggetto_id for m in x.materiali]
     for p in c.pezzi:
-        ids += [p.abilita_id, p.statistica_id, *p.ausiliarie, *(e.statistica_id or e.abilita_id for e in p.effetti)]
+        ids += [p.abilita_id, p.statistica_id, *p.ausiliarie, *(e.statistica_id or e.abilita_id or e.status_id for e in p.effetti)]
     return {**PZ._nomi(db, ids), **{v.id: v.nome for v in c.nuove}}
 
 
@@ -377,7 +395,7 @@ def _promessa(p: PromessaProposta, nomi: dict[int, str], valgono: dict[int, int 
     return {"nome": p.nome, "descrizione": p.descrizione, "abilita_id": p.abilita_id, "statistica_id": p.statistica_id,
             "abilita_nome": nomi.get(p.abilita_id), "statistica_nome": nomi.get(p.statistica_id), "difficolta": p.difficolta,
             "ausiliarie": [{"id": a, "nome": nomi.get(a, "?")} for a in p.ausiliarie],
-            "effetti": [{**e.model_dump(), "rarita_id": valgono.get(e.abilita_id), "testo": PZ.testo_effetto({**e.model_dump(), "nome": nomi.get(e.statistica_id or e.abilita_id, "")})}
+            "effetti": [{**e.model_dump(), "rarita_id": valgono.get(e.abilita_id), "testo": PZ.testo_effetto({**e.model_dump(), "nome": nomi.get(e.statistica_id or e.abilita_id or e.status_id, "")})}
                         for e in p.effetti],
             "materiali": [{"oggetto_id": m.oggetto_id, "nome": nomi.get(m.oggetto_id, "?"), "quantita": m.quantita} for m in p.materiali]}
 
@@ -390,7 +408,7 @@ def _righe_lavoro(db: Session, c: ContenutoLavoro, *, master: bool = False) -> l
     pg = db.get(Character, c.pg_id)
     cat = {p["id"]: p for p in PZ.pezzi(db, [p.pezzo_id for p in c.pezzi if p.pezzo_id is not None])}
     nomi = _nomi_di(db, c)
-    base = "rielabora un oggetto che ha già" if c.rielabora else "un oggetto da scegliere" if c.oggetto_id is None else nomi.get(c.oggetto_id, "un oggetto che non c'è più")
+    base = "rielabora un oggetto che ha già" + (f", di «{nomi.get(c.categoria_id, '?')}»" if c.categoria_id is not None else "") if c.rielabora else "un oggetto da scegliere" if c.oggetto_id is None else nomi.get(c.oggetto_id, "un oggetto che non c'è più")
     if pg is not None and c.oggetto_id is not None and c.oggetto_id > 0:
         suoi = [k.progetto_id for k in CO.di(db, pg) if k.progetto_id is not None]
         if db.scalar(select(Progetto.voce_id).where(Progetto.voce_id.in_(suoi), Progetto.oggetto_id == c.oggetto_id).limit(1)) is None:

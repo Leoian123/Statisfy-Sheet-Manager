@@ -14,7 +14,7 @@ import { useToast } from "../Toast";
 import { Luogo, type LuogoLavoro } from "./Luogo";
 import { Materiali } from "./Materiali";
 
-export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = [], luogo: dove = null, chiudi, onAperto }: { chi?: RifPortatore; progetti: SezLavori["progetti"]; fisso?: number; bottone?: boolean; materiali?: MaterialeDaAvere[]; luogo?: number | null; chiudi: () => void; onAperto: (id: number) => void }) {
+export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = [], copie, cerca = null, luogo: dove = null, chiudi, onAperto }: { chi?: RifPortatore; progetti: SezLavori["progetti"]; fisso?: number; bottone?: boolean; materiali?: MaterialeDaAvere[]; /** D716: le sole copie su cui si può; l'oggetto che si va a raccogliere */ copie?: number[]; cerca?: number | null; luogo?: number | null; chiudi: () => void; onAperto: (id: number) => void }) {
   const toast = useToast();
   const { tutti } = usePortatori();
   const [k, setK] = useState(chi ? chiavePortatore(chi) : "");
@@ -43,7 +43,8 @@ export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = 
     lavoroApi.saFare(p).then((r) => { if (vivo) setLuoghi(r.luoghi); }).catch((e) => { if (vivo) setErr(errorText(e)); });
     return () => { vivo = false; };
   }, [k]);
-  const guasto = !k ? "Scegli chi lavora." : !progetto ? "Scegli il progetto." : rielabora && !copia ? "Scegli l'oggetto da rielaborare." : mancanoAncora(materiali, scelta);
+  const qui = cerca != null ? luoghi.filter((x) => x.produce.includes(cerca)) : luoghi;
+  const guasto = !k ? "Scegli chi lavora." : !progetto ? "Scegli il progetto." : rielabora && !copia ? "Scegli l'oggetto da rielaborare." : cerca != null && !qui.some((x) => x.id === luogo) ? "Scegli dove si raccoglie." : mancanoAncora(materiali, scelta);
   async function apri() {
     const p = daChiave(k);
     if (guasto || !p) return;
@@ -69,11 +70,11 @@ export function ApriLavoro({ chi, progetti, fisso, bottone = false, materiali = 
       {rielabora && <div className="field"><label className="label" htmlFor="lv-copia">Quale oggetto</label>
         <select className="input" id="lv-copia" value={copia} onChange={(e) => setCopia(e.target.value)}>
           <option value="">— scegli —</option>
-          {(borsa?.istanze ?? []).map((i) => <option key={i.id} value={i.id}>{i.nome}{i.quantita > 1 ? ` × ${i.quantita}` : ""}</option>)}
+          {(borsa?.istanze ?? []).filter((i) => !copie || copie.includes(i.id)).map((i) => <option key={i.id} value={i.id}>{i.nome}{i.quantita > 1 ? ` × ${i.quantita}` : ""}{i.rotta ? " · rotto" : i.durabilita != null ? ` · regge ${i.durabilita} / ${i.durabilita_max}` : ""}</option>)}
         </select></div>}
-      <Luogo luoghi={luoghi} value={luogo} onChange={setLuogo} />
+      <Luogo luoghi={qui} value={luogo} onChange={setLuogo} raccoglie={cerca != null} />
       <Materiali righe={materiali} scelta={scelta} onScelta={setScelta} />
-      {progetto && !rielabora && <p className="small muted">I materiali della base escono subito dalla borsa di chi lavora.</p>}
+      {progetto && !rielabora && cerca == null && <p className="small muted">I materiali della base escono subito dalla borsa di chi lavora.</p>}
       <InlineError message={err} />
     </Finestra>
   );
