@@ -80,7 +80,8 @@ _LATI_SLOT = ("left", "right", "bottom")
 _VALE_SE = ("indossato", "posseduto")
 # D515 (P-5, revisione 0127): un luogo come fonte si detiene vivendoci (`npcs.possedimento_id`) o trovandocisi
 # (`npcs.si_trova_id`, D508); lo dice la concessione, come per un oggetto. Solo `concessione` li ammette.
-_VALE_SE_CONCESSIONE = _VALE_SE + ("vive", "si_trova")
+# D703 (revisione 0170): «studiato», mentre il portatore studia l'oggetto, anche se non ne ha una copia
+_VALE_SE_CONCESSIONE = _VALE_SE + ("vive", "si_trova", "studiato")
 
 
 # D407 (revisione 0100): le taglie di una creatura (rules.sizes())
@@ -2496,6 +2497,9 @@ class Concessione(ConRarita, Base):
     (`possedimento_id`) e un rango (`rango_id`) (D515, revisione 0127: le fonti del mondo, app/fonti_mondo.py; le
     organizzazioni, i tipi di possedimento e i contesti sono voci e stanno in `fonte_id`). Domani un dungeon avrà
     la sua colonna nello stesso vincolo.
+    **La condizione sul grado (D703, revisione 0170)**: con `se_abilita_id` la concessione vale solo per chi in
+    quell'abilità ha un grado suo da `se_grado_da` in su e/o sotto `se_grado_sotto` (0 se non la ha). Una sfera si
+    indica con la skill che è la sua conoscenza (D3).
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
@@ -2505,6 +2509,10 @@ class Concessione(ConRarita, Base):
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
         CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE_CONCESSIONE), name="vale_se"),
+        CheckConstraint("(se_abilita_id IS NULL) = (se_grado_da IS NULL AND se_grado_sotto IS NULL)", name="se_grado"),
+        CheckConstraint("(se_grado_da IS NULL OR se_grado_da >= 1) AND (se_grado_sotto IS NULL OR se_grado_sotto >= 1) "
+                        "AND (se_grado_da IS NULL OR se_grado_sotto IS NULL OR se_grado_da < se_grado_sotto)",
+                        name="se_grado_valori"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2528,6 +2536,11 @@ class Concessione(ConRarita, Base):
     # D90: quante volte al massimo questa concessione viene ricevuta da uno stesso personaggio; vuoto = senza limite
     limite_consegne: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # D164
+    # D703: il grado di chi riceve
+    se_abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
+                                                      index=True)
+    se_grado_da: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    se_grado_sotto: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class Consegna(Base):
@@ -4451,13 +4464,16 @@ class RoutineEsito(Base):
     secondi vissuti dai passi, la condizione di stop che l'ha fermato, gli avvisi. Con le abilità usate
     (`RoutineEsitoUso`) e le risorse (`RoutineEsitoRisorsa`). È storia: `nome` è quello di allora (D263), e resta se la
     routine o il suo innesco non ci sono più. `innesco_id` = quando era in programma: su di lui sta la visione di chi la
-    conosce. `richiesta_id` = la richiesta di progresso del salto. Solo app/routine_esiti.py la scrive."""
+    conosce. `richiesta_id` = la richiesta di progresso del salto. `caduto` (D703, revisione 0170): il PG è arrivato a
+    terra e `fine` è l'ora in cui è successo; `caduto_status_id` = lo status che gli ha tolto più vita,
+    `caduto_oggetto_id` = l'oggetto che stava studiando. Solo app/routine_esiti.py la scrive."""
     __tablename__ = "routine_esito"
     __table_args__ = (
         CheckConstraint("inizio >= 0 AND fine > inizio", name="periodo"),
         CheckConstraint("giri >= 0 AND vissuto_s >= 0", name="quanto"),
         CheckConstraint("(stop_risorsa_id IS NULL) = (stop_pct IS NULL)", name="stop"),
         CheckConstraint("(stop_oggetto_id IS NULL) = (stop_grado IS NULL)", name="stop_oggetto"),
+        CheckConstraint("caduto OR (caduto_status_id IS NULL AND caduto_oggetto_id IS NULL)", name="caduto"),
         Index("ix_routine_esito_pg_id_inizio", "pg_id", "inizio"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -4481,6 +4497,11 @@ class RoutineEsito(Base):
     stop_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                         index=True)
     stop_grado: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    caduto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    caduto_status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None,
+                                                         index=True)
+    caduto_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
+                                                          index=True)
     avvisi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     usi: Mapped[list["RoutineEsitoUso"]] = relationship(order_by="RoutineEsitoUso.abilita_id",
                                                         cascade="all, delete-orphan", passive_deletes=True)

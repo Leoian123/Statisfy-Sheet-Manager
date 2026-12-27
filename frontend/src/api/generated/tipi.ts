@@ -1996,6 +1996,11 @@ export interface components {
             /** @description D90: quante volte al massimo uno stesso personaggio la riceve (vuoto = senza limite); `avviso` = ciò che il server segnala a chi scrive la fonte (uno status che consegna un'abilità senza limite) */
             limite_consegne?: number | null;
             avviso?: string | null;
+            /** @description D703: vale solo per chi in quell'abilità ha il grado chiesto */
+            se_abilita_id?: number | null;
+            se_abilita?: string | null;
+            se_grado_da?: number | null;
+            se_grado_sotto?: number | null;
         };
         ConcessioniFonte: {
             fonte: components["schemas"]["ConcessioniFonteFonte"];
@@ -3102,10 +3107,21 @@ export interface components {
             risorse: components["schemas"]["EsitoRoutineRisorsa"][];
             /** @description la condizione che l'ha fermata */
             stop: components["schemas"]["EsitoRoutineStop"] | null;
+            /** @description se il PG è caduto, e perché */
+            caduta: components["schemas"]["EsitoRoutineCaduta"] | null;
             /** @description solo al giocatore del PG e al Master */
             avvisi?: string[];
             /** @description solo al giocatore del PG e al Master: la richiesta di progresso */
             progresso?: components["schemas"]["EsitoRoutineProgresso"] | null;
+        };
+        /** @description D703: il PG è arrivato a terra, e il blocco finisce in quell'istante */
+        EsitoRoutineCaduta: {
+            status_id: number | null;
+            /** @description lo status che gli ha tolto più vita; vuoto se non si sa */
+            status: string | null;
+            oggetto_id: number | null;
+            /** @description l'oggetto che stava studiando */
+            oggetto: string | null;
         };
         EsitoRoutineProgresso: {
             richiesta_id: number;
@@ -6787,6 +6803,8 @@ export interface components {
             da: number;
             /** @description dove è arrivato il presente del PG */
             a: number;
+            /** @description se è caduto durante una routine: il salto si è fermato lì (D703) */
+            caduta: string | null;
             routine: components["schemas"]["RecuperoBlocco"][];
             riposo_s: number;
             /** @description gli status tolti dal riposo (non i nascosti) */
@@ -8130,6 +8148,8 @@ export interface components {
             statistiche_catalogo?: components["schemas"]["StatisticaScelta"][];
             usi?: components["schemas"]["SezOggettiUsi"][];
             stati?: components["schemas"]["ValeSe"][];
+            /** @description quando può valere una concessione: anche «mentre lo si studia» (D703) */
+            stati_concessione?: components["schemas"]["ValeSe"][];
             /** @description D172: come nasce una concessione nuova di abilità o status di un oggetto (vincolata) */
             vincolata_proposta?: boolean;
             note?: string[];
@@ -8589,6 +8609,11 @@ export interface components {
             /** @description D90: quante volte al massimo uno stesso personaggio la riceve (vuoto = senza limite); `avviso` = ciò che il server segnala a chi scrive la fonte (uno status che consegna un'abilità senza limite) */
             limite_consegne?: number | null;
             avviso?: string | null;
+            /** @description D703: vale solo per chi in quell'abilità ha il grado chiesto */
+            se_abilita_id?: number | null;
+            se_abilita?: string | null;
+            se_grado_da?: number | null;
+            se_grado_sotto?: number | null;
             da_id: number;
         };
         StatusCatModificatoriEreditati: {
@@ -9255,7 +9280,7 @@ export interface components {
             ricarica_tot_s: number | null;
         };
         /** @enum {string} */
-        ValeSe: "indossato" | "posseduto" | "vive" | "si_trova";
+        ValeSe: "indossato" | "posseduto" | "vive" | "si_trova" | "studiato";
         ValoreParte: "tutte" | number;
         Vassallaggio: {
             id: number;

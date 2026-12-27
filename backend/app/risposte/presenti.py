@@ -125,6 +125,7 @@ class RecuperoEsito(Forma):
     pg_id: int
     da: int
     a: int = campo("dove è arrivato il presente del PG")
+    caduta: str | None = campo("se è caduto durante una routine: il salto si è fermato lì (D703)")
     routine: list[RecuperoBlocco]
     riposo_s: int
     tolti: list[str] = campo("gli status tolti dal riposo (non i nascosti)")

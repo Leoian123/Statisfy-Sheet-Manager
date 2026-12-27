@@ -1,7 +1,7 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0169, passi R-1, R-2, R-3, R-5 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032 e 6039–6041 in [DECISIONI.md](../DECISIONI.md).
-I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py`, `backend/tests/test_d699_manuale.py` e `backend/tests/test_d702_studio.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
+Le regole delle routine così come valgono oggi (revisione 0170, passi R-1, R-2, R-3, R-5 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032, 6039–6041 e 6042–6048 in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py`, `backend/tests/test_d699_manuale.py`, `backend/tests/test_d702_studio.py` e `backend/tests/test_d703_trappole.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
 
 Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4).
 
@@ -56,6 +56,19 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 - **Più ci si avvicina al limite del libro, meno si impara**; un libro più avanzato riapre la crescita (D381, D702). — test: `test_d702_studio.py::test_vicino_al_limite_del_libro_c_e_poco_di_nuovo`
 - Un oggetto che non dice quanto è difficile non propone punti (D702). — test: `test_d702_studio.py::test_senza_difficolta_non_si_propone_niente`
 
+## Le trappole nei libri
+
+- **Una trappola è uno status che l'oggetto concede mentre lo si studia**, di solito solo a chi ha un grado troppo basso in un'abilità o in una sfera (vedi [fonti e concessioni](fonti_e_concessioni.md)), con un danno a turno in percentuale della vita (vedi [status](status.md)). È scritta sull'oggetto del catalogo, quindi vale per ogni copia (D703). — test: `test_d703_trappole.py::test_la_trappola_uccide_chi_non_ha_il_grado_e_il_salto_si_ferma_li`, `::test_chi_ha_il_grado_legge_senza_danni`
+- **«Fermati se…» si guarda a ogni turno** in cui uno status toglie o dà vita, e salva chi l'ha impostato: chiude il libro e riposa (D703). — test: `test_d703_trappole.py::test_lo_stop_si_guarda_a_ogni_turno_e_salva_chi_l_ha_impostato`
+- **Una trappola può trattenere chi legge**, se chi la scrive lo dice: allora «Fermati se…» non vale (D703). — test: `test_d703_trappole.py::test_una_trappola_che_trattiene_non_lascia_chiudere_il_libro`
+- **Ciò che un oggetto fa a chi lo studia non è scritto sulla scheda** di chi lo possiede: si scopre studiandolo (D354, D703). — test: `test_d703_trappole.py::test_la_trappola_si_legge_nel_catalogo_ma_non_sulla_scheda`
+
+## Chi cade durante una routine
+
+- **Chi arriva a zero punti vita resta a terra a quell'ora**, qualunque cosa l'abbia fatto cadere: il salto si ferma lì, e i giorni dopo non si vivono (D703). — test: `test_d703_trappole.py::test_la_trappola_uccide_chi_non_ha_il_grado_e_il_salto_si_ferma_li`, `::test_cade_anche_per_un_veleno_e_uno_status_nascosto_lo_legge_solo_il_master`
+- **Il Master riceve subito un avviso e decide**: la morte la segna sulla scheda, oppure gli rimette dei punti vita (D531, D703). — test: `test_d703_trappole.py::test_la_trappola_uccide_chi_non_ha_il_grado_e_il_salto_si_ferma_li`
+- **L'esito nel calendario dice che è caduto e perché**; gli altri lo sanno per quanto sanno della routine (D695, D703). Uno status nascosto lo nomina solo l'avviso al Master (D53). — test: `test_d703_trappole.py::test_cade_anche_per_un_veleno_e_uno_status_nascosto_lo_legge_solo_il_master`
+
 ## Non deciso
 
 - **Quanto cala il rendimento di una specie di preda ripetuta** (D381): la regola c'è, i numeri no. Si decide con R-4.
@@ -63,6 +76,6 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 
 ## Da fare nel programma
 
-- **Le trappole nei libri** (D703): ciò che un oggetto concede mentre lo si studia, la condizione sul grado di chi riceve, il danno a turno in percentuale della vita, «fermati se…» guardato a ogni turno. Quelle messe da qualcuno su una copia aspettano gli status sugli oggetti (D661).
-- **Chi cade durante una routine** (D703): resta a terra a quell'ora, il salto si ferma e il Master riceve un avviso. Oggi il salto continua.
+- **Le trappole messe da qualcuno su una copia sola** (D703): aspettano gli status sugli oggetti (D661).
+- **Studiare al tavolo**: ciò che un oggetto fa a chi lo studia vale solo dentro una routine. In una scena giocata lo applica il Master.
 - Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.

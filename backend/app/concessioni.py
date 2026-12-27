@@ -92,7 +92,7 @@ import random
 from typing import Any, Callable, Iterable, Mapping, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import false, or_, select
+from sqlalchemy import event, false, inspect, or_, select
 from sqlalchemy.orm import Session
 
 from .portatore import e_portatore, Portatore
@@ -105,12 +105,13 @@ from . import memo
 from . import registro
 from . import modificatori as MOD
 from . import pg_abilita as PA
+from . import portatore as PT
 from . import rules
 from . import status as ST
 from . import status_istanze as SI
 from . import tipi_danno as TD
 from . import statistiche_fonte as SF
-from .models import Abilita, Character, Concessione, CreaturaIstanza, Npc, Status, Voce
+from .models import Abilita, Character, Concessione, CreaturaIstanza, Npc, PgAbilita, Status, Voce
 
 # I tipi di voce che si possono concedere oggi: ognuno ha la sua realizzazione qui sotto. Aggiungerne uno è scrivere
 # quella realizzazione (un titolo che concede un altro titolo…). D170: un **oggetto** del catalogo si consegna una
@@ -120,6 +121,10 @@ MAX_RIGHE = 50
 MAX_BONUS = 20
 GRADO_MAX = 99
 LIMITE_MAX = 999
+# D703: la condizione sul grado di chi riceve, come le colonne di `concessione`
+CAMPI_CONDIZIONE = ("se_abilita_id", "se_grado_da", "se_grado_sotto")
+# ciò che di una concessione si copia o si riscrive da un'altra (la sua riga, senza l'id)
+CAMPI_RIGA = ("oggetto_id", "vincolata", "parametri", "limite_consegne", "vale_se", *CAMPI_CONDIZIONE)
 NOME_MAX = 120
 QUANTITA_MAX = 10 ** 6
 _PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "durata_s"),
@@ -156,6 +161,10 @@ class RigaIn(BaseModel):
     # D164: per una fonte che ha stati (un oggetto) quando la concessione vale; vuoto = il primo dichiarato
     # («indossato»). Per le altre fonti resta vuoto
     vale_se: str | None = Field(None, max_length=20)
+    # D703: vale solo per chi in quell'abilità ha un grado da `se_grado_da` in su e/o sotto `se_grado_sotto`
+    se_abilita_id: int | None = None
+    se_grado_da: int | None = Field(None, ge=1, le=GRADO_MAX)
+    se_grado_sotto: int | None = Field(None, ge=1, le=GRADO_MAX)
 
 
 class BonusIn(BaseModel):
@@ -287,6 +296,12 @@ def voci_che_concedono(db: Session, tipo: str) -> frozenset[int]:
         select(Concessione.fonte_id).join(Voce, Voce.id == Concessione.fonte_id).where(Voce.tipo == tipo).distinct())))
 
 
+def fonti_nello_stato(db: Session, stato: str) -> frozenset[int]:
+    """Gli id delle voci che concedono qualcosa in quello stato (D703): chi vi entra e non c'è non calcola niente."""
+    return memo.di_catalogo(db, ("concessioni.nello_stato", stato), lambda: frozenset(db.scalars(
+        select(Concessione.fonte_id).where(Concessione.vale_se == stato, Concessione.fonte_id.is_not(None)).distinct())))
+
+
 def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
     """La fonte fuori dal catalogo di quel tipo e con quell'id (D264), per `imposta` e `aggiungi_bonus`."""
     f = _fonti_registrate().get(tipo)
@@ -395,6 +410,46 @@ def vale_nello_stato(fonte: Mapping, vale_se: str | None) -> bool:
     return vale_se is None or vale_se in (fonte.get("stati") or ())
 
 
+def vale_per_grado(db: Session, p: Any, c: Concessione | Mapping) -> bool:
+    """**La condizione sul grado di chi riceve** (D703): il grado che ha di suo in quell'abilità, 0 se non la ha. Ciò
+    che una fonte gli presta non conta: una concessione non decide da sé se vale. Senza un portatore (`date_da` di una
+    fonte che nessuno ha) una condizione non si può dire vera."""
+    aid, da, sotto = ((c.get(k) if isinstance(c, Mapping) else getattr(c, k)) for k in CAMPI_CONDIZIONE)
+    if aid is None:
+        return True
+    if p is None or not e_portatore(p):
+        return False
+    g = PA.grado_proprio(db, p, aid)
+    return (da is None or g >= da) and (sotto is None or g < sotto)
+
+
+def _condizione(db: Session, g: Mapping) -> dict:
+    """La condizione sul grado di una riga, controllata: {se_abilita_id, se_grado_da, se_grado_sotto}."""
+    aid, da, sotto = (g.get(k) for k in CAMPI_CONDIZIONE)
+    if aid is None:
+        if da is not None or sotto is not None:
+            raise ConcessioneNonValida("Concessione: la condizione sul grado vuole l'abilità da guardare.")
+        return dict.fromkeys(CAMPI_CONDIZIONE)
+    a = db.get(Abilita, aid) if isinstance(aid, int) and not isinstance(aid, bool) else None
+    if a is None:
+        raise ConcessioneNonValida("Concessione: l'abilità della condizione sul grado non è nel catalogo.")
+    if da is None and sotto is None:
+        raise ConcessioneNonValida(f"Concessione: la condizione su «{a.voce.nome}» vuole un grado («da» o «sotto»).")
+    da = None if da is None else _intero(da, "il grado «da» della condizione", 1, GRADO_MAX)
+    sotto = None if sotto is None else _intero(sotto, "il grado «sotto» della condizione", 1, GRADO_MAX)
+    if da is not None and sotto is not None and da >= sotto:
+        raise ConcessioneNonValida("Concessione: nella condizione sul grado «da» è più basso di «sotto».")
+    return {"se_abilita_id": aid, "se_grado_da": da, "se_grado_sotto": sotto}
+
+
+def testo_condizione(nome: str | None, da: int | None, sotto: int | None) -> str:
+    """«solo con «Conoscenza di Anima» sotto il grado V»."""
+    rom = lambda g: rules.ROMAN[g] if g < len(rules.ROMAN) else str(g)  # noqa: E731
+    quanto = " e ".join(x for x in (f"dal grado {rom(da)}" if da is not None else "",
+                                    f"sotto il grado {rom(sotto)}" if sotto is not None else "") if x)
+    return f"solo con «{nome or 'abilità'}» {quanto}"
+
+
 def detentori_nello_stato(db: Session, fonte: Voce, vale_se: str | None) -> list:
     """Chi detiene la fonte nello stato in cui una sua concessione vale: tutti i detentori, se non ce n'è uno."""
     f = _fonti_registrate()[fonte.tipo]
@@ -403,10 +458,11 @@ def detentori_nello_stato(db: Session, fonte: Voce, vale_se: str | None) -> list
     return list(f.detentori(db, fonte.id))
 
 
-def vale_se_di(fonte: Voce, grezzo: Any, errore: type[Exception]) -> str | None:
+def vale_se_di(fonte: Voce, grezzo: Any, errore: type[Exception], *, fra: Iterable[str] | None = None) -> str | None:
     """Il `vale_se` di una riga della fonte, controllato (D164): per una fonte con stati uno di loro (vuoto = il
-    primo, «indossato», quello che l'editor propone); per le altre vuoto."""
-    stati = stati_di(fonte.tipo)
+    primo, «indossato», quello che l'editor propone); per le altre vuoto. `fra` = solo questi stati (una riga di
+    statistica non vale «mentre lo si studia», D703)."""
+    stati = tuple(s for s in stati_di(fonte.tipo) if fra is None or s in fra)
     if not stati:
         if grezzo not in (None, ""):
             raise errore(f"«Quando vale» si dice solo per una fonte che lo dichiara (un oggetto), non per «{fonte.tipo}».")
@@ -438,10 +494,10 @@ def vincolanti(db: Session, p: Portatore) -> list[dict]:
 
 
 def _vincolanti(db: Session, p: Portatore, *, tranne: str | None = None) -> list[dict]:
-    return _con_catena(db, [v for t, f in _fonti_registrate().items() if t != tranne for v in f.vincolanti(db, p)])
+    return _con_catena(db, [v for t, f in _fonti_registrate().items() if t != tranne for v in f.vincolanti(db, p)], p)
 
 
-def _con_catena(db: Session, fonti: list[dict]) -> list[dict]:
+def _con_catena(db: Session, fonti: list[dict], p: Any = None) -> list[dict]:
     """Quelle fonti e gli status che concedono in modo vincolato, a loro volta fonti (D81), dalla più vecchia."""
     visti = {_chiave(f) for f in fonti}
     nuove = list(fonti)
@@ -452,7 +508,8 @@ def _con_catena(db: Session, fonti: list[dict]) -> list[dict]:
         nuove = []
         for c in righe:
             fonte = da[_chiave_riga(c)]
-            if not vale_nello_stato(fonte, c.vale_se):  # D164: la fonte non è detenuta in quello stato
+            # D164: la fonte non è detenuta in quello stato; D703: il grado di chi riceve non è quello chiesto
+            if not vale_nello_stato(fonte, c.vale_se) or not vale_per_grado(db, p, c):
                 continue
             if genitori is None:
                 genitori = ST.genitori(db)
@@ -627,7 +684,7 @@ def valide(db: Session, fonte: Voce | FonteEsterna, righe: Any) -> list[dict]:
             limite = _intero(limite, "il limite di consegne", 1, LIMITE_MAX)
         out.append({"id": rid if isinstance(rid, int) and not isinstance(rid, bool) else None, "oggetto_id": oid,
                     "vincolata": vincolata, "parametri": _parametri(ogg.tipo, vincolata, g.get("parametri"), a),
-                    "limite_consegne": limite, "vale_se": vale_se})
+                    "limite_consegne": limite, "vale_se": vale_se, **_condizione(db, g)})
     return out
 
 
@@ -660,7 +717,9 @@ def testo(r: Mapping) -> str:
     return f"{r.get('oggetto') or 'voce'} ({tipo})" + (" " + ", ".join(extra) if extra else "") \
         + (f" · {NOMI_STATO[r['vale_se']]}" if r.get("vale_se") in NOMI_STATO else "") \
         + f" · {NOMI_VINCOLO[bool(r.get('vincolata'))]}" \
-        + (f" · al massimo {limite} volt{'a' if limite == 1 else 'e'} per personaggio" if limite else "")
+        + (f" · al massimo {limite} volt{'a' if limite == 1 else 'e'} per personaggio" if limite else "") \
+        + (f" · {testo_condizione(r.get('se_abilita'), r.get('se_grado_da'), r.get('se_grado_sotto'))}"
+           if r.get("se_abilita_id") is not None else "")
 
 
 def _n(x: float) -> str:
@@ -678,6 +737,8 @@ def _out(c: Concessione, voci: Mapping[int, Voce], mods: Mapping[int, list[dict]
          "oggetto_tipo": o.tipo if o else None, "oggetto_sottotipo": (o.sottotipo or None) if o else None,
          "archiviato": bool(o and o.stato == "archiviata"), "vincolata": bool(c.vincolata),
          "parametri": c.parametri or None, "limite_consegne": c.limite_consegne, "vale_se": c.vale_se,
+         **{k: getattr(c, k) for k in CAMPI_CONDIZIONE},
+         "se_abilita": voci[c.se_abilita_id].nome if c.se_abilita_id in voci else None,
          # ciò che la passiva concessa cambia ai numeri (D82): il bonus si legge qui, sotto la fonte che lo dà
          "modificatori": mods.get(c.oggetto_id, []),
          # D90: uno status che consegna un'abilità senza limite viene segnalato a chi lo scrive. D164: ciò che un
@@ -702,7 +763,7 @@ def di_fonti(db: Session, fonte_ids: Iterable[int] | None = None) -> dict[int, l
             return {}
         q = q.where(Concessione.fonte_id.in_(ids))
     righe = list(db.scalars(q))
-    voci = _nomi(db, {c.oggetto_id for c in righe} | {c.fonte_id for c in righe})
+    voci = _nomi(db, {i for c in righe for i in (c.oggetto_id, c.fonte_id, c.se_abilita_id) if i is not None})
     passive = [i for i, v in voci.items() if v.tipo == "abilita" and v.sottotipo == MOD.ABILITA_CON_MODIFICATORI]
     mods = MOD.di_voci(db, passive)
     out: dict[int, list[dict]] = {}
@@ -716,7 +777,7 @@ def di_esterna(db: Session, fonte: FonteEsterna) -> list[dict]:
     righe = _delle_esterne(db, fonte.colonna).get(fonte.id)
     if not righe:
         return []
-    voci = _nomi(db, {c.oggetto_id for c in righe})
+    voci = _nomi(db, {i for c in righe for i in (c.oggetto_id, c.se_abilita_id) if i is not None})
     passive = [i for i, v in voci.items() if v.tipo == "abilita" and v.sottotipo == MOD.ABILITA_CON_MODIFICATORI]
     mods = MOD.di_voci(db, passive)
     return [_out(c, voci, mods) for c in righe]
@@ -835,7 +896,7 @@ def _concesse(db: Session, p: Portatore, tipo: str, *, vincolata: bool, fonti: l
     ordine = {_chiave(f): i for i, f in enumerate(fonti)}
     # D164: una concessione di una fonte con stati vale solo se il portatore la detiene in quello stato
     righe = sorted(((c, per_id[_chiave_riga(c)]) for c in _righe_di(db, per_id, vincolata=vincolata, tipo=tipo)
-                    if vale_nello_stato(per_id[_chiave_riga(c)], c.vale_se)),
+                    if vale_nello_stato(per_id[_chiave_riga(c)], c.vale_se) and vale_per_grado(db, p, c)),
                    key=lambda x: (ordine[_chiave(x[1])], x[0].id))
     return [{"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": f["nome"], "fonte_tipo": f["tipo"],
              "acquisito_at": f.get("acquisito_at") or "", "oggetto_id": c.oggetto_id, "parametri": c.parametri or {},
@@ -849,13 +910,14 @@ def vincolate_senza(db: Session, p: Portatore, tipo: str) -> set[int]:
     return {t["oggetto_id"] for che in ("abilita", "status") for t in _concesse(db, p, che, vincolata=True, fonti=fonti)}
 
 
-def date_da(db: Session, voce: Voce) -> dict[str, list[dict]]:
+def date_da(db: Session, voce: Voce, p: Any = None) -> dict[str, list[dict]]:
     """**Ciò che una fonte dà in modo vincolato, in qualunque stato la si detenga** e anche se nessuno la detiene:
     {"abilita": […], "status": […]}, nella forma di `_concesse`, con ciò che danno gli status che concede (D81).
-    D649: un'arma che toglie i suoi requisiti lo fa prima di essere indossata."""
+    D649: un'arma che toglie i suoi requisiti lo fa prima di essere indossata. `p` = per chi: una condizione sul grado
+    (D703) si guarda su di lui."""
     fonti = _con_catena(db, [{"voce_id": voce.id, "tipo": voce.tipo, "nome": voce.nome, "acquisito_at": "",
-                              "stati": stati_di(voce.tipo)}])
-    return {che: _concesse(db, None, che, vincolata=True, fonti=fonti) for che in ("abilita", "status")}
+                              "stati": stati_di(voce.tipo)}], p)
+    return {che: _concesse(db, p, che, vincolata=True, fonti=fonti) for che in ("abilita", "status")}
 
 
 def status_vincolati(db: Session, p: Any) -> list[dict]:
@@ -951,6 +1013,10 @@ def imposta(db: Session, fonte: Voce | int | FonteEsterna, righe: Any, *, applic
                 CG.dimentica(db, c.id)
         # D164: la riga che ora vale in un altro stato è, per chi detiene la fonte in quello stato, una consegna nuova
         nuova = nuova or c.vale_se != r["vale_se"]
+        # D703: cambiare la condizione sul grado cambia a chi spetta: chi adesso la soddisfa la riceve
+        nuova = nuova or any(getattr(c, k) != r[k] for k in CAMPI_CONDIZIONE)
+        for k in CAMPI_CONDIZIONE:
+            setattr(c, k, r[k])
         c.oggetto_id, c.vincolata, c.parametri = r["oggetto_id"], r["vincolata"], r["parametri"]
         c.limite_consegne, c.vale_se = r["limite_consegne"], r["vale_se"]
         if nuova and not c.vincolata:
@@ -1192,7 +1258,10 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
     **Un'abilità che ha già di suo (D88, D91)** non nasce una seconda volta e non scende: vale il grado più alto fra
     il suo e quello consegnato, e il più basso diventa avanzamento (app/insight.py). Più in alto o alla pari →
     insight; più in basso → sale al grado consegnato, e il suo percorso diventa insight. Vale anche per ciò che ha
-    maturato sull'istanza nata da un prestito, che la consegna conferma."""
+    maturato sull'istanza nata da un prestito, che la consegna conferma.
+    **La condizione sul grado (D703)** si guarda adesso: a chi non la soddisfa non si consegna nulla."""
+    if not vale_per_grado(db, p, c):
+        return []
     o = db.get(Voce, c.oggetto_id)
     par = c.parametri or {}
     limite = limite_di(db, c)  # D90; D173: una volta sola per una fonte che lo dichiara (un oggetto)
@@ -1337,6 +1406,42 @@ def persa(db: Session, p: Portatore) -> list[str]:
 # Gli status addosso sono fonti di concessioni (D81): chi li ha lo sa app/status_istanze.py, che questo modulo usa già
 # per applicare gli status concessi. Titoli, talenti, classi e razze si registrano dai loro moduli.
 registra_fonte("status", SI.fonti_addosso, SI.portatori_con)
+
+
+# ---------------------------------------------------------------- D703: il grado di chi riceve è cambiato
+
+_CHIAVE_GRADI = "statisfy_gradi_cambiati"  # i portatori da riallineare
+
+
+@event.listens_for(Session, "after_flush")
+def _segna_gradi(session: Session, _ctx) -> None:
+    """**Il solo punto in cui si osserva che un grado è cambiato** (D703): se una concessione vincolata lo guarda, il
+    portatore si riallinea prima del commit. Senza condizioni sul grado nel catalogo non legge altro."""
+    cambiati = {(o.portatore_id, o.abilita_id) for o in session.new if isinstance(o, PgAbilita)}
+    cambiati |= {(o.portatore_id, o.abilita_id) for o in session.dirty
+                 if isinstance(o, PgAbilita) and inspect(o).attrs.grado.history.has_changes()}
+    cambiati |= {(o.portatore_id, o.abilita_id) for o in session.deleted if isinstance(o, PgAbilita)}
+    if cambiati:
+        session.info.setdefault(_CHIAVE_GRADI, set()).update(cambiati)
+
+
+@event.listens_for(Session, "before_commit")
+def _riallinea_gradi(session: Session) -> None:
+    if session.new or session.dirty or session.deleted:
+        session.flush()
+    for _ in range(5):  # ciò che una concessione dà può cambiare un altro grado che un'altra guarda
+        cambiati = session.info.pop(_CHIAVE_GRADI, None)
+        if not cambiati:
+            return
+        guardate = memo.di_catalogo(session, "concessioni.gradi_guardati", lambda: frozenset(session.scalars(
+            select(Concessione.se_abilita_id).where(Concessione.se_abilita_id.is_not(None),
+                                                    Concessione.vincolata.is_(True)).distinct())))
+        for pid in sorted({p for p, a in cambiati if a in guardate}):
+            p = PT.entita(session, pid)
+            if p is not None:
+                allinea(session, p)
+        session.flush()
+    session.info.pop(_CHIAVE_GRADI, None)
 
 
 # D611: i legami che app/anello_commercio.py segue

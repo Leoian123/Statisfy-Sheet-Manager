@@ -63,6 +63,10 @@ class Concessione(Forma):
                                         "senza limite); `avviso` = ciò che il server segnala a chi scrive la fonte "
                                         "(uno status che consegna un'abilità senza limite)")
     avviso: str | None = forse()
+    se_abilita_id: int | None = forse("D703: vale solo per chi in quell'abilità ha il grado chiesto")
+    se_abilita: str | None = forse()
+    se_grado_da: int | None = forse()
+    se_grado_sotto: int | None = forse()
 
 
 class TitoloDefPossessori(Forma):

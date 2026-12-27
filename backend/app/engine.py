@@ -3287,11 +3287,14 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
     usano l'inizio del turno in uno scontro e il tempo che passa fuori dagli scontri (D48, app/status_istanze.py).
     Se lo status è nascosto al giocatore (D53) le righe che lo nominano sono solo per il Master: i giocatori leggono
     quanti HP cambiano, senza il perché.
+    Con `tick_percento` il valore è una percentuale della vita massima di chi lo subisce (D703).
     Il danno ha il tipo che lo status (o la passiva, D121) dichiara (D127): senza, non scatta e il Master lo legge.
     **D220**: chi colpisce è chi ha messo lo status (`autore_di`); se non si sa, il danno fa scattare solo ciò che è
     di chi lo subisce («quando vieni colpito», la soglia di vita): il portatore non conta come chi colpisce."""
     mod = {f: porta(c, st, f) for f in ("tick_danno", "tick_cura")}  # D112: con la condizione d'uso, se c'è
     v = num(st.get("valore")) * max(1, int(st.get("stack", 1)))
+    if porta(c, st, "tick_percento"):  # D703: il valore è una percentuale della vita massima
+        v = num(c.get("hp_max")) * v / 100
     if v <= 0 or not (mod.get("tick_danno") or mod.get("tick_cura")):
         return
     autore = autore_di(ctx.s, c, st)

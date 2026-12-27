@@ -1,6 +1,7 @@
 /* Ciò che un oggetto fa (pacchetto B degli oggetti; D113, D164, D166), nella scheda dell'oggetto del catalogo:
    - «Statistiche che dà» e «Che cosa concede», gli stessi editor di ogni fonte (titoli, classi, dei), con in più per
      ogni riga «quando vale»: mentre è indossato (proposto) oppure mentre è posseduto (anche dalla borsa, segnalato);
+     ciò che concede può valere anche mentre lo si studia (D703: così si scrive una trappola su un libro);
    - «Uso»: l'abilità del catalogo che usarlo esegue (bere, leggere, colpire: un'attiva, una skill o un incantesimo;
      costi, ricarica, bersagli e tipo di danno sono dell'abilità), il grado a cui la esegue (D174: una pergamena lancia
      l'incantesimo a quel grado, qualunque sia quello di chi la usa), se consuma una copia, se si usa indossato o dalla
@@ -92,7 +93,7 @@ function Editor({ dati, ogg, busy, fai }: {
       </fieldset>
       <fieldset className="ab-gruppo" title="Abilità, status e oggetti che l'oggetto concede: la stessa abilità da più oggetti è una sola istanza">
         <legend className="label">Che cosa concede</legend>
-        <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={cat} fonte="l'oggetto" disabled={busy} stati={stati}
+        <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={cat} fonte="l'oggetto" disabled={busy} stati={dati.stati_concessione ?? stati}
                            vincolataProposta={dati.vincolata_proposta ?? true} />
       </fieldset>
       <fieldset className="ab-gruppo" title="Un effetto sui numeri o una resistenza di chi lo ha: salvando nasce la passiva che lo porta, e l'oggetto la concede">

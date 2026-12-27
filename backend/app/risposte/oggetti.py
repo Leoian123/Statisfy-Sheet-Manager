@@ -122,6 +122,7 @@ class SezOggetti(Forma):
     statistiche_catalogo: list[StatisticaScelta] = forse()
     usi: list[SezOggettiUsi] = forse()
     stati: list[ValeSe] = forse()
+    stati_concessione: list[ValeSe] = forse("quando può valere una concessione: anche «mentre lo si studia» (D703)")
     vincolata_proposta: bool = forse("D172: come nasce una concessione nuova di abilità o status di un oggetto "
                                      "(vincolata)")
     note: list[str] = forse()

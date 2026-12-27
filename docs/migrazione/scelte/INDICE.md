@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6041: il prossimo comincia da 6042), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6048: il prossimo comincia da 6049), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -148,6 +148,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6033–6035 | 3 | I contenuti di partenza del crafting (6033–6035) | [6033_i_contenuti_di_partenza.md](6033_i_contenuti_di_partenza.md) |
 | 6036–6038 | 3 | Gli esempi del crafting in un gioco che c'è già (6036–6038) | [6036_gli_esempi_in_un_gioco_che_c_e_gia.md](6036_gli_esempi_in_un_gioco_che_c_e_gia.md) |
 | 6039–6041 | 3 | Quanto si capisce di un libro (D702) (6039–6041) | [6039_quanto_si_capisce_di_un_libro.md](6039_quanto_si_capisce_di_un_libro.md) |
+| 6042–6048 | 7 | Le trappole nei libri, e chi cade (D703) (6042–6048) | [6042_le_trappole_nei_libri.md](6042_le_trappole_nei_libri.md) |
 
 ## I blocchi scritti solo nei file di passo
 

@@ -8386,7 +8386,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8398,7 +8401,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8410,7 +8416,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8422,7 +8431,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -8495,7 +8507,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8510,7 +8525,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8522,7 +8540,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8534,7 +8555,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -8569,7 +8593,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8584,7 +8611,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8596,7 +8626,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8608,7 +8641,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -8643,7 +8679,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8658,7 +8697,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8670,7 +8712,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8683,7 +8728,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8695,7 +8743,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -8710,7 +8761,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -10405,7 +10459,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10418,7 +10475,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "fonte_statistica": [
@@ -10712,7 +10772,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10726,7 +10789,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -10792,7 +10858,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10807,7 +10876,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10821,7 +10893,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -10857,7 +10932,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10871,7 +10949,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -10907,7 +10988,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10921,7 +11005,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -10958,7 +11045,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -10972,7 +11062,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }
@@ -12700,7 +12793,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -12767,7 +12863,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -12999,7 +13098,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -13364,7 +13466,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -13845,7 +13950,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -14204,7 +14312,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -14267,7 +14378,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -14659,7 +14773,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -14722,7 +14839,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": "indossato"
+      "vale_se": "indossato",
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ],
     "oggetto_categoria": [
@@ -28030,7 +28150,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -28042,7 +28165,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -28056,7 +28182,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -28070,7 +28199,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -28084,7 +28216,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -28098,7 +28233,10 @@
       },
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      },
      {
       "oggetto_id": {
@@ -28110,7 +28248,10 @@
       "parametri": null,
       "rarita_id": null,
       "limite_consegne": null,
-      "vale_se": null
+      "vale_se": null,
+      "se_abilita_id": null,
+      "se_grado_da": null,
+      "se_grado_sotto": null
      }
     ]
    }

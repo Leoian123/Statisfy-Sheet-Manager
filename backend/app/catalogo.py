@@ -97,6 +97,7 @@ FLAGS = {
     "rivelato": "Non può diventare invisibile",
     "tick_danno": "Subisce valore danni (× stack) a inizio turno",
     "tick_cura": "Recupera valore HP (× stack) a inizio turno",
+    "tick_percento": "Il danno o la cura a inizio turno è valore% della vita massima, non un numero di HP",  # D703
     # D4, D41: chi possiede l'abilità non riceve gli status indicati né i loro derivati, e non subisce il loro danno
     "immunita": "Immune agli status indicati (e ai loro derivati) e al loro danno",
     # D192: le abilità indicate raggiungono chi possiede l'abilità ovunque si trovi
@@ -128,6 +129,8 @@ FLAGS = {
     # D646, D668 (revisione 0159): letti da app/lavoro.py
     "lavoro": "Contesto di chi lavora a un'opera: il tempo dei suoi passaggi passa così (D668)",
     "stanchezza": "È la stanchezza di chi lavora: l'intensità è la fatica di oggi (D646)",
+    # D703: letto da app/recupero.py
+    "trattiene": "Chi lo porta non può smettere: «Fermati se…» della sua routine non vale (D703)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
     "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
     # D341, D342 (revisione 0073): li porta lo status «Maledizione», e ogni maledizione li eredita. Li leggono
@@ -461,7 +464,7 @@ COMPORTAMENTI = (
     "salta_turno", "immobilizzato", "silenzio", "disarmo", "provocazione", "charme", "confuso", "non_bersagliabile",
     "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura", "danno_bonus", "furto_vita", "riflesso",
     "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra", "lanci_doppi", "stat_mod", "non_ostile",
-    "rivelato", "tick_danno", "tick_cura")
+    "rivelato", "tick_danno", "tick_cura", "tick_percento")
 # D4, D41: **l'immunità a uno status** è un comportamento di un'abilità passiva, con il suo dato (D121: gli status,
 # per id). Uno status non tiene un dato così sulla definizione: chi rende immuni lo fa concedendo la passiva (D113),
 # come ogni status che concede un'abilità. I comportamenti che un'abilità passiva può portare sono quindi quelli

@@ -14,6 +14,8 @@ export type Concessione = Risposte["Concessione"];
 export interface RigaConcessione {
   id?: number | null; oggetto_id: number; vincolata: boolean; parametri?: ParametriConcessione | null; limite_consegne?: number;
   vale_se?: ValeSe;
+  /** D703: la condizione sul grado di chi riceve */
+  se_abilita_id?: number; se_grado_da?: number; se_grado_sotto?: number;
 }
 export type StatisticaFonte = Risposte["StatisticaFonte"];
 /** Una riga come la manda l'editor: la statistica per id, il valore (mai 0), vincolata o no (predefinito no, D80). */

@@ -9,8 +9,6 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 > **Deciso e non ancora nel programma (D661):** uno status può stare anche su un oggetto. Oggi lo portano solo PG, PNG ed
 > esemplari.
->
-> **Deciso e non ancora nel programma (D703):** un danno o una cura a turno può essere una percentuale della vita. Oggi è solo un numero fisso.
 
 - Uno status è una voce del catalogo, con un id: niente status liberi. Lo crea il Master nel suo editor, con un atto deliberato (D4). — test: `test_editor_catalogo.py::test_status_editor_creates_derives_and_validates`
 - Gli altri editor (incantesimi, oggetti, meccaniche) scelgono uno status del catalogo: niente testo libero. Non esiste un «veleno» dentro un incantesimo che non sia lo status Veleno del catalogo (D4). — test: `test_status.py::test_no_free_status_can_be_created_from_an_ability`
@@ -148,6 +146,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 - **Danno e cura a turno** (Veleno, Bruciatura, Sanguinamento, Rigenerazione) agiscono per il tempo trascorso, anche fuori dagli scontri, fino alla scadenza: 3 turni rimasti = 3 scatti. Il risultato non dipende da come si divide il tempo (D39, D48). — test: `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`, `test_passo6c2.py::test_result_does_not_depend_on_how_time_is_split`
 - Il danno a turno ha il suo tipo e le resistenze vi si applicano; il danno puro è una scelta esplicita, mai il valore predefinito. Un danno a turno senza tipo non agisce (D127). — test: `test_d127_d130.py::test_a_burning_aura_is_reduced_by_fire_resistance_and_a_pure_one_is_not`, `test_d127_d130.py::test_a_tick_without_type_does_not_act_and_the_master_reads_why`
+- **Un danno o una cura a turno può essere una percentuale della vita massima** di chi lo porta, invece di un numero di punti vita: lo dice lo status, o l'abilità passiva (D703). — test: `test_d703_trappole.py::test_la_percentuale_vale_per_le_cure_e_per_ogni_vita`
 - Il danno inflitto da uno status è danno vero: togliere lo status non lo restituisce. Se uno status deve restituire qualcosa quando finisce, lo scrive la sua meccanica (D70). — test: `test_regole_status.py::test_the_damage_of_a_status_is_not_given_back_when_it_is_removed`
 - Uno status che abbassa un massimo porta giù il valore; quando il massimo risale, il valore resta (D70). Vedi modificatori. — test: `test_passo8.py::test_a_value_is_never_read_above_a_lowered_maximum`
 - **Riflesso**: chi crea lo status sceglie il tipo del danno riflesso, obbligatorio; le resistenze di chi colpisce si applicano a quel tipo («Spine» è fisico) (D128). — test: `test_d127_d130.py::test_reflected_damage_has_its_type_and_the_attackers_resistances_apply`, `test_d127_d130.py::test_the_seed_spine_is_physical_and_shields_absorb_reflected_damage`

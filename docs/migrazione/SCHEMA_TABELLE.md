@@ -344,11 +344,16 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `rarita_id` | INTEGER | sì |  | → `rarita.voce_id` |
 | `limite_consegne` | INTEGER | sì |  |  |
 | `vale_se` | VARCHAR(20) | sì |  |  |
+| `se_abilita_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `se_grado_da` | INTEGER | sì |  |  |
+| `se_grado_sotto` | INTEGER | sì |  |  |
 
 - CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) + (innesco_id IS NOT NULL) + (possedimento_id IS NOT NULL) + (rango_id IS NOT NULL) = 1`
 - CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
 - CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
-- CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto', 'vive', 'si_trova')`
+- CHECK `ck_concessione_se_grado`: `(se_abilita_id IS NULL) = (se_grado_da IS NULL AND se_grado_sotto IS NULL)`
+- CHECK `ck_concessione_se_grado_valori`: `(se_grado_da IS NULL OR se_grado_da >= 1) AND (se_grado_sotto IS NULL OR se_grado_sotto >= 1) AND (se_grado_da IS NULL OR se_grado_sotto IS NULL OR se_grado_da < se_grado_sotto)`
+- CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto', 'vive', 'si_trova', 'studiato')`
 - INDEX `ix_concessione_fonte_id`: `fonte_id`
 - INDEX `ix_concessione_innesco_id`: `innesco_id`
 - INDEX `ix_concessione_missione_id`: `missione_id`
@@ -356,6 +361,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 - INDEX `ix_concessione_partecipazione_id`: `partecipazione_id`
 - INDEX `ix_concessione_possedimento_id`: `possedimento_id`
 - INDEX `ix_concessione_rango_id`: `rango_id`
+- INDEX `ix_concessione_se_abilita_id`: `se_abilita_id`
 
 ## `conoscenza`
 
@@ -2826,12 +2832,18 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `stop_pct` | INTEGER | sì |  |  |
 | `stop_oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
 | `stop_grado` | INTEGER | sì |  |  |
+| `caduto` | BOOLEAN | no | 0 |  |
+| `caduto_status_id` | INTEGER | sì |  | → `status.voce_id` |
+| `caduto_oggetto_id` | INTEGER | sì |  | → `oggetto.voce_id` |
 | `avvisi` | JSON | no |  |  |
 
+- CHECK `ck_routine_esito_caduto`: `caduto OR (caduto_status_id IS NULL AND caduto_oggetto_id IS NULL)`
 - CHECK `ck_routine_esito_periodo`: `inizio >= 0 AND fine > inizio`
 - CHECK `ck_routine_esito_quanto`: `giri >= 0 AND vissuto_s >= 0`
 - CHECK `ck_routine_esito_stop`: `(stop_risorsa_id IS NULL) = (stop_pct IS NULL)`
 - CHECK `ck_routine_esito_stop_oggetto`: `(stop_oggetto_id IS NULL) = (stop_grado IS NULL)`
+- INDEX `ix_routine_esito_caduto_oggetto_id`: `caduto_oggetto_id`
+- INDEX `ix_routine_esito_caduto_status_id`: `caduto_status_id`
 - INDEX `ix_routine_esito_contesto_id`: `contesto_id`
 - INDEX `ix_routine_esito_innesco_id`: `innesco_id`
 - INDEX `ix_routine_esito_pg_id_inizio`: `pg_id`, `inizio`

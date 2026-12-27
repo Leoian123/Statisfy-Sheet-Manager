@@ -88,6 +88,14 @@ class EsitoRoutineStop(Forma):
     grado: int | None = campo("il grado fino a cui l'oggetto insegnava")
 
 
+class EsitoRoutineCaduta(Forma):
+    """D703: il PG è arrivato a terra, e il blocco finisce in quell'istante"""
+    status_id: int | None
+    status: str | None = campo("lo status che gli ha tolto più vita; vuoto se non si sa")
+    oggetto_id: int | None
+    oggetto: str | None = campo("l'oggetto che stava studiando")
+
+
 class EsitoRoutineProgresso(Forma):
     richiesta_id: int
     stato: Literal["in_attesa", "dato", "rifiutato"]
@@ -102,6 +110,7 @@ class EsitoRoutine(Forma):
     usi: list[EsitoRoutineUso]
     risorse: list[EsitoRoutineRisorsa]
     stop: EsitoRoutineStop | None = campo("la condizione che l'ha fermata")
+    caduta: EsitoRoutineCaduta | None = campo("se il PG è caduto, e perché")
     avvisi: list[str] = forse("solo al giocatore del PG e al Master")
     progresso: EsitoRoutineProgresso | None = forse("solo al giocatore del PG e al Master: la richiesta di progresso")
 

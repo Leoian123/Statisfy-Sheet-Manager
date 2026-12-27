@@ -125,6 +125,7 @@ export function righeEsito(e: Omit<Risposte["EsitoRoutine"], "avvisi" | "progres
   for (const r of e.risorse) righe.push(`${r.nome}: ${r.spesa ? `spesi ${quanta(r.spesa)}, ` : ""}da ${quanta(r.prima)} a ${quanta(r.dopo)}.`);
   if (e.stop) righe.push(e.stop.grado != null ? `Si è fermata: «${e.stop.nome}» è finito, insegna fino al grado ${romano(e.stop.grado)}.`
     : `Si è fermata: ${e.stop.nome} sotto il ${e.stop.sotto_pct}%.`);
+  if (e.caduta) righe.push(`Resta a terra${e.caduta.oggetto ? ` mentre studiava «${e.caduta.oggetto}»` : ""}${e.caduta.status ? `: «${e.caduta.status}»` : ""}.`);
   return righe;
 }
 

@@ -182,7 +182,7 @@ def _esegui(db: Session, tk: Ticket, c: ContenutoRamo) -> dict:
                        categoria_id=c.categoria_id if c.categoria_id is not None else madre.categoria_id,
                        creata_da=tk.author_id, abbozzo=not c.descrizione.strip())
         k = c.concessione
-        righe = [{k2: r[k2] for k2 in ("id", "oggetto_id", "vincolata", "parametri", "limite_consegne", "vale_se")}
+        righe = [{k2: r[k2] for k2 in ("id", *CN.CAMPI_RIGA)}
                  for r in CN.di_fonte(db, fonte)]
         righe.append({"oggetto_id": ramo.voce_id, "vincolata": k.vincolata,
                       "parametri": {"grado": k.grado} if k.grado else None,

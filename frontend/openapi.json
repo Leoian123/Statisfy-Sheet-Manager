@@ -18382,6 +18382,47 @@
         "type": "null"
        }
       ]
+     },
+     "se_abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D703: vale solo per chi in quell'abilità ha il grado chiesto"
+     },
+     "se_abilita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "se_grado_da": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "se_grado_sotto": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -23319,6 +23360,17 @@
       ],
       "description": "la condizione che l'ha fermata"
      },
+     "caduta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EsitoRoutineCaduta"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "se il PG è caduto, e perché"
+     },
      "avvisi": {
       "items": {
        "type": "string"
@@ -23346,9 +23398,64 @@
      "contesto",
      "usi",
      "risorse",
-     "stop"
+     "stop",
+     "caduta"
     ],
     "description": "D695: com'è andato un blocco di routine"
+   },
+   "EsitoRoutineCaduta": {
+    "properties": {
+     "status_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "lo status che gli ha tolto più vita; vuoto se non si sa"
+     },
+     "oggetto_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "oggetto": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "l'oggetto che stava studiando"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status_id",
+     "status",
+     "oggetto_id",
+     "oggetto"
+    ],
+    "description": "D703: il PG è arrivato a terra, e il blocco finisce in quell'istante"
    },
    "EsitoRoutineProgresso": {
     "properties": {
@@ -40656,6 +40763,17 @@
       "type": "integer",
       "description": "dove è arrivato il presente del PG"
      },
+     "caduta": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "se è caduto durante una routine: il salto si è fermato lì (D703)"
+     },
      "routine": {
       "items": {
        "$ref": "#/components/schemas/RecuperoBlocco"
@@ -40695,6 +40813,7 @@
      "pg_id",
      "da",
      "a",
+     "caduta",
      "routine",
      "riposo_s",
      "tolti",
@@ -47014,6 +47133,13 @@
       },
       "type": "array"
      },
+     "stati_concessione": {
+      "items": {
+       "$ref": "#/components/schemas/ValeSe"
+      },
+      "type": "array",
+      "description": "quando può valere una concessione: anche «mentre lo si studia» (D703)"
+     },
      "vincolata_proposta": {
       "type": "boolean",
       "description": "D172: come nasce una concessione nuova di abilità o status di un oggetto (vincolata)"
@@ -49039,6 +49165,47 @@
       "anyOf": [
        {
         "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "se_abilita_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D703: vale solo per chi in quell'abilità ha il grado chiesto"
+     },
+     "se_abilita": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "se_grado_da": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "se_grado_sotto": {
+      "anyOf": [
+       {
+        "type": "integer"
        },
        {
         "type": "null"
@@ -52251,7 +52418,8 @@
      "indossato",
      "posseduto",
      "vive",
-     "si_trova"
+     "si_trova",
+     "studiato"
     ]
    },
    "ValoreParte": {

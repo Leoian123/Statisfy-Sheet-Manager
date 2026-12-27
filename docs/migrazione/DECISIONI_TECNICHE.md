@@ -4078,6 +4078,26 @@ Realizza **D702**; usa D66, D412, D699-T e A35. Revisione `0169`: `oggetto_inseg
 
 ---
 
+## D703-T — Le trappole scritte sul libro, e chi cade in una routine
+
+Realizza **D703** per ciò che sta scritto sul libro; usa D48, D164, D515-T, D695-T. Revisione `0170`.
+
+- **«Mentre lo si studia»** è un valore di `concessione.vale_se` (`studiato`). Vale mentre dura il passo della routine che studia l'oggetto
+  (`oggetti.mentre_studia`), come un'attività concede a chi la fa. Non serve averne una copia: la fonte è l'oggetto del passo.
+- **La condizione sul grado** sta sulla concessione (`se_abilita_id`, `se_grado_da`, `se_grado_sotto`), quindi l'ha ogni fonte. Una sfera è la skill con
+  il suo `sfera_id`. Conta il grado proprio: se contasse quello prestato, una concessione potrebbe far valere o tacere se stessa.
+- **La percentuale** è il comportamento `tick_percento`, accanto a `tick_danno` e `tick_cura`: cambia come si legge il valore, non il calcolo
+  (`engine.scatto_status`), e vale in scontro e fuori.
+- **«Non lascia chiudere il libro»** è il flag di status `trattiene`: spegne le condizioni di stop, non la fine del blocco.
+- **Il tempo si ferma a uno scatto** (`tempo.avanza_tempo`, `fermati`): il presente del PG, le ricariche e lo studio contano solo i secondi
+  passati davvero.
+- **L'avviso al Master è un avviso**, non una richiesta da accettare: gli esiti sono due gesti che ha già sulla scheda, la morte e i punti vita.
+- *Limite.* Le trappole messe da qualcuno su una copia aspettano gli status sugli oggetti (D661).
+- *Limite.* Se dopo la caduta il PG viene rimesso in piedi e salta di nuovo dentro lo stesso blocco, la routine riprende: anche il libro.
+- *Test.* `tests/test_d703_trappole.py`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

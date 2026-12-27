@@ -72,7 +72,8 @@ MODIFICATORI = (
     "salta_turno", "si_rompe_colpito", "si_rompe_agisce", "immobilizzato", "silenzio", "disarmo", "provocazione",
     "charme", "confuso", "non_bersagliabile", "invulnerabile", "marchio", "vulnerabilita", "resistenza", "anti_cura",
     "danno_bonus", "furto_vita", "riflesso", "scudo", "salvavita", "legame", "azioni_extra", "reazioni_extra",
-    "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura")
+    "lanci_doppi", "stat_mod", "non_ostile", "rivelato", "tick_danno", "tick_cura",
+    "tick_percento")
 # Passo 8: «potenza dei miracoli» non è più un flag. Uno status agisce sulla potenza, su una statistica, su una derivata
 # o sul massimo di una risorsa con le righe di `modificatore` (app/modificatori.py), che il motore riceve con la
 # definizione (`modificatori`) e passa alla funzione unica di calcolo (app/calcolo.py).
@@ -88,10 +89,12 @@ MODIFICATORI = (
 # `privo_di_sensi` (D506, revisione 0121): lo status di base del flag è quello che il motore applica a chi, colpito
 # «per stordire», arriva a 0 (engine.stordisce): resta vivo a 0 HP; alla chiusura parte «catturato».
 # `stanchezza` (D646, revisione 0159): lo status di base del flag è quello che il lavoro mette a chi lo fa (app/lavoro.py).
+# `trattiene` (D703, revisione 0170): chi lo porta non può smettere ciò che fa in una routine (app/recupero.py).
 FLAG_FASCE_BACKLASH = tuple(rules.FLAG_FASCIA + k for k in rules.BACKLASH_FASCE)
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
                 "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione",
-                "legame_permanente", "fermo_nel_tempo", "privo_di_sensi", "stanchezza", *FLAG_FASCE_BACKLASH)
+                "legame_permanente", "fermo_nel_tempo", "privo_di_sensi", "stanchezza", "trattiene",
+                *FLAG_FASCE_BACKLASH)
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità
 # passiva che ne porta uno). L'editor degli status li mostra a parte dagli altri flag (`flags[].modificatore`).

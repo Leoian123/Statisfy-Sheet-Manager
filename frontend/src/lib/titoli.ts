@@ -16,10 +16,17 @@ export interface BozzaConc {
   quantita?: string;
   /** D164: quando vale, per una fonte che ha stati (un oggetto); assente per le altre */
   vale_se?: ValeSe;
+  /** D703: vale solo per chi in quell'abilità ha questo grado; assente = nessuna condizione */
+  se?: BozzaCondizione;
+  /** l'altro capo di una condizione che li ha tutti e due («dal grado II e sotto il V»): qui si conserva soltanto */
+  se_da?: number;
 }
+/** `abilita` = "a:<id>"; `verso` = sotto il grado, oppure da quel grado in su. */
+export interface BozzaCondizione { abilita: string; verso: "sotto" | "da"; grado: string }
+export const condizioneVuota = (): BozzaCondizione => ({ abilita: "", verso: "sotto", grado: "" });
 
 /** D164: come si dice in italiano quando vale ciò che un oggetto dà. */
-export const NOMI_STATO: Record<ValeSe, string> = { indossato: "mentre è indossato", posseduto: "mentre è posseduto", vive: "a chi ci vive", si_trova: "a chi ci si trova" };
+export const NOMI_STATO: Record<ValeSe, string> = { indossato: "mentre è indossato", posseduto: "mentre è posseduto", vive: "a chi ci vive", si_trova: "a chi ci si trova", studiato: "mentre lo si studia" };
 /** D164: «posseduto» vale anche dalla borsa: l'editor lo segnala. */
 export const AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo.";
 
@@ -32,7 +39,11 @@ export function bozzaConcDa(c: Concessione): BozzaConc {
            grado: testoNum(p.grado), stack: testoNum(p.stack), valore: testoNum(p.valore), durata: testoNum(p.durata_s),
            limite: testoNum(c.limite_consegne),
            ...(c.oggetto_tipo === "oggetto" ? { quantita: testoNum(p.quantita) } : {}),
-           ...(c.vale_se ? { vale_se: c.vale_se } : {}) };
+           ...(c.vale_se ? { vale_se: c.vale_se } : {}),
+           // una condizione con tutti e due i gradi (la scrive solo un import) si conserva: vedi righeConcDa
+           ...(c.se_abilita_id != null ? { se: { abilita: `a:${c.se_abilita_id}`, verso: c.se_grado_sotto != null ? "sotto" as const : "da" as const,
+                                                 grado: testoNum(c.se_grado_sotto ?? c.se_grado_da) },
+                                           ...(c.se_grado_sotto != null && c.se_grado_da != null ? { se_da: c.se_grado_da } : {}) } : {}) };
 }
 
 /** La stessa concessione per una voce nuova (piano B, «Duplica»): senza l'id della riga di partenza. */
@@ -90,6 +101,12 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
       if (d != null && b.vincolata) return `${n}: uno status vincolato non ha durata: resta finché si ha ciò che lo concede.`;
       if (d != null && (!Number.isInteger(d) || d < 1)) return `${n}: la durata è un numero intero di secondi, oppure vuota.`;
     }
+    if (b.se) {
+      const g = num(b.se.grado);
+      if (!/^a:\d+$/.test(b.se.abilita)) return `${n}: scegli l'abilità della condizione, o togli la condizione.`;
+      if (g == null || !Number.isInteger(g) || g < 1 || g > 99) return `${n}: il grado della condizione è un intero da 1 a 99.`;
+      if (b.se_da != null && b.se.verso === "sotto" && g <= b.se_da) return `${n}: vale dal grado ${b.se_da}: il grado «sotto» è più alto.`;
+    }
     const l = num(b.limite ?? "");
     if (l != null && (!Number.isInteger(l) || l < 1 || l > 999)) return `${n}: il limite di consegne è un intero da 1 a 999, oppure vuoto (senza limite).`;
   }
@@ -119,7 +136,10 @@ export function righeConcDa(righe: BozzaConc[]): RigaConcessione[] {
     return [{ ...(b.id != null ? { id: b.id } : {}), oggetto_id: o.id, vincolata: o.tipo === "oggetto" ? false : b.vincolata,
               parametri: Object.keys(p).length ? p : null,
               ...(l != null && !Number.isNaN(l) ? { limite_consegne: l } : {}),
-              ...(b.vale_se ? { vale_se: b.vale_se } : {}) }];
+              ...(b.vale_se ? { vale_se: b.vale_se } : {}),
+              ...(b.se ? { se_abilita_id: Number(b.se.abilita.slice(2)),
+                           ...(b.se.verso === "sotto" ? { se_grado_sotto: num(b.se.grado)!, ...(b.se_da != null ? { se_grado_da: b.se_da } : {}) }
+                             : { se_grado_da: num(b.se.grado)! }) } : {}) }];
   });
 }
 

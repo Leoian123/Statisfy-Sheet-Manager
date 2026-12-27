@@ -63,7 +63,7 @@ test("D695: l'esito si legge una riga per cosa, con le risorse arrotondate e lo 
   const e = {
     id: 1, giri: 1, vissuto_s: 3600, contesto: { id: 1, nome: "Studio" }, usi: [{ abilita_id: 2, nome: "Vis", volte: 3 }],
     risorse: [{ risorsa_id: 3, nome: "MP", spesa: 12.54, prima: 40, dopo: 30.25 }, { risorsa_id: 4, nome: "HP", spesa: 0, prima: 5, dopo: 8 }],
-    stop: { risorsa_id: 3, nome: "MP", sotto_pct: 40 },
+    stop: { risorsa_id: 3, nome: "MP", sotto_pct: 40 }, caduta: null,
   };
   const r = righeEsito(e);
   assert.match(r[0], /^Studio: 1 giro intero, .* di passi\.$/);
@@ -73,9 +73,16 @@ test("D695: l'esito si legge una riga per cosa, con le risorse arrotondate e lo 
 
 test("D699: il manuale finito e con che cosa ha studiato", () => {
   const stop = { nome: "Manuale", risorsa_id: null, sotto_pct: null, oggetto_id: 9, grado: 3 };
-  const e = { id: 1, giri: 0, vissuto_s: 0, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop };
+  const e = { id: 1, giri: 0, vissuto_s: 0, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop, caduta: null };
   assert.equal(righeEsito(e)[1], "Si è fermata: «Manuale» è finito, insegna fino al grado III.");
   assert.equal(testoFonti([{ nome: "Manuale", grado_max: 3 }, { nome: "Quaderno", grado_max: null }]),
     "con «Manuale», che insegna fino al grado III; con «Quaderno»");
   assert.equal(testoFonti(undefined), "");
+});
+
+test("D703: chi cade, e perché", () => {
+  const e = { id: 1, giri: 0, vissuto_s: 72, contesto: { id: 4, nome: "Studio" }, usi: [], risorse: [], stop: null };
+  const caduta = { status_id: 5, status: "Morso", oggetto_id: 9, oggetto: "Manuale" };
+  assert.equal(righeEsito({ ...e, caduta })[1], "Resta a terra mentre studiava «Manuale»: «Morso».");
+  assert.equal(righeEsito({ ...e, caduta: { status_id: null, status: null, oggetto_id: null, oggetto: null } })[1], "Resta a terra.");
 });

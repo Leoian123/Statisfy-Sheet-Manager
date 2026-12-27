@@ -71,7 +71,8 @@ def _fai(fn, *args, **kw):
 def _sezione(db: Session, **extra) -> dict:
     """La sezione del catalogo. Pacchetto B: `concedibili` (ciò che si può concedere: abilità, status, oggetti) e
     `statistiche_catalogo` come negli editor delle altre fonti, `usi` (le abilità attive che possono essere l'uso di
-    un oggetto, D166), `stati` (quando vale ciò che un oggetto dà, il primo è quello proposto, D164)."""
+    un oggetto, D166), `stati` (quando vale ciò che un oggetto dà, il primo è quello proposto, D164),
+    `stati_concessione` (gli stessi e «mentre lo si studia», D703)."""
     return {**extra, "categorie": oggetti.categorie(db), "oggetti": oggetti.definizioni(db),
             "slot": rules.slots(),
             "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"]}
@@ -79,7 +80,7 @@ def _sezione(db: Session, **extra) -> dict:
             "concedibili": CONC.per_editor(db), "statistiche_catalogo": SF.per_editor(db),
             "usi": [{"id": a["id"], "nome": a["nome"], "tipo": a["tipo"], "archiviata": a["archiviata"]}
                     for a in CONC.per_editor(db)["abilita"] if a["tipo"] in oggetti.TIPI_USO],
-            "stati": list(oggetti.STATI),
+            "stati": list(oggetti.STATI), "stati_concessione": list(oggetti.STATI_CONCESSIONE),
             # D172: come l'editor propone una concessione nuova di abilità o status (vincolata, per un oggetto)
             "vincolata_proposta": CONC.vincolata_proposta(oggetti.TIPO_FONTE)}
 

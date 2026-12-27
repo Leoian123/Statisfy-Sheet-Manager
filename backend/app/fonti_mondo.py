@@ -340,7 +340,7 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
         fonte = f["voce_id"] if f.get("voce_id") is not None else CN.fonte_esterna(db, f["tipo"], f["esterna"][1])
         righe = CN.di_fonte(db, db.get(Voce, fonte) if isinstance(fonte, int) else fonte)
         for r in righe:
-            if CN.vale_nello_stato(f, r.get("vale_se")):
+            if CN.vale_nello_stato(f, r.get("vale_se")) and CN.vale_per_grado(db, p, r):
                 out.append({"fonte": f["nome"], "fonte_tipo": f["tipo"], "concessione_id": r["id"],
                             "oggetto_id": r["oggetto_id"], "oggetto": r["oggetto"], "testo": r["testo"],
                             "vincolata": r["vincolata"]})

@@ -95,16 +95,21 @@ def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -
     return {"pronte": pronte}
 
 
+# D703: chi fa passare il tempo può fermarlo a uno scatto: (risorse {chiave: valore}, status addosso nella forma del motore)
+Fermati = Callable[[dict, list], bool]
+
 # Registro delle reazioni al tempo: (nome, funzione). L'ordine è quello in cui si applicano, lo stesso della fine
 # turno di uno scontro: prima la rigenerazione, poi le durate, poi le ricariche.
 REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione), ("durata_status", _durata_status),
                                         ("ricariche", _ricariche)]
 
 
-def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int) -> dict | None:
+def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int, fermati: Fermati | None = None) -> dict | None:
     """Rigenerazione e status di chi ha addosso un danno o una cura a turno (D48), intrecciati nel tempo. None se il
     portatore non ne ha: allora le due reazioni si applicano una dopo l'altra, come sempre.
-    Ritorna {"rigenerazione": …, "durata_status": …}, nella stessa forma delle due reazioni."""
+    Con `fermati` (D703) il tempo si ferma al primo scatto dopo il quale è vero.
+    Ritorna {"rigenerazione": …, "durata_status": …}, nella stessa forma delle due reazioni, e `secondi`: quanti ne
+    sono passati."""
     sc = status_istanze.scorrere(db, p)
     if sc is None:
         return None
@@ -129,6 +134,8 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
         t += pezzo
         if prossimo is None or pezzo < prossimo:
             continue  # nessuno scatto in questo pezzo (era l'ultimo)
+        if fermati is not None and fermati(valori, sc.cb["status"]):
+            break
         giri += 1
         if giri > MAX_SCATTI:
             raise TempoNonValido(f"Troppo tempo in una volta per {status_istanze.nome_di(p)}, che ha addosso un danno "
@@ -157,7 +164,7 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
     if cambiati:
         risorse.scrivi(p, cambiati, ri)
     return {"rigenerazione": {k: {**g, "gain": rules.clean(g["gain"])} for k, g in regen.items()},
-            "durata_status": sc.salva()}
+            "durata_status": sc.salva(), "secondi": t}
 
 
 def registra(nome: str, fn: Callable) -> None:
@@ -254,7 +261,7 @@ def calendario(db: Session, secondi: int) -> dict:
 
 
 def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
-                 contesto_id: int, *, muove_presente: bool = True) -> list[dict]:
+                 contesto_id: int, *, muove_presente: bool = True, fermati: Fermati | None = None) -> list[dict]:
     """Fa passare `secondi` per i portatori dati (PG, PNG ed esemplari di creature, D15, D29), che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
     cui il tempo passa. Non salva: chi chiama conferma la transazione.
     Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}. L'esito di `durata_status` è
@@ -262,7 +269,11 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     (D48).
     **Il presente** (D469): i PG fra i portatori vivono questo tempo e il loro presente avanza di altrettanto; un PG
     fermo nel tempo (D471) non lo vive (non è fra gli esiti). `muove_presente` falso: il
-    turno sulla plancia di un PG, dentro il round che l'orologio del tavolo conta (routers/combat.py)."""
+    turno sulla plancia di un PG, dentro il round che l'orologio del tavolo conta (routers/combat.py).
+    **Fermarsi prima (D703)**: con `fermati`, per un portatore solo, il tempo si ferma al primo danno o cura a turno
+    dopo cui è vero, e quello che resta non passa. Allora l'esito ha anche `secondi`: quanti ne sono passati davvero."""
+    if fermati is not None and len(portatori) != 1:
+        raise TempoNonValido("Il tempo si ferma a uno scatto solo per un portatore alla volta.")
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
         raise TempoNonValido("La durata è un numero intero di secondi maggiore di zero.")
     ctx = db.get(Contesto, contesto_id) if contesto_id is not None else None
@@ -283,7 +294,9 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
             istantanee.seme(db, p, riga.ora, max(riga.ora, adesso) + secondi)
     from . import fonti_mondo  # D515: chi vive questo tempo è nell'attività, e il contesto concede (se lo dice)
     with fonti_mondo.in_attivita(db, portatori, contesto_id):
-        out = _avanza(db, portatori, secondi, contesto_id)
+        out = _avanza(db, portatori, secondi, contesto_id, fermati)
+    if fermati is not None and out:
+        secondi = out[0]["secondi"]
     for p in portatori:
         riga = _riga(db, p)
         if riga is not None:
@@ -295,13 +308,14 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     return out
 
 
-def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int) -> list[dict]:
+def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int, fermati: Fermati | None = None) -> list[dict]:
     out = []
     for p in portatori:
-        esito: dict = {"portatore": p}
-        intreccio = _con_scatti(db, p, secondi, contesto_id) or {}
+        intreccio = _con_scatti(db, p, secondi, contesto_id, fermati) or {}
+        passati = intreccio.get("secondi", secondi)
+        esito: dict = {"portatore": p, **({"secondi": passati} if fermati is not None else {})}
         for nome, fn in REAZIONI:
-            esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), secondi, contesto_id)
+            esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), passati, contesto_id)
         out.append(esito)
     return out
 

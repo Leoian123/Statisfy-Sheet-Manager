@@ -208,4 +208,7 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
 - **R-3 (27/12, D695, revisione 0165)**: l'esito di ogni blocco vissuto, nel calendario, letto per quanto si sa della routine. Scelte 6023–6025.
 - **R-5, prima metà (27/12, D699, revisione 0167)**: il manuale che finisce. Scelte 6030–6032.
 - **R-5, seconda metà (27/12, D702, revisione 0169)**: quanto si capisce di un libro e i punti proposti; il rendimento cala con ciò che il libro ha ancora da insegnare.
-  Scelte 6039–6041. Restano le trappole nei libri e chi cade in una routine (D703), e R-4.
+  Scelte 6039–6041.
+- **Fatto (27/12, revisione 0170): le trappole nei libri e chi cade** (D703, D703-T). Un oggetto può fare qualcosa a chi lo studia, secondo
+  il suo grado; chi cade resta a terra a quell'ora, il salto si ferma e il Master riceve un avviso. Scelte 6042–6048. Restano le trappole messe
+  su una copia sola (D661) e R-4.

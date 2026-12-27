@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import math
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -70,6 +71,11 @@ _MANCA = object()  # in `modifica`: campo non indicato
 POSSEDUTO, INDOSSATO = "posseduto", "indossato"
 STATI = (INDOSSATO, POSSEDUTO)
 assert set(STATI) == set(_VALE_SE)
+# D703: mentre il portatore lo studia, anche se non ne ha una copia. Vale per ciò che l'oggetto concede, non per le
+# statistiche che dà né per il suo uso
+STUDIATO = "studiato"
+STATI_CONCESSIONE = (*STATI, STUDIATO)
+_STUDIO: ContextVar[tuple[int, int] | None] = ContextVar("statisfy_studio", default=None)  # (portatore, oggetto)
 TIPO_FONTE = "oggetto"
 PREFISSO_USO = "ogg:"  # la chiave nel motore dell'uso di un'istanza: "ogg:<id dell'istanza>"
 # D166, D174, D182: l'uso di un oggetto è un'abilità del catalogo che si usa (segue le regole di ogni azione): un'attiva,
@@ -417,7 +423,7 @@ def copia_per_opera(db: Session, da: Oggetto, nome: str, *, descrizione: str | N
     return o
 
 
-CAMPI_CONCESSIONE = ("oggetto_id", "vincolata", "parametri", "limite_consegne", "vale_se")
+CAMPI_CONCESSIONE = concessioni.CAMPI_RIGA
 
 
 def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, categorie=_MANCA, slot=_MANCA,
@@ -906,7 +912,8 @@ def di(db: Session, p: Portatore) -> list[dict]:
                     "requisiti_mancanti": (requisiti.get(o.voce_id) or {}).get("mancanti", []),
                     "requisiti_quota": _quota_out(requisiti.get(o.voce_id)),
                     "concede": [*(s["testo"] for s in stat.get(o.voce_id, [])),
-                                *(c["testo"] for c in conc.get(o.voce_id, []))],
+                                # D703: ciò che dà a chi lo studia si scopre studiandolo (D354)
+                                *(c["testo"] for c in conc.get(o.voce_id, []) if c["vale_se"] != STUDIATO)],
                     "uso": uso, "opera": nate.get(o.voce_id)})
     return out
 
@@ -999,11 +1006,18 @@ def _fonti(db: Session, p: Portatore) -> list[dict]:
                                  "stati": {POSSEDUTO}})
         if alt is not None:
             f["stati"].add(INDOSSATO)
+    studio = _STUDIO.get()
+    if studio is not None and studio[0] == p.portatore_id:  # D703
+        per.setdefault(studio[1], {"voce_id": studio[1], "tipo": TIPO_FONTE, "nome": catalogo.nome(db, studio[1]) or "",
+                                   "acquisito_at": "", "stati": set()})["stati"].add(STUDIATO)
     return [{**f, "stati": tuple(sorted(f["stati"]))} for f in per.values()]
 
 
 def _detentori_in(db: Session, oggetto_id: int, stato: str | None = None) -> list:
-    """I PG e i PNG che hanno una copia dell'oggetto (`stato` = `indossato`: una copia indossata)."""
+    """I PG e i PNG che hanno una copia dell'oggetto (`stato` = `indossato`: una copia indossata; `studiato`: nessuno,
+    si studia solo dentro una routine e ciò che allora vale lo decide `mentre_studia`)."""
+    if stato == STUDIATO:
+        return []
     out: list = []
     for modello, col in ((Character, OggettoIstanza.pg_id), (Npc, OggettoIstanza.npc_id)):
         q = select(col).where(OggettoIstanza.oggetto_id == oggetto_id, col.is_not(None))
@@ -1012,6 +1026,28 @@ def _detentori_in(db: Session, oggetto_id: int, stato: str | None = None) -> lis
         ids = sorted(set(db.scalars(q)))
         out += [db.get(modello, i) for i in ids]
     return [p for p in out if p is not None]
+
+
+@contextmanager
+def mentre_studia(db: Session, p: Portatore, oggetto_id: int | None):
+    """**Il portatore studia quell'oggetto** (D703): finché dura lo detiene anche nello stato `studiato`. Le vincolate
+    di quello stato valgono (calcolate in lettura), le non vincolate si consegnano all'inizio, come per il contesto di
+    un'attività (`fonti_mondo.in_attivita`). Se l'oggetto non concede nulla a chi lo studia non fa niente."""
+    if oggetto_id is None or oggetto_id not in concessioni.fonti_nello_stato(db, STUDIATO):
+        yield
+        return
+    prima = concessioni.istantanea(db, p)
+    tok = _STUDIO.set((p.portatore_id, oggetto_id))
+    riuscito = False
+    try:
+        concessioni.dopo_il_cambio(db, p, prima)
+        yield
+        riuscito = True
+    finally:
+        _STUDIO.reset(tok)
+        memo.dimentica(db)
+    if riuscito:
+        concessioni.allinea(db, p)
 
 
 def _detentori(db: Session, oggetto_id: int) -> list:
@@ -1529,7 +1565,7 @@ def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None, scon
 # non dicono altro. D173: una non vincolata si consegna una volta sola per personaggio e per definizione (la prima
 # volta che entra nello stato dichiarato, con qualunque copia): rimettere l'oggetto o indossarne un'altra copia non
 # consegna di nuovo.
-concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI, detentori_in=_detentori_in,
+concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI_CONCESSIONE, detentori_in=_detentori_in,
                            vincolata_proposta=True, una_consegna=True)
 # D609: il valore che il registro scrive su ogni movimento è quello di una copia adesso (scritto, o dalla rarità)
 registro.registra_valore(lambda o: derivati(o)["valori"]["valore"])

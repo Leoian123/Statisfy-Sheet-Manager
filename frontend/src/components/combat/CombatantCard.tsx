@@ -29,7 +29,7 @@ export function tiroIniziativa(c: Combatant): string {
 export function statusText(s: ActiveStatus): string {
   const parts = [s.nome];
   if (s.stack > 1) parts.push(`×${s.stack}`);
-  if (s.valore && !s.mod?.scudo) parts.push(s.mod?.tick_danno || s.mod?.tick_cura ? `${ni(s.valore)}/turno` : `${ni(s.valore)}%`);
+  if (s.valore && !s.mod?.scudo) parts.push(s.mod?.tick_danno || s.mod?.tick_cura ? `${ni(s.valore)}${s.mod.tick_percento ? "%" : ""}/turno` : `${ni(s.valore)}%`);
   if (s.stat) parts.push(s.stat);
   return parts.join(" ");
 }

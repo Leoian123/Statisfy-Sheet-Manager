@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from .portatore import e_portatore, Portatore
 from . import calcolo, memo, rules
 from . import anello_commercio
-from .models import DonoStatistica, FonteStatistica, Statistica, Voce
+from .models import _VALE_SE, DonoStatistica, FonteStatistica, Statistica, Voce
 
 # Le fonti che hanno una lista di statistiche (D113 §3, D137). Uno status agisce in proprio con i suoi modificatori (D113 §1)
 # D137: il dio è una fonte come una classe; oggetti pacchetto B (D164): un oggetto anche, con le righe che valgono
@@ -118,7 +118,7 @@ def _valide(db: Session, righe: Any, fonte: Voce | None = None) -> list[dict]:
         if sid in visti:
             raise StatisticheNonValide(f"Statistiche: {s.codice} compare due volte. Tienine una sola riga.")
         visti.add(sid)
-        vale_se = concessioni.vale_se_di(fonte, g.get("vale_se"), StatisticheNonValide) if fonte is not None else None
+        vale_se = concessioni.vale_se_di(fonte, g.get("vale_se"), StatisticheNonValide, fra=_VALE_SE) if fonte is not None else None
         out.append({"statistica_id": sid, "valore": float(v), "vincolata": vincolata, "vale_se": vale_se})
     return out
 
@@ -147,7 +147,8 @@ def _vincolate(db: Session, fonti: tuple[int, ...]) -> list[FonteStatistica]:
 # app/concessioni.py importa; una riga di statistica ne usa solo i primi due (models._VALE_SE)
 NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto",
               # D515 (P-5): un luogo si detiene vivendoci o trovandocisi (app/fonti_mondo.py)
-              "vive": "a chi ci vive", "si_trova": "a chi ci si trova"}
+              "vive": "a chi ci vive", "si_trova": "a chi ci si trova",
+              "studiato": "mentre lo si studia"}  # D703
 
 
 def testo(r: Mapping) -> str:

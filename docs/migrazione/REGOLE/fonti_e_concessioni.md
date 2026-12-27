@@ -48,6 +48,12 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - Una concessione è un riferimento: cambiare i numeri dell'abilità concessa vale subito per tutti, vincolata o no (D1, D6). — test: `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
 - Il tetto di critico e blocco non guarda la fonte (D116). Vedi modificatori. — test: `test_d80_d82.py::test_cap_modifiers_follow_d17_whoever_grants_them`
 
+### Il grado di chi riceve
+
+- **Ogni concessione può valere solo per chi ha un certo grado** in un'abilità: sotto un grado, da un grado in su, o tutti e due. Una sfera si guarda con la skill che è la sua conoscenza (D3, D703). — test: `test_d703_trappole.py::test_la_condizione_sul_grado_vale_per_ogni_fonte_e_segue_il_grado`
+- Conta il grado che il personaggio ha di suo, non quello che una fonte gli presta; chi non ha l'abilità è a 0 (D703). — test: `test_d703_trappole.py::test_conta_il_grado_suo_e_chi_non_ha_l_abilita_e_a_zero`
+- Una vincolata segue il grado: comincia o smette di valere quando cambia. Una non vincolata si guarda quando si consegna (D703). — test: `test_d703_trappole.py::test_la_condizione_sul_grado_vale_per_ogni_fonte_e_segue_il_grado`
+
 ### Vincolata o no
 
 - Ogni concessione e ogni riga di «Statistiche che dà» è vincolata alla fonte oppure no. Lo decide chi crea o modifica la fonte, per ognuna: non è una regola del motore (D80, D82, D113). — test: `test_passo9.py::test_a_grant_changes_between_bound_and_unbound`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`

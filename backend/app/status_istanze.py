@@ -569,6 +569,12 @@ def _tratti(db: Session, p: Portatore) -> list[dict]:
     return concessioni.status_vincolati(db, p)
 
 
+def con_flag_addosso(db: Session, p: Portatore, flag: str) -> bool:
+    """Il portatore ha adesso uno status con quel flag (proprio o ereditato), addosso o per una concessione vincolata?"""
+    ids = {d["id"] for d in ST.definizioni(db) if flag in d["flags"]}
+    return bool(ids) and (any(r.status_id in ids for r in _righe(db, p)) or any(t["status_id"] in ids for t in _tratti(db, p)))
+
+
 def _tratto_per_motore(tab: dict, t: dict) -> dict:
     """Uno status di tratto nella forma che il motore tiene nello stato: perenne, non dissolvibile, senza istanza."""
     d = ST.definizione(tab, t["status_id"])

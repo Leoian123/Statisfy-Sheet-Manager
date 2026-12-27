@@ -7,6 +7,8 @@
    D170: si concede anche un oggetto del catalogo, con la quantità: si consegna una volta, mai vincolato.
    D164: una fonte con stati (un oggetto, `stati`) dice per ogni riga quando vale: mentre è indossato (proposto) o
    mentre è posseduto (anche dalla borsa: l'editor lo segnala).
+   D703: ogni riga può valere solo per chi ha un certo grado in un'abilità («se il grado in… è sotto…»). Una sfera è la
+   skill che è la sua conoscenza.
    Studio sull'inserimento (piano A): «che cosa» si cerca scrivendo; un nome nuovo si crea al volo quando il server lo
    crea con il solo nome, come abbozzo (P10): un'abilità passiva, attiva o una skill, uno status, un oggetto; un gruppo
    propone solo i suoi tipi. Un incantesimo e un miracolo no: vogliono le sfere o il dio. */
@@ -16,7 +18,7 @@ import { oggettiApi } from "../api/oggetti";
 import { statusApi } from "../api/status";
 import type { Concedibili, ValeSe } from "../api/titoli";
 import { norm } from "../lib/catalogo";
-import { AVVISO_POSSEDUTO, avvisoSenzaLimite, bozzaConcVuota, NOMI_STATO, oggettoDi, vincolataDopoScelta, type BozzaConc } from "../lib/titoli";
+import { AVVISO_POSSEDUTO, avvisoSenzaLimite, bozzaConcVuota, condizioneVuota, NOMI_STATO, oggettoDi, vincolataDopoScelta, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
 import { SceltaRicerca, type Crea, type Opzione } from "./SceltaRicerca";
 import { regola } from "../lib/vocabolari";
@@ -103,8 +105,8 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                                  // D170: un oggetto concesso non è mai vincolato; D172: tornando a un'abilità, la proposta
                                  ...conVincolo(vincolataDopoScelta(b, v, !!vincolataProposta)) })} />
                 {stati && stati.length > 0 && (
-                  <select className="input md-val" value={b.vale_se ?? stati[0]} disabled={disabled} aria-label={`Concessione ${i + 1}: quando vale`}
-                          title={stati.includes("vive") ? "Quando vale: a chi ci vive, oppure a chi ci si trova adesso" : "Quando vale: mentre l'oggetto è indossato, oppure mentre è posseduto (anche nella borsa)"}
+                  <select className="input md-quando" value={b.vale_se ?? stati[0]} disabled={disabled} aria-label={`Concessione ${i + 1}: quando vale`}
+                          title={stati.includes("vive") ? "Quando vale: a chi ci vive, oppure a chi ci si trova adesso" : "Quando vale: mentre l'oggetto è indossato, mentre è posseduto (anche nella borsa), oppure mentre qualcuno lo studia in una routine"}
                           onChange={(e) => cambia(i, { vale_se: e.target.value as ValeSe })}>
                     {stati.map((s) => <option key={s} value={s}>{NOMI_STATO[s] ?? s}</option>)}
                   </select>
@@ -148,6 +150,26 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                          onChange={(e) => cambia(i, { limite: e.target.value })} />
                 )}
                 {avvisoSenzaLimite(b, !!riapplicabile) && <span className="chip warn" title={avvisoSenzaLimite(b, !!riapplicabile)}>senza limite</span>}
+                {b.se ? <>
+                  <span className="xs muted">solo se il grado in</span>
+                  <SceltaRicerca className="md-quale" label={`Concessione ${i + 1}: la condizione guarda`} disabled={disabled} value={b.se.abilita}
+                                 placeholder="Cerca un'abilità…" opzioni={opzioniDi(b.se.abilita).filter((x) => x.value.startsWith("a:"))}
+                                 onChange={(v) => cambia(i, { se: { ...b.se!, abilita: v } })} />
+                  <select className="input md-quando" value={b.se.verso} disabled={disabled} aria-label={`Concessione ${i + 1}: come guarda il grado`}
+                          onChange={(e) => cambia(i, { se: { ...b.se!, verso: e.target.value as "sotto" | "da" }, se_da: undefined })}>
+                    <option value="sotto">è sotto</option>
+                    <option value="da">è almeno</option>
+                  </select>
+                  <input className="input num md-val" inputMode="numeric" value={b.se.grado} disabled={disabled} placeholder="grado"
+                         aria-label={`Concessione ${i + 1}: grado della condizione`} title="Conta il grado che ha di suo, senza ciò che gli presta una fonte; chi non ha l'abilità è a 0"
+                         onChange={(e) => cambia(i, { se: { ...b.se!, grado: e.target.value } })} />
+                  <button type="button" className="btn ghost tv-mini" disabled={disabled} aria-label={`Togli la condizione della concessione ${i + 1}`}
+                          onClick={() => cambia(i, { se: undefined, se_da: undefined })}>senza condizione</button>
+                </> : (
+                  <button type="button" className="btn ghost tv-mini" disabled={disabled} aria-label={`Metti una condizione alla concessione ${i + 1}`}
+                          title="Vale solo per chi ha un certo grado in un'abilità o in una sfera"
+                          onClick={() => cambia(i, { se: condizioneVuota() })}>+ se il grado…</button>
+                )}
                 <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli la concessione ${i + 1}`}
                         onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>
               </li>

@@ -113,3 +113,17 @@ test("D113 §3: ciò che una fonte concede si mostra in tre gruppi: passive, att
   assert.deepEqual(concedibiliDi("altro", cat), { abilita: [cat.abilita[1]], status: cat.status });
   assert.deepEqual(GRUPPI_CONC.map((x) => x.titolo), ["Abilità passive concesse", "Abilità attive concesse", "Altro che concede"]);
 });
+
+test("D703: la condizione sul grado si legge, si controlla e si rimanda", () => {
+  const c: Concessione = { id: 3, fonte_id: 95, oggetto_id: 92, oggetto: "Morso", oggetto_tipo: "status", oggetto_sottotipo: null,
+    archiviato: false, vincolata: true, parametri: { valore: 9 }, modificatori: [], testo: "", vale_se: "studiato",
+    se_abilita_id: 7, se_abilita: "Anima", se_grado_da: null, se_grado_sotto: 5 };
+  const riga = { id: 3, oggetto_id: 92, vincolata: true, parametri: { valore: 9 }, vale_se: "studiato", se_abilita_id: 7, se_grado_sotto: 5 };
+  assert.deepEqual(righeConcDa([bozzaConcDa(c)]), [riga]);
+  assert.deepEqual(righeConcDa([bozzaConcDa({ ...c, se_grado_da: 2 })]), [{ ...riga, se_grado_da: 2 }]);
+  const b = bozzaConcDa(c);
+  assert.equal(erroreConcessioni([b], CAT), "");
+  assert.match(erroreConcessioni([{ ...b, se: { ...b.se!, abilita: "" } }], CAT), /scegli l'abilità/);
+  assert.match(erroreConcessioni([{ ...b, se: { ...b.se!, grado: "" } }], CAT), /grado della condizione/);
+  assert.deepEqual(righeConcDa([{ ...b, se: { abilita: "a:7", verso: "da", grado: "3" } }])[0].se_grado_da, 3);
+});

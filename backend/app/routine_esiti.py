@@ -28,13 +28,16 @@ from .models import (Character, Innesco, PgAbilita, Routine, RoutineEsito, Routi
 
 def registra(db: Session, pg: Character, r: Routine, inizio: int, fine: int, e: dict) -> RoutineEsito:
     """L'esito del blocco [inizio, fine) appena vissuto: `e` è ciò che ritorna `recupero.vivi_blocco`."""
-    stop = e["stop"] or {}
+    stop, caduta = e["stop"] or {}, e["caduta"] or {}
     riga = RoutineEsito(pg_id=pg.id, routine_id=r.id, innesco_id=r.innesco_id, nome=r.nome, contesto_id=r.contesto_id,
                         inizio=inizio, fine=fine, giri=e["giri"], vissuto_s=min(e["vissuto"], fine - inizio),
                         stop_risorsa_id=stop.get("risorsa_id"), stop_pct=stop.get("sotto_pct"),
                         stop_oggetto_id=stop.get("oggetto_id"), stop_grado=stop.get("grado"),
-                        # lo stop è già un dato suo: il suo avviso sarebbe un doppione
-                        avvisi=[a for a in e["avvisi"] if not (stop and a.endswith(stop["testo"]))])
+                        caduto=bool(caduta), caduto_status_id=caduta.get("status_id"),
+                        caduto_oggetto_id=caduta.get("oggetto_id"),
+                        # lo stop e la caduta sono già un dato loro: il loro avviso sarebbe un doppione
+                        avvisi=[a for a in e["avvisi"] if not (stop and a.endswith(stop["testo"]))
+                                and a != caduta.get("testo")])
     volte: dict[int, int] = {}
     for iid, n in e["usi"].items():
         ist = db.get(PgAbilita, iid)
@@ -73,7 +76,10 @@ def api(db: Session, e: RoutineEsito, *, suo: bool) -> dict:
                         "dopo": x.dopo} for x in e.risorse],
            "stop": None if e.stop_risorsa_id is None and e.stop_oggetto_id is None else
            {"nome": nome(e.stop_risorsa_id or e.stop_oggetto_id), "risorsa_id": e.stop_risorsa_id,
-            "sotto_pct": e.stop_pct, "oggetto_id": e.stop_oggetto_id, "grado": e.stop_grado}}
+            "sotto_pct": e.stop_pct, "oggetto_id": e.stop_oggetto_id, "grado": e.stop_grado},
+           "caduta": None if not e.caduto else
+           {"status_id": e.caduto_status_id, "status": nome(e.caduto_status_id) or None,
+            "oggetto_id": e.caduto_oggetto_id, "oggetto": nome(e.caduto_oggetto_id) or None}}
     if suo:
         out |= {"avvisi": list(e.avvisi), "progresso": _progresso(db, e)}
     return out
