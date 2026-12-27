@@ -4011,6 +4011,8 @@ export interface components {
             abilita: string;
             /** @description chi ha già l'abilità a questo grado ha finito l'oggetto */
             grado_max: number;
+            /** @description contro la Comprensione di chi legge (D702); vuota = non detta */
+            difficolta: number | null;
         };
         /**
          * @description Un insight (D88, D91, D92): l'avanzamento che il programma ha dato da solo quando il personaggio ha ricevuto di
@@ -5979,6 +5981,8 @@ export interface components {
             testo: string;
             /** @description D699: perché l'oggetto non gli insegna più niente; la routine si ferma */
             finito: string | null;
+            /** @description D702: quanta parte capisce dell'oggetto che studia, in %; vuoto se l'oggetto non lo dice */
+            capito?: number | null;
         };
         /**
          * @description D100: una delle righe che compongono un nodo. Un nodo padroneggiato con cui altre istanze a X si sono fuse ne ha

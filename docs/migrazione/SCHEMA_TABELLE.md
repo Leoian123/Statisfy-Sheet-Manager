@@ -1621,7 +1621,9 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `oggetto_id` | INTEGER | no |  | PK → `oggetto.voce_id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | PK → `abilita.voce_id` |
 | `grado_max` | INTEGER | no |  |  |
+| `difficolta` | FLOAT | sì |  |  |
 
+- CHECK `ck_oggetto_insegna_difficolta`: `difficolta IS NULL OR difficolta > 0`
 - CHECK `ck_oggetto_insegna_grado_max`: `grado_max >= 1`
 - INDEX `ix_oggetto_insegna_abilita_id`: `abilita_id`
 

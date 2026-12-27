@@ -27292,13 +27292,25 @@
      "grado_max": {
       "type": "integer",
       "description": "chi ha già l'abilità a questo grado ha finito l'oggetto"
+     },
+     "difficolta": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "contro la Comprensione di chi legge (D702); vuota = non detta"
      }
     },
     "type": "object",
     "required": [
      "abilita_id",
      "abilita",
-     "grado_max"
+     "grado_max",
+     "difficolta"
     ]
    },
    "Insight": {
@@ -36482,6 +36494,17 @@
        }
       ],
       "description": "D699: perché l'oggetto non gli insegna più niente; la routine si ferma"
+     },
+     "capito": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D702: quanta parte capisce dell'oggetto che studia, in %; vuoto se l'oggetto non lo dice"
      }
     },
     "type": "object",

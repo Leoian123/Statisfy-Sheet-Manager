@@ -713,3 +713,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D699 | Un manuale insegna fino a un grado, poi è finito | [game design](DECISIONI_GAME_DESIGN.md) + D699-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D700 | Un pezzo può togliere una parte di un requisito | [game design](DECISIONI_GAME_DESIGN.md) + D700-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D701 | Due promesse sullo stesso numero sommano la forza | [game design](DECISIONI_GAME_DESIGN.md) + D701-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D702 | Quanto si capisce di un libro | [game design](DECISIONI_GAME_DESIGN.md) + D702-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D703 | Le trappole nei libri, e chi cade durante una routine | [game design](DECISIONI_GAME_DESIGN.md) |

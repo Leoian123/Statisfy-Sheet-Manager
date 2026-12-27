@@ -226,6 +226,8 @@
   "skill_arma_precisione": 2.0,
   "skill_progresso_iniziale": 0.0,
   "soglia_stack_turni": 1.0,
+  "studio_grado": 10.0,
+  "studio_punti_ora": 1.0,
   "taglia_fragile": 0.5,
   "taglia_normale": 1.0,
   "taglia_robusta": 1.5,
@@ -945,6 +947,30 @@
    "coda_formula": "%",
    "coda_spiegazione": "%",
    "nota": "Quanta fatica costa un passaggio: 200% = la metà (D696)."
+  },
+  {
+   "chiave": "comprensione",
+   "nome": "Comprensione",
+   "formato": "int1",
+   "fonte": "Regole (D702)",
+   "ordine": 26,
+   "prima_delle_rigenerazioni": false,
+   "solo_flag": null,
+   "parametri": {
+    "divisore": 10
+   },
+   "tetto": null,
+   "formula": {
+    "stat": "INT",
+    "div": {
+     "parametro": "divisore"
+    },
+    "sep": "/"
+   },
+   "testo": null,
+   "coda_formula": "",
+   "coda_spiegazione": "",
+   "nota": "Quanto si capisce di ciò che si studia. Si aggiunge il grado nell'abilità di cui parla il libro, e si confronta con la sua difficoltà (D702)."
   }
  ],
  "tabelle": [

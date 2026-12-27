@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .base import Forma, campo
+from .base import Forma, campo, forse
 from .comuni import Breve
 from .inneschi import Innesco
 from .tempo import Contesto
@@ -21,6 +21,7 @@ class PassoRoutine(Forma):
     durata_s: int | None
     testo: str
     finito: str | None = campo("D699: perché l'oggetto non gli insegna più niente; la routine si ferma")
+    capito: int | None = forse("D702: quanta parte capisce dell'oggetto che studia, in %; vuoto se l'oggetto non lo dice")
 
 
 class StopRoutine(Forma):

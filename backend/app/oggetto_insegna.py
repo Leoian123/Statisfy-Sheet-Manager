@@ -18,24 +18,24 @@ from . import catalogo, rules
 from .models import Character, OggettoInsegna, PgAbilita
 
 
-def grado_max(db: Session, oggetto_id: int | None, abilita_id: int | None) -> int | None:
-    """Fino a che grado l'oggetto insegna quell'abilità; None se non lo dice."""
-    if oggetto_id is None or abilita_id is None:
-        return None
-    x = db.get(OggettoInsegna, (oggetto_id, abilita_id))
-    return x.grado_max if x is not None else None
+def riga(db: Session, oggetto_id: int | None, abilita_id: int | None) -> OggettoInsegna | None:
+    """Ciò che l'oggetto dice di quell'abilità; None se non la insegna."""
+    return db.get(OggettoInsegna, (oggetto_id, abilita_id)) if oggetto_id is not None and abilita_id is not None else None
+
+
+def grado_di(db: Session, pg: Character, abilita_id: int) -> int:
+    """Il grado che il PG ha di suo in quell'abilità, senza ciò che una fonte gli presta; 0 se non la ha."""
+    return db.scalar(select(func.max(PgAbilita.grado)).where(
+        PgAbilita.portatore_id == pg.portatore_id, PgAbilita.abilita_id == abilita_id,
+        PgAbilita.concessione_id.is_(None))) or 0
 
 
 def finito(db: Session, pg: Character, oggetto_id: int | None, abilita_id: int | None) -> dict | None:
     """Il PG ha già imparato da quell'oggetto tutto ciò che insegna di quell'abilità? {oggetto_id, grado, testo} o None."""
-    g = grado_max(db, oggetto_id, abilita_id)
-    if g is None:
+    x = riga(db, oggetto_id, abilita_id)
+    if x is None or grado_di(db, pg, abilita_id) < x.grado_max:
         return None
-    suo = db.scalar(select(func.max(PgAbilita.grado)).where(
-        PgAbilita.portatore_id == pg.portatore_id, PgAbilita.abilita_id == abilita_id,
-        PgAbilita.concessione_id.is_(None)))
-    if suo is None or suo < g:
-        return None
+    g = x.grado_max
     return {"oggetto_id": oggetto_id, "grado": g,
             "testo": f"«{catalogo.nome(db, oggetto_id)}» è finito, insegna «{catalogo.nome(db, abilita_id)}» "
                      f"fino al grado {rules.ROMAN[g] if g < len(rules.ROMAN) else g}"}

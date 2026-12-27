@@ -43,7 +43,7 @@ import { ModuloRoutine, RigheRoutine, useScelteRoutine } from "./routine/ModuloR
 /** D541: il contenuto di una richiesta «progresso_routine» (app/recupero.py, ContenutoProgresso). */
 type ContenutoProgresso = { pg_id: number; da: number; a: number;
   righe: { istanza_id: number; abilita_id: number; nome?: string; usi: number; punti: number | null;
-    fonti?: { oggetto_id: number; nome: string; grado_max: number | null }[] }[] };
+    fonti?: { oggetto_id: number; nome: string; grado_max: number | null; capito?: number | null }[] }[] };
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 
@@ -239,7 +239,9 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   // D447: un incantesimo dal grimorio con le sole parole del giocatore: la definizione la scrive il Master
   const grimorioDaDefinire = tipo === "incantesimo" && (t.contenuto as { oggetto_istanza_id?: number | null; sfere?: unknown[] } | null)?.oggetto_istanza_id != null
     && !((t.contenuto as { sfere?: unknown[] }).sfere ?? []).length;
-  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire || progresso || (tipo === "lavoro" && !!ctxArt?.avviso);
+  // D702: i punti di ciò che si è studiato arrivano già proposti, e allora si può accettare così com'è
+  const senzaPunti = progresso && !((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.some((x) => (x.punti ?? 0) > 0);
+  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire || senzaPunti || (tipo === "lavoro" && !!ctxArt?.avviso);
   // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
   const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
   const testoProposta = !spec ? "" : ctx?.abilita_proposta
@@ -263,7 +265,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {combinazione && <RigheCombinazione c={(t.contenuto ?? {}) as unknown as ContenutoCombinazione} cat={statusCat} />}
         {progresso && ((t.contenuto ?? {}) as unknown as ContenutoProgresso).righe?.map((x) => (
-          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}{x.punti != null ? ` · ${x.punti} punti` : ""}</span>
+          <span key={x.istanza_id} className="small rq-pre"><span className="muted">{x.nome || "Abilità"}</span> usata {x.usi} volte{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}{x.punti != null ? ` · ${x.punti.toLocaleString("it-IT")} punti` : ""}</span>
         ))}
         {routine && <RigheRoutine c={t.contenuto as unknown as ContenutoRoutine} scelte={scelteRt} />}
         {improvvisato && defImp && <>
@@ -365,7 +367,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
             <div className="stack rq-dec-mod">
               {moduloP.righe.map((x, i) => (
                 <div key={x.istanza_id} className="field"><label className="label" htmlFor={`rq-dec-p${i}`}>{x.nome || "Abilità"} ({x.usi} usi{x.fonti?.length ? ` ${testoFonti(x.fonti)}` : ""}): punti di progresso</label>
-                  <input className="input num" id={`rq-dec-p${i}`} inputMode="decimal" value={x.punti ?? ""}
+                  <input className="input num" id={`rq-dec-p${i}`} type="number" min={0} step="any" value={x.punti ?? ""}
                     onChange={(e) => { const v = e.target.value.trim().replace(",", "."); const n = v === "" ? null : Number(v);
                       setModuloP({ ...moduloP, righe: moduloP.righe.map((y, j) => j === i ? { ...y, punti: n != null && Number.isFinite(n) ? n : y.punti } : y) }); }} /></div>
               ))}
@@ -407,7 +409,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
             </> : <>
               <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (artigiano && (!ctxArt || !!ctxArt.avviso)) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
                 title={artigiano && serveModifica ? "Manca ancora qualcosa: scrivilo con «Definisci e accetta»"
-                  : progresso ? "Scrivi i punti di progresso con «Definisci e accetta»"
+                  : senzaPunti ? "Scrivi i punti di progresso con «Definisci e accetta»"
                   : senzaRarita ? "Manca la rarità della missione: sceglila con «Definisci e accetta»"
                   : serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>

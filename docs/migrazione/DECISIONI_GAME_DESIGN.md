@@ -3669,6 +3669,8 @@ L'autore (04/12), sulla seconda stesura dello studio del calendario ([STUDIO_CAL
 > **Precisata da D693.** Conta anche l'uso di un'abilità senza meccanica.
 > **Precisata da D695.** L'esito resta nel calendario; sapere della routine non è sapere com'è andata.
 > **Precisata da D699.** Un manuale insegna fino a un grado, poi è finito.
+> **Precisata da D702.** Per un libro il rendimento cala con quanto gli resta da insegnare, non con le ripetizioni.
+> **Precisata da D703.** Chi cade durante una routine resta a terra a quell'ora.
 
 L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE.md)):
 
@@ -6904,6 +6906,8 @@ L'autore (24/12), sulle quattro proposte: «Sì, tutte a patto che siano regole 
 
 ## D661 — Un oggetto può avere addosso uno status, e l'usura è uno status
 
+> **Precisata da D703.** Uno status su un libro può essere una trappola per chi lo studia.
+
 L'autore (24/12), dopo aver chiesto «possiamo riutilizzare il sistema degli status?»: «Sì, approvo, registralo». Precisa D660
 ed estende D4 e D522.
 
@@ -7364,6 +7368,8 @@ Precisa D448, D648 e D670.
 
 ## D699 — Un manuale insegna fino a un grado, poi è finito
 
+> **Precisata da D702.** Un libro dice anche quanto è difficile, e il programma propone i punti.
+
 L'autore (27/12), sul passo R-5 delle routine. Alla domanda dove si scrive fin dove arriva un manuale, con la proposta di scriverci
 l'abilità che insegna e il grado massimo: «Sì, sul manuale». Precisa D381.
 
@@ -7394,3 +7400,39 @@ tutte e tre». Precisa D667 e D684.
 - **Si somma la forza, non il numero**: due lame ben fatte valgono più di una e meno del doppio.
 - **Vale per il danno, la durabilità e quanto fa l'oggetto quando lo si usa.**
 - **Il limite dell'opera ferma tutto come prima** (D667).
+
+---
+
+## D702 — Quanto si capisce di un libro
+
+L'autore (27/12), alla proposta di contare solo le ripetizioni: «Più che una formula dovremmo capire cosa contiene il libro, quanto sia semplice progredire nella
+sua compressione in relazione al grado pregresso dell'abilità del giocatore, dalla sua intelligenza, da eventuali talenti o passive che aumentano la comprensione di
+un libro. Di contro un libro può essere ermetico, difficile da comprendere». Approvata la proposta che segue. Precisa D381 e D699.
+
+- **Un libro dice quanto è difficile**, per ogni abilità che insegna. Un libro ermetico è un libro con la difficoltà alta: niente regole a parte.
+- **Chi legge ha una Comprensione**: Intelligenza, grado che ha già in quell'abilità, e ciò che abilità, talenti e status le aggiungono.
+- **Se la Comprensione non basta se ne capisce una parte**, e si impara in proporzione.
+- **Più ci si avvicina al limite del libro, meno c'è di nuovo.** È così che il rendimento cala sulla stessa fonte (D381), e un libro più avanzato riapre la crescita.
+- **Il programma propone i punti, il Master li conferma o li cambia** (D66).
+- **Un libro che non dice quanto è difficile non propone niente**: i punti li scrive il Master.
+
+---
+
+## D703 — Le trappole nei libri, e chi cade durante una routine
+
+L'autore (27/12): un libro può avere «alla base delle trappole settate da qualcun altro. Che ne so una roba del tipo: "Se leggi questo libro e hai la sfera
+dell'Anima inferiore a V, allora subisci 1,5% di danno puro alla vita per secondo di lettura"». Sul fatto che uccide in poco più di un minuto: «E' una trappola mica una
+passeggiata di piacere». Su chi cade in una routine, con la proposta che resti a terra a quell'ora e che sulla morte decida il Master: «Sì, decido io». Precisa D381 e D661.
+
+- **La trappola è uno status che l'oggetto concede a chi lo studia.** I pezzi nuovi valgono per qualunque contenuto, non solo per i libri:
+  1. una concessione può valere **mentre l'oggetto si studia**, accanto a «indossato» e «posseduto»;
+  2. una condizione può guardare **il grado di chi riceve** in un'abilità o in una sfera;
+  3. un danno o una cura a turno può essere **una percentuale della vita**.
+- **È scritta sul libro**, e allora vale per ogni copia, **oppure la mette qualcuno su quella copia** (D661). Chi se ne accorge lo dice la visione (D354).
+- **Una trappola può uccidere.** «Fermati se la vita scende sotto…» si guarda a ogni turno, e salva chi l'ha impostata; la stessa trappola può impedire di chiudere
+  il libro, se chi la scrive lo dice.
+- **Chi cade durante una routine resta a terra a quell'ora**, che sia per un libro o per una preda: il salto si ferma lì e i giorni dopo non si vivono.
+- **Il Master riceve subito un avviso e decide lui** se il PG è morto o se qualcuno lo trova in tempo. L'esito nel calendario dice che è caduto e perché, e gli
+  altri lo sanno solo se hanno modo di saperlo (D695).
+
+---

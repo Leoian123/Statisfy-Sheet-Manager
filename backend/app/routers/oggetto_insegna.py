@@ -1,7 +1,7 @@
-"""Che cosa insegna un oggetto, e fino a che grado (D699, revisione 0167). Solo Master.
+"""Che cosa insegna un oggetto, e fino a che grado (D699), e quanto è difficile (D702). Solo Master.
 
 - `GET /api/catalogo/oggetti/{id}/insegna`: le abilità che l'oggetto insegna, ognuna con il suo grado massimo;
-- `PUT /api/catalogo/oggetti/{id}/insegna` {insegna: [{abilita_id, grado_max}]}: le scrive tutte.
+- `PUT /api/catalogo/oggetti/{id}/insegna` {insegna: [{abilita_id, grado_max, difficolta?}]}: le scrive tutte.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ class RigaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     abilita_id: int
     grado_max: int = Field(ge=1)
+    difficolta: float | None = Field(None, gt=0, le=1e6)
 
 
 class InsegnaIn(BaseModel):
@@ -43,6 +44,6 @@ def insegna(oggetto_id: int, db: Session = Depends(get_db)):
 
 @router.put("/api/catalogo/oggetti/{oggetto_id}/insegna", responses=RISP.forma(RISP.InsegnaDi))
 def imposta(oggetto_id: int, data: InsegnaIn, db: Session = Depends(get_db)):
-    _fai(OI.imposta, db, oggetto_id, [(x.abilita_id, x.grado_max) for x in data.insegna])
+    _fai(OI.imposta, db, oggetto_id, [(x.abilita_id, x.grado_max, x.difficolta) for x in data.insegna])
     db.commit()
     return OI.per_editor(db, oggetto_id)

@@ -29,10 +29,11 @@ from .. import inneschi as IN
 from .. import recupero as RC
 from .. import risposte as RISP
 from .. import routine as RT
+from .. import studio
 from ..auth import current_user
 from ..db import get_db
 from ..errors import inviati
-from ..models import User
+from ..models import Character, User
 from .journal import _clean_text
 from .tickets import _CREATE_LOCK, check_limits
 
@@ -82,9 +83,18 @@ def _fai(db: Session, fn, *args, **kw):
         raise HTTPException(422, str(e)) from None
 
 
+def _api(db: Session, r) -> dict:
+    """La routine, con quanto il PG capisce di ciò che studia in ogni passo (D702)."""
+    out, pg = RT.api(db, r), db.get(Character, r.pg_id)
+    for p in out["passi"]:
+        c = studio.capito(db, pg, p["oggetto_id"], p["abilita_id"])
+        p["capito"] = round(c * 100) if c is not None else None
+    return out
+
+
 @router.get("", responses=RISP.forma(list[RISP.Routine]))
 def elenco(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return [RT.api(db, r) for r in RT.di_pg(db, _pg(db, user, pg_id))]
+    return [_api(db, r) for r in RT.di_pg(db, _pg(db, user, pg_id))]
 
 
 @router.get("/contesti", responses=RISP.forma(RISP.RoutineContestiEsito))
@@ -121,7 +131,7 @@ def crea(data: RoutineIn, user: User = Depends(current_user), db: Session = Depe
         r = _fai(db, RT.crea, db, user, pg, nome=data.nome, contesto_id=data.contesto_id, passi=data.passi,
                  stop=data.stop, motivazione=_clean_text(data.motivazione).strip())
         db.commit()
-    return RT.api(db, r)
+    return _api(db, r)
 
 
 @router.patch("/{rid}", responses=RISP.forma(RISP.Routine))
@@ -132,7 +142,7 @@ def modifica(rid: int, data: RoutineDati, user: User = Depends(current_user), db
             check_limits(db, user)
         r = _fai(db, RT.modifica, db, user, rid, motivazione=_clean_text(data.motivazione).strip(), **campi)
         db.commit()
-    return RT.api(db, r)
+    return _api(db, r)
 
 
 @router.delete("/{rid}", status_code=204)
@@ -148,11 +158,11 @@ def quando(rid: int, data: QuandoIn, user: User = Depends(current_user), db: Ses
     except RT.RoutineInConflitto as e:
         return JSONResponse(status_code=409, content={"detail": str(e), "conflitti": e.conflitti})
     db.commit()
-    return RT.api(db, r)
+    return _api(db, r)
 
 
 @router.delete("/{rid}/quando", responses=RISP.forma(RISP.Routine))
 def non_si_fa(rid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _fai(db, RT.togli_pianificazione, db, user, rid)
     db.commit()
-    return RT.api(db, r)
+    return _api(db, r)

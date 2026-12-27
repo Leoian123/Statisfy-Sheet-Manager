@@ -128,9 +128,9 @@ export function righeEsito(e: Omit<Risposte["EsitoRoutine"], "avvisi" | "progres
   return righe;
 }
 
-/** D699: con che cosa la routine ha usato l'abilità, e fino a che grado la insegna. Vuoto se senza oggetti. */
-export const testoFonti = (fonti: { nome: string; grado_max: number | null }[] | undefined): string => (fonti ?? [])
-  .map((f) => `con «${f.nome}»${f.grado_max != null ? `, che insegna fino al grado ${romano(f.grado_max)}` : ""}`).join("; ");
+/** Con che cosa la routine ha usato l'abilità, fino a che grado la insegna (D699) e quanta parte ne capisce il PG (D702). Vuoto se senza oggetti. */
+export const testoFonti = (fonti: { nome: string; grado_max: number | null; capito?: number | null }[] | undefined): string => (fonti ?? [])
+  .map((f) => `con «${f.nome}»${f.grado_max != null ? `, che insegna fino al grado ${romano(f.grado_max)}` : ""}${f.capito != null ? `, capito al ${f.capito}%` : ""}`).join("; ");
 
 export const PROGRESSO_ROUTINE: Record<"in_attesa" | "dato" | "rifiutato", string> = {
   in_attesa: "Il progresso aspetta il Master.", dato: "Il Master ha dato il progresso.", rifiutato: "Il Master non ha dato progresso.",

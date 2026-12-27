@@ -4063,6 +4063,21 @@ Realizza **D701**; usa A8, A11, A22 e A33.
 
 ---
 
+## D702-T — La Comprensione e i punti proposti
+
+Realizza **D702**; usa D66, D412, D699-T e A35. Revisione `0169`: `oggetto_insegna.difficolta` e la derivata `comprensione`.
+
+- **La Comprensione è una derivata del catalogo** (Intelligenza ÷ 10): passive, talenti, status ed equipaggiamento la cambiano come ogni altra, senza codice. Il
+  grado nell'abilità si aggiunge dopo, perché cambia da libro a libro. Conta il grado del PG, non quello prestato da una fonte.
+- **I punti si calcolano quando il salto finisce**, sulle ore passate con ogni libro, e arrivano già scritti nella richiesta: si accetta così com'è, o si cambia.
+- **Il numero degli usi non conta** per ciò che si studia: conta il tempo, così un passo da un'ora e due da mezz'ora insegnano uguale.
+- La pagina della routine dice quanta parte del libro il PG capisce; la difficoltà la vede solo il Master.
+- *Da confermare.* Si capisce una parte anche con una Comprensione molto bassa. L'alternativa è una soglia sotto cui non si capisce niente; è una riga in `regola`.
+- *Limite.* Come in D699-T, un salto lungo si vive tutto con il grado di partenza.
+- *Test.* `tests/test_d702_studio.py`.
+
+---
+
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.

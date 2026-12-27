@@ -26,18 +26,19 @@ def _oggetto(db: Session, oggetto_id: int) -> Oggetto:
 
 
 def per_editor(db: Session, oggetto_id: int) -> dict:
-    """Per la scheda dell'oggetto nel catalogo: {oggetto_id, insegna: [{abilita_id, abilita, grado_max}]}, per nome."""
+    """Per la scheda dell'oggetto nel catalogo: {oggetto_id, insegna: [{abilita_id, abilita, grado_max, difficolta}]}, per nome."""
     o = _oggetto(db, oggetto_id)
-    righe = [{"abilita_id": x.abilita_id, "abilita": catalogo.nome(db, x.abilita_id) or "", "grado_max": x.grado_max}
+    righe = [{"abilita_id": x.abilita_id, "abilita": catalogo.nome(db, x.abilita_id) or "", "grado_max": x.grado_max,
+              "difficolta": x.difficolta}
              for x in db.scalars(select(OggettoInsegna).where(OggettoInsegna.oggetto_id == o.voce_id))]
     return {"oggetto_id": o.voce_id, "insegna": sorted(righe, key=lambda r: r["abilita"].casefold())}
 
 
-def imposta(db: Session, oggetto_id: int, righe: Iterable[tuple[int, int]]) -> None:
-    """Scrive tutto ciò che l'oggetto insegna: coppie (abilità, grado massimo). Solo abilità che salgono di grado."""
+def imposta(db: Session, oggetto_id: int, righe: Iterable[tuple[int, int, float | None]]) -> None:
+    """Scrive tutto ciò che l'oggetto insegna: (abilità, grado massimo, difficoltà o None). Solo abilità che salgono di grado."""
     o = _oggetto(db, oggetto_id)
-    nuove: dict[int, int] = {}
-    for abilita_id, grado_max in righe:
+    nuove: dict[int, tuple[int, float | None]] = {}
+    for abilita_id, grado_max, difficolta in righe:
         a = db.get(Abilita, abilita_id)
         if a is None:
             raise InsegnaNonValido(f"Abilità non trovata: {abilita_id}.")
@@ -48,15 +49,17 @@ def imposta(db: Session, oggetto_id: int, righe: Iterable[tuple[int, int]]) -> N
             raise InsegnaNonValido(f"«{nome}» c'è due volte: un grado solo per abilità.")
         if not 1 <= grado_max <= PA.x_di(a):
             raise InsegnaNonValido(f"«{nome}»: il grado va da 1 a {PA.x_di(a)}.")
-        nuove[abilita_id] = grado_max
+        if difficolta is not None and not difficolta > 0:
+            raise InsegnaNonValido(f"«{nome}»: la difficoltà è un numero sopra 0, oppure vuota.")
+        nuove[abilita_id] = (grado_max, difficolta)
     vecchie = {x.abilita_id: x for x in db.scalars(
         select(OggettoInsegna).where(OggettoInsegna.oggetto_id == o.voce_id))}
     for aid, x in vecchie.items():
         if aid not in nuove:
             db.delete(x)
-    for aid, g in nuove.items():
+    for aid, (g, d) in nuove.items():
         if aid in vecchie:
-            vecchie[aid].grado_max = g
+            vecchie[aid].grado_max, vecchie[aid].difficolta = g, d
         else:
-            db.add(OggettoInsegna(oggetto_id=o.voce_id, abilita_id=aid, grado_max=g))
+            db.add(OggettoInsegna(oggetto_id=o.voce_id, abilita_id=aid, grado_max=g, difficolta=d))
     db.flush()

@@ -44,7 +44,7 @@ def test_chi_arriva_al_grado_ha_finito_il_manuale_e_la_routine_si_ferma(client, 
     # il Master vede con che cosa ha studiato e fino a dove porta; i punti li scrive lui, senza tagli (D10, D66)
     tk = _ok(client.get(f"/api/tickets/{e['richiesta_progresso_id']}", headers=master))
     c = tk["contenuto"]
-    assert c["righe"][0]["fonti"] == [{"oggetto_id": oid, "nome": "Manuale di prova", "grado_max": 2}]
+    assert c["righe"][0]["fonti"] == [{"oggetto_id": oid, "nome": "Manuale di prova", "grado_max": 2, "capito": None}]
     c["righe"][0]["punti"] = 150
     _decidi(client, master, tk["id"], esito="accettata_modificata", contenuto=c)
     with SessionLocal() as db:

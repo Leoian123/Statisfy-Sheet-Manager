@@ -1,9 +1,9 @@
 # Routine
 
-Le regole delle routine così come valgono oggi (revisione 0167, passi R-1, R-2, R-3, R-6 e il manuale che finisce di R-5 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025 e 6030–6032 in [DECISIONI.md](../DECISIONI.md).
-I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py` e `backend/tests/test_d699_manuale.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
+Le regole delle routine così come valgono oggi (revisione 0169, passi R-1, R-2, R-3, R-5 e R-6 dello [studio delle routine](../STUDIO_ROUTINE.md)). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 5100–5105, 5823–5829, 6013–6020, 6023–6025, 6030–6032 e 6039–6041 in [DECISIONI.md](../DECISIONI.md).
+I test sono in `backend/tests/test_routine_modello.py`, `backend/tests/test_d541_recupero.py`, `backend/tests/test_routine_esiti.py`, `backend/tests/test_d699_manuale.py` e `backend/tests/test_d702_studio.py`; il modulo dello schermo in `frontend/tests/routine.test.ts`.
 
-Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4), il rendimento che cala sulla fonte (R-5).
+Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_durate.md); le richieste di decisione → [richieste](richieste.md). Da fare: i blocchi con una preda (R-4).
 
 ## Il modello
 
@@ -45,14 +45,24 @@ Fuori da questo file: il calendario e gli inneschi → [tempo e durate](tempo_e_
 ## Il manuale che finisce (R-5)
 
 - **Un oggetto dice quali abilità insegna e fino a che grado**; chi ha già l'abilità a quel grado l'ha finito, e la routine che lo studia si ferma. L'esito e la pagina della routine dicono perché (D699). — test: `test_d699_manuale.py::test_chi_arriva_al_grado_ha_finito_il_manuale_e_la_routine_si_ferma`
-- **I punti li scrive il Master**, che nella richiesta legge con che cosa il PG ha studiato e fino a che grado porta; il limite non li taglia (D66, D699). — test: `test_d699_manuale.py::test_chi_arriva_al_grado_ha_finito_il_manuale_e_la_routine_si_ferma`
+- **I punti li decide il Master**, che nella richiesta legge con che cosa il PG ha studiato e fino a che grado porta; il limite non li taglia (D66, D699). — test: `test_d699_manuale.py::test_chi_arriva_al_grado_ha_finito_il_manuale_e_la_routine_si_ferma`
 - Un oggetto che non dice niente di quell'abilità non finisce (D699). — test: `test_d699_manuale.py::test_un_oggetto_che_non_dice_niente_non_finisce`
 - Si insegna solo un'abilità che sale di grado, fino al suo X (D699). — test: `test_d699_manuale.py::test_che_cosa_si_puo_insegnare`
 
+## Quanto si capisce di un libro (R-5)
+
+- **Un oggetto può dire quanto è difficile**, per ogni abilità che insegna. Chi lo studia ne capisce una parte, secondo la sua Comprensione: Intelligenza, grado che ha già, e ciò che abilità, talenti e status le aggiungono (D702; formula A35 di [ALGORITMI](../ALGORITMI.md)). — test: `test_d702_studio.py::test_la_comprensione_viene_da_intelligenza_grado_e_passive`
+- **Alla fine del salto il programma propone i punti** di ciò che si è studiato, e il Master li accetta o li cambia (D66, D702). — test: `test_d702_studio.py::test_un_libro_ermetico_insegna_meno_e_i_punti_sono_una_proposta`
+- **Più ci si avvicina al limite del libro, meno si impara**; un libro più avanzato riapre la crescita (D381, D702). — test: `test_d702_studio.py::test_vicino_al_limite_del_libro_c_e_poco_di_nuovo`
+- Un oggetto che non dice quanto è difficile non propone punti (D702). — test: `test_d702_studio.py::test_senza_difficolta_non_si_propone_niente`
+
 ## Non deciso
 
-- **Quanto cala il rendimento di una fonte ripetuta** (D381): la regola c'è, i numeri no. Oggi il programma non riduce niente: i punti li scrive il Master.
+- **Quanto cala il rendimento di una specie di preda ripetuta** (D381): la regola c'è, i numeri no. Si decide con R-4.
+- **Che cosa fa la preda nel suo turno** (R-4).
 
 ## Da fare nel programma
 
+- **Le trappole nei libri** (D703): ciò che un oggetto concede mentre lo si studia, la condizione sul grado di chi riceve, il danno a turno in percentuale della vita, «fermati se…» guardato a ogni turno. Quelle messe da qualcuno su una copia aspettano gli status sugli oggetti (D661).
+- **Chi cade durante una routine** (D703): resta a terra a quell'ora, il salto si ferma e il Master riceve un avviso. Oggi il salto continua.
 - Scoprire una routine con un'abilità che percepisce (D381): oggi la rivela solo il Master.

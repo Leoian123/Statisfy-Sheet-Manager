@@ -1423,10 +1423,13 @@ class OggettoInsegna(Base):
     finito. È del catalogo: vale per ogni copia e per chiunque. Nessuna riga = non detto. La scrive solo
     app/oggetto_insegna_editor.py (e app/oggetti.py la copia su un'opera)."""
     __tablename__ = "oggetto_insegna"
-    __table_args__ = (CheckConstraint("grado_max >= 1", name="grado_max"),)
+    __table_args__ = (CheckConstraint("grado_max >= 1", name="grado_max"),
+                      CheckConstraint("difficolta IS NULL OR difficolta > 0", name="difficolta"))
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), primary_key=True, index=True)
     grado_max: Mapped[int] = mapped_column(Integer, nullable=False)
+    # D702 (revisione 0169): quanto è difficile capirlo, contro la Comprensione di chi legge; vuoto = non detto
+    difficolta: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 _MODI_PARTE = ("aggiunge", "sostituisce")

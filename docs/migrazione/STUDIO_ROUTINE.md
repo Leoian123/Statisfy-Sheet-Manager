@@ -207,4 +207,5 @@ Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo 
   prossimi sette giorni) e la proposta letta e ritoccata dal Master. Scelte 6013–6018. Restano R-3, R-4 e R-5.
 - **R-3 (27/12, D695, revisione 0165)**: l'esito di ogni blocco vissuto, nel calendario, letto per quanto si sa della routine. Scelte 6023–6025.
 - **R-5, prima metà (27/12, D699, revisione 0167)**: il manuale che finisce. Scelte 6030–6032.
-  Restano R-4 e l'altra metà di R-5: il rendimento che cala (l'abitudine).
+- **R-5, seconda metà (27/12, D702, revisione 0169)**: quanto si capisce di un libro e i punti proposti; il rendimento cala con ciò che il libro ha ancora da insegnare.
+  Scelte 6039–6041. Restano le trappole nei libri e chi cade in una routine (D703), e R-4.

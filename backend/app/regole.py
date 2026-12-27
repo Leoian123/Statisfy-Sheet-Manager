@@ -550,6 +550,13 @@ LAVORO: dict[str, tuple] = {
                                "Quanto danno vale un punto a una statistica (A10)"),
 }
 
+# D702 (A35): quanto si impara studiando. (seme, minimo, massimo, nome, descrizione)
+STUDIO: dict[str, tuple] = {
+    "studio_grado": (10.0, 0.0, 1e4, "Studio: quanto vale il grado",
+                     "Quanta Comprensione dà ogni grado nell'abilità di cui parla il libro (A35)"),
+    "studio_punti_ora": (1.0, 0.0, 1000.0, "Studio: punti in un'ora",
+                         "Quanti punti di progresso si propongono per un'ora di studio a chi capisce tutto e parte da zero (A35)"),
+}
 
 REGOLE: dict[str, dict] = {
     RAPPORTO_GRADI: {
@@ -661,6 +668,8 @@ REGOLE: dict[str, dict] = {
        for k, (v, mn, mx, nome, descr) in ECONOMIA.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + "."}
        for k, (v, mn, mx, nome, descr) in LAVORO.items()},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + "."}
+       for k, (v, mn, mx, nome, descr) in STUDIO.items()},
 }
 
 

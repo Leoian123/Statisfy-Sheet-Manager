@@ -10,7 +10,7 @@ Le formule del gioco **ancora in prova**, una per voce, da ritoccare qui. Nato i
   (D26): righe di `regola` o voci del catalogo, mai costanti.
 - Chi cambia una formula aggiorna l'esempio, guarda «Se cambia» e aggiunge una riga in fondo.
 - **Nel programma** ci sono A1–A5, A7–A11, A13, A18, A16, A20–A22 (la durabilità, non l'usura), A26, A27, A28, A33 e A34: stanno in
-  `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
+  `backend/app/conti_lavoro.py`, e i loro numeri sono le regole `lavoro_*`. C'è anche A35, in `backend/app/studio.py` con le regole `studio_*`. La scala di A6 è nel catalogo (Qualità), i livelli di A12 nella scala delle
   rarità. Oggi il materiale vale sempre 1 in A7, e gli sconti di A21 non ci sono. Le altre voci non sono nel programma.
 - Fuori da qui: le formule che il programma usa già stanno in [REGOLE/](REGOLE/) e nel catalogo.
 
@@ -560,6 +560,21 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 - Conseguenza da tenere d'occhio: un maestro fa in un giorno dieci volte tanto, quindi anche dieci volte il guadagno (A19).
 - Se cambia: A13, A26 e quanto rende un mestiere.
 
+### A35. Quanto si impara studiando
+
+`Comprensione = INT ÷ 10 + 10 × grado nell'abilità + ciò che danno abilità, talenti e status`
+
+`capito = Comprensione ÷ difficoltà del libro`, al più 1; `nuovo = (grado massimo − grado) ÷ (grado massimo − 1)`, fra 0 e 1
+
+`punti = ore di studio × 1 × capito × nuovo`
+
+- Che contino Intelligenza, grado, talenti e difficoltà è **[A]** (D702); la forma e i numeri sono **[I]**.
+- Esempio: INT 200 e grado II fanno 40. Un libro di difficoltà 40 si capisce tutto, uno da 80 a metà. Se arriva al III, al grado II c'è metà del nuovo:
+  8 ore danno 4 punti sul primo e 2 sul secondo.
+- `nuovo` cala a gradini, a ogni grado, non a ogni punto. Con un libro che insegna solo fino al I resta 1 finché non lo si ha.
+- Con statistiche alte l'Intelligenza pesa molto più del grado: INT 1.000 vale dieci gradi.
+- Se cambia: quanto rende una routine di studio (D381).
+
 ## Punti deboli da guardare quando si rifà la matematica
 
 1. **Il limite può nascondere un difetto.** In A7 la qualità sta dentro il minimo: chi supera il limite di molto perde un
@@ -580,6 +595,7 @@ Sfruttata tutta: Comune 1, Non comune 1,7, Raro 3, Epico 5,2, Unico 9
 
 | Data | Formula | Che cosa è cambiato |
 |---|---|---|
+| 27/12/2026 | A35 | nuova: quanto si impara studiando (D702) |
 | 27/12/2026 | A8, A22, A33, A21 | i pezzi sullo stesso numero sommano la potenza (D701); un pezzo può togliere una parte di un requisito (D700) |
 | 27/12/2026 | A34, A26, A11 | nuova: gli sconti di tempo e fatica (D696); un passaggio costa secondo la forza del pezzo, e un'abilità ha un posto fisso (D697) |
 | 27/12/2026 | A33 | nuova: quanto fa un oggetto quando lo si usa (D694) |
