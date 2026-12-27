@@ -4239,6 +4239,8 @@ Realizza **D708**; usa D6, D13, D645, D697, D705. Revisione `0173`: via `progett
 
 ## D712-T — Il progresso dai lavori
 
+> **Precisata da D713.** La fatica si scrive su ogni passaggio.
+
 Realizza **D712**; usa D66, D88, D381, D541, D644, D696. Nessuna revisione: nessuna tabella e nessun tipo di richiesta nuovi. Formula: ALGORITMI, A17.
 
 - **È la stessa richiesta del progresso delle routine** (`progresso_routine`), con i lavori da cui viene. La scrive `app/progresso_proposto.py`, che la esegue per tutt'e due.
@@ -4255,3 +4257,14 @@ Realizza **D712**; usa D66, D88, D381, D541, D644, D696. Nessuna revisione: ness
 - **Una promessa con i numeri già scritti non cambia**, e nemmeno il posto di un'abilità (D697).
 - **Un PNG non riceve la proposta**: lo cresce il Master.
 - *Test.* `tests/test_crescita_lavoro.py`, `tests/test_maestria.py`.
+
+---
+
+## D713 — La fatica si scrive su ogni passaggio
+
+L'autore (27/12), alla proposta di un campo per segnarla: «Sì, aggiungilo». Precisa D712-T. Revisione `0175`: `passaggio.fatica`.
+
+- **Ogni passaggio dice quanta fatica è costato**, dopo gli sconti di quel momento. È da lì che si conta quanto insegna un lavoro (D712).
+- **I passaggi di prima restano vuoti** (D59): se il loro lavoro è ancora aperto, contano con i mezzi e il grado di quando finisce, come prima.
+- **Il bottone** non ha passaggi: conta la fatica di uno solo, di quel momento.
+- *Test.* `tests/test_crescita_lavoro.py`.

@@ -1816,6 +1816,7 @@ Tabelle: `abilita`, `abilita_compatibilita`, `abilita_dato`, `abilita_genitore`,
 | `critico` | BOOLEAN | no | 0 |  |
 | `secondi` | INTEGER | no |  |  |
 | `ora_gioco` | INTEGER | sì |  |  |
+| `fatica` | FLOAT | sì |  |  |
 
 - INDEX `ix_passaggio_lavoro_pezzo_id`: `lavoro_pezzo_id`
 

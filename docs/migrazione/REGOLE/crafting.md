@@ -112,6 +112,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - Si impara secondo la **fatica** che ci si mette: quasi tutto va alla promessa, un poco al mestiere (D712, A17). — test: `test_crescita_lavoro.py::test_a_promise_gives_most_to_itself_and_less_and_less`
 - Il programma propone i punti e il Master li dà. Per ogni personaggio c'è **una sola richiesta aperta**, a cui si aggiungono i lavori finiti (D66, D712). — test: `test_crescita_lavoro.py::test_a_work_proposes_what_it_taught_and_the_master_gives_it`, `test_crescita_lavoro.py::test_works_gather_in_one_request_until_the_master_decides`
 - Una promessa **si esaurisce**: più la si padroneggia meno insegna, e al X niente, nemmeno al mestiere. Una promessa diversa insegna di nuovo tutto (D666, D712). — test: `test_crescita_lavoro.py::test_a_promise_runs_dry_and_a_new_one_teaches_again`
+- Conta la fatica **pagata a ogni passaggio**, con gli attrezzi e il grado di allora: posarli prima di finire non insegna di più (D713). — test: `test_crescita_lavoro.py::test_what_was_spent_counts_whatever_changes_later`
 - Ciò che attende il Master conta come già imparato (D712-T). — test: `test_crescita_lavoro.py::test_waiting_for_the_master_does_not_teach_more`
 - La prima volta che una promessa riesce a mano, il **mestiere** impara di più (D712). — test: `test_crescita_lavoro.py::test_works_gather_in_one_request_until_the_master_decides`
 - Anche un pezzo che si rompe insegna; se quella promessa non è mai riuscita, impara solo il mestiere (D712, D712-T). — test: `test_crescita_lavoro.py::test_a_piece_that_breaks_teaches_the_trade_but_no_promise_never_mastered`
@@ -120,7 +121,6 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 
 ## Non deciso
 
-- **Se la fatica di ogni passaggio si scrive** quando la si spende. Oggi si conta a lavoro finito, con i mezzi di quel momento (D712-T).
 - **Se tentare basta** per avere un grado in una promessa. Oggi bisogna riuscirci (D712-T).
 - **Se si può insegnare un pezzo solo**, senza la ricetta intera. Oggi con un'offerta passa solo la ricetta di un progetto (D691-T).
 - **Chi fissa i numeri di una ricetta scritta dal Master.** Oggi il primo che preme il bottone; poi ogni copia è uguale (D688-T).

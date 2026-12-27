@@ -707,7 +707,7 @@ def _un_passaggio(db: Session, lavoro: Lavoro, q: _Quadro, p: dict, t: LavoroPez
     risultato = C.fisso(m) + dado - malus
     punti, critico = C.punti(risultato - difficolta)
     x = Passaggio(lavoro_pezzo_id=t.id, maestria=m, dado=dado, malus=malus, risultato=risultato, difficolta=difficolta,
-                  punti=punti, critico=critico, secondi=durata, ora_gioco=_ora(db, chi))
+                  punti=punti, critico=critico, secondi=durata, ora_gioco=_ora(db, chi), fatica=costa)
     db.add(x)
     t.punti += punti
     t.sotto_zero = t.sotto_zero or t.punti < 0
@@ -1068,16 +1068,20 @@ def _insegna(db: Session, lavoro: Lavoro, q: _Quadro, righe: list[dict], note: l
 
 
 def _sforzi(db: Session, lavoro: Lavoro, q: _Quadro) -> list[tuple[Portatore, dict, int, float]]:
-    """[(chi, pezzo, passaggi, fatica)] di ogni tentativo fatto con le mani, riuscito o perso. La fatica si conta con i mezzi e il
-    grado di adesso: il lavoro non scrive quella di ogni passaggio."""
-    fatti = dict(db.execute(select(Passaggio.lavoro_pezzo_id, func.count())
+    """[(chi, pezzo, passaggi, fatica)] di ogni tentativo fatto con le mani, riuscito o perso. La fatica è quella pagata a ogni
+    passaggio (D713); uno di prima, che non la dice, conta con i mezzi e il grado di adesso."""
+    fatti = {i: x for i, *x in db.execute(select(Passaggio.lavoro_pezzo_id, func.count(), func.count(Passaggio.fatica),
+                                                 func.coalesce(func.sum(Passaggio.fatica), 0.0))
                             .join(LavoroPezzo, LavoroPezzo.id == Passaggio.lavoro_pezzo_id)
-                            .where(LavoroPezzo.lavoro_id == lavoro.id).group_by(Passaggio.lavoro_pezzo_id)).all())
+                            .where(LavoroPezzo.lavoro_id == lavoro.id).group_by(Passaggio.lavoro_pezzo_id))}
     out = []
     for pid, tt in _tentativi(db, lavoro).items():
         for t in (t for t in tt if t.id in fatti):
             chi, p = chi_fa(db, lavoro, t), q.pezzo(pid)
-            out.append((chi, p, fatti[t.id], fatti[t.id] * _sforzo(db, chi, p, q, MZ.di(db, chi, p, q.luogo))[0]))
+            volte, scritte, fatica = fatti[t.id]
+            if volte > scritte:
+                fatica += (volte - scritte) * _sforzo(db, chi, p, q, MZ.di(db, chi, p, q.luogo))[0]
+            out.append((chi, p, volte, fatica))
     return out
 
 

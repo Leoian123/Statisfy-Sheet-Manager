@@ -1851,7 +1851,8 @@ class LavoroForza(Base):
 class Passaggio(Base):
     """**Un tiro su un pezzo** (D646): `maestria` e `dado` fanno il `risultato`, già tolto il `malus` di stanchezza; contro la
     `difficolta` dà o toglie `punti`. `secondi` = quanto è durato, notti comprese; `ora_gioco` = quando è finito, per chi
-    lo ha fatto. Solo aggiunte: è la storia del lavoro (D263)."""
+    lo ha fatto. `fatica` = quanta ne è costata, dopo gli sconti di allora (D713, revisione 0175); vuota nei passaggi di prima. Solo
+    aggiunte: è la storia del lavoro (D263)."""
     __tablename__ = "passaggio"
     __table_args__ = ({"sqlite_autoincrement": True},)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1865,6 +1866,7 @@ class Passaggio(Base):
     critico: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     secondi: Mapped[int] = mapped_column(Integer, nullable=False)
     ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    fatica: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class OggettoIstanza(Base):

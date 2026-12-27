@@ -5,7 +5,7 @@ from app import conti_lavoro as C, progresso_proposto as PP, studio
 from app.db import SessionLocal
 from app.models import Passaggio, Pezzo, PgAbilita, Ticket
 from app.rules import regola
-from test_lavoro import CAT, FORZA, LAV, banco, caso, fa, finito, gradino  # noqa: F401 (le fixture)
+from test_lavoro import CAT, FORZA, LAV, _pezzo_9001, banco, caso, fa, finito, gradino  # noqa: F401 (le fixture)
 from test_ricette import insegna, sa, suo
 
 
@@ -166,6 +166,60 @@ def test_a_piece_that_breaks_teaches_the_trade_but_no_promise_never_mastered(cli
     banco.azione(lav, "concludi")
     promessa, mestiere = righe(banco, buona)
     assert righe(banco, rotta)[0] is None and mestiere["usi"] > promessa["usi"]
+
+
+def test_what_was_spent_counts_whatever_changes_later(client, master, banco, caso):
+    """D713: chi fatica meno mentre lavora impara meno, anche se prima di finire posa gli attrezzi."""
+    p = banco.pezzo()
+    x = finito(banco, caso, banco.progetto(p), p)
+    with SessionLocal() as db:
+        tiri = db.query(Passaggio).all()
+        assert [t.fatica for t in tiri] == [pytest.approx(fatica(1))] * len(tiri)
+        for t in tiri:
+            t.fatica = fatica(1) / 4  # come con attrezzi che poi ha posato
+        db.commit()
+    banco.azione(x["id"], "concludi")
+    promessa, _ = righe(banco, p)
+    assert promessa["usi"] == len(tiri)
+    assert promessa["punti"] == pytest.approx(C.insegna(fatica(len(tiri)) / 4, 1, True)[0], abs=0.02)
+
+
+def test_an_old_pass_counts_with_what_one_has_now(client, master, banco, caso):
+    p = banco.pezzo()
+    x = finito(banco, caso, banco.progetto(p), p)
+    with SessionLocal() as db:
+        db.query(Passaggio).first().fatica = None
+        db.commit()
+    banco.azione(x["id"], "concludi")
+    promessa, _ = righe(banco, p)
+    assert promessa["punti"] == pytest.approx(C.insegna(fatica(promessa["usi"]), 1, True)[0], abs=0.02)
+
+
+def test_revision_0175_forward_and_back(tmp_path):
+    from alembic import command
+    from sqlalchemy import create_engine, inspect, text
+    from migrations import runner
+    url = f"sqlite:///{(tmp_path / 'r.db').as_posix()}"
+    runner.prepara(url)
+    eng = create_engine(url)
+    _pezzo_9001(eng)
+    with eng.begin() as c:
+        for q in ("INSERT INTO portatore (id, tipo) VALUES (1, 'pg')",
+                  "INSERT INTO voce (id, tipo, nome, nome_norm) VALUES (9004, 'progetto', 'Spada', 'spada')",
+                  "INSERT INTO progetto (voce_id) VALUES (9004)",
+                  "INSERT INTO lavoro (id, portatore_id, progetto_id, created_at) VALUES (1, 1, 9004, '2026-12-27')",
+                  "INSERT INTO lavoro_pezzo (id, lavoro_id, pezzo_id) VALUES (1, 1, 9001)"):
+            c.execute(text(q))
+        c.execute(text("INSERT INTO passaggio (id, lavoro_pezzo_id, maestria, dado, risultato, difficolta, punti, secondi, fatica) "
+                       "VALUES (7, 1, 1, 1, 1, 1, 1, 60, 4)"))
+    for verso, rev, c_e in (("downgrade", "0174", False), ("upgrade", "0175", True)):
+        with eng.connect() as c:
+            getattr(command, verso)(runner._config(c), rev)
+            c.commit()
+        assert ("fatica" in {x["name"] for x in inspect(eng).get_columns("passaggio")}) is c_e
+    with eng.connect() as c:
+        assert tuple(c.execute(text("SELECT id, secondi, fatica FROM passaggio")).one()) == (7, 60, None)
+    eng.dispose()
 
 
 def test_the_button_teaches_like_a_single_pass(client, master, banco):
