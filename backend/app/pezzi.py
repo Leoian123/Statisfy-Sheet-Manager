@@ -8,7 +8,7 @@ Un progetto mette insieme dei pezzi su un oggetto di base e sceglie l'ambizione.
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Callable
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
@@ -493,14 +493,41 @@ def modifica_progetto(db: Session, progetto_id: int, **campi) -> Progetto:
     return r
 
 
-def semina(db: Session, dati: dict) -> None:
-    """I pezzi e i progetti d'esempio di un DB nuovo (`app/seme/lavoro.json`), che indicano ogni voce per nome. Passano dagli
-    stessi controlli di quelli scritti a mano; un nome che il catalogo non ha, o che ne indica due, ferma il seed."""
+def voci_indicate(dati: dict) -> set[tuple[str, str, str]]:
+    """Le voci che i pezzi e i progetti d'esempio indicano, tranne i pezzi: (tipo, sottotipo, nome)."""
+    out: set[tuple[str, str, str]] = set()
+    for d in dati["pezzi"]:
+        out |= {("abilita", "skill", x) for x in (d["abilita"], *d["ausiliarie"])}
+        out |= {("statistica", "", d["statistica"]), ("abilita", "passiva", d["difetto"])}
+        out |= {("abilita", "passiva", e["abilita"]) for e in d["effetti"] if e.get("abilita")}
+        out |= {("statistica", "", e["statistica"]) for e in d["effetti"] if e.get("statistica")}
+    for d in dati["progetti"]:
+        out |= {("oggetto", "", d["oggetto"]), ("rarita", "", d["rarita"])} | {("statistica", "", k) for k in d["requisiti"]}
+    out |= {("oggetto", "", k) for d in (*dati["pezzi"], *dati["progetti"]) for k in d["materiali"]}
+    return {k for k in out if k[2] is not None}  # un progetto senza base, un pezzo senza difetto tipico
+
+
+def semina(db: Session, dati: dict, trova: Callable[[str, str | None, str], list[int]] | None = None) -> list[dict]:
+    """I pezzi e i progetti d'esempio (`app/seme/lavoro.json`), che indicano ogni voce per nome. Passano dagli stessi
+    controlli di quelli scritti a mano; un nome che il catalogo non ha, o che ne indica due, ferma tutto. Con `trova`
+    (app/esempi_lavoro.py) il DB c'è già: valgono anche gli alias, e ciò che c'è resta com'è. Rende che cosa ha fatto."""
+    fatti: list[dict] = []
+
+    def cerca(tipo: str, nome: str, sottotipi: tuple[str, ...]) -> list[int]:
+        if trova is not None and tipo not in ("pezzo", "progetto"):  # i pezzi nati qui l'indice non li conosce
+            return [i for s in (sottotipi or ("",)) for i in trova(tipo, s, nome)]
+        return list(db.scalars(select(Voce.id).where(Voce.tipo == tipo, Voce.nome_norm == catalogo.norm(nome),
+                                                     *([Voce.sottotipo.in_(sottotipi)] if sottotipi else []))))
+
+    def c_e_gia(tipo: str, nome: str) -> bool:
+        gia = trova is not None and bool(cerca(tipo, nome, ()) or trova(tipo, "", nome))
+        fatti.append({"tipo": tipo, "nome": nome, "esito": "salta" if gia else "crea", "cambia": [], "errori": []})
+        return gia
+
     def id_di(tipo: str, nome: str | None, *sottotipi: str) -> int | None:
         if nome is None:
             return None
-        ids = list(db.scalars(select(Voce.id).where(Voce.tipo == tipo, Voce.nome == nome,
-                                                    *([Voce.sottotipo.in_(sottotipi)] if sottotipi else []))))
+        ids = cerca(tipo, nome, sottotipi) or (trova(tipo, "", nome) if trova is not None else [])
         if len(ids) != 1:
             raise RuntimeError(f"Il file del lavoro indica {tipo} «{nome}», e nel catalogo ce ne sono {len(ids)}.")
         return ids[0]
@@ -508,6 +535,8 @@ def semina(db: Session, dati: dict) -> None:
     def materiali(d: dict) -> list[dict]:
         return [{"oggetto_id": id_di("oggetto", k), "quantita": q} for k, q in d["materiali"].items()]
     for d in dati["pezzi"]:
+        if c_e_gia("pezzo", d["nome"]):
+            continue
         crea_pezzo(db, d["nome"], descrizione=d["descrizione"], abilita_id=id_di("abilita", d["abilita"], "skill"),
                    statistica_id=id_di("statistica", d["statistica"]),
                    ausiliarie=[id_di("abilita", x, "skill") for x in d["ausiliarie"]],
@@ -516,10 +545,13 @@ def semina(db: Session, dati: dict) -> None:
                              "abilita_id": id_di("abilita", e.get("abilita"), "passiva", "attiva"), "valore": e.get("valore")}
                             for e in d["effetti"]], materiali=materiali(d))
     for d in dati["progetti"]:
+        if c_e_gia("progetto", d["nome"]):
+            continue
         crea_progetto(db, d["nome"], descrizione=d["descrizione"], oggetto_id=id_di("oggetto", d["oggetto"]),
                       rarita_id=id_di("rarita", d["rarita"]), quanti=d["quanti"], pezzi=[id_di("pezzo", x) for x in d["pezzi"]],
                       requisiti=[{"statistica_id": id_di("statistica", k), "valore": v} for k, v in d["requisiti"].items()],
                       materiali=materiali(d))
+    return fatti
 
 
 def aggiungi_compatibilita(db: Session, abilita_id: int, righe: list[dict]) -> None:

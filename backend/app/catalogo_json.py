@@ -1198,10 +1198,12 @@ def _differenze(prima: dict | None, dopo: dict | None) -> list[str]:
 
 
 def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = False,
-            master_id: int | None = None, con_id: bool = False) -> dict:
+            master_id: int | None = None, con_id: bool = False,
+            poi: Callable[[_Importa], None] | None = None) -> dict:
     """Prova a secco (`applica` falso: nulla resta scritto) o applicazione in una transazione sola. Con un errore
     anche in una sola voce l'applicazione non scrive nulla: il rapporto dice dove correggere il file. `con_id` (D467,
-    solo per il seed di un DB nuovo): le voci che nascono prendono l'id che hanno nel file."""
+    solo per il seed di un DB nuovo): le voci che nascono prendono l'id che hanno nel file. `poi`: che cosa scrivere
+    dopo le voci, nella stessa transazione e con lo stesso rapporto (app/esempi_lavoro.py)."""
     imp = _Importa(db, dati, modo, master_id, con_id)
     try:
         # Il driver di SQLite apre la transazione solo alla prima scrittura: un SAVEPOINT arrivato prima ne aprirebbe
@@ -1211,6 +1213,8 @@ def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = F
         db.execute(update(r).where(r.c.chiave.is_(None)).values(valore=r.c.valore))
         with oggetti.se_cambiano_le_monete(db):  # il file può spostare le categorie degli oggetti
             imp.esegui()
+        if poi is not None:
+            poi(imp)
         rapporto = imp.rapporto(False)
         if applica and not rapporto["errori"]:
             db.commit()

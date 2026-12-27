@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6035: il prossimo comincia da 6036), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6038: il prossimo comincia da 6039), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -146,6 +146,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6026–6029 | 4 | La maestria in una promessa (6026–6029) | [6026_la_maestria_in_una_promessa.md](6026_la_maestria_in_una_promessa.md) |
 | 6030–6032 | 3 | Il manuale che finisce (D699) (6030–6032) | [6030_il_manuale_che_finisce.md](6030_il_manuale_che_finisce.md) |
 | 6033–6035 | 3 | I contenuti di partenza del crafting (6033–6035) | [6033_i_contenuti_di_partenza.md](6033_i_contenuti_di_partenza.md) |
+| 6036–6038 | 3 | Gli esempi del crafting in un gioco che c'è già (6036–6038) | [6036_gli_esempi_in_un_gioco_che_c_e_gia.md](6036_gli_esempi_in_un_gioco_che_c_e_gia.md) |
 
 ## I blocchi scritti solo nei file di passo
 

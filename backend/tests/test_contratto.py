@@ -14,7 +14,7 @@ SENZA_MODELLO = {
     "POST /api/catalogo/voci", "GET /api/catalogo/voci/tipi", "GET /api/catalogo/etichette/portate/{voce_id}",
     "PUT /api/catalogo/etichette/portate/{voce_id}",
     # un file del catalogo: la sua forma la dice il formato d'importazione (REGOLE/import_export.md)
-    "GET /api/catalogo/export", "POST /api/catalogo/import",
+    "GET /api/catalogo/export", "POST /api/catalogo/import", "POST /api/catalogo/esempi-lavoro",
 }
 
 

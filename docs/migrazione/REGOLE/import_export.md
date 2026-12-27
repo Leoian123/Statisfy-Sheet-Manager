@@ -26,6 +26,11 @@ Fuori da questo file: che cos'è un abbozzo e come si completa → D6 e la vista
 - Poi il Master conferma e l'import si applica in una transazione sola. Se anche una sola voce ha un errore non si scrive nulla: si corregge il file e si riprova (D355). — test: `test_d355.py::test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione`
 - Un errore resta nella sua voce: le altre si provano lo stesso e il rapporto le dice tutte (D355). — test: `test_d355.py::test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione`
 
+## Gli esempi del crafting
+
+- Un pulsante carica in un gioco che c'è già i mestieri, i materiali, i pezzi e i progetti d'esempio che gli mancano, con la stessa prova a secco (scelte 6036–6038). — test: `test_esempi_lavoro.py::test_the_dry_run_writes_nothing_and_the_loading_gives_everything_back`
+- Se al gioco manca una statistica, una rarità, una categoria o uno slot che gli esempi usano, non si scrive nulla: il Master aggiunge quel nome fra gli altri nomi della sua voce (scelta 6038). — test: `test_esempi_lavoro.py::test_a_statistic_with_another_name_is_not_born_again`
+
 ## Nomi, alias e abbozzi
 
 - Un nome si cerca fra i nomi e gli alias delle voci di quel tipo, senza maiuscole né accenti (D6). — test: `test_d355.py::test_un_alias_vale_come_il_nome`

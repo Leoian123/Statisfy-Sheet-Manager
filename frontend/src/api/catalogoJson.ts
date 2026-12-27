@@ -33,15 +33,22 @@ export interface Rapporto {
 /** Il file dell'export, così com'è (lo si scarica senza leggerlo). */
 export type FileCatalogo = Record<string, unknown>;
 
-async function importa(file: File, modo: Modo, applica: boolean): Promise<Rapporto> {
+function importa(file: File, modo: Modo, applica: boolean): Promise<Rapporto> {
   const form = new FormData();
   form.append("file", file);
   form.append("modo", modo);
+  return manda("/api/catalogo/import", form, applica);
+}
+
+/** Gli esempi del crafting che il gioco non ha: niente file, li conosce il server. Ciò che c'è resta com'è. */
+const esempiLavoro = (applica: boolean) => manda("/api/catalogo/esempi-lavoro", new FormData(), applica);
+
+async function manda(rotta: string, form: FormData, applica: boolean): Promise<Rapporto> {
   form.append("applica", applica ? "true" : "false");
   const token = getToken();
   let res: Response;
   try {
-    res = await fetch("/api/catalogo/import", { method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    res = await fetch(rotta, { method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   } catch {
     throw new ApiError(0, "Server non raggiungibile. Controlla che il backend sia avviato.");
   }
@@ -57,4 +64,5 @@ async function importa(file: File, modo: Modo, applica: boolean): Promise<Rappor
 export const catalogoJsonApi = {
   esporta: () => request<FileCatalogo>("GET", "/catalogo/export"),
   importa,
+  esempiLavoro,
 };

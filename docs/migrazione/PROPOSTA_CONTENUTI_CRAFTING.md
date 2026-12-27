@@ -1,6 +1,6 @@
 # I primi contenuti del crafting (26/12, rifatti il 27/12)
 
-Stato: **sono gli esempi con cui nasce un gioco nuovo** (27/12): `backend/app/seme/catalogo.json` e `backend/app/seme/lavoro.json`. Sono solo esempi: il catalogo resta
+Stato: **sono gli esempi con cui nasce un gioco nuovo** (27/12), e un gioco che c'è già li carica da Import/Export: `backend/app/seme/catalogo.json` e `backend/app/seme/lavoro.json`. Sono solo esempi: il catalogo resta
 aperto (D692) e il Master cambia tutto. Un gioco che esiste già non li riceve. Le regole sono in
 [REGOLE/crafting.md](REGOLE/crafting.md), le formule in [ALGORITMI.md](ALGORITMI.md). Tutti i numeri sono valori di partenza (D26).
 

@@ -18,7 +18,6 @@ export function ImportExport() {
   const [file, setFile] = useState<File | null>(null);
   const [modo, setModo] = useState<Modo>("aggiorna");
   const [rapporto, setRapporto] = useState<Rapporto | null>(null);
-  const [tutte, setTutte] = useState(false);
 
   async function scarica() {
     setBusy(true);
@@ -73,8 +72,6 @@ export function ImportExport() {
     }
   }
 
-  const lista = rapporto ? righe(rapporto, tutte) : [];
-  const bloccato = !rapporto || rapporto.applicato || rapporto.contatori.errori > 0 || testoApplica(rapporto) === "Niente da applicare";
   return (
     <div className="ie-pagina">
       <Win title="Esporta">
@@ -99,41 +96,82 @@ export function ImportExport() {
         </div>
         <InlineError message={errore} />
         {busy && !rapporto && file && <p className="small muted">Prova a secco in corso…</p>}
-        {rapporto && (
-          <div className="ie-anteprima">
-            <p className="small">
-              {rapporto.applicato ? <strong>Applicato.</strong> : <strong>Prova a secco: non è stato scritto nulla.</strong>}
-            </p>
-            <ul className="ie-conti" aria-label="Riepilogo">
-              {contatori(rapporto).map((c) => (
-                <li key={c.chiave} className={`chip${c.grave ? " ie-grave" : ""}`}>{c.n} {c.testo}</li>
-              ))}
-            </ul>
-            {rapporto.errori.length > 0 && (
-              <p className="small ie-grave" title={rapporto.errori.join("\n")}>Correggi il file e ricaricalo: con un errore non si scrive nulla.</p>
-            )}
-            <label className="small ie-tutte">
-              <input type="checkbox" checked={tutte} onChange={(e) => setTutte(e.target.checked)} /> Mostra anche le voci uguali
-            </label>
-            {lista.length > 0 ? (
-              <ul className="ie-righe scroll-y" aria-label="Voci del file">
-                {lista.map((r) => (
-                  <li key={r.chiave} className={`ie-riga ie-${r.esito}`}>
-                    <span className="ie-esito">{r.etichetta}</span>
-                    <span className="ie-testo">{r.testo}{r.tip && <span className="xs muted" style={{ display: "block", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.tip}</span>}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="small muted">Nessuna differenza con il catalogo.</p>}
-            <div className="ie-azioni">
-              <button type="button" className="btn primary" disabled={busy || bloccato} onClick={applica}>
-                {rapporto.applicato ? "Applicato" : testoApplica(rapporto)}
-              </button>
-            </div>
-          </div>
-        )}
+        {rapporto && <Anteprima rapporto={rapporto} busy={busy} onApplica={applica} />}
         <p className="hint">Prima si vede la prova a secco; nulla cambia finché non confermi. Le voci indicate che non ci sono nascono come abbozzi, da completare. PG, PNG, istanze e scontri non si toccano.</p>
       </Win>
+      <EsempiLavoro />
+    </div>
+  );
+}
+
+/** Gli esempi del crafting in un gioco che c'è già: prima si vede che cosa manca, poi si conferma. */
+function EsempiLavoro() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [rapporto, setRapporto] = useState<Rapporto | null>(null);
+
+  async function manda(applica: boolean) {
+    setBusy(true);
+    setErrore(null);
+    try {
+      const r = await catalogoJsonApi.esempiLavoro(applica);
+      setRapporto(r);
+      if (r.applicato) toast("CATALOGO", [`Esempi caricati: ${r.contatori.crea} voci nuove.`], { gold: true });
+      else if (applica) setErrore("Qualcosa non torna: non è stato scritto nulla.");
+    } catch (e) {
+      setErrore(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Win title="Esempi di crafting">
+      <p className="small muted">Mestieri, materiali, pezzi, progetti e difetti pronti, da usare o da cambiare. Entra solo ciò che manca: le voci che hai già restano come sono.</p>
+      <button type="button" className="btn" disabled={busy} onClick={() => manda(false)}>Guarda che cosa manca</button>
+      <InlineError message={errore} />
+      {rapporto && <Anteprima rapporto={rapporto} busy={busy} rimedio="Con un errore non si scrive nulla: sistemalo nel catalogo e riprova."
+                              onApplica={async () => { if (await conferma(`${testoApplica(rapporto)} nel catalogo? Le voci si scrivono tutte insieme.`)) await manda(true); }} />}
+    </Win>
+  );
+}
+
+function Anteprima({ rapporto, busy, onApplica, rimedio = "Correggi il file e ricaricalo: con un errore non si scrive nulla." }: {
+  rapporto: Rapporto; busy: boolean; onApplica: () => void; rimedio?: string;
+}) {
+  const [tutte, setTutte] = useState(false);
+  const lista = righe(rapporto, tutte);
+  const bloccato = rapporto.applicato || rapporto.contatori.errori > 0 || testoApplica(rapporto) === "Niente da applicare";
+  return (
+    <div className="ie-anteprima">
+      <p className="small">
+        {rapporto.applicato ? <strong>Applicato.</strong> : <strong>Prova a secco: non è stato scritto nulla.</strong>}
+      </p>
+      <ul className="ie-conti" aria-label="Riepilogo">
+        {contatori(rapporto).map((c) => (
+          <li key={c.chiave} className={`chip${c.grave ? " ie-grave" : ""}`}>{c.n} {c.testo}</li>
+        ))}
+      </ul>
+      {rapporto.errori.length > 0 && <p className="small ie-grave" title={rapporto.errori.join("\n")}>{rimedio}</p>}
+      <label className="small ie-tutte">
+        <input type="checkbox" checked={tutte} onChange={(e) => setTutte(e.target.checked)} /> Mostra anche le voci uguali
+      </label>
+      {lista.length > 0 ? (
+        <ul className="ie-righe scroll-y" aria-label="Voci del file">
+          {lista.map((r) => (
+            <li key={r.chiave} className={`ie-riga ie-${r.esito}`}>
+              <span className="ie-esito">{r.etichetta}</span>
+              <span className="ie-testo">{r.testo}{r.tip && <span className="xs muted" style={{ display: "block", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.tip}</span>}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="small muted">Nessuna differenza con il catalogo.</p>}
+      <div className="ie-azioni">
+        <button type="button" className="btn primary" disabled={busy || bloccato} onClick={onApplica}>
+          {rapporto.applicato ? "Applicato" : testoApplica(rapporto)}
+        </button>
+      </div>
     </div>
   );
 }
