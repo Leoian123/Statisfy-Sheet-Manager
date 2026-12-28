@@ -32,13 +32,13 @@ scontri per riga, sulle rotte vere. Tutti vinti.
 
 ## Limiti del programma trovati
 
-Corretto dopo, il 28/12, solo il primo (scelte 6131–6132); gli altri restano.
+Corretti dopo, il 28/12, i primi due (scelte 6131–6132, D725); gli altri restano.
 
 1. *(Corretto il 28/12.)* **L'etichetta della specie non arrivava nello scontro** quando il mostro entra dal catalogo: `creature_da_righe`
    (`backend/app/portatore_motore.py:176`) non la scriveva. La Mazza Benedetta non dava il +10% contro i non morti, nemmeno contro
    il Custode d'ossa del seme.
-2. **La portata non fa nulla**: «mischia» e «distanza» si scrivono e si leggono, ma il motore non le confronta con la posizione.
-   Una spada colpisce anche chi è lontano.
+2. *(Corretto il 28/12, D725: chi è fuori portata è segnato, e decide il Master.)* **La portata non faceva nulla**: il motore non
+   la confrontava con la posizione, e una spada colpiva anche chi è lontano senza dirlo.
 3. **Le munizioni non esistono come pezzo**: un uso consuma solo la propria copia, quindi la balestra non consuma dardi.
 4. **«Res. veleni» e «Res. elementi» della scheda** non riducono nessun danno.
 5. **Tre risposte del server non seguono il loro modello**: lo status messo dall'uso di un oggetto

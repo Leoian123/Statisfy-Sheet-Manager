@@ -182,6 +182,7 @@ class Ctx:
         self.fired: set = set()
         self.depth = 0
         self.hit: dict[str, bool] = {}
+        self.lontani: set[tuple[str, str]] = set()  # D725: (chi agisce, chi riceve) già detti fuori portata
         # 5961: chi era già a terra quando l'azione è cominciata: sceglierlo si rifiuta. Chi cade dopo no
         self.gia_a_terra: set[str] = set()
         self.last_damage = 0.0
@@ -2271,6 +2272,18 @@ def bersagli_possibili(s: dict, src: dict, eff) -> list[dict]:
     return pool
 
 
+def fuori_portata(src: dict, tgt: dict, eff) -> bool:
+    """D725: un effetto in mischia arriva solo se chi agisce e chi lo riceve sono tutti e due in «Mischia»; «distanza»
+    e «a vista» arrivano ovunque. Avvisa e basta: non toglie nessuno dai bersagli e non cambia l'esito."""
+    return (eff.bersaglio.portata == "mischia" and src["id"] != tgt["id"]
+            and any((c.get("posizione") or DISTANZE[0]) != DISTANZE[0] for c in (src, tgt)))
+
+
+def bersagli_fuori_portata(s: dict, src: dict, eff) -> list[dict]:
+    """Fra chi l'effetto può scegliere adesso (`bersagli_possibili`), chi è fuori portata (D725)."""
+    return [c for c in bersagli_possibili(s, src, eff) if fuori_portata(src, c, eff)]
+
+
 def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list[dict]:
     s = ctx.s
     b = eff.bersaglio
@@ -2447,6 +2460,10 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
             if prob < 100 and not ctx.check(f"proc:{tk}", f"Probabilità {fmt(prob)}%", prob):
                 ctx.step(f"{tgt['nome']}: l'effetto non scatta")
                 continue
+            if fuori_portata(src, tgt, eff) and (src["id"], tgt["id"]) not in ctx.lontani:  # D725: una riga a testa
+                ctx.lontani.add((src["id"], tgt["id"]))
+                ctx.log(f"Fuori portata: {src['nome']} ({src.get('posizione') or DISTANZE[0]}) → "
+                        f"{tgt['nome']} ({tgt.get('posizione') or DISTANZE[0]}).", "azione")
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
                     soglia = soglia_colpire(stat(src, "precisione", ctx.s, ctx.valori_di(src)),  # D410, D502
@@ -2791,8 +2808,8 @@ def new_id(s: dict, prefix: str) -> str:
 def basic_attack(arma: list, tipo: str = "fisico", nome: str = "Attacco") -> dict:
     lo, hi = (arma + [arma[0]])[:2] if arma else arma_predefinita()
     m = {"tipo": "attacco", "azione": "principale", "etichette": ["Arma"],
-         "effetti": [{"azione": {"op": "danno"}, "formula": {"base": "intervallo", "min": lo, "max": hi,
-                                                            "molt": "moltFis", "tipo": tipo}}]}
+         "effetti": [{"azione": {"op": "danno"}, "bersaglio": {"portata": "mischia"},
+                      "formula": {"base": "intervallo", "min": lo, "max": hi, "molt": "moltFis", "tipo": tipo}}]}
     return {"nome": nome, "grado": 1, "efficacia": 1, "mech": m, "base": True}
 
 
@@ -4062,6 +4079,8 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
                         # D224: chi può scegliere adesso, lo dice il nucleo (dal primo effetto, come `bersaglio`; «se» non sceglie)
                         "bersagli": ([x["id"] for x in bersagli_possibili(state, state["combattenti"][cid], m.effetti[0])]
                                      if m.effetti and m.tipo != "passiva" and m.effetti[0].bersaglio.lato != "se" else []),
+                        "fuori_portata": ([x["id"] for x in bersagli_fuori_portata(state, state["combattenti"][cid], m.effetti[0])]
+                                          if m.effetti and m.tipo != "passiva" else []),  # D725
                         "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
                         "testo": bool(ab.get("testo")),
                         # D506: l'uso di un oggetto (il comando «Oggetti» dello scontro)

@@ -933,7 +933,8 @@ def targets(sid: int, data: TargetsIn, user: User = Depends(current_user), db: S
     cb = state["combattenti"][data.attore]
     m = E.mech_of(next(a for a in cb["abilita"] if E.kid(a) == chiave))
     sceglie = m.effetti and m.effetti[0].bersaglio.lato != "se"  # «se» non sceglie: va su chi lancia
-    return {"bersagli": [c["id"] for c in E.bersagli_possibili(state, cb, m.effetti[0])] if sceglie else []}
+    return {"bersagli": [c["id"] for c in E.bersagli_possibili(state, cb, m.effetti[0])] if sceglie else [],
+            "fuori_portata": [c["id"] for c in E.bersagli_fuori_portata(state, cb, m.effetti[0])] if sceglie else []}
 
 
 @router.post("/{sid}/anteprima", responses=RISP.forma(RISP.BattlePreview))

@@ -7821,3 +7821,14 @@ L'autore (28/12), alle quattro proposte: «Sì, tutte e quattro». Precisa D299,
 - **Un luogo può produrre e cercare**, non solo un regno: una miniera, un bosco. Vale per ciò che si raccoglie e per il prezzo. Un luogo senza niente di scritto fa come il suo regno. Il tesoro resta fuori.
 - **Ciò che si sa di un materiale si mette in un'offerta**, come una ricetta (D691): regalato o a un prezzo, senza l'ok del Master. Chi accetta legge le stesse righe che legge chi offre, che le sa ancora. Ciò che passa così è vero; per mentire c'è il racconto (D591).
 - **Non si fanno**: tempra e peso di una lega, l'indizio «troppo molle», la misura della forbice. Le righe e la difficoltà delle promesse (D705, D708) fanno già il loro lavoro.
+
+---
+
+## D725 — Un colpo in mischia vale fra due che sono in «Mischia»
+
+L'autore (28/12): «Correggi anche la portata», poi due risposte: chi è fuori portata si avvisa e decide il Master; la mischia vale solo in mischia. Segue D10 e D30. Non è la portata di D192 e D212, che riguarda ciò che un'abilità mantiene.
+
+- **Un effetto in mischia arriva se chi agisce e chi lo riceve sono tutti e due in «Mischia».** Chi è a media o lunga distanza, elevato o coperto è fuori portata.
+- **«Distanza» e «a vista» arrivano ovunque.**
+- **Il sistema avvisa e non vieta**: segna chi è fuori portata e lo scrive nel registro. Il colpo si può fare, con gli stessi numeri; se vale lo dice il Master.
+- **Vietare il colpo resta fuori**: chiederebbe prima una regola su come ci si avvicina e quanto costa.

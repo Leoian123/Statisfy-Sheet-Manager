@@ -94,18 +94,20 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const abImp = useMemo(() => (cmd === "improvvisa" && imp ? ({ bersaglio: imp.mech.effetti[0]?.bersaglio } as unknown as CombatAbility) : null), [cmd, imp]);
   const abT = ab ?? abImp;
   // D224: chi si può scegliere lo dice il motore; per l'improvvisato lo si chiede al server a ogni cambio
-  const [impPool, setImpPool] = useState<{ per: string; ids: string[] }>({ per: "", ids: [] });
+  const [impPool, setImpPool] = useState<{ per: string; ids: string[]; lontani: string[] }>({ per: "", ids: [], lontani: [] });
   const impPer = abImp && actor ? `${battle.version}:${actor.id}:${JSON.stringify(imp)}` : "";
   useEffect(() => {
     if (!impPer || !actor || !imp) return;
     let alive = true;
     battleApi.targetsImp(battle.id, actor.id, imp)
-      .then((r) => { if (alive) setImpPool({ per: impPer, ids: r.bersagli }); })
-      .catch(() => { if (alive) setImpPool({ per: impPer, ids: [] }); });  // l'errore lo dice l'anteprima
+      .then((r) => { if (alive) setImpPool({ per: impPer, ids: r.bersagli, lontani: r.fuori_portata }); })
+      .catch(() => { if (alive) setImpPool({ per: impPer, ids: [], lontani: [] }); });  // l'errore lo dice l'anteprima
     return () => { alive = false; };
   }, [impPer]); // eslint-disable-line react-hooks/exhaustive-deps
   const pool = useMemo(() => (!actor ? [] : ab ? targetPool(battle, ab.bersagli) : abImp && impPool.per === impPer ? targetPool(battle, impPool.ids) : []),
     [battle, actor, ab, abImp, impPool, impPer]);
+  // D725: chi è fuori portata lo dice il motore; si sceglie lo stesso, giudica il Master
+  const lontani = (ab ? ab.fuori_portata : abImp && impPool.per === impPer ? impPool.lontani : null) ?? [];
   const maxT = maxTargets(abT);
   const chosen = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
   const oggetti = actor && ab?.su_oggetto ? copieDaScegliere(battle.oggetti?.[actor.id] ?? [], ab.id) : null;
@@ -188,19 +190,20 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const token = (c: Combatant) => {
     const can = targeting && pool.some((p) => p.id === c.id);
     const on = chosen.includes(c.id);
+    const lontano = can && lontani.includes(c.id);
     const cls = ["b1-tok", c.lato === "nemici" ? "foe" : "ally", c.id === curId ? "cur" : "", on ? "sel" : "",
       targeting && !can ? "dim" : "", can && !on ? "can" : "", c.vivo ? "" : "down", focus === c.id ? "focus" : ""].filter(Boolean).join(" ");
     return (
       <button key={c.id} type="button" className={cls} onClick={() => clickToken(c)} aria-pressed={on || focus === c.id}
-        title={`${c.nome} · ${vitaTesto(c, nRes)}${c.status.length ? `\n${c.status.map((x) => statusTip(x).split("\n").join(" · ")).join("\n")}` : ""}`}>
+        title={`${c.nome} · ${vitaTesto(c, nRes)} · ${c.posizione}${lontano ? " (fuori portata)" : ""}${c.status.length ? `\n${c.status.map((x) => statusTip(x).split("\n").join(" · ")).join("\n")}` : ""}`}>
         {c.id === curId && <span className="b1-arrow" aria-hidden="true">▶</span>}
         <span className="b1-sp">{initials(c.nome)}</span>
         <span className="b1-tn">{c.nome}</span>
         <span className="b1-hp"><i style={{ width: `${vitaPct(c)}%` }} /></span>
         {/* Scelta 5833: il segno ha sempre il suo posto, vuoto o pieno, così il gettone non si allunga */}
         {/* rilievo 6 del 16/12: gli status si vedono anche sul campo, non solo nella scheda (il dettaglio nel title) */}
-        <span className={`b1-mark${!on && !c.vivo ? " down" : !on && c.status.length ? " st" : ""}`}>
-          {on ? "bersaglio" : !c.vivo ? "inerme" : c.status.length ? `✦ ${c.status.length} status` : ""}</span>
+        <span className={`b1-mark${!on && !c.vivo ? " down" : !on && c.status.length && !lontano ? " st" : ""}`}>
+          {on ? "bersaglio" : !c.vivo ? "inerme" : lontano ? "fuori portata" : c.status.length ? `✦ ${c.status.length} status` : ""}</span>
       </button>
     );
   };
@@ -227,6 +230,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     return `${st.combattenti[cid]?.nome ?? cid}: ${parts.join(", ")}`;
   }) : [];
   const fuoriTesto = fuori && fuori.per === scelta ? fuori.testo : null;
+  const scelteLontane = (maxT > 0 ? chosen.filter((id) => lontani.includes(id)) : abT ? lontani : [])
+    .map((id) => `${st.combattenti[id]?.nome ?? id} (${st.combattenti[id]?.posizione ?? "?"})`);
   const improvvisando = cmd === "improvvisa" && !!actor && pgImp != null;
   const cur = st.combattenti[curId];
   // D543: la richiesta di improvvisato di chi agisce, se aspetta il Master
@@ -360,6 +365,9 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
         <div className="b1-confirm-body scroll-y">
           {/* in cima, così si vede senza scorrere */}
           {fuoriTesto && <p className="hint warn" role="status">{fuoriTesto}</p>}
+          {scelteLontane.length > 0 && actor && (
+            <p className="hint warn" role="status">Fuori portata: {scelteLontane.join(", ")}. Un colpo in mischia vale fra due che sono in «Mischia» ({actor.nome}: {actor.posizione}). Si può fare lo stesso: decide il Master.</p>
+          )}
           {improvvisando && actor && pgImp != null && (
             <>
               <ComponiImprovvisato pgId={pgImp} onChange={setImp} />

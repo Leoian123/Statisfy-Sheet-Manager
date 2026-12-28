@@ -4481,3 +4481,14 @@ Realizza **D724**, con D299, D691-T, D705-T e D716-T. Revisione 0183.
 - **`possedimento_mercato`** ha la forma di `regno_mercato`. Vale il luogo più vicino con una riga in quel verso, salendo per i contenitori finché non cambia regno; poi il regno.
 - **`offerta_dono.sapere`** distingue il sapere dalla cosa: `voce_id` è il materiale. Alla consegna passa ciò che chi offre legge in quel momento.
 - *Test.* `tests/test_d724_materiali.py`, `frontend/tests/lavoro.test.ts`.
+
+---
+
+## D725-T — La portata si confronta con la posizione
+
+Realizza **D725**, con D224 e D227. Nessuna revisione.
+
+- **`engine.fuori_portata`** confronta la portata del bersaglio (`mech.Bersaglio.portata`) con la posizione dei due. `bersagli_possibili` non cambia: nessuno esce dai bersagli.
+- **Il client lo riceve** con l'abilità (`CombatAbility.fuori_portata`, dal primo effetto, come `bersagli`) e con i bersagli di un improvvisato (`BattleTargets.fuori_portata`). Non lo ricalcola.
+- **Il registro** ha una riga per coppia e per azione, anche con più effetti, e anche se il colpo manca.
+- *Test.* `tests/test_d725_portata.py`.

@@ -263,6 +263,8 @@ export interface components {
             bersaglio: components["schemas"]["MechTarget"] | null;
             /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399). */
             bersagli?: string[];
+            /** @description D725: fra i `bersagli`, quelli che il primo effetto non raggiunge da dove sono i due (un colpo in mischia su chi è lontano). Si possono scegliere lo stesso: giudica il Master. */
+            fuori_portata?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
             usi_disponibili?: number;
@@ -978,6 +980,8 @@ export interface components {
         BattleTargets: {
             /** @description D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`). */
             bersagli: string[];
+            /** @description D725: fra i `bersagli`, quelli fuori portata: si possono scegliere lo stesso. */
+            fuori_portata: string[];
         };
         /** @enum {string} */
         BersaglioMod: "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo" | "rischio_backlash" | "tempo_lancio" | "rigenerazione";
@@ -1692,6 +1696,8 @@ export interface components {
             bersaglio: components["schemas"]["MechTarget"] | null;
             /** @description D224: i combattenti che l'abilità può scegliere adesso come bersaglio, per id, dal primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore (`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per una cura (D399). */
             bersagli?: string[];
+            /** @description D725: fra i `bersagli`, quelli che il primo effetto non raggiunge da dove sono i due (un colpo in mischia su chi è lontano). Si possono scegliere lo stesso: giudica il Master. */
+            fuori_portata?: string[];
             /** @description Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
             usi_per_ricarica?: number;
             usi_disponibili?: number;

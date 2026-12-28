@@ -242,6 +242,9 @@ class CombatAbility(Forma):
                                 "primo effetto (come `bersaglio`; vuoto se va su chi la usa). Li calcola il motore "
                                 "(`bersagli_possibili`), il client non li ricalcola. Comprende gli alleati inermi per "
                                 "una cura (D399).")
+    fuori_portata: list[str] = forse("D725: fra i `bersagli`, quelli che il primo effetto non raggiunge da dove sono i "
+                                     "due (un colpo in mischia su chi è lontano). Si possono scegliere lo stesso: "
+                                     "giudica il Master.")
     usi_per_ricarica: int = forse("Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e "
                                   "quante ne restano adesso. La ricarica parte dal primo uso; finché restano usi "
                                   "l'abilità si usa anche mentre scorre.")
@@ -556,6 +559,7 @@ class RollRequestSpec(Forma):
 class BattleTargets(Forma):
     bersagli: list[str] = campo("D224: i combattenti che l'incantesimo improvvisato (D401) può scegliere adesso come "
                                 "bersaglio, per id, dal suo primo effetto; li calcola il motore (`bersagli_possibili`).")
+    fuori_portata: list[str] = campo("D725: fra i `bersagli`, quelli fuori portata: si possono scegliere lo stesso.")
 
 
 class BattlePreview(Forma):
