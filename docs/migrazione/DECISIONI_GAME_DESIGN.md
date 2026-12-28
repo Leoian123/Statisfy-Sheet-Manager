@@ -7810,6 +7810,8 @@ L'autore (27/12), alle quattro proposte: «Sì, tutte e quattro». Precisa D650.
 - **Non alza la rarità da solo**: la può alzare il Master.
 ## D724 — I materiali reagiscono, passano un effetto, nascono in un luogo, e ciò che se ne sa si vende
 
+> **Confermato dall'autore il 28/12**: con una ricetta il «solo se» sul grado guarda il grado che la ricetta chiede, non quello di chi la usa: ogni copia è uguale.
+
 L'autore (28/12), alle quattro proposte: «Sì, tutte e quattro». Precisa D299, D673, D677, D691, D705 e D716.
 
 - **Una riga di un materiale può avere un «solo se»**: nello stesso pezzo c'è un altro materiale, chi lavora ha almeno un certo grado nell'abilità del pezzo, o tutte e due le cose. Il ferro con il carbone dà +20 alla durabilità. Una riga così conta una volta per pezzo, non per ogni unità.

@@ -73,7 +73,7 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Il programma le applica sempre; il giocatore le legge solo dopo esserci riuscito.** Prima, nemmeno la difficoltà le lascia capire (D705). — test: `test_bottega_e_materiali.py::test_the_system_uses_the_rows_and_the_player_reads_them_only_after_succeeding`, `test_bottega_e_materiali.py::test_who_fails_learns_nothing`
 - Il Master può dire a un personaggio che cosa porta un materiale, e toglierglielo (D705). — test: `test_bottega_e_materiali.py::test_the_master_can_tell_and_take_back`
 - Una riga può valere **solo se** nello stesso pezzo c'è un altro materiale, o da un certo grado di chi lo fa. Conta una volta per pezzo (D724). — test: `test_d724_materiali.py::test_con_un_altro_materiale_conta_una_volta_per_pezzo`, `::test_dal_grado_di_chi_fa_il_pezzo`, `::test_il_solo_se_si_controlla`
-- Con la ricetta vale il grado che la ricetta chiede, così ogni copia è uguale (D724-T). — test: `test_d724_materiali.py::test_dalla_ricetta_conta_il_grado_che_la_ricetta_chiede`
+- Con la ricetta vale il grado che la ricetta chiede, così ogni copia è uguale (D724, D724-T). — test: `test_d724_materiali.py::test_dalla_ricetta_conta_il_grado_che_la_ricetta_chiede`
 - **Una riga con un «solo se» si legge solo dopo che è scattata**, e niente dice che c'era altro da scoprire (D724). — test: `test_d724_materiali.py::test_si_legge_solo_cio_che_e_scattato_e_nessuno_dice_che_c_era_altro`
 - Un materiale può **passare un effetto** a chi usa l'oggetto; su un'arma, a chi viene colpito (D724). — test: `test_d724_materiali.py::test_chi_mangia_la_zuppa_si_avvelena_e_prima_nessuno_glielo_dice`, `::test_su_un_arma_agisce_su_chi_viene_colpito_e_non_su_chi_la_impugna`, `::test_un_effetto_deve_poter_fare_qualcosa`
 - L'effetto lo vede solo il Master, che può toglierlo dall'opera. Il giocatore non ne è avvisato e non lo scopre lavorando: glielo dice il Master, o chi lo sa (D674, D724). — test: `test_d724_materiali.py::test_il_master_lo_toglie_dall_opera`, `::test_il_master_puo_dire_anche_cio_che_non_si_scopre`
@@ -178,7 +178,6 @@ Fuori da questo file: che cos'è un'opera, le qualità, i requisiti per equipagg
 - **Se ciò che portano i materiali conta nella rarità finale.** Oggi no; nella difficoltà mai, perché svelerebbe quelli che non si conoscono (D705-T, D708).
 - **Se il freno su una promessa si scrive nel progetto** invece che nel lavoro. Oggi nel lavoro (D708-T).
 - **Se durante la prova di una versione si può dare meno forza a una promessa**, che la rende più facile. Oggi sì (D718-T).
-- **Con la ricetta, se il «solo se» sul grado guarda chi preme il bottone.** Oggi guarda il grado che la ricetta chiede (D724-T).
 - **Se il materiale si divide fra le copie** di uno stesso lavoro. Oggi sì (D705-T).
 
 ## Da fare nel programma

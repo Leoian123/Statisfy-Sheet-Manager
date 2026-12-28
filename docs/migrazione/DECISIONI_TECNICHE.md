@@ -4469,10 +4469,12 @@ Realizza **D723**, con D650, D698, D704. Revisione 0182.
 - *Test.* `tests/test_d723_influssi.py`, `frontend/tests/abilita.test.ts`.
 ## D724-T — I materiali che reagiscono
 
+> **Confermato dall'autore il 28/12**: con la ricetta il «solo se» sul grado guarda il grado che la ricetta chiede («Sì, la ricetta»).
+
 Realizza **D724**, con D299, D691-T, D705-T e D716-T. Revisione 0183.
 
 - **`materiale_riga`** ha tre colonne in più: `con_materiale_id`, `abilita_minimo` (il «solo se») e `abilita_id`, obbligatoria con la cosa nuova `effetto`, il cui valore è il grado. Le righe hanno un id che resta quando il Master le corregge.
-- **Le condizioni si leggono pezzo per pezzo** (`materiali.usati`): i materiali della base fanno gruppo fra loro. Il grado è quello di chi ha fatto quel pezzo; con la ricetta è quello che la ricetta chiede, così ogni copia resta uguale (D688-T). **Da confermare**: l'alternativa è il grado di chi preme il bottone, e due copie della stessa ricetta potrebbero essere diverse.
+- **Le condizioni si leggono pezzo per pezzo** (`materiali.usati`): i materiali della base fanno gruppo fra loro. Il grado è quello di chi ha fatto quel pezzo; con la ricetta è quello che la ricetta chiede, così ogni copia resta uguale (D688-T). L'alternativa scartata è il grado di chi preme il bottone: due copie della stessa ricetta potrebbero essere diverse.
 - **Che cosa si sa**: `conoscenza` dice che si conosce un materiale e basta per le righe semplici; `conoscenza_riga` elenca quelle con un «solo se» e gli effetti che si conoscono. Un effetto non si impara riuscendo: lo dice il Master, o chi lo vende.
 - **`opera_passa`** tiene gli effetti di un'opera, uno per abilità, al grado più alto. Il motore li esegue dopo l'uso, solo quando si applica davvero (`engine.passa_effetti`): non compaiono nella stima, nei passi né nei tiri; nel registro la riga è per il Master.
 - **Su chi**: chi l'uso ha raggiunto; se colpisce altri e fa qualcosa anche a chi agisce, valgono gli altri. Un oggetto che non si usa non passa niente.
