@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D701**; il 642 è di un ramo non ancora unito); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D725**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -654,6 +654,7 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D639 | Il mercato piccolo resta entro il costo del viaggio da quello grande | [game design](DECISIONI_GAME_DESIGN.md) + D639-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D640 | Di uno scambio il giocatore non legge ciò che il suo personaggio non conosce | [game design](DECISIONI_GAME_DESIGN.md) + D640-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D641 | Un evento, mentre dura, concede anche ai luoghi | [game design](DECISIONI_GAME_DESIGN.md) + D641-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D642 | Uno scatto di un innesco spende un uso solo se agisce | [game design](DECISIONI_GAME_DESIGN.md) |
 | D643 | Creare è un'azione sola, con una regola per ogni mestiere | [game design](DECISIONI_GAME_DESIGN.md) |
 | D644 | La ricetta è un lavoro già accettato | [game design](DECISIONI_GAME_DESIGN.md) |
 | D645 | Un progetto è un preset più delle promesse | [game design](DECISIONI_GAME_DESIGN.md) |

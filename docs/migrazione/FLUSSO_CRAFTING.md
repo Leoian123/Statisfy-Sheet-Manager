@@ -408,7 +408,7 @@ non è scritto sulla scheda.
 | Durabilità 890 | **sì** | il numero c'è, e l'uso la fa scendere (D716) |
 | Qualità masterwork | **manca** | non c'è dove scriverla |
 | Sigillo di Thanatos: Danno Vero sotto il 15% | **c'è**, provato | danno «puro», che ignora difesa e resistenze, con la condizione «vita sotto %» |
-| Eco di Eros: primo attacco +40% | **c'è**, provato, ma scomodo | servono due status d'appoggio. La via naturale, «un uso per scontro» su una passiva che scatta quando colpisci, oggi **non viene rispettata**: scatta a ogni colpo |
+| Eco di Eros: primo attacco +40% | **c'è** | una passiva che scatta quando colpisci, con «un uso per scontro» (D642) |
 | Eco Narrativa: +15 su perdita, amore, addio | **a metà** | l'oggetto si allega al tiro con il suo bonus (D499), ma lo sceglie il giocatore: il tiro non sa di che cosa si parla |
 | Memoria Intatta: si dona, non si vende | **c'è** (D721) | una passiva dell'oggetto, o uno status sulla copia |
 | Epico → Unico per un talento | **manca** | un talento non può agire su ciò che si crea |
@@ -550,7 +550,7 @@ Come salvarlo è proposto in [SPEC_CRAFTING_DATI.md](SPEC_CRAFTING_DATI.md) (26/
   5. ~~gli influssi~~: **ci sono** (D723);
   6. ~~il vincolo di cessione~~: **c'è** (D721);
   7. ~~la richiesta «fanne una ricetta per altri»~~: **c'è** (D691-T);
-  8. l'uso per scontro rispettato dalle passive che scattano su un evento;
+  8. ~~l'uso per scontro rispettato dalle passive che scattano su un evento~~: **c'è** (D642);
   9. ~~i contenuti~~: **ci sono come esempi** in un gioco nuovo ([proposta](PROPOSTA_CONTENUTI_CRAFTING.md), D692).
 - **Per i requisiti:**
   - **c'è già**: sono facoltativi e valgono su qualunque statistica del catalogo, quindi anche Intelligenza al posto di

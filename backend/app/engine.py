@@ -181,6 +181,7 @@ class Ctx:
         self.queue: list[tuple] = []
         self.fired: set = set()
         self.depth = 0
+        self.agiti = 0  # D642: quanti effetti hanno agito fin qui (`innesco`: uno scatto senza effetto non è un uso)
         self.hit: dict[str, bool] = {}
         self.lontani: set[tuple[str, str]] = set()  # D725: (chi agisce, chi riceve) già detti fuori portata
         # 5961: chi era già a terra quando l'azione è cominciata: sceglierlo si rifiuta. Chi cade dopo no
@@ -261,10 +262,11 @@ class Ctx:
             else:
                 c["_attivi"] = sorted(a.get("attivi") or ())
 
-    def accoda(self, evento: str, di: str, altro: str) -> None:
+    def accoda(self, evento: str, di: str, altro: str, vita: tuple[float, float] | None = None) -> None:
         """Mette in coda un evento per chi ascolta (`drain`), **con l'azione in corso in quel momento** (D112): quando
-        l'evento verrà servito, chi stava agendo sta ancora agendo, e chi no, no."""
-        self.queue.append((evento, di, altro, dict(self.azione), dict(self.valori)))
+        l'evento verrà servito, chi stava agendo sta ancora agendo, e chi no, no. `vita` (solo `soglia_hp`) = la vita
+        in % prima e dopo il danno: dice quali soglie quel danno ha attraversato (`risponde`)."""
+        self.queue.append((evento, di, altro, dict(self.azione), dict(self.valori), vita))
 
     # Tiro d100: successo se valore ≤ soglia
     def check(self, key: str, label: str, soglia: float, want: bool = True, *, di: dict | None = None,
@@ -436,6 +438,27 @@ def disponibile(c: dict, ab: dict, s: dict | None = None) -> bool:
         return False
     m = mech_of(ab) if (ab.get("mech") or ab.get("_m")) else None
     return not (m and m.usi and not usi_al_giorno(m) and int((c.get("usi") or {}).get(ku, 0)) >= m.usi.n)
+
+
+def pronta(ctx: "Ctx", c: dict, ab: dict, m: Mech) -> bool:
+    """**L'innesco di `ab` può scattare adesso?** (D642) Un'abilità passiva, finché ha un uso (`disponibile`). Un'abilità
+    attiva che ascolta mentre è mantenuta sì: il suo uso lo ha già speso lanciandola."""
+    return m.tipo != "passiva" or disponibile(c, ab, ctx.s)
+
+
+@contextmanager
+def innesco(ctx: "Ctx", c: dict, ab: dict, m: Mech):
+    """**Uno scatto di `ab` è un uso della passiva** (D642, come lo scudo e il salvavita: `spendi`), se dentro il blocco
+    almeno un effetto ha agito: senza un bersaglio valido, con la condizione falsa o con il dado della probabilità
+    fallito l'uso resta. Una passiva senza ricarica né usi scritti non conta nulla. Fuori da uno scontro strutturato
+    gli usi «per scontro» non si contano: non c'è uno scontro, e il tempo che passa deve dare lo stesso risultato
+    comunque lo si divida."""
+    prima = ctx.agiti
+    try:
+        yield
+    finally:
+        if m.tipo == "passiva" and ctx.agiti > prima and (ricarica_di(m).valore or m.usi and ctx.s.get("strutturato")):
+            segna_uso(ctx, c, ab, m)
 
 
 def come_status(c: dict, ab: dict, s: dict | None = None) -> dict | None:
@@ -1102,9 +1125,10 @@ def effetti_aggiunti(ctx: "Ctx", actor: dict, ab: dict, chosen: list[str], roll_
         if om.tipo != "passiva" or kid(other) == kid(ab) or not vale(ctx, actor, other):
             continue
         effs = [e for e in om.effetti if e.trigger.evento == "al_lancio"]
-        if effs:
+        if effs and pronta(ctx, actor, other, om):
             ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
-            run_effects(ctx, actor, effs, chosen, con_miracolo(other, om, ab), "agg." + kid(other), roll_hit)
+            with innesco(ctx, actor, other, om):
+                run_effects(ctx, actor, effs, chosen, con_miracolo(other, om, ab), "agg." + kid(other), roll_hit)
 
 
 def passa_effetti(ctx: "Ctx", actor: dict, ab: dict, m: Mech, chosen: list[str]) -> None:
@@ -1648,14 +1672,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
         if autore:
             ctx.accoda("quando_colpisce", src["id"], tgt["id"])
     if taken > 0:
-        for ab in tgt.get("abilita") or []:  # soglia di vita
-            if not vale(ctx, tgt, ab):
-                continue
-            for e in mech_of(ab).effetti:
-                if e.trigger.evento == "soglia_hp" and before / (num(tgt["hp_max"]) or 1) * 100 >= e.trigger.soglia \
-                        > hp_pct(tgt):
-                    ctx.accoda("soglia_hp", tgt["id"], src["id"])
-                    break
+        ctx.accoda("soglia_hp", tgt["id"], src["id"], vita=(before / (num(tgt["hp_max"]) or 1) * 100, hp_pct(tgt)))
     check_death(ctx, src, tgt, taken, autore)
     return taken
 
@@ -2444,6 +2461,7 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                 "origine": origine_di(ab) if ab else None, "uso": uso_di(ab) if ab else None,
                 "effetto": eff.model_dump(mode="json"),
                 "bersagli": dove})
+            ctx.agiti += 1  # l'effetto è partito, anche se arriva dopo
             ctx.log(f"{ab['nome'] if ab else 'Effetto'}: scatterà tra {eff.ritardo} turni.", "azione")
             continue
         targets = [ev_target] if ev_target is not None and eff.bersaglio.lato not in ("se", "pet") \
@@ -2481,6 +2499,7 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                     continue
             if ctx.raggiunti is not None and path == ctx.percorso:
                 ctx.raggiunti.append((eff.bersaglio.lato, tgt["id"]))
+            ctx.agiti += 1
             apply_op(ctx, src, tgt, eff, ab, tk, calo)
             if eff.figli and tgt.get("vivo", True) or eff.figli and eff.azione.op in ("danno", "esegui_sotto"):
                 run_effects(ctx, src, eff.figli, [tgt["id"]], ab, p + ".f", False, only_event=None, ev_target=tgt)
@@ -2734,9 +2753,17 @@ def listeners(c: dict) -> list[tuple[dict, Any]]:
     return out
 
 
+def risponde(e, ev: str, vita: tuple[float, float] | None) -> bool:
+    """**L'effetto `e` ascolta questo evento?** Per la soglia di vita serve che il danno abbia attraversato la **sua**
+    soglia: prima la vita era almeno a quella percentuale, dopo è sotto (`vita` = prima e dopo: `Ctx.accoda`)."""
+    if e.trigger.evento != ev:
+        return False
+    return vita is None or vita[0] >= e.trigger.soglia > vita[1]
+
+
 def drain(ctx: Ctx):
     while ctx.queue:
-        ev, owner_id, other_id, azione, valori = ctx.queue.pop(0)
+        ev, owner_id, other_id, azione, valori, vita = ctx.queue.pop(0)
         if ctx.depth >= MAX_CHAIN:
             ctx.queue.clear()
             ctx.log("Catena di effetti interrotta (troppi trigger in fila).", "avviso")
@@ -2752,22 +2779,22 @@ def drain(ctx: Ctx):
         ctx.specchia()
         try:
             for ab, m in listeners(owner):
-                effs = [e for e in m.effetti if e.trigger.evento == ev]
-                if not effs or not vale(ctx, owner, ab):
+                # una volta per azione; di un'abilità con più soglie di vita, una volta per soglia
+                effs = [e for e in m.effetti if risponde(e, ev, vita)
+                        and (owner_id, kid(ab), ev, e.trigger.soglia) not in ctx.fired]
+                if not effs or not vale(ctx, owner, ab) or not pronta(ctx, owner, ab, m):
                     continue
-                fk = (owner_id, kid(ab), ev)
-                if fk in ctx.fired:
-                    continue
-                ctx.fired.add(fk)
+                ctx.fired.update((owner_id, kid(ab), ev, e.trigger.soglia) for e in effs)
                 ctx.depth += 1
                 ctx.log(f"{ab['nome']} di {owner['nome']} si attiva.", "trigger")
-                for e in effs:
-                    try:
-                        run_effects(ctx, owner, [e], [other_id] if other else [], {**ab, "_m": m}, f"ev.{ev}", False,
-                                    only_event=None, ev_target=other if other and other is not owner else None)
-                    except EngineError:  # un innesco non sceglie il bersaglio: se non ne ha uno valido non agisce
-                        ctx.log(f"{ab['nome']} di {owner['nome']}: nessun bersaglio valido, l'effetto non agisce.",
-                                "avviso")
+                with innesco(ctx, owner, ab, m):
+                    for e in effs:
+                        try:
+                            run_effects(ctx, owner, [e], [other_id] if other else [], {**ab, "_m": m}, f"ev.{ev}", False,
+                                        only_event=None, ev_target=other if other and other is not owner else None)
+                        except EngineError:  # un innesco non sceglie il bersaglio: se non ne ha uno valido non agisce
+                            ctx.log(f"{ab['nome']} di {owner['nome']}: nessun bersaglio valido, l'effetto non agisce.",
+                                    "avviso")
                 ctx.depth -= 1
         finally:
             ctx.azione, ctx.valori = qui
@@ -2877,8 +2904,8 @@ def can_use(s: dict, c: dict, ab: dict, m: Mech, reaction: bool, force: bool) ->
 
 def segna_uso(ctx: Ctx, c: dict, ab: dict, m: Mech) -> None:
     """**Un uso dell'abilità `ab`**: lo conta e, se è il caso, fa partire la sua ricarica come dice la meccanica `m`.
-    È la parte di `pay` che non riguarda i costi; la usa anche `spendi`, quando un comportamento di una passiva si
-    consuma (§13.1). Senza ricarica né usi scritti nella meccanica l'uso non fa partire nulla."""
+    È la parte di `pay` che non riguarda i costi; la usano anche `spendi`, quando un comportamento di una passiva si
+    consuma (§13.1), e `innesco`, quando una passiva scatta (D642). Senza ricarica né usi scritti nella meccanica l'uso non fa partire nulla."""
     ku = chiave_uso(ab)  # D86: ciò che si conta sull'uso è dell'abilità, non dell'istanza
     cd = ricarica_di(m)  # D532: «N usi al giorno» è una ricarica di un giorno
     if cd.valore:
@@ -3172,20 +3199,25 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         run_effects(ctx, actor, [it.effetto], chosen, ab, "combo", False, only_event=None)
     # Rider: effetti agganciati alle etichette
     for other in actor.get("abilita") or []:
-        if kid(other) == kid(ab) or not vale(ctx, actor, other):
+        om = mech_of(other)
+        if kid(other) == kid(ab) or not vale(ctx, actor, other) or not pronta(ctx, actor, other, om):
             continue
-        for r in mech_of(other).rider:
-            if r.effetto and {_tag(r.etichetta), etichetta_di(s, r.etichetta)} & my_tags:
-                ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
-                run_effects(ctx, actor, [r.effetto], chosen, con_miracolo(other, mech_of(other), ab),
-                            "rider." + kid(other), False, only_event=None)
+        with innesco(ctx, actor, other, om):
+            for r in om.rider:
+                if r.effetto and {_tag(r.etichetta), etichetta_di(s, r.etichetta)} & my_tags:
+                    ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
+                    run_effects(ctx, actor, [r.effetto], chosen, con_miracolo(other, om, ab),
+                                "rider." + kid(other), False, only_event=None)
     # Abilità che ascoltano un lancio specifico
     for o_ab, om in listeners(actor):
-        for e in om.effetti:
-            if e.trigger.evento == "dopo_abilita" and kid(o_ab) != kid(ab) and vale(ctx, actor, o_ab) \
-                    and cita(e.trigger.abilita, kid(ab), voci_di(ab), my_tags):
-                ctx.log(f"{o_ab['nome']} si attiva dopo {ab['nome']}.", "trigger")
-                run_effects(ctx, actor, [e], chosen, con_miracolo(o_ab, om, ab), "dopo", False, only_event=None)
+        if not pronta(ctx, actor, o_ab, om):
+            continue
+        with innesco(ctx, actor, o_ab, om):
+            for e in om.effetti:
+                if e.trigger.evento == "dopo_abilita" and kid(o_ab) != kid(ab) and vale(ctx, actor, o_ab) \
+                        and cita(e.trigger.abilita, kid(ab), voci_di(ab), my_tags):
+                    ctx.log(f"{o_ab['nome']} si attiva dopo {ab['nome']}.", "trigger")
+                    run_effects(ctx, actor, [e], chosen, con_miracolo(o_ab, om, ab), "dopo", False, only_event=None)
     kind = "lancio" if m.tipo in ("incantesimo", "miracolo") else "attacco"
     enemy_acted(ctx, actor, kind)
     drain(ctx)
@@ -3584,8 +3616,9 @@ def start_turn(ctx: Ctx, c: dict):
             ctx.abilita = None
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "inizio_turno" and m.tipo == "passiva"]
-        if effs and vale(ctx, c, ab):  # D112: a inizio turno non si sta agendo
-            run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"pas.{kid(ab)}", False, only_event=None)
+        if effs and vale(ctx, c, ab) and pronta(ctx, c, ab, m):  # D112: a inizio turno non si sta agendo
+            with innesco(ctx, c, ab, m):
+                run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"pas.{kid(ab)}", False, only_event=None)
     drain(ctx)
 
 
@@ -3644,8 +3677,9 @@ def end_turn_of(ctx: Ctx, c: dict):
                 completa_lancio(ctx, c, w)
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
-        if effs and vale(ctx, c, ab):
-            run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{kid(ab)}", False, only_event=None)
+        if effs and vale(ctx, c, ab) and pronta(ctx, c, ab, m):
+            with innesco(ctx, c, ab, m):
+                run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{kid(ab)}", False, only_event=None)
     gone: list[dict] = []
     for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
         gone += reazione(c, turno_secondi())

@@ -6648,6 +6648,17 @@ costruiscilo». Precisa D385, D607 e D299, e risponde alla domanda che D631 avev
 
 ---
 
+## D642 — Uno scatto di un innesco spende un uso solo se agisce
+
+L'autore (23/12), scegliendo «Solo se agisce». Precisa D86 e D96 per le abilità passive con un innesco.
+
+- **Ogni volta che una passiva scatta spende un uso**, come ogni abilità: «una volta per scontro», «una volta al giorno»
+  e la ricarica valgono anche per lei. «Il primo attacco di ogni combattimento infligge +40% danno» scatta una volta.
+- **Se non agisce, l'uso resta**: senza un bersaglio valido, con la condizione falsa, o con il dado della probabilità
+  fallito. «30% di probabilità, una volta per scontro» ritenta a ogni colpo finché non riesce, poi basta.
+
+---
+
 ## D643 — Creare è un'azione sola, con una regola per ogni mestiere
 
 > **Precisata da D692.** Un mestiere nuovo nasce con il progetto che lo usa.

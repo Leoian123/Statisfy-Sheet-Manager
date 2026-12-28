@@ -198,3 +198,35 @@ def test_the_copies_of_a_split_stack_start_with_all_their_charges(client, master
             select(OggettoIstanza).where(OggettoIstanza.oggetto_id == oid))} == {(0, None)}
     r = client.post(f"{PG}/1/oggetti/{pila}/usa", json={}, headers=master)
     assert r.status_code == 200, r.text
+
+
+# ================================================================ D642 — il limite d'uso di un innesco, fuori
+
+def test_out_of_fights_a_trigger_spends_the_use_and_starts_its_recharge(client, master):
+    """D642 con D214: fuori da uno scontro lo scatto di un innesco è un uso. Con una ricarica di un giorno la passiva
+    «quando vieni colpito: cura 5» risponde al primo scatto e poi tace, anche nel passaggio di tempo dopo."""
+    cura = nuova(client, master, "passiva", "Carne che si richiude",
+                 mech={**_innesco("quando_colpito", "cura", min=5), "cooldown": {"valore": 1, "unita": "giorni"}})
+    _a_kelvin(client, master, "Tenace", vincolata(cura))
+    _imposta_hp(client, master, 100)
+    _applica(client, master, sid("Veleno"), durata_s=24, valore=10)
+    _passa(client, master, 12)
+    assert abs(_hp(client, master) - (100 - 2 * 10 + 5)) < 1e-6
+    r = _ricarica(cura)
+    assert r.lunga and r.secondi > 86400 - 60
+    _passa(client, master, 12)
+    assert abs(_hp(client, master) - (100 - 4 * 10 + 5)) < 1e-6
+
+
+@pytest.mark.parametrize("passi", [(24,), (12, 12), (6, 6, 6, 6)])
+def test_out_of_fights_uses_per_fight_do_not_count(client, master, passi):
+    """D642: «una volta per scontro» limita dentro uno scontro. Fuori non ce n'è uno: l'innesco risponde a ogni
+    scatto, comunque si divida il tempo."""
+    _a_kelvin(client, master, "Tenace", vincolata(nuova(
+        client, master, "passiva", "Carne che si richiude",
+        mech={**_innesco("quando_colpito", "cura", min=5), "usi": {"n": 1, "per": "scontro"}})))
+    _imposta_hp(client, master, 100)
+    _applica(client, master, sid("Veleno"), durata_s=24, valore=10)
+    for secondi in passi:
+        _passa(client, master, secondi)
+    assert abs(_hp(client, master) - (100 - 4 * (10 - 5))) < 1e-6
