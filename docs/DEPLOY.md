@@ -1,7 +1,48 @@
 # Rilascio in produzione
 
 Un solo processo: il backend FastAPI serve le API (`/api/...`) e il frontend compilato (`frontend/dist`).
-Davanti serve un proxy HTTPS (Caddy, nginx, Traefik): l'app non gestisce i certificati.
+Davanti serve qualcosa che faccia l'HTTPS: l'app non gestisce i certificati. Oggi la strada scelta è **il PC del Master
+con un tunnel** (§0, D726-T); da §1 in poi c'è il rilascio a mano, che serve per un server Linux.
+
+## 0. Sul proprio PC, con un tunnel
+
+**La prima volta**, dalla cartella del programma (ambiente già pronto: README, «Primo avvio»):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File avvio\avvia.ps1 -CreaMaster NOME
+```
+
+Chiede la password e prepara il database in `%USERPROFILE%\StatisfyDati` (un'altra cartella: `-Dati`), con catalogo,
+Aethermoor e la campagna al giorno 0. Non usa e non tocca `backend/statisfy.db`.
+
+**Ogni volta che si gioca**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File avvio\avvia.ps1
+```
+
+Copia il database, ricompila l'interfaccia e avvia il server su `http://127.0.0.1:8010`. Con `-CopiaIn "D:\Copie"` ogni
+copia va anche in un'altra cartella: usane una su un altro disco o sincronizzata, o un guasto al PC porta via tutto.
+Se backend o frontend hanno modifiche fuori da un commit si ferma, perché le revisioni a metà arriverebbero sui dati
+veri; `-Forza` lo supera.
+
+**Il tunnel**, in un secondo terminale, con `cloudflared` di Cloudflare installato:
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:8010
+```
+
+Stampa un indirizzo `https://….trycloudflare.com` da dare ai giocatori. È pensato per le prove: **cambia a ogni avvio**, e
+con lui i link d'invito già mandati, che vanno aperti sostituendo l'inizio dell'indirizzo. Per un indirizzo fisso
+servono un account Cloudflare, un dominio e un tunnel con nome.
+
+- Gli inviti si creano aprendo il programma **dall'indirizzo del tunnel**: il link prende l'indirizzo della pagina.
+- Il PC deve restare acceso: disattiva la sospensione per la serata.
+- Il tunnel rende il programma raggiungibile da Internet: Master e giocatori usano password vere.
+- **Ripristinare una copia**: ferma il server, metti da parte `StatisfyDati\statisfy.db`, copia al suo posto un file di
+  `StatisfyDati\copie` con quel nome e riavvia.
+
+**Le voci di catalogo del DB di sviluppo** si portano con Mondo → Catalogo: esporta di là, importa di qua.
 
 ## 1. Preparazione
 
@@ -44,9 +85,10 @@ foreign key; se un controllo fallisce il server non parte e la copia resta. Si p
 fermo: `.venv/bin/python -m migrations`; `.venv/bin/python -m migrations verifica` controlla senza modificare.
 
 - **Un solo worker**: SQLite e il limitatore dei tentativi di login vivono nel processo.
-- Con `STATISFY_ENV=production` e il DB vuoto **non** vengono creati dati né utenti di esempio: crea il Master con
-  `python -m app.users create <nome> --role master` (password chiesta a terminale). I giocatori li crea poi il Master
-  dalla pagina **Amministrazione** (password provvisoria da cambiare al primo accesso).
+- Con `STATISFY_ENV=production` un DB nuovo riceve catalogo, Aethermoor e la campagna al giorno 0 (D726), ma **non**
+  utenti, personaggi o PNG di esempio. Dopo il primo avvio crea il Master con
+  `python -m app.users create <nome> --role master` (password chiesta a terminale). I giocatori entrano
+  con un link d'invito, o li crea il Master dalla pagina **Amministrazione** (password provvisoria).
   Non copiare in produzione un DB di sviluppo (password = nome utente).
 - Healthcheck: `GET /api/health` → `{"status": "ok"}`.
 
@@ -69,8 +111,8 @@ statisfy.example.it {
 
 ## 6. Backup
 
-SQLite: copia a caldo con `sqlite3 statisfy.db ".backup 'statisfy-$(date +%F).db'"` una volta al giorno, tenendo
-almeno 14 copie. Prova il ripristino avviando l'app su una copia con `STATISFY_DB_URL`.
+Sul PC la copia la fa l'avvio (§0). A mano o da un'attività programmata, da `backend/`, anche a server acceso:
+`python -m scripts.copia_db DB CARTELLA [SECONDA_CARTELLA]`; controlla la copia e tiene le ultime 14. Prova il ripristino avviando l'app su una copia con `STATISFY_DB_URL`.
 Le copie fatte prima delle migrazioni (`…-backup-…-pre-REV.db`) si tengono finché la nuova versione non è provata.
 
 ## 7. Account e sessioni
@@ -79,7 +121,8 @@ Le copie fatte prima delle migrazioni (`…-backup-…-pre-REV.db`) si tengono f
   disconnette, assegna i personaggi; ogni operazione finisce nel registro. Resta sempre almeno un Master attivo.
 - «Il mio account» (ogni utente): nome visibile, cambio password, «Esci da tutti i dispositivi».
 - «Esci» revoca subito il token di quel dispositivo; esci ovunque, cambio password, password provvisoria, cambio di ruolo e
-  disattivazione invalidano tutti i token dell'utente. I token durano 12 ore.
+  disattivazione invalidano tutti i token dell'utente. La sessione vale 7 giorni
+  dall'ultimo uso (D505).
 - Recupero da terminale (server spento o acceso): `python -m app.users passwd <nome>` e `python -m app.users activate <nome>`
   (es. Master disattivato per errore). `python -m app.users list` mostra anche gli account disattivati.
 

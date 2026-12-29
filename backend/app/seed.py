@@ -267,6 +267,37 @@ def catalogo_se_manca(db: Session) -> None:
         semina_catalogo(db)
 
 
+def _campagna(db: Session, nome: str, nome_mondo: str | None, sessione: int, ora: int, master_name: str) -> None:
+    """Una campagna nuova alla sessione `sessione`, che comincia all'ora di gioco `ora` (D389). D323, D325: la moneta
+    di conto è la Corona, le valute stanno sotto «Valori»."""
+    with oggetti.se_cambiano_le_monete(db):
+        db.add(Campaign(name=nome, mondo=nome_mondo, session=sessione, master_name=master_name, ora_gioco=ora,
+                        moneta_conto_id=oggetti.per_nome(db, "Corona").voce_id,
+                        categoria_monete_id=oggetti.categoria_per_nome(db, oggetti.CATEGORIA_VALUTE).voce_id))
+    sessioni.semina(db, sessione, ora)
+
+
+def partenza(db: Session) -> None:
+    """**La partenza di un server vero** (D726): il catalogo, il mondo e la campagna (`campagna` in
+    `app/seme/mondo.json`), senza utenti, PG o PNG di esempio. Il mondo nasce insieme alla campagna, una volta sola:
+    ciò che il Master toglie dopo non ricompare al riavvio. Una partenza interrotta riprende da dov'era."""
+    catalogo_se_manca(db)
+    if db.scalar(select(Campaign.id).limit(1)) is None:
+        mondo.semina(db)
+        c = quadro.file_del_mondo()["campagna"]
+        _campagna(db, c["nome"], c["mondo"], c["sessione"], c["ora_gioco"], "")
+    nome_del_master(db)
+    db.commit()
+
+
+def nome_del_master(db: Session) -> None:
+    """La campagna di un server nuovo nasce prima del suo Master: ne prende il nome quando c'è. Non salva."""
+    c = db.scalar(select(Campaign).order_by(Campaign.id))
+    if c is not None and not c.master_name:
+        c.master_name = db.scalar(select(User.display_name).where(User.role == "master", User.active)
+                                  .order_by(User.id).limit(1)) or ""
+
+
 def seed(db: Session) -> None:
     """I dati di partenza di un DB nuovo (D529): il catalogo dal file del seme (`semina_catalogo`), il mondo dal suo
     file (app/mondo.py), i pezzi e i progetti d'esempio dal loro (app/pezzi.py), e qui i dati di esempio: utenti, PG, PNG, gruppo, campagna, missioni."""
@@ -286,14 +317,8 @@ def seed(db: Session) -> None:
     db.flush()
     _dotazione_gia_avuta(db, list(pcs.values()))
     gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
-    # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100.
-    # D323, D325: la moneta di conto è la Corona, le valute stanno sotto «Valori»
-    with oggetti.se_cambiano_le_monete(db):
-        db.add(Campaign(name="Campagna di Alba Chiara", mondo=MONDO_DI_PARTENZA, session=15,
-                        master_name=master.display_name, ora_gioco=tempo.ORA_DI_PARTENZA,
-                        moneta_conto_id=oggetti.per_nome(db, "Corona").voce_id,
-                        categoria_monete_id=oggetti.categoria_per_nome(db, oggetti.CATEGORIA_VALUTE).voce_id))
-    sessioni.semina(db, 15, tempo.ORA_DI_PARTENZA)  # D389: le sessioni del tavolo, come la revisione 0093
+    # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100
+    _campagna(db, "Campagna di Alba Chiara", MONDO_DI_PARTENZA, 15, tempo.ORA_DI_PARTENZA, master.display_name)
     png = [_png_di_esempio(db, n) for n in NPCS]
     db.flush()
     # D330, D333 (revisione 0071): la gilda e la reputazione dell'esempio diventano un'appartenenza e righe per id
@@ -312,13 +337,15 @@ def seed(db: Session) -> None:
 def seed_if_empty(db: Session) -> bool:
     """Dati iniziali su un DB vuoto, migrazione dei dati JSON su uno esistente. Lo schema lo prepara prima
     `migrations.runner.prepara` (passo 1: niente più create_all all'avvio)."""
-    if db.scalar(select(User).limit(1)) is not None:
-        return False
+    senza_utenti = db.scalar(select(User).limit(1)) is None
     if config.PRODUCTION:
         # Mai gli utenti di sviluppo (password = nome utente) in produzione: il Master si crea da terminale
-        print("STATISFY: database vuoto in produzione, nessun dato di esempio creato. "
-              "Crea il Master con: python -m app.users create <nome> --role master", flush=True)
-        catalogo_se_manca(db)
+        partenza(db)
+        if senza_utenti:
+            print("STATISFY: nessun utente, e in produzione non si creano quelli di esempio. "
+                  "Crea il Master con: python -m app.users create <nome> --role master", flush=True)
+        return False
+    if not senza_utenti:
         return False
     seed(db)
     return True

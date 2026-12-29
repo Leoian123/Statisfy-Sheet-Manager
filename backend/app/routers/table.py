@@ -295,20 +295,29 @@ def _campagna_out(db: Session) -> dict:
 
 
 class CampagnaIn(BaseModel):
+    """Un campo assente resta com'è."""
+    nome: str | None = Field(default=None, max_length=120)
     mondo: str | None = Field(default=None, max_length=120)
 
 
 @router.patch("/campagna", responses=RISP.forma(RISP.Campagna))
 def modifica_campagna(data: CampagnaIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
-    """D516: il Master scrive il nome del mondo; vuoto lo toglie (non definito). Resta un segno nel registro
-    dell'amministrazione."""
+    """D516, D726: il Master scrive il nome della campagna, che non può essere vuoto, e quello del mondo; vuoto lo
+    toglie (non definito). Resta un segno nel registro dell'amministrazione."""
     from .. import accounts
     from ..models import Campaign
     c = db.scalar(select(Campaign).order_by(Campaign.id))
     if c is None:
         raise HTTPException(404, "Nessuna campagna.")
+    if "nome" in data.model_fields_set:
+        nome = (data.nome or "").strip()
+        if not nome:
+            raise HTTPException(422, "La campagna deve avere un nome.")
+        if nome != c.name:
+            accounts.log(db, user, "campagna", nome, f"{c.name} → {nome}")
+            c.name = nome
     mondo = (data.mondo or "").strip() or None
-    if mondo != c.mondo:
+    if "mondo" in data.model_fields_set and mondo != c.mondo:
         accounts.log(db, user, "mondo", c.name, f"{c.mondo or '—'} → {mondo or '—'}")
         c.mondo = mondo
     db.commit()

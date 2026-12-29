@@ -187,8 +187,8 @@ export const api = {
     request<Roll>("POST", "/table/rolls", { reason, secret, ...(call ? { call } : {}) }),
   /** D504: il nome della campagna, per l'intestazione; D516: il nome del mondo (`null` = non definito) */
   campagna: () => request<Campagna>("GET", "/table/campagna"),
-  /** D516: solo il Master; vuoto toglie il nome del mondo */
-  modificaCampagna: (mondo: string | null) => request<Campagna>("PATCH", "/table/campagna", { mondo }),
+  /** D516, D726: solo il Master; `mondo` vuoto lo toglie, un campo assente resta com'è */
+  modificaCampagna: (campi: { nome?: string; mondo?: string | null }) => request<Campagna>("PATCH", "/table/campagna", campi),
   rolls: (opts: { charId?: number; limit?: number } = {}) => {
     const q = new URLSearchParams();
     if (opts.charId != null) q.set("char_id", String(opts.charId));

@@ -370,7 +370,7 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   sulla scheda non muove il presente.
 - `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi, testo, date}}`: l'orologio della campagna (D261), in
   secondi di gioco; lo fanno avanzare anche il riposo del gruppo, il «Turno successivo» di un incontro e i round dello
-  scontro strutturato, non la fine turno sulla scheda. Lo zero è l'apertura dell'MMO: la campagna parte dal giorno 100
+  scontro strutturato, non la fine turno sulla scheda. Lo zero è l'apertura dell'MMO: la campagna di esempio parte dal giorno 100
   (8.640.000, D269). `calendario` (D380) è la lettura di quell'ora nei calendari: `testo` nel principale
   («11 Quarto mese 1844 · 00:00»; senza calendari «Giorno 100 · 00:00»), `date` una per calendario (il principale per
   primo): `{calendario_id, anno, mese: {id, nome, ordine}, giorno, giorno_anno, settimana: {id, nome}|null,
@@ -780,6 +780,7 @@ col tiro; il client non lo invia.
 - `POST /api/table/requests` `{char_id, what: str 2–80, note?: str ≤200}` → 201 `RollRequest` (solo master; 404 PG inesistente).
 - `GET /api/table/requests[?status=aperta|risolta&limit=50]` → `RollRequest[]` dalla più recente. Player: quelle dei suoi PG; master: tutte.
 - D504: `GET /api/table/campagna` → `{nome}` (ogni utente autenticato): il nome della campagna per l'intestazione.
+- D726: `PATCH /api/table/campagna` `{nome?, mondo?}` (Master): un campo assente resta com'è; `nome` vuoto → 422.
   Ogni `Roll` porta `ora_gioco` (revisione 0120): l'ora del mondo del tiro (il presente del PG; l'orologio per il
   Master), null per i tiri di prima.
 - `DELETE /api/table/requests/{id}` → 204 (solo master): annulla la richiesta (la elimina; l'eventuale tiro di risposta resta nel registro).
@@ -2493,7 +2494,7 @@ un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazio
 - `GET /api/health` → `{"status": "ok"}` senza login. Con `STATISFY_ENV=production` niente `/docs` e `/openapi.json`. Vedi `docs/DEPLOY.md`.
 
 ## Seed
-All'avvio, se il DB è vuoto: utenti sopra, campagna "Campagna di Alba Chiara" (sessione 15), i 6 PG di `mockup/data.js`
+In produzione, su un DB nuovo: catalogo, mondo e campagna al giorno 0, senza persone (D726). In sviluppo, se il DB è vuoto: utenti sopra, campagna "Campagna di Alba Chiara" (sessione 15), i 6 PG di `mockup/data.js`
 (Kelvin completo con inventario MMORPG: Thanatos a due mani e Spalla del Simbionte equipaggiati → giocatore1, Eric → giocatore2, Corax → 3, Deniel → 4, Connor → 5, Dante → 6), i 3 PNG, quest aperte e questioni (con le decisioni già prese).
 Se il DB esiste già, all'avvio una migrazione leggera dà un `id` agli oggetti che non ce l'hanno e sposta il vecchio campo
 testuale `stats` in `stats_text` (gli oggetti restano nella borsa; nessuna colonna nuova nel DB: l'inventario è JSON).

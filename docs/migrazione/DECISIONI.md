@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D725**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D726**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -738,3 +738,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D723 | Un influsso è un dono che non arriva sempre | [game design](DECISIONI_GAME_DESIGN.md) + D723-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D724 | I materiali reagiscono, passano un effetto, nascono in un luogo, e ciò che se ne sa si vende | [game design](DECISIONI_GAME_DESIGN.md) + D724-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D725 | Un colpo in mischia vale fra due che sono in «Mischia» | [game design](DECISIONI_GAME_DESIGN.md) + D725-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D726 | La campagna vera comincia all'apertura dell'MMO, in un Aethermoor già pronto | [game design](DECISIONI_GAME_DESIGN.md) + D726-T ([tecniche](DECISIONI_TECNICHE.md)) |

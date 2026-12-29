@@ -574,7 +574,9 @@ ABILITA_PRESET += ("Martello a misura", "Punto da sellaio", "Tempra in olio")  #
 KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria",
               "Buono per una notte alla locanda")  # D521 (revisione 0130)
 BESTIARIO_SEED = ("Topo gigante", "Lupo di prateria", "Lupo capobranco", "Cinghiale", "Goblin esploratore",
-                  "Custode d'ossa")
+                  "Custode d'ossa",
+                  "Topo dei Ghiacci", "Wyrm del Fuoco")  # D726: voci del Master, per ora solo il nome
+ABILITA_PRESET += ("Morso glaciale", "Mimetismo nella neve")  # D726, come sopra
 OGGETTI_BESTIARIO = ("Pelle di topo", "Pelle di lupo", "Carne", "Zanna di cinghiale", "Mappa grezza")
 
 

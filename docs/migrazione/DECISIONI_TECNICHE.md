@@ -4492,3 +4492,15 @@ Realizza **D725**, con D224 e D227. Nessuna revisione.
 - **Il client lo riceve** con l'abilità (`CombatAbility.fuori_portata`, dal primo effetto, come `bersagli`) e con i bersagli di un improvvisato (`BattleTargets.fuori_portata`). Non lo ricalcola.
 - **Il registro** ha una riga per coppia e per azione, anche con più effetti, e anche se il colpo manca.
 - *Test.* `tests/test_d725_portata.py`.
+
+---
+
+## D726-T — La partenza di un server vero, sul PC del Master
+
+Realizza **D726**, con D59, D529 e D539. Nessuna revisione. L'autore (29/12) ha scelto dove metterlo: «Il mio PC con un tunnel».
+
+- **`seed.partenza`** scrive, in produzione, ciò che manca: catalogo, mondo, campagna. Prima un server nuovo aveva solo il catalogo: «Nuova sessione» rispondeva 404 e l'orologio restava a zero.
+- **I valori sono dati**: la sezione `campagna` di `app/seme/mondo.json` (nome, mondo, sessione, ora). I dati di esempio restano al giorno 100 (`tempo.ORA_DI_PARTENZA`).
+- **`PATCH /api/table/campagna` accetta anche `nome`**; un campo assente resta com'è. In Amministrazione, riquadro «Campagna».
+- **`avvio/avvia.ps1`** copia il database, compila l'interfaccia e avvia il server in produzione, solo su `127.0.0.1`. I dati stanno fuori dalla cartella del programma. **`scripts/copia_db.py`** fa la copia e la ricontrolla.
+- *Come è fatto.* Scelte tecniche 6148–6153. *Test.* `tests/test_d726_partenza.py`.

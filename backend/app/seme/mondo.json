@@ -1,5 +1,11 @@
 {
  "nota": "Ciò che un DB nuovo ha e che l'export del catalogo non porta (app/catalogo_json.py, FUORI), tranne i dati di esempio: i regni con le loro righe, i possedimenti, gli ambiti dei preset che li indicano, le fasce della vita e i mezzi di viaggio. Lo legge app/mondo.py. Una voce si indica con tipo e nome, un possedimento con il nome, un seggio con [regno, seggio].",
+ "campagna": {
+  "nome": "Campagna di Aethermoor",
+  "mondo": "Aethermoor",
+  "sessione": 1,
+  "ora_gioco": 0
+ },
  "voci": [
   {
    "nome": "Valeria",

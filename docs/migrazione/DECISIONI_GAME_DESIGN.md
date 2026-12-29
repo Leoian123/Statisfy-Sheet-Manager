@@ -2969,6 +2969,8 @@ Domande del passo 1b delle missioni (01/12).
 
 ## D269 — L'orologio parte dall'apertura dell'MMO
 
+> **Precisata da D726.** La campagna vera, online, comincia dal giorno 0.
+
 - Lo zero dell'orologio della campagna è l'apertura dell'MMO nella finzione; oggi si è al giorno 100 circa. Il Master può regolarlo, con un avviso sulle scadenze che sposta. Il calendario (D261, contratto) leggerà da qui.
 
 ---
@@ -7843,3 +7845,14 @@ L'autore (28/12): «Correggi anche la portata», poi due risposte: chi è fuori 
 - **«Distanza» e «a vista» arrivano ovunque.**
 - **Il sistema avvisa e non vieta**: segna chi è fuori portata e lo scrive nel registro. Il colpo si può fare, con gli stessi numeri; se vale lo dice il Master.
 - **Vietare il colpo resta fuori**: chiederebbe prima una regola su come ci si avvicina e quanto costa.
+
+---
+
+## D726 — La campagna vera comincia all'apertura dell'MMO, in un Aethermoor già pronto
+
+L'autore (29/12), preparando la messa online, a quattro domande. Precisa D269 e D59.
+
+- **L'orologio parte dal giorno 0**, l'apertura dell'MMO: tutti cominciano insieme, senza un passato di gioco. Il Master può regolarlo (D269).
+- **Aethermoor c'è già**: i regni con popoli, culti, mercati, relazioni e seggi, e i possedimenti. Il Master li cambia da lì.
+- **Personaggi e PNG no**: ripartono da zero (D59).
+- **Quattro voci del Master entrano nel catalogo di partenza**: le creature Topo dei Ghiacci e Wyrm del Fuoco, le abilità Morso glaciale e Mimetismo nella neve. Per ora hanno solo il nome.

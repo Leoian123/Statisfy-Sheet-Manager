@@ -60,7 +60,7 @@ Sono solo per lo sviluppo locale.
 ## Altri comandi
 
 - Test backend: `.venv/Scripts/python -m pytest -n auto -q` (da `backend/`, in parallelo, circa 3 minuti; vedi `docs/TEST.md`)
-- Rilascio in produzione: `docs/DEPLOY.md`
+- Mettere online il programma dal proprio PC: `avvio/avvia.ps1`, spiegato in `docs/DEPLOY.md` §0
 - Test frontend (logica pura, test runner di Node 22, nessuna dipendenza in più): `npm --prefix frontend test`; controllo dei tipi: `npx tsc -b` (da `frontend/`)
 - Schema delle tabelle da rigenerare dopo una revisione: `.venv/Scripts/python -m scripts.schema_md` (da `backend/`)
 - Frontend contro un backend su un'altra porta: variabile `STATISFY_API` (es. `http://127.0.0.1:8011`) prima di `npm --prefix frontend run dev`

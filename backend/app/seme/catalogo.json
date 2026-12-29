@@ -6179,6 +6179,72 @@
   {
    "tipo": "abilita",
    "sottotipo": "skill",
+   "nome": "Mimetismo nella neve",
+   "id": 934,
+   "descrizione": null,
+   "stato": "abbozzo",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "dono_possibilita": null,
+    "dono_volte": null,
+    "dono_statistica_id": null,
+    "dono_minimo": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
+   "nome": "Morso glaciale",
+   "id": 935,
+   "descrizione": null,
+   "stato": "abbozzo",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "dio_id": null,
+    "potenza_a": null,
+    "potenza_b": null,
+    "potenza_c": null,
+    "mech": null,
+    "mech_versione": 1,
+    "sfera_id": null,
+    "deriva_da_id": null,
+    "categoria_id": null,
+    "livello_lancio": null,
+    "efficacia": null,
+    "vale_usando_id": null,
+    "variante_di_id": null,
+    "rarita_id": null,
+    "dona_id": null,
+    "dono_possibilita": null,
+    "dono_volte": null,
+    "dono_statistica_id": null,
+    "dono_minimo": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
+   }
+  },
+  {
+   "tipo": "abilita",
+   "sottotipo": "skill",
    "nome": "Nucleo magico",
    "id": 266,
    "descrizione": "Il nucleo da cui nasce la magia di chi lancia: ogni grado abbassa il divisore della moltiplicazione magica (D398).",
@@ -11603,6 +11669,21 @@
   },
   {
    "tipo": "creatura",
+   "nome": "Topo dei Ghiacci",
+   "id": 936,
+   "descrizione": null,
+   "stato": "abbozzo",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "livello_base": null,
+    "rarita_id": null,
+    "taglia": null,
+    "fugge_sotto_pct": null
+   }
+  },
+  {
+   "tipo": "creatura",
    "nome": "Topo gigante",
    "id": 275,
    "descrizione": "Granai e mulino. Branchi di 3–5: mordono e fuggono.",
@@ -11657,6 +11738,21 @@
       "se_grado_sotto": null
      }
     ]
+   }
+  },
+  {
+   "tipo": "creatura",
+   "nome": "Wyrm del Fuoco",
+   "id": 937,
+   "descrizione": null,
+   "stato": "abbozzo",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "livello_base": null,
+    "rarita_id": null,
+    "taglia": null,
+    "fugge_sotto_pct": null
    }
   },
   {

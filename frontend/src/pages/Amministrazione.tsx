@@ -583,15 +583,19 @@ function LinkCard({ url, invito, onClose }: { url: string; invito: Invito; onClo
   );
 }
 
-/** D516: il nome del mondo della campagna («Aethermoor»), un dato del Master. Vuoto = non definito. */
+/** D516, D726: il nome della campagna e quello del suo mondo, dati del Master. Il mondo vuoto = non definito. */
 function CampagnaMondo({ onDone }: { onDone: () => void }) {
   const toast = useToast();
   const { mondo, campagna, ricaricaCampagna } = useAppData();
+  const [nome, setNome] = useState(campagna);
   const [testo, setTesto] = useState(mondo);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setNome(campagna); }, [campagna]);
   useEffect(() => { setTesto(mondo); }, [mondo]);
-  const cambiato = testo.trim() !== mondo;
+  const nuovoNome = nome.trim() !== campagna;
+  const nuovoMondo = testo.trim() !== mondo;
+  const cambiato = (nuovoNome && nome.trim() !== "") || (nuovoMondo && !nuovoNome);
 
   async function salva(e: FormEvent) {
     e.preventDefault();
@@ -599,9 +603,14 @@ function CampagnaMondo({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api.modificaCampagna(testo.trim() || null);
+      const r = await api.modificaCampagna({
+        ...(nuovoNome ? { nome: nome.trim() } : {}), ...(nuovoMondo ? { mondo: testo.trim() || null } : {}),
+      });
       await ricaricaCampagna();
-      toast("Campagna", [r.mondo ? `Il mondo si chiama «${r.mondo}».` : "Il nome del mondo è tolto."]);
+      toast("Campagna", [
+        ...(nuovoNome ? [`La campagna si chiama «${r.nome}».`] : []),
+        ...(nuovoMondo ? [r.mondo ? `Il mondo si chiama «${r.mondo}».` : "Il nome del mondo è tolto."] : []),
+      ]);
       onDone();
     } catch (x) {
       setErr(errorText(x));
@@ -613,7 +622,10 @@ function CampagnaMondo({ onDone }: { onDone: () => void }) {
   return (
     <Win title="Campagna">
       <form className="stack" onSubmit={salva}>
-        <p className="muted small">{campagna || "—"}</p>
+        <label className="field">
+          <span className="small">Nome della campagna</span>
+          <input className="input" value={nome} maxLength={120} required onChange={(e) => setNome(e.target.value)} />
+        </label>
         <label className="field">
           <span className="small">Nome del mondo</span>
           <input className="input" value={testo} maxLength={120} placeholder="Non definito"

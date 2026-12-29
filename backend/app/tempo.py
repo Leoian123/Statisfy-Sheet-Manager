@@ -16,8 +16,8 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
   turno sulla plancia di un PG no: è il turno di un solo personaggio, e sei giocatori che la premono nello stesso
   round non fanno passare 36 secondi al mondo. Chi dipende dall'orologio si registra con `registra_orologio`
   (`fn(db, ora)`, dopo ogni movimento): le scadenze dei finali delle missioni (D248, app/missioni.py).
-  **Lo zero è l'apertura dell'MMO nella finzione** (D269): una campagna nuova parte da `ORA_DI_PARTENZA` (il giorno
-  100). **Il Master può fare passare il tempo per qualcuno senza muovere il mondo** (D268): chi dorme mentre gli altri
+  **Lo zero è l'apertura dell'MMO nella finzione** (D269): la campagna di esempio parte da `ORA_DI_PARTENZA` (il
+  giorno 100), quella di un server nuovo da zero (D726, `app/seme/mondo.json`). **Il Master può fare passare il tempo per qualcuno senza muovere il mondo** (D268): chi dorme mentre gli altri
   combattono; allora chi chiama non tocca l'orologio. **Il Master può regolarlo** (`imposta_orologio`, D269), avanti o
   indietro, e lo fa anche «Annulla» di uno scontro (D270), che riporta indietro il tempo che l'azione annullata aveva
   fatto passare. Le reazioni ricevono solo l'ora nuova: dicono come stanno le cose a quell'ora, nei due versi.
@@ -185,8 +185,8 @@ def registra(nome: str, fn: Callable) -> None:
 
 # ---------------------------------------------------------------- l'orologio della campagna (D261)
 
-# D269: lo zero dell'orologio è l'apertura dell'MMO nella finzione; una campagna nuova (il seed, la revisione 0062
-# per un DB fermo a 0) parte dal giorno 100
+# D269: lo zero dell'orologio è l'apertura dell'MMO nella finzione; la campagna di esempio parte dal giorno 100.
+# Quella di un server nuovo parte da zero: è un dato di `app/seme/mondo.json` (D726)
 ORA_DI_PARTENZA = 100 * 86400
 # il più grande valore a cui il Master regola l'orologio: mille anni di gioco
 ORA_MAX = 1000 * 366 * 86400

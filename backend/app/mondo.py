@@ -3,6 +3,8 @@
 possedimenti con le loro misure, gli ambiti dei preset che li indicano, le fasce della vita, i mezzi di viaggio,
 la scala dei talenti per livello (D570).
 
+La sezione `campagna` è la campagna di un server nuovo (D726): la legge `seed.partenza`, non questo modulo.
+
 Lo chiama solo il seed (app/seed.py), dopo il catalogo: il file indica le voci per tipo e nome, e devono esserci già.
 Nessuna funzione qui fa `commit`.
 """
