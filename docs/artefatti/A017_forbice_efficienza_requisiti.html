@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<!-- ARTEFATTO
+id: A017
+tipo: soluzione # stato | soluzione | confronto
+stato: proposta # attuale | proposta | accettato → Dxxx | realizzato | superato da Axxx
+data: 2026-12-29
+ramo: main
+revisione_schema: 0183
+coppia: —
+decisioni: [D649, D654, D657, D658, D659, D662, D678]
+lato: game design # game design | tecnica | entrambi
+-->
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La forbice degli oggetti</title>
+<meta name="claude:search" content="Pagina interattiva che mostra la forbice di un'arma: il livello a cui rende meno il livello a cui si usa. Si cambiano danno e requisiti e si vede l'arma spostarsi su una mappa, da che livello la usa ogni classe e quanto diventa difficile forgiarla. Grafico su fondo petrolio con accento corallo.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b2229);--ink:light-dark(#10292f,#eaf3f3);--soft:light-dark(#4b6167,#a9bfc2);--line:light-dark(#d5dfe0,#2b464d);--field:light-dark(#0f4c5c,#0a3743);--pos:light-dark(#d9482b,#f0694b);--neg:light-dark(#2a78d6,#4a92e6);--track:light-dark(#e9efef,#16333b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",Calibri,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.in{max-width:1160px;margin:auto}
+.field{background:var(--field);color:#fff}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(25px,3.4vw,34px);line-height:1.1;margin:0 0 8px;font-weight:800}
+p{margin:0 0 14px;max-width:66ch}.field p{color:#dbe9ec}
+.duo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+.card{background:var(--bg);color:var(--ink);border-radius:10px;padding:14px}
+svg{display:block;width:100%;overflow:visible}svg text{font:14px "Alegreya Sans",Calibri,sans-serif;fill:var(--soft)}
+label{display:flex;justify-content:space-between;font-weight:500;margin-top:8px}
+label b{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--pos)}
+.field input[type=range]{accent-color:#ff8a6e}
+.big{font-size:60px;font-weight:800;line-height:1}
+.sum{font-size:18px;margin:4px 0 12px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+button{font:500 16px "Alegreya Sans",Calibri,sans-serif;min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid #ffffff80;background:none;color:#fff;cursor:pointer;text-align:start}
+button[aria-pressed=true]{background:#fff;color:#0f4c5c}
+:focus-visible{outline:3px solid #ff8a6e;outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 92px;gap:14px;align-items:center;padding:7px 0}
+.row span{color:var(--soft);font-size:15px;display:block}
+.t{background:var(--track);height:18px;border-radius:4px}.t i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--field)}
+:root[data-theme=dark] .t i{background:#4aa3b8}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .t i{background:#4aa3b8}}
+.t i.hot{background:var(--pos)!important}
+.row>b{font-variant-numeric:tabular-nums}
+.pair{border-top:1px solid var(--line);padding:8px 0}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin-top:20px}
+.four h3{margin:8px 0 2px;font-size:19px;line-height:1.2}.four p{font-size:16px;margin:0;color:var(--soft)}
+ul{padding-left:20px;max-width:72ch;margin:0}li{margin-bottom:8px}
+.note{color:var(--soft);font-size:15px;margin-top:12px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:15px;max-width:240px;display:none;z-index:9}
+@media(max-width:900px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:680px){.duo{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) 84px}.row .t{grid-column:1/-1;grid-row:2}}
+</style></head><body>
+<header class="band field"><div class="in">
+<h1>La forbice dice quanto un'arma rende più di quello che chiede</h1>
+<p>È il livello a cui l'arma rende, meno il livello a cui si usa. Un'arma tipica sta intorno a zero. Misura proposta il 25 dicembre, non ancora decisa.</p>
+<div class="pre" id="pre"></div>
+<div class="duo">
+<div class="card"><svg id="map" role="img" aria-label="Mappa delle armi: livello a cui si usano in orizzontale, livello a cui rendono in verticale"></svg></div>
+<div>
+<div class="big" id="gap"></div><div class="sum" id="sum" aria-live="polite"></div>
+<label for="dan">Danno <b id="danv"></b></label><input type="range" id="dan" min="15" max="1000" step="5" value="1000">
+<label for="forza">Forza richiesta <b id="forzav"></b></label><input type="range" id="forza" min="0" max="2000" step="10" value="60">
+<label for="des">Destrezza richiesta <b id="desv"></b></label><input type="range" id="des" min="0" max="2000" step="10" value="0">
+<label for="intel">Intelligenza richiesta <b id="intelv"></b></label><input type="range" id="intel" min="0" max="2000" step="10" value="0">
+</div></div></div></header>
+
+<section class="band"><div class="in">
+<h2>La fascia è una sola, ma non tutti ci arrivano insieme</h2>
+<p>Da che livello si usa l'arma scelta qui sopra. Solo la seconda riga entra nella forbice; le altre sono informazione (D657).</p>
+<div id="who"></div>
+<p class="note">I profili di classe sono una proposta: il Guerriero mette il 60% dei punti liberi in Forza, il 25% in Vitalità e il 15% in Destrezza; il Mago il 70% in Intelligenza e, qui, niente in Forza e Destrezza. Gli oggetti indossati non contano.</p>
+</div></section>
+
+<section class="band" style="background:var(--track)"><div class="in">
+<h2>Un materiale sposta l'arma in quattro modi</h2>
+<p>La linea è l'arma tipica. Un materiale potente alza dove l'arma rende; uno lavorabile abbassa da dove si usa.</p>
+<div class="four" id="four"></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Una forbice larga si paga nella forgia</h2>
+<p>La stessa rarità è più difficile da creare se la userà qualcuno di livello più basso. Difficoltà del lavoro, senza sconti; in corallo l'opera per chi sta sotto la sua fascia.</p>
+<div id="diff"></div>
+<p class="note">Tecnica, materiale e processo migliori scontano solo la parte in più: la Mitica per il livello 10 scende da 282 a 249.</p>
+</div></section>
+
+<section class="band field"><div class="in">
+<h2>Che cosa vale e che cosa manca</h2>
+<ul>
+<li>Deciso: la fascia è una sola per oggetto (D657). La misura in livelli, il 40% e i profili sono ancora proposte.</li>
+<li>La forbice non vieta niente. A vietare di equipaggiare sono i requisiti (D649).</li>
+<li>Non decide che cosa si trova nel bottino (D662).</li>
+<li>Il 40% è la quota di punti liberi che i requisiti suggeriti chiedono già. Per questo le armi tipiche finiscono vicino a zero: la forbice dice quanto un'arma si scosta dalle altre, non se è giusta.</li>
+<li>Vale solo per le armi. Per armature e pozioni serve uno scontro di riferimento, che non c'è ancora.</li>
+</ul>
+<p style="margin-top:16px">Fonti: ALGORITMI A8, A12, A19, A20 e A21; STUDIO_FORBICE; STUDIO_MATERIALI.</p>
+</div></section>
+<div id="tip"></div>
+<script>{
+const $=i=>document.getElementById(i),n=x=>x.toLocaleString('it-IT',{useGrouping:'always'}),sg=x=>(x>0?'+':x<0?'−':'')+n(Math.abs(x));
+// A20: punti della curva «rende», interpolati sul logaritmo del danno
+const R=[[15,1],[30,25],[60,60],[120,120],[240,200],[480,300],[960,400]];
+const rende=d=>{let i=0;while(i<R.length-2&&d>R[i+1][0])i++;const[a,x]=R[i],[b,y]=R[i+1];return Math.round(x+(y-x)*Math.log(d/a)/Math.log(b/a))};
+const free=L=>20+10*(L-1),manca=(r,L)=>Math.max(0,r-9-L);
+const first=f=>{let L=1;while(!f(L))L++;return L};
+const usa=(q,k)=>first(L=>q.reduce((s,r)=>s+manca(r,L),0)<=k*free(L)+1e-9);
+const profilo=(q,p)=>first(L=>q.every((r,i)=>manca(r,L)<=p[i]*free(L)+1e-9));
+const T=[['Comune',15,10],['Non comune',30,125],['Raro',60,300],['Epico',120,600],['Unico',240,1000],['Leggendario',480,1500],['Mitico',960,2000]];
+const P=[['Danno 1.000, dal livello 10',1000,60,0,0],['Danno 1.000, dal livello 98',1000,500,0,0],['Rara tipica',60,300,0,0],['Cattivo affare',60,600,0,0],['Unica che chiede Intelligenza',240,0,0,1000]];
+const ids=['dan','forza','des','intel'],val=()=>ids.map(i=>+$(i).value);
+$('pre').innerHTML=P.map((p,i)=>`<button type="button" data-i="${i}">${p[0]}</button>`).join('');
+$('pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;ids.forEach((id,j)=>$(id).value=P[b.dataset.i][j+1]);draw()};
+const bar=(l,s,v,max,hot)=>`<div class="row"><div>${l}<span>${s}</span></div><div class="t"><i class="${hot?'hot':''}" style="width:${Math.min(100,v/max*100)}%"></i></div><b>${v}</b></div>`;
+function draw(){
+ const v=val(),[d,...q]=v,y=rende(d),x=usa(q,.4),g=y-x,c=g>=0?'var(--pos)':'var(--neg)';
+ ids.forEach((id,i)=>$(id+'v').textContent=n(v[i]));
+ $('gap').textContent=sg(g);
+ $('sum').textContent=`Rende da livello ${n(y)}, si usa dal ${n(x)}. `+(Math.abs(g)<=5?'È un\'arma tipica.':g>0?'Rende più di quanto chiede.':'Chiede più di quanto rende.');
+ document.querySelectorAll('#pre button').forEach((b,i)=>b.setAttribute('aria-pressed',P[i].slice(1).every((a,j)=>a===v[j])));
+ const W=$('map').clientWidth,H=Math.min(W*.86,470),l=40,r=14,t=26,b=44,M=450,X=a=>l+Math.min(a,M)/M*(W-l-r),Y=a=>H-b-Math.min(a,M)/M*(H-t-b);
+ $('map').setAttribute('viewBox',`0 0 ${W} ${H}`);$('map').style.height=H+'px';
+ let s='';
+ for(const k of[0,100,200,300,400])s+=`<line x1="${l}" x2="${W-r}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(k)+4}" text-anchor="end">${k}</text><text x="${X(k)}" y="${H-b+18}" text-anchor="middle">${k}</text>`;
+ s+=`<text x="${l}" y="14">Livello a cui rende</text><text x="${W-r}" y="${H-6}" text-anchor="end">Livello a cui si usa</text>`;
+ s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(M)}" y2="${Y(M)}" stroke="var(--soft)" stroke-width="2"/>`;
+ s+=T.map(([m,a,f])=>{const u=usa([f],.4),e=rende(a);return`<circle cx="${X(u)}" cy="${Y(e)}" r="5" fill="var(--soft)" stroke="var(--bg)" stroke-width="2"/><circle cx="${X(u)}" cy="${Y(e)}" r="16" fill="transparent" data-t="${m} tipica: danno ${n(a)}, Forza ${n(f)}. Forbice ${sg(e-u)}"/>`+(e>=60?`<text x="${X(u)+10}" y="${Y(e)+16}"${e>=400?' text-anchor="middle" dy="8"':''}>${m}</text>`:'')}).join('');
+ s+=`<line x1="${X(x)}" x2="${X(x)}" y1="${Y(x)}" y2="${Y(y)}" stroke="${c}" stroke-width="6"/><circle cx="${X(x)}" cy="${Y(y)}" r="10" fill="${c}" stroke="var(--bg)" stroke-width="2" data-t="La tua arma: rende da ${n(y)}, si usa dal ${n(x)}"/>`;
+ const right=X(x)>W*.6;
+ s+=`<text x="${X(x)+(right?-16:16)}" y="${Y(y)+(g<0?20:-8)}" ${right?'text-anchor="end"':''} style="fill:var(--ink);font-weight:700;font-size:17px;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${sg(g)}</text>`;
+ $('map').innerHTML=s;
+ const w=[['Chi mette tutto dove serve','il primo livello possibile',usa(q,1)],['La misura della forbice','con il 40% dei punti liberi',x,1],['Guerriero','60% in Forza',profilo(q,[.6,.15,0])],['Mago','70% in Intelligenza',profilo(q,[0,0,.7])]],mx=Math.max(100,...w.map(a=>a[2]));
+ $('who').innerHTML=w.map(a=>bar(a[0],a[1],a[2],mx,a[3])).join('');
+}
+const F=[['Più danno e più requisiti','La forbice resta uguale: l\'arma passa a una fascia più alta. Lavoro più difficile per la potenza.',60,60,115,115],['Più danno che requisiti','La forbice si allarga. Lavoro più difficile due volte.',60,60,75,130],['Meno requisiti che danno','La forbice si allarga: va in mano a chi sta più in basso, e il lavoro è più difficile.',110,110,45,95],['Meno danno, più requisiti','La forbice si stringe: è un cattivo affare.',75,75,130,45]];
+$('four').innerHTML=F.map(([h,p,a,b,c,d],i)=>`<div><svg viewBox="0 0 180 160" style="max-width:260px" aria-hidden="true"><defs><marker id="m${i}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--${i==3?'neg':'pos'})"/></marker></defs><path d="M20 8V140H176" fill="none" stroke="var(--soft)"/><path d="M20 140L160 0" stroke="var(--soft)" stroke-width="2"/><circle cx="${20+a}" cy="${140-b}" r="6" fill="var(--soft)"/><line x1="${20+a}" y1="${140-b}" x2="${20+c}" y2="${140-d}" stroke="var(--${i==3?'neg':'pos'})" stroke-width="5" marker-end="url(#m${i})"/><text x="26" y="18" style="font-size:12px">rende</text><text x="176" y="155" text-anchor="end" style="font-size:12px">si usa</text></svg><h3>${h}</h3><p>${p}</p></div>`).join('');
+const D=[['Rara',60,90,10,122],['Epica',50,136,10,162],['Unica',200,130,50,176],['Mitica',400,170,10,282]];
+$('diff').innerHTML=D.map(([m,a,b,c,d])=>`<div class="pair">${bar(m,'per il livello '+a,b,300,m==='Epica')}${bar(m,'per il livello '+c,d,300,1)}</div>`).join('');
+ids.forEach(i=>$(i).addEventListener('input',draw));
+const tip=$('tip');
+$('map').addEventListener('pointermove',e=>{const t=e.target.dataset.t;tip.style.display=t?'block':'none';if(t){tip.textContent=t;tip.style.left=Math.max(8,Math.min(e.clientX+12,innerWidth-250))+'px';tip.style.top=e.clientY+14+'px'}});
+$('map').addEventListener('pointerleave',()=>tip.style.display='none');
+const ro=new ResizeObserver(draw);ro.observe($('map').parentNode);draw();
+window.prova={rende,usa,profilo};
+}</script>
+<script type="module">const h=self.claude?.hot;if(h){const ids=['dan','forza','des','intel'];h.snapshot?.(()=>Object.fromEntries(ids.map(i=>[i,document.getElementById(i).value])));h.ready?.(d=>{for(const i of ids)if(d?.[i]!=null){const e=document.getElementById(i);e.value=d[i];e.dispatchEvent(new Event('input'))}})}</script>
+</body></html>
