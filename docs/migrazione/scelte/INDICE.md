@@ -8,7 +8,7 @@ citano.
 ## Come si scrive una scelta nuova (D568)
 
 - **Un lavoro, un blocco, un file.** Prendi il primo blocco libero dopo l'ultimo di questa tabella (oggi dopo
-  6153: il prossimo comincia da 6154), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
+  6156: il prossimo comincia da 6157), crea `NNNN_tema.md` con l'intestazione dei file accanto, e aggiungi
   la sua riga qui sotto. Lavori in parallelo prendono blocchi diversi.
 - **Una scelta, una riga** (CLAUDE.md §3): che cosa si è scelto e perché, in parole non tecniche. Il dettaglio sta nel
   commit e nel codice, non qui.
@@ -170,6 +170,7 @@ esempio il file 5820 contiene anche le scelte di D541 e D542, 5823–5832).
 | 6142–6145 | 4 | Il limite d'uso degli inneschi (D642) (6142–6145) | [6142_il_limite_d_uso_degli_inneschi.md](6142_il_limite_d_uso_degli_inneschi.md) |
 | 6146–6147 | 2 | La soglia di vita attraversata (6146–6147) | [6146_la_soglia_di_vita_attraversata.md](6146_la_soglia_di_vita_attraversata.md) |
 | 6148–6153 | 6 | La partenza del server (D726) (6148–6153) | [6148_la_partenza_del_server.md](6148_la_partenza_del_server.md) |
+| 6154–6156 | 3 | L'app sul telefono (D727) (6154–6156) | [6154_app_sul_telefono.md](6154_app_sul_telefono.md) |
 
 ## I blocchi scritti solo nei file di passo
 

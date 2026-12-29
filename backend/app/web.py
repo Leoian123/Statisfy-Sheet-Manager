@@ -17,6 +17,8 @@ from starlette.responses import JSONResponse, Response
 
 from . import config
 
+mimetypes.add_type("application/manifest+json", ".webmanifest")  # Windows non lo conosce
+
 _COMMON = [
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
@@ -83,7 +85,7 @@ def _file(p: Path, cache: str) -> Response:
     """File intero letto in memoria (gli asset compilati sono piccoli). Niente FileResponse: le richieste «Range»
     con migliaia di intervalli costano CPU nelle versioni di starlette < 0.49.1 (CVE-2025-62727)."""
     media = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
-    if media.startswith("text/") or media in ("application/javascript", "application/json", "image/svg+xml"):
+    if media.startswith("text/") or media in ("application/javascript", "application/json", "application/manifest+json", "image/svg+xml"):
         media += "; charset=utf-8"
     return Response(p.read_bytes(), media_type=media, headers={"Cache-Control": cache, "Accept-Ranges": "none"})
 

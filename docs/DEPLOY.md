@@ -42,6 +42,14 @@ servono un account Cloudflare, un dominio e un tunnel con nome.
 - **Ripristinare una copia**: ferma il server, metti da parte `StatisfyDati\statisfy.db`, copia al suo posto un file di
   `StatisfyDati\copie` con quel nome e riavvia.
 
+**Sul telefono** (D727) il programma si installa dal browser, dall'indirizzo `https://`:
+
+- Android, Chrome: menu ⋮ → «Aggiungi a schermata Home» o «Installa app».
+- iPhone, Safari: Condividi → «Aggiungi alla schermata Home». Può chiedere di nuovo l'accesso.
+
+L'app resta legata all'indirizzo da cui è stata installata: con un tunnel che lo cambia a ogni avvio, l'icona smette di
+funzionare. Installala quando l'indirizzo è fisso.
+
 **Le voci di catalogo del DB di sviluppo** si portano con Mondo → Catalogo: esporta di là, importa di qua.
 
 ## 1. Preparazione

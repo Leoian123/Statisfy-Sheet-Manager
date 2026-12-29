@@ -56,6 +56,16 @@ def test_spa_serves_files_and_fallback(tmp_path):
     assert c.get("/api/nope").status_code == 404
 
 
+def test_spa_installabile_sul_telefono(tmp_path):
+    """D727: la descrizione dell'app ha il suo tipo, e il service worker si ricontrolla a ogni avvio."""
+    c = _spa(tmp_path)
+    (tmp_path / "dist" / "manifest.webmanifest").write_text("{}", encoding="utf-8")
+    (tmp_path / "dist" / "sw.js").write_text("1", encoding="utf-8")
+    assert c.get("/manifest.webmanifest").headers["content-type"].startswith("application/manifest+json")
+    r = c.get("/sw.js")
+    assert "javascript" in r.headers["content-type"] and r.headers["cache-control"] == "no-cache"
+
+
 def test_spa_blocks_traversal(tmp_path):
     c = _spa(tmp_path)
     for p in ("/../secret.txt", "/assets/../../secret.txt", "/%2e%2e/secret.txt", "/assets/%2e%2e/%2e%2e/secret.txt",

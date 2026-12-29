@@ -8,6 +8,9 @@ import "./styles/inventory.css";
 import "./styles/mech.css";
 import { App } from "./App";
 import { ConfineErrore } from "./components/ConfineErrore";
+import { registraApp } from "./lib/installabile";
+
+registraApp();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

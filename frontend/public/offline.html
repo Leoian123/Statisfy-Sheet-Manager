@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>STATISFY — server spento</title>
+    <style>
+      :root { color-scheme: dark light; --bg: #0c0e16; --ink: #e8e6f2; --soft: #a9a6bd; --gold: #e3b55a; --su: #17120a; }
+      @media (prefers-color-scheme: light) { :root { --bg: #f2f1f7; --ink: #1d1a2b; --soft: #5d5873; --gold: #9a6b12; --su: #fff; } }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px;
+        padding: 24px; box-sizing: border-box; text-align: center; background: var(--bg); color: var(--ink);
+        font: 16px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+      h1 { margin: 0; font-size: 1.4rem; } p { margin: 0; max-width: 34ch; color: var(--soft); }
+      img { border-radius: 20px; }
+      a { margin-top: 8px; min-height: 44px; padding: 0 24px; display: inline-flex; align-items: center; border-radius: 6px;
+        background: var(--gold); color: var(--su); font-weight: 600; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <img src="/icone/icona-192.png" width="96" height="96" alt="" />
+    <h1>Il server non risponde</h1>
+    <p>Il tavolo è chiuso, oppure manca la connessione. Le schede sono al sicuro sul server: chiedi al Master se è acceso.</p>
+    <!-- vuoto = la stessa pagina che si voleva aprire; la CSP non ammette script qui -->
+    <a href="">Riprova</a>
+  </body>
+</html>

@@ -4504,3 +4504,15 @@ Realizza **D726**, con D59, D529 e D539. Nessuna revisione. L'autore (29/12) ha 
 - **`PATCH /api/table/campagna` accetta anche `nome`**; un campo assente resta com'è. In Amministrazione, riquadro «Campagna».
 - **`avvio/avvia.ps1`** copia il database, compila l'interfaccia e avvia il server in produzione, solo su `127.0.0.1`. I dati stanno fuori dalla cartella del programma. **`scripts/copia_db.py`** fa la copia e la ricontrolla.
 - *Come è fatto.* Scelte tecniche 6148–6153. *Test.* `tests/test_d726_partenza.py`.
+
+---
+
+## D727 — Il programma si installa sul telefono dal browser
+
+L'autore (29/12), fra app dal browser, APK e app negli store: «Prepara la PWA». Nessuna revisione, nessuna rotta nuova.
+
+- **È la stessa interfaccia**, servita dallo stesso server: si aggiorna con lui, e una versione vale per Android e iPhone. Serve HTTPS, che dà il tunnel (D726-T).
+- **`frontend/public/`** contiene la descrizione dell'app (`manifest.webmanifest`), le icone, `sw.js` e `offline.html`. `lib/installabile.ts` registra `sw.js` solo nella versione compilata.
+- **Senza server non si gioca**: `sw.js` mostra una schermata che lo dice, e non conserva né schede né risposte delle API.
+- **Fuori da qui**: le app negli store e le notifiche.
+- *Come è fatto.* Scelte tecniche 6154–6156. *Test.* `frontend/tests/installabile.test.ts`, `tests/test_production.py`.
