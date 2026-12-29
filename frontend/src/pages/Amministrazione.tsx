@@ -58,14 +58,14 @@ export function Amministrazione() {
   const c = counts(users);
 
   return (
-    <div className="ad-root">
-      <div className="ad-main">
+    <div className="amm-root">
+      <div className="amm-main">
         <Win title="Account" right={
-          <button type="button" className="btn primary ad-new" aria-expanded={creating} onClick={() => { setCreating((x) => !x); setTemp(null); }}>
+          <button type="button" className="btn primary amm-new" aria-expanded={creating} onClick={() => { setCreating((x) => !x); setTemp(null); }}>
             {creating ? "Chiudi" : "＋ Nuovo account"}
           </button>}>
           <div className="stack">
-            <p className="ad-sum small" aria-label="Riepilogo">
+            <p className="amm-sum small" aria-label="Riepilogo">
               <span className="chip gold num">{c.master} Master</span>
               <span className="chip violet num">{c.player} Giocatori</span>
               {c.pending > 0 && <span className="chip warn num" title="Account con la password provvisoria ancora da cambiare">{c.pending} in attesa</span>}
@@ -81,12 +81,12 @@ export function Amministrazione() {
             {temp && <TempCard t={temp} onClose={() => setTemp(null)} />}
             {err && <InlineError message={err} />}
             {users.length > 6 && (
-              <input className="input ad-search" type="search" placeholder="Cerca per nome, nome utente o personaggio" aria-label="Cerca account"
+              <input className="input amm-search" type="search" placeholder="Cerca per nome, nome utente o personaggio" aria-label="Cerca account"
                 value={q} onChange={(e) => setQ(e.target.value)} />
             )}
-            <ul className="ad-list">
+            <ul className="amm-list">
               {shown.map((u) => (
-                <li key={u.id} className={`ad-li${open === u.id ? " is-open" : ""}`}>
+                <li key={u.id} className={`amm-li${open === u.id ? " is-open" : ""}`}>
                   <UserRow u={u} open={open === u.id} onToggle={() => setOpen(open === u.id ? null : u.id)} />
                   {open === u.id && (
                     <UserEditor
@@ -105,16 +105,16 @@ export function Amministrazione() {
         </Win>
         <Inviti onDone={after} />
       </div>
-      <div className="ad-side">
+      <div className="amm-side">
         <CampagnaMondo onDone={after} />
         <Assignments users={users} onDone={after} />
         <Win title="Registro">
           {log.length ? (
-            <ol className="ad-log">
+            <ol className="amm-log">
               {log.map((e) => (
                 <li key={e.id} title={`${fullDate(e.at)} · ${e.actor}${e.detail ? `\n${e.detail}` : ""}`}>
-                  <span className="muted xs num ad-log-when">{lastSeen(e.at)}</span>
-                  <span className="ad-log-what small">
+                  <span className="muted xs num amm-log-when">{lastSeen(e.at)}</span>
+                  <span className="amm-log-what small">
                     <b>{ACTION_LABELS[e.action] ?? e.action}</b> {e.target}
                     {e.detail && <span className="muted"> · {e.detail}</span>}
                   </span>
@@ -135,15 +135,15 @@ function UserRow({ u, open, onToggle }: { u: AdminUser; open: boolean; onToggle:
     pgs ? `Personaggi: ${pgs}` : "Nessun personaggio",
     ...(u.invito ? [`Entrato con l'invito #${u.invito.id} (creato ${fullDate(u.invito.creato_at)})`] : [])].join("\n");
   return (
-    <button type="button" className={`ad-row${u.active ? "" : " is-off"}`} aria-expanded={open} title={tip} onClick={onToggle}>
-      <span className="ad-row-main">
-        <span className="ad-row-name">{u.display_name}{u.is_self && <span className="muted xs"> (tu)</span>}</span>
-        <span className="muted xs ad-mono ad-row-user">@{u.username}</span>
+    <button type="button" className={`amm-row${u.active ? "" : " is-off"}`} aria-expanded={open} title={tip} onClick={onToggle}>
+      <span className="amm-row-main">
+        <span className="amm-row-name">{u.display_name}{u.is_self && <span className="muted xs"> (tu)</span>}</span>
+        <span className="muted xs amm-mono amm-row-user">@{u.username}</span>
       </span>
       <span className={`chip ${u.role === "master" ? "gold" : "violet"}`}>{ROLE_LABEL[u.role]}</span>
-      <span className={`chip ${st.tone} ad-hide-sm`}>{st.label}</span>
-      <span className="muted xs num ad-hide-sm ad-row-pg">{u.characters.length ? `${u.characters.length} PG` : "—"}</span>
-      <span className="muted xs num ad-row-seen">{lastSeen(u.last_login_at)}</span>
+      <span className={`chip ${st.tone} amm-hide-sm`}>{st.label}</span>
+      <span className="muted xs num amm-hide-sm amm-row-pg">{u.characters.length ? `${u.characters.length} PG` : "—"}</span>
+      <span className="muted xs num amm-row-seen">{lastSeen(u.last_login_at)}</span>
       <i className="caret" aria-hidden="true">▾</i>
     </button>
   );
@@ -175,8 +175,8 @@ function NewAccount({ users, onCreated }: { users: AdminUser[]; onCreated: (u: A
   }
 
   return (
-    <form className="ad-panel stack" onSubmit={submit} noValidate aria-label="Nuovo account">
-      <div className="ad-grid">
+    <form className="amm-panel stack" onSubmit={submit} noValidate aria-label="Nuovo account">
+      <div className="amm-grid">
         <div className="field">
           <label className="label" htmlFor="na-user">Nome utente (per accedere)</label>
           <input className="input" id="na-user" autoCapitalize="off" spellCheck={false} autoComplete="off" maxLength={30} autoFocus
@@ -193,7 +193,7 @@ function NewAccount({ users, onCreated }: { users: AdminUser[]; onCreated: (u: A
         <span className="label" id="na-role">Ruolo</span>
         <RoleSeg value={role} onChange={setRole} labelledBy="na-role" />
       </div>
-      <label className="row small ad-check">
+      <label className="row small amm-check">
         <input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} />
         Scelgo io la password iniziale (altrimenti ne genero una provvisoria)
       </label>
@@ -214,7 +214,7 @@ function RoleSeg({ value, onChange, disabled, why, labelledBy }: {
   value: Role; onChange: (r: Role) => void; disabled?: boolean; why?: string | null; labelledBy: string;
 }) {
   return (
-    <div className="seg ad-seg" role="group" aria-labelledby={labelledBy} title={why ?? undefined}>
+    <div className="seg amm-seg" role="group" aria-labelledby={labelledBy} title={why ?? undefined}>
       {(["player", "master"] as Role[]).map((r) => (
         <button key={r} type="button" aria-pressed={value === r} disabled={disabled && value !== r} onClick={() => onChange(r)}>{ROLE_LABEL[r]}</button>
       ))}
@@ -231,11 +231,11 @@ function TempCard({ t, onClose }: { t: Temp; onClose: () => void }) {
     } catch { /* appunti non disponibili: si copia a mano */ }
   }
   return (
-    <div className="ad-temp" role="status">
+    <div className="amm-temp" role="status">
       <span className="label">Credenziali per {t.name}</span>
-      <dl className="ad-cred">
-        <dt>Nome utente</dt><dd className="ad-mono">{t.username}</dd>
-        <dt>Password provvisoria</dt><dd className="ad-mono ad-pw">{t.password}</dd>
+      <dl className="amm-cred">
+        <dt>Nome utente</dt><dd className="amm-mono">{t.username}</dd>
+        <dt>Password provvisoria</dt><dd className="amm-mono amm-pw">{t.password}</dd>
       </dl>
       <p className="hint">Mostrata una sola volta: comunicala di persona o in privato. Al primo accesso dovrà sceglierne una nuova.</p>
       <div className="row">
@@ -256,9 +256,9 @@ function RientroCard({ name, url, scadeAt, onClose }: { name: string; url: strin
     } catch { /* appunti non disponibili: si copia a mano */ }
   }
   return (
-    <div className="ad-temp" role="status">
+    <div className="amm-temp" role="status">
       <span className="label">Link di rientro per {name}</span>
-      <p className="ad-mono ad-pw ad-link">{url}</p>
+      <p className="amm-mono amm-pw amm-link">{url}</p>
       <p className="hint">Mostrato una sola volta: mandalo in privato. Vale una volta sola e {scadenza(scadeAt)} ({fullDate(scadeAt)}).</p>
       <div className="row">
         <button type="button" className="btn" onClick={copy}>{copied ? "Copiato ✓" : "Copia il link"}</button>
@@ -313,9 +313,9 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
   }
 
   return (
-    <div className="ad-panel ad-editor">
+    <div className="amm-panel amm-editor">
       <form className="stack" onSubmit={save} noValidate>
-        <div className="ad-grid">
+        <div className="amm-grid">
           <div className="field">
             <label className="label" htmlFor={`ed-name-${u.id}`}>Nome visibile</label>
             <input className="input" id={`ed-name-${u.id}`} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
@@ -335,7 +335,7 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
         <div className="row"><button type="submit" className="btn primary" disabled={busy || !dirty}>Salva</button></div>
       </form>
 
-      <div className="ad-meta small">
+      <div className="amm-meta small">
         <span><span className="muted">Personaggi: </span>
           {u.characters.length ? u.characters.map((c, i) => (
             <span key={c.id}>{i > 0 && ", "}<Link to={`/personaggi/${c.id}`}>{c.name}</Link> <span className="muted xs">Lv {c.level}</span></span>
@@ -348,7 +348,7 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
       </div>
 
       {chiediRientro && (
-        <div className="ad-temp" role="group" aria-label="Conferma del link di rientro">
+        <div className="amm-temp" role="group" aria-label="Conferma del link di rientro">
           <span className="label">Link di rientro per {u.display_name}</span>
           <p className="hint">
             Vale 24 ore e una volta sola: chi lo apre sceglie una password nuova ed entra, e i suoi altri dispositivi escono.
@@ -370,7 +370,7 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
       )}
       {rientro && <RientroCard name={u.display_name} url={rientro.url} scadeAt={rientro.scade_at} onClose={() => setRientro(null)} />}
 
-      <div className="ad-acts">
+      <div className="amm-acts">
         <button type="button" className="btn" disabled={busy || !!resetWhy} title={resetWhy ?? "Genera una password provvisoria e chiude le sue sessioni"}
           onClick={async () => await conferma(`Generare una password provvisoria per ${u.display_name}? Quella attuale smette di funzionare.`)
             && run(async () => { onTemp((await adminApi.resetPassword(u.id)).temporary_password ?? ""); })}>
@@ -435,14 +435,14 @@ function Assignments({ users, onDone }: { users: AdminUser[]; onDone: (msg: stri
   return (
     <Win title="Personaggi">
       {chars.length ? (
-        <ul className="ad-chars">
+        <ul className="amm-chars">
           {chars.map((c) => (
-            <li key={c.id} className="ad-char" title={`${c.name} · ${c.classe} · Lv ${c.level}\nGiocatore: ${c.owner.display_name} (@${c.owner.username})`}>
-              <span className="ad-char-main">
-                <Link to={`/personaggi/${c.id}`} className="ad-char-name">{c.name}</Link>
+            <li key={c.id} className="amm-char" title={`${c.name} · ${c.classe} · Lv ${c.level}\nGiocatore: ${c.owner.display_name} (@${c.owner.username})`}>
+              <span className="amm-char-main">
+                <Link to={`/personaggi/${c.id}`} className="amm-char-name">{c.name}</Link>
                 <span className="muted xs">{c.classe} · Lv {c.level}</span>
               </span>
-              <select className="input ad-owner" aria-label={`Giocatore di ${c.name}`} value={c.owner.id} disabled={busy === c.id}
+              <select className="input amm-owner" aria-label={`Giocatore di ${c.name}`} value={c.owner.id} disabled={busy === c.id}
                 onChange={(e) => assign(c.id, c.name, c.owner, Number(e.target.value))}>
                 {!c.owner.active && <option value={c.owner.id}>{c.owner.display_name} (disattivato)</option>}
                 {owners.map((o) => <option key={o.id} value={o.id}>{o.display_name}{o.role === "master" ? " (Master)" : ""}</option>)}
@@ -488,7 +488,7 @@ function Inviti({ onDone }: { onDone: (msg?: string) => void }) {
 
   return (
     <Win title="Inviti" right={
-      <button type="button" className="btn primary ad-new" aria-expanded={creating} onClick={() => { setCreating((x) => !x); setLink(null); }}>
+      <button type="button" className="btn primary amm-new" aria-expanded={creating} onClick={() => { setCreating((x) => !x); setLink(null); }}>
         {creating ? "Chiudi" : "✉ Invita un giocatore"}
       </button>}>
       <div className="stack">
@@ -503,11 +503,11 @@ function Inviti({ onDone }: { onDone: (msg?: string) => void }) {
         {link && <LinkCard url={link.url} invito={link.invito} onClose={() => setLink(null)} />}
         {err && <InlineError message={err} />}
         {list === null ? <Loading /> : list.length ? (
-          <ul className="ad-chars" aria-label="Inviti aperti">
+          <ul className="amm-chars" aria-label="Inviti aperti">
             {list.map((i) => (
-              <li key={i.id} className="ad-char" title={`Invito #${i.id}\nCreato: ${fullDate(i.creato_at)}${i.creato_da ? ` da ${i.creato_da.display_name}` : ""}\nScade: ${fullDate(i.scade_at)}`}>
-                <span className="ad-char-main">
-                  <span className="ad-char-name">{i.nome_suggerito || `Invito #${i.id}`}</span>
+              <li key={i.id} className="amm-char" title={`Invito #${i.id}\nCreato: ${fullDate(i.creato_at)}${i.creato_da ? ` da ${i.creato_da.display_name}` : ""}\nScade: ${fullDate(i.scade_at)}`}>
+                <span className="amm-char-main">
+                  <span className="amm-char-name">{i.nome_suggerito || `Invito #${i.id}`}</span>
                   <span className="muted xs">{scadenza(i.scade_at)}</span>
                 </span>
                 <button type="button" className="btn danger ghost" disabled={busy === i.id} onClick={() => ritira(i)}>Ritira</button>
@@ -542,8 +542,8 @@ function NewInvito({ onCreated }: { onCreated: (url: string, invito: Invito) => 
   }
 
   return (
-    <form className="ad-panel stack" onSubmit={submit} noValidate aria-label="Nuovo invito">
-      <div className="ad-grid">
+    <form className="amm-panel stack" onSubmit={submit} noValidate aria-label="Nuovo invito">
+      <div className="amm-grid">
         <div className="field">
           <label className="label" htmlFor="ni-nome">Nome mostrato suggerito (facoltativo)</label>
           <input className="input" id="ni-nome" maxLength={100} placeholder="es. Luca" value={nome} autoFocus
@@ -571,9 +571,9 @@ function LinkCard({ url, invito, onClose }: { url: string; invito: Invito; onClo
     } catch { /* appunti non disponibili: si copia a mano */ }
   }
   return (
-    <div className="ad-temp" role="status">
+    <div className="amm-temp" role="status">
       <span className="label">Link d'invito{invito.nome_suggerito ? ` per ${invito.nome_suggerito}` : ""}</span>
-      <p className="ad-mono ad-pw ad-link">{url}</p>
+      <p className="amm-mono amm-pw amm-link">{url}</p>
       <p className="hint">Mostrato una sola volta: mandalo in privato. Vale per un solo account e {scadenza(invito.scade_at)} ({fullDate(invito.scade_at)}).</p>
       <div className="row">
         <button type="button" className="btn" onClick={copy}>{copied ? "Copiato ✓" : "Copia il link"}</button>

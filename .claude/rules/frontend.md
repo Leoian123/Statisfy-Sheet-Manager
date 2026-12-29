@@ -13,6 +13,8 @@ paths:
   (`frontend/src/styles/base.css`), con l'altezza scelta da `--scroll-max` e le etichette di gruppo fisse quando
   l'elenco è raggruppato. Una pagina non si allunga per un elenco lungo.
 - Mai scorrimento orizzontale. Un contenuto corto non mostra barre di scorrimento.
+- Nessuna classe o id comincia con `ad-`, `ads-`, `banner-` o simili: gli ad blocker la nascondono, e la pagina
+  sparisce (`frontend/tests/nomi_css.test.ts`).
 - Prima di mostrare un'interfaccia, controllala a larghezza desktop e a 375 px.
 
 ## Tipi e dati

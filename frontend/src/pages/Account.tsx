@@ -44,12 +44,12 @@ export function Account() {
   }
 
   return (
-    <div className="ad-account">
+    <div className="amm-account">
       <Win title="Il mio account" right={<span className="chip muted">{user.role === "master" ? "Master" : "Giocatore"}</span>}>
         <form className="stack" style={{ gap: 12 }} onSubmit={saveName} noValidate>
           <div className="field">
             <span className="label">Nome utente</span>
-            <span className="ad-mono" title="Lo usi per accedere. Può cambiarlo solo il Master.">{user.username}</span>
+            <span className="amm-mono" title="Lo usi per accedere. Può cambiarlo solo il Master.">{user.username}</span>
           </div>
           <div className="field">
             <label className="label" htmlFor="ac-name">Nome visibile</label>
